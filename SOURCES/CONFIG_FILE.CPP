@@ -334,6 +334,8 @@ static const T_SETTING BootSettings[] = {
     {"FixedTimestep", NULL, NULL, &FixedTimestep, SETTING_OR_DEFAULT, 16, 0, 100,
      &StoredFixedTimestep, ForcedFixedTimestep, NULL, &SourceFixedTimestep, NULL, SETTING_NOT_RECORDED,
      SETTING_BEFORE_NONE},
+    {"RenderInterp", NULL, NULL, &RenderInterp, SETTING_OR_DEFAULT, FALSE, 0, 1, NULL, NULL, NULL, NULL, NULL,
+     SETTING_NOT_RECORDED, SETTING_BEFORE(FALSE)},
     /* Which menu Options opens (GAMEMENU.H). Experimental, and no preset
        sets it: switching menus changes no other value. */
     {"MenuSystem", NULL, "menu_system", &MenuSystemChoice, SETTING_OR_DEFAULT, MENU_SYSTEM_ORIGINAL,
