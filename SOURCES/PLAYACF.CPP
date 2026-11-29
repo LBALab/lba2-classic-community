@@ -14,6 +14,10 @@
    module's header belongs outside the backend guard below. */
 #include "AMBIANCE.H"
 
+/* TheEndCheckFile is called from PlayAllAcf with the MVIDEO_BACKEND=null builds
+   too, so the exit-path header must not be locked behind the SMACKER guard. */
+#include "BOOT_EXIT.H"
+
 #ifdef USE_MVIDEO_SMACKER
 #include "VIDEO_SOURCE.H"
 #include "INPUT.H"

@@ -2,15 +2,19 @@
 
 #include "C_EXTERN.H"
 #include "DIRECTORIES.H"
-#include "PERSO.H"      /* BootFatal — fatal exit for init failures */
-#include "RES_SWITCH.H" /* Res_LoadBootDimensions — CLI > cfg > default */
+#include "PERSO.H"         /* BootFatal — fatal exit for init failures */
+#include "RES_SWITCH.H"    /* Res_LoadBootDimensions — CLI > cfg > default */
+#include "RENDER_SWITCH.H" /* Renderer_LoadBootChoice — the boot renderer */
 
 #include "AIL/COMMON.H"
 #include "CONSOLE/CONSOLE.H" /* console buffer sink printer adapter */
 #include "CONTROL.H"
 #include "JOYSTICK.H"
-#include "RES_DISCOVERY.H"  /* Res_GetDiscoverySource for the Assets banner line */
-#include <SYSTEM/ANDROID.H> /* Android_GetPreviousCrashNote for the banner */
+
+#include "RES_DISCOVERY.H" /* Res_GetDiscoverySource for the Assets banner line */
+#include <GL/RENDER_GL.H>
+#include <GPU/GPURENDERER.H> /* GpuRenderer boot init for the chosen backend */
+#include <SYSTEM/ANDROID.H>  /* Android_GetPreviousCrashNote for the banner */
 #include <SYSTEM/LOG.H>
 #include "SVGA/INITMODE.H"
 #include "SVGA/SCREEN.H"
@@ -370,6 +374,19 @@ void InitAdeline(S32 argc, char *argv[]) {
            front; the later ReadConfigFile -> SetWindowFullscreen pass then just
            confirms it instead of flipping a windowed window. */
         const bool reqFullscreen = Res_LoadBootFullscreen();
+#ifdef USE_GPURENDERER
+        /* GPU renderer selection for this boot: the cfg "Renderer" key normally,
+           LBA2_GPU_RENDERER=opengl|sdl3gpu as a one-run dev override.
+           Absent or unrecognised keeps the software rasterizer. The window is
+           made with the surface the backend draws through, so the choice is made
+           before InitGraphics below. */
+        const GpuRendererBackendId bootBackend = Renderer_LoadBootChoice();
+        Renderer_PrepareBootSurface(bootBackend);
+        /* The player's stored GPU render scale, read in the same before-
+           InitGraphics window; it does not shape the window, so it is stashed
+           here and applied to the backend below once it is up. */
+        RenderQuality = Renderer_LoadBootQuality();
+#endif
         /* A window can be refused for a reason that passes: on Android the
            surface belongs to whatever is in front, so the All Files Access
            screen this boot may have opened takes it away, and SDL reports it as
@@ -398,6 +415,19 @@ void InitAdeline(S32 argc, char *argv[]) {
         if (waitedMs > 0) {
             Log_Warn("Window   arrived after %ums of waiting", waitedMs);
         }
+#ifdef USE_GPURENDERER
+        if (bootBackend != GPU_RENDERER_BACKEND_NONE) {
+            /* The renderer is opt-in; init failure falls back to software, so a
+               window that cannot host the requested backend keeps the game
+               playable. */
+            if (Renderer_InitBootBackend(bootBackend, reqResX, reqResY)) {
+                atexit(GpuRenderer_Shutdown);
+                /* The stored render scale applies to whichever backend came up;
+                   a software fallback has no GPU target and ignores it. */
+                GpuRenderer_SetRenderQuality((U32)RenderQuality);
+            }
+        }
+#endif
         /* The "Display" status line is logged from main() after InitProgram,
            alongside the rest of the post-init summary. */
     }

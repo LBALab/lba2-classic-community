@@ -54,6 +54,9 @@ lba2.cfg stores user preferences and last-save info. Read at startup, written at
 | DetailLevel | int | 0–3 | 3 | 0=min (no rain, no sea, no horizon), 1=486, 2=base Pentium, 3=max. Drives Shadow, RainEnable, MaxPolySea, FlagDrawHorizon |
 | FullScreen | int | 0, 1 | 1 | 0=small videos, 1=fullscreen videos. Invalid values → 1 |
 | DisplayFullScreen | int | 0, 1 | 1 | 0=windowed display, 1=fullscreen display. Invalid values → 0 |
+| Renderer | int | 0–2 | 0 | Render backend: 0=software, 1=OpenGL/ES, 2=the platform's own GPU renderer (software where it has none). Invalid values → 0. Honoured at boot (the window is created to match the choice); `LBA2_GPU_RENDERER=opengl\|sdl3gpu` overrides for one run without persisting. A runtime switch that cannot start falls back to software, the same as a boot-time failure; a host with no surface for the choice (the null and SDL2 platforms) boots software. See [RENDERER.md](RENDERER.md) |
+| GpuTexFilter | int | 0, 1 | 1 | Bilinear CLUT/overlay sampling on the GPU renderers: 0=nearest, 1=bilinear (cvar `gpu_texfilter`); the software rasterizer's smoothing is the separate `TextureFilter` key |
+| RenderQuality | int | 1–4 | 1 | GPU render scale (SSAA): 1=native, 2=2×, 4=4×; a stored 3 is folded to 4 at boot (cvar `quality`). Read before `InitGraphics` by `Renderer_LoadBootQuality` and again by the settings pass; a runtime change reaches the backend immediately. See [RENDERER.md](RENDERER.md) |
 | FlagDisplayText | string | ON, OFF | ON | Case-insensitive. Any other value → ON |
 | WaveVolume | int | 0–127 | 97 | Sample/SFX volume |
 | VoiceVolume | int | 0–127 | 112 | Voice volume |

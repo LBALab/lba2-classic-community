@@ -1,9 +1,9 @@
 # GPU renderer
 
 The hardware-accelerated render path for the 3D scene and the final composite.
-It is an option under construction: the renderer and its OpenGL backend are
-built and linked, but nothing in the game starts them, so the engine draws
-with the software renderer (see Status below).
+It is an option under construction; the engine still draws with the software
+renderer by default, and the GPU path is switched in with the `Renderer`
+lba2.cfg key or the `renderer` console command (see Status below).
 
 ## Where the behavior lives
 
@@ -55,9 +55,12 @@ and composites the two framebuffers onto the window. It decides nothing.
 `gpur` (the common layer) and `gly` (OpenGL) are always built and linked
 into the engine. With `-DGPURENDERER=ON` (default) they compile with
 `USE_GPURENDERER`, the real renderer; with `OFF` they compile the
-`GpuRenderer_*` stubs instead, so a caller links either way. No target links a GL library: the GL backend loads
-its entry points from the context, and on Windows CMake gives it the
-`__stdcall` convention those entry points use (`LBA2_GL_APIENTRY`).
+`GpuRenderer_*` stubs instead, so a caller links either way. The engine
+compiles its own GPU parts (the boot path, the renderer switch, the terrain
+call sites) under `USE_GPURENDERER` too. No target links a GL library: the
+GL backend loads its entry points from the context, and on Windows CMake
+gives it the `__stdcall` convention those entry points use
+(`LBA2_GL_APIENTRY`).
 
 ## Platform layer
 
@@ -79,7 +82,8 @@ appears outside `../LIB386/PLATFORM/`:
   leaves a software one, and a window created for a surface the host cannot
   make comes up software; the null, SDL2 and UWP platforms make only software
   surfaces. The engine reaches it through `Window_SetSurface` and
-  `Window_Surface` (`../LIB386/SYSTEM/WINDOW.CPP`).
+  `Window_Surface` (`../LIB386/SYSTEM/WINDOW.CPP`); `Renderer_SurfaceFor`
+  (`../SOURCES/RENDER_SWITCH.CPP`) names each backend's surface.
 - **GL context.** The `gl` group (`create_context`, `make_current`,
   `proc_address`, `swap`, `set_swap_interval`, `destroy_context`) runs the
   context on an OpenGL surface, behind the `Window_CreateGLContext` /
@@ -135,11 +139,12 @@ path untouched and the ASM equivalence tests free of GPU dependencies:
   platform's `window.present` while a backend is active. The hand-off is
   `Phys` as R8 palette indices (`GpuRenderer_Present(indexed=TRUE)`): the
   present shader resolves colour through the LUT, so the CPU does not convert
-  the frame to ARGB. Only when an overlay has to draw on the frame does
-  `PresentFrameGpu` convert it into an ARGB buffer of its own, palette index 0
-  see-through, run the overlays on it and hand that over instead.
-  `GL_GetPaletteLUT` exports the same 256-entry ARGB table, from the palette
-  the frame is shown with, so GPU-drawn content and the overlay always agree.
+  the frame to ARGB. Only when an overlay — the console, a screenshot, the
+  touch controls — has to draw on the frame does `PresentFrameGpu` convert it
+  into an ARGB buffer of its own, palette index 0 see-through, run the
+  overlays on it and hand that over instead. `GL_GetPaletteLUT` exports the
+  same 256-entry ARGB table, from the palette the frame is shown with, so
+  GPU-drawn content and the overlay always agree.
   Work that needs no pixels (`SetPresentServiceCallback`: the `--listen` poll,
   the mouse capture) runs before either hand-off, so a renderer switch it
   makes takes that frame. A window resize presents the last frame again,
@@ -508,11 +513,63 @@ these per batch into `GpuDrawParams`, and the CLUT fragment shader (inline in
 
 ## Status
 
-The common layer and the OpenGL backend build into the engine (`gpur`,
-`gly`), and the host tests cover the pure helpers they share
-(`tests/gpu_blend_walk`, `tests/gpu_present_dirty`, `tests/sprite_decode`,
-`tests/iso_world_zo`). Nothing in the game calls `GpuRenderer_Init`, so no
-hook is ever registered and every frame is the software renderer's.
+Engine wiring is in place and the OpenGL backend renders. The GPU draws the
+covered 3D polygons into its offscreen target and composites it under the
+software Log overlay, which supplies the 2D HUD, the sprites and the polygons
+the GPU path declines. The present path is chosen with the lba2.cfg
+`Renderer` key (0 software, 1 OpenGL, 2 the platform's own GPU renderer,
+which falls back to software on a platform without one), honoured at boot,
+and switched live with the `renderer` console command; the
+`LBA2_GPU_RENDERER=opengl|sdl3gpu` env is kept as a one-run dev override. Absent or unknown values keep the
+software rasterizer, which is still the shipped default.
+
+Two options belong to the GPU renderers. `GpuTexFilter` (cvar
+`gpu_texfilter`) toggles both the CLUT/overlay sampling in the 3D pass and the
+present filter for the Log layer — bodies, sprites and HUD — wherever the
+present scales it. `RenderQuality` (cvar `quality`) sets the render scale 1x,
+2x or 4x:
+`GpuRenderer_SetRenderQuality` (`../LIB386/COMMON/GPURENDERER_COMMON.CPP`)
+rebuilds the offscreen target at the new size. The tier scales only what the
+GPU draws: body polygons decline the intake (`GpuRenderer_RenderTriangleList`
+returns 0 while `Fill_Flag_ZBuffer` is clear) and rasterize into the software
+`Log`, so actors keep native resolution regardless of the tier — the Log layer
+follows the Bilinear present filter instead. The boot path
+read (`Renderer_LoadBootQuality`, `../SOURCES/RENDER_SWITCH.CPP`) folds a
+stored 3 into 4, and a runtime backend switch replays the stored quality,
+because `GpuRenderer_Init` starts a fresh backend at native scale.
+
+The frame boundary is owned by the renderer: `GpuRenderer_BeginFrame` runs at
+the top of `AffScene` (`../SOURCES/OBJECT.CPP`) and `GpuRenderer_ClearFBO` at
+the top of `RefreshGrille` (`../SOURCES/INTEXT.CPP`). A frame that redraws
+terrain clears the offscreen target; a frame that only redraws objects
+(`AFF_OBJETS`) keeps the previous 3D colour and depth, matching the software
+Z-buffer, so an idle scene is not wiped to black. That paused colour would
+otherwise keep each static-camera frame's shadow and animated-poly paint as an
+accumulating smear, so the object pass restores the terrain snapshot from the
+end of the terrain pass (see the seam above). After the terrain pass the
+software `Screen`/`PtrZBuffer` buffers are refilled from the target (see the
+readback seam above) so object occlusion works under a GPU backend.
+
+Two composite rules keep the GPU output matching the software present, whose
+only overlay mapping is `palette index 0 = opaque black`:
+
+- **NZW depth test.** Batches under a `Fill_Flag_NZW` filler depth-test
+  `GEQUAL` with no depth write, the mirror of the software fillers' per-pixel
+  `PtrZBuffer[offset] >= zInt` test. An exterior body flagged
+  `OBJ_ZBUFFER`/`OBJ_IN_WATER` (e.g. a crab or dragonfly, drawn to the target)
+  is therefore culled where terrain is nearer than it instead of overpainted
+  over walls; heavier occlusion still writes depth, and coplanar NZW polys
+  cannot fight one another because the batch never writes depth.
+- **Opaque overlay regions.** A modal UI that paints index-0 black (the
+  inventory slots; the behaviour modal's cadre strokes and empty life/magic
+  bars) pins its rectangle with `GpuRenderer_SetOverlayOpaqueRect`
+  (`../SOURCES/INVENT.CPP` at `MenuInventory` entry, `../SOURCES/COMPORTE.CPP`
+  at `MenuComportement` entry; each clears at exit); inside it the present
+  shader maps index 0 to opaque black (on the ARGB present, any texel short of
+  opaque, the console's shade included, goes over black), outside it the
+  frozen 3D scene still shows through the overlay's holes. The inventory wheel and name box, and the behaviour box plus
+  its info bar, are inside those rects; the plate above keeps the shaded
+  content non-zero so the shade maps real scene indices through the CLUT.
 
 Remaining work:
 

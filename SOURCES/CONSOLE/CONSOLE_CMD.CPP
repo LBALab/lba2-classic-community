@@ -1,6 +1,7 @@
 #include "../AUDIO_CONSOLE.H"
 #include <SYSTEM/INPUT_FLOW.H>
 #include "CONSOLE.H"
+#include "../RENDER_SWITCH.H" /* Renderer_ApplyChoice (renderer) */
 #include "CONSOLE_STATE.H"
 #include "CONSOLE_GIVE.H"
 #include "../C_EXTERN.H"
@@ -1775,6 +1776,30 @@ static void cmd_vsync(int argc, const char *argv[]) {
     }
 }
 
+/* renderer [software|opengl|sdl3gpu]: the Display menu's Renderer row from the
+   console, to switch the live renderer back and forth without the menu. */
+static void cmd_renderer(int argc, const char *argv[]) {
+    if (argc < 2) {
+        Console_Print("Renderer: %s", GpuRenderer_BackendName(GpuRenderer_ActiveBackend()));
+        Console_Print("Usage: renderer <software|opengl|sdl3gpu>");
+        return;
+    }
+    GpuRendererBackendId id;
+    if (!strcasecmp(argv[1], "software")) {
+        id = GPU_RENDERER_BACKEND_NONE;
+    } else if (!strcasecmp(argv[1], "opengl")) {
+        id = GPU_RENDERER_BACKEND_OPENGL;
+    } else if (!strcasecmp(argv[1], "sdl3gpu")) {
+        id = GPU_RENDERER_BACKEND_SDL3GPU;
+    } else {
+        Console_Print("renderer: bad arg '%s' (use software|opengl|sdl3gpu).", argv[1]);
+        return;
+    }
+    const S32 ok = Renderer_ApplyChoice(id);
+    Console_Print("Renderer: %s%s", GpuRenderer_BackendName(GpuRenderer_ActiveBackend()),
+                  ok ? "" : " (the one asked for could not start)");
+}
+
 /* fixedtimestep [on|off|toggle|<ms>]: issue #358. Throttle the simulation to advance at
    most once per <ms> of game-time (on = 16 = ~60 Hz) so movement/animation stops speeding
    up or freezing above 60 fps (vsync off, high-refresh). off/0 restores per-frame sim.
@@ -2609,6 +2634,13 @@ void Console_RegisterAll(void) {
                               "Toggle vertical sync (no args = show state)",
                               "vsync [on|off|toggle]",
                               "Caps the frame rate to the display refresh. Persists to lba2.cfg (VSync key).");
+
+    Console_RegisterCommandEx("renderer", cmd_renderer,
+                              "Switch the renderer (no args = show the live one)",
+                              "renderer [software|opengl|sdl3gpu]",
+                              "The Display menu's Renderer row: remakes the window for the renderer and "
+                              "starts it, falling back to software if it cannot start. Not stored; the "
+                              "menu row is.");
 
     Console_RegisterCommandEx("fixedtimestep", cmd_fixedtimestep,
                               "Throttle the sim to ~60 Hz so movement is frame-rate independent",

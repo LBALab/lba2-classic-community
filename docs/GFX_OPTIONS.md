@@ -13,6 +13,13 @@ All four are off by default, so a stock run renders exactly as before. Three of 
 | Interior render scaling | (none) | (none) | (none) | `LBA2_ISO_DIV` | 1 off, 2 to 4 |
 | Present filter | Scaling | `gfx_presentfilter` | `PresentFilter` | `LBA2_PRESENT_FILTER` | 0 nearest, 1 linear, 2 pixelart |
 
+The GPU renderers ([RENDERER.md](RENDERER.md)) have two options of their own, at the GL backend's original defaults (bilinear on; native 1×, the no-op tier). The GPU has no horizontal-only filter, so its texture filtering is a key of its own.
+
+| Option | Console | lba2.cfg | Environment | Values |
+|--------|---------|----------|-------------|--------|
+| GPU texture filtering | `gpu_texfilter` | `GpuTexFilter` | (none) | 0 nearest, 1 bilinear |
+| GPU render quality | `quality` | `RenderQuality` | (none) | 1 native, 2 2×, 4 4× |
+
 **Texture filtering** smooths magnified texels on terrain, sea, and sky. The rasterizer works in palette indices, where averaging two entries is meaningless, so the blend is a precomputed table of the nearest palette index to each 25/50/75% RGB mix. Costs roughly 7% of frame time on terrain and 4% on a sea-heavy view at 1728x1080 with the 4-tap setting.
 
 **Dithered shading** applies an ordered dither to Gouraud shade rows, which softens the 16-step banding of the original palette ramps.
