@@ -29,6 +29,119 @@
 
 extern S32 FlagAnimWhoSpeak; // MESSAGE.CPP
 
+// Opaque world-sprite GPU attempt (GpuScene). Returns TRUE when the quad
+// landed in the FBO and Log's opaque footprint was punched; FALSE leaves
+// the caller on AffGraph / ScaleSprite. Interior stamps iso brick-grid depth;
+// exterior re-rotates the world point and uses the same GET_ZO the terrain
+// tiles carry. Raw sprites at a scale factor take DrawScaleSprite, whose
+// walk reproduces ScaleSprite's sampling before the quad depth-tests.
+static S32 TryGpuWorldSprite(S32 xp, S32 yp, S32 sprite, S32 xw, S32 yw,
+                             S32 zw) {
+    const void *bank;
+    S32 rawFormat;
+    U16 zo;
+
+    if (!GpuScene || !GpuRenderer_IsActive()) {
+        return 0;
+    }
+    if (sprite >= 100) {
+        bank = HQR_Get(HQRPtrSprite, sprite);
+        rawFormat = 0;
+    } else {
+        bank = HQR_Get(HQRPtrSpriteRaw, sprite);
+        rawFormat = 1;
+    }
+    if (bank == NULL) {
+        return 0;
+    }
+    if (CubeMode == CUBE_INTERIEUR) {
+        zo = GpuRenderer_IsoWorldZO(xw / SIZE_BRICK_XZ, yw / SIZE_BRICK_Y,
+                                    zw / SIZE_BRICK_XZ);
+    } else {
+        LongWorldRotatePoint(xw, yw, zw);
+        zo = GET_ZO(CameraZr - Z0);
+    }
+    if (rawFormat && ScaleFactorSprite != DEF_SCALE_FACTOR) {
+        return GpuRenderer_DrawScaleSprite(xp, yp, ScaleFactorSprite,
+                                           ScaleFactorSprite, zo, bank);
+    }
+    return GpuRenderer_DrawSprite(0, xp, yp, zo, bank, rawFormat);
+}
+
+// Same attempt for an Anim3DS frame: one RLE graph at index 0 of the HQR
+// entry (AffGraph(0, ...) shape), always at DEF_SCALE_FACTOR.
+static S32 TryGpuAnim3DSprite(S32 xp, S32 yp, S32 num, S32 xw, S32 yw,
+                              S32 zw) {
+    const void *bank;
+    U16 zo;
+
+    if (!GpuScene || !GpuRenderer_IsActive()) {
+        return 0;
+    }
+    bank = GetPtrAnim3DS(num);
+    if (bank == NULL) {
+        return 0;
+    }
+    if (CubeMode == CUBE_INTERIEUR) {
+        zo = GpuRenderer_IsoWorldZO(xw / SIZE_BRICK_XZ, yw / SIZE_BRICK_Y,
+                                    zw / SIZE_BRICK_XZ);
+    } else {
+        LongWorldRotatePoint(xw, yw, zw);
+        zo = GET_ZO(CameraZr - Z0);
+    }
+    return GpuRenderer_DrawSprite(0, xp, yp, zo, bank, 0);
+}
+
+// TYPE_EXTRA opaque raw sprite: EXTRA_TRANSPARENT (blend table) stays on the
+// software blitter; opaque draws take DrawSprite at 1:1 and DrawScaleSprite
+// under CalculeScaleFactorSprite's factor.
+static S32 TryGpuExtraSprite(S32 xp, S32 yp, S32 num, S32 xw, S32 yw,
+                             S32 zw) {
+    const void *bank;
+    U16 zo;
+
+    if (!GpuScene || !GpuRenderer_IsActive()) {
+        return 0;
+    }
+    bank = HQR_Get(HQRPtrSpriteRaw, num);
+    if (bank == NULL) {
+        return 0;
+    }
+    if (CubeMode == CUBE_INTERIEUR) {
+        zo = GpuRenderer_IsoWorldZO(xw / SIZE_BRICK_XZ, yw / SIZE_BRICK_Y,
+                                    zw / SIZE_BRICK_XZ);
+    } else {
+        LongWorldRotatePoint(xw, yw, zw);
+        zo = GET_ZO(CameraZr - Z0);
+    }
+    if (ScaleFactorSprite != DEF_SCALE_FACTOR) {
+        return GpuRenderer_DrawScaleSprite(xp, yp, ScaleFactorSprite,
+                                           ScaleFactorSprite, zo, bank);
+    }
+    return GpuRenderer_DrawSprite(0, xp, yp, zo, bank, 1);
+}
+
+// Blend-sprite GPU attempt (GpuScene phase 3). Returns TRUE when the table
+// compose landed in the FBO (Screen* published) and ScaleSpriteTransp must
+// not run; FALSE leaves the caller on ScaleSpriteTransp. Unlike the opaque
+// path the scaled walk is supported, so no scale gate: CalculeScaleFactorSprite
+// essentially always leaves extras scaled. No world Z: ScaleSpriteTransp
+// composes unconditionally and this hook must match.
+static S32 TryGpuBlendSprite(S32 xp, S32 yp, S32 num, S32 factor,
+                             const void *transPal) {
+    const void *bank;
+
+    if (!GpuScene || !GpuRenderer_IsActive()) {
+        return 0;
+    }
+    bank = HQR_Get(HQRPtrSpriteRaw, num);
+    if (bank == NULL) {
+        return 0;
+    }
+    return GpuRenderer_DrawBlendSprite(xp, yp, factor, factor, bank,
+                                       transPal);
+}
+
 //#########################################################################
 // Memorisation de l'anim et de la frame en cours au moment d'un changement
 // de cube pour reprendre exactement a la même anim/frame dans le cube de
@@ -5130,12 +5243,18 @@ S32 AffOneObject(T_SORT *pt) {
             // sprites
             if (ClipXMin <= ClipXMax
                                 AND ClipYMin <= ClipYMax) {
-                PtrAffGraph(SpriteX, SpriteY, num);
+                if (!TryGpuWorldSprite(SpriteX, SpriteY, num, ptrobj->Obj.X,
+                                       ptrobj->Obj.Y, ptrobj->Obj.Z)) {
+                    PtrAffGraph(SpriteX, SpriteY, num);
+                }
                 UnsetClip();
                 SetClip(ScreenXMin, ScreenYMin, ScreenXMax, ScreenYMax);
             }
         } else {
-            PtrAffGraph(SpriteX, SpriteY, num);
+            if (!TryGpuWorldSprite(SpriteX, SpriteY, num, ptrobj->Obj.X,
+                                   ptrobj->Obj.Y, ptrobj->Obj.Z)) {
+                PtrAffGraph(SpriteX, SpriteY, num);
+            }
             SetClip(ScreenXMin, ScreenYMin, ScreenXMax, ScreenYMax);
         }
 
@@ -5227,10 +5346,16 @@ S32 AffOneObject(T_SORT *pt) {
             // sprites
             if (ClipXMin <= ClipXMax
                                 AND ClipYMin <= ClipYMax) {
-                AffGraph(0, SpriteX, SpriteY, GetPtrAnim3DS(num));
+                if (!TryGpuAnim3DSprite(SpriteX, SpriteY, num, ptrobj->Obj.X,
+                                        ptrobj->Obj.Y, ptrobj->Obj.Z)) {
+                    AffGraph(0, SpriteX, SpriteY, GetPtrAnim3DS(num));
+                }
             }
         } else {
-            AffGraph(0, SpriteX, SpriteY, GetPtrAnim3DS(num));
+            if (!TryGpuAnim3DSprite(SpriteX, SpriteY, num, ptrobj->Obj.X,
+                                    ptrobj->Obj.Y, ptrobj->Obj.Z)) {
+                AffGraph(0, SpriteX, SpriteY, GetPtrAnim3DS(num));
+            }
             SetClip(ScreenXMin, ScreenYMin, ScreenXMax, ScreenYMax);
         }
 
@@ -5295,11 +5420,16 @@ S32 AffOneObject(T_SORT *pt) {
             CalculeScaleFactorSprite(ptrextra->PosX, ptrextra->PosY, ptrextra->PosZ, ptrextra->Scale);
 
             if (ptrextra->Flags & EXTRA_TRANSPARENT) {
-                ScaleSpriteTransp(0, SpriteX, SpriteY,
-                                  ScaleFactorSprite, ScaleFactorSprite,
-                                  HQR_Get(HQRPtrSpriteRaw, num),
-                                  PtrTransPal);
-            } else {
+                if (!TryGpuBlendSprite(SpriteX, SpriteY, num,
+                                       ScaleFactorSprite, PtrTransPal)) {
+                    ScaleSpriteTransp(0, SpriteX, SpriteY,
+                                      ScaleFactorSprite, ScaleFactorSprite,
+                                      HQR_Get(HQRPtrSpriteRaw, num),
+                                      PtrTransPal);
+                }
+            } else if (!TryGpuExtraSprite(SpriteX, SpriteY, num,
+                                          ptrextra->PosX, ptrextra->PosY,
+                                          ptrextra->PosZ)) {
                 ScaleSprite(0, SpriteX, SpriteY,
                             ScaleFactorSprite, ScaleFactorSprite,
                             HQR_Get(HQRPtrSpriteRaw, num));
@@ -6071,7 +6201,9 @@ startaffscene:
 
             SetClip(ScreenXMin, ScreenYMin, ScreenXMax, ScreenYMax);
             ColorFont(ptrdisp->Info);
-            Font(ScreenXMin, ScreenYMin, string);
+            if (!TryGpuIncrustText(ScreenXMin, ScreenYMin, string)) {
+                Font(ScreenXMin, ScreenYMin, string);
+            }
 
             if (ClipXMin <= ClipXMax
                                 AND ClipYMin <= ClipYMax) {
@@ -6106,9 +6238,13 @@ startaffscene:
                     y = ScreenYMin;
 
                     ColorFont(0);
-                    Font(x + 2, y + 4, string);
+                    if (!TryGpuIncrustText(x + 2, y + 4, string)) {
+                        Font(x + 2, y + 4, string);
+                    }
                     ColorFont(((ptrdisp->Info & 0xFF00) >> 8) * 16 + 14);
-                    Font(x, y, string);
+                    if (!TryGpuIncrustText(x, y, string)) {
+                        Font(x, y, string);
+                    }
                     BoxMovingAdd(ClipXMin, ClipYMin, ClipXMax, ClipYMax);
                 }
             } else {            // Speak Only
@@ -6138,9 +6274,13 @@ startaffscene:
                 y = ScreenYMin;
 
                 ColorFont(BLACK);
-                Font(x + 2, y + 4, string);
+                if (!TryGpuIncrustText(x + 2, y + 4, string)) {
+                    Font(x + 2, y + 4, string);
+                }
                 ColorFont(ptrdisp->Info);
-                Font(x, y, string);
+                if (!TryGpuIncrustText(x, y, string)) {
+                    Font(x, y, string);
+                }
                 BoxMovingAdd(ClipXMin, ClipYMin, ClipXMax, ClipYMax);
             }
             break;
@@ -6159,7 +6299,9 @@ startaffscene:
             }
 
             ScaleFactorSprite = DEF_SCALE_FACTOR;
-            PtrAffGraph(SpriteX, SpriteY, ptrdisp->Num);
+            if (!TryGpuIncrustSprite(SpriteX, SpriteY, ptrdisp->Num)) {
+                PtrAffGraph(SpriteX, SpriteY, ptrdisp->Num);
+            }
             SetClip(ScreenXMin, ScreenYMin, ScreenXMax, ScreenYMax);
 
             if (ClipXMin <= ClipXMax
@@ -6197,7 +6339,9 @@ startaffscene:
 
             SetClip(ScreenXMin, ScreenYMin, ScreenXMax, ScreenYMax);
             ColorFont(155);
-            Font(ScreenXMin, ScreenYMin, string);
+            if (!TryGpuIncrustText(ScreenXMin, ScreenYMin, string)) {
+                Font(ScreenXMin, ScreenYMin, string);
+            }
 
             if (ClipXMin <= ClipXMax
                                 AND ClipYMin <= ClipYMax) {

@@ -262,6 +262,193 @@ path untouched and the ASM equivalence tests free of GPU dependencies:
   receives the darken its own pixels received when they shared one
   buffer.
 
+- **`GpuScene` and the interior brick grid.** cfg key `GpuScene`, cvar
+  `gpuscene`, default 0. With the flag on and a backend active, the base
+  brick blits in `AffBrickBlock` / `AffBrickBlockOnly` go through
+  `GpuRenderer_DrawBrick`: COMMON shelf-packs the cube's `BufferBrick`
+  bank into one RG8 page (R = palette index, G = valid; AffGraph RLE skips
+  leave G = 0 so the shader discards and the FBO keeps what was there),
+  batches quads as polyMode 7 (nearest, no light), and each
+  backend samples that page through `uAtlas` when polyMode is 7
+  (`TexUpdateBricks` on the vtable; GL uses LUMINANCE_ALPHA). Each quad carries `GpuRenderer_IsoWorldZO(x,y,z)` —
+  the fixed iso camera's `x+z` depth axis inverted into aZ — on all six
+  vertices; while `GpuRenderer_SetSceneInterior` marks the cube interior
+  (set from `CubeMode` in `RefreshGrille` beside the scene clear index),
+  those quads depth-test `GEQUAL` and depth-write, so the nearer brick
+  wins regardless of grid draw order and later sprites can test against
+  the nearest room surface. Interior body/NZW batches under the same
+  mark force depth-test and depth-write off (`TYPE_ISO` leaves `Pt_ZO`
+  untouched; the front-wall re-blit pasted into the `Log` above them
+  remains the body occlusion).
+  Exterior keeps the terrain-only depth scheme and never draws brick
+  quads. `InitGrille` calls `GpuRenderer_SetBrickBank` after
+  `LoadUsedBrick`; `FreeGrille` passes NULL. Successful enqueues arm
+  `s_fboHasRoom` (cleared by `GpuRenderer_ClearFBO` and the lifecycle
+  resets), the interior half of the body/NZW intake gate. With the flag
+  off, or on the software path, every hook falls through to `AffGraph`
+  unchanged. With the flag on, interior bodies and the 3D pass join the
+  FBO (see 3D pass above), while the front-wall re-blit, Z-masks and HUD
+  stay in the Log.
+
+  Two Log/Screen rules keep that split correct. The re-blit is a
+  `CopyMask` paste: `DrawOverBrick`, `DrawOverBrick3` and
+  `DrawOverBrickCage` all funnel through `ReBlitOverActorBrick`
+  (`../SOURCES/GRILLE.CPP`), which copies wall pixels **from `Screen`**
+  into `Log` over the body — and over any sprite the same frames drew
+  there, so the wall sits in front of both, exactly as in software. `BufferMaskBrick` gates which texels the paste writes and
+  `Screen` supplies the composited room, so where two bricks overlap on
+  screen the plate holds the depth-winning neighbour rather than the
+  re-blit brick's own spans. `Screen` therefore has to hold that plate:
+  with the flag on `Cls` leaves `Log` empty while `RefreshGrille` paints
+  only the FBO, so `AFF_ALL` calls
+  [`AffGrille_BuildScreenPlate`](../SOURCES/GRILLE.CPP) — one forced
+  `AffGraph` pass under `GpuRenderer_IsSceneInterior()` — instead of the
+  `CopyScreen(Log, Screen)` mirror the exterior path runs, and the two 2D
+  modals that shade through `Screen` rebuild a plate on demand
+  (`AffGrille_BuildScreenPlate` from the inventory wheel and the behaviour
+  modal, each gated on the same interior rule). And `BoxClean` /
+  `DefaultBoxOneClean` restores `Screen`→`Log` by default, which would
+  paint that plate over FBO bodies in the dirty regions — `AffScene` sets
+  `BoxOneClean` to `DefaultBoxOneClear` (clear to 0) under the same
+  interior rule, back to the default otherwise, so mid-dialog `BoxClean`
+  callers inherit it. The clear costs `OBJ_BACKGROUND` objects their
+  baked copy — `AFF_OBJETS` skips them in software because `BoxClean`
+  restores what `AFF_ALL` baked — so under the same interior rule
+  `AffScene` draws them like any other object. All of it is dead with the
+  flag off.
+
+- **`GpuScene` and opaque world sprites.** With the flag on, the three
+  world-sprite sites in `AffOneObject` (`../SOURCES/OBJECT.CPP` —
+  `TYPE_OBJ_SPRITE`, `TYPE_OBJ_ANIM_3DS`, and the opaque branch of
+  `TYPE_EXTRA`) try `GpuRenderer_DrawSprite` first: COMMON shelf-packs
+  that HQR entry into a separate RG8 page (same layout as the brick atlas;
+  raw sprites encode color 0 as G = 0) and submits a polyMode-7 quad with
+  `spriteAtlas = 1`, so the backend binds the sprite texture through
+  `TexUpdateSprites`. Interior quads take no depth-test/write — software
+  `AffGraph` never Z-tests, iso floor tiles under a standing sprite would
+  fail `GEQUAL` against brick depth, and front-wall occlusion is already
+  `DrawRecover3`'s re-blit into Log. Exterior quads depth-test `GEQUAL`
+  with no depth-write against terrain depth (re-rotate the world point and
+  stamp `GET_ZO(CameraZr - Z0)`). On success the clipped
+  opaque footprint in Log is punched to palette index 0 so the present
+  composite shows the FBO quad; interior still runs `DrawRecover3` for the
+  front-wall re-blit. Scaled raw draws — `ScaleFactorSprite != 65536`, which
+  is what `CalculeScaleFactorSprite` (`../SOURCES/EXTFUNC.CPP`) hands every
+  exterior raw world sprite and most opaque `TYPE_EXTRA` sprites — take
+  `GpuRenderer_DrawScaleSprite` instead of declining: `GpuBlend_Walk`
+  reproduces `ScaleSprite`'s 16.16 sampling and `Screen*` publication into a
+  scratch buffer (the walk is the software walk's line-for-line mirror,
+  host-tested byte for byte against `ScaleSpriteTransp` in
+  `tests/gpu_blend_walk`, which is ASM-anchored; `ScaleSprite` itself is
+  ASM-anchored by `tests/SVGA/test_scalespi`), the walked rect is
+  shelf-packed into the sprite page (R = walked source index, G = index != 0),
+  and the quad batches exactly like `DrawSprite`'s — same interior/exterior
+  depth rules — so terrain occlusion is the FBO `GEQUAL` test rather than a
+  `ZBufBoxOverWrite2` pass over the Log footprint, which is punched only
+  where the walk wrote a non-zero texel. HUD sites stay software; the
+  `EXTRA_TRANSPARENT` branch takes the GPU path below.
+
+- **`GpuScene` and blend sprites.** The `EXTRA_TRANSPARENT` branch of
+  `AffOneObject` (`../SOURCES/OBJECT.CPP`) tries `GpuRenderer_DrawBlendSprite`
+  first and falls back to software with `Log` untouched when it declines
+  (no backend, no walk, or a failed scene copy). `GpuBlend_Walk` — host-tested
+  byte-for-byte against the software walk (`tests/gpu_blend_walk`) —
+  reproduces the source indices `ScaleSpriteTransp` would read, and the pack
+  captures each rect texel's live `Log` index beside it. The backend uploads
+  a rect-sized source/Log page (GL: `GL_LUMINANCE_ALPHA`, with unpack
+  alignment forced to 1 so odd rect widths keep their rows), the 256×256 `PtrTransPal` table, and a rect copy of
+  the scene colour whose alpha byte is the destination palette index; only
+  after that copy succeeds is the rect's `Log` footprint punched to index 0
+  where the sprite writes, so the present shows the FBO result through the
+  same overlay hole `Common_PunchSpriteLog` opens for opaque sprites. The
+  mode-8 fragment (the CLUT fragment shader) discards source index 0, lets the `Log`
+  byte win over the scene alpha where the software path reads `Log`, looks
+  the table up as row = source / column = destination, and writes the result
+  index into the colour's alpha so the next blend sprite composes on top of
+  it. Draws replace colour and alpha outright (`blend = 0`) with no
+  depth-test or depth-write: software composes into `Log` unconditionally,
+  and `DrawRecover3` never follows a blend sprite (the sentinel bounds leave
+  the clip window empty after the caller's `SetClip`). The GL clip scissor
+  floors its low edge and ceils its high edge when it maps an engine clip
+  window through `screenScale`: a truncated edge dropped the top device row
+  of any window whose mapped height landed off-integer, which is every blend
+  rect — the topmost row of every blend sprite went undrawn until the
+  rounding was fixed.
+
+- **`GpuScene` and flow particles.** With the flag on and a backend live,
+  `AffParticleFlow` (`../SOURCES/FLOW.CPP`) defers its exterior dots: each
+  projected dot collects its screen position and colour, and after the loop
+  the batch draws them one `GpuRenderer_DrawFlowDot` at a time. The depth
+  each dot faces is `ZBufBoxOverWrite2`'s row-constant test over the flow's
+  bounding box — `GetRecoverDepth` (the z0/z1 prelude `DrawRecover` already
+  had, now its own function in `../SOURCES/INTEXT.CPP`) expanded with the
+  software sweep's `Fill_ZBuffer_Factor`, `IncZ` across the published
+  `ScreenYMin..ScreenYMax` bounds and `>>16` — so every dot row carries its
+  own `zoTop`/`zoBot` and the dot is submitted as two row quads: a single
+  quad would interpolate depth diagonally where the software test is
+  constant per scanline row, and the two disagree at the box edge. Each dot
+  shelf-packs a 2×2 texel pair into the sprite page (R = palette index,
+  G = index != 0, so colour 0 still punches as a hole), batches as an
+  opaque sprite (exterior `GEQUAL` against terrain depth, no depth-write)
+  and punches the same 2×2 `Log` footprint `BoxFlow` would, so the present
+  shows the FBO dot through the overlay hole. The object's `DrawRecover`
+  box still runs — its `BoxMovingAdd` dirty-box contract does not depend on
+  the dots. A dot `BoxFlow`'s clip would have rejected is consumed at that
+  same test; an atlas shelf with no room falls back to software `BoxFlow`.
+  Interior cubes under the flag draw immediately (`GpuRenderer_DrawFlowDot`
+  with `zo` 0, which passes every `GEQUAL` test, same fallback), and with
+  the flag off the hook declines so the dot takes `BoxFlow` exactly as
+  before.
+
+- **`GpuScene` and HUD text.** With the flag on and a backend live, the
+  `AffScene` incrust loop's text sites (`INCRUST_NUM`, `INCRUST_TEXT`'s
+  shadow + colour, `INCRUST_SYS_TEXT`, `INCRUST_CMPT` in
+  `../SOURCES/OBJECT.CPP`) and `DrawBulle` (`../SOURCES/INCRUST.CPP`) try
+  `TryGpuIncrustText` first and fall back to `Font` when it returns 0;
+  `GpuRenderer_DrawHudText` (`../LIB386/COMMON/GPURENDERER_COMMON.CPP`)
+  mirrors `Font` / `AffMask` / `ClippingMask` — a cursor walk for ink
+  bounds and the `Screen*` publication a visible glyph leaves behind (a
+  fully outside glyph leaves the previous publication, spaces advance by
+  `InterSpace`), then each glyph's RLE decoded into one shelf-reserved
+  sprite page (R = `ColMask`, G = 1 on written texels; the slot is zeroed
+  first so a stale texel can never punch) and batched as an opaque sprite
+  at `ZO` 0: exterior `GEQUAL` passes at the nearest depth with no
+  depth-write, interior takes no test, so terrain and room never
+  Z-occlude a HUD glyph. Only G = 1 texels inside clip ∩ bounds punch the
+  `Log`, so the present shows the FBO glyph through the same hole
+  software left. It returns 1 when consumed — spaces-only and fully
+  clipped strings count, where `Font` would have drawn nothing — and 0
+  otherwise (an atlas shelf with no room is one such 0), which is the
+  fallback signal. The `INCRUST_SPRITE` `PtrAffGraph` site and `DrawBulle`
+  take `TryGpuIncrustSprite` the same way: `sprite >= 100` reads the
+  goodies bank (`HQRPtrSprite`, AffGraph RLE) and anything else the raw
+  bank, exactly as `PtrAffGraph` splits them, with
+  `ScaleFactorSprite != DEF_SCALE_FACTOR` routing through
+  `GpuRenderer_DrawScaleSprite`. Both helpers decline with the flag off,
+  with no backend live, or while a modal overlay rect is pinned
+  (`GpuRenderer_IsOverlayOpaque` mirrors the present shader's
+  `uOpaqueRect` test — the index-0-as-opaque-black rule inside the pinned
+  rect would surface the punch as black instead of the glyph). Text that
+  never passes through the incrust loop — the game menu's rows, the
+  dialogue, the pause menu, the inventory and behaviour plates — stays in
+  the Log.
+
+Init (`GpuRenderer_Init` after `InitGraphics` in `../SOURCES/INITADEL.C`,
+through `Renderer_InitBootBackend` in `../SOURCES/RENDER_SWITCH.CPP`) and
+shutdown (`atexit`) are wired; init failure falls back to software with a
+warning. A GL context attaches only to a window made for OpenGL, and an SDL3
+GPU device refuses the window the software present built, so the boot choice
+is made before `InitGraphics`: `Renderer_PrepareBootSurface` sets the
+surface (`Window_SetSurface`) and the window is created with it (see Platform
+layer above). A runtime switch — the `renderer` console command — goes through
+`Renderer_ApplyChoice`
+(`../SOURCES/RENDER_SWITCH.CPP`): it tears down the backend, sets the
+target's surface, which remakes the window, and re-inits, falling back to
+software on any failure — the same fallback path a boot-time failure uses.
+Either way the game loop draws the next frame whole (`Renderer_TakeRedraw`,
+asked just before `AffScene`): the scene drawn so far went with the backend
+that drew it. The switch can run inside a present, in the middle of
+`AffScene`, whose caller then resets `FirstTime`, so it is not set there.
 
 ## Matching the software fillers
 
