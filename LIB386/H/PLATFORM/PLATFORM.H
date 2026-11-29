@@ -125,6 +125,21 @@ typedef enum PlatformPresentFilter {
     PLATFORM_FILTER_PIXELART = 2 /* crisp texel interiors, interpolated seams */
 } PlatformPresentFilter;
 
+/* What the window carries. A software surface presents indexed frames through
+   window.present. An OpenGL surface carries a context the GL renderer draws
+   through (the gl group); a GPU-device surface is a bare window the host's own
+   GPU renderer claims (window.gpu_renderer). Changing the kind recreates the
+   native window; its size, fullscreen state and title are kept. */
+typedef enum PlatformSurfaceKind {
+    PLATFORM_SURFACE_SOFTWARE = 0,
+    PLATFORM_SURFACE_OPENGL = 1,
+    PLATFORM_SURFACE_GPU_DEVICE = 2
+} PlatformSurfaceKind;
+
+/* The host's own GPU renderer: an implementation of the engine's renderer
+   contract (GPU/GPURENDERER_BACKEND.H), opaque to this one. */
+struct GpuRendererBackend;
+
 typedef struct PlatformCapabilities {
     bool windowed;
     bool transient_window_loss;
@@ -178,8 +193,30 @@ typedef struct PlatformWindow {
     /* Keep the cursor inside the window. The host lifts it while the window
        is unfocused and puts it back on focus, as it does relative mode. */
     void (*set_mouse_grab)(bool enabled);
-    bool (*present)(const PlatformFrame *frame);
+    bool (*present)(const PlatformFrame *frame); /* a software surface only */
+    /* False, with an error, when the host cannot make that kind of surface;
+       the window then carries a software surface. */
+    bool (*set_surface)(PlatformSurfaceKind kind);
+    PlatformSurfaceKind (*surface)(void);
+    /* The surface in pixels, which a high-density display makes larger than
+       size() reports. A GPU renderer's viewport is in these. */
+    bool (*drawable_size)(uint32_t *width, uint32_t *height);
+    /* NULL when the host has no GPU renderer of its own. */
+    const struct GpuRendererBackend *(*gpu_renderer)(void);
 } PlatformWindow;
+
+/* An OpenGL context on an OpenGL surface. The dialect, GLES 2.0 or desktop
+   GL 2.1, is a build decision the backend shares with the GL renderer. Every
+   entry point comes from proc_address, GL 1.1's included, so the engine links
+   no GL library. */
+typedef struct PlatformGL {
+    bool (*create_context)(void);  /* false, with an error, off an OpenGL surface */
+    void (*destroy_context)(void); /* nothing to do without one */
+    bool (*make_current)(void);
+    void *(*proc_address)(const char *name); /* NULL when unknown or without a context */
+    void (*swap)(void);
+    bool (*set_swap_interval)(int32_t interval);
+} PlatformGL;
 
 typedef struct PlatformInput {
     /* The sampled state has PLATFORM_SCANCODE_COUNT entries, 0 or 1 per key. */
@@ -225,6 +262,7 @@ typedef struct PlatformInterface {
     PlatformSystem system;
     PlatformEvents events;
     PlatformWindow window;
+    PlatformGL gl;
     PlatformInput input;
     PlatformHost host;
 } PlatformInterface;

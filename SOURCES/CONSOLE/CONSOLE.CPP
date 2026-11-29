@@ -1291,6 +1291,7 @@ void Console_PrePresent(U32 *frameBuffer, U32 pitch, U32 width, U32 height, cons
             U8 bg = (U8)((base >> 8) & 0xFF);
             U8 bb = (U8)(base & 0xFF);
             U8 r, g, b;
+            U8 a = 0xFF;
             int scol = ((S32)x >= 8) ? (int)((x - 8) / 8) : -1;
             int selected = (rs >= 0 && scol >= rs && scol < re);
 
@@ -1308,6 +1309,12 @@ void Console_PrePresent(U32 *frameBuffer, U32 pitch, U32 width, U32 height, cons
                     r = g = b = 230; /* selection bar (bright paper) */
                 else
                     r = g = b = 20; /* selected glyph (dark ink) */
+            } else if (idx == 0 && (base >> 24) == 0) {
+                /* Background over a see-through pixel: a GPU renderer's picture
+                   lies under it, not in this buffer. Black at 2/5 coverage, which
+                   the renderer's blend turns into the same 3/5 darkening. */
+                r = g = b = 0;
+                a = 102;
             } else if (idx == 0) {
                 /* Background: darken underlying game image for a translucent effect. */
                 r = (U8)((br * 3) / 5);
@@ -1323,7 +1330,7 @@ void Console_PrePresent(U32 *frameBuffer, U32 pitch, U32 width, U32 height, cons
                 g = c[1];
                 b = c[2];
             }
-            dstRow[x] = ((U32)0xFF << 24) | ((U32)r << 16) | ((U32)g << 8) | b;
+            dstRow[x] = ((U32)a << 24) | ((U32)r << 16) | ((U32)g << 8) | b;
         }
     }
 }

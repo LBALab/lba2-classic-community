@@ -226,6 +226,28 @@ char *GetClipboard() {
     return NULL;
 }
 
+/* No OpenGL or GPU-device surface on this host: the window stays software. */
+bool Surface(PlatformSurfaceKind kind) {
+    return kind == PLATFORM_SURFACE_SOFTWARE ? true : Fail("Null platform has no OpenGL or GPU-device surface");
+}
+PlatformSurfaceKind CurrentSurface() { return PLATFORM_SURFACE_SOFTWARE; }
+bool DrawableSize(uint32_t *width, uint32_t *height) {
+    int32_t w = 0, h = 0;
+    if (width == NULL || height == NULL || !Size(&w, &h))
+        return false;
+    *width = (uint32_t)w;
+    *height = (uint32_t)h;
+    return true;
+}
+const struct GpuRendererBackend *NoGpuRenderer() { return NULL; }
+bool NoGLContext() { return Fail("Null platform has no OpenGL context"); }
+void NoGLAction() {}
+void *NoGLProc(const char *) {
+    Fail("Null platform has no OpenGL context");
+    return NULL;
+}
+bool NoGLInterval(int32_t) { return Fail("Null platform has no OpenGL context"); }
+
 PlatformInterface Interface() {
     PlatformInterface api = {};
     api.name = "null";
@@ -265,6 +287,16 @@ PlatformInterface Interface() {
     api.window.set_relative_mouse = DeviceMode;
     api.window.set_mouse_grab = DeviceMode;
     api.window.present = Present;
+    api.window.set_surface = Surface;
+    api.window.surface = CurrentSurface;
+    api.window.drawable_size = DrawableSize;
+    api.window.gpu_renderer = NoGpuRenderer;
+    api.gl.create_context = NoGLContext;
+    api.gl.destroy_context = NoGLAction;
+    api.gl.make_current = NoGLContext;
+    api.gl.proc_address = NoGLProc;
+    api.gl.swap = NoGLAction;
+    api.gl.set_swap_interval = NoGLInterval;
     api.input.keyboard_state = Keyboard;
     api.input.keycode = Keycode;
     api.input.scancode_name = KeyName;

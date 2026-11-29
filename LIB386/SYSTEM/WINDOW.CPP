@@ -39,8 +39,31 @@ bool GetWindowFullscreen() { return g_platform.window.get_fullscreen(); }
 bool Window_IsFullscreen(void) { return g_platform.window.is_fullscreen(); }
 bool Window_SupportsWindowedMode(void) { return g_platform.capabilities.windowed; }
 bool Window_CanLoseNativeWindow(void) { return g_platform.capabilities.transient_window_loss; }
-void Window_SetVSync(int enabled) { g_platform.window.set_vsync(enabled != 0); }
+static void (*s_gpuVSync)(S32 enabled) = NULL;
+static S32 s_vsyncWanted = 1;
+
+void Window_SetGpuVSyncHook(void (*setVSync)(S32 enabled)) {
+    s_gpuVSync = setVSync;
+    if (s_gpuVSync != NULL)
+        s_gpuVSync(s_vsyncWanted);
+}
+
+void Window_SetVSync(int enabled) {
+    s_vsyncWanted = enabled ? 1 : 0;
+    if (s_gpuVSync != NULL)
+        s_gpuVSync(s_vsyncWanted);
+    g_platform.window.set_vsync(enabled != 0);
+}
 bool Window_SetPresentFilter(int mode) { return g_platform.window.set_present_filter((PlatformPresentFilter)mode); }
+bool Window_SetSurface(PlatformSurfaceKind kind) { return g_platform.window.set_surface(kind); }
+PlatformSurfaceKind Window_Surface(void) { return g_platform.window.surface(); }
+bool Window_DrawableSize(U32 *width, U32 *height) { return g_platform.window.drawable_size(width, height); }
+S32 Window_CreateGLContext(void) { return g_platform.gl.create_context() ? TRUE : FALSE; }
+S32 Window_GLMakeCurrent(void) { return g_platform.gl.make_current() ? TRUE : FALSE; }
+void Window_GL_SwapWindow(void) { g_platform.gl.swap(); }
+void Window_DestroyGLContext(void) { g_platform.gl.destroy_context(); }
+void *Window_GLProcAddress(const char *name) { return g_platform.gl.proc_address(name); }
+S32 Window_GLSetSwapInterval(S32 interval) { return g_platform.gl.set_swap_interval(interval) ? TRUE : FALSE; }
 void ManageWindow() {}
 
 void HandleEventsWindow(const PlatformEvent *event) {

@@ -2273,7 +2273,7 @@ static bool ProfileNameOrExit(const char *name, const char *source) {
     return false;
 }
 
-/* Pre-present chain: service the --listen socket, then draw the console overlay.
+/* Present service: poll the --listen socket, then settle the mouse's capture.
  *
  * The socket is polled from here rather than only from Control_TickHook because
  * that hook has a single call site inside MainLoop, and a cinematic, dialogue or
@@ -2281,14 +2281,15 @@ static bool ProfileNameOrExit(const char *name, const char *source) {
  * socket would go dark for the whole modal, which is precisely when it most wants
  * to look. Every mode presents frames, so this is the one point that is always
  * reached. Executing a console command from here is what the console itself
- * already does when it is open during a modal, so it is no new exposure.
+ * already does when it is open during a modal, so it is no new exposure. The
+ * service runs before the frame is read, on every present path, so a command
+ * that switches the renderer or remakes the window takes effect on that frame
+ * rather than under it.
  */
-static void ControlPrePresent(U32 *frameBuffer, U32 pitch, U32 width, U32 height,
-                              const U8 *palette_rgb) {
+static void ControlPresentService(void) {
     Control_ServiceListen();
     /* Every mode presents, so this is where the mouse's capture is decided. */
     MouseCapture_Update();
-    Console_PrePresent(frameBuffer, pitch, width, height, palette_rgb);
 }
 
 int Lba2Main(int argc, char *argv[]) {
@@ -2607,7 +2608,8 @@ int Lba2Main(int argc, char *argv[]) {
 
     /* Console hooks: keyboard toggle/input interception + final-frame overlay compositing. */
     SetEventFilter(Console_FeedEvent);
-    SetPrePresentCallback(ControlPrePresent);
+    SetPresentServiceCallback(ControlPresentService);
+    SetPrePresentCallback(Console_PrePresent);
 
     /* Touch virtual gamepad (Android / mobile). Init before Perftrace so
        timing callbacks nest correctly. No-op on non-Android builds.

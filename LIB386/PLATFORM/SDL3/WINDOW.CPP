@@ -1,5 +1,6 @@
 #include "PRIVATE.H"
 
+#include <PLATFORM/LETTERBOX.H>
 #include <PLATFORM/STAGING_BUFFER.H>
 #include <SYSTEM/ANDROID.H>
 
@@ -15,6 +16,10 @@ uint32_t s_width = 0;
 uint32_t s_height = 0;
 bool s_fullscreen = false;
 SDL_ScaleMode s_scaleMode = SDL_SCALEMODE_NEAREST;
+PlatformSurfaceKind s_surface = PLATFORM_SURFACE_SOFTWARE;
+SDL_GLContext s_glContext = NULL;
+/* Kept for a renderer made later, by a surface change back to software. */
+bool s_vsync = true;
 #ifdef LBA2_SDL3_TESTS
 void (*s_presentationProbe)(SDL_Renderer *) = NULL;
 bool (*s_fullscreenProbe)(SDL_Window *, bool) = NULL;
@@ -103,6 +108,143 @@ bool PresentTexture(void) {
 bool CoerceFullscreen(bool fullscreen) {
     return g_platform.capabilities.windowed ? fullscreen : true;
 }
+
+/* SDL reads these when a window flagged OpenGL is created, so they are set
+   before it. The dialect is the GL renderer's build decision. */
+void SetGLAttributes(void) {
+    SDL_GL_ResetAttributes();
+#ifdef USE_GLES2
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
+#else
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 1);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_COMPATIBILITY);
+#endif
+    SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
+    SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 16);
+    SDL_GL_SetAttribute(SDL_GL_RED_SIZE, 8);
+    SDL_GL_SetAttribute(SDL_GL_GREEN_SIZE, 8);
+    SDL_GL_SetAttribute(SDL_GL_BLUE_SIZE, 8);
+    SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE, 8);
+}
+
+/* The native window alone, at its place and size in points, fullscreen as
+   asked. A fullscreen window takes the display its place is on. */
+SDL_Window *CreateNativeWindow(int x, int y, int width, int height, bool fullscreen, bool opengl) {
+    SDL_PropertiesID props = SDL_CreateProperties();
+    SDL_SetStringProperty(props, SDL_PROP_WINDOW_CREATE_TITLE_STRING, s_title);
+    SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_X_NUMBER, x);
+    SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_Y_NUMBER, y);
+    SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER, width);
+    SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, height);
+    if (opengl)
+        SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_OPENGL_BOOLEAN, true);
+#ifdef __ANDROID__
+    /* Resizable permits portrait rotation, which can race surface teardown.
+       A TV needs fullscreen at creation to avoid a later EGL surface transition;
+       on phones the same property can race the native window's mutex. */
+    if (IsAndroidTVDevice())
+        SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_FULLSCREEN_BOOLEAN, true);
+#else
+    SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_RESIZABLE_BOOLEAN, true);
+    SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_FULLSCREEN_BOOLEAN, fullscreen);
+    /* Without this a scaled display (macOS Retina, a Wayland output with a
+       scale factor) hands the renderer a drawable in points and the system
+       resamples the result up to the panel, on top of the present filter.
+       Window sizes and mouse coordinates stay in points either way. */
+    SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_HIGH_PIXEL_DENSITY_BOOLEAN, true);
+#endif
+    SDL_Window *window = SDL_CreateWindowWithProperties(props);
+    SDL_DestroyProperties(props);
+    if (window == NULL) {
+        Platform_Log(PLATFORM_LOG_ERROR, "Unable to create SDL window.\n"
+                                         "\tSize: %dx%d.\n\tSDL message: %s",
+                     width, height, SDL_GetError());
+        return NULL;
+    }
+    if (s_fullscreen && !SDL_SetWindowFullscreen(window, true)) {
+        Platform_Log(PLATFORM_LOG_WARN, "Unable to switch SDL window to fullscreen.\n"
+                                        "\tSDL message: %s",
+                     SDL_GetError());
+        s_fullscreen = false;
+    }
+    return window;
+}
+
+/* The software surface's renderer and streaming texture on the window. */
+bool AttachSoftwarePresent(uint32_t width, uint32_t height) {
+    s_renderer = SDL_CreateRenderer(s_window, NULL);
+    if (s_renderer == NULL) {
+        Platform_Log(PLATFORM_LOG_ERROR, "Unable to create SDL renderer.\n"
+                                         "\tSDL message: %s",
+                     SDL_GetError());
+        return false;
+    }
+    SDL_SetRenderVSync(s_renderer, s_vsync ? 1 : 0);
+    s_texture = SDL_CreateTexture(s_renderer, SDL_PIXELFORMAT_ARGB8888,
+                                  SDL_TEXTUREACCESS_STREAMING, width, height);
+    if (s_texture == NULL) {
+        Platform_Log(PLATFORM_LOG_ERROR, "Unable to create SDL streaming texture.\n"
+                                         "\tSize: %ux%u.\n\tSDL message: %s",
+                     width, height, SDL_GetError());
+        SDL_DestroyRenderer(s_renderer);
+        s_renderer = NULL;
+        return false;
+    }
+    ApplyScaleMode(s_texture);
+    SetLogicalPresentation(width, height);
+    return true;
+}
+
+void DetachSoftwarePresent(void) {
+#if defined(__ANDROID__) || defined(LBA2_SDL3_TEST_STAGING)
+    StagingBufferFree(&s_staging);
+#endif
+    if (s_texture) {
+        SDL_DestroyTexture(s_texture);
+        s_texture = NULL;
+    }
+    if (s_renderer) {
+        SDL_DestroyRenderer(s_renderer);
+        s_renderer = NULL;
+    }
+}
+
+void DestroyGLContext(void) {
+    if (s_glContext == NULL)
+        return;
+    if (s_window)
+        SDL_GL_MakeCurrent(s_window, NULL);
+    SDL_GL_DestroyContext(s_glContext);
+    s_glContext = NULL;
+}
+
+/* A fullscreen window on macOS lives in its own Space, entered through an
+   animation: destroyed mid-transition, it leaves that Space behind (an empty
+   gray screen) and the next window comes up on the desktop. Any transition is
+   finished and fullscreen left first. The window is then at its windowed
+   place and size again. A host without windows (Android) has neither Space
+   nor windowed place, and keeps its fullscreen: a TV's window is made
+   fullscreen to avoid an EGL surface transition, which leaving would cause. */
+void LeaveFullscreen(void) {
+    if (!g_platform.capabilities.windowed)
+        return;
+    SDL_SyncWindow(s_window);
+    if ((SDL_GetWindowFlags(s_window) & SDL_WINDOW_FULLSCREEN) != 0) {
+        SDL_SetWindowFullscreen(s_window, false);
+        SDL_SyncWindow(s_window);
+    }
+}
+
+void DestroyNativeWindow(void) {
+    if (s_window == NULL)
+        return;
+    LeaveFullscreen();
+    SDL_DestroyWindow(s_window);
+    s_window = NULL;
+}
 } // namespace
 
 extern "C" {
@@ -125,6 +267,7 @@ bool SDL3_InitWindow(const char *title) {
         return false;
     }
     s_title = title;
+    s_surface = PLATFORM_SURFACE_SOFTWARE;
     s_initialized = true;
     return true;
 }
@@ -142,70 +285,32 @@ bool SDL3_IsWindowInitialized(void) { return s_initialized; }
 bool SDL3_CreateWindow(uint32_t width, uint32_t height, bool fullscreen) {
     assert(s_initialized);
     assert(s_window == NULL);
-    fullscreen = CoerceFullscreen(fullscreen);
-    s_fullscreen = fullscreen;
-
-    SDL_PropertiesID props = SDL_CreateProperties();
-    SDL_SetStringProperty(props, SDL_PROP_WINDOW_CREATE_TITLE_STRING, s_title);
-    SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_X_NUMBER, SDL_WINDOWPOS_CENTERED);
-    SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_Y_NUMBER, SDL_WINDOWPOS_CENTERED);
-    SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER, width);
-    SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, height);
-#ifdef __ANDROID__
-    /* Resizable permits portrait rotation, which can race surface teardown.
-       A TV needs fullscreen at creation to avoid a later EGL surface transition;
-       on phones the same property can race the native window's mutex. */
-    if (IsAndroidTVDevice())
-        SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_FULLSCREEN_BOOLEAN, true);
-#else
-    SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_RESIZABLE_BOOLEAN, true);
-    SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_FULLSCREEN_BOOLEAN, fullscreen);
-    /* Without this a scaled display (macOS Retina, a Wayland output with a
-       scale factor) hands the renderer a drawable in points and the system
-       resamples the result up to the panel, on top of the present filter.
-       Window sizes and mouse coordinates stay in points either way. */
-    SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_HIGH_PIXEL_DENSITY_BOOLEAN, true);
-#endif
-    s_window = SDL_CreateWindowWithProperties(props);
-    SDL_DestroyProperties(props);
-    if (s_window == NULL) {
-        Platform_Log(PLATFORM_LOG_ERROR, "Unable to create SDL window.\n"
-                                         "\tResolution: %ux%u.\n\tSDL message: %s",
-                     width, height, SDL_GetError());
+    s_fullscreen = CoerceFullscreen(fullscreen);
+    /* The surface set_surface chose before the window existed, software if none. */
+    if (s_surface == PLATFORM_SURFACE_OPENGL)
+        SetGLAttributes();
+    s_window = CreateNativeWindow(SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, (int)width, (int)height,
+                                  s_fullscreen, s_surface == PLATFORM_SURFACE_OPENGL);
+    if (s_window == NULL && s_surface != PLATFORM_SURFACE_SOFTWARE) {
+        /* No window for that surface (no GL library, say): a software one, as
+           set_surface promises. When that fails too the cause is not the
+           surface, so the kind asked for stays for the next attempt. */
+        s_window = CreateNativeWindow(SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, (int)width, (int)height,
+                                      s_fullscreen, false);
+        if (s_window != NULL) {
+            Platform_Log(PLATFORM_LOG_WARN, "No window for surface kind %d; using software", (int)s_surface);
+            s_surface = PLATFORM_SURFACE_SOFTWARE;
+        }
+    }
+    if (s_window == NULL)
         return false;
-    }
-    if (s_fullscreen && !SDL_SetWindowFullscreen(s_window, true)) {
-        Platform_Log(PLATFORM_LOG_WARN, "Unable to switch SDL window to fullscreen.\n"
-                                        "\tSDL message: %s",
-                     SDL_GetError());
-        s_fullscreen = false;
-    }
-    s_renderer = SDL_CreateRenderer(s_window, NULL);
-    if (s_renderer == NULL) {
-        Platform_Log(PLATFORM_LOG_ERROR, "Unable to create SDL renderer.\n"
-                                         "\tSDL message: %s",
-                     SDL_GetError());
+    if (s_surface == PLATFORM_SURFACE_SOFTWARE && !AttachSoftwarePresent(width, height)) {
         SDL_DestroyWindow(s_window);
         s_window = NULL;
         return false;
     }
-    SDL_SetRenderVSync(s_renderer, 1);
-    s_texture = SDL_CreateTexture(s_renderer, SDL_PIXELFORMAT_ARGB8888,
-                                  SDL_TEXTUREACCESS_STREAMING, width, height);
-    if (s_texture == NULL) {
-        Platform_Log(PLATFORM_LOG_ERROR, "Unable to create SDL streaming texture.\n"
-                                         "\tSize: %ux%u.\n\tSDL message: %s",
-                     width, height, SDL_GetError());
-        SDL_DestroyRenderer(s_renderer);
-        s_renderer = NULL;
-        SDL_DestroyWindow(s_window);
-        s_window = NULL;
-        return false;
-    }
-    ApplyScaleMode(s_texture);
     s_width = width;
     s_height = height;
-    SetLogicalPresentation(width, height);
     HideGameCursor();
     return true;
 }
@@ -248,12 +353,20 @@ bool SDL3_WindowSize(int32_t *width, int32_t *height) {
 }
 
 bool SDL3_ResizeWindow(uint32_t width, uint32_t height, bool keepWindowSize) {
-    if (s_window == NULL || s_renderer == NULL)
+    if (s_window == NULL)
         return false;
     /* Window size and framebuffer size are independent. Automatic per-scene
        downshifts leave the player's window alone; their explicit choice moves it. */
     if (!keepWindowSize)
         SDL_SetWindowSize(s_window, (int)width, (int)height);
+    if (s_surface != PLATFORM_SURFACE_SOFTWARE) {
+        /* A GPU renderer sizes its own target from the frame it is handed. */
+        s_width = width;
+        s_height = height;
+        return true;
+    }
+    if (s_renderer == NULL)
+        return false;
     if (s_texture) {
         SDL_DestroyTexture(s_texture);
         s_texture = NULL;
@@ -274,17 +387,8 @@ bool SDL3_ResizeWindow(uint32_t width, uint32_t height, bool keepWindowSize) {
 }
 
 void SDL3_DestroyWindow(void) {
-#if defined(__ANDROID__) || defined(LBA2_SDL3_TEST_STAGING)
-    StagingBufferFree(&s_staging);
-#endif
-    if (s_texture) {
-        SDL_DestroyTexture(s_texture);
-        s_texture = NULL;
-    }
-    if (s_renderer) {
-        SDL_DestroyRenderer(s_renderer);
-        s_renderer = NULL;
-    }
+    DestroyGLContext();
+    DetachSoftwarePresent();
     if (s_window) {
         SDL_DestroyWindow(s_window);
         s_window = NULL;
@@ -295,16 +399,40 @@ void SDL3_DestroyWindow(void) {
 
 void SDL3_SurfaceCoords(int32_t x, int32_t y, int32_t *sx, int32_t *sy) {
     assert(sx != NULL && sy != NULL);
-    if (s_renderer == NULL || s_width == 0 || s_height == 0) {
+    int windowW = 0;
+    int windowH = 0;
+    const bool gpuSurface = s_surface != PLATFORM_SURFACE_SOFTWARE && s_window != NULL &&
+                            SDL_GetWindowSize(s_window, &windowW, &windowH) && windowW > 0 && windowH > 0;
+    if ((s_renderer == NULL && !gpuSurface) || s_width == 0 || s_height == 0) {
         *sx = x;
         *sy = y;
         return;
     }
-    float logicalX = 0.0f;
-    float logicalY = 0.0f;
-    SDL_RenderCoordinatesFromWindow(s_renderer, (float)x, (float)y, &logicalX, &logicalY);
-    int32_t mappedX = (int32_t)logicalX;
-    int32_t mappedY = (int32_t)logicalY;
+    int32_t mappedX;
+    int32_t mappedY;
+    if (gpuSurface) {
+        /* The GPU renderers draw the frame into Platform_Letterbox's rectangle
+           of the drawable, in pixels. The pointer, in points, is taken to
+           pixels and mapped back through that same rectangle: one computed in
+           points would round differently on a fractional display scale. */
+        int pixelW = windowW;
+        int pixelH = windowH;
+        if (!SDL_GetWindowSizeInPixels(s_window, &pixelW, &pixelH) || pixelW <= 0 || pixelH <= 0) {
+            pixelW = windowW;
+            pixelH = windowH;
+        }
+        const PlatformRect box = Platform_Letterbox((uint32_t)pixelW, (uint32_t)pixelH, s_width, s_height);
+        const double px = (double)x * (double)pixelW / (double)windowW;
+        const double py = (double)y * (double)pixelH / (double)windowH;
+        mappedX = (int32_t)((px - (double)box.x) * (double)s_width / (double)box.w);
+        mappedY = (int32_t)((py - (double)box.y) * (double)s_height / (double)box.h);
+    } else {
+        float logicalX = 0.0f;
+        float logicalY = 0.0f;
+        SDL_RenderCoordinatesFromWindow(s_renderer, (float)x, (float)y, &logicalX, &logicalY);
+        mappedX = (int32_t)logicalX;
+        mappedY = (int32_t)logicalY;
+    }
     if (mappedX < 0)
         mappedX = 0;
     else if (mappedX >= (int32_t)s_width)
@@ -357,6 +485,7 @@ bool SDL3_IsFullscreen(void) {
 }
 
 void SDL3_SetVSync(bool enabled) {
+    s_vsync = enabled;
     if (s_renderer)
         SDL_SetRenderVSync(s_renderer, enabled ? 1 : 0);
 }
@@ -432,5 +561,128 @@ bool SDL3_Present(const PlatformFrame *frame) {
     SDL_UnlockTexture(s_texture);
 #endif
     return converted && PresentTexture();
+}
+
+bool SDL3_SetSurface(PlatformSurfaceKind kind) {
+    if (kind != PLATFORM_SURFACE_SOFTWARE && kind != PLATFORM_SURFACE_OPENGL &&
+        kind != PLATFORM_SURFACE_GPU_DEVICE)
+        return SDL_SetError("Unknown surface kind %d", (int)kind);
+    if (s_window == NULL) {
+        /* Before create: the window is made with this surface. */
+        s_surface = kind;
+        return true;
+    }
+    if (kind == s_surface)
+        return true;
+    /* The three cannot share a window: the software present needs an SDL
+       renderer, a GL context needs a window made for OpenGL, and a GPU device
+       refuses a window that has either. The new window keeps the player's
+       windowed place and size, read out of fullscreen, and what the engine set
+       on the old one: relative mouse, grab, text input. */
+    LeaveFullscreen();
+    int windowX = SDL_WINDOWPOS_CENTERED;
+    int windowY = SDL_WINDOWPOS_CENTERED;
+    int windowW = (int)s_width;
+    int windowH = (int)s_height;
+    SDL_GetWindowPosition(s_window, &windowX, &windowY);
+    SDL_GetWindowSize(s_window, &windowW, &windowH);
+    const bool relative = SDL_GetWindowRelativeMouseMode(s_window);
+    const bool grab = SDL_GetWindowMouseGrab(s_window);
+    const bool textInput = SDL_TextInputActive(s_window);
+    DestroyGLContext();
+    DetachSoftwarePresent();
+    DestroyNativeWindow();
+    if (kind == PLATFORM_SURFACE_OPENGL)
+        SetGLAttributes();
+    s_window = CreateNativeWindow(windowX, windowY, windowW, windowH, s_fullscreen, kind == PLATFORM_SURFACE_OPENGL);
+    const bool made = s_window != NULL;
+    /* SDL's reason for a failure, kept before later calls can replace it. */
+    char reason[256] = "";
+    if (!made)
+        SDL_strlcpy(reason, SDL_GetError(), sizeof(reason));
+    bool presents = true;
+    if (!made || kind == PLATFORM_SURFACE_SOFTWARE) {
+        /* Software asked for, or the other kind failed: a software window again. */
+        if (s_window == NULL)
+            s_window = CreateNativeWindow(windowX, windowY, windowW, windowH, s_fullscreen, false);
+        s_surface = PLATFORM_SURFACE_SOFTWARE;
+        if (s_window == NULL)
+            return SDL_SetError("Unable to make a window for surface kind %d: %s", (int)kind, SDL_GetError());
+        presents = AttachSoftwarePresent(s_width, s_height);
+        if (!presents)
+            SDL_strlcpy(reason, SDL_GetError(), sizeof(reason));
+    } else {
+        s_surface = kind;
+    }
+    /* The window is there either way, so what the engine set comes back. */
+    SDL_SetWindowRelativeMouseMode(s_window, relative);
+    if (grab)
+        SDL_SetWindowMouseGrab(s_window, true);
+    if (textInput)
+        SDL_StartTextInput(s_window);
+    HideGameCursor();
+    if (!presents)
+        return SDL_SetError("%s", reason);
+    return made || SDL_SetError("Unable to make a window for surface kind %d: %s", (int)kind, reason);
+}
+
+PlatformSurfaceKind SDL3_Surface(void) { return s_surface; }
+
+bool SDL3_DrawableSize(uint32_t *width, uint32_t *height) {
+    int w = 0;
+    int h = 0;
+    if (width == NULL || height == NULL || s_window == NULL || !SDL_GetWindowSizeInPixels(s_window, &w, &h) ||
+        w <= 0 || h <= 0)
+        return false;
+    *width = (uint32_t)w;
+    *height = (uint32_t)h;
+    return true;
+}
+
+SDL_Window *SDL3_NativeWindow(void) { return s_window; }
+
+/* This backend has no GPU renderer of its own. */
+const struct GpuRendererBackend *SDL3_GpuRenderer(void) { return NULL; }
+
+bool SDL3_GLCreateContext(void) {
+    if (s_glContext != NULL)
+        return true;
+    if (s_window == NULL || s_surface != PLATFORM_SURFACE_OPENGL)
+        return SDL_SetError("An OpenGL context needs an OpenGL surface");
+    s_glContext = SDL_GL_CreateContext(s_window);
+    if (s_glContext == NULL) {
+        Platform_Log(PLATFORM_LOG_WARN, "Unable to create an OpenGL context: %s", SDL_GetError());
+        return false;
+    }
+    return true;
+}
+
+void SDL3_GLDestroyContext(void) { DestroyGLContext(); }
+
+bool SDL3_GLMakeCurrent(void) {
+    if (s_glContext == NULL || s_window == NULL)
+        return SDL_SetError("No OpenGL context");
+    if (SDL_GL_GetCurrentContext() == s_glContext)
+        return true;
+    return SDL_GL_MakeCurrent(s_window, s_glContext);
+}
+
+void *SDL3_GLProcAddress(const char *name) {
+    if (name == NULL || s_glContext == NULL) {
+        SDL_SetError("No OpenGL context");
+        return NULL;
+    }
+    return (void *)SDL_GL_GetProcAddress(name);
+}
+
+void SDL3_GLSwap(void) {
+    if (s_glContext != NULL && s_window != NULL)
+        SDL_GL_SwapWindow(s_window);
+}
+
+bool SDL3_GLSetSwapInterval(int32_t interval) {
+    if (s_glContext == NULL)
+        return SDL_SetError("No OpenGL context");
+    return SDL_GL_SetSwapInterval((int)interval);
 }
 }

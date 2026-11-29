@@ -272,9 +272,9 @@ neither a poll nor a tick to run at. The fix is to give such a loop the seam the
 rather than to teach the recorder about the screen.
 
 **That is a statement about the recorder and not about the harness, and the difference is the whole
-of the `--listen` socket.** `Control_ServiceListen` is called from `ControlPrePresent`
-([SOURCES/PERSO.CPP](../SOURCES/PERSO.CPP)), which is registered as the pre-present callback and
-runs inside the one present routine ([LIB386/SVGA/SDL.CPP](../LIB386/SVGA/SDL.CPP)). Every mode
+of the `--listen` socket.** `Control_ServiceListen` is called from `ControlPresentService`
+([SOURCES/PERSO.CPP](../SOURCES/PERSO.CPP)), which is registered as the present service and
+runs at the start of the one present routine ([LIB386/SVGA/SDL.CPP](../LIB386/SVGA/SDL.CPP)). Every mode
 presents frames, so a driver on the socket reaches any loop that draws -- including this one,
 before the change above. So a modal with no poll and no tick still has a seam; it is not one the
 recorder can record through, because a command arriving on a present has no position in a stream

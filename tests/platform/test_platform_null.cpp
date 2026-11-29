@@ -187,6 +187,34 @@ static void test_host_services_and_clock() {
     ASSERT_TRUE(g_platform.host.remove_path(folder));
     ASSERT_TRUE(g_platform.host.remove_path(folder));
 }
+static void test_software_surface_only() {
+    ASSERT_TRUE(g_platform.window.init("Null surfaces"));
+    ASSERT_TRUE(g_platform.window.create(8, 6, false));
+    ASSERT_EQ_INT(PLATFORM_SURFACE_SOFTWARE, g_platform.window.surface());
+    ASSERT_TRUE(g_platform.window.set_surface(PLATFORM_SURFACE_SOFTWARE));
+    g_platform.system.clear_error();
+    ASSERT_TRUE(!g_platform.window.set_surface(PLATFORM_SURFACE_OPENGL));
+    ASSERT_TRUE(strstr(g_platform.system.get_error(), "surface") != NULL);
+    ASSERT_TRUE(!g_platform.window.set_surface(PLATFORM_SURFACE_GPU_DEVICE));
+    ASSERT_EQ_INT(PLATFORM_SURFACE_SOFTWARE, g_platform.window.surface());
+    uint32_t w = 0, h = 0;
+    ASSERT_TRUE(g_platform.window.drawable_size(&w, &h));
+    ASSERT_EQ_UINT(8, w);
+    ASSERT_EQ_UINT(6, h);
+    ASSERT_TRUE(!g_platform.window.drawable_size(NULL, &h));
+    ASSERT_TRUE(g_platform.window.gpu_renderer() == NULL);
+    g_platform.system.clear_error();
+    ASSERT_TRUE(!g_platform.gl.create_context());
+    ASSERT_TRUE(strstr(g_platform.system.get_error(), "OpenGL") != NULL);
+    ASSERT_TRUE(!g_platform.gl.make_current());
+    ASSERT_TRUE(g_platform.gl.proc_address("glClear") == NULL);
+    ASSERT_TRUE(!g_platform.gl.set_swap_interval(1));
+    g_platform.gl.swap();
+    g_platform.gl.destroy_context();
+    g_platform.system.clear_error();
+    g_platform.window.destroy();
+    g_platform.window.shutdown();
+}
 int main() {
     Platform_SetLogOutput(quiet_log, NULL);
     ASSERT_TRUE(strcmp(g_platform.name, "null") == 0);
@@ -195,6 +223,7 @@ int main() {
     RUN_TEST(test_offscreen_frames_and_lifecycle);
     RUN_TEST(test_absent_devices_and_explicit_errors);
     RUN_TEST(test_host_services_and_clock);
+    RUN_TEST(test_software_surface_only);
     g_platform.system.shutdown();
     Platform_SetLogOutput(NULL, NULL);
     TEST_SUMMARY();

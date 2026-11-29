@@ -46,6 +46,16 @@ PlatformInterface Interface() {
     api.window.set_relative_mouse = SDL3_SetRelativeMouse;
     api.window.set_mouse_grab = SDL3_SetMouseGrab;
     api.window.present = SDL3_Present;
+    api.window.set_surface = SDL3_SetSurface;
+    api.window.surface = SDL3_Surface;
+    api.window.drawable_size = SDL3_DrawableSize;
+    api.window.gpu_renderer = SDL3_GpuRenderer;
+    api.gl.create_context = SDL3_GLCreateContext;
+    api.gl.destroy_context = SDL3_GLDestroyContext;
+    api.gl.make_current = SDL3_GLMakeCurrent;
+    api.gl.proc_address = SDL3_GLProcAddress;
+    api.gl.swap = SDL3_GLSwap;
+    api.gl.set_swap_interval = SDL3_GLSetSwapInterval;
     api.input.keyboard_state = SDL3_KeyboardState;
     api.input.keycode = SDL3_Keycode;
     api.input.scancode_name = SDL3_ScancodeName;
