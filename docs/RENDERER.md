@@ -18,13 +18,18 @@ post-process (depth → `aZ` inverse, Y-flip, SSAA downsample, ARGB →
 palette-index). The GL backend below appended exactly this work to its draw
 loop; here it is explicit and testable.
 
-A backend is a thin wire: `GpuRendererBackendGL` (20 operations) implements
-the vtable in `../LIB386/H/GPU/GPURENDERER_BACKEND.H`, and a platform can hand
-out its own through `window.gpu_renderer`. A backend binds its target, uploads
+A backend is a thin wire: `GpuRendererBackendGL` and
+`GpuRendererBackendSDL3GPU` (20 operations each) implement the vtable in
+`../LIB386/H/GPU/GPURENDERER_BACKEND.H`. A backend binds its target, uploads
 the batch, sets the uniforms from the already-resolved `GpuDrawParams`, draws,
 and composites the two framebuffers onto the window. It decides nothing.
 
 ## Backends
+
+The shaders live at the backend that needs them. The SDL3 GPU backend
+cross-compiles the shared sources in `../LIB386/COMMON/*.glsl`, which mark
+per-API blocks with `##ifdef GL_ES` / `##ifdef GL_CORE` / `##ifdef SDL3GPU` /
+`##else` / `##endif` (double-hash so no shader compiler ever sees them).
 
 - **OpenGL / GLES 2.0** (`../LIB386/GL/RENDER_GL.CPP`) is functional. It
   carries its shaders inline and picks the dialect at build time: `USE_GLES2`
@@ -50,12 +55,31 @@ and composites the two framebuffers onto the window. It decides nothing.
   and allocates no terrain depth snapshot (restore never sampled it). The
   same dialect builds on a desktop host with `-DLBA2_GLES2=ON`, where an EGL
   context runs the exact code Android does.
+- **SDL3 GPU** (`../LIB386/PLATFORM/SDL3/GPU/`) is the SDL3 platform's own
+  GPU renderer, so it is built only with `PLATFORM_BACKEND=sdl3` and the
+  engine reaches it through `g_platform.window.gpu_renderer()`, never by
+  name. It filters the shared sources and
+  cross-compiles them to SPIR-V and (with shadercross/spirv-cross + dxc)
+  MSL/DXIL at build time; a device selects its format at runtime and builds
+  the CLUT and present pipelines from it. It runs the same draw path as GL
+  with two API differences: SDL3 GPU has no 16-bit integer vertex formats, so
+  the 14-byte packed `GpuVertex` is repacked to the float layout the shared
+  shaders declare, and it has no separate swap call, so one command buffer per
+  host frame carries the target draws, the texture uploads and the swapchain
+  composite, submitting when the overlay quad is drawn. The frame's vertices
+  accumulate in one arena and are replayed in a single render pass per texture
+  change, so a frame does not reallocate its vertex buffer per batch. It is
+  harmless without the translators, and fails at configure time on Apple, where
+  Metal is the only driver.
+
 ## Build
 
 `gpur` (the common layer) and `gly` (OpenGL) are always built and linked
 into the engine. With `-DGPURENDERER=ON` (default) they compile with
-`USE_GPURENDERER`, the real renderer; with `OFF` they compile the
-`GpuRenderer_*` stubs instead, so a caller links either way. The engine
+`USE_GPURENDERER`, the real renderer, and a third archive, `gs3` (SDL3 GPU),
+goes into the SDL3 `lba2_platform`, which hands it out through
+`window.gpu_renderer`. With `OFF` they compile the `GpuRenderer_*` stubs
+instead, so a caller links either way, and there is no `gs3`. The engine
 compiles its own GPU parts (the boot path, the renderer switch, the terrain
 call sites) under `USE_GPURENDERER` too. No target links a GL library: the
 GL backend loads its entry points from the context, and on Windows CMake
@@ -92,7 +116,7 @@ appears outside `../LIB386/PLATFORM/`:
   GL backend and the SDL3 platform.
 - **Drawable size and letterbox.** A GPU backend's viewport is in drawable
   pixels (`window.drawable_size`, larger than the window's size on a
-  high-density display). The backend places the frame in it with
+  high-density display). Both backends place the frame in it with
   `Platform_Letterbox` (`../LIB386/H/PLATFORM/LETTERBOX.H`), the rectangle
   the SDL3 platform also maps mouse and finger positions through on a GPU
   surface, in the same drawable pixels.
@@ -165,7 +189,10 @@ path untouched and the ASM equivalence tests free of GPU dependencies:
   target's own depth does their terrain occlusion directly.
   The call is gated on `CubeMode == CUBE_EXTERIEUR`: interior cubes reuse
   `PtrZBuffer`'s backing store for `BufCube`/`BufferBrick` and draw through
-  `DrawOverBrick`. OpenGL reads depth directly.
+  `DrawOverBrick`. OpenGL reads depth directly; SDL3 GPU downloads its
+  `D16_UNORM` depth texture, reverses its top-down rows to the bottom-up order
+  the common layer expects, and converts the depth to the GL window-depth
+  convention the common aZ inverse expects.
 - **Exterior Log clear** — software `ClsTerrainZBuf`
   (`../SOURCES/3DEXT/TERRAIN.CPP`) fills `Log` with `FogCoul` so sky gaps show
   the fog colour. With a GPU backend active the terrain lives in the offscreen
@@ -208,7 +235,7 @@ path untouched and the ASM equivalence tests free of GPU dependencies:
   `ClipXMin..ClipYMax` (cinema bars, dialogue windows, `AFF_ALL_FLIP`
   unsetting the clip window). The GPU intake runs before that screen-space
   clip, so each batch carries the live window in `GpuDrawParams` and the
-  backend scissors to the same rect (GL's origin is bottom-left, so Y flips),
+  backends scissor to the same rect (GL bottom-left Y-flip; SDL3 top-left),
   scaled through `screenScale` into target pixels.
 - **Terrain/room snapshot/restore** — a camera cut (`AFF_OBJETS` in
   `AffScene`, `../SOURCES/OBJECT.CPP`) redraws only the flagged bodies and
@@ -231,7 +258,8 @@ path untouched and the ASM equivalence tests free of GPU dependencies:
   `CubeMode == CUBE_EXTERIEUR` or (`GpuScene` and `CubeMode ==
   CUBE_INTERIEUR`). No `ReadbackDepthBuffer` runs for the interior: its
   depth stays on the CPU in `PtrZBuffer`. GL stores the copy with
-  `glCopyTexSubImage2D` (colour + depth textures).
+  `glCopyTexSubImage2D` (colour + depth textures); SDL3 GPU replays it with
+  texture-to-texture copies in one copy pass (`SDL_CopyGPUTextureToTexture`).
 - **Scene shadows** — the software path darkens `Log` through `ShadeBoxBlk`
   (`../SOURCES/FLOW_A.ASM`), but the exterior terrain is in the offscreen
   target, not `Log`, so there is nothing under the shadow to darken: index-0
@@ -275,7 +303,8 @@ path untouched and the ASM equivalence tests free of GPU dependencies:
   leave G = 0 so the shader discards and the FBO keeps what was there),
   batches quads as polyMode 7 (nearest, no light), and each
   backend samples that page through `uAtlas` when polyMode is 7
-  (`TexUpdateBricks` on the vtable; GL uses LUMINANCE_ALPHA). Each quad carries `GpuRenderer_IsoWorldZO(x,y,z)` —
+  (`TexUpdateBricks` on the vtable; GL uses LUMINANCE_ALPHA, SDL3 GPU
+  uses R8G8_UNORM). Each quad carries `GpuRenderer_IsoWorldZO(x,y,z)` —
   the fixed iso camera's `x+z` depth axis inverted into aZ — on all six
   vertices; while `GpuRenderer_SetSceneInterior` marks the cube interior
   (set from `CubeMode` in `RefreshGrille` beside the scene clear index),
@@ -361,12 +390,13 @@ path untouched and the ASM equivalence tests free of GPU dependencies:
   reproduces the source indices `ScaleSpriteTransp` would read, and the pack
   captures each rect texel's live `Log` index beside it. The backend uploads
   a rect-sized source/Log page (GL: `GL_LUMINANCE_ALPHA`, with unpack
-  alignment forced to 1 so odd rect widths keep their rows), the 256×256 `PtrTransPal` table, and a rect copy of
+  alignment forced to 1 so odd rect widths keep their rows; SDL3 GPU:
+  tightly packed `R8G8`), the 256×256 `PtrTransPal` table, and a rect copy of
   the scene colour whose alpha byte is the destination palette index; only
   after that copy succeeds is the rect's `Log` footprint punched to index 0
   where the sprite writes, so the present shows the FBO result through the
   same overlay hole `Common_PunchSpriteLog` opens for opaque sprites. The
-  mode-8 fragment (the CLUT fragment shader) discards source index 0, lets the `Log`
+  mode-8 fragment (`clut.frag.glsl`) discards source index 0, lets the `Log`
   byte win over the scene alpha where the software path reads `Log`, looks
   the table up as row = source / column = destination, and writes the result
   index into the colour's alpha so the next blend sprite composes on top of
@@ -461,7 +491,8 @@ The GPU path draws each polygon the way the software filler for its type
 does, so a frame shows the same palette indices on either renderer.
 `Common_BuildDrawParams` (`../LIB386/COMMON/GPURENDERER_COMMON.CPP`) resolves
 these per batch into `GpuDrawParams`, and the CLUT fragment shader (inline in
-`../LIB386/GL/RENDER_GL.CPP`) applies them:
+`../LIB386/GL/RENDER_GL.CPP`, `../LIB386/COMMON/clut.frag.glsl` for SDL3 GPU)
+applies them:
 
 - **Winding.** The textured fillers (types 8-24) draw nothing for a polygon
   wound backwards on the screen: their edge walk finds the left edge right of
@@ -496,7 +527,8 @@ these per batch into `GpuDrawParams`, and the CLUT fragment shader (inline in
   under each pixel, its low nibble (its brightness) in the polygon's colour
   band. The target's alpha holds the palette index of every pixel, so GL
   copies the target under the batch and the shader reads the index from it
-  (`blend` 2). Trame's kept pixels are opaque, as software's are.
+  (`blend` 2). Trame's kept pixels are opaque, as software's are. The SDL3 GPU
+  backend still blends glass half over the target.
 - **Spheres and lines.** A body's spheres and lines are not `Fill_Poly` calls
   in software, but drawn between its polygons in the same sorted list.
   `../LIB386/OBJECT/AFF_OBJ.CPP` offers them to the fill hook alone as flat
@@ -514,13 +546,12 @@ these per batch into `GpuDrawParams`, and the CLUT fragment shader (inline in
 
 ## Status
 
-Engine wiring is in place and the OpenGL backend renders. The GPU draws the
+Engine wiring is in place and both GPU backends render. The GPU draws the
 covered 3D polygons into its offscreen target and composites it under the
 software Log overlay, which supplies the 2D HUD, the sprites and the polygons
 the GPU path declines. The present path is chosen with the lba2.cfg
-`Renderer` key (0 software, 1 OpenGL, 2 the platform's own GPU renderer,
-which falls back to software on a platform without one), honoured at boot,
-and switched live with the `renderer` console command; the
+`Renderer` key (0 software, 1 OpenGL, 2 SDL3 GPU), honoured at boot, and
+switched live with the `renderer` console command; the
 `LBA2_GPU_RENDERER=opengl|sdl3gpu` env is kept as a one-run dev override. Absent or unknown values keep the
 software rasterizer, which is still the shipped default.
 
@@ -566,13 +597,14 @@ only overlay mapping is `palette index 0 = opaque black`:
   bars) pins its rectangle with `GpuRenderer_SetOverlayOpaqueRect`
   (`../SOURCES/INVENT.CPP` at `MenuInventory` entry, `../SOURCES/COMPORTE.CPP`
   at `MenuComportement` entry; each clears at exit); inside it the present
-  shader maps index 0 to opaque black (on the ARGB present, any texel short of
-  opaque, the console's shade included, goes over black), outside it the
-  frozen 3D scene still shows through the overlay's holes. The inventory wheel and name box, and the behaviour box plus
+  shader maps index 0 to opaque black (`indexedTexel` in
+  `present.frag.glsl`; on the ARGB present, any texel short of opaque, the
+  console's shade included, goes over black), outside it the frozen 3D scene
+  still shows through the overlay's holes. The inventory wheel and name box, and the behaviour box plus
   its info bar, are inside those rects; the plate above keeps the shaded
   content non-zero so the shade maps real scene indices through the CLUT.
 
-Remaining work:
+Remaining work, in order:
 
 1. **Resolution changes** — a runtime resolution switch while a backend is
    active is not handled yet; a switch should `GpuRenderer_Shutdown`/re-init
@@ -584,3 +616,7 @@ Remaining work:
    world, animation or extra sprite depth-tests a flat quad at its origin,
    without the recover margin (half its box) software's DrawRecover3 gives
    it, so the ground in front of its lower part can hide more of it.
+3. **SDL3 GPU glass** — the GL backend draws type 2 from the palette index
+   under each pixel (see Matching the software fillers); SDL3 GPU still blends
+   it half over the target until it copies the target under the batch the
+   same way.

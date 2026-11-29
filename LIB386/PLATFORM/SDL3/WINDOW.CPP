@@ -1,5 +1,8 @@
 #include "PRIVATE.H"
 
+#ifdef LBA2_SDL3_GPU_RENDERER
+#include <GPU/GPURENDERER_BACKEND.H>
+#endif
 #include <PLATFORM/LETTERBOX.H>
 #include <PLATFORM/STAGING_BUFFER.H>
 #include <SYSTEM/ANDROID.H>
@@ -641,8 +644,13 @@ bool SDL3_DrawableSize(uint32_t *width, uint32_t *height) {
 
 SDL_Window *SDL3_NativeWindow(void) { return s_window; }
 
-/* This backend has no GPU renderer of its own. */
-const struct GpuRendererBackend *SDL3_GpuRenderer(void) { return NULL; }
+const struct GpuRendererBackend *SDL3_GpuRenderer(void) {
+#ifdef LBA2_SDL3_GPU_RENDERER
+    return &GpuRendererBackendSDL3GPU;
+#else
+    return NULL;
+#endif
+}
 
 bool SDL3_GLCreateContext(void) {
     if (s_glContext != NULL)

@@ -110,10 +110,10 @@ endif()
 # Performance options
 option(LBA2_NATIVE_ARCH "Use -march=native for host-optimized build (not portable)" OFF)
 
-# The GPU renderer (LIB386/COMMON) and its OpenGL backend (LIB386/GL). Default
-# ON builds them; the software renderer stays the default at runtime. See
-# docs/RENDERER.md.
-option(GPURENDERER "Build the GPU renderer and its OpenGL backend" ON)
+# GPU renderer backends (OpenGL and SDL3 GPU), runtime-selectable via the
+# config. Default ON builds them but keeps the software renderer as the
+# default at runtime; see docs/RENDERER.md.
+option(GPURENDERER "Build the GPU renderer backends (OpenGL + SDL3 GPU)" ON)
 
 # GL dialect: GLES 2.0 instead of desktop GL 2.1. Android builds it always —
 # it is the only GL that platform has. LBA2_GLES2 forces the same dialect on a

@@ -97,7 +97,7 @@ The engine mapped as a whole: layers, the engine/game membrane, and the on-disk 
 | [WIDESCREEN_PROJECTION_AUDIT.md](WIDESCREEN_PROJECTION_AUDIT.md) | Projection 4:3 audit: where projection hardcodes the screen centre and 640, culling/preclip sites, and what PR #134 did and did not route. |
 | [ABI.md](ABI.md) | Rule for reading 32-bit DOS-era data on 64-bit hosts; catalogue of fat types; compile-time guards. |
 | [PLATFORM.md](PLATFORM.md) | High-level map of host assumptions (pointer ABI, endianness, FP precision, ASM, OS boundary) with status badges and next-step pointers. |
-| [RENDERER.md](RENDERER.md) | Hardware-accelerated render path: the behavior-owning common layer and the GL backend behind a vtable, the seams it plugs into, build flags and status. |
+| [RENDERER.md](RENDERER.md) | Hardware-accelerated render path: the behavior-owning common layer and the GL / SDL3-GPU backends behind a vtable, shared shaders, build flags and status. |
 
 ## Plans & research
 
