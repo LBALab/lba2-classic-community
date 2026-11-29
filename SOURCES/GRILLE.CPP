@@ -34,6 +34,12 @@ S32 YpOrgw;
 
 S16 NbBrickColon[NB_COLON];
 
+/* When set, AffBrickBlock / AffBrickBlockOnly force the software AffGraph
+   path and skip GpuRenderer_DrawBrick. AffGrille_BuildScreenPlate sets this
+   so the Screen plate (AFF_ALL under GpuScene, and the 2D modals) rasterizes
+   without submitting a second FBO batch. */
+static S32 s_swPlateBricks = 0;
+
 typedef struct
 {
     S16 Xm;
@@ -1141,6 +1147,27 @@ void AffGrilleLabyrinthe() {
             }
         }
     }
+}
+
+/* Rebuild the software room into Screen — the plate ReBlitOverActorBrick
+   pastes front walls out of, and the buffer the 2D modals that shade through
+   Screen (inventory wheel, behaviour panel) expect to find. Then clear Log so
+   the present shows the FBO room through the overlay. Callers are under
+   GpuRenderer_IsSceneInterior(): AFF_ALL builds it in place of mirroring Log
+   (Cls left Log empty, so a mirror would hand the re-blit zeros), and the
+   modals rebuild it on demand after shading through it. The plate pass forces
+   AffGraph so no second FBO batch is submitted. */
+void AffGrille_BuildScreenPlate(void) {
+    s_swPlateBricks = 1;
+    if (ModeLabyrinthe) {
+        AffGrilleLabyrinthe();
+    } else {
+        AffGrille();
+    }
+    s_swPlateBricks = 0;
+
+    CopyScreen(Log, Screen);
+    memset(Log, 0, (size_t)ModeDesiredX * (size_t)ModeDesiredY);
 }
 
 // Affiche un cube de block (3*3*3) autour du point passe (coordonnees world)

@@ -32,6 +32,7 @@
 #include <SYSTEM/MOUSE.H>
 #include <PLATFORM/PLATFORM.H> /* PLATFORM_FILTER_* (Scaling row) */
 #include <POLYGON/POLYFILT.H>  /* POLY_TEX_FILTER_* (Texture filter row) */
+#include <GPU/GPURENDERER.H>   /* GpuRenderer_ActiveBackend (the menu capture) */
 
 #include "GAMEMENU_MOUSE.H"
 #include "CONFIG_FILE.H" /* ConfigFile_MarkVSyncSetThisRun, ConfigFile_Setting (Display's rendering rows) */
@@ -4932,7 +4933,14 @@ void Credits(S32 mode) {
     Console_SetSlideShowActive(1);
 
     GetResPath(tmpFilePath, ADELINE_MAX_PATH, CREDITS_HQR_NAME);
+    /* The credits draw their models with the Z-buffered fillers in a loop of
+       their own. Under a GPU renderer those go to the software fillers too,
+       into Log with the rest of the credits, over a black target. */
+    GpuRenderer_SetSoftwarePolys(1);
+    GpuRenderer_SetSceneClearIndex(0);
+    GpuRenderer_ClearFBO();
     GamePlayCredits(tmpFilePath, mode);
+    GpuRenderer_SetSoftwarePolys(0);
 
     Console_SetSlideShowActive(0);
 

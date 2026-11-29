@@ -282,8 +282,10 @@ static void SetEnvMappedQuadUvs(Struc_Point *points, const STRUC_POLY4_ENV *poly
     Z0 = rotated.Z;
 }
 
+/* ZO feeds the GPU depth test as well as the SW Z-buffer fillers: the 3D
+   pass opens it for body polys drawn into the offscreen target. */
 void GetZO3(Struc_Point *dst, U16 index1, U16 index2, U16 index3) {
-    if (!Fill_Flag_ZBuffer || TypeProj != TYPE_3D) {
+    if ((!Fill_Flag_ZBuffer && !Fill_Flag_3DPass) || TypeProj != TYPE_3D) {
         return;
     }
 
@@ -297,7 +299,7 @@ void GetZO3(Struc_Point *dst, U16 index1, U16 index2, U16 index3) {
 }
 
 void GetZO4(Struc_Point *dst, U16 index1, U16 index2, U16 index3, U16 index4) {
-    if (!Fill_Flag_ZBuffer || TypeProj != TYPE_3D) {
+    if ((!Fill_Flag_ZBuffer && !Fill_Flag_3DPass) || TypeProj != TYPE_3D) {
         return;
     }
 
@@ -1028,6 +1030,101 @@ S32 Quad_EnvTexture_Gouraud(U32 typePoly, void *poly) {
 // ************
 // *** LINE ***
 // ************
+// ***********************************
+// *** SPHERES AND LINES ON THE GPU ***
+// ***********************************
+// A GPU renderer draws a body's polygons into its own picture. Drawn in
+// software, the body's spheres and lines would land in the Log, which is laid
+// over the whole GPU picture, so nothing in front of them could hide them: a
+// planter's soil over its flowers, a necklace through the body in front. Each
+// goes to the GPU as a flat polygon in its own place in the body's sorted list
+// (Fill_Poly_GpuOnly). Without a GPU, or one that declines it, the software
+// draws it as it always did.
+
+// The depth a sphere's or line's polygon carries: the Z-buffered decors' and
+// the 3D pass's bodies' have one (GetZO3/GetZO4 give their polygons theirs).
+static inline S32 GpuPartHasDepth(void) {
+    return (Fill_Flag_ZBuffer || Fill_Flag_3DPass) && TypeProj == TYPE_3D;
+}
+
+// A body of the 3D pass is hidden behind a decor by its box in software,
+// never part by part: a part reaching into a wall behind the body stays
+// drawn while the body stands before the wall. On the GPU its spheres and
+// lines are tested at the nearest its body reaches. EntityCreation sets it
+// for the body being drawn.
+static S32 BodyNearZ = 0x7FFFFFFF;
+
+static U16 GpuPartDepth(S32 z) {
+    if (!Fill_Flag_ZBuffer && z > BodyNearZ)
+        z = BodyNearZ;
+    const S64 depth = ((S64)z * Fill_ZBuffer_Factor) >> 16;
+    return (U16)(depth < 0 ? 0 : depth > 0xFFFF ? 0xFFFF
+                                                : depth);
+}
+
+// The disc Fill_Sphere fills, spans [cx - r, cx + r) on rows cy - r to
+// cy + r, as a polygon of 8 to 32 corners by its size.
+static S32 SphereOnGpu(S32 type, S32 colour, S32 cx, S32 cy, S32 radius, U16 zo) {
+    if (radius <= 0 || radius > 8192 || cx < -16384 || cx > 16384 || cy < -16384 || cy > 16384)
+        return FALSE;
+    Struc_Point pts[32];
+    const S32 n = radius < 4 ? 8 : radius < 16 ? 16
+                               : radius < 64   ? 24
+                                               : 32;
+    memset(pts, 0, sizeof(pts));
+    for (S32 i = 0; i < n; i++) {
+        const double a = 6.283185307179586 * (double)i / (double)n;
+        pts[i].Pt_XE = (S16)(cx + (S32)floor((double)radius * cos(a) + 0.5));
+        pts[i].Pt_YE = (S16)(cy + (S32)floor((double)radius * sin(a) + 0.5));
+        pts[i].Pt_ZO = zo;
+    }
+    // Type 2 is the transparent sphere, a transparent polygon's blend; any
+    // other is a flat colour.
+    return Fill_Poly_GpuOnly(type == 2 ? 2 : 1, colour, n, pts);
+}
+
+// One pixel thick, as Line_A draws it: a quad along the line, a pixel across
+// its minor axis, its last pixel included.
+static S32 LineOnGpu(S32 x0, S32 y0, S32 x1, S32 y1, S32 colour, U16 z0, U16 z1) {
+    if (x0 < -16384 || x0 > 16384 || y0 < -16384 || y0 > 16384 || x1 < -16384 || x1 > 16384 || y1 < -16384 ||
+        y1 > 16384)
+        return FALSE;
+    Struc_Point pts[4];
+    memset(pts, 0, sizeof(pts));
+    const S32 dx = x1 > x0 ? x1 - x0 : x0 - x1;
+    const S32 dy = y1 > y0 ? y1 - y0 : y0 - y1;
+    if ((dx >= dy && x1 < x0) || (dx < dy && y1 < y0)) {
+        S32 t = x0;
+        x0 = x1;
+        x1 = t;
+        t = y0;
+        y0 = y1;
+        y1 = t;
+        const U16 tz = z0;
+        z0 = z1;
+        z1 = tz;
+    }
+    const S32 acrossX = dx >= dy ? 0 : 1;
+    const S32 acrossY = dx >= dy ? 1 : 0;
+    if (dx >= dy)
+        x1 += 1;
+    else
+        y1 += 1;
+    pts[0].Pt_XE = (S16)x0;
+    pts[0].Pt_YE = (S16)y0;
+    pts[0].Pt_ZO = z0;
+    pts[1].Pt_XE = (S16)x1;
+    pts[1].Pt_YE = (S16)y1;
+    pts[1].Pt_ZO = z1;
+    pts[2].Pt_XE = (S16)(x1 + acrossX);
+    pts[2].Pt_YE = (S16)(y1 + acrossY);
+    pts[2].Pt_ZO = z1;
+    pts[3].Pt_XE = (S16)(x0 + acrossX);
+    pts[3].Pt_YE = (S16)(y0 + acrossY);
+    pts[3].Pt_ZO = z0;
+    return Fill_Poly_GpuOnly(1, colour, 4, pts);
+}
+
 S32 Line(U32 typePoly, void *poly) {
     T_OBJ_LINE *line = (T_OBJ_LINE *)poly;
 
@@ -1049,6 +1146,17 @@ S32 Line(U32 typePoly, void *poly) {
 
     if ((p1.X == -0x8000 && p1.Y == -0x8000) || (p2.X == -0x8000 && p2.Y == -0x8000)) {
         return 0;
+    }
+
+    {
+        U16 g1 = (U16)z1;
+        U16 g2 = (U16)z2;
+        if (GpuPartHasDepth()) {
+            g1 = GpuPartDepth(-Obj_ListRotatedPoints[line->P1].Z - PosZWr);
+            g2 = GpuPartDepth(-Obj_ListRotatedPoints[line->P2].Z - PosZWr);
+        }
+        if (LineOnGpu(p1.X, p1.Y, p2.X, p2.Y, line->Coul, g1, g2))
+            return 0;
     }
 
     Line_A(p1.X, p1.Y, p2.X, p2.Y, line->Coul, z1, z2);
@@ -1110,6 +1218,14 @@ S32 Sphere(U32 typePoly, void *poly) {
         T_OBJ_POINT rotatedP1 = Obj_ListRotatedPoints[sphere->P1];
         z = (Fill_ZBuffer_Factor * (-rotatedP1.Z - PosZWr)) >> 16;
     }
+    // A decor's at its centre's depth, as Fill_Sphere writes it; a body's at
+    // its front, held to the nearest its body reaches.
+    if (SphereOnGpu(sphere->Type, sphere->Coul, p1.X, p1.Y, radius,
+                    GpuPartHasDepth() ? GpuPartDepth(-Obj_ListRotatedPoints[sphere->P1].Z - PosZWr -
+                                                     (Fill_Flag_ZBuffer ? 0 : sphere->Rayon))
+                                      : (U16)z))
+        return 0;
+
     // @@NoZBufSphere:
     Fill_Sphere(sphere->Type, sphere->Coul, p1.X, p1.Y, radius, z);
 
@@ -1168,6 +1284,12 @@ S32 Sphere_Transp(U32 typePoly, void *poly) {
         T_OBJ_POINT rotatedP1 = Obj_ListRotatedPoints[sphere->P1];
         z = (Fill_ZBuffer_Factor * (-rotatedP1.Z - PosZWr)) >> 16;
     }
+
+    if (SphereOnGpu(2, sphere->Coul, p1.X, p1.Y, radius,
+                    GpuPartHasDepth() ? GpuPartDepth(-Obj_ListRotatedPoints[sphere->P1].Z - PosZWr -
+                                                     (Fill_Flag_ZBuffer ? 0 : sphere->Rayon))
+                                      : (U16)z))
+        return 0;
 
     Fill_Sphere(2, sphere->Coul, p1.X, p1.Y, radius, z);
     return 0;
@@ -1358,6 +1480,17 @@ void InsertQuad(U8 type, T_POLY_HEADER *header, void **poly, U32 *polyOffset) {
 }
 
 S32 EntityCreation(T_BODY_HEADER *body) {
+    // The nearest this body reaches, for its spheres' and lines' depth on the
+    // GPU (GpuPartDepth): only a body of the 3D pass that has any.
+    BodyNearZ = 0x7FFFFFFF;
+    if (Fill_Flag_3DPass && !Fill_Flag_ZBuffer && TypeProj == TYPE_3D && (body->NbLines != 0 || body->NbSpheres != 0)) {
+        for (S32 i = 0; i < body->NbPoints; i++) {
+            const S32 z = -(S32)Obj_ListRotatedPoints[i].Z - PosZWr;
+            if (z < BodyNearZ)
+                BodyNearZ = z;
+        }
+    }
+
     // *****************
     // *** POLYGONES ***
     // *****************

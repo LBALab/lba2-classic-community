@@ -99,20 +99,37 @@ appears outside `../LIB386/PLATFORM/`:
 
 ## How the engine plugs in
 
-Two seams keep the software path untouched and the ASM equivalence tests free
-of GPU dependencies:
+The game never calls the renderer directly; three seams keep the software
+path untouched and the ASM equivalence tests free of GPU dependencies:
 
 - **Polygon intercept** — `Fill_Poly` (`../LIB386/pol_work/POLY.CPP`) calls an
   optional hook (`Fill_Poly_SetHook`, default NULL) with the raw polygon
   arguments. `GpuRenderer_Init` registers `GpuRenderer_RenderTriangleList`, so
   every polygon the software rasterizer would draw is offered to the GPU path.
   A non-zero return means the hook consumed the polygon and the software fill
-  does not run for it; zero leaves the polygon to the software path.
-  `Fill_Poly_GpuOnly` asks the hook alone, for drawing that is not a
-  `Fill_Poly` call in software but has to take its place among the polygons
-  the GPU draws. `Fill_Flag_3DPass` (`Fill_Poly_Set3DPass`) marks the engine's
-  3D pass and `Fill_GroundTiles` the terrain's ground passes; both stay 0
-  wherever the hook is NULL.
+  does not run for it; zero leaves the polygon to the software path. The
+  covered types are consumed; outside the engine's 3D pass (menus, holomap,
+  NZW before the first terrain pass) body polys still fall back, so the
+  software Log supplies what the GPU declines.
+- **3D pass** — while `AffScene` (`../SOURCES/OBJECT.CPP`) displays an
+  exterior body — or, with `GpuScene` on, an interior body — it opens
+  `GpuRenderer_Begin3DPass` / `_End3DPass` around `ObjectDisplay` (and the
+  dart body draw). While open,   `GpuRenderer_RenderTriangleList` accepts
+  non-Z-buffered body polys instead of declining them: they batch into the
+  offscreen target with the rules types 0-15 already resolve to — `GEQUAL`
+  depth-test against the terrain (exterior) or, interior under `GpuScene`,
+  no depth at all (`GpuRenderer_SetSceneInterior` forces depth-test/write
+  off because `TYPE_ISO` leaves `Pt_ZO` alone and would otherwise
+  GEQUAL-test garbage against brick-written depth; front-wall re-blits still
+  land in the Log), no depth-write, painter order from the software sort — so
+  bodies render at the target's render-scaled resolution. The intake gate
+  keys on FBO content: `s_fboHasTerrain` (exterior terrain depth, armed by
+  `GpuRenderer_ClearFBO`) or its interior sibling `s_fboHasRoom` (set when
+  `GpuRenderer_DrawBrick` enqueues a room quad). `GetZO3`/`GetZO4`
+  (`../LIB386/OBJECT/AFF_OBJ.CPP`) fill the body clip-Z while the pass is
+  open (`Fill_Flag_3DPass`, set only by the renderer, so equivalence tests
+  and every other `ObjectDisplay` caller — menus' spinning models, holomap,
+  credits — keep the software Log path).
 - **Present seam** — `PresentFrame` (`../LIB386/SVGA/SDL.CPP`) hands its
   frame to the renderer (`SetGpuPresentHooks`, default NULL) instead of the
   platform's `window.present` while a backend is active. The hand-off is
@@ -127,6 +144,124 @@ of GPU dependencies:
   the mouse capture) runs before either hand-off, so a renderer switch it
   makes takes that frame. A window resize presents the last frame again,
   since a paused screen may not present for a while.
+- **Atlas signal** — `AtlasTextureDirty` is raised by `DoTextureAnimation`
+  (`../SOURCES/ANIMTEX.CPP`) whenever animated texture pages are baked in
+  place, so the renderer re-uploads the atlas page it mirrored.
+- **Depth readback** — `AffScene` (`../SOURCES/OBJECT.CPP`, `AFF_ALL`) calls
+  `GpuRenderer_ReadbackDepthBuffer` after the exterior terrain pass to refill
+  `PtrZBuffer` from the offscreen target. Content that stays in `Log` —
+  sprites, 2D effects — still re-applies terrain occlusion with
+  `ZBufBoxOverWrite2`
+  (`../SOURCES/3DEXT/BOXZBUF.CPP`), which reads that depth; without the readback
+  it holds nothing from the GPU-drawn terrain. Where terrain is in front,
+  `ZBufBoxOverWrite2` writes colour 0, which the present composite blends
+  transparent over the same target's terrain, so no colour readback is needed. (With `GpuScene`, world sprites and exterior flow particles are in the offscreen target and test its depth directly, so they drop out of this consumer list; `LineRain` still reads the readback depth directly.)
+  Bodies in the 3D pass skip that step: the GPU `GEQUAL` test against the
+  target's own depth does their terrain occlusion directly.
+  The call is gated on `CubeMode == CUBE_EXTERIEUR`: interior cubes reuse
+  `PtrZBuffer`'s backing store for `BufCube`/`BufferBrick` and draw through
+  `DrawOverBrick`. OpenGL reads depth directly.
+- **Exterior Log clear** — software `ClsTerrainZBuf`
+  (`../SOURCES/3DEXT/TERRAIN.CPP`) fills `Log` with `FogCoul` so sky gaps show
+  the fog colour. With a GPU backend active the terrain lives in the offscreen
+  target, and only palette index 0 is transparent in the present composite:
+  a `FogCoul` fill of `Log` would paint an opaque overlay over that target and
+  hide the 3D scene. The same routine therefore clears `Log` to index 0 while a
+  backend is live (unless `GpuRenderer_GetSoftwarePolys()` is set — a
+  one-shot Screen-plate pass, which takes the `FogCoul` fill so the plate starts
+  from the fog colour, not zeros), so the composite shows the GPU frame (HUD
+  and sprites drawn into `Log` afterward still paint over it). The offscreen
+  target itself is cleared to the scene `FogCoul` RGB
+  (`GpuRenderer_SetSceneClearIndex` from `RefreshGrille`,
+  `../SOURCES/INTEXT.CPP`) so pixels the GPU never covers — outside the drawn
+  horizon, above the sky strip — match the software fill rather than black.
+  Interior passes palette index 0, the software default.
+- **Software-plate pass** — `GpuRenderer_SetSoftwarePolys(enabled)`
+  (`../LIB386/H/GPU/GPURENDERER.H`) forces `Fill_Poly`'s hook to yield so a
+  one-shot pass rasterizes into Log palette indices while the backend stays
+  active (resets on Init/Shutdown). Used by the exterior inventory plate
+  (`AffGrilleExt_BuildScreenPlate`, `../SOURCES/EXTFUNC.CPP`): after exterior
+  `AFF_ALL` ends with `CopyScreen(Log, Screen)` while Log was cleared for the
+  FBO composite, Screen holds zeros and `OpenInventory`'s
+  `CopyScreen(Screen, Log)` would feed `ShadeBoxBlk` empty indices — the wheel
+  would darken to a flat shade instead of the scene. The plate rebuilds Screen
+  once (gated on backend active, exterior cube, not the cleanroom
+  `--black-bg` golden), clears Log for the present composite, then the modal
+  shades the real plate. The interior room plate
+  (`AffGrille_BuildScreenPlate`, `../SOURCES/GRILLE.CPP`) needs no yield
+  of its own — `s_swPlateBricks` forces AffGraph, which never enters
+  `Fill_Poly` — and `AFF_ALL` builds it in place of mirroring `Log` (see
+  the `GpuScene` Log/Screen rules below), so beyond that frame only the
+  inventory wheel and the behaviour (CTRL) modal (`MenuComportement`,
+  `../SOURCES/COMPORTE.CPP`) rebuild into `Screen`, each on open
+  (exterior terrain plate, interior room plate under
+  `GpuRenderer_IsSceneInterior()`, both skipped for the cleanroom
+  `--black-bg` golden) then `CopyScreen(Screen, Log)`, so
+  `BackupScreen(TRUE)` cannot paste zeros over the plate before the shade
+  runs.
+- **Clip-window scissor** — software `Fill_Poly` rasterizes only inside
+  `ClipXMin..ClipYMax` (cinema bars, dialogue windows, `AFF_ALL_FLIP`
+  unsetting the clip window). The GPU intake runs before that screen-space
+  clip, so each batch carries the live window in `GpuDrawParams` and the
+  backend scissors to the same rect (GL's origin is bottom-left, so Y flips),
+  scaled through `screenScale` into target pixels.
+- **Terrain/room snapshot/restore** — a camera cut (`AFF_OBJETS` in
+  `AffScene`, `../SOURCES/OBJECT.CPP`) redraws only the flagged bodies and
+  never the terrain (or, with `GpuScene`, the room); the offscreen target
+  keeps the previous frame's colour and depth so the scene does not wipe to
+  black, but that also keeps the previous frame's shadow spans, NZW animated
+  polys and body paint, which re-stamp the same pixels into trails —
+  `BoxClean` restores only the `Log` buffer. At the end of the exterior
+  terrain pass — or, with `GpuScene`, the interior room pass —
+  `GpuRenderer_SnapshotTerrain` copies the whole target into a persistent
+  terrain target; at the head of each `AFF_OBJETS` frame under the same gate
+  `GpuRenderer_RestoreTerrain` repaints it, before `DrawAnimatedPolys`
+  (exterior: so that frame's animated polys land over the scrubbed terrain,
+  mirroring software `BoxClean` + `DrawAnimatedPolys`; interior: no
+  `DrawAnimatedPolys` — that path is exterior NZW), erasing the trails
+  before the flagged-body pass draws. Depth is never written between the two
+  calls — the NZW, shadow and body paths have depth-write off — so the
+  restore repaints colour only and the `GEQUAL` depth tests keep working.
+  Both are gated on the backend being active, and on
+  `CubeMode == CUBE_EXTERIEUR` or (`GpuScene` and `CubeMode ==
+  CUBE_INTERIEUR`). No `ReadbackDepthBuffer` runs for the interior: its
+  depth stays on the CPU in `PtrZBuffer`. GL stores the copy with
+  `glCopyTexSubImage2D` (colour + depth textures).
+- **Scene shadows** — the software path darkens `Log` through `ShadeBoxBlk`
+  (`../SOURCES/FLOW_A.ASM`), but the exterior terrain is in the offscreen
+  target, not `Log`, so there is nothing under the shadow to darken: index-0
+  pixels would map to an opaque colour and the shadow would paint over the
+  model. `DrawShadow` (`../SOURCES/BEZIER.CPP`) therefore hands its
+  per-scanline spans to `GpuRenderer_ShadowBegin` / `_ShadowSpan` / `_ShadowEnd`
+  when a backend is active and `CubeMode == CUBE_EXTERIEUR`; the common layer
+  replays them as flat-black quads alpha-blended over the target, drawn at
+  shadow time before the model, so painter's order keeps the shadow over the
+  terrain and under the model. The alpha is the average luminance loss of the
+  same CLUT row `ShadeBoxBlk` would use (`(15 - level)*256` of the current
+  gouraud block, matched through the palette LUT) rather than a fixed
+  `level/15`, so the two paths agree per palette and per fog level. Each span
+  quad carries the shadow's ground-plane clip-Z, taken by `ProjectShadowExt`
+  as the nearest of the four footprint corners — the minimum in `GET_ZO`
+  space, where smaller is nearer, in the same space the terrain tiles
+  carry — and depth-tests `GEQUAL/GREATER_OR_EQUAL` against the
+  `D16` target the terrain pass left behind: terrain nearer than the nearest
+  corner — a risen ridge or wall between camera and object — culls the shadow,
+  mirroring the software `DrawRecover` occlusion, while the footprint's own
+  ground never fails the test, so the shadow paints whole; depth-write stays
+  off so later blends survive. Interior cubes and menus keep `ShadeBoxBlk`,
+  since their terrain is drawn into `Log`. With `GpuScene` on, interiors
+  split the darken: the room lives in the offscreen target, so
+  `DrawShadow` (`../SOURCES/BEZIER.CPP`) opens `GpuRenderer_ShadowBeginFlat`
+  (same CLUT-derived alpha, depth-test off — the interior FBO has no
+  terrain depth to test) for the FBO spans, while `ShadeBoxBlkOverlay`
+  (`../SOURCES/FLOW_A.CPP`) keeps darkening non-zero actor/HUD pixels
+  still sitting in the Log overlay; index 0 is the overlay's transparent
+  hole and is left alone so the FBO shows through (plain `ShadeBoxBlk`
+  would map 0 through `clut[0]`, an opaque shade colour, painting the
+  shadow span as solid holes over the room and body). Each buffer
+  receives the darken its own pixels received when they shared one
+  buffer.
+
 
 ## Matching the software fillers
 
@@ -162,14 +297,28 @@ these per batch into `GpuDrawParams`, and the CLUT fragment shader (inline in
   offset travels with the batch (`texOffset`), so a sample wraps inside the
   window as the software's does and never reads past the page.
 - **Ground tiles.** The ground's texture is tiles of 16 texels, one per
-  triangle (`Fill_GroundTiles`, set around the terrain's ground passes);
-  bilinear smoothing keeps to a texel's own tile
+  triangle (`Fill_GroundTiles`, set by `../SOURCES/3DEXT/TERRAIN.CPP` around
+  the ground passes); bilinear smoothing keeps to a texel's own tile
   (`groundTile`), so a cell never bleeds its neighbour's tile.
 - **Glass and trame.** `Filler_Transparent` (type 2) keeps the palette index
   under each pixel, its low nibble (its brightness) in the polygon's colour
   band. The target's alpha holds the palette index of every pixel, so GL
   copies the target under the batch and the shader reads the index from it
   (`blend` 2). Trame's kept pixels are opaque, as software's are.
+- **Spheres and lines.** A body's spheres and lines are not `Fill_Poly` calls
+  in software, but drawn between its polygons in the same sorted list.
+  `../LIB386/OBJECT/AFF_OBJ.CPP` offers them to the fill hook alone as flat
+  polygons (`Fill_Poly_GpuOnly`), which takes them wherever it takes the
+  body's polygons, so they keep their place among those instead of landing
+  in the Log over the whole body (a hand or a necklace seen through it).
+  Their depth is the nearest the body reaches (`BodyNearZ`), because software
+  hides a body behind a decor by its box, never part by part.
+- **Snapshot palette.** The terrain snapshot holds colours, so one taken on
+  another palette (the first frame of a scene draws during its fade in) would
+  be restored dark while the camera stands still. `GpuRenderer_SnapshotStale`
+  compares the palette's checksum with the snapshot's, and `AffScene` redraws
+  the whole scene instead of the objects alone when they differ.
+
 ## Status
 
 The common layer and the OpenGL backend build into the engine (`gpur`,

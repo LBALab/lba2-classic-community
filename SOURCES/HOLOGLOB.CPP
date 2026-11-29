@@ -9,6 +9,7 @@
 #include "UI_LAYOUT.H" /* UI_VCENTER_OFS */
 
 #include <FILEIO/SAVEPNG.H>
+#include <GPU/GPURENDERER.H> /* the globe on the software fillers */
 #include <SVGA/SCREEN.H>
 #include <SYSTEM/KEYBOARD_KEYS.H>
 #include <string.h>
@@ -817,6 +818,13 @@ void InitHoloGlobe(S32 planet) {
 
     // on passe en ZBuffer
     Switch_Fillers(FILL_POLY_ZBUFFER);
+    /* Under a GPU renderer the globe is drawn by the software fillers, into
+       Log with the rest of the holomap, over a black target. Its Z-buffered
+       polygons would otherwise go to the renderer's target, under the
+       holomap's picture. */
+    GpuRenderer_SetSoftwarePolys(1);
+    GpuRenderer_SetSceneClearIndex(0);
+    GpuRenderer_ClearFBO();
 
     InitHoloMalloc();
 
@@ -914,6 +922,7 @@ void ClearHoloGlobe() {
 
     // Désactive mode ZBuffer
     Switch_Fillers(FILL_POLY_TEXTURES);
+    GpuRenderer_SetSoftwarePolys(0);
 }
 //────────────────────────────────────────────────────────────────────────────
 
