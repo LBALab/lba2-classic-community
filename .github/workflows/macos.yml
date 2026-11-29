@@ -39,6 +39,13 @@ jobs:
         with:
           build-type: ${{ env.BUILD_TYPE }}
 
+      # glslang compiles the shared GLSL to SPIR-V; spirv-cross cross-compiles
+      # that to MSL, the format SDL's Metal backend loads. Neither is on the
+      # runner image, and without them the configure fails outright: Apple has
+      # no SPIR-V fallback, Metal is the only driver.
+      - name: Install shader toolchain
+        run: brew install glslang spirv-cross
+
       # See linux.yml: the macos-latest runner image already ships CMake and
       # Ninja well past the 3.23 floor, so there is no toolchain fetch here.
       - name: Configure
@@ -49,6 +56,19 @@ jobs:
             -DLBA2_BUILD_TESTS=ON \
             -DLBA2_BUILD_ASM_EQUIV_TESTS=OFF \
             --preset macos_arm64
+
+      # Configure fails without the tools above, so this is belt-and-braces:
+      # it catches the case where they exist but produced nothing usable, and
+      # says in one line what the binary can render.
+      - name: Verify shaders are embedded (SPIR-V + MSL)
+        run: |
+          HDR="build/LIB386/PLATFORM/SDL3/GPU/sdl3gpu_shader_formats.h"
+          if ! grep -q "SDL3GPU_SHADERFORMAT_SPIRV_AVAILABLE 1" "$HDR" || \
+             ! grep -q "SDL3GPU_SHADERFORMAT_MSL_AVAILABLE 1" "$HDR"; then
+            echo "expected SPIRV_AVAILABLE 1 and MSL_AVAILABLE 1 in $HDR:" >&2
+            cat "$HDR" >&2
+            exit 1
+          fi
 
       - name: Build
         run: |
