@@ -84,7 +84,8 @@ lower-case cc of this project's own under the 2, so the mark reads LBA, 2, cc. I
 code at the screen's resolution from an outline traced from the intro (`video.hqr` entry 16,
 the European release) and a cc drawn by rule, and builds in as the intro builds it; in play the
 game menu has it smaller and still (decided 2026-11-17 and 2026-11-18). With the game font it
-falls back to the name in one line of text. Whether lba2cc takes it is open question 13.
+falls back to the name in one line of text. lba2cc takes it as its game menu title, with
+2.21's permission (open question 13).
 
 Its code is to be carried into lba2cc, the whole menu (decided 2026-11-11);
 [Order of work](#order-of-work) says which part goes where, and
@@ -890,11 +891,14 @@ writers persisting the player's tables while a replay has borrowed them.
 12. Whether Reset settings changes the screen. Resolution and Fullscreen are player's settings,
     which Reset puts back, but putting them back changes the screen under the menu. The
     prototype puts it back.
-13. The logo with the cc as lba2cc's game menu title. The traced outline lives in the repo
-    (decided 2026-11-18), not built at load from the player's `video.hqr`. The logo belongs to
-    the game's rights holders and the README says game art is not redistributable, so it waits
-    on 2.21's permission, asked by the maintainer; their answer goes beside the outline and in
-    the README's licence section.
+13. Settled: the logo with the cc is lba2cc's game menu title. The traced outline lives in the
+    repo (decided 2026-11-18), not built at load from the player's `video.hqr`. The logo belongs
+    to the game's rights holders and the README says game art is not redistributable, so it
+    waited on 2.21, who agreed to the menu title, and only that (Ben, on Discord, November
+    2026). The outline comes in a folder of its own with a notice that the logo is 2.21's, used
+    with permission and not under the GPL, as the prototype's `assets/logo/README.md` has it,
+    and the README's licence section says the same. Any other use, the app icon among them, is
+    asked first.
 14. Which step brings the game menu, Load game and Save game over as pages of this menu, as the
     prototype has them (rows in `menu_pages.cpp`, over a stand-in game). That they come is
     decided (2026-11-18); [Order of work](#order-of-work) carries the Options pages only, and
