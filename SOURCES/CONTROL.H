@@ -90,6 +90,11 @@ void Control_DumpStateTo(const char *path);
    3D lives in the target, so SavePNG(Log) would write the UI over nothing. */
 void Control_ScreenshotTo(const char *path);
 
+/* The same capture of a given 8-bit frame (width x height, rows width apart),
+   for a caller whose visible frame is not Log: the menu saves Phys, which the
+   dirty rectangles have brought up to date. */
+void Control_ScreenshotFrom(const char *path, const U8 *pixels, U32 width, U32 height);
+
 /* Cleanroom background for a --black-bg capture: the composed screenshot reads Log
    over the offscreen target, so a surface that zeroes Log/Screen for the golden has
    to zero the target as well, or the scene a GPU backend left there composes behind

@@ -1176,14 +1176,18 @@ void Control_ScreenshotTo(const char *path) {
        readback of the target instead. Screen is a secondary buffer that only
        holds the clean brick background, so it misses the per-frame 3D models
        and the foreground-brick re-blit. */
-    const U32 w = (U32)ModeDesiredX;
-    const U32 h = (U32)ModeDesiredY;
+    Control_ScreenshotFrom(path, (const U8 *)Log, (U32)ModeDesiredX, (U32)ModeDesiredY);
+}
+
+void Control_ScreenshotFrom(const char *path, const U8 *pixels, U32 width, U32 height) {
+    const U32 w = width;
+    const U32 h = height;
     if (GpuRenderer_IsActive() && w > 0 && h > 0) {
         U32 *presented = (U32 *)malloc(w * h * sizeof(U32));
         if (presented && GpuRenderer_ReadbackPresented(presented, w, h)) {
             U32 *composed = (U32 *)malloc(w * h * sizeof(U32));
             if (composed) {
-                const U8 *logMem = (const U8 *)Log;
+                const U8 *logMem = pixels;
                 const U8 *pal = (const U8 *)PtrPal;
                 for (U32 y = 0; y < h; y++) {
                     for (U32 x = 0; x < w; x++) {
@@ -1210,7 +1214,7 @@ void Control_ScreenshotTo(const char *path) {
             free(presented);
         }
     }
-    SavePNG((char *)path, Log, (S32)ModeDesiredX, (S32)ModeDesiredY, PtrPal);
+    SavePNG((char *)path, (void *)pixels, (S32)w, (S32)h, PtrPal);
 }
 
 void Control_ClearCaptureTarget(void) {

@@ -3188,9 +3188,10 @@ S32 DoGameMenu(U16 *ptrmenu) {
                 ModeResX == ModeDesiredX && ModeResY == ModeDesiredY &&
                 memcmp(Phys, Log, (size_t)ModeDesiredX * (size_t)ModeDesiredY) == 0;
             /* Under a GPU backend the scene behind the menu is in the
-               offscreen target, so the capture composes it. */
+               offscreen target, so the capture composes Phys over it: Phys,
+               as on software, since BoxClean may already have reset Log. */
             if (GpuRenderer_ActiveBackend() != GPU_RENDERER_BACKEND_NONE)
-                Control_ScreenshotTo(s_menu_capture_path);
+                Control_ScreenshotFrom(s_menu_capture_path, (const U8 *)Phys, (U32)ModeResX, (U32)ModeResY);
             else
                 SavePNG(s_menu_capture_path, Phys, (S32)ModeResX, (S32)ModeResY, PtrPal);
             s_menu_capture_path[0] = '\0';
