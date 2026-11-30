@@ -139,7 +139,8 @@ function(add_sdl3_platform target)
     target_link_libraries(${target} PRIVATE ${_SDL3_TARGET})
     target_compile_definitions(${target} PRIVATE SDL_DISABLE_OLD_NAMES)
     if(ANDROID OR LBA2_GLES2)
-        # The GL context's dialect (PLATFORM.H's gl group).
+        # The GL context's dialect, the GL renderer's build decision
+        # (LIB386/GL/CMakeLists.txt).
         target_compile_definitions(${target} PRIVATE USE_GLES2)
     endif()
     if(LBA2_BUILD_TESTS)

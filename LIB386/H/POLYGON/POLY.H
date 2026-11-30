@@ -164,16 +164,49 @@ extern U8 Fill_ClipFlag;     ///< Flag telling us what to clip
 extern U8 Fill_Flag_Fog;     ///< True if FOG is active
 extern U8 Fill_Flag_ZBuffer; ///< True if ZBUFFER is active
 extern U8 Fill_Flag_NZW;     ///< True if NZW is active
+extern U8 Fill_Flag_3DPass;  ///< True while the engine's 3D pass is open
 
 extern S32 Fill_Trame_Parity; ///< Parity for trame polygons
 
 extern U8 Fill_Logical_Palette[256];
+/* Non-zero while the terrain draws its ground (TERRAIN.CPP). The ground's
+   texture is in tiles of 16 texels, each a triangle's whole texture, and a GPU
+   renderer's texture smoothing keeps to a texel's own tile. The software
+   fillers never smooth and never read it. */
+extern U8 Fill_GroundTiles;
 
 // -----------------------------------------------------------------------------
 void Switch_Fillers(U32 Bank);
 
 S32 Fill_Poly(S32 Type_Poly, S32 Color_Poly, S32 Nb_Points,
               Struc_Point *Ptr_Points);
+
+/* Optional GPU-acceleration seam. When a hook is set, every Fill_Poly call is
+   handed to it with the raw engine arguments. A non-zero return means the
+   hook consumed the polygon (the GL renderer drew it into its own buffer) and
+   the software rasteriser does not run; zero lets the software path handle it
+   (polys the GL renderer does not cover fall back to SW). NULL (the default)
+   keeps Fill_Poly byte-identical to the ASM original, which the equivalence
+   tests rely on. The GPU renderer registers itself via Fill_Poly_SetHook on
+   init and unregisters on shutdown. */
+typedef S32 (*FillPolyHookFn)(S32 Type_Poly, S32 Color_Poly, S32 Nb_Points,
+                              Struc_Point *Ptr_Points);
+void Fill_Poly_SetHook(FillPolyHookFn hook);
+
+/* The fill hook alone: non-zero when the GPU took the polygon, 0 when no hook
+   is set or it declined, and the caller then draws its own way. For drawing
+   that is not a Fill_Poly call in software (a body's spheres and lines) but
+   has to take its place among the polygons the GPU draws. */
+S32 Fill_Poly_GpuOnly(S32 Type_Poly, S32 Color_Poly, S32 Nb_Points,
+                      Struc_Point *Ptr_Points);
+
+/* Opens/closes the engine's 3D pass (see GPU/GPURENDERER.H
+   GpuRenderer_Begin3DPass). While open, non-Z-buffered body polys are offered
+   to the fill hook for depth-tested drawing into the offscreen target, and
+   GetZO3/GetZO4 fill body clip-Z for that test. Set only by the GPU renderer;
+   it stays 0 wherever the hook is NULL, which is the state the ASM
+   equivalence tests see. */
+void Fill_Poly_Set3DPass(S32 open);
 
 extern void Fill_Sphere(S32 Type_Sphere, S32 Color_Sphere, S32 Centre_X,
                         S32 Centre_Y, S32 Rayon, S32 zBufferValue); ///< Do Not call from C

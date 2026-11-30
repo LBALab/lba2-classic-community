@@ -136,7 +136,9 @@ target_link_libraries(${LBA2_EXECUTABLE_NAME} PRIVATE console)
 target_include_directories(${LBA2_EXECUTABLE_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/CONSOLE)
 # Explicit order matters for GNU static linking: poly references RoundType/ROUND in libsys (UTILS.CPP);
 # sys must follow poly. (Transitive deps from 3dext alone order sys before poly and break -m32 links.)
-target_link_libraries(${LBA2_EXECUTABLE_NAME} PRIVATE 3dext 3D ail ani fio obj poly svg sys lba2_platform)
+target_link_libraries(${LBA2_EXECUTABLE_NAME} PRIVATE 3dext 3D ail ani fio obj poly svg sys gpur gly lba2_platform)
+# The GPU renderer's common layer (gpur) and its OpenGL backend (gly) are always
+# built: with GPURENDERER=OFF they compile the GpuRenderer_* stubs instead.
 # A UWP build (LBA2_WINDOWS_APP, set by cmake/llvm-mingw-x86_64-uwp.cmake) takes its
 # imports from the toolchain's windowsapp library instead of the desktop DLLs.
 if (WIN32 AND NOT LBA2_WINDOWS_APP)
