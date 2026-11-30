@@ -527,6 +527,11 @@ void MenuComportement(S32 affone) {
 
     GpuRenderer_SetOverlayOpaqueRect(CTRL_X0, CTRL_Y0, CTRL_X1, CTRL_Y1 + 90);
     if (GpuRenderer_IsActive()) {
+        /* (the plate draws with the terrain's or the room's textures and leaves
+           them current; Twinsen's four poses draw with the ones the game had) */
+        PTR_U8 memoPtrMap = PtrMap;
+        U8 *memoObjPtrMap = ObjPtrMap;
+        const S32 memoRepMask = RepMask;
         if (CubeMode == CUBE_EXTERIEUR) {
             AffGrilleExt_BuildScreenPlate();
             CopyScreen(Screen, Log);
@@ -534,6 +539,9 @@ void MenuComportement(S32 affone) {
             AffGrille_BuildScreenPlate();
             CopyScreen(Screen, Log);
         }
+        PtrMap = memoPtrMap;
+        ObjPtrMap = memoObjPtrMap;
+        RepMask = memoRepMask;
     }
 
     memoisland = Island;
