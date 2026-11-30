@@ -25,10 +25,11 @@ Experimental is a ring, not a set of values, so there is no Experimental preset.
 every tuning value are on More options, a page always offered with no switch to show it; an
 Experimental-ring row is tagged "experimental" there, and the page's row says it is in English
 and that those rows may change or go.
+
 The chosen preset is stored in `lba2.cfg` as the base the player's own values sit on, so a
-player on a preset follows that preset's values from build to build. The preset row names the chosen preset ("Preset:
-Modern") and marks it changed when the player's own values differ from it; changed is never chosen. A preset sets only
-the game's settings, never the player's own.
+player on a preset follows that preset's values from build to build. The preset row names the
+chosen preset ("Preset: Modern") and marks it changed when the player's own values differ from
+it; changed is never chosen. A preset sets only the game's settings, never the player's own.
 
 ### Terms
 

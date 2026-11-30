@@ -2,9 +2,10 @@
 
 How the Options menu gets sorted by category
 ([Discussion #782](https://github.com/LBALab/lba2-classic-community/discussions/782)), how
-presets reach players (#838), how `lba2.cfg` becomes a file players can read, and how the first
-slice starts the game-menu refactor in [REFACTOR_ROADMAP.md](REFACTOR_ROADMAP.md) §3 without
-closing off a Modern UI that uses the room a larger screen gives. Status: proposed.
+presets reach players (#838), how `lba2.cfg` becomes a file players can read, and how a new
+menu comes in beside today's, behind a switch, without closing off a Modern UI that uses the
+room a larger screen gives. The new menu is new files beside a frozen `GAMEMENU.CPP`, which
+takes the place of the split in [REFACTOR_ROADMAP.md](REFACTOR_ROADMAP.md) §3. Status: proposed.
 
 It builds on [PRINCIPLES.md](../PRINCIPLES.md) and the rings in
 [ARCHITECTURE.md](../ARCHITECTURE.md#the-rings-and-the-core). The words it uses (Classic,
@@ -103,8 +104,9 @@ engine. lba2cc does not carry these over:
 - **Presets set the look.** The prototype's presets also set the background, the font, the
   Outdoors and Indoors cameras and the screen (Classic 640x480, Modern the native size), and
   Undo preset, Reset settings and Undo reset put the screen back. Here a preset sets how the
-  game plays and leaves the player's screen alone ([What a preset leaves alone](#what-a-preset-leaves-alone)),
-  and a fresh install keeps the Auto camera off until it moves on by default (#839).
+  game plays and leaves the player's screen alone ([What a preset leaves
+  alone](#what-a-preset-leaves-alone)), and a fresh install keeps the Auto camera off until it moves
+  on by default (#839).
 - **Background and Font rows** on Language and interface: lba2cc has neither the Twinsun
   background nor the Zilla Slab face.
 - **Rows that stand in for work not done here.** Image stands in for the filters (#835, open
@@ -144,8 +146,11 @@ switch (decided 2026-12-01). A player gets the original's menu with a way to the
 and the new one can land a part at a time without changing what anyone plays.
 
 - **Today's menu** is the menu as lba2cc has it now: the 1997 pages and the port's Display,
-  Advanced options and Camera pages. It is frozen: it gains no rows and no scroll bar and
-  changes only for bug fixes, so its captures rarely move. A setting added from now on has a
+  Advanced options and Camera pages. It is frozen: it gains no rows but the gateway row below
+  and no scroll bar, and its pages change only for bug fixes, so its captures rarely move. The
+  settings work may change what its handlers call underneath (writing through the settings
+  tables, `lba2.cfg` written on leaving Options), held to main by
+  [Testing](#testing-against-the-original), point 1. A setting added from now on has a
   row in the new menu only, besides the console and `lba2.cfg`; it lands off by default, so a
   player who stays on today's menu misses nothing they did not choose.
 - **The new menu** is the prototype's, carried over: pages as data, reading the settings
@@ -203,8 +208,8 @@ camera tuning row's value from before is the Auto camera before that behaviour, 
 camera fixtures measure from
 ([Decision](../knowledge/decisions/a-camera-setting-names-its-value-from-before.md)), not
 anything the 1997 game did. Seven of them differ from their default (`cam_ease_ms` is 300 by
-default and 0 before, `cam_shot_blend_ms` 600 and 0, among others), so a Classic that applied them would give a
-player who then turns the Auto camera on its earliest version, with cuts and no easing.
+default and 0 before, `cam_shot_blend_ms` 600 and 0, among others), so a Classic that applied them
+would give a player who then turns the Auto camera on its earliest version, with cuts and no easing.
 
 Classic is the original's rules on the player's screen. The lightning spell and some life
 scripts read which actors were drawn, so a larger screen can change who the spell strikes
@@ -244,9 +249,9 @@ Storing the preset is what keeps each one true when a default moves or a setting
   on by default, they keep Classic's value, because their base is Classic, not the default.
 - A Modern player follows the defaults as they move: a setting that goes on by default later
   reaches them without choosing Modern again, which is what
-  [The config file](#the-config-file) wants for every player whose file the new writer began.
-  A file from before keeps every value it holds
-  ([What an update may change](#what-an-update-may-change)).
+  [The config file](#the-config-file) wants for every setting a player's file does not name.
+  A file from before keeps every value it holds, so it follows Modern only in the settings
+  added after it was written ([What an update may change](#what-an-update-may-change)).
 
 Computed from the values alone, one preset fails. A file that leaves out values equal to the
 default takes Classic players along when a default moves; a file that writes every value keeps
@@ -287,7 +292,8 @@ The prototype shows the pages and their words; these are the rules under them.
   that Yes and No never overwrite them; comparing values with a preset leaves the fixes out too,
   since under Yes or No they change nothing.
 - **A fresh install opens on the game menu** (decided 2026-11-16), after the logos, the Adeline
-  logo included, as any other start has them: New game, Options, Quit. Today, with no save, the game goes straight into the intro
+  logo included, as any other start has them: New game, Options, Quit. Today, with no save, the
+  game goes straight into the intro
   and a new game, so a new player plays before they could set anything. New game still plays the
   intro (`Introduction` in [SOURCES/GAMEMENU.CPP](../../SOURCES/GAMEMENU.CPP)), so nothing is
   lost. No question is asked on first launch: Modern is what a fresh install plays, and the
@@ -332,61 +338,70 @@ their own.
 
 Two tracks, side by side (decided 2026-12-01): the settings work first, under today's menu, and
 the new menu behind its switch ([Today's menu and the new menu](#todays-menu-and-the-new-menu)).
-Each step is a PR of its own, and none changes what a player sees until the gateway row: with
-the switch off, today's menu matches main's captures ([Testing](#testing-against-the-original),
-point 1). Each PR brings [Where it stands](#where-it-stands) up to date, and an open question
-is closed by the PR that decides it.
+Each step is a PR of its own, and none changes what a player sees until the gateway row, but
+for the fresh install's start below: with the switch off, today's menu matches main's captures
+([Testing](#testing-against-the-original), point 1). Each PR brings [Where it
+stands](#where-it-stands) up to date, and an open question is closed by the PR that decides it.
 
 **Settings**, all under today's menu:
 
 - **S1, a Decision on the config file**: point 2 of [The config file](#the-config-file) and
-   the stored preset, with [What an update may change](#what-an-update-may-change). Open
-   question 17 (one file or more, what the player owns and what the game keeps) is settled
-   first, so the file's shape changes once.
+  the stored preset, with [What an update may change](#what-an-update-may-change). Open
+  question 17 (one file or more, what the player owns and what the game keeps) is settled
+  first, so the file's shape changes once.
 - **S2, every setting's fields**: the ring, whether presets set it, switch or tuning value,
-   the category and `since` (open question 16), with a check of one entry per key, and a value
-   from before on every row the port added (#846). Its console step, `settings_before` with no
-   prefix, also sets player's settings (the mouse confine, the fixed timestep), so the presets
-   reuse it through the presets-set field. Before it, on main, a `ui` capture for each page
-   that has none, and a check that selects each row once and compares the `lba2.cfg` it writes
-   with main's: a capture shows a page, not what its rows write.
+  the category and `since` (open question 16), with a check of one entry per key, and a value
+  from before on every row the port added (#846). Its console step, `settings_before` with no
+  prefix, also sets player's settings (the mouse confine, the fixed timestep), so the presets
+  reuse it through the presets-set field. Before it, on main, a `ui` capture for each page
+  that has none, and a check that selects each row once and compares the `lba2.cfg` it writes
+  with main's: a capture shows a page, not what its rows write.
 - **S3, settings rows for the rest**: Texts, Voices and Display text get settings rows, with
-   value names so `lba2.cfg` keeps spelling them as words; Resolution and the bindings stay
-   kinds of their own. In its own commit, `lba2.cfg` is written when the player leaves Options,
-   so a crash keeps the changes. The binding writers then have to write the player's own
-   tables while a replay has borrowed them, as `Settings_WriteConfig` already does for a
-   borrowed row: today `WriteInputConfig` writes `DefKeys`, which holds the recording's table
-   for the length of a replay (`bindings_install` in
-   [SOURCES/RECORD.CPP](../../SOURCES/RECORD.CPP)), so a replay that opens Options and is then
-   killed would leave the recording's keys in the player's file.
+  value names so `lba2.cfg` keeps spelling them as words; Resolution and the bindings stay
+  kinds of their own. In its own commit, `lba2.cfg` is written when the player leaves Options,
+  so a crash keeps the changes. The binding writers then have to write the player's own
+  tables while a replay has borrowed them, as `Settings_WriteConfig` already does for a
+  borrowed row: today `WriteInputConfig` writes `DefKeys`, which holds the recording's table
+  for the length of a replay (`bindings_install` in
+  [SOURCES/RECORD.CPP](../../SOURCES/RECORD.CPP)), so a replay that opens Options and is then
+  killed would leave the recording's keys in the player's file.
 - **S4, the writer**: what the player changed, grouped by category with a comment per key,
-   the reference file beside it, older files kept whole, and the game data's own keys winning
-   over a profile's.
+  the reference file beside it, older files kept whole, and the game data's own keys winning
+  over a profile's.
 - **S5, What's new tracking**: `LastBuildRun` and `NewSeen` (open question 16).
 - **S6, bindings per pad**: a design first (open question 18), then the tables.
 - **S7, presets as values**: an automatic settings backup (a copy of `lba2.cfg` kept before
-   values are replaced), then Classic and Modern, the publisher logo a setting they set, and a
-   fixture with every Modern-ring setting on at once.
+  values are replaced), then Classic and Modern, the publisher logo a setting they set, and a
+  fixture with every Modern-ring setting on at once.
 
 **The new menu**, behind its switch (Experimental: the console and `lba2.cfg`):
 
 - **M1, the page model**: the stack, [the mode](#one-mode), the loop, the row kinds' handlers,
-   the draw record and the walks ([Testing](#testing-against-the-original), points 5 and 6),
-   drawing as the prototype draws, with today's Options pages as its first tables. It is the
-   first file carried ([One copy, and a bench to try it on](#one-copy-and-a-bench-to-try-it-on)),
-   and so the test of the doors.
+  the draw record and the walks ([Testing](#testing-against-the-original), points 5 and 6),
+  drawing as the prototype draws, with today's Options pages as its first tables. It is the
+  first file carried ([One copy, and a bench to try it on](#one-copy-and-a-bench-to-try-it-on)),
+  and so the test of the doors.
 - **M2, the hub and the category pages (#782)**, new labels in six languages, the windowed
-   lists with a scroll bar (#738). PR #835's filter rows land here by agreement with its
-   author. A check fails a label that uses a reserved word (GLOSSARY).
+  lists with a scroll bar (#738). PR #835's filter rows land here by agreement with its
+  author. A check fails a label that uses a reserved word (GLOSSARY).
 - **M3, More options**, made from the settings tables (after S2).
 - **M4, the preset page** with Undo preset, and Reset settings with Undo reset (after S4
-   and S7).
+  and S7).
 - **M5, What's new in the menu**: the dots, the line, the page (after S5).
 - **M6, Keys and buttons** (after S6).
 
+**A fresh install opening on the game menu** (decided 2026-11-16) needs neither track and is a
+PR of its own whenever it is ready. A player sees it, so it has a line in the release notes,
+and it is what lets a new player set Fix retail bugs before the first game.
+
+**No setting goes on by default before the game can say so** (decided 2026-12-01): until S5,
+M5 and the gateway row are in, the run after an update has no way to name what moved
+([What an update may change](#what-an-update-may-change), rule 4), so Modern does not move.
+The publisher logo going off by default in S7 is not held by this: it is presentation, not a
+rule or the player's setup, so it lands with a line in the release notes.
+
 Then **the gateway row** on today's Options page, once M1 to M6 hold up in play: the new menu
-becomes an option. Each of these is its own PR: a fresh install opening on the game menu
-(decided 2026-11-16; a player sees it, so it has a line in the release notes); the camera
+becomes an option. Each of these is its own PR: the camera
 presets (#733); the Console row (#679) with the version; the Frame rate row; saving and
 loading settings backups from the menu; the game menu, Load game and Save game as pages (open
 question 14). The new menu as the default is a decision of its own, not a step here.
@@ -520,7 +535,8 @@ pixel position, so a second layout can read the same tables.
 The loop is only a caller. Each frame it calls one update and one draw for the page on top of the
 stack, then presents; neither waits for a key or presents a frame itself, as `Menu_Update` and
 `Menu_Draw` in the prototype's `src/main.cpp` do not. Today `GAMEMENU.CPP` calls `Flip`,
-`BoxUpdate` or `CopyScreen` 67 times. Kept to that shape, the last step of
+`BoxUpdate` or `CopyScreen` 72 times (`grep -o "Flip(\|BoxUpdate(\|CopyScreen("`, less one
+commented out). Kept to that shape, the last step of
 [the north star](#a-north-star-for-the-modern-ui) changes who calls the update and the draw, not
 the pages, and a host that owns the frame can run the menu as it is: the prototype's web build
 hands every frame back to the browser.
@@ -750,7 +766,10 @@ pointed at a Twinsen's Odyssey copy runs it as the unknown release (checked 2026
 Activision US CD data: `unknown (0) from the config` against `activision (1)` without the
 line), with the LBA2 logo on the new-game frame and the European CD volume name. The reader
 fixes this, not the file: the game data's own keys win over the same keys in a profile, and
-the writer stops putting them there.
+the writer stops putting them there. They are the one exception to an old file kept whole: the
+first write in the new form drops them. None was the player's choice, and without the line
+the release is the one the data declares or measures as, with no publisher logo for `0` either
+way (`DistribLogo` in [SOURCES/GAMEMENU.CPP](../../SOURCES/GAMEMENU.CPP)).
 
 ### What an update may change
 
@@ -763,29 +782,33 @@ announcement; they learn what is new there and in the game, and choose it.
 2. **A file from before the new writer is kept whole.** Today's writer writes every value, so a
    value the player chose cannot be told from a default it wrote; every key in such a file
    counts as the player's, after any number of updates. No migration takes keys out.
-3. **A fresh install starts on Modern**: retail fixes on, every port feature off, today's menu.
-   Nobody is asked, and only the new menu names the preset.
-4. **In a file the new writer began, a setting the player never set follows Modern as it
-   moves**, and the next run names what moved, with the way back (open question 16).
-   It never reaches a value the player set.
-5. **New things are told, never applied**: in the release notes, the announcement and What's
-   new (open question 16).
+3. **A fresh install starts on Modern**: retail fixes on, every port feature at its default
+   (today, all off), today's menu. Nobody is asked, and only the new menu names the preset.
+4. **A setting the player's file does not name follows Modern as it moves**, and the next run
+   names what moved, with the way back (open question 16). In a file the new writer began that
+   is every setting the player never set; in a file from before, the settings added after it
+   was written. It never reaches a value the player set, and Modern does not move before the
+   game can name it ([Order of work](#order-of-work)).
+5. **A new setting is told, never applied**: it lands off by default and reaches the player
+   through the release notes, the announcement and What's new (open question 16). Only a
+   default that moves under rule 4 changes what a player gets, and the game says so.
 
 As players meet it:
 
 - **A new player who wants to play** gets the logos, the game menu and New game, and plays the
   original with the retail fixes on. Their file holds only what the game keeps (`LastSave`).
-- **A new player who wants the 1997 rules** sets Fix retail bugs to No on Advanced options,
-  which is today the whole of Classic; their file holds that one change. When Classic sets
-  more, its row is the new menu's Preset row.
+- **A new player who wants the 1997 rules** sets Fix retail bugs to No (Options, Advanced
+  options). Today that is all Classic would set, so their file holds that one change. Once
+  Classic sets more, the way there is the Preset row in the new menu.
 - **A curious player** takes the gateway row on Options into the new menu and turns something
   on. Going back to today's menu changes no value; the gateway row reads changed while a value
   set there has no row in today's menu.
 - **A player on a file the new writer began, when Modern moves**: a setting they never touched
   takes Modern's new value, and the next run says so; one they set stays where they set it.
-- **A player updating an older install** finds the game as they left it. What is new reaches
-  them through the release notes, the announcement and the dot on the gateway row; Preset:
-  Modern in the new menu, with Undo preset, catches up in one step.
+- **A player updating an older install** finds every value they had as they left it. A
+  setting added since follows Modern as for anyone, and the next run says when one moves.
+  What is new reaches them through the release notes, the announcement and the dot on the
+  gateway row; Preset: Modern in the new menu, with Undo preset, catches up in one step.
 
 ## A north star for the Modern UI
 
@@ -816,8 +839,9 @@ Not a promise; the direction the steps above should not close off. The prototype
    3x) lets the player choose, and Auto can use the display's content scale where the platform
    reports one (SDL3 has `SDL_GetDisplayContentScale`). A handheld shows why the row is not
    enough alone: a 7-inch 1280x800 screen gets the composition at 1.33x (1x with whole steps
-   only), small at arm's length, and 2x gives a 640x400 canvas. So pages window below 480 logical pixels, as long lists do, or the
-   larger scale is out of reach there; 1280x720 at 2x is 360 pixels tall.
+   only), small at arm's length, and 2x gives a 640x400 canvas. So pages window below 480 logical
+   pixels, as long lists do, or the larger scale is out of reach there; 1280x720 at 2x is 360 pixels
+   tall.
 3. **The same page lays out by width.** The one column is today's 640x480 menu. The wide
    composition goes one pane at a time, as the 1997 menu goes from a page to a sub-page, with a
    band under the rows holding the help and the keys the selected row takes. Two panes side by
@@ -867,7 +891,11 @@ shown on both actions.
 
 **No binding locks a pad-only player out** (decided 2026-11-11). Start always opens the game
 menu, as Esc does on the keyboard: Game menu's pad button is fixed, its help says so, and Start
-is never bound to another action, so no answer to the question above can take it. The menu's own
+is never bound to another action, so no answer to the question above can take it. Today Start
+is an ordinary binding (`I_MENUS` in
+[SOURCES/INPUT_BINDINGS.CPP](../../SOURCES/INPUT_BINDINGS.CPP)), so this is a guard, not a rewrite
+(decided 2026-12-01): from the build that brings it, nothing can take Start, and a file that already
+moved it keeps it, as [What an update may change](#what-an-update-may-change) asks. The menu's own
 pad buttons are fixed as its keys are: A confirms, B goes back, and the d-pad and left stick
 move. Today only the directions are fixed ([SOURCES/MENU_INPUT.CPP](../../SOURCES/MENU_INPUT.CPP)):
 the game menu confirms only on Recentre camera, Behaviour action or Enter (`DoGameMenu`), and
@@ -885,8 +913,8 @@ stays.
 **A player's bindings are theirs** (decided 2026-12-01). They are most of what a player has set
 up (144 of the 212 keys in a fresh `lba2.cfg`), and only the player changes them: on Keys and
 buttons, with a device's own reset, or with Reset settings, which asks first. No update or
-preset touches them. Today there is one keyboard table and one gamepad table for every pad, with the stick
-layout chosen when the game is built (`LBA2_GAMEPAD_STICK_LAYOUT`), so a player with two kinds
+preset touches them. Today there is one keyboard table and one gamepad table for every pad, with the
+stick layout chosen when the game is built (`LBA2_GAMEPAD_STICK_LAYOUT`), so a player with two kinds
 of pad shares one set of pad bindings between them. Whether they are kept per pad is open
 question 18.
 
@@ -894,18 +922,18 @@ question 18.
 
 The menu does not touch the game's rules, so the world hash cannot see it. Six checks do:
 
-1. **A refactor changes nothing.** Every menu page is captured before and after and must match
-   main byte for byte, and each row is selected once and the `lba2.cfg` it writes compared with
-   main's. First change one row by hand and see a golden fail. With the new menu's switch off,
-   this holds for today's menu in every PR until the gateway row. These fixtures need game data and
-   do not run in CI: each PR runs them on US CD and GOG data and says so.
+1. **Today's menu changes nothing.** Every page of today's menu is captured before and after and
+   must match main byte for byte, and each row is selected once and the `lba2.cfg` it writes
+   compared with main's. First change one row by hand and see a golden fail. With the new
+   menu's switch off, this holds in every PR until the gateway row, which adds its one row. These
+   fixtures need game data and do not run in CI: each PR runs them on US CD and GOG data and says
+   so.
 2. **The 1997 code stays 1997.** `DoGameMenu`, `DrawGameMenu`, `DrawOneChoice` and the plasma
    stay put; a diff against 333929a shows only the port's known edits, listed in a comment where
    they sit.
 3. **Classic is the original.** Choosing Classic sets every switch a preset sets to its value
-   from before, and leaves the player's settings and the tuning values alone (open question 15
-for the tuning values), some of which the original did not have
-   (texture filtering, mouse confine). So
+   from before, and leaves the player's settings alone, some of which the original did not have
+   (texture filtering, mouse confine); what it does with tuning values is open question 15. So
    [test_ring_off_is_gone.sh](../../tests/automation/test_ring_off_is_gone.sh) runs with Classic
    applied over a player's setup that is not the default, texture filtering on say, which also
    shows that the player's settings cannot reach the world hash. Then a check that the preset
@@ -997,8 +1025,9 @@ writers persisting the player's tables while a replay has borrowed them.
     follows the default unless the player changed it, as the feature's switch does, and is not
     a preference like a volume. What is left is the flip.
     [Choosing, undoing and resetting](#choosing-undoing-and-resetting) has choosing a preset
-    take the player's changes out, tuning included, with Undo preset to get them back, and
-    point 3 of [Testing](#testing-against-the-original) reads as if the tuning ones stayed.
+    take the player's changes out, tuning included, with Undo preset to get them back, while
+    the glossary has every preset leave a tuning value at its default; point 3 of
+    [Testing](#testing-against-the-original) waits on this question.
     The leaning (2026-11-18) is to keep a player's changes per preset: Classic is clean the
     first time, and going back to Modern lands on Modern as the player left it, so comparing
     the two loses nothing. The file then holds changes per preset, and Undo preset matters
@@ -1031,13 +1060,15 @@ writers persisting the player's tables while a replay has borrowed them.
     there. The page and its groups are worked out from them, and a check fails a row added
     after this lands with no `since`, or one later than the build. What the game keeps about
     the player: `LastBuildRun`, the release news is counted from, and `NewSeen`, what was seen
-    since. A file without `LastBuildRun` is a fresh install: it is set to this release and
-    nothing is new. A run that starts with nothing unseen moves it to this release and empties
-    `NewSeen`. Whether the row is offered this session and whether the line had its run are
-    the running game's, never written. So news a player never looks at adds up across updates;
-    a build compares by its release number, so `0.13.3-dev` counts as 0.13.3 and dev builds
-    of one release do not tell each other's news; an older build ignores both keys, and a
-    newer one reading an older file treats it as a fresh install.
+    since. A fresh install is one with no `lba2.cfg` in the profile: `LastBuildRun` is set to
+    this release and nothing is new. A file without `LastBuildRun` is from before the tracking
+    (decided 2026-12-01): its news counts from the first release that tracks, so a player who
+    updates sees every row whose `since` is that release or later. A run that starts with
+    nothing unseen moves it to this release and empties `NewSeen`. Whether the row is offered
+    this session and whether the line had its run are the running game's, never written. So
+    news a player never looks at adds up across updates; a build compares by its release
+    number, so `0.13.3-dev` counts as 0.13.3 and dev builds of one release do not tell each
+    other's news; an older build ignores both keys.
 17. Whether `lba2.cfg` as one file of `Key: value` lines still carries what is asked of it.
     Questions 15 and 16 would add a player's changes per preset, the build they last ran and
     what they have seen, beside the settings, the bindings and `LastSave`: the file is

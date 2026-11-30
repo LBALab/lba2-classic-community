@@ -229,6 +229,10 @@ the save list. The fixtures are local-only, so whoever does it has to run them d
 **Verdict: the biggest prize, and only worth starting when someone has a run of time.** Not a
 first move, but the one that pays most.
 
+**Superseded by [MENU_PLAN.md](MENU_PLAN.md)** (2026-12-01): today's menu stays in
+`GAMEMENU.CPP`, frozen, and the new menu is built in files of its own beside it, behind a
+switch, so the split above is not done.
+
 ### 4. Remaining UI canvas surfaces
 
 **What.** The roughly 26 sites in CONFIG, MESSAGE, HOLOGLOB, PERSO, INVENT and COMPORTE that
@@ -433,8 +437,8 @@ two things at once, and a smaller god header.
 3. **Input bindings.** Next. The only area the issue tracker is asking for rather than this
    document, and it carries a lock (#509) plus the part of #495 the provenance work could not
    reach.
-4. **The game menu.** Largest single payoff, wants a dedicated run at it, and shrinks once input
-   stops being read raw in 37 places inside it.
+4. **The game menu.** Superseded by [MENU_PLAN.md](MENU_PLAN.md): a new menu in files of its
+   own, with today's frozen beside it (see §3).
 5. **Rendering**, once #525 says what the Windows divergence is.
 6. **World and cube**, if the cube-change crash is still open.
 
