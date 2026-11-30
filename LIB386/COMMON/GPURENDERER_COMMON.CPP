@@ -2246,8 +2246,10 @@ void GpuRenderer_SetSceneInterior(S32 interior) {
 S32 GpuRenderer_IsSceneInterior(void) {
     /* GpuScene is sticky in SetSceneInterior even with the flag off, so the
        query has to re-check it: the Screen-plate / clear-not-restore rule is
-       only true when the room is actually batched into the FBO. */
-    return (s_active && GpuScene && s_sceneInterior) ? TRUE : FALSE;
+       only true when the room is actually batched into the FBO. A bank that
+       did not fit the brick page draws the room into Log instead, which the
+       plate's clear and BoxClean's clear would wipe. */
+    return (s_active && GpuScene && s_sceneInterior && !s_brickPackFailed) ? TRUE : FALSE;
 }
 
 void GpuRenderer_SetSoftwarePolys(S32 enabled) {

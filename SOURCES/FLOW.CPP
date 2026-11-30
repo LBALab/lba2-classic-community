@@ -544,15 +544,24 @@ S32 AffParticleFlow(S_PART_FLOW *ptrf) {
                                 (ptrf->ZMax - ptrf->ZMin) / 2),
                         &z0, &z1);
 
-        deltaY = ScreenYMax - ScreenYMin + 1;
+        /* The rows DrawRecover's ZBufBoxOverWrite2 sweeps: the caller's SetClip
+           clamps the published bounds to the clip window first, so a box past
+           the top or bottom (or a cinema bar) interpolates over fewer rows. */
+        const S32 rowTop = ScreenYMin < ClipWindowYMin ? ClipWindowYMin : ScreenYMin;
+        const S32 rowBot = ScreenYMax > ClipWindowYMax ? ClipWindowYMax : ScreenYMax;
+        deltaY = rowBot >= rowTop ? rowBot - rowTop + 1 : 1;
         scaledZ0 = Fill_ZBuffer_Factor * z0;
         scaledZ1 = Fill_ZBuffer_Factor * z1;
         incZ = (S32)((S64)(scaledZ0 - scaledZ1) / deltaY);
 
         for (i = 0; i < dotN; i++) {
             /* Row r's z0Int: same U32 accumulation and >>16 the software
-               sweep does, so GEQUAL and the ZBuf test decide alike. */
-            U32 r = (U32)(ListFlowGpuDots[i].y - ScreenYMin);
+               sweep does, so GEQUAL and the ZBuf test decide alike. A dot
+               outside the swept rows takes the nearest one's depth. */
+            const S32 dotY = ListFlowGpuDots[i].y < rowTop   ? rowTop
+                             : ListFlowGpuDots[i].y > rowBot ? rowBot
+                                                             : ListFlowGpuDots[i].y;
+            U32 r = (U32)(dotY - rowTop);
             U16 zoTop = (U16)(((U32)scaledZ1 + (U32)incZ * r) >> 16);
             U16 zoBot = (U16)(((U32)scaledZ1 + (U32)incZ * (r + 1)) >> 16);
 

@@ -200,6 +200,10 @@ void Fill_Poly_SetHook(FillPolyHookFn hook);
 S32 Fill_Poly_GpuOnly(S32 Type_Poly, S32 Color_Poly, S32 Nb_Points,
                       Struc_Point *Ptr_Points);
 
+/* TRUE while a fill hook is set: a caller can skip building a polygon that
+   only Fill_Poly_GpuOnly would take. */
+S32 Fill_Poly_HasHook(void);
+
 /* Opens/closes the engine's 3D pass (see GPU/GPURENDERER.H
    GpuRenderer_Begin3DPass). While open, non-Z-buffered body polys are offered
    to the fill hook for depth-tested drawing into the offscreen target, and

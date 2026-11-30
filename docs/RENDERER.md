@@ -579,4 +579,7 @@ Remaining work:
 2. **GpuScene sprites** — the opaque-sprite cache is keyed on the bank's
    address, which the HQR cache can hand to another sprite after it compacts;
    an RLE sprite longer than 2 KB never decodes and stays on the software
-   path; and each new slot re-uploads the whole 2048x2048 sprite page.
+   path; each new slot re-uploads the whole 2048x2048 sprite page; and a
+   world, animation or extra sprite depth-tests a flat quad at its origin,
+   without the recover margin (half its box) software's DrawRecover3 gives
+   it, so the ground in front of its lower part can hide more of it.

@@ -1065,6 +1065,8 @@ static U16 GpuPartDepth(S32 z) {
 // The disc Fill_Sphere fills, spans [cx - r, cx + r) on rows cy - r to
 // cy + r, as a polygon of 8 to 32 corners by its size.
 static S32 SphereOnGpu(S32 type, S32 colour, S32 cx, S32 cy, S32 radius, U16 zo) {
+    if (!Fill_Poly_HasHook()) /* software: build nothing, Fill_Sphere draws it */
+        return FALSE;
     if (radius <= 0 || radius > 8192 || cx < -16384 || cx > 16384 || cy < -16384 || cy > 16384)
         return FALSE;
     Struc_Point pts[32];
@@ -1086,6 +1088,8 @@ static S32 SphereOnGpu(S32 type, S32 colour, S32 cx, S32 cy, S32 radius, U16 zo)
 // One pixel thick, as Line_A draws it: a quad along the line, a pixel across
 // its minor axis, its last pixel included.
 static S32 LineOnGpu(S32 x0, S32 y0, S32 x1, S32 y1, S32 colour, U16 z0, U16 z1) {
+    if (!Fill_Poly_HasHook())
+        return FALSE;
     if (x0 < -16384 || x0 > 16384 || y0 < -16384 || y0 > 16384 || x1 < -16384 || x1 > 16384 || y1 < -16384 ||
         y1 > 16384)
         return FALSE;
