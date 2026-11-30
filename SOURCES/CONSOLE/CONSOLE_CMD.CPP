@@ -1776,8 +1776,9 @@ static void cmd_vsync(int argc, const char *argv[]) {
     }
 }
 
-/* renderer [software|opengl|sdl3gpu]: the Display menu's Renderer row from the
-   console, to switch the live renderer back and forth without the menu. */
+/* renderer [software|opengl|sdl3gpu]: switch the live renderer, and store the
+   choice in lba2.cfg at once, as vsync does: a run that never exits cleanly (an
+   Android swipe-away) keeps it. */
 static void cmd_renderer(int argc, const char *argv[]) {
     if (argc < 2) {
         Console_Print("Renderer: %s", GpuRenderer_BackendName(GpuRenderer_ActiveBackend()));
@@ -1798,6 +1799,9 @@ static void cmd_renderer(int argc, const char *argv[]) {
     const S32 ok = Renderer_ApplyChoice(id);
     Console_Print("Renderer: %s%s", GpuRenderer_BackendName(GpuRenderer_ActiveBackend()),
                   ok ? "" : " (the one asked for could not start)");
+    if (!WriteConfigValue("Renderer", DisplayRenderer)) {
+        Console_Print("(this run only: could not write cfg)");
+    }
 }
 
 /* fixedtimestep [on|off|toggle|<ms>]: issue #358. Throttle the simulation to advance at
@@ -2638,9 +2642,8 @@ void Console_RegisterAll(void) {
     Console_RegisterCommandEx("renderer", cmd_renderer,
                               "Switch the renderer (no args = show the live one)",
                               "renderer [software|opengl|sdl3gpu]",
-                              "The Display menu's Renderer row: remakes the window for the renderer and "
-                              "starts it, falling back to software if it cannot start. Saved to lba2.cfg "
-                              "like the menu row.");
+                              "Remakes the window for the renderer and starts it, falling back to "
+                              "software if it cannot start. Saved to lba2.cfg (Renderer key) at once.");
 
     Console_RegisterCommandEx("fixedtimestep", cmd_fixedtimestep,
                               "Throttle the sim to ~60 Hz so movement is frame-rate independent",

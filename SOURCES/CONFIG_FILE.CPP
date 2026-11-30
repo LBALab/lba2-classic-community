@@ -202,10 +202,13 @@ static const T_SETTING BootSettings[] = {
      SETTING_NOT_RECORDED},
     {"DisplayFullScreen", NULL, NULL, &DisplayFullScreen, SETTING_OR_DEFAULT, TRUE, 0, 1, NULL, NULL, NULL, NULL, NULL,
      SETTING_NOT_RECORDED},
-    /* The renderer's backend, a GpuRendererBackendId value (0 = software). Boot
-       reads it before InitGraphics via Renderer_LoadBootChoice; the runtime
-       switch (Display menu) and the settings pass below converge on the same
-       global, so a choice always describes what the display shows. */
+    /* The renderer the player chose, a GpuRendererBackendId value (0 =
+       software). Boot reads it before InitGraphics via Renderer_LoadBootChoice.
+       A boot that cannot start it draws in software for that run and keeps the
+       choice: this row reads the stored value back over the fallback's 0, so
+       the next start tries it again (a driver update may have fixed it). A
+       runtime switch that cannot start records software, which is then what
+       the display shows. The live backend is GpuRenderer_ActiveBackend. */
     {"Renderer", NULL, NULL, &DisplayRenderer, SETTING_OR_DEFAULT, GPU_RENDERER_BACKEND_NONE,
      0, GPU_RENDERER_BACKEND_COUNT - 1, NULL, NULL, NULL, NULL, NULL, SETTING_NOT_RECORDED},
     /* The GPU CLUT/overlay sampling flag (the Display submenu's Bilinear row).
