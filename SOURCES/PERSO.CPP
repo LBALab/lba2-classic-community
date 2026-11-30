@@ -2085,6 +2085,14 @@ restartloop:
         /* A renderer switch took the scene drawn so far with it. */
         if (Renderer_TakeRedraw())
             FirstTime = AFF_ALL_FLIP;
+        /* A GPU target keeps the scene in colours, so a palette change since it
+           was last drawn whole (a fade) leaves the stored picture wrong: draw it
+           whole again. Here in the game loop only, never inside a modal's
+           AffScene (a message, a found object), whose box a full redraw would
+           wipe; and only where the snapshot is used, outdoors or a GpuScene
+           room. The software path keeps indices and never sees this. */
+        if (GpuRenderer_SnapshotStale() AND(CubeMode == CUBE_EXTERIEUR OR GpuRenderer_IsSceneInterior()))
+            FirstTime = AFF_ALL_FLIP;
 
         Perftrace_PhaseBegin(PERFTRACE_PHASE_SCENE);
         AffScene(FirstTime);

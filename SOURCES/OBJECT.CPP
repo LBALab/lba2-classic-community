@@ -5567,13 +5567,6 @@ void AffScene(S32 flagflip) {
        enqueues (GpuRenderer_ClearFBO is called by RefreshGrille). */
     GpuRenderer_BeginFrame();
 
-    /* A GPU target keeps the scene in colours, so a palette change since the
-       scene was last drawn whole (a fade) leaves its stored picture wrong: draw
-       it whole again rather than restore it. The software path keeps indices
-       and never sees this. */
-    if ((flagflip == AFF_OBJETS_FLIP || flagflip == AFF_OBJETS_NO_FLIP) && GpuRenderer_SnapshotStale())
-        flagflip = (flagflip == AFF_OBJETS_FLIP) ? AFF_ALL_FLIP : AFF_ALL_NO_FLIP;
-
     S32 n, c, cmpt;
     S32 dx, dy;
     T_OBJET *ptrobj;
@@ -5655,26 +5648,21 @@ startaffscene:
         //			BoxClean() ;
     case AFF_OBJETS_NO_FLIP:
         BoxClean(); // ATTENTION: rajouté le 30/05/97
+        /* Scrub the offscreen target back to the terrain captured at the end
+           of the terrain pass before the bodies draw, erasing the previous
+           frame's bodies and shadow spans (BoxClean only restores Log). Every
+           objects-only frame, a speaking one too: SpeakAnimation and DoFoundObj
+           redraw every body with FlagAnimWhoSpeak set, and without the restore
+           the poses smear and the shadows stack. Before DrawAnimatedPolys, so
+           its NZW polys paint over the restored terrain as the software
+           BoxClean + DrawAnimatedPolys sequence does on Log. An interior with
+           GpuScene batches its bodies into the target the same way. */
+        if (GpuRenderer_IsActive() AND(CubeMode == CUBE_EXTERIEUR OR GpuScene))
+            GpuRenderer_RestoreTerrain();
         if (!FlagAnimWhoSpeak) {
             RestoreCinemaMode(); // Scrolle les bandes noires
-            if (CubeMode == CUBE_EXTERIEUR) {
-                /* Scrub the offscreen target back to the terrain captured at
-                   the end of the terrain pass before the flagged-body pass
-                   draws, erasing the previous frame's shadow spans the paused
-                   target kept (BoxClean only restores Log). This runs before
-                   DrawAnimatedPolys so that frame's NZW polys paint over the
-                   restored terrain, exactly as the software BoxClean +
-                   DrawAnimatedPolys sequence does on Log. */
-                if (GpuRenderer_IsActive())
-                    GpuRenderer_RestoreTerrain();
+            if (CubeMode == CUBE_EXTERIEUR)
                 DrawAnimatedPolys();
-            } else if (GpuScene AND GpuRenderer_IsActive()) {
-                /* Interior with GpuScene: bodies batch into the FBO the same
-                   way, so the previous frame's body paint has to be scrubbed
-                   before this frame's flagged-body pass draws. No
-                   DrawAnimatedPolys — that path is exterior terrain NZW. */
-                GpuRenderer_RestoreTerrain();
-            }
         }
         break;
 
@@ -5792,8 +5780,11 @@ startaffscene:
                that these frames skip visible afterwards. GpuRenderer_IsSceneInterior
                is the mark where BoxClean clears Log instead (the room lives in the
                FBO and Screen may hold a modal plate), so there nothing restores
-               the baked copy and the object has to be drawn like any other. */
-            if (!GpuRenderer_IsSceneInterior()) {
+               the baked copy and the object has to be drawn like any other. The
+               same outdoors under a GPU renderer: the object's polygons are in
+               the target, and the restore repaints the terrain snapshot, taken
+               before it was drawn. */
+            if (!GpuRenderer_IsSceneInterior() AND !(GpuRenderer_IsActive() AND CubeMode == CUBE_EXTERIEUR)) {
                 continue;
             }
         }

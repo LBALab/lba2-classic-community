@@ -518,19 +518,23 @@ void MenuComportement(S32 affone) {
        holes to a flat shade and index 0 would present as transparent instead
        of black. Pin the UI rect (frame + info bar) and put the software plate
        into Log the same way MenuInventory does: AFF_ALL leaves Screen zeros
-       on both marks now (the interior re-blit is FBO quads, not CopyMask), so
-       exterior rebuilds the terrain plate and interior the room plate, then
-       both copy Screen into Log. */
+       where the scene is in the target, so the exterior rebuilds the terrain
+       plate and a GpuScene interior the room plate, and the plate is copied
+       into Log. Backed up first, so ScreenAux keeps the gameplay Screen and
+       RestoreScreen does not put the plate back over the target's bodies; an
+       interior without GpuScene keeps the Log it had, actors and all. */
+    BackupScreen(TRUE); // Screen => ScreenAux
+
     GpuRenderer_SetOverlayOpaqueRect(CTRL_X0, CTRL_Y0, CTRL_X1, CTRL_Y1 + 90);
     if (GpuRenderer_IsActive()) {
-        if (CubeMode == CUBE_EXTERIEUR)
+        if (CubeMode == CUBE_EXTERIEUR) {
             AffGrilleExt_BuildScreenPlate();
-        else if (GpuRenderer_IsSceneInterior())
+            CopyScreen(Screen, Log);
+        } else if (GpuRenderer_IsSceneInterior()) {
             AffGrille_BuildScreenPlate();
-        CopyScreen(Screen, Log);
+            CopyScreen(Screen, Log);
+        }
     }
-
-    BackupScreen(TRUE); // Screen => ScreenAux
 
     memoisland = Island;
     Island = 255;

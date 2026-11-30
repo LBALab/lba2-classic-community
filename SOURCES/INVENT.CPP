@@ -1158,12 +1158,21 @@ void MenuInventory(U32 tempo) {
        room for the interior — AFF_ALL no longer builds the interior one,
        DrawOverBrick's front-wall re-blits being FBO quads now. Skipped for
        the cleanroom --black-bg golden, which must stay scene-free. Interior
-       with the flag off keeps the plate AFF_ALL copied out of Log. */
+       with the flag off keeps the plate AFF_ALL copied out of Log. The plate
+       is lit with the island's light, not the inventory's set above, and goes
+       into Log at once, so the open animation shows the scene inside its
+       growing frame as software does rather than the pinned rect's black. */
     if (GpuRenderer_IsActive() && !(s_inv_capture_path[0] && Console_GetCaptureBlackBg())) {
-        if (CubeMode == CUBE_EXTERIEUR)
-            AffGrilleExt_BuildScreenPlate();
-        else if (GpuRenderer_IsSceneInterior())
-            AffGrille_BuildScreenPlate();
+        if (CubeMode == CUBE_EXTERIEUR || GpuRenderer_IsSceneInterior()) {
+            AlphaLight = memoalphalight;
+            BetaLight = memobetalight;
+            if (CubeMode == CUBE_EXTERIEUR)
+                AffGrilleExt_BuildScreenPlate();
+            else
+                AffGrille_BuildScreenPlate();
+            SetLightVector(OBJ_ALPHA_LIGHT, OBJ_BETA_LIGHT, 0);
+            CopyScreen(Screen, Log);
+        }
     }
 
     OpenInventory(); // draw all
