@@ -36,6 +36,7 @@
 
 #include "GAMEMENU_MOUSE.H"
 #include "CONFIG_FILE.H" /* ConfigFile_MarkVSyncSetThisRun, ConfigFile_Setting (Display's rendering rows) */
+#include "RENDER_SWITCH.H" /* Renderer_OweRedraw: the scene drawn whole after a full-screen picture */
 #include "UI_LAYOUT.H"   /* UI_CENTER_X, UI_VCENTER_OFS */
 
 #include <dirent.h>
@@ -5046,6 +5047,10 @@ S32 SlideShow(void) {
     /* Prevent opening console during slideshow frames (no stable gameplay buffers/callback flow there). */
     Console_SetSlideShowActive(1);
     Bulle = FALSE;
+    /* (under a GPU renderer the present shows the target through Log's index 0, and the stills' black would show the last 3D frame: the
+       target is cleared black under them, as the credits clear it; the game draws the next frame whole after) */
+    GpuRenderer_SetSceneClearIndex(0);
+    GpuRenderer_ClearFBO();
 
     /* The slideshow renders centred 4:3 PCX stills with story text on top.
        Setting Dial_Letterbox keeps the dialog box inside the picture's 4:3
@@ -5144,6 +5149,7 @@ S32 SlideShow(void) {
     /* Restore normal console availability once slideshow exits. */
     Console_SetSlideShowActive(0);
     Dial_Letterbox = memoDialLetterbox;
+    Renderer_OweRedraw();
     return ret;
 }
 
@@ -5555,6 +5561,11 @@ void EffectPcx(U8 numpcx, U8 *screen, U8 effect, U8 flagbcl) {
     if (!FlagFade)
         FadeToBlackAndSamples(PtrPal);
 
+    /* (under a GPU renderer the present shows the target through Log's index 0, and the picture's black would show the last 3D frame: the
+       target is cleared black under it, as the credits clear it; the game draws the next frame whole after) */
+    GpuRenderer_SetSceneClearIndex(0);
+    GpuRenderer_ClearFBO();
+
     BoxReset(); // pour virer les boites de la scene
 
     // charge palette qui se trouve derriere dans le .HQR
@@ -5632,6 +5643,7 @@ void EffectPcx(U8 numpcx, U8 *screen, U8 effect, U8 flagbcl) {
     } else
         RestoreTimer();
 
+    Renderer_OweRedraw();
     Dial_Letterbox = memoDialLetterbox;
 }
 
