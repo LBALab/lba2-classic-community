@@ -508,8 +508,9 @@ these per batch into `GpuDrawParams`, and the CLUT fragment shader (inline in
 - **Snapshot palette.** The terrain snapshot holds colours, so one taken on
   another palette (the first frame of a scene draws during its fade in) would
   be restored dark while the camera stands still. `GpuRenderer_SnapshotStale`
-  compares the palette's checksum with the snapshot's, and `AffScene` redraws
-  the whole scene instead of the objects alone when they differ.
+  compares the palette's checksum with the snapshot's, and the game loop
+  draws the next frame whole instead of the objects alone when they differ
+  (a modal's own `AffScene` call keeps its box).
 
 ## Status
 
