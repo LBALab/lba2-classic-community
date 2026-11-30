@@ -16,6 +16,9 @@ description: >-
 # Two other things fall out of it. The cache key carries runner.arch, so the
 # x86_64 and aarch64 Linux legs stop colliding (setup-sdl keys on platform
 # only, which the tarball workflow had to work around with a discriminator).
+# It carries the runner image as well, so legs pinned to an older image (the
+# warnings job and the release builds on ubuntu-24.04) never restore an SDL3
+# built on a newer one (ubuntu-latest), which their builds cannot link.
 # And on a hit nothing outside GitHub is contacted at all, so an upstream
 # outage can only affect the run that deliberately bumps the pin.
 
@@ -87,6 +90,13 @@ runs:
         # matches the tree. The Android leg hashes its workflow for the same
         # reason.
         recipe="$(git -C "${GITHUB_WORKSPACE}" hash-object .github/actions/setup-sdl3/action.yml)"
+        # The runner image (ubuntu24, ubuntu26, macos15, ...): an SDL3 built
+        # on a newer image is linked against that image's libraries, and
+        # restored on an older one the game's build against it fails. Both
+        # kinds run under one key otherwise, since `ubuntu-latest` and the
+        # pinned `ubuntu-24.04` legs share runner.os and runner.arch. A
+        # self-hosted runner has no ImageOS.
+        image="${ImageOS:-self-hosted}"
         # A universal SDL3 must not share a key with a single-arch one.
         archs="${ARCH}"
         if [ -n "${OSX_ARCHS}" ]; then
@@ -97,7 +107,7 @@ runs:
           echo "prefix=${RUNNER_TEMP}/sdl3-${LINK}"
           echo "src=${RUNNER_TEMP}/sdl3-src"
           echo "build=${RUNNER_TEMP}/sdl3-build"
-          echo "key=sdl3-${version}-${OS}-${archs}-${LINK}-${BUILD_TYPE}-${recipe:0:12}"
+          echo "key=sdl3-${version}-${OS}-${image}-${archs}-${LINK}-${BUILD_TYPE}-${recipe:0:12}"
         } >> "$GITHUB_OUTPUT"
 
     - name: Restore SDL3 from the cache
