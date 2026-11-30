@@ -794,6 +794,13 @@ void HoloPlan(S32 numplan) {
     //	U32	mjoy=0, dir	;
     U32 dir, timer;
 
+    /* The map's own BoxUpdate loop restores its moving boxes from Screen. A
+       GpuScene room's AffScene leaves BoxClean clearing to index 0 for the
+       dialogs that follow it, which here would clear the map's boxes to the
+       target instead; the rule the game had is put back on the way out. */
+    BOX_FUNC *memoBoxOneClean = BoxOneClean;
+    SetBoxOneClean(NULL);
+
     UnsetClip();
 
     ZoomedIsland = numplan;
@@ -947,6 +954,7 @@ CmptFrame++					;
 
     ClearHoloPlan();
 
+    BoxOneClean = memoBoxOneClean;
     InitWaitNoInput(I_RETURN | I_FIRE | I_MENUS | I_HOLOMAP);
 }
 //----------------------------------------------------------------------------

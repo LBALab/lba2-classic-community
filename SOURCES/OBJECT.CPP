@@ -29,6 +29,14 @@
 
 extern S32 FlagAnimWhoSpeak; // MESSAGE.CPP
 
+// The scene's bodies and sprites draw into the GPU target: outdoors, and in a
+// room that itself lives there (GpuScene, its bricks on the brick page). A room
+// whose bricks miss the page draws into Log with the flag on, and its bodies
+// and sprites go to Log with it, or the room's opaque Log would cover them.
+static S32 GpuSceneHoldsBodies(void) {
+    return GpuRenderer_IsActive() AND(CubeMode == CUBE_EXTERIEUR OR GpuRenderer_IsSceneInterior());
+}
+
 // Opaque world-sprite GPU attempt (GpuScene). Returns TRUE when the quad
 // landed in the FBO and Log's opaque footprint was punched; FALSE leaves
 // the caller on AffGraph / ScaleSprite. Interior stamps iso brick-grid depth;
@@ -41,7 +49,7 @@ static S32 TryGpuWorldSprite(S32 xp, S32 yp, S32 sprite, S32 xw, S32 yw,
     S32 rawFormat;
     U16 zo;
 
-    if (!GpuScene || !GpuRenderer_IsActive()) {
+    if (!GpuScene || !GpuSceneHoldsBodies()) {
         return 0;
     }
     if (sprite >= 100) {
@@ -75,7 +83,7 @@ static S32 TryGpuAnim3DSprite(S32 xp, S32 yp, S32 num, S32 xw, S32 yw,
     const void *bank;
     U16 zo;
 
-    if (!GpuScene || !GpuRenderer_IsActive()) {
+    if (!GpuScene || !GpuSceneHoldsBodies()) {
         return 0;
     }
     bank = GetPtrAnim3DS(num);
@@ -100,7 +108,7 @@ static S32 TryGpuExtraSprite(S32 xp, S32 yp, S32 num, S32 xw, S32 yw,
     const void *bank;
     U16 zo;
 
-    if (!GpuScene || !GpuRenderer_IsActive()) {
+    if (!GpuScene || !GpuSceneHoldsBodies()) {
         return 0;
     }
     bank = HQR_Get(HQRPtrSpriteRaw, num);
@@ -131,7 +139,7 @@ static S32 TryGpuBlendSprite(S32 xp, S32 yp, S32 num, S32 factor,
                              const void *transPal) {
     const void *bank;
 
-    if (!GpuScene || !GpuRenderer_IsActive()) {
+    if (!GpuScene || !GpuSceneHoldsBodies()) {
         return 0;
     }
     bank = HQR_Get(HQRPtrSpriteRaw, num);
@@ -5070,11 +5078,11 @@ S32 AffOneObject(T_SORT *pt) {
            join them (the room already lives in the FBO). Menu/holomap/credits
            callers of ObjectDisplay never open it and keep the software Log
            path. */
-        if (GpuRenderer_IsActive() AND(CubeMode == CUBE_EXTERIEUR OR(GpuScene AND CubeMode == CUBE_INTERIEUR))) {
+        if (GpuSceneHoldsBodies()) {
             GpuRenderer_Begin3DPass();
         }
         aff = ObjectDisplay(&ptrobj->Obj);
-        if (GpuRenderer_IsActive() AND(CubeMode == CUBE_EXTERIEUR OR(GpuScene AND CubeMode == CUBE_INTERIEUR))) {
+        if (GpuSceneHoldsBodies()) {
             GpuRenderer_End3DPass();
         }
 
@@ -5494,13 +5502,13 @@ S32 AffOneObject(T_SORT *pt) {
     case TYPE_DART:
         ptrd = &ListDart[numobj];
 
-        if (GpuRenderer_IsActive() AND(CubeMode == CUBE_EXTERIEUR OR(GpuScene AND CubeMode == CUBE_INTERIEUR))) {
+        if (GpuSceneHoldsBodies()) {
             GpuRenderer_Begin3DPass();
         }
         aff = BodyDisplay_AlphaBeta(ptrd->PosX, ptrd->PosY, ptrd->PosZ,
                                     ptrd->Alpha, ptrd->Beta, 0,
                                     (U8 *)GivePtrObjFix(ptrd->Body));
-        if (GpuRenderer_IsActive() AND(CubeMode == CUBE_EXTERIEUR OR(GpuScene AND CubeMode == CUBE_INTERIEUR))) {
+        if (GpuSceneHoldsBodies()) {
             GpuRenderer_End3DPass();
         }
 
@@ -5657,7 +5665,7 @@ startaffscene:
            its NZW polys paint over the restored terrain as the software
            BoxClean + DrawAnimatedPolys sequence does on Log. An interior with
            GpuScene batches its bodies into the target the same way. */
-        if (GpuRenderer_IsActive() AND(CubeMode == CUBE_EXTERIEUR OR GpuScene))
+        if (GpuSceneHoldsBodies())
             GpuRenderer_RestoreTerrain();
         if (!FlagAnimWhoSpeak) {
             RestoreCinemaMode(); // Scrolle les bandes noires
@@ -5719,7 +5727,7 @@ startaffscene:
                trails. Pin the clean terrain here; the AFF_OBJETS head restores
                it before the flagged-body pass. */
             GpuRenderer_SnapshotTerrain();
-        } else if (GpuScene AND GpuRenderer_IsActive() AND CubeMode == CUBE_INTERIEUR) {
+        } else if (GpuRenderer_IsSceneInterior()) {
             /* Pin the clean room after RefreshGrille painted it and before the
                object pass draws bodies; AFF_OBJETS restores it so each static
                frame starts from the room, not the previous frame's bodies. */

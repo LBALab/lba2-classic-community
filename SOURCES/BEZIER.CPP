@@ -538,8 +538,7 @@ void DrawShadow() {
         GpuRenderer_ShadowBegin((S32)ShadowLevel, ShadowPlaneAZ);
         UseGpuShadow = TRUE;
         UseSwShade = FALSE; /* room/terrain is in the FBO, not Log */
-    } else if (CubeMode == CUBE_INTERIEUR AND GpuScene AND
-                               GpuRenderer_IsActive()) {
+    } else if (CubeMode == CUBE_INTERIEUR AND GpuRenderer_IsSceneInterior()) {
         /* Dual path: flat GPU spans darken the FBO room; ShadeBoxBlkOverlay
            keeps darkening non-zero actor pixels still sitting in the Log
            (index 0 stays transparent so the FBO body shows through). */
