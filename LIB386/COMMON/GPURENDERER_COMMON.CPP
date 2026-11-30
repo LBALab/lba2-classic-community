@@ -2757,7 +2757,9 @@ void GpuRenderer_SetRenderQuality(U32 quality) {
     if (quality == 0) {
         quality = 1;
     }
-    if (quality > 4) {
+    /* The tiers are 1x, 2x and 4x: a 3, stored or typed, is the 4x tier, on
+       every path that applies it (boot, a backend switch, the cvar). */
+    if (quality >= 3) {
         quality = 4;
     }
     if (s_renderQuality == quality) {

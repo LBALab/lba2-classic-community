@@ -151,6 +151,11 @@ static S32 ParsePresentFilter(const char *text) {
    renderer is inactive). */
 static void ApplyRenderQuality(S32 quality) {
     const S32 wasActive = GpuRenderer_IsActive();
+    /* (a 3 is the 4x tier, as GpuRenderer_SetRenderQuality applies it: stored
+       as 4, so the cfg and the cvar say what the target is) */
+    if (quality == 3) {
+        RenderQuality = quality = 4;
+    }
     GpuRenderer_SetRenderQuality((U32)quality);
     /* The new target holds no scene: a still camera would show only the
        bodies over black until it moved, so the next frame is drawn whole. */
