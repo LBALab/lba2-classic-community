@@ -2,6 +2,10 @@
 
 Newest first. One entry per change to the bundle. Findings that bear on what the profile should say are logged here too, because SCHEMA.md is a draft and the first slices exist to test it.
 
+## 2026-12-01
+
+**A Decision on the config file**, the first step of the menu plan's settings track. `lba2.cfg` becomes the player's file and a second file holds what the game keeps; a value in an old profile that a release or the install put there counts as not chosen, which replaces `Settings_MoveDefaults`; the embedded seed stops being written. It rests on measurements made the same day: a played session, a profile played since 0.12 classified key by key against every release's defaults, a three-line profile over two data sets, and the 1997 configs. No Subsystem owns the settings tables or `lba2.cfg`, so it is owned by the console Subsystem, as the retail-fix Decision is, until one does.
+
 ## 2026-10-20
 
 **A Quirk checked against the 1997 DOS executable.** A landed 3D extra is placed by byte 6 of the body header, the padding `Dummy`, where `YMin` looks intended. Found while sweeping data reads for little-endian access. The initial import has it, and so does `LBA2.DOS`, read with a disassembler; the concept gives the addresses in its body, since nothing in the bundle cites a binary yet. `Dummy` is 0 in every shipped body and the dart's `YMin` is 0, so nothing differs in play, and the code is left as the original wrote it.

@@ -250,8 +250,8 @@ Storing the preset is what keeps each one true when a default moves or a setting
 - A Modern player follows the defaults as they move: a setting that goes on by default later
   reaches them without choosing Modern again, which is what
   [The config file](#the-config-file) wants for every setting a player's file does not name.
-  A file from before keeps every value it holds, so it follows Modern only in the settings
-  added after it was written ([What an update may change](#what-an-update-may-change)).
+  A file from before keeps every value the player set; one a release or the install put there
+  follows Modern too ([What an update may change](#what-an-update-may-change)).
 
 Computed from the values alone, one preset fails. A file that leaves out values equal to the
 default takes Classic players along when a default moves; a file that writes every value keeps
@@ -345,10 +345,11 @@ stands](#where-it-stands) up to date, and an open question is closed by the PR t
 
 **Settings**, all under today's menu:
 
-- **S1, a Decision on the config file**: point 2 of [The config file](#the-config-file) and
-  the stored preset, with [What an update may change](#what-an-update-may-change). Open
-  question 17 (one file or more, what the player owns and what the game keeps) is settled
-  first, so the file's shape changes once.
+- **S1, a Decision on the config file** (written 2026-12-01:
+  [Decision](../knowledge/decisions/lba2-cfg-holds-what-the-player-chose.md)): point 2 of [The
+  config file](#the-config-file) and the stored preset, with [What an update may
+  change](#what-an-update-may-change), and open question 17 settled first, so the file's shape
+  changes once.
 - **S2, every setting's fields**: the ring, whether presets set it, switch or tuning value,
   the category and `since` (open question 16), with a check of one entry per key, and a value
   from before on every row the port added (#846). Its console step, `settings_before` with no
@@ -366,8 +367,8 @@ stands](#where-it-stands) up to date, and an open question is closed by the PR t
   [SOURCES/RECORD.CPP](../../SOURCES/RECORD.CPP)), so a replay that opens Options and is then
   killed would leave the recording's keys in the player's file.
 - **S4, the writer**: what the player changed, grouped by category with a comment per key,
-  the reference file beside it, older files kept whole, and the game data's own keys winning
-  over a profile's.
+  the reference file beside it, the game's own file beside that, an older file's values kept
+  where the player set them, and the game data's own keys winning over a profile's.
 - **S5, What's new tracking**: `LastBuildRun` and `NewSeen` (open question 16).
 - **S6, bindings per pad**: a design first (open question 18), then the tables.
 - **S7, presets as values**: an automatic settings backup (a copy of `lba2.cfg` kept before
@@ -729,12 +730,13 @@ though they never chose it. Moving inward cannot reach existing players.
    ([SOURCES/LBA2.CFG](../../SOURCES/LBA2.CFG)) stands in for the game-data config when the
    install ships none, and three of its values differ from the rows' defaults: effects volume
    127 against 97, compressed saves on where a missing key reads off, and no stick binding for
-   turning the camera. Today a new profile gets them because the seed is written into it; a file
-   that holds only changes needs the seed named as that layer in the chain, or the rows to take
-   its values. And `ReadInputConfig` ([SOURCES/INPUT.CPP](../../SOURCES/INPUT.CPP)) reads no
-   keyboard binding unless `WinMode` is 1, the mark the binding writer sets (the seed has 0);
-   once it is set, a missing binding already falls back to its default, so the reader drops the
-   mark and reads each binding on its own.
+   turning the camera. The seed stops being written, and the rows take the values the 1997
+   release shipped where it shipped one (effects volume 97, compressed saves on), as the
+   [Decision](../knowledge/decisions/lba2-cfg-holds-what-the-player-chose.md) has it. And
+   `ReadInputConfig` ([SOURCES/INPUT.CPP](../../SOURCES/INPUT.CPP)) reads no keyboard binding unless
+   `WinMode` is 1, the mark the binding writer sets (the seed has 0); once it is set, a missing
+   binding already falls back to its default, so the reader drops the mark and reads each binding on
+   its own.
 3. **A reference file beside it**, every key grouped and commented at its default, regenerated
    when the build changes and never read. Players copy lines from it.
 4. **Bring your own config.** A file loaded from the menu is applied key by key, as the console
@@ -751,11 +753,14 @@ though they never chose it. Moving inward cannot reach existing players.
 5. **Readable names** for bindings (#61), read alongside the scancodes.
 
 Point 2 and the stored preset change how the file is written, which is a core contract
-(principle 2), so together they start from one Decision. They do not change what a file
-already on a player's machine gives them ([What an update may change](#what-an-update-may-change)).
-An old file has no `Preset` key, so it is on Modern, and every key in it is one the player's
-own file named, so the writer keeps them all. The first write in the new form keeps a copy of
-the old file, and from then on the file records the build that wrote it.
+(principle 2), so together they start from one
+[Decision](../knowledge/decisions/lba2-cfg-holds-what-the-player-chose.md). They do not change what
+a player set ([What an update may change](#what-an-update-may-change)). An old file has no `Preset`
+key, so it is on Modern. A value in it that a release or the install put there (a shipped default,
+the seed's, the install's config) counts as not named and follows its base; any other value is the
+player's and stays. The first write in the new form keeps a copy of the old file, moves what the
+game keeps (`LastSave`) into the game's own file, and from then on each file records the build that
+wrote it.
 
 The installer's keys are the one thing an old profile holds that it should not. The 0.12.0 seed
 wrote `Version: 0` into every profile made over data without a config, and later writers kept
@@ -766,10 +771,10 @@ pointed at a Twinsen's Odyssey copy runs it as the unknown release (checked 2026
 Activision US CD data: `unknown (0) from the config` against `activision (1)` without the
 line), with the LBA2 logo on the new-game frame and the European CD volume name. The reader
 fixes this, not the file: the game data's own keys win over the same keys in a profile, and
-the writer stops putting them there. They are the one exception to an old file kept whole: the
-first write in the new form drops them. None was the player's choice, and without the line
-the release is the one the data declares or measures as, with no publisher logo for `0` either
-way (`DistribLogo` in [SOURCES/GAMEMENU.CPP](../../SOURCES/GAMEMENU.CPP)).
+the writer stops putting them there. The first write in the new form drops them. None was the
+player's choice, and without the line the release is the one the data declares or measures as, with
+no publisher logo for `0` either way (`DistribLogo` in
+[SOURCES/GAMEMENU.CPP](../../SOURCES/GAMEMENU.CPP)).
 
 ### What an update may change
 
@@ -779,16 +784,20 @@ announcement; they learn what is new there and in the game, and choose it.
 
 1. **A value the player set, and every binding, is never changed by an update.** A preset never
    changes a binding either ([What a preset leaves alone](#what-a-preset-leaves-alone)).
-2. **A file from before the new writer is kept whole.** Today's writer writes every value, so a
-   value the player chose cannot be told from a default it wrote; every key in such a file
-   counts as the player's, after any number of updates. No migration takes keys out.
+2. **A file from before the new writer keeps what the player set.** Today's writer writes every
+   value, so a value the player chose cannot be told from a default it wrote. A value equal to
+   one a release shipped, the seed's or the install's counts as written for them and follows its
+   base; any other value stays, after any number of updates (amended 2026-12-01, from a profile
+   played since 0.12 where 249 of 251 values were the writer's;
+   [Decision](../knowledge/decisions/lba2-cfg-holds-what-the-player-chose.md)). A value chosen on
+   purpose that equals a shipped default follows its base too: the accepted cost.
 3. **A fresh install starts on Modern**: retail fixes on, every port feature at its default
    (today, all off), today's menu. Nobody is asked, and only the new menu names the preset.
 4. **A setting the player's file does not name follows Modern as it moves**, and the next run
    names what moved, with the way back (open question 16). In a file the new writer began that
-   is every setting the player never set; in a file from before, the settings added after it
-   was written. It never reaches a value the player set, and Modern does not move before the
-   game can name it ([Order of work](#order-of-work)).
+   is every setting the player never set; in a file from before, every value rule 2 counts as
+   the writer's, and the settings added after it was written. It never reaches a value the player
+   set, and Modern does not move before the game can name it ([Order of work](#order-of-work)).
 5. **A new setting is told, never applied**: it lands off by default and reaches the player
    through the release notes, the announcement and What's new (open question 16). Only a
    default that moves under rule 4 changes what a player gets, and the game says so.
@@ -796,7 +805,8 @@ announcement; they learn what is new there and in the game, and choose it.
 As players meet it:
 
 - **A new player who wants to play** gets the logos, the game menu and New game, and plays the
-  original with the retail fixes on. Their file holds only what the game keeps (`LastSave`).
+  original with the retail fixes on. Their `lba2.cfg` holds only the preset; what the game
+  keeps (`LastSave`) is in the game's own file.
 - **A new player who wants the 1997 rules** sets Fix retail bugs to No (Options, Advanced
   options). Today that is all Classic would set, so their file holds that one change. Once
   Classic sets more, the way there is the Preset row in the new menu.
@@ -805,8 +815,9 @@ As players meet it:
   set there has no row in today's menu.
 - **A player on a file the new writer began, when Modern moves**: a setting they never touched
   takes Modern's new value, and the next run says so; one they set stays where they set it.
-- **A player updating an older install** finds every value they had as they left it. A
-  setting added since follows Modern as for anyone, and the next run says when one moves.
+- **A player updating an older install** finds every value they set as they left it. The
+  values the old writer filled in, and the settings added since, follow Modern as for anyone,
+  and the next run says when one moves.
   What is new reaches them through the release notes, the announcement and the dot on the
   gateway row; Preset: Modern in the new menu, with Undo preset, catches up in one step.
 
@@ -1069,17 +1080,14 @@ writers persisting the player's tables while a replay has borrowed them.
     news a player never looks at adds up across updates; a build compares by its release
     number, so `0.13.3-dev` counts as 0.13.3 and dev builds of one release do not tell each
     other's news; an older build ignores both keys.
-17. Whether `lba2.cfg` as one file of `Key: value` lines still carries what is asked of it.
-    Questions 15 and 16 would add a player's changes per preset, the build they last ran and
-    what they have seen, beside the settings, the bindings and `LastSave`: the file is
-    becoming a small database, and the settings table a list of feature switches with a
-    history. Whether that stays one file, becomes several, or a database such as SQLite, and
-    what a file written by an older or a newer build reads as, is to be thought through with
-    [The config file](#the-config-file). Question 16 needs two keys of what the game keeps about
-    the player (`LastBuildRun`, `NewSeen`). A way to
-    think of it (2026-11-18): the pressure is less the file's size than that it holds kinds
-    of data with different lifetimes, what the player owns, edits and shares, and what the
-    game keeps about the player, so where that line falls comes before the choice of store.
+17. Settled (2026-12-01,
+    [Decision](../knowledge/decisions/lba2-cfg-holds-what-the-player-chose.md)): two files in the
+    profile, split by who writes them. `lba2.cfg` is the player's (the preset, settings and
+    bindings), written only when they change something; a second file holds what the game keeps
+    about the player (`LastSave`, `LastBuildRun`, `NewSeen`, markers). Still `Key: value` lines, not
+    a database. The line came first, as the 2026-11-18 note asked: what the player owns, edits and
+    shares against what the game keeps. Open: the second file's name, and whether a player's changes
+    are kept per preset (question 15), which would add to the player's file, not the game's.
 18. Whether pad bindings are kept per kind of pad (Xbox, PlayStation, Nintendo) or per device,
     and how a pad finds its own. Which button confirms already differs by device
     ([Controls](#controls)), and SDL reports a pad's type and an id for it. Today's pad table is
