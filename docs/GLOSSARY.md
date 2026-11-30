@@ -58,7 +58,9 @@ the game's settings, never the player's own.
 
 - **Classic** never names the 2022 release on its own; write "the 2022 release". Data editions
   keep their store names (Steam Classic, GOG Classic), and "Classic 640x480" is the original
-  resolution. "Original" in plain English stays ("Movies at original size").
+  resolution. "Original" in plain English stays ("Movies at original size"). Nor does it name
+  a menu: docs say "today's menu" and "the new menu" ([plan/MENU_PLAN.md](plan/MENU_PLAN.md#todays-menu-and-the-new-menu)),
+  since which menu is up is not a preset.
 - **Mode** is not a preset: recordings already have `mode.` header lines and the engine has
   `CubeMode`.
 - **Profile** is not a preset or a backup.

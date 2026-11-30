@@ -133,8 +133,35 @@ engine. lba2cc does not carry these over:
    also tested all on at once, since a player can turn them all on.
 4. **Every row is one more to test** (principle 6). A page opens when it has rows to hold:
    Gameplay opens with its second row, and until then Fix retail bugs stays where it is.
-5. **The original stays reachable** (principle 1). The 1997 menu code stays, as the reference and
-   for the 1997 Options page later.
+5. **The original stays reachable** (principle 1). The 1997 menu code stays as the reference, and
+   today's menu stays the default until the new one is ready
+   ([Today's menu and the new menu](#todays-menu-and-the-new-menu)).
+
+## Today's menu and the new menu
+
+Today's menu stays the default, and the menu this plan builds comes in beside it behind a
+switch (decided 2026-12-01). A player gets the original's menu with a way to the new one,
+and the new one can land a part at a time without changing what anyone plays.
+
+- **Today's menu** is the menu as lba2cc has it now: the 1997 pages and the port's Display,
+  Advanced options and Camera pages. It is frozen: it gains no rows and no scroll bar and
+  changes only for bug fixes, so its captures rarely move. A setting added from now on has a
+  row in the new menu only, besides the console and `lba2.cfg`; it lands off by default, so a
+  player who stays on today's menu misses nothing they did not choose.
+- **The new menu** is the prototype's, carried over: pages as data, reading the settings
+  tables.
+- **The seam is the settings.** Both menus read and write the same settings, today's through
+  its handlers and the new one through `Settings_Apply`, and neither knows the other. Which
+  menu is up is one setting, and it is not a preset: switching menus changes no value, and a
+  preset never switches the menu (principle 1 above).
+- **The way in moves inward as a setting does.** First Experimental: the console and
+  `lba2.cfg` only, no row. Then an option: a row on today's Options page, which uses 6 of the
+  8 rows a page holds at 640x480 (Return included), and a row in the new menu back to today's.
+  Then the default, with today's menu one row away. That last step is a decision of its own
+  with its own evidence, and this plan does not schedule it.
+- **The gateway row says what is behind it.** It carries the What's new dot (open question 16),
+  and it reads changed when the player has changed a setting only the new menu has a row for,
+  so a value set there is never out of sight.
 
 ## Presets
 
@@ -409,13 +436,13 @@ time. In lba2cc each has one job:
 | `OPTIONS_PRESETS.CPP` | the presets, Undo preset, Reset settings and Undo reset, the backup they keep | `menu_settings.cpp`, the presets and the backups |
 | `OPTIONS_KEYS.CPP` | Keys and buttons: its pages made from the binding tables, the chips, the device, the wait for a key, its own view | `bindings.cpp` |
 | `OPTIONS_MORE.CPP` | More options, its page made from the settings tables, its own view | `more_options.cpp` |
-| `OPTIONS_DRAW.CPP` | drawing a page of rows from the stack and recording it (the draw record): through `DoGameMenu` first, the Modern layouts later | `menu_draw.cpp` |
+| `OPTIONS_DRAW.CPP` | drawing a page of rows from the stack and recording it (the draw record), in the one column and the wide layout | `menu_draw.cpp` |
 
 What stays where it is: the values in the six settings tables
 ([SOURCES/SETTINGS.H](../../SOURCES/SETTINGS.H)), with the fields step 3 adds; the labels in
-`MENU_LABELS.CPP`, by id; the binding writers; `GAMEMENU.CPP` for the 1997 pages and the main
-menu, which opens Options, until a step brings the game menu, Load game and Save game over as
-pages (open question 14); the console.
+`MENU_LABELS.CPP`, by id; the binding writers; `GAMEMENU.CPP` for today's menu, frozen, and
+the main menu, which opens Options, until a step brings the game menu, Load game and Save game
+over as pages (open question 14); the console.
 
 The lines between them:
 
@@ -564,7 +591,7 @@ holds. These are the parts that rest on lba2cc rather than on the prototype:
   of the day. Reverse stereo stays on Sound: speakers the wrong way round are not a machine's
   limit. Movie camera, the 1997 scenario cameras, is camera behaviour: off skips the outdoor
   shots that cut once as Twinsen enters a zone ([CAMERA_INTERNALS.md](../CAMERA_INTERNALS.md)),
-  so it goes with the cameras. The 1997 Options page (step 10) keeps all of them where they were.
+  so it goes with the cameras. Today's menu keeps all of them where they are.
 - **Invert and sensitivity** for the mouse and the stick go with the cameras: players look for
   them there in any game, so they are player's settings with rows, not tuning on More options.
   They only do something with Outdoors on Auto: the mouse camera runs only with the Auto camera
@@ -762,8 +789,9 @@ Not a promise; the direction the steps above should not close off. The prototype
    [ENGINE_TICK_POLICY_SURVEY.md](ENGINE_TICK_POLICY_SURVEY.md) for why the modal loops own the
    clock today.
 
-A new renderer for the Options pages first reproduces today's 640x480 layout, held to the
-existing goldens byte for byte. Only then does it get wide layouts.
+The new menu draws as the prototype does from its first step, behind its switch. Today's menu
+keeps the existing goldens, so no new renderer has to reproduce today's layout byte for byte
+first.
 
 ### Long lists
 
@@ -816,7 +844,8 @@ The menu does not touch the game's rules, so the world hash cannot see it. Six c
 
 1. **A refactor changes nothing.** Every menu page is captured before and after and must match
    main byte for byte, and each row is selected once and the `lba2.cfg` it writes compared with
-   main's. First change one row by hand and see a golden fail. These fixtures need game data and
+   main's. First change one row by hand and see a golden fail. With the new menu's switch off,
+   this holds for today's menu in every PR until the gateway row. These fixtures need game data and
    do not run in CI: each PR runs them on US CD and GOG data and says so.
 2. **The 1997 code stays 1997.** `DoGameMenu`, `DrawGameMenu`, `DrawOneChoice` and the plasma
    stay put; a diff against 333929a shows only the port's known edits, listed in a comment where
