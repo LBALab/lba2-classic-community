@@ -869,6 +869,14 @@ their own reset. Rebound movement keys (WASD, say) do not move the menu cursor, 
 keys ([MENU.md](../MENU.md#navigation)), and a PC player who rebinds will notice. The 1997 screen
 stays.
 
+**A player's bindings are theirs** (decided 2026-12-01). They are most of what a player has set
+up (144 of the 212 keys in a fresh `lba2.cfg`), and only the player changes them: on Keys and
+buttons, with a device's own reset, or with Reset settings, which asks first. No update or
+preset touches them. Today there is one keyboard table and one gamepad table for every pad, with the stick
+layout chosen when the game is built (`LBA2_GAMEPAD_STICK_LAYOUT`), so a player with two kinds
+of pad shares one set of pad bindings between them. Whether they are kept per pad is open
+question 18.
+
 ## Testing against the original
 
 The menu does not touch the game's rules, so the world hash cannot see it. Six checks do:
@@ -1027,6 +1035,11 @@ writers persisting the player's tables while a replay has borrowed them.
     think of it (2026-11-18): the pressure is less the file's size than that it holds kinds
     of data with different lifetimes, what the player owns, edits and shares, and what the
     game keeps about the player, so where that line falls comes before the choice of store.
+18. Whether pad bindings are kept per kind of pad (Xbox, PlayStation, Nintendo) or per device,
+    and how a pad finds its own. Which button confirms already differs by device
+    ([Controls](#controls)), and SDL reports a pad's type and an id for it. Today's pad table is
+    what every pad starts from, so no binding a player has moves. It comes before Keys and
+    buttons and readable names (#61), which both show a pad's bindings.
 
 ## Not in this plan
 
