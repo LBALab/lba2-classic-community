@@ -117,6 +117,10 @@ S32 Renderer_TakeRedraw(void) {
     return owed;
 }
 
+void Renderer_OweRedraw(void) {
+    s_redrawOwed = TRUE;
+}
+
 S32 Renderer_ApplyChoice(GpuRendererBackendId id) {
     if (id < 0 || id >= GPU_RENDERER_BACKEND_COUNT) {
         return FALSE;

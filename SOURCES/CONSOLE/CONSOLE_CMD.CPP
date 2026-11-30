@@ -2639,8 +2639,8 @@ void Console_RegisterAll(void) {
                               "Switch the renderer (no args = show the live one)",
                               "renderer [software|opengl|sdl3gpu]",
                               "The Display menu's Renderer row: remakes the window for the renderer and "
-                              "starts it, falling back to software if it cannot start. Not stored; the "
-                              "menu row is.");
+                              "starts it, falling back to software if it cannot start. Saved to lba2.cfg "
+                              "like the menu row.");
 
     Console_RegisterCommandEx("fixedtimestep", cmd_fixedtimestep,
                               "Throttle the sim to ~60 Hz so movement is frame-rate independent",

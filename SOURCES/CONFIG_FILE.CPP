@@ -151,6 +151,18 @@ static S32 ParsePresentFilter(const char *text) {
    renderer is inactive). */
 static void ApplyRenderQuality(S32 quality) {
     GpuRenderer_SetRenderQuality((U32)quality);
+    /* The new target holds no scene: a still camera would show only the
+       bodies over black until it moved, so the next frame is drawn whole. */
+    if (GpuRenderer_IsActive())
+        Renderer_OweRedraw();
+}
+
+/* GpuScene moves the room, sprites and HUD between Log and the target, so the
+   picture both hold describes the old setting: draw the next frame whole. */
+static void ApplyGpuScene(S32 on) {
+    (void)on;
+    if (GpuRenderer_IsActive())
+        Renderer_OweRedraw();
 }
 
 /* The boot and display settings, declared once. Row order is the cfg's key
@@ -203,7 +215,7 @@ static const T_SETTING BootSettings[] = {
        through the software path and composite as the Log overlay. The cvar is
        the runtime surface until the phases read it. */
     {"GpuScene", NULL, "gpuscene", &GpuScene, SETTING_OR_DEFAULT, FALSE, 0, 1,
-     NULL, NULL, NULL, NULL,
+     NULL, NULL, ApplyGpuScene, NULL,
      "Move scene layers to the GPU renderers (0 = software Log path, 1 = GPU)", SETTING_NOT_RECORDED},
     {"VSync", NULL, NULL, &DisplayVSync, SETTING_OR_DEFAULT, TRUE, 0, 1, &StoredVSync, ForcedVSync, NULL, &SourceVSync,
      NULL, SETTING_NOT_RECORDED},

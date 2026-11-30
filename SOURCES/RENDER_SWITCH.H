@@ -38,6 +38,11 @@ S32 Renderer_ApplyChoice(GpuRendererBackendId id);
    then resets FirstTime; the game loop asks just before it draws instead. */
 S32 Renderer_TakeRedraw(void);
 
+/* Owes the game loop a whole frame, as a switch does: for a change that rebuilt
+   or re-purposed the GPU target while the renderer runs (the quality and
+   gpuscene settings). */
+void Renderer_OweRedraw(void);
+
 /* Boot companion to Renderer_ApplyChoice, run once after InitGraphics with the
    backend Renderer_LoadBootChoice picked, on the window Renderer_PrepareBootSurface
    had made for it. Returns TRUE when the backend is live, FALSE on fallback to the
