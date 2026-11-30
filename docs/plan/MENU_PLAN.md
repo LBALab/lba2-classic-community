@@ -244,7 +244,9 @@ Storing the preset is what keeps each one true when a default moves or a setting
   on by default, they keep Classic's value, because their base is Classic, not the default.
 - A Modern player follows the defaults as they move: a setting that goes on by default later
   reaches them without choosing Modern again, which is what
-  [The config file](#the-config-file) wants for every player.
+  [The config file](#the-config-file) wants for every player whose file the new writer began.
+  A file from before keeps every value it holds
+  ([What an update may change](#what-an-update-may-change)).
 
 Computed from the values alone, one preset fails. A file that leaves out values equal to the
 default takes Classic players along when a default moves; a file that writes every value keeps
@@ -719,29 +721,58 @@ though they never chose it. Moving inward cannot reach existing players.
    Settings backups (EPmager, Discussion #782) save and load such files from the menu.
 5. **Readable names** for bindings (#61), read alongside the scancodes.
 
-Point 2 and the stored preset change what an existing file means, which is a core contract
-(principle 2), so together they start from one Decision. The migration they need: an old file has
-no `Preset` key, so it is on Modern, and the first write in the new form keeps a copy of the old
-file and drops each key equal to a default its row has had. Equal to
-the current default is not enough: if a default has moved, an old file holds the old one, which
-no longer matches, and the player stays on it, the case point 2 exists for. So the migration reads
-a short table of the values releases wrote into files that are no longer the default, by key and
-release, rather than a field on every row; which ones is a one-off check against the tags (the
-camera settings switched on on 2026-10-13 shipped in the release that added them, so no release
-wrote their old value). The table lists what a release wrote, not the code's default:
-`DisplayFullScreen` defaulted to a window until 0.13.0, but every seed wrote fullscreen, so a
-window in an old file is the player's choice, and an entry for it would put them in fullscreen.
-From then on the file records the build that wrote it, so a later migration can be exact. A
-player who had chosen an old default on purpose loses that choice once; the copy still holds it.
+Point 2 and the stored preset change how the file is written, which is a core contract
+(principle 2), so together they start from one Decision. They do not change what a file
+already on a player's machine gives them ([What an update may change](#what-an-update-may-change)).
+An old file has no `Preset` key, so it is on Modern, and every key in it is one the player's
+own file named, so the writer keeps them all. The first write in the new form keeps a copy of
+the old file, and from then on the file records the build that wrote it.
 
-The migration also takes the installer's keys out of the profile. The 0.12.0 seed wrote
-`Version: 0` into every profile made over data without a config, and later writers kept it. A
-written `Version` counts as declared, so it takes the place of what the data says: harmless on
-the Steam and GOG Classic data those profiles were made over, where the data says 0 too, but the
-profile is shared by every game folder, so one begun on such a copy and later pointed at a
-Twinsen's Odyssey copy runs it as the unknown release (checked 2026-11-03 on the Activision US CD
-data: `unknown (0) from the config` against `activision (1)` without the line), with the LBA2 logo
-on the new-game frame and the European CD volume name.
+The installer's keys are the one thing an old profile holds that it should not. The 0.12.0 seed
+wrote `Version: 0` into every profile made over data without a config, and later writers kept
+it. A written `Version` counts as declared, so it takes the place of what the data says:
+harmless on the Steam and GOG Classic data those profiles were made over, where the data says 0
+too, but the profile is shared by every game folder, so one begun on such a copy and later
+pointed at a Twinsen's Odyssey copy runs it as the unknown release (checked 2026-11-03 on the
+Activision US CD data: `unknown (0) from the config` against `activision (1)` without the
+line), with the LBA2 logo on the new-game frame and the European CD volume name. The reader
+fixes this, not the file: the game data's own keys win over the same keys in a profile, and
+the writer stops putting them there.
+
+### What an update may change
+
+The rule is the player's time (decided 2026-12-01): an update never makes a player set up
+again what they had set up. A player who updates has usually read the release notes or the
+announcement; they learn what is new there and in the game, and choose it.
+
+1. **A value the player set, and every binding, is never changed by an update.** A preset never
+   changes a binding either ([What a preset leaves alone](#what-a-preset-leaves-alone)).
+2. **A file from before the new writer is kept whole.** Today's writer writes every value, so a
+   value the player chose cannot be told from a default it wrote; every key in such a file
+   counts as the player's, after any number of updates. No migration takes keys out.
+3. **A fresh install starts on Modern**: retail fixes on, every port feature off, today's menu.
+   Nobody is asked, and only the new menu names the preset.
+4. **In a file the new writer began, a setting the player never set follows Modern as it
+   moves**, and the next run names what moved, with the way back (open question 16).
+   It never reaches a value the player set.
+5. **New things are told, never applied**: in the release notes, the announcement and What's
+   new (open question 16).
+
+As players meet it:
+
+- **A new player who wants to play** gets the logos, the game menu and New game, and plays the
+  original with the retail fixes on. Their file holds only what the game keeps (`LastSave`).
+- **A new player who wants the 1997 rules** sets Fix retail bugs to No on Advanced options,
+  which is today the whole of Classic; their file holds that one change. When Classic sets
+  more, its row is the new menu's Preset row.
+- **A curious player** takes the gateway row on Options into the new menu and turns something
+  on. Going back to today's menu changes no value; the gateway row reads changed while a value
+  set there has no row in today's menu.
+- **A player on a file the new writer began, when Modern moves**: a setting they never touched
+  takes Modern's new value, and the next run says so; one they set stays where they set it.
+- **A player updating an older install** finds the game as they left it. What is new reaches
+  them through the release notes, the announcement and the dot on the gateway row; Preset:
+  Modern in the new menu, with Undo preset, catches up in one step.
 
 ## A north star for the Modern UI
 
