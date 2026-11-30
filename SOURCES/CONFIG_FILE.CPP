@@ -150,11 +150,17 @@ static S32 ParsePresentFilter(const char *text) {
    no-op then anyway (GpuRenderer_SetRenderQuality records nothing while the
    renderer is inactive). */
 static void ApplyRenderQuality(S32 quality) {
+    const S32 wasActive = GpuRenderer_IsActive();
     GpuRenderer_SetRenderQuality((U32)quality);
     /* The new target holds no scene: a still camera would show only the
        bodies over black until it moved, so the next frame is drawn whole. */
     if (GpuRenderer_IsActive())
         Renderer_OweRedraw();
+    else if (wasActive) {
+        /* No target at any quality: the renderer stopped and put a software
+           window back (Common_MakeTarget), which is now what the display is. */
+        DisplayRenderer = GPU_RENDERER_BACKEND_NONE;
+    }
 }
 
 /* GpuScene moves the room, sprites and HUD between Log and the target, so the

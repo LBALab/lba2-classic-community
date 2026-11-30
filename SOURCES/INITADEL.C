@@ -423,8 +423,13 @@ void InitAdeline(S32 argc, char *argv[]) {
             if (Renderer_InitBootBackend(bootBackend, reqResX, reqResY)) {
                 atexit(GpuRenderer_Shutdown);
                 /* The stored render scale applies to whichever backend came up;
-                   a software fallback has no GPU target and ignores it. */
+                   a software fallback has no GPU target and ignores it. A
+                   target that cannot be made at any scale stops the renderer
+                   and gives the window back to software, as a failed init. */
                 GpuRenderer_SetRenderQuality((U32)RenderQuality);
+                if (!GpuRenderer_IsActive()) {
+                    Log_Warn("Renderer  no target at quality %d; using software", (int)RenderQuality);
+                }
             }
         }
 #endif

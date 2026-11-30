@@ -2704,7 +2704,10 @@ void GpuRenderer_Shutdown(void) {
 /* (Re)makes the target at the render quality, or at the highest lower one
    the device takes: 4x at 1920x1080 is 7680x4320, past the 4096 limit of
    older mobile GPUs. When not even 1x can be made the renderer stops, as a
-   failed Init does, and the software path draws. Returns FALSE then. */
+   failed Init does, and the window is made a software one again, as the boot
+   fallback makes it: the software present cannot draw through a window made
+   for a GPU backend. Returns FALSE then; the game sees the renderer inactive
+   (GpuRenderer_IsActive) and records software. */
 static S32 Common_MakeTarget(void) {
     U32 quality = s_renderQuality;
     for (;;) {
@@ -2725,6 +2728,9 @@ static S32 Common_MakeTarget(void) {
     Log_Error("[GPU] no %ux%u target: the renderer stops, software draws",
               s_resX, s_resY);
     GpuRenderer_Shutdown();
+    if (!Window_SetSurface(PLATFORM_SURFACE_SOFTWARE)) {
+        Log_Error("[GPU] no software window either: %s", g_platform.system.get_error());
+    }
     return FALSE;
 }
 

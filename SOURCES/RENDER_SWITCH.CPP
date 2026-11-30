@@ -126,11 +126,11 @@ S32 Renderer_ApplyChoice(GpuRendererBackendId id) {
         return FALSE;
     }
 
-    /* Already there: nothing to tear down. A request for the live backend is
-       a no-op even when the window's shape drifted from it (a GL init that
-       failed at boot leaves a GL window on the software path), because the
-       software present still works on that window. */
-    if (GpuRenderer_ActiveBackend() == id) {
+    /* Already there, on its own kind of window: nothing to tear down. A backend
+       that stopped on its own (no target at a new quality or size) is NONE
+       while the window may still be the one it drew through, and the software
+       present cannot draw there, so that case goes on to remake the window. */
+    if (GpuRenderer_ActiveBackend() == id && Window_Surface() == Renderer_SurfaceFor(id)) {
         DisplayRenderer = (S32)id;
         return TRUE;
     }
@@ -169,6 +169,13 @@ S32 Renderer_ApplyChoice(GpuRendererBackendId id) {
            Quality tier holds across a runtime backend switch. The boot path
            applies its own value in INITADEL.C after Renderer_InitBootBackend. */
         GpuRenderer_SetRenderQuality((U32)RenderQuality);
+        /* No target at that quality, nor at any lower one: the renderer has
+           stopped and given the window back to software. */
+        if (!GpuRenderer_IsActive()) {
+            Log_Warn("Renderer  backend %d has no target at quality %d; using software", (int)id, (int)RenderQuality);
+            DisplayRenderer = GPU_RENDERER_BACKEND_NONE;
+            return FALSE;
+        }
         DisplayRenderer = (S32)id;
         return TRUE;
     }
