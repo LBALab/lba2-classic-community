@@ -528,10 +528,7 @@ void MenuComportement(S32 affone) {
     GpuRenderer_SetOverlayOpaqueRect(CTRL_X0, CTRL_Y0, CTRL_X1, CTRL_Y1 + 90);
     if (GpuRenderer_IsActive()) {
         /* (the plate draws with the terrain's or the room's textures and leaves
-           them current; Twinsen's four poses draw with the ones the game had) */
-        PTR_U8 memoPtrMap = PtrMap;
-        U8 *memoObjPtrMap = ObjPtrMap;
-        const S32 memoRepMask = RepMask;
+           them current: Twinsen's four poses are drawn with the bodies' page) */
         /* (into Log only where the menu draws over it: elsewhere Log keeps
            what it held -- index 0 where the scene lives in the target, the
            HUD -- so the frozen scene round the panels keeps its actors, as
@@ -543,9 +540,8 @@ void MenuComportement(S32 affone) {
             AffGrille_BuildScreenPlate();
             CopyBlock(CTRL_X0, CTRL_Y0, CTRL_X1, CTRL_Y1 + 90, Screen, CTRL_X0, CTRL_Y0, Log);
         }
-        PtrMap = memoPtrMap;
-        ObjPtrMap = memoObjPtrMap;
-        RepMask = memoRepMask;
+        PtrMap = ObjPtrMap = BufferTexture;
+        RepMask = 0xFFFF;
     }
 
     memoisland = Island;

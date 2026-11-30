@@ -1187,20 +1187,16 @@ void MenuInventory(U32 tempo) {
     if (GpuRenderer_IsActive() && !(s_inv_capture_path[0] && Console_GetCaptureBlackBg())) {
         if (CubeMode == CUBE_EXTERIEUR || GpuRenderer_IsSceneInterior()) {
             /* (the plate draws with the terrain's or the room's textures and
-               leaves them current; the slots' bodies draw with the textures
-               the game had before it) */
-            PTR_U8 memoPtrMap = PtrMap;
-            U8 *memoObjPtrMap = ObjPtrMap;
-            const S32 memoRepMask = RepMask;
+               leaves them current: the slots' bodies are drawn with the
+               bodies' page, the one "Init Textures" below sets) */
             AlphaLight = memoalphalight;
             BetaLight = memobetalight;
             if (CubeMode == CUBE_EXTERIEUR)
                 AffGrilleExt_BuildScreenPlate();
             else
                 AffGrille_BuildScreenPlate();
-            PtrMap = memoPtrMap;
-            ObjPtrMap = memoObjPtrMap;
-            RepMask = memoRepMask;
+            PtrMap = ObjPtrMap = BufferTexture;
+            RepMask = 0xFFFF;
             SetLightVector(OBJ_ALPHA_LIGHT, OBJ_BETA_LIGHT, 0);
             Inv_PlateInsideOnly();
             CopyScreen(Screen, Log);
