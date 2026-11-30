@@ -93,7 +93,7 @@ Its code is to be carried into lba2cc, the whole menu (decided 2026-11-11);
 for a part that has moved. The game menu, Load game and Save
 game come as pages of this menu too (decided 2026-11-18): the page model is for the whole menu
 system in time, not the Options pages alone. Order of work carries the Options pages first and
-does not yet say which step brings those three (open question 14).
+those three after the gateway row (open question 14).
 
 ### Where lba2cc departs from it
 
@@ -330,72 +330,85 @@ their own.
 
 ## Order of work
 
-1. **Row tables, nothing visible changes.** First, on main, a `ui` capture for each page that has
-   none, and a check that selects each row once and compares the `lba2.cfg` it writes with
-   main's: a capture shows a page, not what its rows write. Then move the Options pages into
-   `OPTIONS_PAGES.CPP` and the loop into `OPTIONS_MENU.CPP`
-   ([Where the code goes](#where-the-code-goes)): one table per page and one loop for every
-   page, writing only through `Settings_Apply` (Texts, Voices and Display text get their
-   settings rows here). `DoGameMenu` still draws them, Return rows included. Every capture
-   matches main byte for byte. The draw record and the walks
-   ([Testing](#testing-against-the-original), points 5 and 6) come with the loop, so step 2's
-   pages are checked as they are made. In its own commit,
-   the same loop writes `lba2.cfg` when the player leaves Options, so a crash keeps the
-   changes. The binding writers then have to write the player's own tables while a replay has
-   borrowed them, as
-   `Settings_WriteConfig` already does for a borrowed row: today `WriteInputConfig` writes
-   `DefKeys`, which holds the recording's table for the length of a replay (`bindings_install` in
+Two tracks, side by side (decided 2026-12-01): the settings work first, under today's menu, and
+the new menu behind its switch ([Today's menu and the new menu](#todays-menu-and-the-new-menu)).
+Each step is a PR of its own, and none changes what a player sees until the gateway row: with
+the switch off, today's menu matches main's captures ([Testing](#testing-against-the-original),
+point 1). Each PR brings [Where it stands](#where-it-stands) up to date, and an open question
+is closed by the PR that decides it.
+
+**Settings**, all under today's menu:
+
+- **S1, a Decision on the config file**: point 2 of [The config file](#the-config-file) and
+   the stored preset, with [What an update may change](#what-an-update-may-change). Open
+   question 17 (one file or more, what the player owns and what the game keeps) is settled
+   first, so the file's shape changes once.
+- **S2, every setting's fields**: the ring, whether presets set it, switch or tuning value,
+   the category and `since` (open question 16), with a check of one entry per key, and a value
+   from before on every row the port added (#846). Its console step, `settings_before` with no
+   prefix, also sets player's settings (the mouse confine, the fixed timestep), so the presets
+   reuse it through the presets-set field. Before it, on main, a `ui` capture for each page
+   that has none, and a check that selects each row once and compares the `lba2.cfg` it writes
+   with main's: a capture shows a page, not what its rows write.
+- **S3, settings rows for the rest**: Texts, Voices and Display text get settings rows, with
+   value names so `lba2.cfg` keeps spelling them as words; Resolution and the bindings stay
+   kinds of their own. In its own commit, `lba2.cfg` is written when the player leaves Options,
+   so a crash keeps the changes. The binding writers then have to write the player's own
+   tables while a replay has borrowed them, as `Settings_WriteConfig` already does for a
+   borrowed row: today `WriteInputConfig` writes `DefKeys`, which holds the recording's table
+   for the length of a replay (`bindings_install` in
    [SOURCES/RECORD.CPP](../../SOURCES/RECORD.CPP)), so a replay that opens Options and is then
    killed would leave the recording's keys in the player's file.
-2. **Categories (#782).** The hub and the category pages as the prototype has them, new labels in
-   six languages, goldens remade. PR #835's filter rows land here or in Display first, by
-   agreement with its author. The Camera page's rows join Controls and camera, with invert and
-   sensitivity. A check fails a label that uses a reserved word (GLOSSARY).
-3. **The menu's table of ring, presets-set and category fields**, and the config file grouped by
-   category (see below). Keys with no settings row (the bindings, the resolution, `LastSave`, the
-   install's own keys) get an entry naming their group, so the writer can place them too.
-4. **Windowed list with a scroll bar (#738)**, for the resolution list first.
-5. **An automatic settings backup** (a copy of `lba2.cfg` kept before values are replaced), then
-   **Reset settings** to a fresh install, with a confirmation step. Reset takes keys out of the
-   file, so the Decision on leaving keys out ([The config file](#the-config-file), point 2) comes
-   before it.
-6. **A value from before on every row the port added (#846)**, then the **Classic** preset.
-   Today Classic needs only Fix retail bugs on No, since every switch the port added is off by
-   default, and the publisher logo's value from before;
-   #846 is what keeps a switch that moves on by default later from staying on under Classic.
-   Its console step, `settings_before` with no prefix, also sets player's settings (the mouse
-   confine, the fixed timestep), so the preset reuses it through the presets-set field.
-7. **The Modern preset**, the preset page with Undo preset, the publisher logo off by default,
-   the game menu on a fresh install in place of the intro, and a fixture with every Modern-ring
-   setting on at once.
-8. **More options generated from the settings table**, a row on Advanced and reset.
-   Then the camera presets (#733), the console row (#679) with the version, the Frame rate row,
-   saving and loading settings backups from the menu, each in its own PR.
-9. **The save list into its own file** (roadmap §3, third slice).
-10. **The 1997 Options page**, with Detail level, Video size, Reverse stereo and scenario cameras
-    where the original had them, and the main menu as the per-game part once LBA1 needs it.
+- **S4, the writer**: what the player changed, grouped by category with a comment per key,
+   the reference file beside it, older files kept whole, and the game data's own keys winning
+   over a profile's.
+- **S5, What's new tracking**: `LastBuildRun` and `NewSeen` (open question 16).
+- **S6, bindings per pad**: a design first (open question 18), then the tables.
+- **S7, presets as values**: an automatic settings backup (a copy of `lba2.cfg` kept before
+   values are replaced), then Classic and Modern, the publisher logo a setting they set, and a
+   fixture with every Modern-ring setting on at once.
 
-Steps 1 and 2 are the first slice. The rest is direction, settled one PR at a time.
+**The new menu**, behind its switch (Experimental: the console and `lba2.cfg`):
+
+- **M1, the page model**: the stack, [the mode](#one-mode), the loop, the row kinds' handlers,
+   the draw record and the walks ([Testing](#testing-against-the-original), points 5 and 6),
+   drawing as the prototype draws, with today's Options pages as its first tables. It is the
+   first file carried ([One copy, and a bench to try it on](#one-copy-and-a-bench-to-try-it-on)),
+   and so the test of the doors.
+- **M2, the hub and the category pages (#782)**, new labels in six languages, the windowed
+   lists with a scroll bar (#738). PR #835's filter rows land here by agreement with its
+   author. A check fails a label that uses a reserved word (GLOSSARY).
+- **M3, More options**, made from the settings tables (after S2).
+- **M4, the preset page** with Undo preset, and Reset settings with Undo reset (after S4
+   and S7).
+- **M5, What's new in the menu**: the dots, the line, the page (after S5).
+- **M6, Keys and buttons** (after S6).
+
+Then **the gateway row** on today's Options page, once M1 to M6 hold up in play: the new menu
+becomes an option. Each of these is its own PR: a fresh install opening on the game menu
+(decided 2026-11-16; a player sees it, so it has a line in the release notes); the camera
+presets (#733); the Console row (#679) with the version; the Frame rate row; saving and
+loading settings backups from the menu; the game menu, Load game and Save game as pages (open
+question 14). The new menu as the default is a decision of its own, not a step here.
+
+S1 and M1 start together and are the first slice: S1 because every change to the writer rests
+on it, M1 because whether the doors hold is this plan's largest unknown. The rest is
+direction, settled one PR at a time.
 
 The code comes from the prototype. A part is first brought to this plan's model inside the
 prototype, where its self test and `tools/baseline.py`, compared state by state and picture by
 picture before and after, show it behaves as it did; then it moves.
 
-- **Step 1** takes the page model: the row tables, the stack, the loop, the draw record and the
-  walks (the prototype's `menu_parts.h`, `menu.cpp` and the shape of `menu_pages.cpp`). The
-  tables hold lba2cc's pages as they are today and write through `Settings_Apply`
-  where the prototype writes its settings in memory: its loop and tables reach a value only
+- **M1** takes the page model and its drawing: the prototype's `menu_parts.h`, `menu.cpp`,
+  `menu_draw.cpp` and the shape of `menu_pages.cpp`. Its loop and tables reach a value only
   through `menu_settings.h`, so that header's other side is what changes
-  ([What the menu asks of the game](#what-the-menu-asks-of-the-game)). `DoGameMenu` still
-  draws them, so the captures still match main.
-- **Steps 2, 7 and 8** take the hub and the category pages, the presets with Undo preset, and
-  More options, which reads lba2cc's settings tables where the
-  prototype reads a copy. Keys and buttons ([Controls](#controls)) comes the same way. What
+  ([What the menu asks of the game](#what-the-menu-asks-of-the-game)): here it is the settings
+  tables, through `Settings_Apply`.
+- **M2 to M6** take the hub and the category pages, More options, which reads lba2cc's
+  settings tables where the prototype reads a copy, the presets with Undo preset, What's new
+  and Keys and buttons ([Controls](#controls)). What
   [Where lba2cc departs from it](#where-lba2cc-departs-from-it) lists stays behind.
-- **The prototype's drawing** (the one column with the help in the dialogue window, the wide
-  composition and its band) draws the Options pages only once it draws today's pages to main's
-  captures, as [A north star](#a-north-star-for-the-modern-ui) asks of any new renderer. The
-  1997 drawing stays ([Testing](#testing-against-the-original), point 2).
+- Today's menu keeps its 1997 drawing ([Testing](#testing-against-the-original), point 2).
 
 ### One copy, and a bench to try it on
 
@@ -417,10 +430,10 @@ This is known before the first file moves, since it says what shape a file is ca
 - **What lba2cc does not take stays out of a shared file.** The bench's own rows
   ([Where lba2cc departs from it](#where-lba2cc-departs-from-it)) sit in a table of the
   bench's, and so do its switches for testing.
-- **A file is shared from the step that makes it the same thing in both.** The loop and the
-  page model are from step 1. The tables are from step 2: until then lba2cc's hold today's
-  pages and the bench's the pages to come. The drawing is from the day it draws lba2cc's
-  pages. Until its step, a file is changed in the prototype as now.
+- **A file is shared from the step that makes it the same thing in both.** The loop, the
+  page model and the drawing are from M1. The tables are from M2: until then lba2cc's hold
+  today's Options pages and the bench's the pages to come. Until its step, a file is changed
+  in the prototype as now.
 
 The first file carried is the test. If the loop does not compile unchanged on both sides, the
 doors are not yet right, and that is fixed before a second file moves. If it cannot be made
@@ -441,7 +454,7 @@ time. In lba2cc each has one job:
 | `OPTIONS_DRAW.CPP` | drawing a page of rows from the stack and recording it (the draw record), in the one column and the wide layout | `menu_draw.cpp` |
 
 What stays where it is: the values in the six settings tables
-([SOURCES/SETTINGS.H](../../SOURCES/SETTINGS.H)), with the fields step 3 adds; the labels in
+([SOURCES/SETTINGS.H](../../SOURCES/SETTINGS.H)), with the fields S2 adds; the labels in
 `MENU_LABELS.CPP`, by id; the binding writers; `GAMEMENU.CPP` for today's menu, frozen, and
 the main menu, which opens Options, until a step brings the game menu, Load game and Save game
 over as pages (open question 14); the console.
@@ -635,7 +648,7 @@ turns; the writer ends a window with `@P`, as `TEXT.HQR` ends a 1997 dialogue pa
 
 - **The Text row changes the whole menu** (decided 2026-11-12): labels, values, page titles,
   answers, the column heads and the legend's words, not only the help. The 1997 rows keep their
-  `TEXT.HQR` text; every new label comes in the six languages, as step 2 says. Key names, numbers
+  `TEXT.HQR` text; every new label comes in the six languages, as M2 says. Key names, numbers
   and More options' tuning rows stay as they are. A text is translated where it is drawn and
   measured, so every width the layout takes is the translated one.
 - **Every window fits two lines in every language.** Measured on the 1997 game's own `TEXT.HQR`,
@@ -899,8 +912,10 @@ for the tuning values), some of which the original did not have
    touches every setting a preset sets and none of the player's, and
    `scripts/ci/check-settings-before.py` extended so a row that switches a behaviour on must say
    its value from before.
-4. **The 1997 page.** Its table against 333929a's `GameOptionMenu` (8 rows, known text ids), and
-   captures beside GOG DOS `LBA2.EXE` under DOSBox-X. A visual check, not pixel-exact.
+4. **A 1997 page, if one comes.** Today's menu is not the 1997 one: it has the port's pages.
+   A page that gives back 1997's Options is checked against 333929a's `GameOptionMenu` (8 rows,
+   known text ids), with captures beside GOG DOS `LBA2.EXE` under DOSBox-X. A visual check, not
+   pixel-exact.
 5. **The layout keeps its rules.** The prototype's self test rules (`docs/UX.md`), read from the
    draw record (see [The page model](#the-page-model)) on every page at each size the resolution
    list offers: one cursor on the screen, a pane's rows sharing their edges, each help window
@@ -943,7 +958,7 @@ writers persisting the player's tables while a replay has borrowed them.
    has one of each.
 4. Whether a category page gets its own reset, as a row or as a key in the legend.
 5. Whether "Fix retail bugs" reads well to players, since "retail" is a developer's word; if it
-   changes, with the step 2 labels.
+   changes, with the M2 labels.
 6. Whether the menu cursor follows rebound movement keys or the page says it does not.
 7. The reference file's name, and whether it is written every run or only when the build changes.
 8. Who checks the translations of the new labels.
@@ -969,9 +984,8 @@ writers persisting the player's tables while a replay has borrowed them.
     asked first.
 14. Which step brings the game menu, Load game and Save game over as pages of this menu, as the
     prototype has them (rows in `menu_pages.cpp`, over a stand-in game). That they come is
-    decided (2026-11-18); [Order of work](#order-of-work) carries the Options pages only, and
-    step 7's game menu on a fresh install and step 9's save list do not say which of them it
-    is.
+    decided (2026-11-18); [Order of work](#order-of-work) carries the Options pages only and
+    lists these pages among the later PRs, after the gateway row.
 15. What choosing the other preset does with a player's changes. The model it sits in (the
     maintainer, 2026-11-18): settings are a way inward, and Modern is a milestone on it. Some
     settings are a preference whatever the preset. An experimental or unpolished feature is
