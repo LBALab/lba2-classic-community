@@ -1040,7 +1040,6 @@ void Inv_RequestCapture(const char *path) {
     s_inv_capture_countdown = 5; /* iterations to advance before SavePNG */
 }
 
-
 /* Under a GPU renderer the plate goes into Log only where the inventory draws
    over it, the wheel and the name box: elsewhere Log keeps what it held --
    index 0 where the scene lives in the target, the HUD -- so the frozen scene

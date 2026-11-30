@@ -29,8 +29,8 @@
 
 #include <OBJECT/AFF_OBJ.H>
 
-#include "SAVEGAME_WIRE.H" // wire structs + FromWire32 / ToWire32 converters
-#include <GPU/GPURENDERER.H>  // GpuRenderer_ReadbackPresented: the thumbnail's scene under a GPU renderer
+#include "SAVEGAME_WIRE.H"   // wire structs + FromWire32 / ToWire32 converters
+#include <GPU/GPURENDERER.H> // GpuRenderer_ReadbackPresented: the thumbnail's scene under a GPU renderer
 #include "AMBIANCE.H"
 
 extern char PlayerName[MAX_SIZE_PLAYER_NAME + 1];

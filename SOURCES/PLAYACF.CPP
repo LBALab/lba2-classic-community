@@ -39,7 +39,7 @@ int VideoLogIsEnabled(void) {
 
 #include <SVGA/DIRTYBOX.H>
 #include <GPU/GPURENDERER.H> /* GpuRenderer_ClearFBO: the video's black over a black target */
-#include "RENDER_SWITCH.H"  /* Renderer_OweRedraw: the scene drawn whole after it */
+#include "RENDER_SWITCH.H"   /* Renderer_OweRedraw: the scene drawn whole after it */
 #include <SVGA/SCREEN.H>
 #include <SVGA/VIDEO.H>
 #include <SYSTEM/KEYBOARD_KEYS.H>

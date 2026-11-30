@@ -35,9 +35,9 @@
 #include <GPU/GPURENDERER.H>   /* GpuRenderer_ActiveBackend (the menu capture) */
 
 #include "GAMEMENU_MOUSE.H"
-#include "CONFIG_FILE.H" /* ConfigFile_MarkVSyncSetThisRun, ConfigFile_Setting (Display's rendering rows) */
+#include "CONFIG_FILE.H"   /* ConfigFile_MarkVSyncSetThisRun, ConfigFile_Setting (Display's rendering rows) */
 #include "RENDER_SWITCH.H" /* Renderer_OweRedraw: the scene drawn whole after a full-screen picture */
-#include "UI_LAYOUT.H"   /* UI_CENTER_X, UI_VCENTER_OFS */
+#include "UI_LAYOUT.H"     /* UI_CENTER_X, UI_VCENTER_OFS */
 
 #include <dirent.h>
 #include <stdint.h>
