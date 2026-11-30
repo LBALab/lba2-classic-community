@@ -30,6 +30,7 @@
 #include <OBJECT/AFF_OBJ.H>
 
 #include "SAVEGAME_WIRE.H" // wire structs + FromWire32 / ToWire32 converters
+#include <GPU/GPURENDERER.H>  // GpuRenderer_ReadbackPresented: the thumbnail's scene under a GPU renderer
 #include "AMBIANCE.H"
 
 extern char PlayerName[MAX_SIZE_PLAYER_NAME + 1];
@@ -476,6 +477,56 @@ void CurrentSaveGame() {
 }
 #endif // EDITLBA2
 
+/* The thumbnail's source under a GPU renderer: the scene lives in the
+   offscreen target and Log holds index 0 there, so the save's picture would be
+   mostly black outdoors. Log is composed over a readback of the target, as a
+   screenshot is (Control_ScreenshotFrom), each target pixel taken to its
+   nearest palette colour, since the thumbnail is indexed. Returns a frame to
+   free, or NULL (software, or no readback): Log is the source then. */
+static U8 *SaveThumbSource(void) {
+    if (!GpuRenderer_IsActive()) {
+        return NULL;
+    }
+    const U32 w = (U32)ModeDesiredX, h = (U32)ModeDesiredY;
+    U32 *rgb = (U32 *)malloc((size_t)w * h * sizeof(U32));
+    U8 *out = (U8 *)malloc((size_t)w * h);
+    if (rgb == NULL || out == NULL || !GpuRenderer_ReadbackPresented(rgb, w, h)) {
+        free(rgb);
+        free(out);
+        return NULL;
+    }
+    /* (a 15-bit colour's nearest palette index, found once) */
+    static S16 nearest[32768];
+    for (U32 i = 0; i < 32768; i++) {
+        nearest[i] = -1;
+    }
+    const U8 *pal = (const U8 *)PtrPal;
+    const U8 *log = (const U8 *)Log;
+    for (size_t i = 0; i < (size_t)w * h; i++) {
+        if (log[i] != 0) {
+            out[i] = log[i];
+            continue;
+        }
+        const S32 r = (S32)((rgb[i] >> 16) & 0xFF), g = (S32)((rgb[i] >> 8) & 0xFF), b = (S32)(rgb[i] & 0xFF);
+        const U32 key = ((U32)(r >> 3) << 10) | ((U32)(g >> 3) << 5) | (U32)(b >> 3);
+        if (nearest[key] < 0) {
+            S32 best = 0, bestDist = INT_MAX;
+            for (S32 c = 0; c < 256; c++) {
+                const S32 dr = pal[c * 3 + 0] - r, dg = pal[c * 3 + 1] - g, db = pal[c * 3 + 2] - b;
+                const S32 dist = dr * dr + dg * dg + db * db;
+                if (dist < bestDist) {
+                    bestDist = dist;
+                    best = c;
+                }
+            }
+            nearest[key] = (S16)best;
+        }
+        out[i] = (U8)nearest[key];
+    }
+    free(rgb);
+    return out;
+}
+
 /*──────────────────────────────────────────────────────────────────────────*/
 S32 SaveGame(S32 flagmess) {
     S32 written;
@@ -500,7 +551,12 @@ S32 SaveGame(S32 flagmess) {
     // widescreen, ~848-856), corrupting the bottom rows of the thumbnail.
     // ImageStaging (640*480) holds the scratch for every supported width and is
     // idle during a save. See tests/save_thumbnail.
-    ScaleBox(0, 0, (S32)ModeDesiredX - 1, (S32)ModeDesiredY - 1, Log, 0, 0, 159, 119, ImageStaging);
+    {
+        U8 *thumbSource = SaveThumbSource();
+        ScaleBox(0, 0, (S32)ModeDesiredX - 1, (S32)ModeDesiredY - 1, thumbSource != NULL ? thumbSource : (U8 *)Log, 0, 0, 159, 119,
+                 ImageStaging);
+        free(thumbSource);
+    }
     SaveBlock(ImageStaging, BufSpeak + 150000L, 0, 0, 159, 119);
     RemapPicture(BufSpeak + 150000L, 160 * 120);
 
