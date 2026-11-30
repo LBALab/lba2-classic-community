@@ -43,6 +43,18 @@ void SDL3_SetRelativeMouse(bool enabled);
 void SDL3_SetMouseGrab(bool enabled);
 void SDL3_HandleWindowEvent(const SDL_Event *event);
 bool SDL3_Present(const PlatformFrame *frame);
+bool SDL3_SetSurface(PlatformSurfaceKind kind);
+PlatformSurfaceKind SDL3_Surface(void);
+bool SDL3_DrawableSize(uint32_t *width, uint32_t *height);
+const struct GpuRendererBackend *SDL3_GpuRenderer(void);
+/* The window a GPU-device surface carries, for the SDL3 GPU renderer. */
+SDL_Window *SDL3_NativeWindow(void);
+bool SDL3_GLCreateContext(void);
+void SDL3_GLDestroyContext(void);
+bool SDL3_GLMakeCurrent(void);
+void *SDL3_GLProcAddress(const char *name);
+void SDL3_GLSwap(void);
+bool SDL3_GLSetSwapInterval(int32_t interval);
 #ifdef LBA2_SDL3_TESTS
 void SDL3_SetPresentationProbe(void (*probe)(SDL_Renderer *renderer));
 void SDL3_SetFullscreenProbe(bool (*probe)(SDL_Window *window, bool enabled));

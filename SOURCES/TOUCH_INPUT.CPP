@@ -582,14 +582,25 @@ static U8 Clamp255(S32 v) {
     return (U8)v;
 }
 
-/* Blends a solid colour onto the framebuffer with alpha. */
+/* Blends a solid colour onto the framebuffer with alpha, over the pixel's own
+   coverage. A software frame is opaque (alpha 0xFF), which gives the plain
+   blend. Under a GPU renderer a pixel with nothing drawn is see-through
+   (alpha 0) and the renderer's picture lies under it, not in this buffer:
+   the button keeps its own coverage there, and the renderer's blend lays it
+   over the picture as this lays it over a software frame. */
 static void BlendPixel(U32 *pixel, U8 r, U8 g, U8 b, U8 a) {
-    U32 src = *pixel;
-    U8 sr = (U8)(src >> 16);
-    U8 sg = (U8)(src >> 8);
-    U8 sb = (U8)(src);
-    U8 ia = (U8)(255 - a);
-    *pixel = ((U32)0xFF << 24) | ((U32)((sr * ia + r * a) / 255) << 16) | ((U32)((sg * ia + g * a) / 255) << 8) | ((U32)((sb * ia + b * a) / 255));
+    U32 dst = *pixel;
+    U32 under = ((dst >> 24) * (U32)(255 - a) + 127) / 255; /* what still shows through */
+    U32 cover = (U32)a + under;
+    if (cover == 0)
+        return;
+    U32 dr = (dst >> 16) & 0xFF;
+    U32 dg = (dst >> 8) & 0xFF;
+    U32 db = dst & 0xFF;
+    U32 orr = (r * (U32)a + dr * under) / cover;
+    U32 og = (g * (U32)a + dg * under) / cover;
+    U32 ob = (b * (U32)a + db * under) / cover;
+    *pixel = (cover << 24) | (orr << 16) | (og << 8) | ob;
 }
 
 static void DrawFilledRoundRect(U32 *fb, S32 pitchInPixels,

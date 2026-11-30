@@ -45,6 +45,15 @@ void CopyVideoArea(void *dst, const void *src, const U32 tabOffDst[],
 
 void HandleEventsVideo(const PlatformEvent *event);
 
+/** Optional work for every present that needs no pixels (a control socket's
+ *  poll, the mouse's capture). Called first, before the frame is read, on the
+ *  software and GPU paths alike; it may switch the renderer or remake the
+ *  window, and the frame then goes the new way. If it remakes the video
+ *  surface (ResizeVideoSurface), that frame is not presented: the next one
+ *  draws the new surface first. */
+typedef void (*PresentServiceFn)(void);
+void SetPresentServiceCallback(PresentServiceFn fn);
+
 /** Optional overlay: called after Log→ARGB conversion, before present. pitch = row stride in bytes; palette_rgb = 256*3 bytes (R,G,B per entry). */
 typedef void (*PrePresentFn)(U32 *frameBuffer, U32 pitch, U32 width, U32 height, const U8 *palette_rgb);
 void SetPrePresentCallback(PrePresentFn fn);
@@ -53,6 +62,16 @@ void SetPrePresentCallback(PrePresentFn fn);
  *  touch virtual gamepad overlay on Android so it draws on top of the console
  *  overlay. Same signature as PrePresentFn. */
 void SetOverlayPrePresentCallback(PrePresentFn fn);
+
+/** TRUE when this pre-present callback will read or write the ARGB frame
+ *  buffer this frame (console open, PPM screenshot pending, touch overlay
+ *  up). When every registered query returns FALSE and a GPU backend owns the
+ *  present, PresentFrame skips the CPU Log→ARGB conversion, and the overlay
+ *  callbacks with it, and hands the frame's palette indices straight to the
+ *  renderer (R8 present). Unregistered queries count as FALSE. */
+typedef S32 (*PrePresentNeedsArgbFn)(void);
+void SetPrePresentNeedsArgb(PrePresentNeedsArgbFn fn);
+void SetOverlayPrePresentNeedsArgb(PrePresentNeedsArgbFn fn);
 
 /** Optional timing taps around the present path (palette LUT scan + texture upload + GL submit + vsync wait).
     Both callbacks must be set together (or both NULL); called at most once per UnlockVideoSurface. */

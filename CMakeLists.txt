@@ -110,6 +110,12 @@ endif()
 # Performance options
 option(LBA2_NATIVE_ARCH "Use -march=native for host-optimized build (not portable)" OFF)
 
+# GL dialect of the platform's OpenGL surface: GLES 2.0 instead of desktop
+# GL 2.1. Android builds it always — it is the only GL that platform has.
+# LBA2_GLES2 forces the same dialect on a desktop host, where an EGL context
+# (Mesa) runs the exact context creation the Android build runs.
+option(LBA2_GLES2 "Build the OpenGL surface in the GLES 2.0 dialect" OFF)
+
 # Release packaging — static-link the selected SDL SDK and the GCC runtime so the binary
 # has no DLL dependencies beyond OS libraries. Used by the Windows release
 # workflow (single-exe portable ZIP). Default OFF; dev workflows keep the

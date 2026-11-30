@@ -136,6 +136,28 @@ char *GetClipboard() {
     return NULL;
 }
 
+/* No OpenGL or GPU-device surface on this host: the window stays software. */
+bool Surface(PlatformSurfaceKind kind) {
+    return kind == PLATFORM_SURFACE_SOFTWARE ? true : Uwp_Fail("UWP has no OpenGL or GPU-device surface");
+}
+PlatformSurfaceKind CurrentSurface() { return PLATFORM_SURFACE_SOFTWARE; }
+bool DrawableSize(uint32_t *width, uint32_t *height) {
+    int32_t w = 0, h = 0;
+    if (width == NULL || height == NULL || !Uwp_WindowSize(&w, &h))
+        return false;
+    *width = (uint32_t)w;
+    *height = (uint32_t)h;
+    return true;
+}
+const struct GpuRendererBackend *NoGpuRenderer() { return NULL; }
+bool NoGLContext() { return Uwp_Fail("UWP has no OpenGL context"); }
+void NoGLAction() {}
+void *NoGLProc(const char *) {
+    Uwp_Fail("UWP has no OpenGL context");
+    return NULL;
+}
+bool NoGLInterval(int32_t) { return Uwp_Fail("UWP has no OpenGL context"); }
+
 PlatformInterface Interface() {
     PlatformInterface api;
     memset(&api, 0, sizeof api);
@@ -180,6 +202,16 @@ PlatformInterface Interface() {
     api.window.set_relative_mouse = PointerMode;
     api.window.set_mouse_grab = PointerMode;
     api.window.present = Uwp_Present;
+    api.window.set_surface = Surface;
+    api.window.surface = CurrentSurface;
+    api.window.drawable_size = DrawableSize;
+    api.window.gpu_renderer = NoGpuRenderer;
+    api.gl.create_context = NoGLContext;
+    api.gl.destroy_context = NoGLAction;
+    api.gl.make_current = NoGLContext;
+    api.gl.proc_address = NoGLProc;
+    api.gl.swap = NoGLAction;
+    api.gl.set_swap_interval = NoGLInterval;
     api.input.keyboard_state = Uwp_KeyboardState;
     api.input.keycode = Uwp_Keycode;
     api.input.scancode_name = Uwp_ScancodeName;
