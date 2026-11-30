@@ -208,8 +208,9 @@ path untouched and the ASM equivalence tests free of GPU dependencies:
   `PtrZBuffer`'s backing store for `BufCube`/`BufferBrick` and draw through
   `DrawOverBrick`. OpenGL reads depth directly; SDL3 GPU downloads its
   `D16_UNORM` depth texture, reverses its top-down rows to the bottom-up order
-  the common layer expects, and converts the depth to the GL window-depth
-  convention the common aZ inverse expects.
+  the common layer expects, and hands the samples over as they are: both
+  backends store depth as 1 - aZ/65535 over their whole range, so the common
+  inverse is aZ = 65535 - depth for either.
 - **Exterior Log clear** — software `ClsTerrainZBuf`
   (`../SOURCES/3DEXT/TERRAIN.CPP`) fills `Log` with `FogCoul` so sky gaps show
   the fog colour. With a GPU backend active the terrain lives in the offscreen
