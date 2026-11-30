@@ -168,6 +168,15 @@ static void ApplyRenderQuality(S32 quality) {
     }
 }
 
+/* The GPU sampling changes how the terrain is drawn, and outdoors with the
+   camera still the terrain is not drawn again until the next whole frame: draw
+   it whole now, so the new sampling shows at once. */
+static void ApplyGpuTexFilter(S32 on) {
+    (void)on;
+    if (GpuRenderer_IsActive())
+        Renderer_OweRedraw();
+}
+
 /* GpuScene moves the room, sprites and HUD between Log and the target, so the
    picture both hold describes the old setting: draw the next frame whole. */
 static void ApplyGpuScene(S32 on) {
@@ -215,7 +224,7 @@ static const T_SETTING BootSettings[] = {
        Boot keeps the GL renderer's original default (bilinear on); the software
        rasterizer reads the separate TextureFilter key. */
     {"GpuTexFilter", NULL, "gpu_texfilter", &DisplayTexFilter, SETTING_OR_DEFAULT, TRUE, 0, 1,
-     NULL, NULL, NULL, NULL,
+     NULL, NULL, ApplyGpuTexFilter, NULL,
      "Bilinear CLUT sampling on the GPU renderers (0 nearest, 1 bilinear)", SETTING_NOT_RECORDED},
     /* GPU render scale, the Display submenu's Quality tier. Read before
        InitGraphics by Renderer_LoadBootQuality; the settings pass below reads
