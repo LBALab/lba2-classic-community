@@ -1040,6 +1040,28 @@ void Inv_RequestCapture(const char *path) {
     s_inv_capture_countdown = 5; /* iterations to advance before SavePNG */
 }
 
+
+/* Under a GPU renderer the plate goes into Log only where the inventory draws
+   over it, the wheel and the name box: elsewhere Log keeps what it held --
+   index 0 where the scene lives in the target, the HUD -- so the frozen scene
+   round the wheel keeps its actors, as the software path has them. Screen takes
+   Log's pixels there, since OpenInventory copies the whole of Screen into Log. */
+static void Inv_PlateInsideOnly(void) {
+    const S32 w = (S32)ModeDesiredX, h = (S32)ModeDesiredY;
+    U8 *scr = (U8 *)Screen;
+    const U8 *log = (const U8 *)Log;
+    for (S32 y = 0; y < h; y++) {
+        const S32 row = y * w;
+        for (S32 x = 0; x < w; x++) {
+            const S32 inWheel = x >= INV_START_X && x <= INV_END_X && y >= INV_START_Y && y <= INV_END_Y;
+            const S32 inName = x >= INV_NAME_X0 && x <= INV_NAME_X1 && y >= INV_NAME_Y0 && y <= INV_NAME_Y1;
+            if (!inWheel && !inName) {
+                scr[row + x] = log[row + x];
+            }
+        }
+    }
+}
+
 void MenuInventory(U32 tempo) {
     if (Control_IsVerbose())
         fprintf(stderr, "[control] modal: MenuInventory (tempo=%u, DemoSlide=%d) -- "
@@ -1180,6 +1202,7 @@ void MenuInventory(U32 tempo) {
             ObjPtrMap = memoObjPtrMap;
             RepMask = memoRepMask;
             SetLightVector(OBJ_ALPHA_LIGHT, OBJ_BETA_LIGHT, 0);
+            Inv_PlateInsideOnly();
             CopyScreen(Screen, Log);
         }
     }

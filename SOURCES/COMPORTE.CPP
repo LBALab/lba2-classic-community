@@ -520,7 +520,7 @@ void MenuComportement(S32 affone) {
        into Log the same way MenuInventory does: AFF_ALL leaves Screen zeros
        where the scene is in the target, so the exterior rebuilds the terrain
        plate and a GpuScene interior the room plate, and the plate is copied
-       into Log. Backed up first, so ScreenAux keeps the gameplay Screen and
+       into Log within the menu's rect. Backed up first, so ScreenAux keeps the gameplay Screen and
        RestoreScreen does not put the plate back over the target's bodies; an
        interior without GpuScene keeps the Log it had, actors and all. */
     BackupScreen(TRUE); // Screen => ScreenAux
@@ -532,12 +532,16 @@ void MenuComportement(S32 affone) {
         PTR_U8 memoPtrMap = PtrMap;
         U8 *memoObjPtrMap = ObjPtrMap;
         const S32 memoRepMask = RepMask;
+        /* (into Log only where the menu draws over it: elsewhere Log keeps
+           what it held -- index 0 where the scene lives in the target, the
+           HUD -- so the frozen scene round the panels keeps its actors, as
+           the software path, which shades only the menu's rect, has them) */
         if (CubeMode == CUBE_EXTERIEUR) {
             AffGrilleExt_BuildScreenPlate();
-            CopyScreen(Screen, Log);
+            CopyBlock(CTRL_X0, CTRL_Y0, CTRL_X1, CTRL_Y1 + 90, Screen, CTRL_X0, CTRL_Y0, Log);
         } else if (GpuRenderer_IsSceneInterior()) {
             AffGrille_BuildScreenPlate();
-            CopyScreen(Screen, Log);
+            CopyBlock(CTRL_X0, CTRL_Y0, CTRL_X1, CTRL_Y1 + 90, Screen, CTRL_X0, CTRL_Y0, Log);
         }
         PtrMap = memoPtrMap;
         ObjPtrMap = memoObjPtrMap;
