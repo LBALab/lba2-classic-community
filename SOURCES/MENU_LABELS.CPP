@@ -19,7 +19,7 @@ const struct MenuLabelRow LocalizedMenuLabels[MENU_LABEL_COUNT] = {
     {MENU_LABEL_ADVANCED_OPTIONS,
      {"Advanced options",
       "Options avancées",
-      "Vorgeschlagene Optionen",
+      "Erweiterte Optionen",
       "Opciones avanzadas",
       "Opzioni avanzate",
       "Opções avançadas"}},
