@@ -164,7 +164,8 @@ and the new one can land a part at a time without changing what anyone plays.
   8 rows a page holds at 640x480 (Return included), and a row in the new menu back to today's.
   Then the default, with today's menu one row away. That last step is a decision of its own
   with its own evidence, and this plan does not schedule it.
-- **The gateway row says what is behind it.** It carries the What's new dot (open question 16),
+- **The gateway row says what is behind it.** Once What's new is in (M5) it carries its dot
+  (open question 16),
   and it reads changed when the player has changed a setting only the new menu has a row for,
   so a value set there is never out of sight.
 
@@ -336,26 +337,56 @@ their own.
 
 ## Order of work
 
-Two tracks, side by side (decided 2026-12-01): the settings work first, under today's menu, and
-the new menu behind its switch ([Today's menu and the new menu](#todays-menu-and-the-new-menu)).
-Each step is a PR of its own, and none changes what a player sees until the gateway row, but
-for the fresh install's start below: with the switch off, today's menu matches main's captures
-([Testing](#testing-against-the-original), point 1). Each PR brings [Where it
+The new menu first, how settings are stored later (decided 2026-12-01). Changing what
+`lba2.cfg` holds touches every player's setup, and the new menu needs none of it to land and be
+offered: its first steps read and write today's settings through `Settings_Apply` and leave the
+file as it is. Each step is a PR of its own, and none changes what a player sees until the
+gateway row, but for the fresh install's start below: with the switch off, today's menu matches
+main's captures ([Testing](#testing-against-the-original), point 1). Each PR brings [Where it
 stands](#where-it-stands) up to date, and an open question is closed by the PR that decides it.
 
-**Settings**, all under today's menu:
+**The new menu**, behind its switch (Experimental: the console and `lba2.cfg`):
 
-- **S1, a Decision on the config file**: point 2 of [The config file](#the-config-file) and
-  the stored preset, with [What an update may change](#what-an-update-may-change). Open
-  question 17 (one file or more, what the player owns and what the game keeps) is settled
-  first, so the file's shape changes once.
-- **S2, every setting's fields**: the ring, whether presets set it, switch or tuning value,
+- **M1, the page model**: the stack, [the mode](#one-mode), the loop, the row kinds' handlers,
+  the draw record and the walks ([Testing](#testing-against-the-original), points 5 and 6),
+  drawing as the prototype draws, with today's Options pages as its first tables. It is the
+  first file carried ([One copy, and a bench to try it on](#one-copy-and-a-bench-to-try-it-on)),
+  and so the test of the doors. It saves as today's menu does, at exit and on a resolution
+  change, so `lba2.cfg` is written as it is today.
+- **M2, the hub and the category pages (#782)**, new labels in six languages, the windowed
+  lists with a scroll bar (#738). PR #835's filter rows land here by agreement with its
+  author. A check fails a label that uses a reserved word (GLOSSARY). Texts, Voices and Display text
+  are rows of kinds of their own, as Resolution is, until S3 gives them settings rows.
+- **S2, every setting's fields**, which store nothing: they live in a table of the menu's own,
+  and the values from before on the settings rows feed only the console and the fixtures. The
+  ring, whether presets set it, switch or tuning value,
   the category and `since` (open question 16), with a check of one entry per key, and a value
   from before on every row the port added (#846). Its console step, `settings_before` with no
   prefix, also sets player's settings (the mouse confine, the fixed timestep), so the presets
   reuse it through the presets-set field. Before it, on main, a `ui` capture for each page
   that has none, and a check that selects each row once and compares the `lba2.cfg` it writes
   with main's: a capture shows a page, not what its rows write.
+- **M3, More options**, made from the settings tables (after S2).
+
+Then **the gateway row** on today's Options page, once M1 to M3 hold up in play: the new menu
+becomes an option. Its Controls page opens today's key binding screens until M6, it has no
+preset row until M4, and the gateway row carries no What's new dot until M5. Each of these is
+its own PR when it is ready: the camera presets (#733); the Console row (#679) with the
+version; the Frame rate row; the game menu, Load game and Save game as pages (open question
+14). The new menu as the default is a decision of its own, not a step here.
+
+**A fresh install opening on the game menu** (decided 2026-11-16) needs neither the new menu nor
+the storage steps, and is a PR of its own whenever it is ready. A player sees it, so it has a line
+in the release notes, and it is what lets a new player set Fix retail bugs before the first game.
+
+**Later: how settings are stored.** Not scheduled; it starts as a decision of its own, when there
+is time to give it. S2 moved into the menu's steps above because it stores nothing; the rest
+changes what `lba2.cfg` holds or how it is written:
+
+- **S1, a Decision on the config file**: point 2 of [The config file](#the-config-file) and
+  the stored preset, with [What an update may change](#what-an-update-may-change). Open
+  question 17 (one file or more, what the player owns and what the game keeps) is settled
+  first, so the file's shape changes once.
 - **S3, settings rows for the rest**: Texts, Voices and Display text get settings rows, with
   value names so `lba2.cfg` keeps spelling them as words; Resolution and the bindings stay
   kinds of their own. In its own commit, `lba2.cfg` is written when the player leaves Options,
@@ -374,41 +405,22 @@ stands](#where-it-stands) up to date, and an open question is closed by the PR t
   values are replaced), then Classic and Modern, the publisher logo a setting they set, and a
   fixture with every Modern-ring setting on at once.
 
-**The new menu**, behind its switch (Experimental: the console and `lba2.cfg`):
+Then the new menu's pages that rest on them:
 
-- **M1, the page model**: the stack, [the mode](#one-mode), the loop, the row kinds' handlers,
-  the draw record and the walks ([Testing](#testing-against-the-original), points 5 and 6),
-  drawing as the prototype draws, with today's Options pages as its first tables. It is the
-  first file carried ([One copy, and a bench to try it on](#one-copy-and-a-bench-to-try-it-on)),
-  and so the test of the doors.
-- **M2, the hub and the category pages (#782)**, new labels in six languages, the windowed
-  lists with a scroll bar (#738). PR #835's filter rows land here by agreement with its
-  author. A check fails a label that uses a reserved word (GLOSSARY).
-- **M3, More options**, made from the settings tables (after S2).
 - **M4, the preset page** with Undo preset, and Reset settings with Undo reset (after S4
   and S7).
 - **M5, What's new in the menu**: the dots, the line, the page (after S5).
 - **M6, Keys and buttons** (after S6).
 
-**A fresh install opening on the game menu** (decided 2026-11-16) needs neither track and is a
-PR of its own whenever it is ready. A player sees it, so it has a line in the release notes,
-and it is what lets a new player set Fix retail bugs before the first game.
-
 **No setting goes on by default before the game can say so** (decided 2026-12-01): until S5,
 M5 and the gateway row are in, the run after an update has no way to name what moved
 ([What an update may change](#what-an-update-may-change), rule 4), so Modern does not move.
-The publisher logo going off by default in S7 is not held by this: it is presentation, not a
-rule or the player's setup, so it lands with a line in the release notes.
+With the storage steps later, no default moves before they land. The publisher logo going off
+by default in S7 is not held by this: it is presentation, not a rule or the player's setup, so
+it lands with a line in the release notes.
 
-Then **the gateway row** on today's Options page, once M1 to M6 hold up in play: the new menu
-becomes an option. Each of these is its own PR: the camera
-presets (#733); the Console row (#679) with the version; the Frame rate row; saving and
-loading settings backups from the menu; the game menu, Load game and Save game as pages (open
-question 14). The new menu as the default is a decision of its own, not a step here.
-
-S1 and M1 start together and are the first slice: S1 because every change to the writer rests
-on it, M1 because whether the doors hold is this plan's largest unknown. The rest is
-direction, settled one PR at a time.
+M1 is the first slice, because whether the doors hold is this plan's largest unknown. The rest
+is direction, settled one PR at a time.
 
 The code comes from the prototype. A part is first brought to this plan's model inside the
 prototype, where its self test and `tools/baseline.py`, compared state by state and picture by
@@ -807,8 +819,9 @@ As players meet it:
   takes Modern's new value, and the next run says so; one they set stays where they set it.
 - **A player updating an older install** finds every value they had as they left it. A
   setting added since follows Modern as for anyone, and the next run says when one moves.
-  What is new reaches them through the release notes, the announcement and the dot on the
-  gateway row; Preset: Modern in the new menu, with Undo preset, catches up in one step.
+  What is new reaches them through the release notes, the announcement and, once What's new
+  is in, the dot on the gateway row; Preset: Modern in the new menu, with Undo preset, catches up in
+  one step.
 
 ## A north star for the Modern UI
 
