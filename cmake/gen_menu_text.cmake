@@ -19,7 +19,14 @@ foreach(_v INPUT OUTPUT_H OUTPUT_CPP HEADER ENUM COUNT ROW TABLE)
     endif()
 endforeach()
 
-file(READ "${INPUT}" _text)
+# An editor that saves UTF-8 with a byte order mark (Notepad can) puts three bytes before the
+# first line; skip them rather than read them as part of it.
+file(READ "${INPUT}" _bom LIMIT 3 HEX)
+if(_bom STREQUAL "efbbbf")
+    file(READ "${INPUT}" _text OFFSET 3)
+else()
+    file(READ "${INPUT}" _text)
+endif()
 # CMake lists split on ';' and treat '[' and ']' specially: park them, and put them back
 # when a text is written out.
 string(REPLACE ";" "@SEMI@" _text "${_text}")
@@ -58,7 +65,10 @@ foreach(_line IN LISTS _lines)
         if(_s STREQUAL "")
             message(FATAL_ERROR "${_name}:${_lineno}: ${_id} has an empty column ${_i}")
         endif()
-        string(REGEX MATCHALL "%[-+ #0-9.]*[a-zA-Z%]" _marks "${_s}")
+        # Flags, width and precision, then a size (the l of %lu), then the conversion. A literal
+        # %% reads no argument, so a language may have it where English has not.
+        string(REPLACE "%%" "" _plain "${_s}")
+        string(REGEX MATCHALL "%[-+ #0-9.*]*[hlLjzt]*[a-zA-Z]" _marks "${_plain}")
         if(_i EQUAL 1)
             set(_english_marks "${_marks}")
         elseif(NOT "${_marks}" STREQUAL "${_english_marks}")
