@@ -9,6 +9,10 @@
 # printf markers differ from the English ones (a stray %s where the caller passes nothing is a
 # crash, not a typo). The id equals its row's index by construction: the enum and the table are
 # written from the same rows. No Python: the build runs on every platform lba2cc builds on.
+
+# A script run with -P starts with no policies set, so it states the project's minimum itself.
+# Without it a CMake before 4.0 reads IN_LIST below as a plain word (CMP0057) and stops.
+cmake_minimum_required(VERSION 3.23)
 foreach(_v INPUT OUTPUT_H OUTPUT_CPP HEADER ENUM COUNT ROW TABLE)
     if(NOT DEFINED ${_v})
         message(FATAL_ERROR "gen_menu_text.cmake requires -D${_v}=")
