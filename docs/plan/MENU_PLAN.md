@@ -149,10 +149,10 @@ and the new one can land a part at a time without changing what anyone plays. Th
 than for which came last (decided 2026-12-01).
 
 - **Today's menu** is the menu as lba2cc has it now: the 1997 pages and the port's Display,
-  Advanced options and Camera pages. It is frozen: it gains two rows on Options, More options
-  and then Menu style (below), and no scroll bar, and its pages change only for bug fixes, so
-  its captures rarely move. Options uses 6 of the 8 rows a page holds at 640x480 (Return
-  included); with the two it is full. The
+  Advanced options and Camera pages. It is frozen: it gains two rows, More options on Options
+  and later Menu style on Options or Display (below; open question 19), and no scroll bar, and
+  its pages change only for bug fixes, so its captures rarely move. Options uses 6 of the 8
+  rows a page holds at 640x480 (Return included), Display 7. The
   settings work may change what its handlers call underneath (writing through the settings
   tables, `lba2.cfg` written on leaving Options), held to main by
   [Testing](#testing-against-the-original), point 1. A setting added from now on has a
@@ -176,10 +176,12 @@ than for which came last (decided 2026-12-01).
   the new menu's More options page and comes back to Options, so the page model runs in play
   from its first step, on a page that is new rather than a second copy of one that works.
 - **The way in moves inward as a setting does.** First Experimental: the console, `lba2.cfg`,
-  and the Experimental group of More options, so a tester with only a pad can reach it. Then
-  an option: a Menu style row on today's Options page and the same row in the new menu, once
-  every page a player can reach has a page in the new menu; a new Options that hands back to
-  today's game menu and save screens would read as two menus stitched together, not as one.
+  and the Experimental group of More options, so a tester with only a pad can reach it; until
+  the whole menu is across, that is enough (decided 2026-12-01). Then an option: a Menu style
+  row in today's menu, on Options or Display (open question 19), and the same row in the new
+  menu, once every page a player can reach has a page in the new menu; a new Options that
+  hands back to today's game menu and save screens would read as two menus stitched together,
+  not as one.
   Then the default, with today's menu one row away. That last step is a decision of its own
   with its own evidence, and this plan does not schedule it.
 - **The Menu style row says what is behind it.** Once What's new is in (M5) it carries its dot
@@ -395,15 +397,16 @@ options):
   with main's: a capture shows a page, not what its rows write.
 - **M3, More options tagged** (after S2): its Experimental-ring rows carry the experimental
   tag, and `menu_style` is listed with them, so a tester with only a pad can try the new menu
-  as its pages land.
+  as its pages land (decided 2026-12-01). Until the Menu style row, this is the only way to it
+  in the game.
 - **The game menu, Load game and Save game as pages** (open question 14), with the door's test
   in `MainGameMenu` and the save screens.
 
-Then **the Menu style row** on today's Options page and in the new menu, once every page a
-player can reach has a page in the new menu: the new menu becomes an option. It has no preset
-row until M4, and the row carries no What's new dot until M5. Each of these is its own PR when
-it is ready: the camera presets (#733); the Console row (#679) with the version; the Frame
-rate row. The new menu as the default is a decision of its own, not a step here.
+Then **the Menu style row** in today's menu (Options or Display, open question 19) and in the
+new menu, once every page a player can reach has a page in the new menu: the new menu becomes
+an option. It has no preset row until M4, and the row carries no What's new dot until M5. Each
+of these is its own PR when it is ready: the camera presets (#733); the Console row (#679)
+with the version; the Frame rate row. The new menu as the default is a decision of its own, not a step here.
 
 **A fresh install opening on the game menu** (decided 2026-11-16) needs neither the new menu nor
 the storage steps, and is a PR of its own whenever it is ready. A player sees it, so it has a line
@@ -842,7 +845,7 @@ As players meet it:
 - **A new player who wants the 1997 rules** sets Fix retail bugs to No (Options, Advanced
   options). Today that is all Classic would set, so their file holds that one change. Once
   Classic sets more, the way there is the Preset row in the new menu.
-- **A curious player** takes the Menu style row on Options into the new menu and turns something
+- **A curious player** takes the Menu style row into the new menu and turns something
   on. Going back to today's menu changes no value; the Menu style row reads changed while a value
   set there has no row in today's menu.
 - **A player on a file the new writer began, when Modern moves**: a setting they never touched
@@ -968,8 +971,8 @@ The menu does not touch the game's rules, so the world hash cannot see it. Six c
 1. **Today's menu changes nothing.** Every page of today's menu is captured before and after and
    must match main byte for byte, and each row is selected once and the `lba2.cfg` it writes
    compared with main's. First change one row by hand and see a golden fail. With `menu_style`
-   on Classic, this holds in every PR but two: M1 adds the More options row and the Menu style
-   step adds its row, each to Options alone. These
+   on Classic, this holds in every PR but two: M1 adds the More options row to Options, and the
+   Menu style step adds its row to Options or Display, each to that one page alone. These
    fixtures need game data and do not run in CI: each PR runs them on US CD and GOG data and says
    so.
 2. **The 1997 code stays 1997.** `DoGameMenu`, `DrawGameMenu`, `DrawOneChoice` and the plasma
@@ -1130,6 +1133,10 @@ writers persisting the player's tables while a replay has borrowed them.
     ([Controls](#controls)), and SDL reports a pad's type and an id for it. Today's pad table is
     what every pad starts from, so no binding a player has moves. It comes before Keys and
     buttons and readable names (#61), which both show a pad's bindings.
+19. Where the Menu style row goes in today's menu: on Options, beside More options, which
+    fills that page's 8 rows at 640x480, or on Display, which has one row left (deferred
+    2026-12-01). Until it lands, More options' Experimental group is the way to the new menu,
+    so this waits until every page a player can reach has a page in the new menu.
 
 ## Not in this plan
 
