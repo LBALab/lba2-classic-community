@@ -431,7 +431,7 @@ reports and what #507 records as a pattern.
 ### The game menu is now mostly community strings
 
 `GAMEMENU.CPP` has 9 `GetMultiText` sites against 15 `GetLocalizedMenuLabel` ones, with 24 labels
-defined in [MENU_LABELS.H](../../SOURCES/MENU_LABELS.H). The retail main menu is ids 70 to 75,
+defined in [MENU_LABELS.TSV](../../SOURCES/MENU_LABELS.TSV). The retail main menu is ids 70 to 75,
 `Resume Game` / `New Game` / `Load Game` / `Save Game` / `Options Menu` / `Quit`; the behaviour
 names are 80 onward; the options strings are 11 to 50. Everything the fork has added since,
 resolution, vsync, display mode, Auto camera, the controller screen, the language pickers and the

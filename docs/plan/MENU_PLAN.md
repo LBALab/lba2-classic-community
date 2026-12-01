@@ -20,7 +20,7 @@ set settings, and never change the game's rules.
 - [SOURCES/GAMEMENU.CPP](../../SOURCES/GAMEMENU.CPP) is 5,597 lines, the original file that has
   grown most since the 1997 import (REFACTOR_ROADMAP, "Growth since the 1997 import"). Mouse,
   labels and fixed UI navigation are already in their own files (`GAMEMENU_MOUSE.CPP`,
-  `MENU_LABELS.CPP`, `MENU_KEYNAV.CPP`, `MENU_INPUT.CPP`).
+  `MENU_LABELS.TSV`, `MENU_KEYNAV.CPP`, `MENU_INPUT.CPP`).
 - A page is a `U16` array, `[selected, count, y centre, dial, (type, text id)...]`, the format
   both games share ([LBA1_PORT_PLAN.md](LBA1_PORT_PLAN.md) §5). Each page has its own
   `Gere*Menu` loop with a `switch` on the text id.
@@ -482,7 +482,7 @@ time. In lba2cc each has one job:
 
 What stays where it is: the values in the six settings tables
 ([SOURCES/SETTINGS.H](../../SOURCES/SETTINGS.H)), with the fields S2 adds; the labels in
-`MENU_LABELS.CPP`, by id; the binding writers; `GAMEMENU.CPP` for today's menu, frozen, and
+`MENU_LABELS.TSV`, by id; the binding writers; `GAMEMENU.CPP` for today's menu, frozen, and
 the main menu, which opens Options, until a step brings the game menu, Load game and Save game
 over as pages (open question 14); the console.
 
@@ -520,7 +520,7 @@ the engine, so carrying a file over changes what is behind a door, not the file.
 | bindings | an action's keys and buttons; bind, clear, swap, a device back to its defaults | still inside `bindings.cpp`, with the page | the binding tables and their writers |
 | the game and its saves | whether a game is going on, the saves, what New game, Load, Save and Quit do | `game.h`, a stand-in | what `GAMEMENU.CPP` calls for them today, once those pages are this menu's (open question 14) |
 | input, clock, screen | keys, buttons, the pointer, the time, the screen's size | `host.h` | the engine's own |
-| drawing and text | the frames, the font, the plasma; a label in the Text language | `ui.h`, `game_pieces.h`, `lang.h` | the originals; `MENU_LABELS.CPP` |
+| drawing and text | the frames, the font, the plasma; a label in the Text language | `ui.h`, `game_pieces.h`, `lang.h` | the originals; `MENU_LABELS.TSV` |
 
 Two doors are not cut in the prototype: Keys and buttons and More options each hold their
 values in the file that draws their page. Each is cut there before its file comes over, as

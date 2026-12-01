@@ -76,6 +76,11 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   a size the engine cannot run at (widths are multiples of 8): choosing it
   started the game at 640x480.
 
+- The menu's own texts live in `SOURCES/MENU_LABELS.TSV`, one row per text
+  with its id and six languages, and CMake makes the table from it when it
+  configures, with no Python. A row without six translations, an id twice or
+  printf markers that differ from the English stops the configure step.
+
 ### Stability & fixes
 
 - In German, the Options page's Advanced options row reads "Erweiterte
