@@ -78,6 +78,10 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Stability & fixes
 
+- In German, the Options page's Advanced options row reads "Erweiterte
+  Optionen". It read "Vorgeschlagene Optionen" ("suggested options"), a text
+  taken from the 2022 Classic edition; the 1997 game has no such row.
+
 - Reading an entry a game data file does not hold now fails cleanly instead of
   unpacking garbage. The last slot of every data file is its end, not an entry;
   reading it, or an entry cut short in a damaged file, used to reuse the sizes
