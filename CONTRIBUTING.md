@@ -12,7 +12,7 @@ A few notes that keep it sustainable:
 
 A few principles. The *why* matters more than the rule — once you understand the why, you can apply judgment in cases the rule doesn't cover. None of this is unique to this project; it's how good engineering works generally. It's written down because this is a community project where reviewer time is scarce, and these habits are what keep quality high *without* anyone having to police it. The project's own principles, the ones its architecture follows from, are in [docs/PRINCIPLES.md](docs/PRINCIPLES.md).
 
-- **Own what you ship.** If you used an AI assistant, you are still the author. Read the diff yourself before opening the PR; you should be able to explain every line and defend every decision under review. *Why:* outsourcing typing is fine — outsourcing *understanding* is how subtle bugs land in old code. Your name on the PR is a commitment.
+- **Own what you ship.** If you used an AI assistant, you are still the author. Read the diff yourself before opening the PR; you should be able to explain every line and defend every decision under review. *Why:* outsourcing typing is fine — outsourcing *understanding* is how subtle bugs land in old code. Your name on the PR is a commitment. Keep AI `Co-authored-by:` trailers off your commits; a note in the PR body is fine if you want one ([AGENTS.md](AGENTS.md#commit--pr-conventions) has the reason).
 
 - **Actually test your change.** Build it. Run the game (or the relevant test). Walk through the path your change touches. Then try one path it doesn't touch, in case you broke something next door. *Why:* "the automated tests pass" is necessary, not sufficient. This codebase is 25 years old and full of failure modes nothing has ever automated. You are the last pair of eyes before review.
 
@@ -50,7 +50,7 @@ PRs and pushes run build checks on Linux, Windows (MSYS2 UCRT64), and macOS (arm
 
 ### PR titles
 
-Your PR title becomes the changelog entry for the PR. Format it as `<type>(<scope>): <summary>` — for example `fix(credits): preserve gameplay state across console-invoked credits`. A CI check verifies the format. The full type list and rationale live in [AGENTS.md](AGENTS.md#commit--pr-conventions); `chore:` is the explicit "skip this from the public changelog" prefix for housekeeping PRs. Individual commits inside your PR can be free-form — only the PR title is enforced. You do not need to edit `CHANGELOG.md`; it's regenerated at release time.
+Your PR title becomes the changelog entry for the PR. Format it as `<type>(<scope>): <summary>` — for example `fix(credits): preserve gameplay state across console-invoked credits`. A CI check verifies the format. The full type list and rationale live in [AGENTS.md](AGENTS.md#commit--pr-conventions); `chore:` is the explicit "skip this from the public changelog" prefix for housekeeping PRs. Only the PR title is format-checked, not the commits inside it. `main` takes merge commits by default, so those commits land on `main` as they are: write each one for someone reading it later in `git log` or `git blame`. You do not need to edit `CHANGELOG.md`; it's regenerated at release time.
 
 ### Setting up a development environment
 
