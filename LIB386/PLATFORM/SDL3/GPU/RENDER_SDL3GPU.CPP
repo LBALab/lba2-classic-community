@@ -2227,13 +2227,24 @@ static void S3_SubmitFrame(void) {
     s_frameVertCount = 0;
 }
 
-static void S3_CancelFrame(void) {
+/* No window image this frame: the window is minimised, or the acquire failed.
+   The command buffer is submitted anyway, presenting nothing. It already holds
+   the frame's uploads (atlas, CLUT, palette, terrain snapshot), which the caches
+   here and in the common layer count as sent; cancelling it would lose them
+   until that content changed again. */
+static void S3_SubmitUnpresented(void) {
     if (s_swapchainPass != NULL) {
         SDL_EndGPURenderPass(s_swapchainPass);
         s_swapchainPass = NULL;
     }
+    if (s_targetPass != NULL) {
+        SDL_EndGPURenderPass(s_targetPass);
+        s_targetPass = NULL;
+    }
     if (s_frameCmd != NULL) {
-        SDL_CancelGPUCommandBuffer(s_frameCmd);
+        if (!SDL_SubmitGPUCommandBuffer(s_frameCmd)) {
+            Platform_Log(PLATFORM_LOG_WARN, "[SDL3GPU] submit without a swapchain image failed: %s", SDL_GetError());
+        }
         s_frameCmd = NULL;
     }
     s_swapchainTex = NULL;
@@ -2278,12 +2289,12 @@ static void S3_ClearBackbuffer(void) {
     if (!SDL_WaitAndAcquireGPUSwapchainTexture(s_frameCmd, s_window,
                                                &swapchainTex, &sw, &sh)) {
         Platform_Log(PLATFORM_LOG_WARN, "[SDL3GPU] swapchain acquire failed: %s", SDL_GetError());
-        S3_CancelFrame();
+        S3_SubmitUnpresented();
         return;
     }
     if (swapchainTex == NULL) {
         /* Not an error: the swapchain is unavailable (e.g. minimised). */
-        S3_CancelFrame();
+        S3_SubmitUnpresented();
         return;
     }
 
