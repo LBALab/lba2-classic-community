@@ -5,12 +5,12 @@
 // and swapchain plumbing, the offscreen colour+depth target, the CLUT 3D
 // pipeline and the two-quad present composite. Shaders are compiled to
 // SPIR-V (and, when the cross-compilers are present, MSL/DXIL) at build
-// time from the shared sources in LIB386/COMMON; the embedded blobs are
+// time from the GLSL sources in SHADERS/; the embedded blobs are
 // catalogued below and the matching format is selected per device.
 //
 // Vertex data arrives packed as the GL backend's 14-byte GpuVertex. SDL3 GPU
 // has no 16-bit integer vertex formats, so the frame's fresh vertices are
-// repacked to the 28-byte float layout the shared shaders declare (vec2/vec2/
+// repacked to the 28-byte float layout the shaders declare (vec2/vec2/
 // float/float/float) and appended to a CPU arena. The batches are uploaded in
 // one copy pass and replayed in one render pass when a texture upload or the
 // present closes the target pass; uploading per batch instead would recycle
@@ -858,8 +858,8 @@ static S32 S3_EnsureReadbackTb(SDL_GPUTransferBuffer **tb, U32 *capacity,
 }
 
 /* Copies one row-flipped (bottom-up) plane out of a mapped readback buffer.
-   SDL3 GPU rows are top-down (negative-height viewport); the common readback
-   flips them assuming GL's bottom-up glReadPixels order, so reverse here. */
+   SDL3 GPU readback rows are top-down; the common readback flips them
+   assuming GL's bottom-up glReadPixels order, so reverse here. */
 static void S3_CopyReadbackPlane(void *dst, const void *mapped, U32 width,
                                  U32 height, U32 bpp) {
     const U32 stride = width * bpp;
@@ -871,8 +871,8 @@ static void S3_CopyReadbackPlane(void *dst, const void *mapped, U32 width,
     }
 }
 
-/* Downloads the depth target and converts it to the GL window-depth
-   convention the common layer inverts. Waits on this submit's fence rather
+/* Downloads the depth target and hands its samples over raw (65535 - aZ, the
+   common layer's convention). Waits on this submit's fence rather
    than a full GPU idle so the swapchain's present is not serialised with it.
    Returns FALSE when depth is unavailable, leaving the engine buffer alone. */
 static S32 S3_TargetReadDepth(void *depthDst, U32 width, U32 height) {

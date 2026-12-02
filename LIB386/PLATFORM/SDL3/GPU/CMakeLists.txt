@@ -1,7 +1,7 @@
 # SDL3 GPU renderer backend (LIB386/PLATFORM/SDL3/GPU). Renders via SDL3's GPU API,
 # whose backends each require a different shader format:
-#   - Vulkan:  SPIR-V, produced by glslangValidator/glslang/glslc (-V) from the
-#              filtered COMMON GLSL (existing pipeline).
+#   - Vulkan:  SPIR-V, produced by glslangValidator/glslang/glslc from the
+#              GLSL sources in SHADERS/.
 #   - Metal:   MSL, cross-compiled from the SPIR-V with SDL_shadercross (or
 #              spirv-cross --msl --msl-decoration-binding as a fallback), which
 #              maps the [[buffer(N)]] / [[texture(N)]] indices onto the SDL3-GPU
@@ -66,7 +66,7 @@ endif()
 
 # Which shader formats does this build embed? Drives the device create mask in
 # RENDER_SDL3GPU.CPP (via sdl3gpu_shader_formats.h). SPIR-V is compiled here
-# from the COLIBMON GLSL when a GLSL compiler exists; there are no prebuilt
+# from the GLSL in SHADERS/ when a GLSL compiler exists; there are no prebuilt
 # blobs in the repo to fall back on, so it is available exactly when one does.
 set(SDL3GPU_SHADERFORMAT_SPIRV_AVAILABLE 0)
 set(SDL3GPU_SHADERFORMAT_MSL_AVAILABLE 0)
@@ -100,11 +100,10 @@ file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/sdl3gpu_shader_formats.h"
     "\n"
     "#endif\n")
 
-# Shared shaders live in LIB386/COMMON with ##ifdef SDL3GPU/GL_ES/GL_CORE
-# markers. Filter for SPIR-V (plain GLSL, literal-first #version 450) before
-# compiling; the SDL3GPU marker keeps the set-1/2/3 binding layout that the
-# SDL3-GPU pipeline layout uses.
-set(SHADER_DIR "${CMAKE_SOURCE_DIR}/LIB386/COMMON")
+# The backend's shaders: GLSL 450 with the set-1/2/3 binding layout the
+# SDL3-GPU pipeline layout uses. (The OpenGL backend keeps its own shaders in
+# RENDER_GL.CPP.)
+set(SHADER_DIR "${CMAKE_CURRENT_SOURCE_DIR}/SHADERS")
 # A header is written again whenever the script that writes it changes.
 set(EMBED_RESOURCE "${CMAKE_SOURCE_DIR}/cmake/EmbedResource.cmake")
 
@@ -132,25 +131,18 @@ foreach(spv_file
 
     if(GLSL_COMPILER)
         set(glsl_src "${SHADER_DIR}/${glsl_file}")
-        set(glsl_filtered "${CMAKE_CURRENT_BINARY_DIR}/${glsl_file}")
         set(spv_path "${CMAKE_CURRENT_BINARY_DIR}/${spv_file}")
-        add_custom_command(
-            OUTPUT ${glsl_filtered}
-            COMMAND ${CMAKE_COMMAND} "-DINPUT=${glsl_src}" "-DOUTPUT=${glsl_filtered}" "-DKEEP=SDL3GPU" -P "${CMAKE_SOURCE_DIR}/cmake/FilterShader.cmake"
-            DEPENDS ${glsl_src}
-            COMMENT "Filtering ${glsl_file} for SPIR-V"
-        )
         if(GLSL_COMPILER_NAME STREQUAL "glslangValidator" OR GLSL_COMPILER_NAME STREQUAL "glslang")
-            set(compile_cmd ${GLSL_COMPILER} -V -o ${spv_path} ${glsl_filtered})
+            set(compile_cmd ${GLSL_COMPILER} -V -o ${spv_path} ${glsl_src})
         else()
             # (glslc takes the stage from the file's last extension, and .glsl
             # isn't one)
-            set(compile_cmd ${GLSL_COMPILER} -fshader-stage=${shader_stage} -o ${spv_path} ${glsl_filtered})
+            set(compile_cmd ${GLSL_COMPILER} -fshader-stage=${shader_stage} -o ${spv_path} ${glsl_src})
         endif()
         add_custom_command(
             OUTPUT ${spv_path}
             COMMAND ${compile_cmd}
-            DEPENDS ${glsl_filtered}
+            DEPENDS ${glsl_src}
             COMMENT "Compiling ${glsl_file} to ${spv_file}"
         )
         set(embed_source_dir "${CMAKE_CURRENT_BINARY_DIR}")

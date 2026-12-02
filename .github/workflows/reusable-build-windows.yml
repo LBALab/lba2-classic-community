@@ -69,7 +69,7 @@ jobs:
             xz
             zip
 
-      # glslang compiles the shared GLSL to SPIR-V (the DXIL path's
+      # glslang compiles the backend's GLSL to SPIR-V (the DXIL path's
       # intermediate) and spirv-cross turns that into SM6.0 HLSL; dxc, which
       # compiles the HLSL to DXIL, is not packaged by MSYS2 and comes from the
       # pinned zip in scripts/ci/install-dxc.sh (also the file that pins it).

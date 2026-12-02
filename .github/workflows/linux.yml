@@ -125,7 +125,7 @@ jobs:
       # path. The linux-tarball release job builds the same presets against
       # apt's older CMake, so this floor has cover.
       #
-      # glslangValidator compiles the shared GLSL to SPIR-V, the format SDL's
+      # glslangValidator compiles the backend's GLSL to SPIR-V, the format SDL's
       # GPU backend needs on Linux (Vulkan). The runner image ships none and
       # configure only warns without it, so a green build alone would say
       # nothing about whether the renderer can start.

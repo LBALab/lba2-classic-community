@@ -196,7 +196,7 @@ jobs:
           echo "SDL3_ANDROID_DIR=${SDL3_INSTALL}/lib/cmake/SDL3" >> "$GITHUB_ENV"
           echo "SDL3_DIR=${SDL3_INSTALL}/lib/cmake/SDL3" >> "$GITHUB_ENV"
 
-      # glslangValidator compiles the shared GLSL to SPIR-V on the host: the
+      # glslangValidator compiles the backend's GLSL to SPIR-V on the host: the
       # NDK toolchain looks programs up on the host, not the target, so a
       # Debian package is what the cross-build embeds its shaders with. SDL's
       # only GPU backend on Android is Vulkan, so without it the APK ships a

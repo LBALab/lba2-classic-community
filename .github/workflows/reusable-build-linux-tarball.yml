@@ -56,7 +56,7 @@ jobs:
           # needs at the lba2cc link step come from the setup-sdl3 action
           # below, which installs them unconditionally for link: static.
           # glslang-tools is the shader toolchain: glslangValidator compiles
-          # the shared GLSL to SPIR-V, the format SDL's GPU backend loads on
+          # the backend's GLSL to SPIR-V, the format SDL's GPU backend loads on
           # Linux. The configure only warns without it, so a tarball built
           # here would carry a renderer that cannot create a device.
           for attempt in 1 2 3; do

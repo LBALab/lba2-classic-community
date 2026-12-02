@@ -27,9 +27,8 @@ and composites the two framebuffers onto the window. It decides nothing.
 ## Backends
 
 The shaders live at the backend that needs them. The SDL3 GPU backend
-cross-compiles the shared sources in `../LIB386/COMMON/*.glsl`, which mark
-per-API blocks with `##ifdef GL_ES` / `##ifdef GL_CORE` / `##ifdef SDL3GPU` /
-`##else` / `##endif` (double-hash so no shader compiler ever sees them).
+compiles and cross-compiles its GLSL 450 sources in
+`../LIB386/PLATFORM/SDL3/GPU/SHADERS/*.glsl`.
 
 - **OpenGL / GLES 2.0** (`../LIB386/GL/RENDER_GL.CPP`) is functional. It
   carries its shaders inline and picks the dialect at build time: `USE_GLES2`
@@ -509,7 +508,7 @@ The GPU path draws each polygon the way the software filler for its type
 does, so a frame shows the same palette indices on either renderer.
 `Common_BuildDrawParams` (`../LIB386/COMMON/GPURENDERER_COMMON.CPP`) resolves
 these per batch into `GpuDrawParams`, and the CLUT fragment shader (inline in
-`../LIB386/GL/RENDER_GL.CPP`, `../LIB386/COMMON/clut.frag.glsl` for SDL3 GPU)
+`../LIB386/GL/RENDER_GL.CPP`, `../LIB386/PLATFORM/SDL3/GPU/SHADERS/clut.frag.glsl` for SDL3 GPU)
 applies them:
 
 - **Winding.** The textured fillers (types 8-24) draw nothing for a polygon

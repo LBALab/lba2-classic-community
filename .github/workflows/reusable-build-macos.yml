@@ -56,7 +56,7 @@ jobs:
           build-type: Release
           osx-architectures: ${{ matrix.osx-architectures }}
 
-      # glslang compiles the shared GLSL to SPIR-V; spirv-cross cross-compiles
+      # glslang compiles the backend's GLSL to SPIR-V; spirv-cross cross-compiles
       # that to MSL, the format SDL's Metal backend loads. Neither is on the
       # runner image, and without them the configure fails outright: Apple has
       # no SPIR-V fallback, Metal is the only driver.
