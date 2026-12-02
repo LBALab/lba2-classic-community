@@ -1,0 +1,15 @@
+// The new menu as the rest of lba2cc sees it (docs/plan/MENU_PLAN.md): the calls that open it.
+// Which menu Options opens is GAMEMENU.H's MenuSystemChoice. Everything else in SOURCES/OPTIONS
+// is the menu's own.
+#ifndef OPTIONS_RUN_H
+#define OPTIONS_RUN_H
+
+// The new menu, from OptionsMenu's door once it has set the screen up as for its own pages,
+// until the player leaves it. Until the Options pages come over it opens on More options.
+void Options_Run(void);
+
+// The More options page alone, from today's Advanced options; the screen is left as a page of
+// today's menu leaves it for the page under it.
+void Options_RunMore(void);
+
+#endif

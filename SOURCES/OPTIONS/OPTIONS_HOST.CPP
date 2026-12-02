@@ -1,0 +1,184 @@
+// lba2cc's answer to the host door (OPTIONS_HOST.H): keys, buttons, the pointer, the clock and
+// the screen, from the engine's own input and timer. The menu prototype answers the same
+// header with a host of its own (its src/host.cpp); OPTIONS_MENU.CPP and OPTIONS_DRAW.CPP do
+// not know which one they run on.
+//
+// What the new menu draws, it draws 1:1 into Log at ModeDesiredX x ModeDesiredY, as today's
+// menu does, so the logical screen and the physical one are the same here.
+#include "OPTIONS_HOST.H"
+
+#include "OPTIONS_ANSWER.H"
+
+#include "../INPUT.H"
+
+#include <SVGA/SCREEN.H>
+#include <SYSTEM/INPUT.H> /* Input */
+#include <SYSTEM/KEYBOARD.H>
+#include <SYSTEM/KEYBOARD_KEYS.H>
+#include <SYSTEM/MOUSE.H>
+#include <SYSTEM/TIMER.H>
+
+#include <string.h>
+
+// The menu's keys, each with its key and the pad's buttons, as the bench maps them: A Enter,
+// B Esc, X Del, Y More, Back Tab, the shoulders a window at a time, the d-pad and the left
+// stick the arrows.
+struct HostKey {
+    U32 key, alt, pad, pad2;
+};
+static const HostKey kKeys[KEY_COUNT] = {
+    {K_UP, K_NUMPAD_8, K_GAMEPAD_DPAD_UP, K_GAMEPAD_LSTICK_UP},
+    {K_DOWN, K_NUMPAD_2, K_GAMEPAD_DPAD_DOWN, K_GAMEPAD_LSTICK_DOWN},
+    {K_LEFT, K_NUMPAD_4, K_GAMEPAD_DPAD_LEFT, K_GAMEPAD_LSTICK_LEFT},
+    {K_RIGHT, K_NUMPAD_6, K_GAMEPAD_DPAD_RIGHT, K_GAMEPAD_LSTICK_RIGHT},
+    {K_ENTER, K_NUMPAD_ENTER, K_GAMEPAD_A, 0},
+    {K_ESC, 0, K_GAMEPAD_B, 0},
+    {K_TAB, 0, K_GAMEPAD_BACK, 0},
+    {K_SUPPR, K_BACKSPACE, K_GAMEPAD_X, 0}, // a Mac keyboard's delete key is Backspace
+    {K_F1, 0, 0, 0},
+    {K_F2, 0, 0, 0},
+    {K_F3, 0, 0, 0},
+    {K_F4, 0, 0, 0},
+    {K_F5, 0, 0, 0},
+    {K_F6, 0, 0, 0},
+    {K_F7, 0, 0, 0},
+    {K_F8, 0, 0, 0},
+    {K_F9, 0, 0, 0},
+    {K_F10, 0, 0, 0},
+    {K_F11, 0, 0, 0},
+    {K_F12, 0, 0, 0},
+    {K_1, 0, 0, 0},
+    {K_2, 0, 0, 0},
+    {K_3, 0, 0, 0},
+    {K_4, 0, 0, 0},
+    {K_5, 0, 0, 0},
+    {K_6, 0, 0, 0},
+    {K_7, 0, 0, 0},
+    {K_8, 0, 0, 0},
+    {K_9, 0, 0, 0},
+    {K_0, 0, 0, 0},
+    {K_PAGE_UP, 0, K_GAMEPAD_LSHOULDER, 0},
+    {K_PAGE_DOWN, 0, K_GAMEPAD_RSHOULDER, 0},
+    {K_SPACE, 0, K_GAMEPAD_Y, 0},
+};
+
+// The prototype's composition switches (F1 to F12, the digits) are the bench's own: lba2cc's
+// menu takes none of them, so a key there does nothing.
+static bool Taken(int k) { return k < KEY_F1 || k > KEY_9; }
+
+enum { REPEAT_FIRST_MS = 350,
+       REPEAT_NEXT_MS = 90 };
+
+static bool s_down[KEY_COUNT], s_pressed[KEY_COUNT];
+static U32 s_repeatAt[KEY_COUNT];
+static bool s_lastPad;
+static int s_lastPointer;
+static HostPointer s_ptr;
+static S32 s_raw;
+
+U32 Host_TimeMs() {
+    ManageTime();
+    return TimerRefHR;
+}
+
+static bool KeyDown(U32 code) { return code && CheckKey(code); }
+
+// The game's Menus input (I_MENUS: Esc, a rebound menu key, the pad's menu button) goes back,
+// as it leaves today's menu.
+static bool MenusDown(int k) { return k == KEY_ESC && (Input & I_MENUS) != 0; }
+
+static bool s_rightHeld;
+
+static void ReadPointer() {
+    const bool moved = MouseConsumeMotionFlag();
+    const bool wasHeld = s_ptr.held;
+    s_ptr.moved = moved;
+    s_ptr.x = (S32)MouseX;
+    s_ptr.y = (S32)MouseY;
+    s_ptr.held = (Click & 1) != 0;
+    s_ptr.pressed = s_ptr.held && !wasHeld;
+    s_ptr.released = !s_ptr.held && wasHeld;
+    const bool right = (Click & 2) != 0;
+    s_ptr.rightPressed = right && !s_rightHeld;
+    s_rightHeld = right;
+    s_ptr.wheel = ConsumeMouseWheelY();
+    if (s_ptr.moved || s_ptr.pressed || s_ptr.rightPressed || s_ptr.wheel) {
+        s_lastPad = false;
+        s_lastPointer = LastInputWasTouch ? POINTER_TOUCH : POINTER_MOUSE;
+    }
+}
+
+void Options_HostFrame() {
+    MyGetInput();
+    ReadPointer();
+    s_raw = Options_GameKey();
+    const U32 now = Host_TimeMs();
+    for (int k = 0; k < KEY_COUNT; k++) {
+        const HostKey &m = kKeys[k];
+        const bool key = Taken(k) && (KeyDown(m.key) || KeyDown(m.alt));
+        const bool pad = Taken(k) && (KeyDown(m.pad) || KeyDown(m.pad2));
+        const bool down = key || pad || MenusDown(k); // a Menus input says nothing of keys or pad
+        s_pressed[k] = false;
+        if (down && !s_down[k]) {
+            s_pressed[k] = true;
+            s_repeatAt[k] = now + REPEAT_FIRST_MS;
+            if (key || pad)
+                s_lastPad = pad && !key;
+            s_lastPointer = POINTER_NONE;
+        } else if (down && k <= KEY_RIGHT && now >= s_repeatAt[k]) {
+            s_pressed[k] = true;
+            s_repeatAt[k] = now + REPEAT_NEXT_MS;
+        }
+        s_down[k] = down;
+    }
+}
+
+// Keys held as the menu opens (the Enter or the button that opened it) do not press.
+// Nor do they repeat: as today's menu waits for them to be let go (InitWaitNoInput), a key
+// held through the opening counts from its next press.
+void Options_HostReset() {
+    MyGetInput();
+    for (int k = 0; k < KEY_COUNT; k++) {
+        const HostKey &m = kKeys[k];
+        s_down[k] = KeyDown(m.key) || KeyDown(m.alt) || KeyDown(m.pad) || KeyDown(m.pad2) || MenusDown(k);
+        s_pressed[k] = false;
+        s_repeatAt[k] = 0xFFFFFFFFu; // a press sets it again
+    }
+    memset(&s_ptr, 0, sizeof s_ptr);
+    s_rightHeld = (Click & 2) != 0;
+    s_ptr.x = (S32)MouseX;
+    s_ptr.y = (S32)MouseY;
+    s_ptr.held = (Click & 1) != 0;
+    ConsumeMouseWheelY();
+    s_raw = 0;
+}
+
+bool Host_Pressed(UiKey k) { return s_pressed[k]; }
+void Host_PressNow(UiKey k) { s_pressed[k] = true; }
+void Host_Unpress(UiKey k) { s_pressed[k] = false; }
+S32 Host_RawPressed() { return s_raw; }
+bool Host_LastInputWasPad() { return s_lastPad; }
+int Host_LastPointer() { return s_lastPointer; }
+void Host_Pointer(HostPointer *out) { *out = s_ptr; }
+
+// The canvas is the framebuffer (UI_LAYOUT.H centres today's 640x480 menu in it).
+U32 Host_LogicalW() { return (U32)ModeDesiredX; }
+U32 Host_LogicalH() { return (U32)ModeDesiredY; }
+U32 Host_PhysW() { return (U32)ModeDesiredX; }
+U32 Host_PhysH() { return (U32)ModeDesiredY; }
+
+// The prototype's rule at a whole step of 1: a screen 3:2 or wider that holds 960x540 takes
+// the wide composition.
+bool Host_RuleChoseWide() {
+    const U32 w = Host_LogicalW(), h = Host_LogicalH();
+    return w * 2 >= h * 3 && w >= 960 && h >= 540;
+}
+
+// Host_Fullscreen and Host_DrawBackground read the game's settings: OPTIONS_UI.CPP answers them.
+
+// The prototype's picture modes and proportional scale are the bench's: lba2cc draws the
+// menu at the framebuffer's size, the one mode there is.
+void Host_SetPropScale(int mode) { (void)mode; }
+void Host_SetBackgroundRes(int mode) { (void)mode; }
+int Host_BackgroundRes() { return 1; }
+void Host_SetBackdrop(int backdrop) { (void)backdrop; }

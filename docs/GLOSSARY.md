@@ -80,6 +80,7 @@ take one name for every surface.
 | Auto camera | Outdoors: Auto / Classic | `FollowCamera` (reads the older `AutoCameraCenter`) | `cam_follow` | `FollowCamera` |
 | Interior follow | Indoors: Follow / Classic | `FollowCameraInterior` | `cam_interior` | `FollowCamInterior` |
 | Fix retail bugs | Fix retail bugs: Yes / No / Custom | `RetailFixes` | `fix_retail` | `RetailFixes` |
+| Menu system | Menu system: Original / lba2cc | `MenuSystem` | `menu_system` | `MenuSystemChoice` (enum `MenuSystem`) |
 | Window fullscreen | Fullscreen / Windowed | `DisplayFullScreen` | -- | `DisplayFullScreen` |
 | Video size | Movies at original size / Movies fit to screen | `FullScreen` | -- | `VideoFullScreen` |
 

@@ -10,7 +10,6 @@
 #include <SYSTEM/LE.H>
 #include "PERSO.H" /* WriteConfigFile (persist on resolution change) */
 #include "RES_MENU.H"
-#include "RETAILFIX.H"  /* the Fix retail bugs row */
 #include "RES_SWITCH.H" /* Res_Switch (apply on cycle) */
 #include "MENU_KEYNAV.H"
 #include "MENU_INPUT.H"
@@ -35,9 +34,10 @@
 #include <GPU/GPURENDERER.H>   /* GpuRenderer_ActiveBackend (the menu capture) */
 
 #include "GAMEMENU_MOUSE.H"
-#include "CONFIG_FILE.H"   /* ConfigFile_MarkVSyncSetThisRun, ConfigFile_Setting (Display's rendering rows) */
-#include "RENDER_SWITCH.H" /* Renderer_OweRedraw: the scene drawn whole after a full-screen picture */
-#include "UI_LAYOUT.H"     /* UI_CENTER_X, UI_VCENTER_OFS */
+#include "CONFIG_FILE.H"         /* ConfigFile_MarkVSyncSetThisRun, ConfigFile_Setting (Display's rendering rows) */
+#include "RENDER_SWITCH.H"       /* Renderer_OweRedraw: the scene drawn whole after a full-screen picture */
+#include "UI_LAYOUT.H"           /* UI_CENTER_X, UI_VCENTER_OFS */
+#include "OPTIONS/OPTIONS_RUN.H" /* the new menu: Options_Run, Options_RunMore */
 
 #include <dirent.h>
 #include <stdint.h>
@@ -76,6 +76,7 @@
 
 U8 CoulTextMenu = COUL_TEXT_MENU;
 S32 LargeurMenu = 550;
+S32 MenuSystemChoice = MENU_SYSTEM_ORIGINAL;
 
 #ifdef DEMO
 S32 FlagShowEndDemo = FALSE;
@@ -101,7 +102,7 @@ S32 FlagShowEndDemo = FALSE;
 #define MENU_ID_DISPLAY 2114
 #define MENU_ID_RESOLUTION 2115
 #define MENU_ID_DISPLAY_VSYNC 2116
-#define MENU_ID_RETAIL_FIXES 2117
+#define MENU_ID_MORE_OPTIONS 2117
 #define MENU_ID_CAMERA 2118
 #define MENU_ID_CAMERA_INTERIOR 2119
 #define MENU_ID_TEXTURE_FILTER 2120
@@ -268,7 +269,7 @@ U16 AdvancedOptionMenu[] = {
     0,
     MENU_ID_DISPLAY_TEXT,
     0,
-    MENU_ID_RETAIL_FIXES,
+    MENU_ID_MORE_OPTIONS,
 };
 
 // Camera submenu: the outdoor camera (Auto or Classic) and the indoor one
@@ -592,11 +593,8 @@ static void BuildCustomMenuText(S32 num, char *string) {
         GetMultiText(16 + FlagDisplayText, string);
         break;
 
-    case MENU_ID_RETAIL_FIXES:
-        CopyUtf8ToCp850(string, 256,
-                        GetLocalizedMenuLabel(RetailFixes == RETAIL_FIXES_NO       ? MENU_LABEL_RETAIL_FIXES_NO
-                                              : RetailFixes == RETAIL_FIXES_CUSTOM ? MENU_LABEL_RETAIL_FIXES_CUSTOM
-                                                                                   : MENU_LABEL_RETAIL_FIXES_YES));
+    case MENU_ID_MORE_OPTIONS:
+        CopyUtf8ToCp850(string, 256, GetLocalizedMenuLabel(MENU_LABEL_MORE_OPTIONS));
         break;
 
     case MENU_ID_GENERAL_VOLUME:
@@ -2768,6 +2766,32 @@ S32 Menu_CaptureMatchesPresented(void) {
     return s_menu_capture_matches_presented;
 }
 
+S32 Menu_TakeArmedCapture(void) {
+    /* Capture the visible frame, not the prepared offscreen page: dirty
+       rectangles must propagate every restored backdrop pixel to Phys. */
+    if (!s_menu_capture_path[0] || --s_menu_capture_countdown > 0)
+        return FALSE;
+    /* The menu pointer is drawn into Phys only. Hide it and present
+       once more so its box is cleaned from Log, or a host pointer
+       crossing the window during a run ends up in the capture. */
+    ShowMouse(false);
+    BoxUpdate();
+    /* Phys has its own geometry (ModeResX x ModeResY). The compare
+       needs Log's to be the same; save Phys as it is either way. */
+    s_menu_capture_matches_presented =
+        ModeResX == ModeDesiredX && ModeResY == ModeDesiredY &&
+        memcmp(Phys, Log, (size_t)ModeDesiredX * (size_t)ModeDesiredY) == 0;
+    /* Under a GPU backend the scene behind the menu is in the
+       offscreen target, so the capture composes Phys over it: Phys,
+       as on software, since BoxClean may already have reset Log. */
+    if (GpuRenderer_ActiveBackend() != GPU_RENDERER_BACKEND_NONE)
+        Control_ScreenshotFrom(s_menu_capture_path, (const U8 *)Phys, (U32)ModeResX, (U32)ModeResY);
+    else
+        SavePNG(s_menu_capture_path, Phys, (S32)ModeResX, (S32)ModeResY, PtrPal);
+    s_menu_capture_path[0] = '\0';
+    return TRUE;
+}
+
 S32 Menu_MainOptionsCapture(const char *path) {
     Menu_MainCapture(path);
     CopyScreen(Screen, Log);
@@ -3176,27 +3200,7 @@ S32 DoGameMenu(U16 *ptrmenu) {
             return 1000;
         }
 
-        /* Capture the visible frame, not the prepared offscreen page: dirty
-           rectangles must propagate every restored backdrop pixel to Phys. */
-        if (s_menu_capture_path[0] && --s_menu_capture_countdown <= 0) {
-            /* The menu pointer is drawn into Phys only. Hide it and present
-               once more so its box is cleaned from Log, or a host pointer
-               crossing the window during a run ends up in the capture. */
-            ShowMouse(false);
-            BoxUpdate();
-            /* Phys has its own geometry (ModeResX x ModeResY). The compare
-               needs Log's to be the same; save Phys as it is either way. */
-            s_menu_capture_matches_presented =
-                ModeResX == ModeDesiredX && ModeResY == ModeDesiredY &&
-                memcmp(Phys, Log, (size_t)ModeDesiredX * (size_t)ModeDesiredY) == 0;
-            /* Under a GPU backend the scene behind the menu is in the
-               offscreen target, so the capture composes Phys over it: Phys,
-               as on software, since BoxClean may already have reset Log. */
-            if (GpuRenderer_ActiveBackend() != GPU_RENDERER_BACKEND_NONE)
-                Control_ScreenshotFrom(s_menu_capture_path, (const U8 *)Phys, (U32)ModeResX, (U32)ModeResY);
-            else
-                SavePNG(s_menu_capture_path, Phys, (S32)ModeResX, (S32)ModeResY, PtrPal);
-            s_menu_capture_path[0] = '\0';
+        if (Menu_TakeArmedCapture()) {
             AsciiMode = FALSE;
             return 1000;
         }
@@ -3642,8 +3646,8 @@ S32 GereAdvancedOptionsMenu(void) {
             VideoFullScreen ^= 1;
             break;
 
-        case MENU_ID_RETAIL_FIXES:
-            RetailFix_MenuSelect();
+        case MENU_ID_MORE_OPTIONS: // the new menu's page (SOURCES/OPTIONS): Fix retail bugs and the rest
+            Options_RunMore();
             break;
 
         case MENU_ID_DISPLAY_TEXT:
@@ -3771,6 +3775,12 @@ S32 OptionsMenu(S32 flagflip) {
     GameOptionMenu[1] = 6;
 
     MenuMouseAcquire();
+
+    // The door to the new menu (docs/plan/MENU_PLAN.md): set up and left as this menu is.
+    if (MenuSystemChoice == MENU_SYSTEM_LBA2CC) {
+        Options_Run();
+        flag = 1;
+    }
 
     while (!flag) {
         select = DoGameMenu(GameOptionMenu);

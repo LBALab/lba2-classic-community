@@ -8,6 +8,12 @@
 extern S32 FlagShowEndDemo;
 #endif
 
+/* Which menu Options opens: today's (Original), or the new one in SOURCES/OPTIONS (lba2cc).
+   Experimental: the console's menu_system and lba2.cfg's MenuSystem; no preset sets it. */
+enum MenuSystem { MENU_SYSTEM_ORIGINAL,
+                  MENU_SYSTEM_LBA2CC };
+extern S32 MenuSystemChoice;
+
 /*--------------------------------------------------------------------------*/
 extern Func_Init3DView Init3DView;
 /*--------------------------------------------------------------------------*/
@@ -81,6 +87,10 @@ extern S32 Menu_MainOptionsCapture(const char *path);
 /* Whether the last menu capture's presented frame matched the composed page
    (every visible indexed pixel). FALSE until a capture has fired. */
 extern S32 Menu_CaptureMatchesPresented(void);
+/* A menu loop's frame: when a capture is armed and its countdown has run out, saves the frame
+   as presented and returns TRUE, and the loop leaves as on Esc. DoGameMenu and the new menu's
+   loop (SOURCES/OPTIONS/OPTIONS_RUN.CPP) each call it once a frame. */
+extern S32 Menu_TakeArmedCapture(void);
 /* Harness hook: capture the Display submenu (Phase 2 runtime-resolution
    UX). Mirrors Menu_MainCapture: does the minimal pre-pass the regular
    OptionsMenu -> GereDisplayMenu path does (InitPlasmaMenu, palette

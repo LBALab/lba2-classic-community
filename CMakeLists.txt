@@ -333,24 +333,29 @@ if(APPLE)
 endif()
 
 # The menu's own texts: SOURCES/MENU_LABELS.TSV becomes MENU_LABELS.H and MENU_LABELS.CPP in
-# the build folder. Made when CMake configures, not as a build step, because DEFINES.H includes
-# the header: every engine file and every host test that compiles one needs it before it
-# compiles. An edit to the TSV makes CMake configure again; the files are rewritten only when
+# the build folder, and SOURCES/MENU_HELP.TSV, the new menu's voice texts, MENU_HELP.H and
+# MENU_HELP.CPP. Made when CMake configures, not as a build step, because DEFINES.H includes
+# the labels' header: every engine file and every host test that compiles one needs it before
+# it compiles. An edit to a TSV makes CMake configure again; the files are rewritten only when
 # they change.
 set(LBA2_GENERATED_DIR ${CMAKE_BINARY_DIR}/generated)
+function(lba2_menu_text_table tsv header enum count row table)
+    execute_process(
+        COMMAND ${CMAKE_COMMAND} "-DINPUT=${CMAKE_SOURCE_DIR}/SOURCES/${tsv}"
+                "-DOUTPUT_H=${LBA2_GENERATED_DIR}/${header}.H" "-DOUTPUT_CPP=${LBA2_GENERATED_DIR}/${header}.CPP"
+                -DHEADER=${header}.H -DENUM=${enum} -DCOUNT=${count} -DROW=${row} -DTABLE=${table}
+                -P ${CMAKE_SOURCE_DIR}/cmake/gen_menu_text.cmake
+        RESULT_VARIABLE _result)
+    if(NOT _result EQUAL 0)
+        message(FATAL_ERROR "SOURCES/${tsv}: see the error above")
+    endif()
+    set_property(DIRECTORY ${CMAKE_SOURCE_DIR} APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/SOURCES/${tsv})
+endfunction()
+lba2_menu_text_table(MENU_LABELS.TSV MENU_LABELS MenuLocalizedLabel MENU_LABEL_COUNT MenuLabelRow LocalizedMenuLabels)
+lba2_menu_text_table(MENU_HELP.TSV MENU_HELP MenuHelpText MENU_HELP_COUNT MenuHelpRow LocalizedMenuHelp)
 set(MENU_LABELS_CPP ${LBA2_GENERATED_DIR}/MENU_LABELS.CPP)
-execute_process(
-    COMMAND ${CMAKE_COMMAND} "-DINPUT=${CMAKE_SOURCE_DIR}/SOURCES/MENU_LABELS.TSV"
-            "-DOUTPUT_H=${LBA2_GENERATED_DIR}/MENU_LABELS.H" "-DOUTPUT_CPP=${MENU_LABELS_CPP}"
-            -DHEADER=MENU_LABELS.H -DENUM=MenuLocalizedLabel -DCOUNT=MENU_LABEL_COUNT
-            -DROW=MenuLabelRow -DTABLE=LocalizedMenuLabels
-            -P ${CMAKE_SOURCE_DIR}/cmake/gen_menu_text.cmake
-    RESULT_VARIABLE _menu_labels_result)
-if(NOT _menu_labels_result EQUAL 0)
-    message(FATAL_ERROR "SOURCES/MENU_LABELS.TSV: see the error above")
-endif()
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
-    ${CMAKE_SOURCE_DIR}/SOURCES/MENU_LABELS.TSV ${CMAKE_SOURCE_DIR}/cmake/gen_menu_text.cmake)
+set(MENU_HELP_CPP ${LBA2_GENERATED_DIR}/MENU_HELP.CPP)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/cmake/gen_menu_text.cmake)
 include_directories(${LBA2_GENERATED_DIR})
 
 # Process the targets

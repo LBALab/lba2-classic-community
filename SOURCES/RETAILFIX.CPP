@@ -90,7 +90,7 @@ S32 RetailFix_On(T_RETAIL_FIX fix) {
     return RetailFix_Effective(RetailFixes, RetailFixOn[fix]);
 }
 
-void RetailFix_MenuSelect(void) {
+S32 RetailFix_MenuNext(S32 dir) {
     S32 anyOff = 0;
     S32 i;
 
@@ -98,7 +98,7 @@ void RetailFix_MenuSelect(void) {
         if (*RetailFixSettings[i].value != RetailFixSettings[i].def)
             anyOff = 1;
     }
-    Settings_Apply(RETAIL_FIX_MASTER_ROW, RetailFix_NextMenuValue(RetailFixes, anyOff));
+    return dir < 0 ? RetailFix_PrevMenuValue(RetailFixes, anyOff) : RetailFix_NextMenuValue(RetailFixes, anyOff);
 }
 
 void RetailFix_ReadConfig(void) {
