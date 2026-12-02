@@ -1183,9 +1183,20 @@ static S32 S3_CreateContext(U32 resX, U32 resY) {
         return FALSE;
     }
 
-    /* Pick the driver automatically (Vulkan on Linux/Windows, Metal on
-       Apple). Debug mode off. */
-    s_device = SDL_CreateGPUDevice(formats, false, NULL);
+#if defined(_WIN32) && SDL3GPU_SHADERFORMAT_DXIL_AVAILABLE
+    /* Windows: D3D12 first. Left to choose, SDL probes Vulkan before D3D12,
+       so it is asked for by name; if it refuses the device, the automatic
+       choice below falls back to Vulkan with the SPIR-V. */
+    s_device = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_DXIL, false, "direct3d12");
+    if (s_device == NULL) {
+        Platform_Log(PLATFORM_LOG_INFO, "[SDL3GPU] no D3D12 device (%s); trying the other drivers", SDL_GetError());
+    }
+#endif
+    /* Otherwise the driver is SDL's choice among the embedded formats
+       (Vulkan on Linux and Android, Metal on Apple). Debug mode off. */
+    if (s_device == NULL) {
+        s_device = SDL_CreateGPUDevice(formats, false, NULL);
+    }
     if (s_device == NULL) {
         Platform_Log(PLATFORM_LOG_WARN, "[SDL3GPU] SDL_CreateGPUDevice failed: %s", SDL_GetError());
         return FALSE;

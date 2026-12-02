@@ -97,11 +97,11 @@ all — so every CI leg asserts the generated header instead of trusting the
 build to have noticed. The per-platform installs and the `dxc` pin live in
 [TOOLING.md](TOOLING.md#sdl3-gpu-shaders).
 
-Windows advertises DXIL alone while it has DXIL. SDL probes backends in
-Metal, Vulkan, D3D12 order, so a Windows build that also offers SPIR-V would
-run on Vulkan wherever a driver exists and D3D12 would never be reached; a
-Windows build with no `dxc` keeps SPIR-V, leaving Vulkan as the fallback
-rather than nothing.
+On Windows the backend asks SDL for D3D12 by name first, since SDL left to
+choose probes Metal, Vulkan, D3D12 in that order and a build offering SPIR-V
+would run on Vulkan wherever a driver exists. A Windows build embeds SPIR-V
+as well as DXIL, so a machine whose D3D12 refuses the device still gets
+Vulkan, and a build with no `dxc` runs on Vulkan alone.
 
 ## Platform layer
 

@@ -6,8 +6,8 @@ set -euo pipefail
 # build can find it.
 #
 # dxc is the last step of the DXIL path: spirv-cross turns SPIR-V into SM6.0
-# HLSL, dxc compiles that to DXIL, and DXIL is the only shader format the
-# Windows build advertises (LIB386/PLATFORM/SDL3/GPU/CMakeLists.txt). MSYS2 has no dxc
+# HLSL, dxc compiles that to DXIL, and DXIL is what the Windows build's D3D12
+# device runs (LIB386/PLATFORM/SDL3/GPU/CMakeLists.txt). MSYS2 has no dxc
 # package and SDL_shadercross publishes no releases, so the binary comes from
 # Microsoft's release zip. The pin lives here: docs/TOOLING.md points at this
 # file rather than restating the version, and the SHA-256 is the same value

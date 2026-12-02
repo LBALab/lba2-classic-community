@@ -85,15 +85,14 @@ jobs:
 
       # Configure succeeds without any of this — it warns and the backend just
       # has no shaders — so the header is what says whether the shipped build
-      # can start a D3D12 device at all. SPIR-V has to stay unadvertised: SDL
-      # probes Vulkan before D3D12, so a build that offers both runs on Vulkan
-      # wherever a driver exists.
-      - name: Verify shaders are embedded (DXIL, no SPIR-V)
+      # can start a D3D12 device at all. Both formats are embedded: the backend
+      # asks for D3D12 first and falls back to Vulkan.
+      - name: Verify shaders are embedded (DXIL and SPIR-V)
         run: |
           HDR="out/build/${{ matrix.preset }}/LIB386/PLATFORM/SDL3/GPU/sdl3gpu_shader_formats.h"
           if ! grep -q "SDL3GPU_SHADERFORMAT_DXIL_AVAILABLE 1" "$HDR" || \
-             ! grep -q "SDL3GPU_SHADERFORMAT_SPIRV_AVAILABLE 0" "$HDR"; then
-            echo "expected DXIL_AVAILABLE 1 and SPIRV_AVAILABLE 0 in $HDR:" >&2
+             ! grep -q "SDL3GPU_SHADERFORMAT_SPIRV_AVAILABLE 1" "$HDR"; then
+            echo "expected DXIL_AVAILABLE 1 and SPIRV_AVAILABLE 1 in $HDR:" >&2
             cat "$HDR" >&2
             exit 1
           fi
