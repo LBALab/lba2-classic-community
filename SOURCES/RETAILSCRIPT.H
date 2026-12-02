@@ -1,6 +1,7 @@
 #ifndef RETAILSCRIPT_H
 #define RETAILSCRIPT_H
 
+#include <stddef.h> /* NULL */
 #include <SYSTEM/ADELINE_TYPES.H>
 
 #include "RETAILFIX.H"
@@ -18,9 +19,9 @@
  * in the save: switching it off later does not take it back. */
 
 typedef enum {
-    RETAIL_SCRIPT_ADD,     /* SET_VAR_GAME adds its value instead of setting it */
-    RETAIL_SCRIPT_VAR,     /* the game variable read or written is Var instead */
-    RETAIL_SCRIPT_SET_TOO  /* INC_CLOVER_BOX also sets game variable Var to 1 */
+    RETAIL_SCRIPT_ADD,    /* SET_VAR_GAME adds its value instead of setting it */
+    RETAIL_SCRIPT_VAR,    /* the game variable read or written is Var instead */
+    RETAIL_SCRIPT_SET_TOO /* INC_CLOVER_BOX also sets game variable Var to 1 */
 } T_RETAIL_SCRIPT_ACTION;
 
 #define RETAIL_SCRIPT_BYTES 4
