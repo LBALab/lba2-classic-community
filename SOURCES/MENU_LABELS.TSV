@@ -1,0 +1,50 @@
+# The menu's own texts, the ones the 1997 TEXT.HQR cannot supply, in the six languages.
+# One row per text: its id, then English, French, German, Spanish, Italian, Portuguese,
+# separated by tabs, in UTF-8. Lines starting with # and empty lines are skipped.
+#
+# cmake/gen_menu_text.cmake turns this file into MENU_LABELS.H (an enum of the ids) and
+# MENU_LABELS.CPP (the table) in the build folder, when CMake configures. It refuses a row
+# without seven columns, an id twice, an empty text, and a language whose printf markers
+# differ from the English ones. tests/menu_labels checks the table it makes.
+#
+# To add a text: add a row anywhere, with all six languages, and use its id. The order of
+# the rows is the order of the ids; nothing else depends on it.
+MENU_LABEL_CHOOSE_LANGUAGE	Choose language	Choix de la langue	Sprachauswahl	Elegir idioma	Scegli lingua	Escolha do idioma
+MENU_LABEL_ADVANCED_OPTIONS	Advanced options	Options avancées	Erweiterte Optionen	Opciones avanzadas	Opzioni avanzate	Opções avançadas
+MENU_LABEL_TEXT_LANGUAGE	Texts: %s	Textes : %s	Texte: %s	Textos: %s	Testi: %s	Texto: %s
+MENU_LABEL_VOICE_LANGUAGE	Voices: %s	Voix : %s	Stimmen: %s	Voces: %s	Voci: %s	Voz: %s
+MENU_LABEL_DISPLAY_WINDOWED	Windowed	Fenêtré	Fenster	Ventana	Finestra	Janela
+MENU_LABEL_DISPLAY_FULLSCREEN	Fullscreen	Plein écran	Vollbild	Pantalla completa	Schermo intero	Tela cheia
+MENU_LABEL_CAMERA	Camera	Caméra	Kamera	Cámara	Telecamera	Câmera
+MENU_LABEL_OUTDOORS_AUTO	Outdoors: Auto	Extérieurs : Auto	Außen: Auto	Exteriores: Auto	Esterni: Auto	Exteriores: Auto
+MENU_LABEL_OUTDOORS_CLASSIC	Outdoors: Classic	Extérieurs : Classique	Außen: Klassisch	Exteriores: Clásica	Esterni: Classica	Exteriores: Clássica
+MENU_LABEL_INDOORS_FOLLOW	Indoors: Follow	Intérieurs : Suivi	Innen: Folgen	Interiores: Seguir	Interni: Segui	Interiores: Seguir
+MENU_LABEL_INDOORS_CLASSIC	Indoors: Classic	Intérieurs : Classique	Innen: Klassisch	Interiores: Clásica	Interni: Classica	Interiores: Clássica
+MENU_LABEL_CONTROLLER	Controls	Contrôles	Steuerung	Controles	Controlli	Controles
+MENU_LABEL_GAME_CONTROLLER	Configure gamepad	Configuration manette	Gamepad konfigurieren	Configurar mando	Configura gamepad	Configurar gamepad
+MENU_LABEL_GAME_SAVED	Game saved	Partie sauvegardée	Spiel gespeichert	Partida guardada	Partita salvata	Jogo salvo
+MENU_LABEL_BUG_SAVED	Bug saved	Bug sauvegardé	Fehler gespeichert	Error guardado	Bug salvato	Erro salvo
+MENU_LABEL_SAVE_FAILED	Save failed	Échec de la sauvegarde	Speichern fehlgeschlagen	Error al guardar	Salvataggio non riuscito	Falha ao salvar
+MENU_LABEL_RES_TITLE	Resolution changed	Résolution modifiée	Auflösung geändert	Resolución cambiada	Risoluzione modificata	Resolução alterada
+MENU_LABEL_RES_NOW_AT	Now running at %ux%u.	Affichage en %ux%u.	Läuft jetzt mit %ux%u.	Funcionando a %ux%u.	In esecuzione a %ux%u.	Em execução a %ux%u.
+MENU_LABEL_RES_KEEP_Q	Keep this resolution?	Conserver cette résolution ?	Diese Auflösung beibehalten?	¿Mantener esta resolución?	Mantenere questa risoluzione?	Manter esta resolução?
+MENU_LABEL_RES_BTN_KEEP	Keep	Conserver	Beibehalten	Mantener	Mantieni	Manter
+MENU_LABEL_RES_BTN_REVERT_FMT	Revert (%d)	Annuler (%d)	Zurück (%d)	Revertir (%d)	Annulla (%d)	Reverter (%d)
+MENU_LABEL_DISPLAY	Display	Affichage	Anzeige	Pantalla	Schermo	Tela
+MENU_LABEL_RESOLUTION	Resolution: %s	Résolution : %s	Auflösung: %s	Resolución: %s	Risoluzione: %s	Resolução: %s
+MENU_LABEL_VSYNC_ON	Vsync ON	Vsync ON	Vsync ON	Vsync ON	Vsync ON	Vsync ON
+MENU_LABEL_VSYNC_OFF	Vsync OFF	Vsync OFF	Vsync OFF	Vsync OFF	Vsync OFF	Vsync OFF
+MENU_LABEL_MOVIE_ORIGINAL	Movies at original size	Vidéos en taille d'origine	Videos in Originalgröße	Vídeos en tamaño original	Video in dimensione originale	Vídeos em tamanho original
+MENU_LABEL_MOVIE_FIT	Movies fit to screen	Vidéos ajustées à l'écran	Videos an Bildschirm angepasst	Vídeos ajustados a pantalla	Video adattati allo schermo	Vídeos ajustados à tela
+MENU_LABEL_KEYCFG_FOOTER	<%s> Exit   <%s> Select   <%s> Clear	<%s> Quitter   <%s> Touche   <%s> Effacer	<%s> Ende   <%s> Taste   <%s> Leeren	<%s> Salir   <%s> Tecla   <%s> Borrar	<%s> Esci   <%s> Tasto   <%s> Cancella	<%s> Sair   <%s> Tecla   <%s> Apagar
+MENU_LABEL_RETAIL_FIXES_YES	Fix retail bugs: Yes	Bugs d'origine : corrigés	Originalfehler: behoben	Fallos originales: corregidos	Bug originali: corretti	Bugs originais: corrigidos
+MENU_LABEL_RETAIL_FIXES_NO	Fix retail bugs: No	Bugs d'origine : non corrigés	Originalfehler: nicht behoben	Fallos originales: sin corregir	Bug originali: non corretti	Bugs originais: não corrigidos
+MENU_LABEL_RETAIL_FIXES_CUSTOM	Fix retail bugs: Custom	Bugs d'origine : sur mesure	Originalfehler: angepasst	Fallos originales: a medida	Bug originali: su misura	Bugs originais: sob medida
+MENU_LABEL_TEXFILTER_OFF	Texture filter: Off	Filtrage textures : non	Texturfilter: aus	Filtro de texturas: no	Filtro texture: no	Filtro de texturas: não
+MENU_LABEL_TEXFILTER_HORIZONTAL	Texture filter: Horizontal	Filtrage textures : horizontal	Texturfilter: horizontal	Filtro de texturas: horizontal	Filtro texture: orizzontale	Filtro de texturas: horizontal
+MENU_LABEL_TEXFILTER_BILINEAR	Texture filter: Bilinear	Filtrage textures : bilinéaire	Texturfilter: bilinear	Filtro de texturas: bilineal	Filtro texture: bilineare	Filtro de texturas: bilinear
+MENU_LABEL_DITHER_OFF	Dithered shading: Off	Tramage : non	Dithering: aus	Tramado: no	Dithering: no	Pontilhado: não
+MENU_LABEL_DITHER_ON	Dithered shading: On	Tramage : oui	Dithering: an	Tramado: sí	Dithering: sì	Pontilhado: sim
+MENU_LABEL_PRESENT_NEAREST	Scaling: Nearest	Mise à l'échelle : brute	Skalierung: direkt	Escalado: directo	Ridimensionamento: diretto	Escala: direta
+MENU_LABEL_PRESENT_LINEAR	Scaling: Linear	Mise à l'échelle : linéaire	Skalierung: linear	Escalado: lineal	Ridimensionamento: lineare	Escala: linear
+MENU_LABEL_PRESENT_PIXELART	Scaling: Pixel art	Mise à l'échelle : pixel art	Skalierung: Pixel-Art	Escalado: pixel art	Ridimensionamento: pixel art	Escala: pixel art

@@ -1,5 +1,5 @@
 /* Host contract test for the localized menu-string table
- * (SOURCES/MENU_LABELS.{H,CPP}, LocalizedMenuLabels).
+ * (LocalizedMenuLabels, made from SOURCES/MENU_LABELS.TSV by cmake/gen_menu_text.cmake).
  *
  * The table is one row per label, each row holding its own enum id plus the six
  * translations. This links the real shipped table (not a copy) and pins the

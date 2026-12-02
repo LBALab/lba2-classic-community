@@ -20,7 +20,7 @@ set settings, and never change the game's rules.
 - [SOURCES/GAMEMENU.CPP](../../SOURCES/GAMEMENU.CPP) is 5,597 lines, the original file that has
   grown most since the 1997 import (REFACTOR_ROADMAP, "Growth since the 1997 import"). Mouse,
   labels and fixed UI navigation are already in their own files (`GAMEMENU_MOUSE.CPP`,
-  `MENU_LABELS.CPP`, `MENU_KEYNAV.CPP`, `MENU_INPUT.CPP`).
+  `MENU_LABELS.TSV`, `MENU_KEYNAV.CPP`, `MENU_INPUT.CPP`).
 - A page is a `U16` array, `[selected, count, y centre, dial, (type, text id)...]`, the format
   both games share ([LBA1_PORT_PLAN.md](LBA1_PORT_PLAN.md) §5). Each page has its own
   `Gere*Menu` loop with a `switch` on the text id.
@@ -93,8 +93,9 @@ Its code is to be carried into lba2cc, the whole menu (decided 2026-11-11);
 [One copy, and a bench to try it on](#one-copy-and-a-bench-to-try-it-on) what the prototype is
 for a part that has moved. The game menu, Load game and Save
 game come as pages of this menu too (decided 2026-11-18): the page model is for the whole menu
-system in time, not the Options pages alone. Order of work carries the Options pages first and
-those three after the gateway row (open question 14).
+system in time, not the Options pages alone. Order of work carries More options first, inside
+today's menu, then the Options pages, and those three before the Menu style row (open question
+14).
 
 ### Where lba2cc departs from it
 
@@ -143,11 +144,15 @@ engine. lba2cc does not carry these over:
 
 Today's menu stays the default, and the menu this plan builds comes in beside it behind a
 switch (decided 2026-12-01). A player gets the original's menu with a way to the new one,
-and the new one can land a part at a time without changing what anyone plays.
+and the new one can land a part at a time without changing what anyone plays. The switch is
+`menu_style`, Classic (today's menu) or Modern (the new one), named for what each is rather
+than for which came last (decided 2026-12-01).
 
 - **Today's menu** is the menu as lba2cc has it now: the 1997 pages and the port's Display,
-  Advanced options and Camera pages. It is frozen: it gains no rows but the gateway row below
-  and no scroll bar, and its pages change only for bug fixes, so its captures rarely move. The
+  Advanced options and Camera pages. It is frozen: it gains two rows, More options on Options
+  and later Menu style on Options or Display (below; open question 19), and no scroll bar, and
+  its pages change only for bug fixes, so its captures rarely move. Options uses 6 of the 8
+  rows a page holds at 640x480 (Return included), Display 7. The
   settings work may change what its handlers call underneath (writing through the settings
   tables, `lba2.cfg` written on leaving Options), held to main by
   [Testing](#testing-against-the-original), point 1. A setting added from now on has a
@@ -159,12 +164,27 @@ and the new one can land a part at a time without changing what anyone plays.
   its handlers and the new one through `Settings_Apply`, and neither knows the other. Which
   menu is up is one setting, and it is not a preset: switching menus changes no value, and a
   preset never switches the menu (principle 1 above).
-- **The way in moves inward as a setting does.** First Experimental: the console and
-  `lba2.cfg` only, no row. Then an option: a row on today's Options page, which uses 6 of the
-  8 rows a page holds at 640x480 (Return included), and a row in the new menu back to today's.
+- **The door is one test where the game opens a menu.** `OptionsMenu` asks `menu_style` first
+  and, on Modern, hands over to the new menu, which leaves the screen, the mouse and the
+  caller's state as `OptionsMenu` does; both of today's ways in (the game menu's Options row
+  and the Menus key in play) and the `ui` captures go through it. When the game menu, Load
+  game and Save game have pages of the new menu, `MainGameMenu` and the save screens get the
+  same test. Today's menu stays whole behind it, never removed.
+- **More options comes first, inside today's menu** (decided 2026-12-01). It is the part of
+  the prototype useful on the day it lands: every tuning and experimental setting, reachable
+  with a pad on every platform, with its help. It is a row on today's Options page that opens
+  the new menu's More options page and comes back to Options, so the page model runs in play
+  from its first step, on a page that is new rather than a second copy of one that works.
+- **The way in moves inward as a setting does.** First Experimental: the console, `lba2.cfg`,
+  and the Experimental group of More options, so a tester with only a pad can reach it; until
+  the whole menu is across, that is enough (decided 2026-12-01). Then an option: a Menu style
+  row in today's menu, on Options or Display (open question 19), and the same row in the new
+  menu, once every page a player can reach has a page in the new menu; a new Options that
+  hands back to today's game menu and save screens would read as two menus stitched together,
+  not as one.
   Then the default, with today's menu one row away. That last step is a decision of its own
   with its own evidence, and this plan does not schedule it.
-- **The gateway row says what is behind it.** Once What's new is in (M5) it carries its dot
+- **The Menu style row says what is behind it.** Once What's new is in (M5) it carries its dot
   (open question 16),
   and it reads changed when the player has changed a setting only the new menu has a row for,
   so a value set there is never out of sight.
@@ -340,19 +360,28 @@ their own.
 The new menu first, how settings are stored later (decided 2026-12-01). Changing what
 `lba2.cfg` holds touches every player's setup, and the new menu needs none of it to land and be
 offered: its first steps read and write today's settings through `Settings_Apply` and leave the
-file as it is. Each step is a PR of its own, and none changes what a player sees until the
-gateway row, but for the fresh install's start below: with the switch off, today's menu matches
-main's captures ([Testing](#testing-against-the-original), point 1). Each PR brings [Where it
+file as it is. Each step is a PR of its own. What a player sees changes in two places only, the
+More options row in M1 and the Menu style row at the end, besides the fresh install's start
+below: otherwise, with the switch on Classic, today's menu matches main's captures
+([Testing](#testing-against-the-original), point 1). Each PR brings [Where it
 stands](#where-it-stands) up to date, and an open question is closed by the PR that decides it.
 
-**The new menu**, behind its switch (Experimental: the console and `lba2.cfg`):
+**The new menu**, behind its switch (Experimental: the console, `lba2.cfg`, and from M3 More
+options):
 
-- **M1, the page model**: the stack, [the mode](#one-mode), the loop, the row kinds' handlers,
-  the draw record and the walks ([Testing](#testing-against-the-original), points 5 and 6),
-  drawing as the prototype draws, with today's Options pages as its first tables. It is the
-  first file carried ([One copy, and a bench to try it on](#one-copy-and-a-bench-to-try-it-on)),
-  and so the test of the doors. It saves as today's menu does, at exit and on a resolution
-  change, so `lba2.cfg` is written as it is today.
+- **M1, the page model, with More options as its first page** (decided 2026-12-01): the
+  stack, [the mode](#one-mode), the loop, the row kinds' handlers, the draw record and the
+  walks ([Testing](#testing-against-the-original), points 5 and 6), drawing as the prototype
+  draws. Its first table is More options, made from the settings tables and grouped by the
+  table that declares each row, as the prototype groups it; a row on today's Options page
+  opens it ([Today's menu and the new menu](#todays-menu-and-the-new-menu)). It is the first
+  file carried ([One copy, and a bench to try it on](#one-copy-and-a-bench-to-try-it-on)), and
+  so the test of the doors. Before it moves, the prototype cuts More options' door: its values,
+  steps and value names leave `more_options.cpp` for the settings door
+  ([What the menu asks of the game](#what-the-menu-asks-of-the-game)), shown unchanged by
+  `tools/baseline.py`. It saves as today's menu does, at exit and on a resolution change, so
+  `lba2.cfg` is written as it is today. The `menu_style` switch and the door in `OptionsMenu`
+  come with it.
 - **M2, the hub and the category pages (#782)**, new labels in six languages, the windowed
   lists with a scroll bar (#738). PR #835's filter rows land here by agreement with its
   author. A check fails a label that uses a reserved word (GLOSSARY). Texts, Voices and Display text
@@ -366,14 +395,18 @@ stands](#where-it-stands) up to date, and an open question is closed by the PR t
   reuse it through the presets-set field. Before it, on main, a `ui` capture for each page
   that has none, and a check that selects each row once and compares the `lba2.cfg` it writes
   with main's: a capture shows a page, not what its rows write.
-- **M3, More options**, made from the settings tables (after S2).
+- **M3, More options tagged** (after S2): its Experimental-ring rows carry the experimental
+  tag, and `menu_style` is listed with them, so a tester with only a pad can try the new menu
+  as its pages land (decided 2026-12-01). Until the Menu style row, this is the only way to it
+  in the game.
+- **The game menu, Load game and Save game as pages** (open question 14), with the door's test
+  in `MainGameMenu` and the save screens.
 
-Then **the gateway row** on today's Options page, once M1 to M3 hold up in play: the new menu
-becomes an option. Its Controls page opens today's key binding screens until M6, it has no
-preset row until M4, and the gateway row carries no What's new dot until M5. Each of these is
-its own PR when it is ready: the camera presets (#733); the Console row (#679) with the
-version; the Frame rate row; the game menu, Load game and Save game as pages (open question
-14). The new menu as the default is a decision of its own, not a step here.
+Then **the Menu style row** in today's menu (Options or Display, open question 19) and in the
+new menu, once every page a player can reach has a page in the new menu: the new menu becomes
+an option. It has no preset row until M4, and the row carries no What's new dot until M5. Each
+of these is its own PR when it is ready: the camera presets (#733); the Console row (#679)
+with the version; the Frame rate row. The new menu as the default is a decision of its own, not a step here.
 
 **A fresh install opening on the game menu** (decided 2026-11-16) needs neither the new menu nor
 the storage steps, and is a PR of its own whenever it is ready. A player sees it, so it has a line
@@ -413,7 +446,7 @@ Then the new menu's pages that rest on them:
 - **M6, Keys and buttons** (after S6).
 
 **No setting goes on by default before the game can say so** (decided 2026-12-01): until S5,
-M5 and the gateway row are in, the run after an update has no way to name what moved
+M5 and the Menu style row are in, the run after an update has no way to name what moved
 ([What an update may change](#what-an-update-may-change), rule 4), so Modern does not move.
 With the storage steps later, no default moves before they land. The publisher logo going off
 by default in S7 is not held by this: it is presentation, not a rule or the player's setup, so
@@ -482,7 +515,7 @@ time. In lba2cc each has one job:
 
 What stays where it is: the values in the six settings tables
 ([SOURCES/SETTINGS.H](../../SOURCES/SETTINGS.H)), with the fields S2 adds; the labels in
-`MENU_LABELS.CPP`, by id; the binding writers; `GAMEMENU.CPP` for today's menu, frozen, and
+`MENU_LABELS.TSV`, by id; the binding writers; `GAMEMENU.CPP` for today's menu, frozen, and
 the main menu, which opens Options, until a step brings the game menu, Load game and Save game
 over as pages (open question 14); the console.
 
@@ -520,7 +553,7 @@ the engine, so carrying a file over changes what is behind a door, not the file.
 | bindings | an action's keys and buttons; bind, clear, swap, a device back to its defaults | still inside `bindings.cpp`, with the page | the binding tables and their writers |
 | the game and its saves | whether a game is going on, the saves, what New game, Load, Save and Quit do | `game.h`, a stand-in | what `GAMEMENU.CPP` calls for them today, once those pages are this menu's (open question 14) |
 | input, clock, screen | keys, buttons, the pointer, the time, the screen's size | `host.h` | the engine's own |
-| drawing and text | the frames, the font, the plasma; a label in the Text language | `ui.h`, `game_pieces.h`, `lang.h` | the originals; `MENU_LABELS.CPP` |
+| drawing and text | the frames, the font, the plasma; a label in the Text language | `ui.h`, `game_pieces.h`, `lang.h` | the originals; `MENU_LABELS.TSV` |
 
 Two doors are not cut in the prototype: Keys and buttons and More options each hold their
 values in the file that draws their page. Each is cut there before its file comes over, as
@@ -812,15 +845,15 @@ As players meet it:
 - **A new player who wants the 1997 rules** sets Fix retail bugs to No (Options, Advanced
   options). Today that is all Classic would set, so their file holds that one change. Once
   Classic sets more, the way there is the Preset row in the new menu.
-- **A curious player** takes the gateway row on Options into the new menu and turns something
-  on. Going back to today's menu changes no value; the gateway row reads changed while a value
+- **A curious player** takes the Menu style row into the new menu and turns something
+  on. Going back to today's menu changes no value; the Menu style row reads changed while a value
   set there has no row in today's menu.
 - **A player on a file the new writer began, when Modern moves**: a setting they never touched
   takes Modern's new value, and the next run says so; one they set stays where they set it.
 - **A player updating an older install** finds every value they had as they left it. A
   setting added since follows Modern as for anyone, and the next run says when one moves.
   What is new reaches them through the release notes, the announcement and, once What's new
-  is in, the dot on the gateway row; Preset: Modern in the new menu, with Undo preset, catches up in
+  is in, the dot on the Menu style row; Preset: Modern in the new menu, with Undo preset, catches up in
   one step.
 
 ## A north star for the Modern UI
@@ -937,8 +970,9 @@ The menu does not touch the game's rules, so the world hash cannot see it. Six c
 
 1. **Today's menu changes nothing.** Every page of today's menu is captured before and after and
    must match main byte for byte, and each row is selected once and the `lba2.cfg` it writes
-   compared with main's. First change one row by hand and see a golden fail. With the new
-   menu's switch off, this holds in every PR until the gateway row, which adds its one row. These
+   compared with main's. First change one row by hand and see a golden fail. With `menu_style`
+   on Classic, this holds in every PR but two: M1 adds the More options row to Options, and the
+   Menu style step adds its row to Options or Display, each to that one page alone. These
    fixtures need game data and do not run in CI: each PR runs them on US CD and GOG data and says
    so.
 2. **The 1997 code stays 1997.** `DoGameMenu`, `DrawGameMenu`, `DrawOneChoice` and the plasma
@@ -1025,8 +1059,9 @@ writers persisting the player's tables while a replay has borrowed them.
     asked first.
 14. Which step brings the game menu, Load game and Save game over as pages of this menu, as the
     prototype has them (rows in `menu_pages.cpp`, over a stand-in game). That they come is
-    decided (2026-11-18); [Order of work](#order-of-work) carries the Options pages only and
-    lists these pages among the later PRs, after the gateway row.
+    decided (2026-11-18), and before the Menu style row (2026-12-01): a player who picks the
+    new menu should not be handed back to today's game menu. Open with it: whether the
+    Controls page may still open today's key binding screens (until M6) when the row lands.
 15. What choosing the other preset does with a player's changes. The model it sits in (the
     maintainer, 2026-11-18): settings are a way inward, and Modern is a milestone on it. Some
     settings are a preference whatever the preset. An experimental or unpolished feature is
@@ -1098,6 +1133,10 @@ writers persisting the player's tables while a replay has borrowed them.
     ([Controls](#controls)), and SDL reports a pad's type and an id for it. Today's pad table is
     what every pad starts from, so no binding a player has moves. It comes before Keys and
     buttons and readable names (#61), which both show a pad's bindings.
+19. Where the Menu style row goes in today's menu: on Options, beside More options, which
+    fills that page's 8 rows at 640x480, or on Display, which has one row left (deferred
+    2026-12-01). Until it lands, More options' Experimental group is the way to the new menu,
+    so this waits until every page a player can reach has a page in the new menu.
 
 ## Not in this plan
 

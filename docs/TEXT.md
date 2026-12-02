@@ -22,7 +22,7 @@ The engine has **two text sources, and only one of them is extensible**.
 means rewriting two entries (an id bank and a text bank) in each of the six languages, and
 reshipping a file the player already has on disc. So every new label the port introduces
 ("Advanced options", "Vsync ON", the resolution dialog) has to live in source, in
-[SOURCES/MENU_LABELS.CPP](../SOURCES/MENU_LABELS.CPP). That is not a shortcut, it is the only door.
+[SOURCES/MENU_LABELS.TSV](../SOURCES/MENU_LABELS.TSV). That is not a shortcut, it is the only door.
 
 Everything below explains why the door is shut.
 
@@ -346,11 +346,13 @@ switch that decides which of the two text sources a row comes from, and is docum
 
 ### A new UI string (the normal case)
 
-Add a row to `LocalizedMenuLabels` in [SOURCES/MENU_LABELS.CPP](../SOURCES/MENU_LABELS.CPP) with all
-six translations, add its enum to [MENU_LABELS.H](../SOURCES/MENU_LABELS.H), and draw it with
-`CopyUtf8ToCp850` (or `FormatUtf8ToCp850` if it takes arguments).
-[tests/menu_labels](../tests/menu_labels) pins the row's shape: id equals index, no NULL or empty
-translation, and identical printf specifiers across all six languages.
+Add a row to [SOURCES/MENU_LABELS.TSV](../SOURCES/MENU_LABELS.TSV): an id, then the six
+translations, separated by tabs. Draw it with `CopyUtf8ToCp850` (or `FormatUtf8ToCp850` if it
+takes arguments). When CMake configures, [cmake/gen_menu_text.cmake](../cmake/gen_menu_text.cmake)
+writes `MENU_LABELS.H` (the enum of ids) and `MENU_LABELS.CPP` (the table `LocalizedMenuLabels`)
+into the build folder; it refuses a row without six translations, an id twice, an empty text, and
+printf markers that differ from the English. [tests/menu_labels](../tests/menu_labels) checks the
+table it makes.
 
 Do not reach for `GetMultiText` with a new id. There is no such id.
 
@@ -400,7 +402,7 @@ six.
 | Game font (CP850) | [LIB386/SVGA/FONT.CPP](../LIB386/SVGA/FONT.CPP), [MASK.CPP](../LIB386/SVGA/MASK.CPP) |
 | Debug font (CP437) | [LIB386/SVGA/AFFSTR.CPP](../LIB386/SVGA/AFFSTR.CPP) |
 | UTF-8 to CP850 fold | [LIB386/SYSTEM/STRING.CPP](../LIB386/SYSTEM/STRING.CPP) |
-| Community menu strings | [SOURCES/MENU_LABELS.CPP](../SOURCES/MENU_LABELS.CPP) |
+| Community menu strings | [SOURCES/MENU_LABELS.TSV](../SOURCES/MENU_LABELS.TSV) |
 | Menu text routing | `BuildCustomMenuText`, [SOURCES/GAMEMENU.CPP](../SOURCES/GAMEMENU.CPP) |
 
 ## Testing text

@@ -116,7 +116,7 @@ so next to the keys.
 - `MENU_ID_RETAIL_FIXES` added to `AdvancedOptionMenu` (GAMEMENU.CPP), which takes it from 7
   rows to 8. **Check that 8 rows fit at 640x480**: no menu has more than 7 today. Capture it with
   the `ui` command at `--resolution 640x480 --fixed-dt 16`.
-- Labels in MENU_LABELS.CPP, six languages. English is "Fix retail bugs: Yes / No / Custom". The
+- Labels in MENU_LABELS.TSV, six languages. English is "Fix retail bugs: Yes / No / Custom". The
   other five read "original bugs: fixed / not fixed / custom", because a literal translation ran
   past the row at 640x480 (about 31 characters fit). Only the selected row scrolls a long label
   (the marquee in `DrawOneChoice`); unselected, it is clipped from the right, which would hide

@@ -391,8 +391,9 @@ S32 MenuIncrustSprite = -1;
 
 S32 SelectPlayer = 0;
 
-/* enum MenuLocalizedLabel and LocalizedMenuLabels live in MENU_LABELS.{H,CPP}
-   so the host completeness test (tests/menu_labels) links the real table.
+/* enum MenuLocalizedLabel and LocalizedMenuLabels are made from SOURCES/MENU_LABELS.TSV
+   into the build folder (cmake/gen_menu_text.cmake), so the host completeness test
+   (tests/menu_labels) links the real table.
 
    MENU_LABELS.H is deliberately free of engine headers (the host test links it
    with nothing else), so it declares its own width. Bind the two together here,

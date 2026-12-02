@@ -1,6 +1,6 @@
 add_executable(test_menu_labels
     test_menu_labels.cpp
-    ${CMAKE_SOURCE_DIR}/SOURCES/MENU_LABELS.CPP
+    ${MENU_LABELS_CPP}
 )
 
 target_include_directories(test_menu_labels PRIVATE
