@@ -58,8 +58,8 @@ jobs:
             --preset macos_arm64
 
       # Configure fails without the tools above, so this is belt-and-braces:
-      # it catches the case where they exist but produced nothing usable, and
-      # says in one line what the binary can render.
+      # it checks which formats the configure found the tools for, and says
+      # in one line what the binary can render.
       - name: Verify shaders are embedded (SPIR-V + MSL)
         run: |
           HDR="build/LIB386/PLATFORM/SDL3/GPU/sdl3gpu_shader_formats.h"

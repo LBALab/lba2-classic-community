@@ -43,17 +43,23 @@ endif()
 # embedded MSL/DXIL and the device creation falls back to Vulkan SPIR-V), but
 # on Apple SPIR-V-only is unusable: Metal is the only driver. Mirror dethrace's
 # fence so the failure is a configure error, not a runtime surprise.
-if(APPLE AND NOT (SPIRV_CROSS_COMPILER OR SHADERCROSS_COMPILER))
+# (MSL is cross-compiled from the SPIR-V, so it needs a GLSL compiler too.)
+if(APPLE AND NOT (GLSL_COMPILER AND (SPIRV_CROSS_COMPILER OR SHADERCROSS_COMPILER)))
     message(FATAL_ERROR
-        "SDL_shadercross or spirv-cross is required to build the SDL3 GPU "
-        "backend on Apple (MSL shaders for the Metal backend). Install "
-        "SDL_shadercross (https://github.com/libsdl-org/SDL_shadercross) or spirv-cross.")
+        "A GLSL compiler (glslang) and SDL_shadercross or spirv-cross are "
+        "required to build the SDL3 GPU backend on Apple (MSL shaders for the "
+        "Metal backend). Install glslang and SDL_shadercross "
+        "(https://github.com/libsdl-org/SDL_shadercross) or spirv-cross.")
 endif()
 
-if(WIN32 AND NOT (SHADERCROSS_COMPILER OR (SPIRV_CROSS_COMPILER AND DXC_COMPILER)))
+if(WIN32 AND NOT GLSL_COMPILER)
+    message(WARNING
+        "No GLSL compiler (glslang) found; the SDL3 GPU backend will embed no "
+        "shaders and Renderer=2 cannot start on Windows.")
+elseif(WIN32 AND NOT (SHADERCROSS_COMPILER OR (SPIRV_CROSS_COMPILER AND DXC_COMPILER)))
     message(WARNING
         "SDL_shadercross (or spirv-cross and dxc) not found; the SDL3 GPU "
-        "backend will fall back to the Vulkan backend on Windows. Install "
+        "backend will run on Vulkan only on Windows. Install "
         "SDL_shadercross (https://github.com/libsdl-org/SDL_shadercross) to "
         "enable the D3D12 (DXIL) backend.")
 endif()
@@ -70,9 +76,10 @@ if(GLSL_COMPILER)
     if(SPIRV_CROSS_COMPILER OR SHADERCROSS_COMPILER)
         set(SDL3GPU_SHADERFORMAT_MSL_AVAILABLE 1)
         # DXIL is only used by the D3D12 backend (Windows). SDL_shadercross
-        # produces it without dxc; the spirv-cross fallback still needs dxc for
-        # the final HLSL -> DXIL step.
-        if((SHADERCROSS_COMPILER AND WIN32) OR DXC_COMPILER)
+        # produces it without dxc, and only on Windows (below); the spirv-cross
+        # route, taken when there is no SDL_shadercross, needs dxc for the final
+        # HLSL -> DXIL step.
+        if((SHADERCROSS_COMPILER AND WIN32) OR (NOT SHADERCROSS_COMPILER AND DXC_COMPILER))
             set(SDL3GPU_SHADERFORMAT_DXIL_AVAILABLE 1)
         endif()
     endif()
@@ -136,7 +143,9 @@ foreach(spv_file
         if(GLSL_COMPILER_NAME STREQUAL "glslangValidator" OR GLSL_COMPILER_NAME STREQUAL "glslang")
             set(compile_cmd ${GLSL_COMPILER} -V -o ${spv_path} ${glsl_filtered})
         else()
-            set(compile_cmd ${GLSL_COMPILER} -o ${spv_path} ${glsl_filtered})
+            # (glslc takes the stage from the file's last extension, and .glsl
+            # isn't one)
+            set(compile_cmd ${GLSL_COMPILER} -fshader-stage=${shader_stage} -o ${spv_path} ${glsl_filtered})
         endif()
         add_custom_command(
             OUTPUT ${spv_path}

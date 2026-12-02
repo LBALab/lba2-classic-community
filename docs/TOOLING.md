@@ -215,8 +215,8 @@ none of it.
 What each platform ends up shipping:
 
 - **macOS** — SPIR-V + MSL. There is no fallback: the configure **fails** if
-  neither `spirv-cross` nor `SDL_shadercross` is present, because Metal is the
-  only driver and SPIR-V alone cannot run.
+  `glslang` is missing or neither `spirv-cross` nor `SDL_shadercross` is
+  present, because Metal is the only driver and SPIR-V alone cannot run.
 - **Windows** — DXIL and SPIR-V. The backend asks for D3D12 by name first
   (SDL left to choose probes Metal → Vulkan → D3D12) and falls back to Vulkan
   if D3D12 refuses the device. Without `dxc` the build embeds SPIR-V alone and

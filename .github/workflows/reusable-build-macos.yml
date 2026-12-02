@@ -72,8 +72,8 @@ jobs:
                 -DCMAKE_BUILD_TYPE=Release
 
       # Configure fails without the tools above, so this is belt-and-braces:
-      # it catches the case where they exist but produced nothing usable, and
-      # says in one line what the shipped binary can render.
+      # it checks which formats the configure found the tools for, and says
+      # in one line what the shipped binary can render.
       - name: Verify shaders are embedded (SPIR-V + MSL)
         run: |
           HDR="out/build/${{ matrix.preset }}/LIB386/PLATFORM/SDL3/GPU/sdl3gpu_shader_formats.h"
