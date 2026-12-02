@@ -2,12 +2,14 @@
 
 /* See RETAILSCRIPT.H. Each row's bytes are the instruction as the 1997 CD data
  * and the GOG release have it: the opcode (COMMON.H's LM_ and LF_ values),
- * then its operands. */
+ * then its operands. The US CD lacks one row's instruction (#749's, below). */
 static const T_RETAIL_SCRIPT RetailScripts[] = {
     /* #749. Three Meca-Penguins found lying about take the item and then set the
        count to 1, SET_VAR_GAME FLAG_MECA_PINGOUIN 1, where every other penguin
        pickup in the game adds one: the Temple of Bu (scene 10), the bar's
-       backstage on Otringal (134) and the Emperor's room on Island CX (181). */
+       backstage on Otringal (134) and the Emperor's room on Island CX (181).
+       The US CD has no penguin backstage: its scene 134 has another object
+       list, so that row matches nothing there. */
     {10, 43, 25, RETAIL_FIX_PENGUIN_PICKUPS, RETAIL_SCRIPT_ADD, 0, 4, {36 /* LM_SET_VAR_GAME */, 14, 1, 0}},
     {134, 12, 25, RETAIL_FIX_PENGUIN_PICKUPS, RETAIL_SCRIPT_ADD, 0, 4, {36 /* LM_SET_VAR_GAME */, 14, 1, 0}},
     {181, 21, 25, RETAIL_FIX_PENGUIN_PICKUPS, RETAIL_SCRIPT_ADD, 0, 4, {36 /* LM_SET_VAR_GAME */, 14, 1, 0}},
