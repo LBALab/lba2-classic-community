@@ -8,7 +8,7 @@
 #include "DISTRIB.H"         /* Distrib_* : the release the data says it is */
 #include "FOLLOWCAM.H"       /* the Auto camera's settings */
 #include "FOLLOWCAM_CFG.H"   /* and their defaults */
-#include "GAMEMENU.H"        /* SetDetailLevel */
+#include "GAMEMENU.H"        /* SetDetailLevel, MenuSystemChoice */
 #include "INPUT.H"           /* Read/WriteInputConfig, Read/WriteGamepadConfig */
 #include "JOYSTICK.H"        /* JoystickDeadzone */
 #include "MOUSE_CAPTURE.H"   /* MouseConfine */
@@ -256,6 +256,11 @@ static const T_SETTING BootSettings[] = {
      SETTING_NOT_RECORDED},
     {"FixedTimestep", NULL, NULL, &FixedTimestep, SETTING_OR_DEFAULT, 16, 0, 100,
      &StoredFixedTimestep, ForcedFixedTimestep, NULL, &SourceFixedTimestep, NULL, SETTING_NOT_RECORDED},
+    /* Which menu Options opens (GAMEMENU.H). Experimental, and no preset
+       sets it: switching menus changes no other value. */
+    {"MenuSystem", NULL, "menu_system", &MenuSystemChoice, SETTING_OR_DEFAULT, MENU_SYSTEM_ORIGINAL,
+     MENU_SYSTEM_ORIGINAL, MENU_SYSTEM_LBA2CC, NULL, NULL, NULL, NULL,
+     "Menu system: 0 original (today's menu), 1 lba2cc (the new menu, experimental)", SETTING_NOT_RECORDED},
 };
 #define BOOT_SETTING_COUNT ((S32)(sizeof(BootSettings) / sizeof(BootSettings[0])))
 
