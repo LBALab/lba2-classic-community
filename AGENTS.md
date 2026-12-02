@@ -190,6 +190,14 @@ squash, or rebase), so the title has to follow
 rule: reach for it when a branch's individual commits are not worth keeping
 (fixup churn, "address review" churn), and it collapses them into the PR title.
 
+**No AI co-author trailers on commits.** Leave `Co-authored-by:` lines for
+Claude, Copilot or any other assistant, and "Generated with" footers, off
+commit messages; turn the tool's default off if it adds them. Merge commits
+keep every branch commit on `main`, so a trailer on each one repeats down the
+whole history without telling a reader anything about that commit, and the
+person committing is the author either way. If you want to say a change was
+made with an assistant, say it once in the PR body.
+
 Allowed types:
 
 | Type       | Use for                                                     |
