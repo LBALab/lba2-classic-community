@@ -4,7 +4,7 @@
 /* See RETAILFIX.H. */
 
 S32 RetailFixes = RETAIL_FIXES_YES;
-static S32 RetailFixOn[RETAIL_FIX_COUNT] = {1, 1, 1};
+static S32 RetailFixOn[RETAIL_FIX_COUNT] = {1, 1, 1, 1};
 
 static void RetailFix_FixChanged(S32 value);
 
@@ -38,6 +38,13 @@ static const T_SETTING RetailFixSettings[] = {
     {"RetailFixPenguinPickups", NULL, "fix_penguin_pickups", &RetailFixOn[RETAIL_FIX_PENGUIN_PICKUPS], SETTING_TRUTHY,
      1, 0, 1, NULL, NULL, RetailFix_FixChanged, NULL,
      "Retail fix: some Meca-Penguins found lying about set your count to one instead of adding one (a count it kept stays in the save)",
+     SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
+    /* #750. The clover box in the Wannie mine (scene 100, object 5) tests game
+       variable 242 and never sets it (RETAILSCRIPT.CPP; GERELIFE.CPP's
+       INC_CLOVER_BOX). Added after the header carried every row. */
+    {"RetailFixWanniesClover", NULL, "fix_wannies_clover", &RetailFixOn[RETAIL_FIX_WANNIES_CLOVER], SETTING_TRUTHY,
+     1, 0, 1, NULL, NULL, RetailFix_FixChanged, NULL,
+     "Retail fix: the clover box in the Wannie mine comes back each visit (one taken with the fix on stays taken)",
      SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
     {"RetailFixes", NULL, "fix_retail", &RetailFixes, SETTING_OR_DEFAULT, RETAIL_FIXES_YES, RETAIL_FIXES_NO,
      RETAIL_FIXES_CUSTOM, NULL, NULL, NULL, NULL,

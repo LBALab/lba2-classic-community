@@ -11,6 +11,12 @@ static const T_RETAIL_SCRIPT RetailScripts[] = {
     {10, 43, 25, RETAIL_FIX_PENGUIN_PICKUPS, RETAIL_SCRIPT_ADD, 0, 4, {36 /* LM_SET_VAR_GAME */, 14, 1, 0}},
     {134, 12, 25, RETAIL_FIX_PENGUIN_PICKUPS, RETAIL_SCRIPT_ADD, 0, 4, {36 /* LM_SET_VAR_GAME */, 14, 1, 0}},
     {181, 21, 25, RETAIL_FIX_PENGUIN_PICKUPS, RETAIL_SCRIPT_ADD, 0, 4, {36 /* LM_SET_VAR_GAME */, 14, 1, 0}},
+    /* #750. The clover box in the Wannie mine, carried down by the crane (scene
+       100, object 5), suicides at once when game variable 242 is 1, but its
+       pickup, INC_CLOVER_BOX then two SAMPLEs, never sets it: nothing in the
+       game does, so it is back each visit. Matched on the INC_CLOVER_BOX and the
+       first SAMPLE's opcode and sample, 662. */
+    {100, 5, 100, RETAIL_FIX_WANNIES_CLOVER, RETAIL_SCRIPT_SET_TOO, 242, 4, {66 /* LM_INC_CLOVER_BOX */, 122 /* LM_SAMPLE */, 0x96, 0x02}},
 };
 #define RETAIL_SCRIPT_COUNT ((S32)(sizeof(RetailScripts) / sizeof(RetailScripts[0])))
 

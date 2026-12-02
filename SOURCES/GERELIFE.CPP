@@ -1716,11 +1716,18 @@ void DoLife(U8 numobj) {
             break;
 
             //---------------------------------------------------------------------------
-        case LM_INC_CLOVER_BOX:
+        case LM_INC_CLOVER_BOX: {
+            /* (a clover box whose script never sets the flag it tests: #750) */
+            const T_RETAIL_SCRIPT *slip = RetailScriptAt(ptrobj, PtrPrg - 1);
             if (NbCloverBox < MAX_CLOVER_BOX) {
                 NbCloverBox++;
             }
+            if (slip != NULL && slip->Action == RETAIL_SCRIPT_SET_TOO) {
+                ListVarGame[slip->Var] = 1;
+                LIFETRACE_ACT("SET game_var[%d] = 1 (retail fix)", (int)slip->Var);
+            }
             break;
+        }
 
             //---------------------------------------------------------------------------
         case LM_OBJ_COL:

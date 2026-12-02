@@ -49,10 +49,21 @@ static void test_the_penguin_pickups_add(void) {
     }
 }
 
+/* #750: the Wannie mine's clover box sets the flag its script tests, 242, as it is taken. */
+static void test_the_wannies_clover_box_sets_its_flag(void) {
+    static const U8 take[4] = {66, 122, 0x96, 0x02};
+    const T_RETAIL_SCRIPT *s = RetailScript_Find(100, 5, 100, take);
+    ASSERT_TRUE(s != NULL);
+    ASSERT_EQ_INT(RETAIL_FIX_WANNIES_CLOVER, s->Fix);
+    ASSERT_EQ_INT(RETAIL_SCRIPT_SET_TOO, s->Action);
+    ASSERT_EQ_INT(242, s->Var);
+}
+
 int main(void) {
     RUN_TEST(test_every_row_finds_itself);
     RUN_TEST(test_anything_else_is_left_alone);
     RUN_TEST(test_the_penguin_pickups_add);
+    RUN_TEST(test_the_wannies_clover_box_sets_its_flag);
     TEST_SUMMARY();
     return test_failures != 0;
 }
