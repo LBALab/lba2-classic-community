@@ -48,6 +48,7 @@ static const GroupDef kGroups[] = {
       true}},
 };
 enum { GROUP_COUNT = sizeof kGroups / sizeof kGroups[0] };
+static_assert(GROUP_COUNT <= TUNING_GROUP_MAX, "More options sizes its lines by TUNING_GROUP_MAX");
 
 // The words of More options in the Text language: Fix retail bugs, a player's setting, as it
 // read on today's Advanced options (MENU_LABELS.TSV). The rest of the page is the settings

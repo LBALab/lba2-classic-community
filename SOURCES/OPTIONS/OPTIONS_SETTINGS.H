@@ -23,6 +23,8 @@ enum { TUNING_ANY = 99999 }; // no bound in the table (SETTING_MIN_NONE, SETTING
 // More options' rows at most: about twice what lba2cc lists, which traces a row past it as a
 // problem its test fails on.
 enum { TUNING_MAX = 96 };
+// Its groups at most: a group is a head line on the page, beside the rows.
+enum { TUNING_GROUP_MAX = 8 };
 
 // A group is where a row is declared. Its rows are the player's settings, which no preset
 // changes (the menu plan's "What a preset leaves alone"), or tuning values, which a preset

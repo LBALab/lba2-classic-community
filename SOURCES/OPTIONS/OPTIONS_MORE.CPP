@@ -141,7 +141,9 @@ void MoreOptions_Say() { Menu_Say(Tuning_Group(Tuning_Row(Cursor()).group).help)
 // ───────────────────────────── Drawing ─────────────────────────────
 
 // What was drawn, for `state` and the self test.
-static MoreOptionsLine g_lines[64];
+// A line per row and per group head: AddRow keeps the rows to TUNING_MAX.
+enum { LINES_MAX = TUNING_MAX + TUNING_GROUP_MAX };
+static MoreOptionsLine g_lines[LINES_MAX];
 static int g_lineCount;
 static char g_status[96];
 static char g_helpShown[320]; // the row's help in the status lines, for `state`
@@ -215,7 +217,7 @@ static void DrawTable(S32 px0, S32 px1, S32 py0, S32 py1) {
     S32 bodyTop = py0 + 5 * s;
     int visible = (statusTop - 1 - 9 * s - bodyTop) / pitch + 1;
 
-    int line[64];
+    int line[LINES_MAX];
     int total = TableLines(line);
     g_total = total;
     int cl = 0;
@@ -276,7 +278,7 @@ static void DrawTable(S32 px0, S32 px1, S32 py0, S32 py1) {
     SetClip(px0 + 1, py0 + 1, px1 - 1, py1 - 1);
     for (int k = scroll; k < scroll + visible; k++) {
         S32 y = bodyTop + (k - scroll) * pitch;
-        MoreOptionsLine &d = g_lines[g_lineCount < 63 ? g_lineCount++ : 63];
+        MoreOptionsLine &d = g_lines[g_lineCount < LINES_MAX - 1 ? g_lineCount++ : LINES_MAX - 1];
         memset(&d, 0, sizeof d);
         d.x0 = px0 + 8, d.x1 = px1 - 8, d.y0 = y - s, d.y1 = y + 9 * s - 1;
         d.textLeft = nameX;

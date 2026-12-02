@@ -134,12 +134,15 @@ void Options_HostFrame() {
 }
 
 // Keys held as the menu opens (the Enter or the button that opened it) do not press.
+// Nor do they repeat: as today's menu waits for them to be let go (InitWaitNoInput), a key
+// held through the opening counts from its next press.
 void Options_HostReset() {
     MyGetInput();
     for (int k = 0; k < KEY_COUNT; k++) {
         const HostKey &m = kKeys[k];
         s_down[k] = KeyDown(m.key) || KeyDown(m.alt) || KeyDown(m.pad) || KeyDown(m.pad2) || MenusDown(k);
         s_pressed[k] = false;
+        s_repeatAt[k] = 0xFFFFFFFFu; // a press sets it again
     }
     memset(&s_ptr, 0, sizeof s_ptr);
     s_rightHeld = (Click & 2) != 0;

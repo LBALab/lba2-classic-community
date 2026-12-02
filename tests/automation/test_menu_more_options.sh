@@ -31,7 +31,7 @@ LOG="$(user_dir)/adeline.log"
 CFG="$(user_dir)/lba2.cfg"
 cfg_has() { tr -d '\r' <"$CFG" | grep -qx "$1"; } # lba2.cfg is written with CRLF line ends
 OUT="$(mktemp_ext .txt)"
-trap 'rm -f "$OUT"' EXIT
+trap 'rm -f "$OUT"; _lib_cleanup' EXIT # and lib.sh's, which this one replaces
 
 # play <resolution> <language> <console commands>: the commands run once the save has settled.
 play() {
@@ -104,4 +104,9 @@ closes=$(grep -c '^menu: close menu' "$LOG")
 # 6. F10 is scancode 67 (F4 is 61).
 run 640x480 English "key 67 2 60"
 
-pass "$n rows walked, steps written, a fix moves the master to Custom, 7 captures, opened twice from today's menu, F10 leaves"
+# 7. Up held from play through F4 neither presses nor repeats; once let go, a press moves one row.
+play 640x480 English "key up 150; key 61 3 20; key up 2 180; key esc 2 220"
+moves=$(cursor_rows | wc -l | tr -d ' ')
+[ "$moves" = 1 ] || fail "Up held through the opening moved the cursor $moves times, want 1 (the press after it)"
+
+pass "$n rows walked, steps written, a fix moves the master to Custom, 7 captures, opened twice from today's menu, F10 leaves, a held key waits"
