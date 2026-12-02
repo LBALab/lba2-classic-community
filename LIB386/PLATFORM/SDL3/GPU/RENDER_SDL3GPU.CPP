@@ -294,6 +294,7 @@ static const float s_quadVerts[16] = {
 static void S3_TargetDestroy(void);
 static void S3_DestroyContext(void);
 static void S3_FlushDraws(void);
+static void S3_ApplyPresentMode(void);
 
 //──────────────────────────────────────────────────────────────────────────
 // Shader and pipeline creation
@@ -1198,9 +1199,7 @@ static S32 S3_CreateContext(U32 resX, U32 resY) {
     }
 
     s_swapchainFormat = SDL_GetGPUSwapchainTextureFormat(s_device, s_window);
-    SDL_SetGPUSwapchainParameters(s_device, s_window,
-                                  SDL_GPU_SWAPCHAINCOMPOSITION_SDR,
-                                  s_presentMode);
+    S3_ApplyPresentMode();
 
     s_shaderFormat = S3_SelectShaderFormat();
     if (s_shaderFormat == 0) {
@@ -1223,14 +1222,32 @@ static S32 S3_CreateContext(U32 resX, U32 resY) {
 /* Present pacing. IMMEDIATE uncaps the frame rate; VSYNC blocks the acquire
    on the display. Recorded even before the device exists so Init can apply
    the mode the config asked for. */
+/* The wanted present mode, or the nearest one the window offers. Vsync off
+   asks for IMMEDIATE, which not every driver offers; MAILBOX is the next best
+   (no wait for the display), and VSYNC is always there. */
+static void S3_ApplyPresentMode(void) {
+    SDL_GPUPresentMode mode = s_presentMode;
+
+    if (s_device == NULL || s_window == NULL) {
+        return;
+    }
+    if (mode == SDL_GPU_PRESENTMODE_IMMEDIATE &&
+        !SDL_WindowSupportsGPUPresentMode(s_device, s_window, mode)) {
+        mode = SDL_GPU_PRESENTMODE_MAILBOX;
+    }
+    if (mode == SDL_GPU_PRESENTMODE_MAILBOX &&
+        !SDL_WindowSupportsGPUPresentMode(s_device, s_window, mode)) {
+        mode = SDL_GPU_PRESENTMODE_VSYNC;
+    }
+    if (!SDL_SetGPUSwapchainParameters(s_device, s_window, SDL_GPU_SWAPCHAINCOMPOSITION_SDR, mode)) {
+        Platform_Log(PLATFORM_LOG_WARN, "[SDL3GPU] present mode %d refused: %s", (int)mode, SDL_GetError());
+    }
+}
+
 static void S3_SetVSync(S32 enabled) {
     s_presentMode = enabled ? SDL_GPU_PRESENTMODE_VSYNC
                             : SDL_GPU_PRESENTMODE_IMMEDIATE;
-    if (s_device != NULL && s_window != NULL) {
-        SDL_SetGPUSwapchainParameters(s_device, s_window,
-                                      SDL_GPU_SWAPCHAINCOMPOSITION_SDR,
-                                      s_presentMode);
-    }
+    S3_ApplyPresentMode();
 }
 
 static void S3_DestroyContext(void) {
