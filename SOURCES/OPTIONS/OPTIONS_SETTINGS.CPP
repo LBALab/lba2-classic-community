@@ -13,39 +13,61 @@
 #include "OPTIONS_SETTINGS.H"
 
 #include "OPTIONS_LANG.H"
+#include "OPTIONS_TEXT.H"
 #include "OPTIONS_TRACE.H"
+#include "OPTIONS_UI.H"
 
 #include "../CONFIG_FILE.H"
 #include "../MESSAGE.H"
 #include "../RETAILFIX.H"
 #include "../SETTINGS.H"
 
-#include <assert.h>
 #include <stdio.h>
 #include <string.h>
 
 // ───────────────────────────── More options' rows ─────────────────────────────
 
-// A group is a table where rows are declared (ConfigFile_SettingTable's order), in the order
-// the page lists them. Its rows are the player's settings, or tuning values a preset will put
-// back to their defaults (the plan's "What a preset leaves alone").
+// A group is a settings table (one of ConfigFile_SettingTable's), in the order the page lists
+// them, named by a console name its table holds so a reordered table list cannot relabel it.
+// Its rows are the player's settings, or tuning values a preset will put back to their
+// defaults (the plan's "What a preset leaves alone").
 struct GroupDef {
-    S32 table;
+    const char *cvar;
     TuningGroup group;
 };
 static const GroupDef kGroups[] = {
-    {3, {"Auto camera", "The Auto camera's timings, zones and HD framing.", false}},
-    {1, {"Mouse", "How the mouse turns the camera, and where the cursor may go.", true}},
-    {2, {"Gamepad", "The right stick's camera and the stick deadzone.", true}},
-    {0, {"Graphics", "The GPU renderers' scale, texture filter and scene.", true}},
-    {4, {"Sound", "The CD music's volume.", true}},
-    {5,
+    {"cam_recenter_delay", {"Auto camera", "The Auto camera's timings, zones and HD framing.", false}},
+    {"mouse_confine", {"Mouse", "How the mouse turns the camera, and where the cursor may go.", true}},
+    {"pad_deadzone", {"Gamepad", "The right stick's camera and the stick deadzone.", true}},
+    {"quality", {"Graphics", "The GPU renderers' scale, texture filter and scene.", true}},
+    {"snd_cd", {"Sound", "The CD music's volume.", true}},
+    {"fix_retail",
      {"Fix retail bugs",
       "Bugs of the 1997 game. Yes fixes them all, No plays by the original's rules, Custom lets "
       "each switch decide.",
       true}},
 };
 enum { GROUP_COUNT = sizeof kGroups / sizeof kGroups[0] };
+
+// The words of More options in the Text language: Fix retail bugs, a player's setting, as it
+// read on today's Advanced options (MENU_LABELS.TSV). The rest of the page is the settings
+// tables' English, as the menu plan has the tuning rows until their own texts come.
+struct Word {
+    const char *english;
+    int label;
+};
+static const Word kWords[] = {
+    {"Fix retail bugs", MENU_LABEL_FIX_RETAIL_BUGS},
+    {"No", MENU_LABEL_RETAIL_FIXES_NO},
+    {"Yes", MENU_LABEL_RETAIL_FIXES_YES},
+    {"Custom", MENU_LABEL_RETAIL_FIXES_CUSTOM},
+};
+static const char *InLang(const char *english, int lang) {
+    for (size_t i = 0; lang > 0 && i < sizeof kWords / sizeof kWords[0]; i++)
+        if (!strcmp(kWords[i].english, english))
+            return MenuText_In(LABEL(kWords[i].label), lang);
+    return english;
+}
 
 // Rows with a console name that today's Options pages already show, or that come to More
 // options at a later step: they are not listed.
@@ -58,8 +80,27 @@ static const char *const kNotListed[] = {
 
 // What the settings tables do not say. A row not named here is a switch when its values are
 // 0 and 1, else a number that steps by one.
-// A choice that steps by a rule of its own (RetailFix_MenuNext); NULL: in order, round.
-typedef S32 NextRule(S32 dir);
+// A row that steps by a rule of its own, from its value; NULL: by its step, or in order, round.
+typedef S32 NextRule(S32 value, S32 dir);
+
+// Fix retail bugs: Custom once a fix is changed (RETAILFIX.H).
+static S32 RetailNext(S32 value, S32 dir) {
+    (void)value;
+    return RetailFix_MenuNext(dir);
+}
+
+// The GPU scale's tiers are 1, 2 and 4: a 3 is stored as 4 (CONFIG_FILE.CPP's
+// ApplyRenderQuality), so stepping by one would never come down from 4.
+static S32 QualityNext(S32 value, S32 dir) {
+    static const S32 kTiers[] = {1, 2, 4};
+    const int last = (int)(sizeof kTiers / sizeof kTiers[0]) - 1;
+    int at = 0;
+    while (at < last && kTiers[at] < value)
+        at++;
+    at += dir < 0 ? -1 : 1;
+    return kTiers[at < 0 ? 0 : at > last ? last
+                                         : at];
+}
 struct RowDef {
     const char *cvar;
     TuningKind kind;
@@ -84,9 +125,10 @@ static const RowDef kRowDefs[] = {
     {"cam_mouse_drag", TUNING_CHOICE, 1, {"Free orbit", "Right-drag"}, false, false, NULL},
     {"cam_glide", TUNING_NUMBER, 5, {NULL}, false, false, NULL},
     {"pad_deadzone", TUNING_NUMBER, 500, {NULL}, false, false, NULL},
-    {"quality", TUNING_NUMBER, 1, {NULL}, false, false, NULL},
+    {"quality", TUNING_NUMBER, 1, {NULL}, false, false, QualityNext},
+    {"gpuscene", TUNING_TOGGLE, 1, {NULL}, true, false, NULL}, // phased GPU scene layers
     {"snd_cd", TUNING_NUMBER, 8, {NULL}, false, false, NULL},
-    {"fix_retail", TUNING_CHOICE, 1, {"No", "Yes", "Custom"}, false, true, RetailFix_MenuNext},
+    {"fix_retail", TUNING_CHOICE, 1, {"No", "Yes", "Custom"}, false, true, RetailNext},
 };
 
 static TuningRow s_rows[TUNING_MAX];
@@ -119,9 +161,10 @@ static int Bound(S32 v) {
 }
 
 static void AddRow(int group, const T_SETTING *s) {
-    assert(s_count < TUNING_MAX && "More options holds every listed row (TUNING_MAX)");
-    if (s_count >= TUNING_MAX)
+    if (s_count >= TUNING_MAX) {
+        Menu_Trace("problem More options: %s left out, the page holds %d rows (TUNING_MAX)", s->cvar, TUNING_MAX);
         return;
+    }
     const RowDef *d = DefOf(s->cvar);
     TuningRow &t = s_rows[s_count];
     memset(&t, 0, sizeof t);
@@ -144,12 +187,43 @@ static void AddRow(int group, const T_SETTING *s) {
     s_settings[s_count++] = s;
 }
 
+// The settings table that holds a console name; NULL when none does.
+static const T_SETTING *TableOf(const char *cvar, S32 *count) {
+    S32 n = 0;
+    const T_SETTING *table;
+    for (S32 t = 0; (table = ConfigFile_SettingTable(t, &n)) != NULL; t++)
+        for (S32 i = 0; i < n; i++)
+            if (table[i].cvar && !strcmp(table[i].cvar, cvar)) {
+                *count = n;
+                return table;
+            }
+    *count = 0;
+    return NULL;
+}
+
+// Every console name the lists above give is a row of a settings table, so a misspelt or
+// renamed one is said, not shown as a row with a default kind and step. Said in the trace, in
+// every build: tests/automation/test_menu_more_options.sh fails on a "problem" line.
+static void CheckNames() {
+    S32 n;
+    for (size_t i = 0; i < sizeof kGroups / sizeof kGroups[0]; i++)
+        if (!TableOf(kGroups[i].cvar, &n))
+            Menu_Trace("problem More options: no settings table holds %s (kGroups)", kGroups[i].cvar);
+    for (size_t i = 0; i < sizeof kRowDefs / sizeof kRowDefs[0]; i++)
+        if (!TableOf(kRowDefs[i].cvar, &n))
+            Menu_Trace("problem More options: no setting is named %s (kRowDefs)", kRowDefs[i].cvar);
+    for (size_t i = 0; i < sizeof kNotListed / sizeof kNotListed[0]; i++)
+        if (!TableOf(kNotListed[i], &n))
+            Menu_Trace("problem More options: no setting is named %s (kNotListed)", kNotListed[i]);
+}
+
 static void Build() {
     if (s_count)
         return;
+    CheckNames();
     for (int g = 0; g < GROUP_COUNT; g++) {
         S32 n = 0;
-        const T_SETTING *table = ConfigFile_SettingTable(kGroups[g].table, &n);
+        const T_SETTING *table = TableOf(kGroups[g].cvar, &n);
         for (S32 i = 0; i < n; i++) {
             const RowDef *d = table[i].cvar ? DefOf(table[i].cvar) : NULL;
             if (Listed(table[i]) && d && d->first)
@@ -164,7 +238,12 @@ static void Build() {
 }
 
 int Tuning_GroupCount() { return GROUP_COUNT; }
-const TuningGroup &Tuning_Group(int g) { return kGroups[g].group; }
+const TuningGroup &Tuning_Group(int g) {
+    static TuningGroup shown[GROUP_COUNT];
+    shown[g] = kGroups[g].group;
+    shown[g].name = InLang(shown[g].name, Ui_Lang());
+    return shown[g];
+}
 int Tuning_Count() {
     Build();
     return s_count;
@@ -178,28 +257,29 @@ int Tuning_Value(int i) {
     return (int)*s_settings[i]->value;
 }
 
-const char *Tuning_ValueText(int i, int v, char *buf, size_t n) {
+static const char *ValueTextIn(int i, int v, char *buf, size_t n, int lang) {
     const TuningRow &t = Tuning_Row(i);
     if (t.kind == TUNING_TOGGLE)
         snprintf(buf, n, "%s", v ? "On" : "Off");
     else if (t.kind == TUNING_CHOICE && v >= t.min && v - t.min < 4 && t.names[v - t.min])
-        snprintf(buf, n, "%s", t.names[v - t.min]);
+        snprintf(buf, n, "%s", InLang(t.names[v - t.min], lang));
     else
         snprintf(buf, n, "%d", v);
     return buf;
 }
+const char *Tuning_ValueText(int i, int v, char *buf, size_t n) { return ValueTextIn(i, v, buf, n, Ui_Lang()); }
 
 static void Put(int i, int v, const char *how) {
     Settings_Apply(s_settings[i], (S32)v);
     char buf[24];
-    Menu_Trace("%s %s=%s", how, s_rows[i].name, Tuning_ValueText(i, Tuning_Value(i), buf, sizeof buf));
+    Menu_Trace("%s %s=%s", how, s_rows[i].name, ValueTextIn(i, Tuning_Value(i), buf, sizeof buf, 0));
 }
 
 void Tuning_Step(int i, int dir) {
     const TuningRow &t = Tuning_Row(i);
     int v = Tuning_Value(i);
     if (s_defs[i] && s_defs[i]->next) {
-        v = (int)s_defs[i]->next(dir); // Fix retail bugs: Custom once a fix is changed
+        v = (int)s_defs[i]->next((S32)v, (S32)dir);
     } else if (t.kind == TUNING_NUMBER) {
         const long w = (long)v + (long)dir * t.step;
         v = w < t.min ? t.min : w > t.max ? t.max
@@ -236,19 +316,28 @@ void Tuning_Get(int *out) {
     for (int i = 0; i < Tuning_Count(); i++)
         out[i] = Tuning_Value(i);
 }
+// Writing many rows at once, a group's master row goes after its parts: a part written after
+// it would move it again (a retail fix puts Fix retail bugs on Custom, RetailFix_FixChanged),
+// as RETAILFIX.CPP keeps its master last in its table for the cfg reader.
+static bool LastInBulk(int i) { return s_defs[i] && s_defs[i]->first; }
+
 void Tuning_Put(const int *in) {
-    for (int i = 0; i < Tuning_Count(); i++)
-        if (in[i] != Tuning_Value(i))
-            Settings_Apply(s_settings[i], (S32)in[i]);
+    for (int pass = 0; pass < 2; pass++)
+        for (int i = 0; i < Tuning_Count(); i++)
+            if (LastInBulk(i) == (pass == 1) && in[i] != Tuning_Value(i))
+                Settings_Apply(s_settings[i], (S32)in[i]);
 }
 void Tuning_Defaults() {
-    for (int i = 0; i < Tuning_Count(); i++)
-        Tuning_Default(i);
+    for (int pass = 0; pass < 2; pass++)
+        for (int i = 0; i < Tuning_Count(); i++)
+            if (LastInBulk(i) == (pass == 1))
+                Tuning_Default(i);
 }
 void Tuning_PresetDefaults() {
-    for (int i = 0; i < Tuning_Count(); i++)
-        if (Tuning_PresetsSet(i))
-            Tuning_Default(i);
+    for (int pass = 0; pass < 2; pass++)
+        for (int i = 0; i < Tuning_Count(); i++)
+            if (LastInBulk(i) == (pass == 1) && Tuning_PresetsSet(i))
+                Tuning_Default(i);
 }
 bool Tuning_AnyChanged() {
     for (int i = 0; i < Tuning_Count(); i++)

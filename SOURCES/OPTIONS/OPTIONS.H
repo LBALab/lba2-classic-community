@@ -4,6 +4,8 @@
 #include <stdio.h>
 
 void Menu_Init();
+// The menu started as Menu_Init starts it, but open on one page alone: Esc there leaves.
+void Menu_OpenAlone(int page);
 // How many fake saves Menu_Init and Menu_Reset make (20 unless --saves says).
 void Menu_SetSavesAtStart(int n);
 // What the pretend game plays (a save's name, AUTOSAVE, or "" for a new game), for the self test.

@@ -73,6 +73,11 @@ MENU_LABEL_MARK_CURRENT	(current)	(actuel)	(aktuell)	(actual)	(attuale)	(atual)
 MENU_LABEL_MODERN	Modern	Moderne	Modern	Moderno	Moderno	Moderno
 MENU_LABEL_MODERN_CHANGED	Modern, changed	Moderne, modifié	Modern, geändert	Moderno, cambiado	Moderno, modificato	Moderno, alterado
 MENU_LABEL_MORE_OPTIONS	More options	Plus d'options	Weitere Optionen	Más opciones	Altre opzioni	Mais opções
+MENU_LABEL_DEFAULT	Default	Défaut	Standard	Por defecto	Predefinito	Padrão
+MENU_LABEL_FIX_RETAIL_BUGS	Fix retail bugs	Bugs d'origine	Originalfehler	Fallos originales	Bug originali	Bugs originais
+MENU_LABEL_RETAIL_FIXES_NO	No	non corrigés	nicht behoben	sin corregir	non corretti	não corrigidos
+MENU_LABEL_RETAIL_FIXES_YES	Yes	corrigés	behoben	corregidos	corretti	corrigidos
+MENU_LABEL_RETAIL_FIXES_CUSTOM	Custom	sur mesure	angepasst	a medida	su misura	sob medida
 MENU_LABEL_NO_KEEP_IT	No, keep it	Non, la garder	Nein, behalten	No, conservarla	No, tienilo	Não, manter
 MENU_LABEL_NO_KEEP_MODERN	No, keep Modern	Non, garder Moderne	Nein, Modern behalten	No, mantener Moderno	No, tieni Moderno	Não, manter Moderno
 MENU_LABEL_NO_KEEP_MY_GAME	No, keep my game	Non, garder ma partie	Nein, mein Spiel behalten	No, mantener mi partida	No, tieni la mia partita	Não, manter o meu jogo

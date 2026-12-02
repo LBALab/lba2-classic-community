@@ -37,7 +37,7 @@
 #include "CONFIG_FILE.H"         /* ConfigFile_MarkVSyncSetThisRun, ConfigFile_Setting (Display's rendering rows) */
 #include "RENDER_SWITCH.H"       /* Renderer_OweRedraw: the scene drawn whole after a full-screen picture */
 #include "UI_LAYOUT.H"           /* UI_CENTER_X, UI_VCENTER_OFS */
-#include "OPTIONS/OPTIONS_RUN.H" /* the new menu: Options_Run, Options_RunMore, MenuSystemChoice */
+#include "OPTIONS/OPTIONS_RUN.H" /* the new menu: Options_Run, Options_RunMore */
 
 #include <dirent.h>
 #include <stdint.h>
@@ -76,6 +76,7 @@
 
 U8 CoulTextMenu = COUL_TEXT_MENU;
 S32 LargeurMenu = 550;
+S32 MenuSystemChoice = MENU_SYSTEM_ORIGINAL;
 
 #ifdef DEMO
 S32 FlagShowEndDemo = FALSE;

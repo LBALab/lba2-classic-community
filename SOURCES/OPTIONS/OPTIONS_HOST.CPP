@@ -7,12 +7,12 @@
 // menu does, so the logical screen and the physical one are the same here.
 #include "OPTIONS_HOST.H"
 
-#include "OPTIONS_RUN.H"
+#include "OPTIONS_ANSWER.H"
 
-#include "../FLOW.H"
 #include "../INPUT.H"
 
 #include <SVGA/SCREEN.H>
+#include <SYSTEM/INPUT.H> /* Input */
 #include <SYSTEM/KEYBOARD.H>
 #include <SYSTEM/KEYBOARD_KEYS.H>
 #include <SYSTEM/MOUSE.H>
@@ -83,10 +83,15 @@ U32 Host_TimeMs() {
 
 static bool KeyDown(U32 code) { return code && CheckKey(code); }
 
+// The game's Menus input (I_MENUS: Esc, a rebound menu key, the pad's menu button) goes back,
+// as it leaves today's menu.
+static bool MenusDown(int k) { return k == KEY_ESC && (Input & I_MENUS) != 0; }
+
+static bool s_rightHeld;
+
 static void ReadPointer() {
     const bool moved = MouseConsumeMotionFlag();
     const bool wasHeld = s_ptr.held;
-    static bool rightHeld;
     s_ptr.moved = moved;
     s_ptr.x = (S32)MouseX;
     s_ptr.y = (S32)MouseY;
@@ -94,8 +99,8 @@ static void ReadPointer() {
     s_ptr.pressed = s_ptr.held && !wasHeld;
     s_ptr.released = !s_ptr.held && wasHeld;
     const bool right = (Click & 2) != 0;
-    s_ptr.rightPressed = right && !rightHeld;
-    rightHeld = right;
+    s_ptr.rightPressed = right && !s_rightHeld;
+    s_rightHeld = right;
     s_ptr.wheel = ConsumeMouseWheelY();
     if (s_ptr.moved || s_ptr.pressed || s_ptr.rightPressed || s_ptr.wheel) {
         s_lastPad = false;
@@ -112,12 +117,13 @@ void Options_HostFrame() {
         const HostKey &m = kKeys[k];
         const bool key = Taken(k) && (KeyDown(m.key) || KeyDown(m.alt));
         const bool pad = Taken(k) && (KeyDown(m.pad) || KeyDown(m.pad2));
-        const bool down = key || pad;
+        const bool down = key || pad || MenusDown(k); // a Menus input says nothing of keys or pad
         s_pressed[k] = false;
         if (down && !s_down[k]) {
             s_pressed[k] = true;
             s_repeatAt[k] = now + REPEAT_FIRST_MS;
-            s_lastPad = pad && !key;
+            if (key || pad)
+                s_lastPad = pad && !key;
             s_lastPointer = POINTER_NONE;
         } else if (down && k <= KEY_RIGHT && now >= s_repeatAt[k]) {
             s_pressed[k] = true;
@@ -132,10 +138,11 @@ void Options_HostReset() {
     MyGetInput();
     for (int k = 0; k < KEY_COUNT; k++) {
         const HostKey &m = kKeys[k];
-        s_down[k] = KeyDown(m.key) || KeyDown(m.alt) || KeyDown(m.pad) || KeyDown(m.pad2);
+        s_down[k] = KeyDown(m.key) || KeyDown(m.alt) || KeyDown(m.pad) || KeyDown(m.pad2) || MenusDown(k);
         s_pressed[k] = false;
     }
     memset(&s_ptr, 0, sizeof s_ptr);
+    s_rightHeld = (Click & 2) != 0;
     s_ptr.x = (S32)MouseX;
     s_ptr.y = (S32)MouseY;
     s_ptr.held = (Click & 1) != 0;

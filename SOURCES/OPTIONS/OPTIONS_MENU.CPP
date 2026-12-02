@@ -511,6 +511,12 @@ void Menu_Init() {
     g_menuPages[P_SAVE] = kMenuGamePages[2];
     Game_Start();
     g_menuNote = NO_TEXT;
+    // Nothing of a menu run before is left up: a question, the console, a toast. (lba2cc opens
+    // the menu more than once a run.)
+    g_menuAsking = NULL;
+    g_menuConsole = CON_CLOSED;
+    g_menuToast[0] = 0;
+    g_menuToastUntil = 0;
     // Every start opens on the game menu, a fresh install's too, on Modern: nothing is asked and
     // nothing plays before the player could open Options (decided 2026-11-16).
     g_menuDepth = 1;
@@ -520,6 +526,12 @@ void Menu_Init() {
     g_layoutWide = Menu_Wide() ? 1 : 0;
     Menu_Trace("init layout=%s logical=%ux%u", Menu_Wide() ? "wide" : "column", (unsigned)Host_LogicalW(),
                (unsigned)Host_LogicalH());
+}
+
+void Menu_OpenAlone(int page) {
+    Menu_Init();
+    g_menuDepth = 0;
+    Menu_Push(page);
 }
 
 // What Yes does on each of the menu's questions.

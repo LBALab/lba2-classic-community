@@ -9,7 +9,7 @@
 #include "OPTIONS_PIECES.H"
 #include "OPTIONS_TEXT.H"
 #include "OPTIONS_UI.H"
-#include "OPTIONS_RUN.H"
+#include "OPTIONS_ANSWER.H"
 
 #include "../C_EXTERN.H"
 #include "../ANIMTEX.H"
@@ -843,7 +843,7 @@ S32 Voice_Draw(const Voice &v, S32 x0, S32 y0, S32 width, S32 maxLines, S32 *nee
 }
 
 // ───────────────────────────── The game's own state ─────────────────────────────
-// What the host and the loop read of the game (OPTIONS_RUN.H): here, so this is the menu's one
+// What the host and the loop read of the game (OPTIONS_ANSWER.H): here, so this is the menu's one
 // file with C_EXTERN.H in front of it.
 
 S32 Options_GameKey(void) { return MyKey; }

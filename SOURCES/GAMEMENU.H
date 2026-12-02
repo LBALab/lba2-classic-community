@@ -8,6 +8,12 @@
 extern S32 FlagShowEndDemo;
 #endif
 
+/* Which menu Options opens: today's (Original), or the new one in SOURCES/OPTIONS (lba2cc).
+   Experimental: the console's menu_system and lba2.cfg's MenuSystem; no preset sets it. */
+enum MenuSystem { MENU_SYSTEM_ORIGINAL,
+                  MENU_SYSTEM_LBA2CC };
+extern S32 MenuSystemChoice;
+
 /*--------------------------------------------------------------------------*/
 extern Func_Init3DView Init3DView;
 /*--------------------------------------------------------------------------*/
