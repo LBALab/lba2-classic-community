@@ -58,7 +58,9 @@ lba2cc --help                 print the player-facing flag list and exit (an unk
                               install. Explicit saves still work: the menu's Save, and the
                               console's `savebug`, which writes to the bugs directory
        --load <slot>          restore a save before the loop starts
-       --exec "<cmd>;<cmd>"   run console commands (';'-separated) on the first tick
+       --exec "<cmd>;<cmd>"   run console commands (';'-separated) on the first tick.
+                              A second --exec is refused; put several commands in
+                              one --exec, separated by ';'.
        --exec-at <T> "<cmds>" run console commands at tick T; repeatable. Use this when a
                               command depends on a scene change having settled: a `cube`
                               change only applies on the NEXT frame, so

@@ -174,7 +174,7 @@ ring_defaults() {
     local work="$1" scene="$2" follow="$3" flip line="" tick=1 n=0 execs=()
     ring_scene "$scene"
     # In chunks on ticks of their own: a console line is cut off at its buffer, about a
-    # kilobyte, and only the last --exec of a run is kept.
+    # kilobyte, and a second --exec in a run is refused.
     for flip in "${RING_FLIPS[@]}"; do
         line="$line${flip%%=*}; ${flip%%=*}; "
         n=$((n + 1))
