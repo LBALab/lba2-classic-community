@@ -117,6 +117,9 @@ lba2.cfg stores user preferences and last-save info. Read at startup, written at
 | PresentFilter | Filter that stretches the frame to the window, nearest by default. Console cvar `gfx_presentfilter` | ReadConfigFile / WriteConfigFile | Options → Display ("Scaling") |
 | RetailFixes | Fix retail bugs: 0 no, 1 yes (default), 2 custom. Console cvar `fix_retail`. See "Retail fixes" below | RetailFix_ReadConfig / RetailFix_WriteConfig | Options → Advanced options → More options |
 | RetailFixFoundObjWalk | A direction held through a found-item popup still moves Twinsen afterwards. 1 (default) on. Console cvar `fix_found_obj_walk`. Applies only while `RetailFixes` is 2 | RetailFix_ReadConfig / RetailFix_WriteConfig | Options → Advanced options → More options |
+| RetailFixPenguinPickups | Some Meca-Penguins found lying about set your count to one instead of adding one: the Temple of Bú's, the one backstage at Otringal's bar (not on the US CD, which has no penguin there) and the one in the Emperor's room on Island CX. 1 (default) adds one. Console cvar `fix_penguin_pickups`. Applies only while `RetailFixes` is 2 | RetailFix_ReadConfig / RetailFix_WriteConfig | Options → Advanced options → More options |
+| RetailFixWanniesClover | The clover box in the Wannie mine comes back each visit: its script never sets the flag it tests. 1 (default) sets it as the box is taken; a box taken so stays taken with the fix later off. Console cvar `fix_wannies_clover`. Applies only while `RetailFixes` is 2 | RetailFix_ReadConfig / RetailFix_WriteConfig | Options → Advanced options → More options |
+| RetailFixSharedClover | The clover boxes in the hideout under Celebration and in Island CX's secret passage share one flag, so taking either loses the other. 1 (default) gives the passage's box a flag of its own, kept once set even if the fix is switched off. A save that took one of the two boxes before the fix can't tell which: the fix counts it as the hideout's, so if it was the passage's, the passage gives its box once more. Console cvar `fix_shared_clover`. Applies only while `RetailFixes` is 2 | RetailFix_ReadConfig / RetailFix_WriteConfig | Options → Advanced options → More options |
 | RetailFixTerrainSeams | Hairline seams show between the cubes of the outdoor ground. 1 (default) draws the terrain, sea and sky on the 1997 integer path, with no seams and the same on every platform; 0 keeps the float path the rest of the game uses, as lba2cc drew it before. Console cvar `fix_terrain_seams`. Applies only while `RetailFixes` is 2 | RetailFix_ReadConfig / RetailFix_WriteConfig | Options → Advanced options → More options |
 
 ### Retail fixes
@@ -139,7 +142,12 @@ later changes the rules from then on and does not undo what it wrote.
 
 A replay runs a fix the way its recording did: every fix row and the master row are recorded. A
 recording made before `RetailFixTerrainSeams` existed replays with it off, whatever `RetailFixes`
-says ([RECORDING.md](RECORDING.md)).
+says ([RECORDING.md](RECORDING.md)). So does one made before any later fix.
+
+Some bugs are in the game data, the life scripts, not in the engine: a pickup that sets a count
+where it should add to it. Their fixes override the one instruction as it runs, matched by the
+scene, the object, the instruction's place in its script and its bytes; a release whose data
+differs there is left alone. Such a fix applies from the next instruction it reaches.
 
 ## How a key is declared
 

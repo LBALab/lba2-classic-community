@@ -7,9 +7,23 @@
 #include <SYSTEM/LE.H>
 #include <SYSTEM/LOG.H> // lifetrace
 #include "AMBIANCE.H"
+#include "RETAILSCRIPT.H" /* the 1997 data's script slips, under their retail fixes */
 
 U8 *PtrPrg;
 U8 TypeAnswer;
+
+/* The override for the instruction at `ins` in `ptrobj`'s life script, its retail
+   fix switched on: NULL for every instruction but the few RETAILSCRIPT.CPP names.
+   A variable a fix moved stays moved once the fix has written it, switched on or
+   off: the script goes on reading where the fix wrote (RETAILSCRIPT.H). */
+static const T_RETAIL_SCRIPT *RetailScriptAt(const T_OBJET *ptrobj, const U8 *ins) {
+    const T_RETAIL_SCRIPT *s = RetailScript_Find((S32)NumCube, (S32)(ptrobj - ListObjet), (S32)(ins - ptrobj->PtrLife), ins);
+    if (s == NULL)
+        return NULL;
+    if (RetailFix_On(s->Fix))
+        return s;
+    return s->Action == RETAIL_SCRIPT_VAR && ListVarGame[s->Var] != 0 ? s : NULL;
+}
 
 extern S32 InvSelect; // INVENT.CPP
 
@@ -268,10 +282,17 @@ void DoFuncLife(T_OBJET *ptrobj) {
     }
 
         //---------------------------------------------------------------------------
-    case LF_VAR_GAME:
-        Value = ListVarGame[*PtrPrg++];
+    case LF_VAR_GAME: {
+        /* (a game variable two scripts both use for themselves: #751. The instruction
+           is the opcode before the function's byte) */
+        const T_RETAIL_SCRIPT *slip = RetailScriptAt(ptrobj, PtrPrg - 2);
+        num = *PtrPrg++;
+        if (slip != NULL && slip->Action == RETAIL_SCRIPT_VAR)
+            num = slip->Var;
+        Value = ListVarGame[num];
         TypeAnswer = RET_S16;
         break;
+    }
 
         //---------------------------------------------------------------------------
     case LF_USE_INVENTORY:
@@ -1362,9 +1383,20 @@ void DoLife(U8 numobj) {
             break;
 
             //---------------------------------------------------------------------------
-        case LM_SET_VAR_GAME:
+        case LM_SET_VAR_GAME: {
+            /* (a pickup that sets a count where it should add to it: #749; a variable two
+               scripts both use for themselves: #751) */
+            const T_RETAIL_SCRIPT *slip = RetailScriptAt(ptrobj, PtrPrg - 1);
             num = *PtrPrg++;
-            ListVarGame[num] = ReadLE_S16(PtrPrg);
+            if (slip != NULL && slip->Action == RETAIL_SCRIPT_VAR)
+                num = slip->Var;
+            if (slip != NULL && slip->Action == RETAIL_SCRIPT_ADD) {
+                if (ListVarGame[num] + ReadLE_S16(PtrPrg) < MAX_S16)
+                    ListVarGame[num] += ReadLE_S16(PtrPrg);
+                else
+                    ListVarGame[num] = MAX_S16;
+            } else
+                ListVarGame[num] = ReadLE_S16(PtrPrg);
 
             if (num == FLAG_MONEY) {
                 if (Planet >= 2)
@@ -1376,6 +1408,7 @@ void DoLife(U8 numobj) {
             PtrPrg += 2;
             LIFETRACE_ACT("SET game_var[%d] = %d", (int)num, (int)ListVarGame[num]);
             break;
+        }
 
             //---------------------------------------------------------------------------
         case LM_ADD_VAR_GAME:
@@ -1699,11 +1732,18 @@ void DoLife(U8 numobj) {
             break;
 
             //---------------------------------------------------------------------------
-        case LM_INC_CLOVER_BOX:
+        case LM_INC_CLOVER_BOX: {
+            /* (a clover box whose script never sets the flag it tests: #750) */
+            const T_RETAIL_SCRIPT *slip = RetailScriptAt(ptrobj, PtrPrg - 1);
             if (NbCloverBox < MAX_CLOVER_BOX) {
                 NbCloverBox++;
             }
+            if (slip != NULL && slip->Action == RETAIL_SCRIPT_SET_TOO) {
+                ListVarGame[slip->Var] = 1;
+                LIFETRACE_ACT("SET game_var[%d] = 1 (retail fix)", (int)slip->Var);
+            }
             break;
+        }
 
             //---------------------------------------------------------------------------
         case LM_OBJ_COL:

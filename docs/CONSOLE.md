@@ -111,6 +111,9 @@ Get/set with `varname` (print value) or `varname value` (set).
 | **fix_retail** | int | Fix retail bugs: 0 no (the original's rules), 1 yes, 2 custom (each `fix_` setting decides). The first row of More options' Fix retail bugs group (Options → Advanced options → More options). See [CONFIG.md](CONFIG.md#retail-fixes). |
 | **menu_system** | int | Which menu Options opens: 0 original (today's menu, the default), 1 lba2cc (the new menu, experimental; for now it opens on More options). `MenuSystem` in `lba2.cfg`. No preset sets it. |
 | **fix_found_obj_walk** | bool | Retail fix: a direction held through a found-item popup still moves Twinsen afterwards. Setting it switches `fix_retail` to 2. |
+| **fix_penguin_pickups** | bool | Retail fix: three Meca-Penguins found lying about set your count to one instead of adding one. Setting it switches `fix_retail` to 2. |
+| **fix_wannies_clover** | bool | Retail fix: the clover box in the Wannie mine comes back each visit. Setting it switches `fix_retail` to 2. |
+| **fix_shared_clover** | bool | Retail fix: Celebration's and Island CX's clover boxes share a flag (in an old save, a taken one counts as Celebration's). Setting it switches `fix_retail` to 2. |
 | **fix_terrain_seams** | bool | Retail fix: hairline seams show between the cubes of the outdoor ground. On, the terrain, sea and sky draw on the 1997 integer path. Setting it switches `fix_retail` to 2. |
 
 ## Layout
