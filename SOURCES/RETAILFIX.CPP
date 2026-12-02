@@ -37,7 +37,7 @@ static const T_SETTING RetailFixSettings[] = {
        Added after the header carried every row. */
     {"RetailFixPenguinPickups", NULL, "fix_penguin_pickups", &RetailFixOn[RETAIL_FIX_PENGUIN_PICKUPS], SETTING_TRUTHY,
      1, 0, 1, NULL, NULL, RetailFix_FixChanged, NULL,
-     "Retail fix: some Meca-Penguins found lying about set your count to one instead of adding one (a count it kept stays in the save)",
+     "Retail fix: three Meca-Penguins found lying about set your count to one instead of adding one",
      SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
     /* #750. The clover box in the Wannie mine (scene 100, object 5) tests game
        variable 242 and never sets it (RETAILSCRIPT.CPP; GERELIFE.CPP's
@@ -52,8 +52,8 @@ static const T_SETTING RetailFixSettings[] = {
        Added after the header carried every row. */
     {"RetailFixSharedClover", NULL, "fix_shared_clover", &RetailFixOn[RETAIL_FIX_SHARED_CLOVER], SETTING_TRUTHY,
      1, 0, 1, NULL, NULL, RetailFix_FixChanged, NULL,
-     "Retail fix: the clover boxes under Celebration and on Island CX share one flag, so taking one loses the other "
-     "(a save that took one before the fix counts it as Celebration's)",
+     "Retail fix: Celebration's and Island CX's clover boxes share a flag (in an old save, a taken one counts as "
+     "Celebration's)",
      SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
     {"RetailFixes", NULL, "fix_retail", &RetailFixes, SETTING_OR_DEFAULT, RETAIL_FIXES_YES, RETAIL_FIXES_NO,
      RETAIL_FIXES_CUSTOM, NULL, NULL, NULL, NULL,
