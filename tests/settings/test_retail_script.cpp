@@ -59,11 +59,27 @@ static void test_the_wannies_clover_box_sets_its_flag(void) {
     ASSERT_EQ_INT(242, s->Var);
 }
 
+/* #751: the Island CX passage's clover box reads and writes 247, not the 244 it shared
+   with the hideout's; the hideout's own script is left on 244. */
+static void test_the_cx_clover_box_has_a_flag_of_its_own(void) {
+    static const U8 test244[3] = {12, 15, 244};
+    static const U8 set244[4] = {36, 244, 1, 0};
+    const T_RETAIL_SCRIPT *read = RetailScript_Find(180, 16, 7, test244);
+    const T_RETAIL_SCRIPT *write = RetailScript_Find(180, 16, 21, set244);
+    ASSERT_TRUE(read != NULL && write != NULL);
+    ASSERT_EQ_INT(RETAIL_FIX_SHARED_CLOVER, read->Fix);
+    ASSERT_EQ_INT(RETAIL_SCRIPT_VAR, read->Action);
+    ASSERT_EQ_INT(247, read->Var);
+    ASSERT_EQ_INT(247, write->Var);
+    ASSERT_TRUE(RetailScript_Find(129, 6, 27, set244) == NULL);
+}
+
 int main(void) {
     RUN_TEST(test_every_row_finds_itself);
     RUN_TEST(test_anything_else_is_left_alone);
     RUN_TEST(test_the_penguin_pickups_add);
     RUN_TEST(test_the_wannies_clover_box_sets_its_flag);
+    RUN_TEST(test_the_cx_clover_box_has_a_flag_of_its_own);
     TEST_SUMMARY();
     return test_failures != 0;
 }

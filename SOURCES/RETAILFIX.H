@@ -29,6 +29,7 @@ typedef enum {
     RETAIL_FIX_TERRAIN_SEAMS,   /* hairline seams between the outdoor ground's cubes */
     RETAIL_FIX_PENGUIN_PICKUPS, /* three Meca-Penguin pickups set the count to 1 (RETAILSCRIPT.H) */
     RETAIL_FIX_WANNIES_CLOVER,  /* the Wannie mine's clover box never sets its flag (RETAILSCRIPT.H) */
+    RETAIL_FIX_SHARED_CLOVER,   /* two clover boxes share one flag (RETAILSCRIPT.H) */
     RETAIL_FIX_COUNT
 } T_RETAIL_FIX;
 

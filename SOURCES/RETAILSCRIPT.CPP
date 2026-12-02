@@ -17,6 +17,14 @@ static const T_RETAIL_SCRIPT RetailScripts[] = {
        game does, so it is back each visit. Matched on the INC_CLOVER_BOX and the
        first SAMPLE's opcode and sample, 662. */
     {100, 5, 100, RETAIL_FIX_WANNIES_CLOVER, RETAIL_SCRIPT_SET_TOO, 242, 4, {66 /* LM_INC_CLOVER_BOX */, 122 /* LM_SAMPLE */, 0x96, 0x02}},
+    /* #751. The clover box in the hideout under Celebration (scene 129, object
+       6) and the one in Island CX's secret passage (180, 16) both keep game
+       variable 244: either taken, the other is lost -- the hideout's gone, the
+       passage's a plain bonus. The passage's reads and writes go to 247, which
+       nothing in the game uses: the IF VAR_GAME at offset 7 and the
+       SET_VAR_GAME 244 1 at 21. */
+    {180, 16, 7, RETAIL_FIX_SHARED_CLOVER, RETAIL_SCRIPT_VAR, 247, 3, {12 /* LM_IF */, 15 /* LF_VAR_GAME */, 244, 0}},
+    {180, 16, 21, RETAIL_FIX_SHARED_CLOVER, RETAIL_SCRIPT_VAR, 247, 4, {36 /* LM_SET_VAR_GAME */, 244, 1, 0}},
 };
 #define RETAIL_SCRIPT_COUNT ((S32)(sizeof(RetailScripts) / sizeof(RetailScripts[0])))
 

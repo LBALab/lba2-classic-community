@@ -4,7 +4,7 @@
 /* See RETAILFIX.H. */
 
 S32 RetailFixes = RETAIL_FIXES_YES;
-static S32 RetailFixOn[RETAIL_FIX_COUNT] = {1, 1, 1, 1};
+static S32 RetailFixOn[RETAIL_FIX_COUNT] = {1, 1, 1, 1, 1};
 
 static void RetailFix_FixChanged(S32 value);
 
@@ -45,6 +45,14 @@ static const T_SETTING RetailFixSettings[] = {
     {"RetailFixWanniesClover", NULL, "fix_wannies_clover", &RetailFixOn[RETAIL_FIX_WANNIES_CLOVER], SETTING_TRUTHY,
      1, 0, 1, NULL, NULL, RetailFix_FixChanged, NULL,
      "Retail fix: the clover box in the Wannie mine comes back each visit (one taken with the fix on stays taken)",
+     SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
+    /* #751. The clover boxes under Celebration (scene 129) and on Island CX
+       (180) both keep game variable 244; the CX one moves to 247, which nothing
+       else uses (RETAILSCRIPT.CPP; GERELIFE.CPP's VAR_GAME and SET_VAR_GAME).
+       Added after the header carried every row. */
+    {"RetailFixSharedClover", NULL, "fix_shared_clover", &RetailFixOn[RETAIL_FIX_SHARED_CLOVER], SETTING_TRUTHY,
+     1, 0, 1, NULL, NULL, RetailFix_FixChanged, NULL,
+     "Retail fix: the clover boxes under Celebration and on Island CX share one flag, so taking one loses the other",
      SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
     {"RetailFixes", NULL, "fix_retail", &RetailFixes, SETTING_OR_DEFAULT, RETAIL_FIXES_YES, RETAIL_FIXES_NO,
      RETAIL_FIXES_CUSTOM, NULL, NULL, NULL, NULL,

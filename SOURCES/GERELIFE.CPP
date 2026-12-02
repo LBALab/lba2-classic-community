@@ -276,10 +276,17 @@ void DoFuncLife(T_OBJET *ptrobj) {
     }
 
         //---------------------------------------------------------------------------
-    case LF_VAR_GAME:
-        Value = ListVarGame[*PtrPrg++];
+    case LF_VAR_GAME: {
+        /* (a game variable two scripts both use for themselves: #751. The instruction
+           is the opcode before the function's byte) */
+        const T_RETAIL_SCRIPT *slip = RetailScriptAt(ptrobj, PtrPrg - 2);
+        num = *PtrPrg++;
+        if (slip != NULL && slip->Action == RETAIL_SCRIPT_VAR)
+            num = slip->Var;
+        Value = ListVarGame[num];
         TypeAnswer = RET_S16;
         break;
+    }
 
         //---------------------------------------------------------------------------
     case LF_USE_INVENTORY:
@@ -1371,9 +1378,12 @@ void DoLife(U8 numobj) {
 
             //---------------------------------------------------------------------------
         case LM_SET_VAR_GAME: {
-            /* (a pickup that sets a count where it should add to it: #749) */
+            /* (a pickup that sets a count where it should add to it: #749; a variable two
+               scripts both use for themselves: #751) */
             const T_RETAIL_SCRIPT *slip = RetailScriptAt(ptrobj, PtrPrg - 1);
             num = *PtrPrg++;
+            if (slip != NULL && slip->Action == RETAIL_SCRIPT_VAR)
+                num = slip->Var;
             if (slip != NULL && slip->Action == RETAIL_SCRIPT_ADD) {
                 if (ListVarGame[num] + ReadLE_S16(PtrPrg) < MAX_S16)
                     ListVarGame[num] += ReadLE_S16(PtrPrg);

@@ -81,6 +81,7 @@ booting anything.
 | `RetailFixTerrainSeams` | `fix_terrain_seams` | TRUTHY | 1 | 0..1 | 0 | yes | retail fix: permanent (#144, added later) |
 | `RetailFixPenguinPickups` | `fix_penguin_pickups` | TRUTHY | 1 | 0..1 | 0 | yes | retail fix: permanent (#749, added later) |
 | `RetailFixWanniesClover` | `fix_wannies_clover` | TRUTHY | 1 | 0..1 | 0 | yes | retail fix: permanent (#750, added later) |
+| `RetailFixSharedClover` | `fix_shared_clover` | TRUTHY | 1 | 0..1 | 0 | yes | retail fix: permanent (#751, added later) |
 | `RetailFixes` | `fix_retail` | OR_DEFAULT | 1 | 0..2 | 0 | yes | master: permanent |
 
 - cfg keys follow the cfg's CamelCase and cvars the console's prefix_snake, as every other row
@@ -205,7 +206,7 @@ alone does not decide it.
 | #423 | Discreet mode: rotation snaps on release | fix | one check; either suggested fix changes heading, so changes play |
 | #749 | some penguin pickups set the count to 1 | fix | game-data fix, below: an override at the opcode (RETAILSCRIPT.CPP) |
 | #750 | Wannie mines clover box respawns | fix | game-data fix, below: an override at the opcode (RETAILSCRIPT.CPP) |
-| #751 | two clover boxes share one quest flag | fix | game-data fix, below |
+| #751 | two clover boxes share one quest flag | fix | game-data fix, below: an override at the opcode (RETAILSCRIPT.CPP) |
 | #600 | Distance2D/3D overflow | port bug | not retail: restore the original, no setting (below) |
 | #707 | one-brick skip at an outdoor scene boundary | fix (decided 2026-10-19) | two code paths, below |
 | #538 | NPCs respawn on every outdoor crossing | enhancement (decided 2026-10-19) | two code paths, below |
