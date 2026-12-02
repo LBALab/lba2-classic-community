@@ -1672,7 +1672,8 @@ int Control_InputPending(void) {
  * is polling, a poll is a rendered frame.
  */
 
-#define CONTROL_KEY_MAX_HOLDS 8
+/* Sixteen: a walk into a menu three pages deep and back out, armed at once. */
+#define CONTROL_KEY_MAX_HOLDS 16
 
 typedef struct {
     U32 scancode;

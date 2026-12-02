@@ -536,12 +536,18 @@ door:
 
 | File | Answers |
 |---|---|
-| `OPTIONS_RUN.CPP` | the loop's caller: the door in `OptionsMenu` and the More options row, each frame's input, update, draw and present, and `menu_system` |
+| `OPTIONS_RUN.CPP` | the loop's caller: the door in `OptionsMenu` and the More options row, each frame's input, update, draw and present (which menu Options opens, `menu_system`, is `GAMEMENU.H`'s `MenuSystemChoice`) |
 | `OPTIONS_HOST.CPP` | the host: keys and pad buttons, the pointer, the clock, the screen |
 | `OPTIONS_UI.CPP` | drawing and text: the font, the frames, the plasma, the voice, the labels and help; and the game state the others read (the last key, the backdrop, fullscreen, the `ui` capture) |
 | `OPTIONS_SETTINGS.CPP` | the settings: More options' rows from the settings tables, through `Settings_Apply` |
 | `OPTIONS_PAGES.CPP` | the page tables, empty until M2 fills the Options pages, and the look |
 | `OPTIONS_GAME.CPP` | stand-ins for the game, Keys and buttons and What's new until their pages come |
+
+The rest of lba2cc includes `OPTIONS_RUN.H` alone; the answer files call each other through
+`OPTIONS_ANSWER.H`, which the carried files never include. lba2cc links every file into one
+namespace, so what the menu's files share carries the menu's prefix (decided 2026-12-03):
+functions `Menu_`, the loop's state `g_menu`, the settings door `MenuSettings_`, so `Settings_`
+stays `SETTINGS.H`'s. A name a page's file keeps to itself is `static` there.
 
 What stays where it is: the values in the six settings tables
 ([SOURCES/SETTINGS.H](../../SOURCES/SETTINGS.H)), with the fields S2 adds; the labels in
@@ -749,7 +755,8 @@ turns; the writer ends a window with `@P`, as `TEXT.HQR` ends a 1997 dialogue pa
 - **The Text row changes the whole menu** (decided 2026-11-12): labels, values, page titles,
   answers, the column heads and the legend's words, not only the help. The 1997 rows keep their
   `TEXT.HQR` text; every new label comes in the six languages, as M2 says. Key names, numbers
-  and More options' tuning rows stay as they are. A text is translated where it is drawn and
+  and More options' tuning rows stay as they are, but for Fix retail bugs, a player's setting,
+  which keeps the words today's Advanced options gave it. A text is translated where it is drawn and
   measured, so every width the layout takes is the translated one.
 - **Every window fits two lines in every language.** Measured on the 1997 game's own `TEXT.HQR`,
   its translations of a sentence run 1.1 times the English typically and up to 1.5 times

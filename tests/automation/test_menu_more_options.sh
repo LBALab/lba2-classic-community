@@ -11,6 +11,13 @@
 #      Custom (RetailFix_FixChanged), as the console does.
 #   4. The page opens and is captured whole in the six Text languages at 1920x1080, and in
 #      English at 640x480.
+#   5. With today's menu (menu_system 0, the default), Options > Advanced options > More
+#      options opens the page; Esc goes back to Advanced options, and Enter opens it again.
+#   6. The game's Menus input (F10 on the keyboard, Start on a pad) leaves the page, as it
+#      leaves today's menu.
+#
+# No run may trace a "problem" line: a console name in More options' own lists that names no
+# setting, or a row left out because the page is full.
 #
 # The menu writes "menu: ..." trace lines to adeline.log; the checks read those.
 # Tier: medium
@@ -31,8 +38,10 @@ play() {
     rm -f "$LOG" "$CFG"
     timeout "$LBA2_TEST_TIMEOUT" "$LBA2_BIN" --headless --no-autosave --language "$2" \
         --resolution "$1" --vsync on ${NO_PACE[@]+"${NO_PACE[@]}"} --load "$(engine_path "$SAVE")" \
-        --exec-at 60 "menu_system 1; $3" --fixed-dt 16 --tick 300 --exit >"$OUT" 2>&1 \
+        --exec-at 60 "${MENU_SYSTEM-menu_system 1; }$3" --fixed-dt 16 --tick "${TICKS:-300}" --exit >"$OUT" 2>&1 \
         || fail "run '$3' at $1 in $2 returned non-zero"
+    ! grep -q -- '--language: invalid' "$OUT" || fail "--language $2 was refused, so the run was in English"
+    ! grep '^menu: problem' "$LOG" || fail "More options traced a problem"
 }
 # run <resolution> <language> <keys>: F4 opens the page from play, the keys walk it, and it closes.
 run() {
@@ -71,8 +80,8 @@ cfg_has 'RetailFixes: 2' || fail "the master is not Custom after a fix changed"
 
 # 4. Every Text language at the top of the resolution list, English at its foot, captured as
 # presented.
-for spot in 640x480:English 1920x1080:English 1920x1080:Francais 1920x1080:Deutsch \
-    1920x1080:Espanol 1920x1080:Italiano 1920x1080:Portugues; do
+# The short codes: --language takes "Français" with its cedilla, not "Francais".
+for spot in 640x480:EN 1920x1080:EN 1920x1080:FR 1920x1080:DE 1920x1080:SP 1920x1080:IT 1920x1080:PO; do
     res=${spot%%:*} lang=${spot#*:}
     out="$(mktemp_ext .png)"
     play "$res" "$lang" "ui menu-options $(engine_path "$out")"
@@ -83,4 +92,16 @@ for spot in 640x480:English 1920x1080:English 1920x1080:Francais 1920x1080:Deuts
     rm -f "$out"
 done
 
-pass "$n rows walked, steps written, a fix moves the master to Custom, 7 captures"
+# 5. Today's menu: Options' Advanced options is two rows up from its first, More options one
+# row up from Advanced options' first. Each opening is a menu loop of its own (init), closed
+# by Esc back to Advanced options; then Esc twice leaves Advanced options and Options.
+MENU_SYSTEM= TICKS=600 play 640x480 English "key 61 3; key up 2 40; key up 2 70; key enter 2 100; \
+key up 2 140; key enter 2 170; key esc 2 230; key enter 2 280; key esc 2 340; key esc 2 400; key esc 2 460"
+opens=$(grep -c '^menu: open page=More options' "$LOG")
+closes=$(grep -c '^menu: close menu' "$LOG")
+[ "$opens" = 2 ] && [ "$closes" = 2 ] || fail "today's menu opened More options $opens times and closed it $closes times, want 2 and 2"
+
+# 6. F10 is scancode 67 (F4 is 61).
+run 640x480 English "key 67 2 60"
+
+pass "$n rows walked, steps written, a fix moves the master to Custom, 7 captures, opened twice from today's menu, F10 leaves"
