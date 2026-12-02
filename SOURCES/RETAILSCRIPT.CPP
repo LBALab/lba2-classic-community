@@ -37,8 +37,9 @@ const T_RETAIL_SCRIPT *RetailScript_Find(S32 scene, S32 obj, S32 offset, const U
         const T_RETAIL_SCRIPT *s = &RetailScripts[i];
         if (s->Scene != scene || s->Obj != obj || s->Offset != offset)
             continue;
-        for (k = 0; k < s->Len && code[k] == s->Bytes[k]; k++) {
-        }
+        k = 0;
+        while (k < s->Len && code[k] == s->Bytes[k])
+            k++;
         if (k == s->Len)
             return s;
     }
