@@ -2,16 +2,17 @@
 
 #include "CONFIG_FILE.H"
 #include "SETTINGS.H"
-#include "CONSOLE/CONSOLE.H" /* Console_SetToggleScancode */
-#include "CONTROL.H"         /* Control_Has* / Control_Get*: the per-run overrides */
-#include "DIRECTORIES.H"     /* the cfg's path */
-#include "DISTRIB.H"         /* Distrib_* : the release the data says it is */
-#include "FOLLOWCAM.H"       /* the Auto camera's settings */
-#include "FOLLOWCAM_CFG.H"   /* and their defaults */
-#include "GAMEMENU.H"        /* SetDetailLevel */
-#include "INPUT.H"           /* Read/WriteInputConfig, Read/WriteGamepadConfig */
-#include "JOYSTICK.H"        /* JoystickDeadzone */
-#include "MOUSE_CAPTURE.H"   /* MouseConfine */
+#include "CONSOLE/CONSOLE.H"     /* Console_SetToggleScancode */
+#include "CONTROL.H"             /* Control_Has* / Control_Get*: the per-run overrides */
+#include "DIRECTORIES.H"         /* the cfg's path */
+#include "DISTRIB.H"             /* Distrib_* : the release the data says it is */
+#include "FOLLOWCAM.H"           /* the Auto camera's settings */
+#include "FOLLOWCAM_CFG.H"       /* and their defaults */
+#include "GAMEMENU.H"            /* SetDetailLevel */
+#include "INPUT.H"               /* Read/WriteInputConfig, Read/WriteGamepadConfig */
+#include "JOYSTICK.H"            /* JoystickDeadzone */
+#include "MOUSE_CAPTURE.H"       /* MouseConfine */
+#include "OPTIONS/OPTIONS_RUN.H" /* MenuSystemChoice */
 #include "RES_SWITCH.H"
 #include "RETAILFIX.H"         /* the retail fixes' settings */
 #include <PLATFORM/PLATFORM.H> /* PLATFORM_FILTER_*, and why a mode was refused */
@@ -256,6 +257,11 @@ static const T_SETTING BootSettings[] = {
      SETTING_NOT_RECORDED},
     {"FixedTimestep", NULL, NULL, &FixedTimestep, SETTING_OR_DEFAULT, 16, 0, 100,
      &StoredFixedTimestep, ForcedFixedTimestep, NULL, &SourceFixedTimestep, NULL, SETTING_NOT_RECORDED},
+    /* Which menu Options opens (SOURCES/OPTIONS/OPTIONS_RUN.H). Experimental, and no preset
+       sets it: switching menus changes no other value. */
+    {"MenuSystem", NULL, "menu_system", &MenuSystemChoice, SETTING_OR_DEFAULT, MENU_SYSTEM_ORIGINAL,
+     MENU_SYSTEM_ORIGINAL, MENU_SYSTEM_LBA2CC, NULL, NULL, NULL, NULL,
+     "Menu system: 0 original (today's menu), 1 lba2cc (the new menu, experimental)", SETTING_NOT_RECORDED},
 };
 #define BOOT_SETTING_COUNT ((S32)(sizeof(BootSettings) / sizeof(BootSettings[0])))
 

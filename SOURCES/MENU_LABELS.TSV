@@ -37,9 +37,6 @@ MENU_LABEL_VSYNC_OFF	Vsync OFF	Vsync OFF	Vsync OFF	Vsync OFF	Vsync OFF	Vsync OFF
 MENU_LABEL_MOVIE_ORIGINAL	Movies at original size	Vidéos en taille d'origine	Videos in Originalgröße	Vídeos en tamaño original	Video in dimensione originale	Vídeos em tamanho original
 MENU_LABEL_MOVIE_FIT	Movies fit to screen	Vidéos ajustées à l'écran	Videos an Bildschirm angepasst	Vídeos ajustados a pantalla	Video adattati allo schermo	Vídeos ajustados à tela
 MENU_LABEL_KEYCFG_FOOTER	<%s> Exit   <%s> Select   <%s> Clear	<%s> Quitter   <%s> Touche   <%s> Effacer	<%s> Ende   <%s> Taste   <%s> Leeren	<%s> Salir   <%s> Tecla   <%s> Borrar	<%s> Esci   <%s> Tasto   <%s> Cancella	<%s> Sair   <%s> Tecla   <%s> Apagar
-MENU_LABEL_RETAIL_FIXES_YES	Fix retail bugs: Yes	Bugs d'origine : corrigés	Originalfehler: behoben	Fallos originales: corregidos	Bug originali: corretti	Bugs originais: corrigidos
-MENU_LABEL_RETAIL_FIXES_NO	Fix retail bugs: No	Bugs d'origine : non corrigés	Originalfehler: nicht behoben	Fallos originales: sin corregir	Bug originali: non corretti	Bugs originais: não corrigidos
-MENU_LABEL_RETAIL_FIXES_CUSTOM	Fix retail bugs: Custom	Bugs d'origine : sur mesure	Originalfehler: angepasst	Fallos originales: a medida	Bug originali: su misura	Bugs originais: sob medida
 MENU_LABEL_TEXFILTER_OFF	Texture filter: Off	Filtrage textures : non	Texturfilter: aus	Filtro de texturas: no	Filtro texture: no	Filtro de texturas: não
 MENU_LABEL_TEXFILTER_HORIZONTAL	Texture filter: Horizontal	Filtrage textures : horizontal	Texturfilter: horizontal	Filtro de texturas: horizontal	Filtro texture: orizzontale	Filtro de texturas: horizontal
 MENU_LABEL_TEXFILTER_BILINEAR	Texture filter: Bilinear	Filtrage textures : bilinéaire	Texturfilter: bilinear	Filtro de texturas: bilineal	Filtro texture: bilineare	Filtro de texturas: bilinear
@@ -48,3 +45,44 @@ MENU_LABEL_DITHER_ON	Dithered shading: On	Tramage : oui	Dithering: an	Tramado: s
 MENU_LABEL_PRESENT_NEAREST	Scaling: Nearest	Mise à l'échelle : brute	Skalierung: direkt	Escalado: directo	Ridimensionamento: diretto	Escala: direta
 MENU_LABEL_PRESENT_LINEAR	Scaling: Linear	Mise à l'échelle : linéaire	Skalierung: linear	Escalado: lineal	Ridimensionamento: lineare	Escala: linear
 MENU_LABEL_PRESENT_PIXELART	Scaling: Pixel art	Mise à l'échelle : pixel art	Skalierung: Pixel-Art	Escalado: pixel art	Ridimensionamento: pixel art	Escala: pixel art
+
+# The new menu's own (SOURCES/OPTIONS), carried from the menu prototype with its stand-in
+# translations, not yet reviewed by native speakers. M1 shows More options and its legend;
+# the rest are named by the loop's questions and pages that come later.
+MENU_LABEL_ADJUST	Adjust	Régler	Regeln	Ajustar	Regola	Ajustar
+MENU_LABEL_ANSWER	Answer	Répondre	Antworten	Responder	Rispondi	Responder
+MENU_LABEL_CANCEL	Cancel	Annuler	Abbrechen	Cancelar	Annulla	Cancelar
+MENU_LABEL_CHANGE	Change	Changer	Ändern	Cambiar	Cambia	Mudar
+MENU_LABEL_CHANGED	Changed	Modifié	Geändert	Cambiado	Modificato	Alterado
+MENU_LABEL_CHOOSE	Choose	Choisir	Wählen	Elegir	Scegli	Escolher
+MENU_LABEL_CLASSIC	Classic	Classique	Klassisch	Clásico	Classico	Clássico
+MENU_LABEL_CLASSIC_CHANGED	Classic, changed	Classique, modifié	Klassisch, geändert	Clásico, cambiado	Classico, modificato	Clássico, alterado
+MENU_LABEL_CLOSE	Close	Fermer	Schließen	Cerrar	Chiudi	Fechar
+MENU_LABEL_CONFIRM_CLASSIC_PRESET	Confirm Classic preset	Confirmer le préréglage Classique	Voreinstellung Klassisch bestätigen	Confirmar preajuste Clásico	Conferma preimpostazione Classico	Confirmar predefinição Clássico
+MENU_LABEL_CONFIRM_DELETE	Confirm delete	Confirmer la suppression	Löschen bestätigen	Confirmar borrado	Conferma eliminazione	Confirmar eliminação
+MENU_LABEL_CONFIRM_NEW_GAME	Confirm new game	Confirmer la nouvelle partie	Neues Spiel bestätigen	Confirmar nueva partida	Conferma nuova partita	Confirmar novo jogo
+MENU_LABEL_CONFIRM_SAVE	Confirm save	Confirmer la sauvegarde	Speichern bestätigen	Confirmar guardado	Conferma salvataggio	Confirmar gravação
+MENU_LABEL_CONFIRM_SETTINGS_RESET	Confirm settings reset	Confirmer la réinitialisation	Zurücksetzen bestätigen	Confirmar restablecimiento	Conferma ripristino	Confirmar reposição
+MENU_LABEL_DELETE	Delete	Supprimer	Löschen	Borrar	Elimina	Apagar
+MENU_LABEL_LEGEND_BACK	legend|Back	Retour	Zurück	Atrás	Indietro	Voltar
+MENU_LABEL_LEGEND_MORE	legend|More	Suite	Mehr	Más	Altro	Mais
+MENU_LABEL_LEGEND_RESUME	legend|Resume	Reprendre	Fortsetzen	Continuar	Riprendi	Continuar
+MENU_LABEL_LOAD	Load	Charger	Laden	Cargar	Carica	Carregar
+MENU_LABEL_MARK_CHANGED	(changed)	(modifié)	(geändert)	(cambiado)	(modificato)	(alterado)
+MENU_LABEL_MARK_CURRENT	(current)	(actuel)	(aktuell)	(actual)	(attuale)	(atual)
+MENU_LABEL_MODERN	Modern	Moderne	Modern	Moderno	Moderno	Moderno
+MENU_LABEL_MODERN_CHANGED	Modern, changed	Moderne, modifié	Modern, geändert	Moderno, cambiado	Moderno, modificato	Moderno, alterado
+MENU_LABEL_MORE_OPTIONS	More options	Plus d'options	Weitere Optionen	Más opciones	Altre opzioni	Mais opções
+MENU_LABEL_NO_KEEP_IT	No, keep it	Non, la garder	Nein, behalten	No, conservarla	No, tienilo	Não, manter
+MENU_LABEL_NO_KEEP_MODERN	No, keep Modern	Non, garder Moderne	Nein, Modern behalten	No, mantener Moderno	No, tieni Moderno	Não, manter Moderno
+MENU_LABEL_NO_KEEP_MY_GAME	No, keep my game	Non, garder ma partie	Nein, mein Spiel behalten	No, mantener mi partida	No, tieni la mia partita	Não, manter o meu jogo
+MENU_LABEL_NO_KEEP_MY_SETTINGS	No, keep my settings	Non, garder mes réglages	Nein, meine Einstellungen behalten	No, mantener mis ajustes	No, tieni le mie impostazioni	Não, manter as minhas definições
+MENU_LABEL_OPEN	Open	Ouvrir	Öffnen	Abrir	Apri	Abrir
+MENU_LABEL_PRESET	Preset	Préréglage	Voreinstellung	Preajuste	Preimpostazione	Predefinição
+MENU_LABEL_RESTORE	Restore	Rétablir	Wiederherstellen	Restablecer	Ripristina	Repor
+MENU_LABEL_SAVE	Save	Sauvegarder	Speichern	Guardar	Salva	Gravar
+MENU_LABEL_YES_DELETE	Yes, delete it	Oui, la supprimer	Ja, löschen	Sí, borrarla	Sì, eliminalo	Sim, apagar
+MENU_LABEL_YES_PLAY_CLASSIC	Yes, play Classic	Oui, jouer en Classique	Ja, Klassisch spielen	Sí, jugar en Clásico	Sì, gioca in Classico	Sim, jogar em Clássico
+MENU_LABEL_YES_RESET_SETTINGS	Yes, reset settings	Oui, réinitialiser	Ja, zurücksetzen	Sí, restablecer	Sì, ripristina	Sim, repor
+MENU_LABEL_YES_SAVE_OVER	Yes, save over it	Oui, l'écraser	Ja, überschreiben	Sí, sobrescribirla	Sì, sovrascrivilo	Sim, gravar por cima
+MENU_LABEL_YES_START_AGAIN	Yes, start again	Oui, recommencer	Ja, neu anfangen	Sí, empezar de nuevo	Sì, ricomincia	Sim, recomeçar

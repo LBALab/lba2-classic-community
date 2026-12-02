@@ -1,0 +1,18 @@
+# The new menu's voice texts (SOURCES/OPTIONS): its questions, messages and help lines, in the
+# six languages. One row per text: its id, then English, French, German, Spanish, Italian,
+# Portuguese, separated by tabs, in UTF-8. Lines starting with # and empty lines are skipped.
+#
+# cmake/gen_menu_text.cmake turns this file into MENU_HELP.H and MENU_HELP.CPP in the build
+# folder, as it does MENU_LABELS.TSV, with the same checks. Carried from the menu prototype
+# with its stand-in translations, not yet reviewed by native speakers.
+MENU_HELP_ASK_CLASSIC	Play as in 1997? Sound and keys stay as they are.	Jouer comme en 1997 ? Le son et les touches restent tels quels.	Wie 1997 spielen? Ton und Tasten bleiben, wie sie sind.	¿Jugar como en 1997? El sonido y las teclas se quedan como están.	Giocare come nel 1997? Audio e tasti restano come sono.	Jogar como em 1997? O som e as teclas ficam como estão.
+MENU_HELP_ASK_DELETE	Delete this save? It cannot be brought back.	Supprimer cette sauvegarde ? Elle ne pourra pas être récupérée.	Diesen Spielstand löschen? Er lässt sich nicht zurückholen.	¿Borrar esta partida? No se puede recuperar.	Eliminare questo salvataggio? Non si potrà recuperare.	Apagar esta gravação? Não se pode recuperar.
+MENU_HELP_ASK_NEW_GAME	Start a new game? The game in progress ends; your saves stay.	Nouvelle partie ? La partie en cours s'arrête ; vos sauvegardes restent.	Neues Spiel beginnen? Das laufende Spiel endet, Ihre Spielstände bleiben.	¿Empezar una partida nueva? La partida en curso termina; lo guardado se queda.	Iniziare una nuova partita? La partita in corso finisce; i tuoi salvataggi restano.	Começar um jogo novo? O jogo em curso acaba; as tuas gravações ficam.
+MENU_HELP_ASK_RESET_SETTINGS	Put every setting back as a fresh install has it?	Remettre chaque réglage comme à une nouvelle installation ?	Alle Einstellungen wie nach einer Neuinstallation zurücksetzen?	¿Devolver todos los ajustes a como están en una instalación nueva?	Riportare ogni impostazione a come è dopo una nuova installazione?	Repor todas as definições como numa instalação nova?
+MENU_HELP_ASK_SAVE_OVER	Save over this save? It becomes the game as it is now.	Écraser cette sauvegarde ? Elle devient la partie telle qu'elle est maintenant.	Diesen Spielstand überschreiben? Er wird zum Spiel, wie es jetzt ist.	¿Sobrescribir esta partida? Pasa a ser el juego tal como está ahora.	Sovrascrivere questo salvataggio? Diventa la partita così com'è ora.	Gravar por cima desta gravação? Passa a ser o jogo tal como está agora.
+MENU_HELP_GAME_SAVED	Game saved.	Partie sauvegardée.	Spiel gespeichert.	Partida guardada.	Partita salvata.	Jogo gravado.
+MENU_HELP_LIST_AND	 and 	 et 	 und 	 y 	 e 	 e 
+MENU_HELP_LIST_AND_MORE	 and %d more	 et %d de plus	 und %d weitere	 y %d más	 e altri %d	 e mais %d
+MENU_HELP_PRESET_CHANGED	You changed some of its settings. Restore puts them back.	Vous avez changé certains de ses réglages. Rétablir les remet.	Einige Einstellungen geändert. Wiederherstellen setzt sie zurück.	Cambiaste algunos de sus ajustes. Restablecer los devuelve.	Hai cambiato alcune impostazioni. Ripristina le rimette.	Mudaste algumas definições. Repor volta a pô-las.
+MENU_HELP_UNDO_PUTS_BACK	Puts back what you had: %s.	Remet ce que vous aviez : %s.	Stellt wieder her, was Sie hatten: %s.	Devuelve lo que tenías: %s.	Rimette quello che avevi: %s.	Repõe o que tinha: %s.
+MENU_HELP_WHATS_NEW_LINE	What's new: Options.	Nouveautés : Options.	Neuigkeiten: Optionen.	Novedades: Opciones.	Novità: Opzioni.	Novidades: Opções.

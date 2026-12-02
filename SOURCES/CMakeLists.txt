@@ -36,6 +36,12 @@ set(SOURCES_FILES_ASM_DOS DEC_XCF.ASM HERCUL_A.ASM KEYB.ASM)
 
 list(APPEND SOURCES_FILES CONSOLE/CONSOLE_CMD.CPP)
 list(APPEND SOURCES_FILES ASSET_PREFLIGHT.CPP)
+# The new menu (docs/plan/MENU_PLAN.md). OPTIONS_MENU.CPP, OPTIONS_DRAW.CPP and OPTIONS_MORE.CPP
+# and the headers they include are the same files the menu prototype builds; the others are
+# lba2cc's answers to the doors those headers declare.
+list(APPEND SOURCES_FILES OPTIONS/OPTIONS_MENU.CPP OPTIONS/OPTIONS_DRAW.CPP OPTIONS/OPTIONS_MORE.CPP
+     OPTIONS/OPTIONS_RUN.CPP OPTIONS/OPTIONS_HOST.CPP OPTIONS/OPTIONS_UI.CPP OPTIONS/OPTIONS_SETTINGS.CPP
+     OPTIONS/OPTIONS_PAGES.CPP OPTIONS/OPTIONS_GAME.CPP)
 if(WIN32)
     list(APPEND SOURCES_FILES_WIN ${CMAKE_BINARY_DIR}/packaging/lba2cc.rc)
 endif()
@@ -56,14 +62,14 @@ endif()
 # on-device automation lane, which needs argv and an exit code the Activity
 # cannot give it.
 if(ANDROID AND NOT LBA2_ANDROID_EXECUTABLE)
-    add_library(${LBA2_EXECUTABLE_NAME} SHARED ${SOURCES_FILES} ${SOURCES_FILES_ASM} ${SOURCES_FILES_WIN} ${SOURCES_FILES_MACOS} ${EMBEDDED_LBA2_CFG_CPP} ${MENU_LABELS_CPP})
+    add_library(${LBA2_EXECUTABLE_NAME} SHARED ${SOURCES_FILES} ${SOURCES_FILES_ASM} ${SOURCES_FILES_WIN} ${SOURCES_FILES_MACOS} ${EMBEDDED_LBA2_CFG_CPP} ${MENU_LABELS_CPP} ${MENU_HELP_CPP})
     # The APK ships the library as libmain.so, the name SDL's activity loads, and a
     # tombstone names a library by its SONAME. Matching them lets a tombstone and
     # the engine's crash block name the same module.
     set_target_properties(${LBA2_EXECUTABLE_NAME} PROPERTIES NO_SONAME ON)
     target_link_options(${LBA2_EXECUTABLE_NAME} PRIVATE -Wl,-soname,libmain.so)
 else()
-    add_executable(${LBA2_EXECUTABLE_NAME} ${SOURCES_FILES} ${SOURCES_FILES_ASM} ${SOURCES_FILES_WIN} ${SOURCES_FILES_MACOS} ${EMBEDDED_LBA2_CFG_CPP} ${MENU_LABELS_CPP})
+    add_executable(${LBA2_EXECUTABLE_NAME} ${SOURCES_FILES} ${SOURCES_FILES_ASM} ${SOURCES_FILES_WIN} ${SOURCES_FILES_MACOS} ${EMBEDDED_LBA2_CFG_CPP} ${MENU_LABELS_CPP} ${MENU_HELP_CPP})
 endif()
 target_sources(${LBA2_EXECUTABLE_NAME} PRIVATE $<TARGET_OBJECTS:lba2_platform_entry>)
 if(LBA2_GAMEPAD_STICK_LAYOUT)
