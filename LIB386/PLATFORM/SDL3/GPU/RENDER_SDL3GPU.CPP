@@ -28,6 +28,7 @@
 #include <SDL3/SDL_gpu.h>
 
 #include <GPU/GPURENDERER_BACKEND.H>
+#include <PLATFORM/LETTERBOX.H>
 
 #include <string.h>
 #include <stdlib.h>
@@ -2167,47 +2168,18 @@ static void S3_DrawTriangles(const GpuVertex *verts, U32 vertexCount,
 //──────────────────────────────────────────────────────────────────────────
 // Frame composite
 //──────────────────────────────────────────────────────────────────────────
+/* The frame's place in the window: Platform_Letterbox's rectangle, the one the
+   SDL3 platform also maps mouse and finger positions through. */
 static void S3_ComputeLetterbox(U32 winW, U32 winH, S32 *outX, S32 *outY,
                                 U32 *outW, U32 *outH) {
-    U32 width = (s_presentW != 0) ? s_presentW : s_resX;
-    U32 height = (s_presentH != 0) ? s_presentH : s_resY;
-    double windowAspect;
-    double contentAspect;
+    const U32 width = (s_presentW != 0) ? s_presentW : s_resX;
+    const U32 height = (s_presentH != 0) ? s_presentH : s_resY;
+    const PlatformRect box = Platform_Letterbox(winW, winH, width, height);
 
-    if (winW == 0 || winH == 0 || width == 0 || height == 0) {
-        *outX = 0;
-        *outY = 0;
-        *outW = winW;
-        *outH = winH;
-        return;
-    }
-
-    windowAspect = (double)winW / (double)winH;
-    contentAspect = (double)width / (double)height;
-
-    if (windowAspect > contentAspect) {
-        /* Window wider than content: pillarbox. */
-        U32 w = (U32)((double)winH * contentAspect + 0.5);
-        w = (w + 1u) & ~1u;
-        if (w > winW) {
-            w = winW;
-        }
-        *outW = w;
-        *outH = winH;
-        *outX = (S32)((winW - w) / 2);
-        *outY = 0;
-    } else {
-        /* Window taller than content: letterbox. */
-        U32 h = (U32)((double)winW / contentAspect + 0.5);
-        h = (h + 1u) & ~1u;
-        if (h > winH) {
-            h = winH;
-        }
-        *outW = winW;
-        *outH = h;
-        *outX = 0;
-        *outY = (S32)((winH - h) / 2);
-    }
+    *outX = box.x;
+    *outY = box.y;
+    *outW = (U32)box.w;
+    *outH = (U32)box.h;
 }
 
 static void S3_SubmitFrame(void) {
