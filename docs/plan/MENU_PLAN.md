@@ -547,7 +547,9 @@ The rest of lba2cc includes `OPTIONS_RUN.H` alone; the answer files call each ot
 `OPTIONS_ANSWER.H`, which the carried files never include. lba2cc links every file into one
 namespace, so what the menu's files share carries the menu's prefix (decided 2026-12-03):
 functions `Menu_`, the loop's state `g_menu`, the settings door `MenuSettings_`, so `Settings_`
-stays `SETTINGS.H`'s. A name a page's file keeps to itself is `static` there.
+stays `SETTINGS.H`'s. Types take it too (`MenuVoice` and its `MenuVoice_` functions), since a
+type has no symbol for a link to report: two definitions of one name only show as GCC's `-Wodr`
+under LTO, as the audio mixer's `Voice` did. A name a page's file keeps to itself is `static` there.
 
 What stays where it is: the values in the six settings tables
 ([SOURCES/SETTINGS.H](../../SOURCES/SETTINGS.H)), with the fields S2 adds; the labels in

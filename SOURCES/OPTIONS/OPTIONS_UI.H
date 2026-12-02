@@ -151,33 +151,33 @@ S32 Ui_KeyChipHeight(S32 scale);
 
 // The game's voice: help typed letter by letter with the 13-step colour ramp
 // (MESSAGE.CPP AffAllCar). Wraps into at most maxLines of the game font.
-struct Voice {
+struct MenuVoice {
     char text[512];
     U32 start;  // when the text, or the window it turned to, began
     bool typed; // false: shown whole
-    S32 page;   // the window a player turned to (Voice_Turn)
+    S32 page;   // the window a player turned to (MenuVoice_Turn)
 };
-void Voice_Say(Voice &v, const char *text, bool typed);
-// Help in more than one window: the player turns them with a key (Voice_Turn) and each
+void MenuVoice_Say(MenuVoice &v, const char *text, bool typed);
+// Help in more than one window: the player turns them with a key (MenuVoice_Turn) and each
 // stays until turned. "@P" in a text ends a window there, as the 1997 dialogue's @P ends a
 // page (MESSAGE.CPP GetNextLine), so a window ends where its writer chose. A window too long
 // for its lines also goes on in the next: a fallback the self test reports.
 // The next window, typed again; after the last, the first. False when there is one window.
-bool Voice_Turn(Voice &v);
+bool MenuVoice_Turn(MenuVoice &v);
 // How many windows of maxLines the text takes at that width.
-S32 Voice_Pages(const char *text, S32 width, S32 maxLines);
+S32 MenuVoice_Pages(const char *text, S32 width, S32 maxLines);
 // Paged help shows where it is with "..." at a window's end when more follows and at its
 // start after the first (2026-11-12): the lines then wrap short of the width by the
 // ellipsis, so it always fits.
 // The most lines the voice wraps a text into.
 enum { VOICE_MAX_LINES = 16 };
 // How many lines of the game font the text wraps into at that width.
-S32 Voice_Lines(const char *text, S32 width);
+S32 MenuVoice_Lines(const char *text, S32 width);
 // Returns the lines drawn; *needed gets how many the whole text takes. The window shown is
 // the one the player turned to.
-S32 Voice_Draw(const Voice &v, S32 x0, S32 y0, S32 width, S32 maxLines, S32 *needed);
-// The window the last Voice_Draw showed (0 is the first) and how many there are.
-void Voice_LastPage(S32 *page, S32 *pages);
+S32 MenuVoice_Draw(const MenuVoice &v, S32 x0, S32 y0, S32 width, S32 maxLines, S32 *needed);
+// The window the last MenuVoice_Draw showed (0 is the first) and how many there are.
+void MenuVoice_LastPage(S32 *page, S32 *pages);
 
 // The clip as it is, put back by Restore. LIB386's MemoClip keeps one clip, so a MemoClip
 // inside another's pair (Ui_TextInRoom inside a row's clip) lost the outer one, and the

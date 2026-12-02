@@ -80,7 +80,7 @@ static MenuText g_menuNote = NO_TEXT;
 // The console (#679), opened from its row: by the device used last, the full console
 // (keyboard, touch) or read-only (pad: the messages, and any button closes it).
 int g_menuConsole;
-Voice g_menuVoice;
+MenuVoice g_menuVoice;
 char g_menuToast[128];
 U32 g_menuToastUntil;
 
@@ -313,7 +313,7 @@ static void Say(const char *text, bool translate) {
     said[o] = 0;
     text = said;
     if (strcmp(g_menuVoice.text, text) != 0)
-        Voice_Say(g_menuVoice, text, !g_menuSwWhole);
+        MenuVoice_Say(g_menuVoice, text, !g_menuSwWhole);
 }
 
 void Menu_Say(const char *text) { Say(text, true); }
@@ -1250,7 +1250,7 @@ void Menu_Update() {
     }
 
     if (Host_Pressed(KEY_MORE)) {
-        if (Voice_Turn(g_menuVoice))
+        if (MenuVoice_Turn(g_menuVoice))
             Menu_Trace("help window %d", (int)g_menuVoice.page + 1);
         else
             Menu_Trace("help more: one window");

@@ -90,7 +90,7 @@ void Menu_NewDot(S32 cx, S32 yc, S32 r) {
             while ((w + 1) * (w + 1) + dy * dy <= r * r + r)
                 w++;
             const S32 d = pass ? 0 : 1;
-            Box(cx - w + d, yc + dy + d, cx + w + d, yc + dy + d, pass ? ink : INK_BLACK);
+            Box(cx - w + d, yc + dy + d, cx + w + d, yc + dy + d, pass ? ink : (U8)INK_BLACK);
         }
 }
 // The dot after text ending at textEnd. Returns its right edge, for the fit checks.
@@ -298,7 +298,7 @@ static int WithMore(const char **in, const MenuText *inWords, int n, S32 voiceW,
                     MenuText *words) {
     for (int i = 0; i < n && i < 7; i++)
         keys[i] = in[i], words[i] = inWords[i];
-    if (!g_menuVoice.text[0] || n < 1 || n > 7 || Voice_Pages(g_menuVoice.text, voiceW, lines) < 2)
+    if (!g_menuVoice.text[0] || n < 1 || n > 7 || MenuVoice_Pages(g_menuVoice.text, voiceW, lines) < 2)
         return n;
     keys[n] = keys[n - 1];
     words[n] = words[n - 1];
@@ -517,12 +517,12 @@ void Menu_QuestionLegend(const char **keys, MenuText *words, int *n) {
     words[(*n)++] = LABEL(MENU_LABEL_CANCEL); // the safe answer, without moving to it
 }
 
-// Paged help says where it is with ellipses in the text (Voice_Draw), not a "1/2" mark: the
+// Paged help says where it is with ellipses in the text (MenuVoice_Draw), not a "1/2" mark: the
 // mark sat under the legend's Back at 640x480 (2026-11-12). `state` still names the window.
 char g_menuPageMark[8];
 static void NotePageMark() {
     S32 page = 0, pages = 1;
-    Voice_LastPage(&page, &pages);
+    MenuVoice_LastPage(&page, &pages);
     g_menuPageMark[0] = 0;
     if (pages > 1)
         snprintf(g_menuPageMark, sizeof g_menuPageMark, "%d/%d", (int)page + 1, (int)pages);
@@ -543,7 +543,7 @@ bool Menu_CursorEnterSteps(bool *isValue) {
 }
 
 // MESSAGE.CPP NormalWinDial: the window's top this far above the screen's last line.
-enum { DIALOGUE_RISE = 137 };
+const S32 DIALOGUE_RISE = 137;
 
 S32 Menu_DialogueTop() { return (S32)Host_LogicalH() - 1 - DIALOGUE_RISE; }
 
@@ -621,8 +621,8 @@ void Menu_DrawDialogueIn(S32 x0, S32 y0, S32 x1, S32 y1, const char **keysGiven,
     // The legend takes the window's third line, so the help has two, as in the wide band;
     // no help at 640x480 needs a third (measured 2026-11-11, six languages).
     const S32 maxLines = nk ? 2 : 3;
-    g_menuVoiceLines = Voice_Draw(g_menuVoice, x0 + PANEL_PAD_X, y0 + PANEL_PAD_Y, x1 - x0 - 2 * PANEL_PAD_X, maxLines,
-                                  &g_menuVoiceNeeded);
+    g_menuVoiceLines = MenuVoice_Draw(g_menuVoice, x0 + PANEL_PAD_X, y0 + PANEL_PAD_Y, x1 - x0 - 2 * PANEL_PAD_X, maxLines,
+                                      &g_menuVoiceNeeded);
     g_menuVoiceMax = maxLines;
     g_menuVoiceWidth = x1 - x0 - 2 * PANEL_PAD_X;
     if (nk) {
@@ -731,8 +731,8 @@ static const U8 *PagePicture() {
     return NULL;
 }
 
-enum { STRIP_H = 60 }; // the voice line at 12 in, 10 under it: six rows and a title fit 640x480
-enum { BAND_H = 86 };  // the wide band: two lines of help and the legend
+static const S32 STRIP_H = 60; // the voice line at 12 in, 10 under it: six rows and a title fit 640x480
+static const S32 BAND_H = 86;  // the wide band: two lines of help and the legend
 static bool StripPage() {
     const int p = Menu_TopPage();
     return !g_menuAsking && (p == P_MAIN || p == P_LOAD || p == P_SAVE);
@@ -759,7 +759,7 @@ static void DrawStripAt(S32 x0, S32 x1, S32 y1, const char **keysGiven, const Me
     S32 scale;
     const S32 lw = StripLegend(x0, x1, keys, keysGiven, words, nk, &scale);
     const S32 voiceW = StripVoiceWidth(x0, x1, lw);
-    g_menuVoiceLines = Voice_Draw(g_menuVoice, x0 + PANEL_PAD_X, y0 + PANEL_PAD_Y, voiceW, 1, &g_menuVoiceNeeded);
+    g_menuVoiceLines = MenuVoice_Draw(g_menuVoice, x0 + PANEL_PAD_X, y0 + PANEL_PAD_Y, voiceW, 1, &g_menuVoiceNeeded);
     g_menuVoiceMax = 1;
     g_menuVoiceWidth = voiceW;
     if (nk)
@@ -978,15 +978,15 @@ bool Menu_VoiceFits(const char *text, const Row *r) {
         const WideFrame fr = Menu_WideFrame();
         const S32 x0 = Menu_Wide() ? fr.x0 + WIDE_INSET_X : 8, x1 = Menu_Wide() ? fr.x0 + fr.w - 1 - WIDE_INSET_X : W - 1 - 8;
         S32 scale;
-        return Voice_Lines(text, StripVoiceWidth(x0, x1, StripLegend(x0, x1, keys, keysGiven, words, nk, &scale))) <= 1;
+        return MenuVoice_Lines(text, StripVoiceWidth(x0, x1, StripLegend(x0, x1, keys, keysGiven, words, nk, &scale))) <= 1;
     }
     if (!Menu_Wide())
-        return Voice_Lines(text, W - 49) <= 2; // the legend has the dialogue window's third line
+        return MenuVoice_Lines(text, W - 49) <= 2; // the legend has the dialogue window's third line
     const char *keys[4];
     MenuText words[4];
     int nk;
     Menu_LegendFor(r, keys, words, &nk);
-    return Voice_Lines(text, BandVoiceWidth(keys, words, nk)) <= 2; // as Menu_DrawFoot
+    return MenuVoice_Lines(text, BandVoiceWidth(keys, words, nk)) <= 2; // as Menu_DrawFoot
 }
 
 void Menu_DrawFoot(const char **keysGiven, const MenuText *wordsGiven, int nk) {
@@ -1012,7 +1012,7 @@ void Menu_DrawFoot(const char **keysGiven, const MenuText *wordsGiven, int nk) {
     S32 legendW = LegendWidth(keys, words, nk, chip);
     Ui_Panel(bx0, bandY0, bx1, bandY1, 15); // darkened to level 15 (decided 2026-11-03)
     S32 voiceW = BandVoiceWidth(keys, words, nk);
-    g_menuVoiceLines = Voice_Draw(g_menuVoice, bx0 + PANEL_PAD_X, bandY0 + 5, voiceW, 2, &g_menuVoiceNeeded);
+    g_menuVoiceLines = MenuVoice_Draw(g_menuVoice, bx0 + PANEL_PAD_X, bandY0 + 5, voiceW, 2, &g_menuVoiceNeeded);
     g_menuVoiceMax = 2;
     g_menuVoiceWidth = voiceW;
     NotePageMark();

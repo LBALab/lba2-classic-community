@@ -8,6 +8,7 @@
 #include "OPTIONS_HOST.H"
 #include "OPTIONS_PIECES.H"
 #include "OPTIONS_TEXT.H"
+#include "OPTIONS_TRACE.H"
 #include "OPTIONS_UI.H"
 #include "OPTIONS_ANSWER.H"
 
@@ -45,12 +46,21 @@ static size_t s_poolUsed;
 static const char *s_labels[MENU_LABEL_COUNT][LANG_COUNT];
 static const char *s_help[MENU_HELP_COUNT][LANG_COUNT];
 
+// A text that does not fit is cut short, or empty once the pool is full, and traced as a
+// problem in every build: the assert alone is gone from a release build.
 static const char *ToCp850(const char *utf8) {
     const size_t room = TEXT_POOL - s_poolUsed;
     assert(room > 1 && "the menu's texts fit the pool");
+    if (room < 2) {
+        Menu_Trace("problem the menu's texts do not fit the pool (TEXT_POOL %d)", (int)TEXT_POOL);
+        return "";
+    }
     char *out = s_pool + s_poolUsed;
     CopyUtf8ToCp850(out, room, utf8);
-    s_poolUsed += strlen(out) + 1;
+    const size_t used = strlen(out) + 1;
+    if (used == room)
+        Menu_Trace("problem the menu's texts do not fit the pool (TEXT_POOL %d)", (int)TEXT_POOL);
+    s_poolUsed += used;
     return out;
 }
 
@@ -644,7 +654,7 @@ bool Ui_KeyChip(S32 x, S32 y, S32 w, const char *name, S32 scale, ChipFill fill,
 
 // ───────────────────────────── The voice ─────────────────────────────
 
-void Voice_Say(Voice &v, const char *text, bool typed) {
+void MenuVoice_Say(MenuVoice &v, const char *text, bool typed) {
     if (strcmp(v.text, text) == 0 && v.typed == typed)
         return;
     strncpy(v.text, text, sizeof v.text - 1);
@@ -709,7 +719,7 @@ static S32 Wrap(const char *text, S32 width, const char **starts, S32 *lens, S32
     return lines;
 }
 
-S32 Voice_Lines(const char *text, S32 width) {
+S32 MenuVoice_Lines(const char *text, S32 width) {
     const char *starts[VOICE_MAX_LINES];
     S32 lens[VOICE_MAX_LINES];
     return Wrap(text, width, starts, lens, VOICE_MAX_LINES, NULL);
@@ -737,7 +747,7 @@ static S32 Layout(const char *text, S32 width, S32 maxLines, const char **starts
     return pages;
 }
 
-S32 Voice_Pages(const char *text, S32 width, S32 maxLines) {
+S32 MenuVoice_Pages(const char *text, S32 width, S32 maxLines) {
     const char *starts[VOICE_MAX_LINES];
     S32 lens[VOICE_MAX_LINES], first[VOICE_MAX_LINES + 1], all;
     bool newPage[VOICE_MAX_LINES];
@@ -746,7 +756,7 @@ S32 Voice_Pages(const char *text, S32 width, S32 maxLines) {
 
 static S32 s_lastPage, s_lastPages;
 
-void Voice_LastPage(S32 *page, S32 *pages) {
+void MenuVoice_LastPage(S32 *page, S32 *pages) {
     *page = s_lastPage;
     *pages = s_lastPages;
 }
@@ -755,7 +765,7 @@ void Voice_LastPage(S32 *page, S32 *pages) {
 enum { MS_PER_LETTER = 20,
        RAMP_STEPS = 13 };
 
-bool Voice_Turn(Voice &v) {
+bool MenuVoice_Turn(MenuVoice &v) {
     if (s_lastPages < 2)
         return false;
     v.page = (s_lastPage + 1) % s_lastPages;
@@ -763,7 +773,7 @@ bool Voice_Turn(Voice &v) {
     return true;
 }
 
-S32 Voice_Draw(const Voice &v, S32 x0, S32 y0, S32 width, S32 maxLines, S32 *needed) {
+S32 MenuVoice_Draw(const MenuVoice &v, S32 x0, S32 y0, S32 width, S32 maxLines, S32 *needed) {
     const char *starts[VOICE_MAX_LINES];
     S32 lens[VOICE_MAX_LINES], firsts[VOICE_MAX_LINES + 1];
     bool newPage[VOICE_MAX_LINES];

@@ -103,7 +103,7 @@ enum { CON_CLOSED,
        CON_FULL,
        CON_READONLY };
 extern int g_menuConsole;
-extern Voice g_menuVoice;
+extern MenuVoice g_menuVoice;
 void Menu_UpdateVoice();
 extern char g_menuToast[128];
 extern U32 g_menuToastUntil;

@@ -95,7 +95,7 @@ done
 # 5. Today's menu: Options' Advanced options is two rows up from its first, More options one
 # row up from Advanced options' first. Each opening is a menu loop of its own (init), closed
 # by Esc back to Advanced options; then Esc twice leaves Advanced options and Options.
-MENU_SYSTEM= TICKS=600 play 640x480 English "key 61 3; key up 2 40; key up 2 70; key enter 2 100; \
+MENU_SYSTEM='' TICKS=600 play 640x480 English "key 61 3; key up 2 40; key up 2 70; key enter 2 100; \
 key up 2 140; key enter 2 170; key esc 2 230; key enter 2 280; key esc 2 340; key esc 2 400; key esc 2 460"
 opens=$(grep -c '^menu: open page=More options' "$LOG")
 closes=$(grep -c '^menu: close menu' "$LOG")
