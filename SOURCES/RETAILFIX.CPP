@@ -52,7 +52,8 @@ static const T_SETTING RetailFixSettings[] = {
        Added after the header carried every row. */
     {"RetailFixSharedClover", NULL, "fix_shared_clover", &RetailFixOn[RETAIL_FIX_SHARED_CLOVER], SETTING_TRUTHY,
      1, 0, 1, NULL, NULL, RetailFix_FixChanged, NULL,
-     "Retail fix: the clover boxes under Celebration and on Island CX share one flag, so taking one loses the other",
+     "Retail fix: the clover boxes under Celebration and on Island CX share one flag, so taking one loses the other "
+     "(a save that took one before the fix counts it as Celebration's)",
      SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
     {"RetailFixes", NULL, "fix_retail", &RetailFixes, SETTING_OR_DEFAULT, RETAIL_FIXES_YES, RETAIL_FIXES_NO,
      RETAIL_FIXES_CUSTOM, NULL, NULL, NULL, NULL,

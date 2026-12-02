@@ -22,7 +22,9 @@ static const T_RETAIL_SCRIPT RetailScripts[] = {
        variable 244: either taken, the other is lost -- the hideout's gone, the
        passage's a plain bonus. The passage's reads and writes go to 247, which
        nothing in the game uses: the IF VAR_GAME at offset 7 and the
-       SET_VAR_GAME 244 1 at 21. */
+       SET_VAR_GAME 244 1 at 21. A save from before the fix that has 244 set
+       can't say which box set it: the fix takes it as the hideout's, so if it
+       was the passage's, the passage gives its box once more. */
     {180, 16, 7, RETAIL_FIX_SHARED_CLOVER, RETAIL_SCRIPT_VAR, 247, 3, {12 /* LM_IF */, 15 /* LF_VAR_GAME */, 244, 0}},
     {180, 16, 21, RETAIL_FIX_SHARED_CLOVER, RETAIL_SCRIPT_VAR, 247, 4, {36 /* LM_SET_VAR_GAME */, 244, 1, 0}},
 };

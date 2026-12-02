@@ -112,7 +112,7 @@ Get/set with `varname` (print value) or `varname value` (set).
 | **fix_found_obj_walk** | bool | Retail fix: a direction held through a found-item popup still moves Twinsen afterwards. Setting it switches `fix_retail` to 2. |
 | **fix_penguin_pickups** | bool | Retail fix: some Meca-Penguins found lying about set your count to one instead of adding one. Setting it switches `fix_retail` to 2. |
 | **fix_wannies_clover** | bool | Retail fix: the clover box in the Wannie mine comes back each visit. Setting it switches `fix_retail` to 2. |
-| **fix_shared_clover** | bool | Retail fix: the clover boxes under Celebration and on Island CX share one flag, so taking one loses the other. Setting it switches `fix_retail` to 2. |
+| **fix_shared_clover** | bool | Retail fix: the clover boxes under Celebration and on Island CX share one flag, so taking one loses the other (a save that took one before the fix counts it as Celebration's). Setting it switches `fix_retail` to 2. |
 | **fix_terrain_seams** | bool | Retail fix: hairline seams show between the cubes of the outdoor ground. On, the terrain, sea and sky draw on the 1997 integer path. Setting it switches `fix_retail` to 2. |
 
 ## Layout

@@ -13,10 +13,16 @@ U8 *PtrPrg;
 U8 TypeAnswer;
 
 /* The override for the instruction at `ins` in `ptrobj`'s life script, its retail
-   fix switched on: NULL for every instruction but the few RETAILSCRIPT.CPP names. */
+   fix switched on: NULL for every instruction but the few RETAILSCRIPT.CPP names.
+   A variable a fix moved stays moved once the fix has written it, switched on or
+   off: the script goes on reading where the fix wrote (RETAILSCRIPT.H). */
 static const T_RETAIL_SCRIPT *RetailScriptAt(const T_OBJET *ptrobj, const U8 *ins) {
     const T_RETAIL_SCRIPT *s = RetailScript_Find((S32)NumCube, (S32)(ptrobj - ListObjet), (S32)(ins - ptrobj->PtrLife), ins);
-    return s != NULL && RetailFix_On(s->Fix) ? s : NULL;
+    if (s == NULL)
+        return NULL;
+    if (RetailFix_On(s->Fix))
+        return s;
+    return s->Action == RETAIL_SCRIPT_VAR && ListVarGame[s->Var] != 0 ? s : NULL;
 }
 
 extern S32 InvSelect; // INVENT.CPP

@@ -16,7 +16,11 @@
  * has them. All four must match, so data from a release that differs is left
  * alone. GERELIFE.CPP asks at the instruction as it runs, so a fix switched on
  * or off applies from the next instruction it reaches. What a fix wrote stays
- * in the save: switching it off later does not take it back. */
+ * in the save: switching it off later does not take it back. A variable a fix
+ * moved (RETAIL_SCRIPT_VAR) stays moved once it holds something: with the fix
+ * off, the script still reads it there, so what the fix gave is not given again.
+ * Variables nothing in the game uses are chosen, so a save that never had the
+ * fix is not affected. */
 
 typedef enum {
     RETAIL_SCRIPT_ADD,    /* SET_VAR_GAME adds its value instead of setting it */
