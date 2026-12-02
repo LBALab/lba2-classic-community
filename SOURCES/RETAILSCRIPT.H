@@ -1,0 +1,47 @@
+#ifndef RETAILSCRIPT_H
+#define RETAILSCRIPT_H
+
+#include <SYSTEM/ADELINE_TYPES.H>
+
+#include "RETAILFIX.H"
+
+/* Slips in the 1997 data's life scripts, overridden at their instructions under
+ * retail fixes (RETAILFIX.H). The bug is in the game data, not the engine: a
+ * pickup that sets a count where it should add to it, a clover box that never
+ * sets the flag it tests, two clover boxes that share one flag.
+ *
+ * Each override names the scene, the object whose life script it is, the
+ * instruction's offset in that script and the instruction's bytes as the data
+ * has them. All four must match, so data from a release that differs is left
+ * alone. GERELIFE.CPP asks at the instruction as it runs, so a fix switched on
+ * or off applies from the next instruction it reaches. What a fix wrote stays
+ * in the save: switching it off later does not take it back. */
+
+typedef enum {
+    RETAIL_SCRIPT_ADD,     /* SET_VAR_GAME adds its value instead of setting it */
+    RETAIL_SCRIPT_VAR,     /* the game variable read or written is Var instead */
+    RETAIL_SCRIPT_SET_TOO  /* INC_CLOVER_BOX also sets game variable Var to 1 */
+} T_RETAIL_SCRIPT_ACTION;
+
+#define RETAIL_SCRIPT_BYTES 4
+
+typedef struct {
+    S16 Scene;
+    S16 Obj;
+    S16 Offset; /* the instruction's offset in the object's life script */
+    T_RETAIL_FIX Fix;
+    T_RETAIL_SCRIPT_ACTION Action;
+    S16 Var;
+    U8 Len; /* how many of Bytes the instruction must start with */
+    U8 Bytes[RETAIL_SCRIPT_BYTES];
+} T_RETAIL_SCRIPT;
+
+/* The override for the instruction at `offset` in object `obj`'s life script in
+ * scene `scene`, whose bytes start at `code`; NULL when there is none or the
+ * bytes differ. Free of engine state: a host test covers the table. */
+extern const T_RETAIL_SCRIPT *RetailScript_Find(S32 scene, S32 obj, S32 offset, const U8 *code);
+
+/* The table itself, for the host test. */
+extern const T_RETAIL_SCRIPT *RetailScript_Table(S32 *count);
+
+#endif /* RETAILSCRIPT_H */

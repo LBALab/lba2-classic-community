@@ -4,7 +4,7 @@
 /* See RETAILFIX.H. */
 
 S32 RetailFixes = RETAIL_FIXES_YES;
-static S32 RetailFixOn[RETAIL_FIX_COUNT] = {1, 1};
+static S32 RetailFixOn[RETAIL_FIX_COUNT] = {1, 1, 1};
 
 static void RetailFix_FixChanged(S32 value);
 
@@ -32,6 +32,13 @@ static const T_SETTING RetailFixSettings[] = {
      1, 0, 1, NULL, NULL, RetailFix_FixChanged, NULL,
      "Retail fix: hairline seams show between the cubes of the outdoor ground", SETTING_RECORDED,
      SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
+    /* #749. Three Meca-Penguin pickups' life scripts set the count to 1 where
+       every other adds one (RETAILSCRIPT.CPP; GERELIFE.CPP's SET_VAR_GAME).
+       Added after the header carried every row. */
+    {"RetailFixPenguinPickups", NULL, "fix_penguin_pickups", &RetailFixOn[RETAIL_FIX_PENGUIN_PICKUPS], SETTING_TRUTHY,
+     1, 0, 1, NULL, NULL, RetailFix_FixChanged, NULL,
+     "Retail fix: some Meca-Penguins found lying about set your count to one instead of adding one (a count it kept stays in the save)",
+     SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
     {"RetailFixes", NULL, "fix_retail", &RetailFixes, SETTING_OR_DEFAULT, RETAIL_FIXES_YES, RETAIL_FIXES_NO,
      RETAIL_FIXES_CUSTOM, NULL, NULL, NULL, NULL,
      "Fix retail bugs: 0 no (the original's rules), 1 yes, 2 custom (each fix_ setting decides)", SETTING_RECORDED,

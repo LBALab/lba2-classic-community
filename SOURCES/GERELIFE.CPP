@@ -7,9 +7,17 @@
 #include <SYSTEM/LE.H>
 #include <SYSTEM/LOG.H> // lifetrace
 #include "AMBIANCE.H"
+#include "RETAILSCRIPT.H" /* the 1997 data's script slips, under their retail fixes */
 
 U8 *PtrPrg;
 U8 TypeAnswer;
+
+/* The override for the instruction at `ins` in `ptrobj`'s life script, its retail
+   fix switched on: NULL for every instruction but the few RETAILSCRIPT.CPP names. */
+static const T_RETAIL_SCRIPT *RetailScriptAt(const T_OBJET *ptrobj, const U8 *ins) {
+    const T_RETAIL_SCRIPT *s = RetailScript_Find((S32)NumCube, (S32)(ptrobj - ListObjet), (S32)(ins - ptrobj->PtrLife), ins);
+    return s != NULL && RetailFix_On(s->Fix) ? s : NULL;
+}
 
 extern S32 InvSelect; // INVENT.CPP
 
@@ -1362,9 +1370,17 @@ void DoLife(U8 numobj) {
             break;
 
             //---------------------------------------------------------------------------
-        case LM_SET_VAR_GAME:
+        case LM_SET_VAR_GAME: {
+            /* (a pickup that sets a count where it should add to it: #749) */
+            const T_RETAIL_SCRIPT *slip = RetailScriptAt(ptrobj, PtrPrg - 1);
             num = *PtrPrg++;
-            ListVarGame[num] = ReadLE_S16(PtrPrg);
+            if (slip != NULL && slip->Action == RETAIL_SCRIPT_ADD) {
+                if (ListVarGame[num] + ReadLE_S16(PtrPrg) < MAX_S16)
+                    ListVarGame[num] += ReadLE_S16(PtrPrg);
+                else
+                    ListVarGame[num] = MAX_S16;
+            } else
+                ListVarGame[num] = ReadLE_S16(PtrPrg);
 
             if (num == FLAG_MONEY) {
                 if (Planet >= 2)
@@ -1376,6 +1392,7 @@ void DoLife(U8 numobj) {
             PtrPrg += 2;
             LIFETRACE_ACT("SET game_var[%d] = %d", (int)num, (int)ListVarGame[num]);
             break;
+        }
 
             //---------------------------------------------------------------------------
         case LM_ADD_VAR_GAME:

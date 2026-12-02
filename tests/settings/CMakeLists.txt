@@ -56,6 +56,20 @@ set_target_properties(test_retail_fix PROPERTIES CXX_STANDARD 11)
 add_test(NAME test_retail_fix COMMAND test_retail_fix)
 register_host_test(test_retail_fix)
 
+# The retail fixes' life-script overrides (SOURCES/RETAILSCRIPT.H): each found by its scene,
+# object, offset and bytes, and by nothing less. Plain data.
+add_executable(test_retail_script test_retail_script.cpp ${CMAKE_SOURCE_DIR}/SOURCES/RETAILSCRIPT.CPP)
+
+target_include_directories(test_retail_script PRIVATE
+    ${CMAKE_SOURCE_DIR}/SOURCES
+    ${CMAKE_SOURCE_DIR}/LIB386/H
+    ${CMAKE_SOURCE_DIR}/tests
+)
+set_target_properties(test_retail_script PROPERTIES CXX_STANDARD 11)
+
+add_test(NAME test_retail_script COMMAND test_retail_script)
+register_host_test(test_retail_script)
+
 # A default changed after a release wrote the old one into players' lba2.cfg
 # (Settings_MoveDefaults), through real cfg files and a data layer under them.
 add_executable(test_settings_defaults

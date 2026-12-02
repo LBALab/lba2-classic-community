@@ -79,6 +79,7 @@ booting anything.
 |---|---|---|---|---|---|---|---|
 | `RetailFixFoundObjWalk` | `fix_found_obj_walk` | TRUTHY | 1 | 0..1 | 0 | yes | retail fix: permanent |
 | `RetailFixTerrainSeams` | `fix_terrain_seams` | TRUTHY | 1 | 0..1 | 0 | yes | retail fix: permanent (#144, added later) |
+| `RetailFixPenguinPickups` | `fix_penguin_pickups` | TRUTHY | 1 | 0..1 | 0 | yes | retail fix: permanent (#749, added later) |
 | `RetailFixes` | `fix_retail` | OR_DEFAULT | 1 | 0..2 | 0 | yes | master: permanent |
 
 - cfg keys follow the cfg's CamelCase and cvars the console's prefix_snake, as every other row
@@ -201,7 +202,7 @@ alone does not decide it.
 | #746 | running jump lost after a scene change or load | fix | one check, once the cause is known |
 | #748 | Super Jetpack cannot turn while descending | fix | one check, once the cause is known |
 | #423 | Discreet mode: rotation snaps on release | fix | one check; either suggested fix changes heading, so changes play |
-| #749 | some penguin pickups set the count to 1 | fix | game-data fix, below |
+| #749 | some penguin pickups set the count to 1 | fix | game-data fix, below: an override at the opcode (RETAILSCRIPT.CPP) |
 | #750 | Wannie mines clover box respawns | fix | game-data fix, below |
 | #751 | two clover boxes share one quest flag | fix | game-data fix, below |
 | #600 | Distance2D/3D overflow | port bug | not retail: restore the original, no setting (below) |
