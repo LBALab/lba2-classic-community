@@ -29,7 +29,7 @@ Some reported bugs are in the original game: the 1997 CD releases (DOS and Windo
 
 # Decision
 
-A retail fix has its own setting, `fix_<name>` in the console and `RetailFix<Name>` in `lba2.cfg`, on by default. One master row decides which apply: **Fix retail bugs** in Options → Advanced options, `fix_retail`, `RetailFixes`.[^module]
+A retail fix has its own setting, `fix_<name>` in the console and `RetailFix<Name>` in `lba2.cfg`, on by default. One master row decides which apply: **Fix retail bugs** in Options → Advanced options → More options, `fix_retail`, `RetailFixes`.[^module]
 
 - **No (0)** turns every fix off, including fixes added in later versions. It is a stored value, not a preset, so a player who chose the original's rules keeps them across updates.
 - **Yes (1)** turns every fix on, the default.

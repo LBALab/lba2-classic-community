@@ -58,6 +58,18 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   save made on that frame kept the menu as its thumbnail
   ([#832](https://github.com/LBALab/lba2-classic-community/issues/832)).
 
+### Game data, config, and UX
+
+- Advanced options ends on a More options row, in place of Fix retail bugs.
+  More options lists the camera, mouse, pad, graphics, CD audio and retail fix
+  settings that have no row elsewhere, each with its help, and works with the
+  keyboard, a pad or the mouse: Left and Right change a value, Del puts back
+  its default. Fix retail bugs and each of its fixes are there, under Fix
+  retail bugs.
+- `menu_system 1` in the console (`MenuSystem: 1` in `lba2.cfg`) is an
+  experimental switch to the new menu; for now it opens More options in place
+  of Options. It is off by default.
+
 ### Developer tools
 
 - The console's `cube` command refuses a cube the game data does not have, and
