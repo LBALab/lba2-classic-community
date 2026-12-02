@@ -289,7 +289,7 @@ void Menu_DrawDialogue(const char **keys, const MenuText *words, int nk);
 void Menu_DrawDialogueIn(S32 x0, S32 y0, S32 x1, S32 y1, const char **keys, const MenuText *words, int nk);
 
 // Say a line in the voice, typed or not as the `typing` switch says, in the Text language,
-// and with long help on (sw_longhelp) its second window after it.
+// and with long help on (g_menuSwLonghelp) its second window after it.
 void Menu_SayText(MenuText text, MenuText more = NO_TEXT);
 // The same for a page still naming its texts by their English (MenuText TEXT_EN_*): a text
 // lang/help.tsv lacks is said in English and noted (Menu_VoiceMissed).

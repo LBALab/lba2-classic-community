@@ -192,7 +192,7 @@ const char *Tuning_ValueText(int i, int v, char *buf, size_t n) {
 static void Put(int i, int v, const char *how) {
     Settings_Apply(s_settings[i], (S32)v);
     char buf[24];
-    Trace("%s %s=%s", how, s_rows[i].name, Tuning_ValueText(i, Tuning_Value(i), buf, sizeof buf));
+    Menu_Trace("%s %s=%s", how, s_rows[i].name, Tuning_ValueText(i, Tuning_Value(i), buf, sizeof buf));
 }
 
 void Tuning_Step(int i, int dir) {
@@ -268,36 +268,36 @@ bool Tuning_PresetChanged() {
 // The Text language, as the Text row orders it: lba2cc's Language has the same order.
 static int TextLanguage() { return Language >= 0 && Language < LANG_COUNT ? (int)Language : 0; }
 
-const Setting &Settings_Def(int s) {
+const Setting &MenuSettings_Def(int s) {
     (void)s;
     static Setting none;
     return none;
 }
 
-int Settings_Value(int s) { return s == S_TEXT_LANG ? TextLanguage() : 0; }
-bool Settings_Put(int s, int value) {
+int MenuSettings_Value(int s) { return s == S_TEXT_LANG ? TextLanguage() : 0; }
+bool MenuSettings_Put(int s, int value) {
     (void)s, (void)value;
     return false;
 }
-void Settings_Step(int s, int dir) { (void)s, (void)dir; }
-const char *Settings_ValueText(int s, char *buf, size_t n, int lang) {
+void MenuSettings_Step(int s, int dir) { (void)s, (void)dir; }
+const char *MenuSettings_ValueText(int s, char *buf, size_t n, int lang) {
     (void)s, (void)lang;
     if (n)
         buf[0] = 0;
     return buf;
 }
-bool Settings_Changed(int s) {
+bool MenuSettings_Changed(int s) {
     (void)s;
     return false;
 }
 // A fresh install's values are lba2.cfg's defaults, which the game has already read; the menu
 // opening over them changes none.
-void Settings_Fresh() {}
-int *Settings_Slot(int s) {
+void MenuSettings_Fresh() {}
+int *MenuSettings_Slot(int s) {
     (void)s;
     return NULL;
 }
-void Settings_ResetAll() {}
+void MenuSettings_ResetAll() {}
 
 int Presets_Chosen() { return 0; }
 MenuText Presets_Name(int preset) {

@@ -107,23 +107,23 @@ enum {
     S_COUNT
 };
 
-const Setting &Settings_Def(int s);
-int Settings_Value(int s);
+const Setting &MenuSettings_Def(int s);
+int MenuSettings_Value(int s);
 // Sets a value as it is given (a slider's drag, a script's `set`); false when out of its range.
-bool Settings_Put(int s, int value);
+bool MenuSettings_Put(int s, int value);
 // Left (-1) or Right (+1) on its row: a choice goes round, a slider stops at its ends. The
 // Resolution and Fullscreen rows change the screen itself.
-void Settings_Step(int s, int dir);
+void MenuSettings_Step(int s, int dir);
 // What its row shows, in that language (0 English, as `state` and the trace have it): the
 // value's name, a slider's number, the screen in use.
-const char *Settings_ValueText(int s, char *buf, size_t n, int lang = 0);
+const char *MenuSettings_ValueText(int s, char *buf, size_t n, int lang = 0);
 // "Changed is a colour": it differs from a fresh install or, for a setting presets set, from
 // the chosen preset.
-bool Settings_Changed(int s);
+bool MenuSettings_Changed(int s);
 // Every value as a fresh install has it, on Modern.
-void Settings_Fresh();
+void MenuSettings_Fresh();
 // The value itself, for the prototype's switch that steps a row from a function key (padnames).
-int *Settings_Slot(int s);
+int *MenuSettings_Slot(int s);
 
 // The presets: 0 Modern, 1 Classic.
 int Presets_Chosen();
@@ -133,7 +133,7 @@ bool Presets_Changed(); // the player's values differ from the chosen preset's
 void Presets_Apply(int preset);
 // Every setting but the languages as a fresh install has it, every More options row, the
 // bindings and the preset, after a backup (Undo reset).
-void Settings_ResetAll();
+void MenuSettings_ResetAll();
 
 // The two settings backups and their undo rows: a preset's, and Reset settings'.
 enum { BACK_PRESET,

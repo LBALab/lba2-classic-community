@@ -17,7 +17,7 @@
 // Keys and buttons and More options set theirs as they make their pages.
 static const RowKind *g_kinds[R_COUNT];
 static const RowKind kPlainKind = {};
-const RowKind &KindOf(const Row &r) {
+const RowKind &Menu_KindOf(const Row &r) {
     assert(r.type >= 0 && r.type < R_COUNT && "a row's kind is one of RowType");
     return g_kinds[r.type] ? *g_kinds[r.type] : kPlainKind;
 }
@@ -27,14 +27,14 @@ void Menu_SetRowKind(RowType type, const RowKind *kind) {
 }
 static void SetOwnKinds();
 
-const char *RowLabel(const Row &r, int lang) {
-    const RowKind &k = KindOf(r);
+const char *Menu_RowLabel(const Row &r, int lang) {
+    const RowKind &k = Menu_KindOf(r);
     return k.label ? k.label(r, lang) : MenuText_In(r.label, lang);
 }
-bool RowActive(const Row &r) { return !r.active || r.active(); }
+bool Menu_RowActive(const Row &r) { return !r.active || r.active(); }
 
-const char *PresetRowLabel(char *buf, size_t n, int lang) {
-    return FormatPresetRow(buf, n, Presets_Chosen(), Presets_Changed(), lang);
+const char *Menu_PresetRowLabel(char *buf, size_t n, int lang) {
+    return Menu_FormatPresetRow(buf, n, Presets_Chosen(), Presets_Changed(), lang);
 }
 
 // ───────────────────────────── Navigation state ─────────────────────────────
@@ -42,22 +42,22 @@ const char *PresetRowLabel(char *buf, size_t n, int lang) {
 // Where the player is: one stack of pages, each with the row its cursor is on, the same in
 // every layout (the menu plan's page model). A row is its index in the page's table, never a
 // position on the screen, so a layout change or a row that comes or goes leaves it in place.
-Place g_stack[8];
-int g_depth;
-int g_scroll; // the first shown row drawn: the view's, counted as its layout shows rows
+Place g_menuStack[8];
+int g_menuDepth;
+int g_menuScroll; // the first shown row drawn: the view's, counted as its layout shows rows
 // The question that is up, if any (OPTIONS_PARTS.H Question), and its cursor. Every question the
 // menu asks goes through here, whichever page asks it.
-const Question *g_asking;
-int g_answer;              // 0 No, the safe answer, where it starts; 1 Yes
+const Question *g_menuAsking;
+int g_menuAnswer;          // 0 No, the safe answer, where it starts; 1 Yes
 static int g_questionSave; // the save the save-over and delete questions are about
 
 void Menu_Ask(const Question *q) {
-    g_asking = q;
-    g_answer = 0; // the safe answer first
-    Trace("ask %s", q->name);
+    g_menuAsking = q;
+    g_menuAnswer = 0; // the safe answer first
+    Menu_Trace("ask %s", q->name);
 }
-const Question *Menu_Asking() { return g_asking; }
-int Menu_Answer() { return g_answer; }
+const Question *Menu_Asking() { return g_menuAsking; }
+int Menu_Answer() { return g_menuAnswer; }
 
 // A question's title is in place of the page's, so the screen says it is a question (EPmager,
 // 2026-11-11). The game menu asks only where something would be lost: the game in progress,
@@ -73,16 +73,16 @@ static const Question kAskReset = {"reset", LABEL(MENU_LABEL_CONFIRM_SETTINGS_RE
 static const Question kAskNewGame = {"new game", LABEL(MENU_LABEL_CONFIRM_NEW_GAME), HELP(MENU_HELP_ASK_NEW_GAME), {LABEL(MENU_LABEL_NO_KEEP_MY_GAME), LABEL(MENU_LABEL_YES_START_AGAIN)}, YesNewGame, NULL, NULL};
 static const Question kAskSaveOver = {"save over", LABEL(MENU_LABEL_CONFIRM_SAVE), HELP(MENU_HELP_ASK_SAVE_OVER), {LABEL(MENU_LABEL_NO_KEEP_IT), LABEL(MENU_LABEL_YES_SAVE_OVER)}, YesSaveOver, NULL, NULL};
 static const Question kAskDelete = {"delete", LABEL(MENU_LABEL_CONFIRM_DELETE), HELP(MENU_HELP_ASK_DELETE), {LABEL(MENU_LABEL_NO_KEEP_IT), LABEL(MENU_LABEL_YES_DELETE)}, YesDelete, NULL, NULL};
-bool g_quit; // Esc on the Quit screen: the prototype ends (a fullscreen window has no close box)
+bool g_menuQuit; // Esc on the Quit screen: the prototype ends (a fullscreen window has no close box)
 // What the voice says on the game menu until the cursor moves: "Game saved." (1997 showed a
 // brief overlay after a save, ShowGameSaveResult).
 static MenuText g_menuNote = NO_TEXT;
 // The console (#679), opened from its row: by the device used last, the full console
 // (keyboard, touch) or read-only (pad: the messages, and any button closes it).
-int g_console;
-Voice g_voice;
-char g_toast[128];
-U32 g_toastUntil;
+int g_menuConsole;
+Voice g_menuVoice;
+char g_menuToast[128];
+U32 g_menuToastUntil;
 
 bool Menu_Wide() {
     return Host_RuleChoseWide();
@@ -94,24 +94,20 @@ WideFrame Menu_WideFrame() {
     return f;
 }
 
-bool Wide() { return Menu_Wide(); }
-
-void Toast(const char *fmt, const char *a, int v) {
-    snprintf(g_toast, sizeof g_toast, fmt, a, v);
-    g_toastUntil = Host_TimeMs() + 2000;
+void Menu_ToastF(const char *fmt, const char *a, int v) {
+    snprintf(g_menuToast, sizeof g_menuToast, fmt, a, v);
+    g_menuToastUntil = Host_TimeMs() + 2000;
 }
 
-void Menu_Toast(const char *text) { Toast("%s", text, 0); }
+void Menu_Toast(const char *text) { Menu_ToastF("%s", text, 0); }
 
 void Menu_NoteScreen() {
     char note[64];
     snprintf(note, sizeof note, "%ux%u (logical %ux%u)%s", (unsigned)Host_PhysW(), (unsigned)Host_PhysH(),
              (unsigned)Host_LogicalW(), (unsigned)Host_LogicalH(), Host_Fullscreen() ? ", fullscreen" : "");
-    Toast("%s", note, 0);
-    Trace("screen %s", note);
+    Menu_ToastF("%s", note, 0);
+    Menu_Trace("screen %s", note);
 }
-
-int TopPage() { return g_stack[g_depth - 1].page; }
 
 // A row as the layout shows it. No page shows a Return row (decided 2026-11-12, EPmager:
 // clutter): Esc goes back, and a mouse or a finger has the corner Back (DrawBack). The
@@ -121,15 +117,15 @@ static bool RowShown(const Page &p, int i) {
     const Row &r = p.rows[i];
     if (r.type == R_RETURN && !p.keepsReturn)
         return false;
-    const RowKind &k = KindOf(r);
+    const RowKind &k = Menu_KindOf(r);
     if (k.shown && !k.shown(r))
         return false;
     return !r.shown || r.shown();
 }
 
 // The rows a page shows, in order: their indices in its table.
-int ShownRows(int page, int *out) {
-    const Page &p = g_pages[page];
+int Menu_ShownRows(int page, int *out) {
+    const Page &p = g_menuPages[page];
     assert(p.count <= PAGE_ROWS_MAX && "PAGE_ROWS_MAX holds every page's rows");
     int n = 0;
     for (int i = 0; i < p.count; i++)
@@ -139,9 +135,9 @@ int ShownRows(int page, int *out) {
 }
 
 // Where a row is among the rows its page shows: 0 the first; -1 when it is not shown.
-int Position(int page, int row) {
+int Menu_Position(int page, int row) {
     int shown[PAGE_ROWS_MAX];
-    const int n = ShownRows(page, shown);
+    const int n = Menu_ShownRows(page, shown);
     for (int i = 0; i < n; i++)
         if (shown[i] == row)
             return i;
@@ -153,7 +149,7 @@ int Position(int page, int row) {
 // A group's head is shown but never under the cursor.
 static bool Selectable(const Page &p, int i) { return RowShown(p, i) && p.rows[i].type != R_HEADING; }
 static int ResolveRow(int page, int row) {
-    const Page &p = g_pages[page];
+    const Page &p = g_menuPages[page];
     if (row >= 0 && row < p.count && Selectable(p, row))
         return row;
     for (int i = row + 1; i < p.count; i++)
@@ -167,45 +163,45 @@ static int ResolveRow(int page, int row) {
 
 // The top of the stack, its row checked as it is read: nothing has to remember to move the
 // cursor off a row that went.
-Place &Top() {
-    Place &t = g_stack[g_depth - 1];
+Place &Menu_Top() {
+    Place &t = g_menuStack[g_menuDepth - 1];
     t.row = ResolveRow(t.page, t.row);
-    assert(Selectable(g_pages[t.page], t.row) && "the cursor is on a row its page shows, never a head");
+    assert(Selectable(g_menuPages[t.page], t.row) && "the cursor is on a row its page shows, never a head");
     return t;
 }
 
-const Row *CursorRow() {
-    if (g_asking)
+const Row *Menu_CursorRow() {
+    if (g_menuAsking)
         return NULL;
-    const Place &t = Top();
-    return &g_pages[t.page].rows[t.row];
+    const Place &t = Menu_Top();
+    return &g_menuPages[t.page].rows[t.row];
 }
 
-int Menu_TopPage() { return g_depth ? TopPage() : -1; }
-int Menu_TopRow() { return Top().row; }
+int Menu_TopPage() { return g_menuDepth ? g_menuStack[g_menuDepth - 1].page : -1; }
+int Menu_TopRow() { return Menu_Top().row; }
 int Menu_TopShownCount() {
     int shown[PAGE_ROWS_MAX];
-    return ShownRows(TopPage(), shown);
+    return Menu_ShownRows(Menu_TopPage(), shown);
 }
-int &Menu_Scroll() { return g_scroll; }
+int &Menu_Scroll() { return g_menuScroll; }
 
 static bool EscGoesBack();
 
 // The legend: only the keys the selected row takes.
-void LegendFor(const Row *r, const char **keys, MenuText *words, int *n) {
+void Menu_LegendFor(const Row *r, const char **keys, MenuText *words, int *n) {
     *n = 0;
-    if (g_console) {
-        keys[*n] = g_console == CON_READONLY ? "Any" : "Esc";
+    if (g_menuConsole) {
+        keys[*n] = g_menuConsole == CON_READONLY ? "Any" : "Esc";
         words[(*n)++] = LABEL(MENU_LABEL_CLOSE);
         return;
     }
-    if (g_asking) {
+    if (g_menuAsking) {
         Menu_QuestionLegend(keys, words, n);
         return;
     }
     if (r) {
-        if (KindOf(*r).legend) {
-            KindOf(*r).legend(*r, keys, words, n);
+        if (Menu_KindOf(*r).legend) {
+            Menu_KindOf(*r).legend(*r, keys, words, n);
         } else {
             keys[*n] = "Enter";
             words[(*n)++] = LABEL(MENU_LABEL_CHOOSE);
@@ -216,7 +212,7 @@ void LegendFor(const Row *r, const char **keys, MenuText *words, int *n) {
     keys[*n] = "Esc";
     // In play the game menu's Esc goes back to the game: the legend says so, as its first row
     // does (no corner Back there either).
-    words[(*n)++] = g_depth == 1 && TopPage() == P_MAIN ? LABEL(MENU_LABEL_LEGEND_RESUME) : LABEL(MENU_LABEL_LEGEND_BACK);
+    words[(*n)++] = g_menuDepth == 1 && Menu_TopPage() == P_MAIN ? LABEL(MENU_LABEL_LEGEND_RESUME) : LABEL(MENU_LABEL_LEGEND_BACK);
 }
 
 static char g_helpBuf[256]; // a kind's built help (the undo rows'), already in the Text language
@@ -225,23 +221,23 @@ static MenuText HelpFor(const Row *r) {
     if (!r)
         return NO_TEXT;
     // One message at a time: a dimmed row says why it is dimmed, not what it does.
-    if (!RowActive(*r))
+    if (!Menu_RowActive(*r))
         return r->needs;
-    const RowKind &k = KindOf(*r);
+    const RowKind &k = Menu_KindOf(*r);
     const MenuText help = k.help ? k.help(*r) : NO_TEXT;
     return help.from != TEXT_NONE ? help : r->help;
 }
 
 // The second window of long help: the kind's, for the row under the cursor while it is active.
 static MenuText MoreFor(const Row *r) {
-    if (!r || !RowActive(*r) || !KindOf(*r).more)
+    if (!r || !Menu_RowActive(*r) || !Menu_KindOf(*r).more)
         return NO_TEXT;
-    return KindOf(*r).more(*r);
+    return Menu_KindOf(*r).more(*r);
 }
 
 // Keys and buttons still names its help by its English (MenuText TEXT_EN_*): its short lines
 // (decided 2026-11-03) for the longer drafts it holds, and long help's second windows
-// (sw_longhelp), keyed by the short line. The pages that name ids carry both in their rows.
+// (g_menuSwLonghelp), keyed by the short line. The pages that name ids carry both in their rows.
 static const char *const kShortHelp[][2] = {
     {"Talking, fighting, and the screens you open in play.", "Talking, fighting and the game's screens."},
     {"The game menu, pause, help, saving and loading.", "Game menu, pause, help, save and load."},
@@ -260,7 +256,7 @@ static const char *MoreHelp(const char *shortLine) {
     return NULL;
 }
 
-const char *Menu_Tr(const char *english) { return Lang_Tr(english, Settings_Value(S_TEXT_LANG)); }
+const char *Menu_Tr(const char *english) { return Lang_Tr(english, MenuSettings_Value(S_TEXT_LANG)); }
 
 // The voice texts said that lang/help.tsv lacks, each once, in sorted order (a fixed list:
 // C++98 and no STL, as lba2cc's engine; past its room a text is not noted).
@@ -286,15 +282,15 @@ static void Say(const char *text, bool translate) {
         for (size_t i = 0; i < sizeof kShortHelp / sizeof kShortHelp[0]; i++)
             if (!strcmp(text, kShortHelp[i][0])) // the short line comes first under long help too
                 text = kShortHelp[i][1];
-        const char *more = sw_longhelp ? MoreHelp(text) : NULL;
-        if (Settings_Value(S_TEXT_LANG) > 0 && text[0] && !Lang_Find(text, Settings_Value(S_TEXT_LANG)))
+        const char *more = g_menuSwLonghelp ? MoreHelp(text) : NULL;
+        if (MenuSettings_Value(S_TEXT_LANG) > 0 && text[0] && !Lang_Find(text, MenuSettings_Value(S_TEXT_LANG)))
             NoteVoiceMissed(text);
-        if (more && Settings_Value(S_TEXT_LANG) > 0 && !Lang_Find(more, Settings_Value(S_TEXT_LANG)))
+        if (more && MenuSettings_Value(S_TEXT_LANG) > 0 && !Lang_Find(more, MenuSettings_Value(S_TEXT_LANG)))
             NoteVoiceMissed(more);
-        text = Lang_Tr(text, Settings_Value(S_TEXT_LANG)); // the voice speaks the Text language
-        if (more) {                                        // the short line, then the second window (@P ends a window, as in TEXT.HQR)
+        text = Lang_Tr(text, MenuSettings_Value(S_TEXT_LANG)); // the voice speaks the Text language
+        if (more) {                                            // the short line, then the second window (@P ends a window, as in TEXT.HQR)
             static char both[512];
-            snprintf(both, sizeof both, "%s @P %s", text, Lang_Tr(more, Settings_Value(S_TEXT_LANG)));
+            snprintf(both, sizeof both, "%s @P %s", text, Lang_Tr(more, MenuSettings_Value(S_TEXT_LANG)));
             text = both;
         }
     }
@@ -316,8 +312,8 @@ static void Say(const char *text, bool translate) {
     }
     said[o] = 0;
     text = said;
-    if (strcmp(g_voice.text, text) != 0)
-        Voice_Say(g_voice, text, !sw_whole);
+    if (strcmp(g_menuVoice.text, text) != 0)
+        Voice_Say(g_menuVoice, text, !g_menuSwWhole);
 }
 
 void Menu_Say(const char *text) { Say(text, true); }
@@ -328,9 +324,9 @@ void Menu_SayText(MenuText text, MenuText more) {
         Say(text.s ? text.s : "", true); // looked up by its English, as before
         return;
     }
-    const int lang = Settings_Value(S_TEXT_LANG); // the voice speaks the Text language
+    const int lang = MenuSettings_Value(S_TEXT_LANG); // the voice speaks the Text language
     const char *said = MenuText_In(text, lang);
-    if (sw_longhelp && !MenuText_Empty(more)) { // the short line, then the second window (@P ends a window, as in TEXT.HQR)
+    if (g_menuSwLonghelp && !MenuText_Empty(more)) { // the short line, then the second window (@P ends a window, as in TEXT.HQR)
         static char both[512];
         snprintf(both, sizeof both, "%s @P %s", said, MenuText_In(more, lang));
         said = both;
@@ -339,55 +335,55 @@ void Menu_SayText(MenuText text, MenuText more) {
 }
 
 // The hooks of the page on top of the stack; NULL for a list of rows.
-const PageHooks *TopHooks() { return g_depth ? g_pages[TopPage()].hooks : NULL; }
+const PageHooks *Menu_TopHooks() { return g_menuDepth ? g_menuPages[Menu_TopPage()].hooks : NULL; }
 
 static bool TopBusy() {
-    const PageHooks *h = TopHooks();
+    const PageHooks *h = Menu_TopHooks();
     return h && h->busy && h->busy();
 }
 
-void UpdateVoice() {
-    if (g_asking) { // a question asks, whatever page it is on and wherever the pointer is
-        if (g_asking->say) {
+void Menu_UpdateVoice() {
+    if (g_menuAsking) { // a question asks, whatever page it is on and wherever the pointer is
+        if (g_menuAsking->say) {
             static char built[256];
-            g_asking->say(built, sizeof built);
+            g_menuAsking->say(built, sizeof built);
             Menu_SayAsIs(built); // built from formats already in the Text language
         } else {
-            Menu_SayText(g_asking->voice);
+            Menu_SayText(g_menuAsking->voice);
         }
         return;
     }
-    if (TopHooks() && TopHooks()->say) {
-        TopHooks()->say();
+    if (Menu_TopHooks() && Menu_TopHooks()->say) {
+        Menu_TopHooks()->say();
         return;
     }
     if (!Menu_CursorLit()) { // on Back: no row to speak of
         Menu_SayAsIs("");
         return;
     }
-    const Row *r = CursorRow();
+    const Row *r = Menu_CursorRow();
     Menu_SayText(HelpFor(r), MoreFor(r));
 }
 
 // The row a page opens on: its first shown, past What's new's row, which is there for the eye
 // and does not take the cursor from where the page has always opened.
-int OpeningRow(int page) {
-    const Page &p = g_pages[page];
+int Menu_OpeningRow(int page) {
+    const Page &p = g_menuPages[page];
     for (int i = 0; i < p.count; i++)
         if (Selectable(p, i) && !(p.rows[i].type == R_CATEGORY && p.rows[i].arg == P_WHATSNEW))
             return i;
     return ResolveRow(page, 0);
 }
 
-void Push(int page) {
-    assert(g_depth < (int)(sizeof g_stack / sizeof g_stack[0]) && "the stack holds the deepest way in");
-    g_stack[g_depth].page = page;
-    g_stack[g_depth].row = OpeningRow(page); // the first row shown: 1997's sub-menus open on their Return row
-    g_depth++;
-    g_scroll = 0;
-    if (g_pages[page].hooks && g_pages[page].hooks->opened)
-        g_pages[page].hooks->opened();
-    Trace("open page=%s", MenuText_En(g_pages[page].name));
+void Menu_Push(int page) {
+    assert(g_menuDepth < (int)(sizeof g_menuStack / sizeof g_menuStack[0]) && "the stack holds the deepest way in");
+    g_menuStack[g_menuDepth].page = page;
+    g_menuStack[g_menuDepth].row = Menu_OpeningRow(page); // the first row shown: 1997's sub-menus open on their Return row
+    g_menuDepth++;
+    g_menuScroll = 0;
+    if (g_menuPages[page].hooks && g_menuPages[page].hooks->opened)
+        g_menuPages[page].hooks->opened();
+    Menu_Trace("open page=%s", MenuText_En(g_menuPages[page].name));
 }
 
 // The layout the view was last made in. The place is the same in every layout; only the
@@ -395,27 +391,27 @@ void Push(int page) {
 static int g_layoutWide = -1;
 
 void Menu_SyncView() {
-    const int wide = Wide() ? 1 : 0;
+    const int wide = Menu_Wide() ? 1 : 0;
     if (g_layoutWide == wide)
         return;
     const int was = g_layoutWide;
     g_layoutWide = wide;
     if (was < 0)
         return;
-    g_scroll = 0;
-    const Place &t = Top();
-    Trace("layout %s page=%s cursor=%d", wide ? "wide" : "column", MenuText_En(g_pages[t.page].name),
-          Position(t.page, t.row));
+    g_menuScroll = 0;
+    const Place &t = Menu_Top();
+    Menu_Trace("layout %s page=%s cursor=%d", wide ? "wide" : "column", MenuText_En(g_menuPages[t.page].name),
+               Menu_Position(t.page, t.row));
 }
 
-bool MenuClosed() { return Game_Playing() || Game_QuitShown(); }
+bool Menu_Closed() { return Game_Playing() || Game_QuitShown(); }
 
 // The menu closes on the game.
 static void Play() {
     Game_Play();
-    g_asking = NULL;
+    g_menuAsking = NULL;
     g_menuNote = NO_TEXT;
-    Trace(TopPage() == P_HUB && g_depth == 1 ? "close options" : "close menu");
+    Menu_Trace(Menu_TopPage() == P_HUB && g_menuDepth == 1 ? "close options" : "close menu");
 }
 
 static void NewGame() {
@@ -438,14 +434,14 @@ static void ResumeCurrent() {
 // Load game and Save game open as 1997's ChoosePlayerName does: on the save the game in play
 // came from or was last saved as, otherwise on the last row (AUTOSAVE, or New save).
 static void OpenList(int page) {
-    Push(page);
-    Place &t = g_stack[g_depth - 1];
+    Menu_Push(page);
+    Place &t = g_menuStack[g_menuDepth - 1];
     const int at = Game_PlayingSave();
     if (at >= 0) {
         t.row = at;
         return;
     }
-    const Page &p = g_pages[page];
+    const Page &p = g_menuPages[page];
     for (int i = p.count - 1; i >= 0; i--)
         if (RowShown(p, i)) {
             t.row = i;
@@ -454,24 +450,24 @@ static void OpenList(int page) {
 }
 
 // The game menu over the game, as the Menus key opens it in play: on Resume game.
-void OpenGameMenu() {
+void Menu_OpenGameMenu() {
     Game_Stop();
-    g_depth = 1;
-    g_stack[0].page = P_MAIN;
-    g_stack[0].row = ResolveRow(P_MAIN, 0);
-    g_scroll = 0;
-    Trace("open page=%s", MenuText_En(g_pages[P_MAIN].name));
+    g_menuDepth = 1;
+    g_menuStack[0].page = P_MAIN;
+    g_menuStack[0].row = ResolveRow(P_MAIN, 0);
+    g_menuScroll = 0;
+    Menu_Trace("open page=%s", MenuText_En(g_menuPages[P_MAIN].name));
 }
 
 // The Options, Save and Load keys in play: their page alone, over the game as it is, and Esc
 // goes back to the game (Pop on the only page plays).
 static void OpenFromPlay(int page) {
     Game_PageKey();
-    g_asking = NULL;
+    g_menuAsking = NULL;
     g_menuNote = NO_TEXT;
-    g_depth = 0;
+    g_menuDepth = 0;
     if (page == P_HUB) {
-        Push(P_HUB);
+        Menu_Push(P_HUB);
     } else {
         OpenList(page);
     }
@@ -483,52 +479,52 @@ static void NoteSavedFromPlay() {
     if (!Game_Playing())
         return;
     Game_NoteSaved();
-    Trace("game saved, back in play");
+    Menu_Trace("game saved, back in play");
 }
 
 // Esc goes somewhere: everywhere but the game menu before a game (1997's first menu).
-static bool EscGoesBack() { return !(g_depth == 1 && TopPage() == P_MAIN && !Game_InProgress()); }
+static bool EscGoesBack() { return !(g_menuDepth == 1 && Menu_TopPage() == P_MAIN && !Game_InProgress()); }
 
 static void Pop() {
-    if (g_depth > 1) {
-        Trace("close page=%s", MenuText_En(g_pages[TopPage()].name));
-        g_depth--;
-        g_scroll = 0;
-    } else if (TopPage() == P_MAIN && !Game_InProgress()) {
+    if (g_menuDepth > 1) {
+        Menu_Trace("close page=%s", MenuText_En(g_menuPages[Menu_TopPage()].name));
+        g_menuDepth--;
+        g_menuScroll = 0;
+    } else if (Menu_TopPage() == P_MAIN && !Game_InProgress()) {
         // Nothing to go back to: 1997 puts the cursor on Quit (firstloop 2), so a second Esc
         // and Enter leave.
-        PutCursorOn(R_GAME, M_QUIT);
-        Trace("esc: cursor on Quit");
+        Menu_PutCursorOn(R_GAME, M_QUIT);
+        Menu_Trace("esc: cursor on Quit");
     } else {
         Play(); // the game menu, or Options as the Options key opens them in play
     }
 }
 
 void Menu_Init() {
-    Settings_Fresh();
+    MenuSettings_Fresh();
     SetOwnKinds();
-    Bindings_Pages(g_pages);
-    MoreOptions_Pages(g_pages);
-    WhatsNew_Pages(g_pages);
-    g_pages[P_MAIN] = kGamePages[0];
-    g_pages[P_LOAD] = kGamePages[1];
-    g_pages[P_SAVE] = kGamePages[2];
+    Bindings_Pages(g_menuPages);
+    MoreOptions_Pages(g_menuPages);
+    WhatsNew_Pages(g_menuPages);
+    g_menuPages[P_MAIN] = kMenuGamePages[0];
+    g_menuPages[P_LOAD] = kMenuGamePages[1];
+    g_menuPages[P_SAVE] = kMenuGamePages[2];
     Game_Start();
     g_menuNote = NO_TEXT;
     // Every start opens on the game menu, a fresh install's too, on Modern: nothing is asked and
     // nothing plays before the player could open Options (decided 2026-11-16).
-    g_depth = 1;
-    g_stack[0].page = P_MAIN;
-    g_stack[0].row = ResolveRow(P_MAIN, 0); // Resume game when there is a save, as 1997
-    g_voice.text[0] = 0;
-    g_layoutWide = Wide() ? 1 : 0;
-    Trace("init layout=%s logical=%ux%u", Wide() ? "wide" : "column", (unsigned)Host_LogicalW(),
-          (unsigned)Host_LogicalH());
+    g_menuDepth = 1;
+    g_menuStack[0].page = P_MAIN;
+    g_menuStack[0].row = ResolveRow(P_MAIN, 0); // Resume game when there is a save, as 1997
+    g_menuVoice.text[0] = 0;
+    g_layoutWide = Menu_Wide() ? 1 : 0;
+    Menu_Trace("init layout=%s logical=%ux%u", Menu_Wide() ? "wide" : "column", (unsigned)Host_LogicalW(),
+               (unsigned)Host_LogicalH());
 }
 
 // What Yes does on each of the menu's questions.
 static void YesClassic() { Presets_Apply(1); }
-static void YesReset() { Settings_ResetAll(); }
+static void YesReset() { MenuSettings_ResetAll(); }
 static void YesNewGame() { NewGame(); }
 static void YesSaveOver() {
     Game_Save(g_questionSave);
@@ -538,7 +534,7 @@ static void YesSaveOver() {
 }
 static void YesDelete() {
     Game_DeleteSave(g_questionSave);
-    if (TopPage() == P_LOAD && !Game_HaveSaves())
+    if (Menu_TopPage() == P_LOAD && !Game_HaveSaves())
         Pop(); // nothing left to load: Load game goes from the game menu too
 }
 
@@ -549,38 +545,38 @@ static void YesDelete() {
 static void EnterReturn(const Row &) { Pop(); }
 
 // A row that opens a page: a category, the preset row, a group of keys.
-static void EnterPage(const Row &r) { Push(r.arg); }
+static void EnterPage(const Row &r) { Menu_Push(r.arg); }
 static void PageRowKeys(const Row &r) {
-    if (Wide() && Host_Pressed(KEY_RIGHT))
-        Push(r.arg); // wide, Right opens what Enter opens
+    if (Menu_Wide() && Host_Pressed(KEY_RIGHT))
+        Menu_Push(r.arg); // wide, Right opens what Enter opens
 }
 static void LegendOpen(const Row &, const char **keys, MenuText *words, int *n) {
     keys[*n] = "Enter";
     words[(*n)++] = LABEL(MENU_LABEL_OPEN);
 }
 
-static const char *SettingLabel(const Row &r, int lang) { return MenuText_In(Settings_Def(r.arg).label, lang); }
-static MenuText SettingHelp(const Row &r) { return Settings_Def(r.arg).help; }
-static MenuText SettingMore(const Row &r) { return Settings_Def(r.arg).more; }
+static const char *SettingLabel(const Row &r, int lang) { return MenuText_In(MenuSettings_Def(r.arg).label, lang); }
+static MenuText SettingHelp(const Row &r) { return MenuSettings_Def(r.arg).help; }
+static MenuText SettingMore(const Row &r) { return MenuSettings_Def(r.arg).more; }
 static bool SettingSteps(const Row &r) {
-    return Settings_Def(r.arg).kind == K_CHOICE || Settings_Def(r.arg).kind == K_TOGGLE;
+    return MenuSettings_Def(r.arg).kind == K_CHOICE || MenuSettings_Def(r.arg).kind == K_TOGGLE;
 }
 static void EnterSetting(const Row &r) {
     if (SettingSteps(r))
-        Settings_Step(r.arg, +1);
+        MenuSettings_Step(r.arg, +1);
 }
 static void SettingKeys(const Row &r) {
     if (Host_Pressed(KEY_LEFT))
-        Settings_Step(r.arg, -1);
+        MenuSettings_Step(r.arg, -1);
     if (Host_Pressed(KEY_RIGHT))
-        Settings_Step(r.arg, +1);
+        MenuSettings_Step(r.arg, +1);
 }
 static bool SettingValue(const Row &r, bool *enterSteps) {
     *enterSteps = SettingSteps(r);
     return true;
 }
 static void SettingLegend(const Row &r, const char **keys, MenuText *words, int *n) {
-    if (!RowActive(r))
+    if (!Menu_RowActive(r))
         return; // a dimmed row takes no key
     // A choice or a switch also steps on Enter, so the legend names both (EPmager,
     // 2026-11-11); a slider or steps take Left and Right only.
@@ -629,14 +625,14 @@ static void PresetChoiceLegend(const Row &r, const char **keys, MenuText *words,
 
 static void EnterUndo(const Row &r) {
     Presets_Undo(r.arg);
-    Trace("back to my settings");
+    Menu_Trace("back to my settings");
 }
 // What the undo puts back (Presets_UndoNames, as Presets_Undo does it); as many named as the
 // voice holds, the rest counted, so the help never pages.
 static MenuText UndoHelp(const Row &r) {
     char *buf = g_helpBuf;
     const size_t bufSize = sizeof g_helpBuf;
-    const int lang = Settings_Value(S_TEXT_LANG);
+    const int lang = MenuSettings_Value(S_TEXT_LANG);
     const char *names[BACKUP_DIFF_MAX];
     const int n = Presets_UndoNames(r.arg, names);
     for (int shown = n; shown > 0; shown--) {
@@ -653,7 +649,7 @@ static MenuText UndoHelp(const Row &r) {
             strncat(list, more, sizeof list - strlen(list) - 1);
         }
         snprintf(buf, bufSize, MenuText_In(HELP(MENU_HELP_UNDO_PUTS_BACK), lang), list);
-        if (VoiceFits(buf, &r))
+        if (Menu_VoiceFits(buf, &r))
             return RAW(buf); // built in the Text language
     }
     return NO_TEXT;
@@ -665,19 +661,19 @@ struct RowDo {
     void (*run)();
     bool opens;
 };
-static void OpenKeys() { Push(P_KEYS); }
+static void OpenKeys() { Menu_Push(P_KEYS); }
 static void AskReset() { Menu_Ask(&kAskReset); }
-static void OpenMore() { Push(P_MORE); }
+static void OpenMore() { Menu_Push(P_MORE); }
 static void OpenConsole() {
-    g_console = Host_LastInputWasPad() ? CON_READONLY : CON_FULL;
-    Trace("open console mode=%s", g_console == CON_READONLY ? "read-only" : "full");
+    g_menuConsole = Host_LastInputWasPad() ? CON_READONLY : CON_FULL;
+    Menu_Trace("open console mode=%s", g_menuConsole == CON_READONLY ? "read-only" : "full");
 }
 // What's new's To try row: More options, on the row it names.
 static void OpenTry() {
-    Push(P_MORE);
+    Menu_Push(P_MORE);
     for (int i = 0; i < Tuning_Count(); i++)
         if (!strcmp(Tuning_Row(i).name, "cam_world_anchor"))
-            PutCursorOn(R_TUNING, i);
+            Menu_PutCursorOn(R_TUNING, i);
 }
 static const RowDo kActionDo[] = {{OpenKeys, true}, {AskReset, false}, {OpenMore, true}, {OpenConsole, true}, {OpenTry, true}};
 // What Enter does for every A_ action (C++98: an array of size -1 when it does not).
@@ -697,7 +693,7 @@ static void GameNew() {
 }
 static void GameLoad() { OpenList(P_LOAD); }
 static void GameSave() { OpenList(P_SAVE); }
-static void GameOptions() { Push(P_HUB); }
+static void GameOptions() { Menu_Push(P_HUB); }
 static void GameQuit() { Game_Quit(); }
 static const RowDo kGameDo[] = {{GameResume, false}, {GameNew, false}, {GameLoad, true}, {GameSave, true}, {GameOptions, true}, {GameQuit, false}};
 // What Enter does for every M_ game row.
@@ -736,7 +732,7 @@ static const char *AutosaveLabel(const Row &, int) { return Game_AutosaveName();
 static bool SaveShown(const Row &r) { return r.arg < Game_SaveCount(); }
 static void EnterSave(const Row &r) {
     g_questionSave = r.type == R_AUTOSAVE ? -1 : r.arg;
-    if (TopPage() == P_SAVE)
+    if (Menu_TopPage() == P_SAVE)
         Menu_Ask(&kAskSaveOver); // a save would be lost
     else
         LoadSave(g_questionSave); // no question: choosing a save on Load game is the choice,
@@ -748,7 +744,7 @@ static void SaveDel(const Row &r) {
 }
 static void SaveLegend(const Row &, const char **keys, MenuText *words, int *n) {
     keys[*n] = "Enter";
-    words[(*n)++] = TopPage() == P_SAVE ? LABEL(MENU_LABEL_SAVE) : LABEL(MENU_LABEL_LOAD);
+    words[(*n)++] = Menu_TopPage() == P_SAVE ? LABEL(MENU_LABEL_SAVE) : LABEL(MENU_LABEL_LOAD);
     keys[*n] = "Del";
     words[(*n)++] = LABEL(MENU_LABEL_DELETE);
 }
@@ -771,8 +767,8 @@ static void NewSaveLegend(const Row &, const char **keys, MenuText *words, int *
 void Menu_RowShow(const Row &r, int lang, RowShow *s) {
     memset(s, 0, sizeof *s);
     s->save = SHOW_NO_SAVE;
-    if (KindOf(r).show)
-        KindOf(r).show(r, lang, s);
+    if (Menu_KindOf(r).show)
+        Menu_KindOf(r).show(r, lang, s);
 }
 
 static void HeadingShow(const Row &, int, RowShow *s) { s->heading = true; }
@@ -780,24 +776,24 @@ static void HeadingShow(const Row &, int, RowShow *s) { s->heading = true; }
 // A setting: a slider is its bar, steps their steps, the rest the value's name, which the
 // one column joins to the label. Under the cursor all but the bar take the change marks.
 static void SettingShow(const Row &r, int lang, RowShow *s) {
-    const Setting &st = Settings_Def(r.arg);
+    const Setting &st = MenuSettings_Def(r.arg);
     s->setting = true;
-    s->changed = Settings_Changed(r.arg);
+    s->changed = MenuSettings_Changed(r.arg);
     s->ink = s->changed ? SHOW_INK_CHANGED : SHOW_INK_PLAIN;
-    Settings_ValueText(r.arg, s->columnEn, sizeof s->columnEn, 0);
+    MenuSettings_ValueText(r.arg, s->columnEn, sizeof s->columnEn, 0);
     if (st.kind == K_SLIDER) {
         s->value = SHOW_BAR;
-        s->at = Settings_Value(r.arg), s->max = st.max;
-        snprintf(s->wideEn, sizeof s->wideEn, "%d", Settings_Value(r.arg)); // the bar is the value
+        s->at = MenuSettings_Value(r.arg), s->max = st.max;
+        snprintf(s->wideEn, sizeof s->wideEn, "%d", MenuSettings_Value(r.arg)); // the bar is the value
         return;
     }
     s->value = st.kind == K_STEPS ? SHOW_STEPS : SHOW_TEXT;
-    s->at = Settings_Value(r.arg), s->max = st.max;
-    Settings_ValueText(r.arg, s->text, sizeof s->text, lang);
+    s->at = MenuSettings_Value(r.arg), s->max = st.max;
+    MenuSettings_ValueText(r.arg, s->text, sizeof s->text, lang);
     if (st.kind == K_STEPS)
-        snprintf(s->wideEn, sizeof s->wideEn, "%d/%d", Settings_Value(r.arg), st.max);
+        snprintf(s->wideEn, sizeof s->wideEn, "%d/%d", MenuSettings_Value(r.arg), st.max);
     else
-        Settings_ValueText(r.arg, s->wideEn, sizeof s->wideEn, 0);
+        MenuSettings_ValueText(r.arg, s->wideEn, sizeof s->wideEn, 0);
     s->inColumn = true;
     s->marks = true;
 }
@@ -834,9 +830,9 @@ static void ActionShow(const Row &r, int, RowShow *s) {
     if (r.arg != A_CONSOLE)
         return;
     s->value = SHOW_TEXT;
-    snprintf(s->text, sizeof s->text, "%s", kVersion);
-    snprintf(s->wideEn, sizeof s->wideEn, "%s", kVersion);
-    snprintf(s->columnEn, sizeof s->columnEn, "%s", kVersion);
+    snprintf(s->text, sizeof s->text, "%s", kMenuVersion);
+    snprintf(s->wideEn, sizeof s->wideEn, "%s", kMenuVersion);
+    snprintf(s->columnEn, sizeof s->columnEn, "%s", kMenuVersion);
     s->ink = SHOW_INK_READS;
     s->inColumn = true;
 }
@@ -879,36 +875,36 @@ static void SetOwnKinds() {
 }
 
 // Enter (or a click) on a row: its kind's.
-void Activate(const Row &r) {
-    if (KindOf(r).enter)
-        KindOf(r).enter(r);
+void Menu_Activate(const Row &r) {
+    if (Menu_KindOf(r).enter)
+        Menu_KindOf(r).enter(r);
 }
 
 void Menu_Back() { Pop(); }
-void Menu_TopRowTo(int row) { g_stack[g_depth - 1].row = row; }
+void Menu_TopRowTo(int row) { g_menuStack[g_menuDepth - 1].row = row; }
 
 static void Move(int dir) {
-    Place &t = Top();
+    Place &t = Menu_Top();
     int shown[PAGE_ROWS_MAX];
-    const int n = ShownRows(t.page, shown);
+    const int n = Menu_ShownRows(t.page, shown);
     if (n <= 0)
         return;
-    int at = Position(t.page, t.row);
+    int at = Menu_Position(t.page, t.row);
     for (int k = 0; k < n; k++) { // past a group's head
         at = (at + dir + n) % n;
-        if (Selectable(g_pages[t.page], shown[at]))
+        if (Selectable(g_menuPages[t.page], shown[at]))
             break;
     }
     t.row = shown[at];
     g_menuNote = NO_TEXT;
-    const Row *r = CursorRow();
-    Trace("cursor %s", r ? (r->type == R_PRESET_ROW ? "preset row" : RowLabel(*r, 0)) : "-");
+    const Row *r = Menu_CursorRow();
+    Menu_Trace("cursor %s", r ? (r->type == R_PRESET_ROW ? "preset row" : Menu_RowLabel(*r, 0)) : "-");
 }
 
 // The cursor on the top page's row of that kind, as Enter on it leaves it.
-void PutCursorOn(RowType type, int arg) {
-    Place &t = g_stack[g_depth - 1];
-    const Page &p = g_pages[t.page];
+void Menu_PutCursorOn(RowType type, int arg) {
+    Place &t = g_menuStack[g_menuDepth - 1];
+    const Page &p = g_menuPages[t.page];
     for (int i = 0; i < p.count; i++) {
         if (p.rows[i].type == type && p.rows[i].arg == arg) {
             t.row = i;
@@ -921,32 +917,32 @@ void PutCursorOn(RowType type, int arg) {
 // As lba2cc's game menu: hover moves the cursor when the mouse moves, a press puts it there
 // and a release on the same target acts. The right button is Esc, the wheel Up and Down.
 
-PointTarget g_points[POINT_MAX];
-int g_pointCount;
+PointTarget g_menuPoints[POINT_MAX];
+int g_menuPointCount;
 static PointTarget g_press; // what the left button went down on
 static bool g_pressOn;
-int g_wheelView;     // notches turned this frame, for a page that scrolls (Menu_WheelView)
-ScrollBarInfo g_bar; // the last draw's scroll bar
-const ScrollBarInfo &Menu_ScrollBar() { return g_bar; }
-int g_scrollTo = -1;       // the first line the scroll bar asked for this frame; -1 none
+int g_menuWheelView;     // notches turned this frame, for a page that scrolls (Menu_WheelView)
+ScrollBarInfo g_menuBar; // the last draw's scroll bar
+const ScrollBarInfo &Menu_ScrollBar() { return g_menuBar; }
+int g_menuScrollTo = -1;   // the first line the scroll bar asked for this frame; -1 none
 static S32 g_barGrab = -1; // dragging the thumb: where on it the pointer took it; -1 not
 
 void Menu_Point(PointKind kind, S32 x0, S32 y0, S32 x1, S32 y1, int a, int b) {
-    assert(g_pointCount < POINT_MAX && "a frame has more pointer targets than POINT_MAX: the pointer would miss the rest");
-    if (g_pointCount < POINT_MAX) {
+    assert(g_menuPointCount < POINT_MAX && "a frame has more pointer targets than POINT_MAX: the pointer would miss the rest");
+    if (g_menuPointCount < POINT_MAX) {
         const PointTarget p = {kind, x0, y0, x1, y1, a, b};
-        g_points[g_pointCount++] = p;
+        g_menuPoints[g_menuPointCount++] = p;
     }
 }
 
 int Menu_Points(const MenuPoint **out) {
-    *out = g_points;
-    return g_pointCount;
+    *out = g_menuPoints;
+    return g_menuPointCount;
 }
 
 static const PointTarget *PointAt(S32 x, S32 y) {
-    for (int i = g_pointCount - 1; i >= 0; i--) {
-        const PointTarget &p = g_points[i];
+    for (int i = g_menuPointCount - 1; i >= 0; i--) {
+        const PointTarget &p = g_menuPoints[i];
         if (x >= p.x0 && x <= p.x1 && y >= p.y0 && y <= p.y1)
             return &p;
     }
@@ -957,23 +953,23 @@ static bool SameTarget(const PointTarget &a, const PointTarget &b) {
     return a.kind == b.kind && a.a == b.a && a.b == b.b;
 }
 
-void CursorTo(int page, int row) {
-    if (!g_depth || TopPage() != page)
+void Menu_CursorToPage(int page, int row) {
+    if (!g_menuDepth || Menu_TopPage() != page)
         return;
-    Place &t = g_stack[g_depth - 1];
-    if (t.row == row || row < 0 || row >= g_pages[page].count || !RowShown(g_pages[page], row))
+    Place &t = g_menuStack[g_menuDepth - 1];
+    if (t.row == row || row < 0 || row >= g_menuPages[page].count || !RowShown(g_menuPages[page], row))
         return;
     t.row = row;
-    const Row *r = CursorRow();
-    Trace("cursor %s (pointer)", r ? (r->type == R_PRESET_ROW ? "preset row" : RowLabel(*r, 0)) : "-");
+    const Row *r = Menu_CursorRow();
+    Menu_Trace("cursor %s (pointer)", r ? (r->type == R_PRESET_ROW ? "preset row" : Menu_RowLabel(*r, 0)) : "-");
 }
 
-void Menu_CursorTo(int row) { CursorTo(TopPage(), row); }
+void Menu_CursorTo(int row) { Menu_CursorToPage(Menu_TopPage(), row); }
 
 int Menu_WheelView(int &scroll, int visible, int total, int cursor) {
-    const int n = g_wheelView, to = g_scrollTo;
-    g_wheelView = 0;
-    g_scrollTo = -1;
+    const int n = g_menuWheelView, to = g_menuScrollTo;
+    g_menuWheelView = 0;
+    g_menuScrollTo = -1;
     if ((!n && to < 0) || visible >= total)
         return cursor;
     const int from = scroll;
@@ -986,7 +982,7 @@ int Menu_WheelView(int &scroll, int visible, int total, int cursor) {
         scroll = 0;
     if (scroll == from)
         return cursor;
-    Trace("scroll %d (%s)", scroll, to >= 0 ? "bar" : "wheel");
+    Menu_Trace("scroll %d (%s)", scroll, to >= 0 ? "bar" : "wheel");
     return cursor < scroll ? scroll : cursor >= scroll + visible ? scroll + visible - 1
                                                                  : cursor;
 }
@@ -997,17 +993,17 @@ int Menu_WheelView(int &scroll, int visible, int total, int cursor) {
 static bool g_onBack;
 // The corner Back is offered: a pointer is in use and Esc goes somewhere. Not on the game
 // menu itself: Resume game is its first row (the maintainer, 2026-11-16).
-bool BackShown() {
-    return LastPointer() != POINTER_NONE && !MenuClosed() && !g_console && EscGoesBack() &&
-           !(g_depth == 1 && TopPage() == P_MAIN);
+bool Menu_BackShown() {
+    return Menu_LastPointer() != POINTER_NONE && !Menu_Closed() && !g_menuConsole && EscGoesBack() &&
+           !(g_menuDepth == 1 && Menu_TopPage() == P_MAIN);
 }
 
 bool Menu_CursorLit() {
-    if (!g_onBack || !BackShown())
+    if (!g_onBack || !Menu_BackShown())
         return true;
     HostPointer in;
     Host_Pointer(&in);
-    return !(LastPointer() == POINTER_MOUSE || in.held); // a finger is on Back only while pressing it
+    return !(Menu_LastPointer() == POINTER_MOUSE || in.held); // a finger is on Back only while pressing it
 }
 
 // The cursor where the pointer is.
@@ -1015,24 +1011,24 @@ static void PointTo(const PointTarget &p) {
     const bool wasBack = g_onBack;
     g_onBack = p.kind == POINT_KEY && p.b == POINT_KEY_BACK;
     if (g_onBack && !wasBack)
-        Trace("cursor Back (pointer)");
+        Menu_Trace("cursor Back (pointer)");
     switch (p.kind) {
     case POINT_ROW:
-        CursorTo(p.a, p.b);
+        Menu_CursorToPage(p.a, p.b);
         break;
     case POINT_CHIP:
-        CursorTo(TopPage(), p.a);
-        if (TopHooks() && TopHooks()->chip)
-            TopHooks()->chip(p.b);
+        Menu_CursorToPage(Menu_TopPage(), p.a);
+        if (Menu_TopHooks() && Menu_TopHooks()->chip)
+            Menu_TopHooks()->chip(p.b);
         break;
     case POINT_STEP:
     case POINT_SLIDER:
-        CursorTo(TopPage(), p.b);
+        Menu_CursorToPage(Menu_TopPage(), p.b);
         break;
     case POINT_ANSWER:
-        if (g_asking && g_answer != p.a) {
-            g_answer = p.a;
-            Trace("cursor %s (pointer)", g_answer ? "Yes" : "No");
+        if (g_menuAsking && g_menuAnswer != p.a) {
+            g_menuAnswer = p.a;
+            Menu_Trace("cursor %s (pointer)", g_menuAnswer ? "Yes" : "No");
         }
         break;
     case POINT_KEY:
@@ -1043,7 +1039,7 @@ static void PointTo(const PointTarget &p) {
 
 // The first line of the view with the thumb's top where the pointer puts it.
 static int BarFirstAt(S32 y) {
-    const ScrollBarInfo &b = g_bar;
+    const ScrollBarInfo &b = g_menuBar;
     const S32 h = b.y1 - b.y0 - 4;
     if (h <= 0)
         return b.first;
@@ -1062,7 +1058,7 @@ static S32 g_slideFromX, g_slideFromValue;
 static bool g_sliding;
 
 static void SlideTo(const PointTarget &p, S32 x) {
-    const Setting &st = Settings_Def(p.a);
+    const Setting &st = MenuSettings_Def(p.a);
     if (!g_sliding) {
         if (x - g_slideFromX < SLIDE_START_PX && g_slideFromX - x < SLIDE_START_PX)
             return;
@@ -1073,10 +1069,10 @@ static void SlideTo(const PointTarget &p, S32 x) {
                   : g_slideFromValue;
     v = v < 0 ? 0 : v > st.max ? st.max
                                : v;
-    if (v != Settings_Value(p.a)) {
-        Settings_Put(p.a, v);
+    if (v != MenuSettings_Value(p.a)) {
+        MenuSettings_Put(p.a, v);
         char buf[32];
-        Trace("set %s=%s (pointer)", st.id, Settings_ValueText(p.a, buf, sizeof buf));
+        Menu_Trace("set %s=%s (pointer)", st.id, MenuSettings_ValueText(p.a, buf, sizeof buf));
     }
 }
 
@@ -1084,15 +1080,15 @@ static void UpdatePointer() {
     HostPointer in;
     Host_Pointer(&in);
     const PointTarget *at = PointAt(in.x, in.y);
-    if (g_onBack && LastPointer() == POINTER_NONE && !MenuClosed() && !g_console) {
+    if (g_onBack && Menu_LastPointer() == POINTER_NONE && !Menu_Closed() && !g_menuConsole) {
         // A key while on Back only brings the cursor back to its row (decided 2026-11-13); Esc
         // still goes back, as Back would have.
         g_onBack = false;
         for (int k = 0; k < KEY_COUNT; k++)
             if (k != KEY_ESC)
                 Host_Unpress((UiKey)k);
-        Trace("cursor back on its row (key)");
-    } else if (!BackShown()) {
+        Menu_Trace("cursor back on its row (key)");
+    } else if (!Menu_BackShown()) {
         g_onBack = false;
     }
     if (TopBusy()) {
@@ -1111,12 +1107,12 @@ static void UpdatePointer() {
             Host_PressNow(KEY_ESC);
         return;
     }
-    if (g_console || MenuClosed()) {
+    if (g_menuConsole || Menu_Closed()) {
         // A click closes the console, opens the game menu over the game, or (on Quit's
         // screen) starts the game again.
         if (in.pressed)
             Host_PressNow(Game_QuitShown() ? KEY_ENTER : KEY_ESC);
-        else if (in.rightPressed && g_console)
+        else if (in.rightPressed && g_menuConsole)
             Host_PressNow(KEY_ESC);
         return;
     }
@@ -1130,22 +1126,22 @@ static void UpdatePointer() {
             PointTo(*at);
             if (at->kind == POINT_SLIDER) {
                 g_slideFromX = in.x;
-                g_slideFromValue = Settings_Value(at->a);
+                g_slideFromValue = MenuSettings_Value(at->a);
                 g_sliding = false;
             }
-            if (at->kind == POINT_SCROLL && g_bar.shown) {
-                if (in.y < g_bar.ty0) // the groove above the thumb: a viewful up
-                    g_scrollTo = g_bar.first > g_bar.visible ? g_bar.first - g_bar.visible : 0;
-                else if (in.y > g_bar.ty1) // below it: a viewful down
-                    g_scrollTo = g_bar.first + g_bar.visible;
+            if (at->kind == POINT_SCROLL && g_menuBar.shown) {
+                if (in.y < g_menuBar.ty0) // the groove above the thumb: a viewful up
+                    g_menuScrollTo = g_menuBar.first > g_menuBar.visible ? g_menuBar.first - g_menuBar.visible : 0;
+                else if (in.y > g_menuBar.ty1) // below it: a viewful down
+                    g_menuScrollTo = g_menuBar.first + g_menuBar.visible;
                 else
-                    g_barGrab = in.y - g_bar.ty0; // the thumb: dragged from here
+                    g_barGrab = in.y - g_menuBar.ty0; // the thumb: dragged from here
             }
         }
     } else if (in.held && in.moved && g_pressOn && g_press.kind == POINT_SLIDER) {
         SlideTo(g_press, in.x); // dragged along the bar, even off it
-    } else if (in.held && in.moved && g_pressOn && g_press.kind == POINT_SCROLL && g_barGrab >= 0 && g_bar.shown) {
-        g_scrollTo = BarFirstAt(in.y); // the thumb follows, even off the groove
+    } else if (in.held && in.moved && g_pressOn && g_press.kind == POINT_SCROLL && g_barGrab >= 0 && g_menuBar.shown) {
+        g_menuScrollTo = BarFirstAt(in.y); // the thumb follows, even off the groove
     }
     if (in.released)
         g_barGrab = -1;
@@ -1172,32 +1168,32 @@ static void UpdatePointer() {
     }
     if (in.rightPressed)
         Host_PressNow(KEY_ESC);
-    g_wheelView = in.wheel; // taken by this frame's draw if its page scrolls, else dropped
+    g_menuWheelView = in.wheel; // taken by this frame's draw if its page scrolls, else dropped
 }
 
 void Menu_Update() {
     Menu_SyncView();
     UpdatePointer();
     if (TopBusy()) { // the wait for a key: it takes every key and button
-        TopHooks()->updateBusy();
-        UpdateVoice();
+        Menu_TopHooks()->updateBusy();
+        Menu_UpdateVoice();
         return;
     }
-    if (g_console) {
+    if (g_menuConsole) {
         // Full: Esc closes (F12 in the game; F12 is a prototype switch here). Read-only: anything does.
         bool any = Host_RawPressed() != 0;
         for (int k = 0; k < KEY_COUNT && !any; k++)
             any = Host_Pressed((UiKey)k);
-        if (g_console == CON_READONLY ? any : Host_Pressed(KEY_ESC)) {
-            g_console = CON_CLOSED;
-            Trace("close console");
+        if (g_menuConsole == CON_READONLY ? any : Host_Pressed(KEY_ESC)) {
+            g_menuConsole = CON_CLOSED;
+            Menu_Trace("close console");
         }
         return;
     }
     if (Game_Playing()) {
         if (Host_Pressed(KEY_ESC)) { // the Menus key in play: current.lba keeps this screen
             Game_MenuKey();
-            OpenGameMenu();
+            Menu_OpenGameMenu();
         } else if (Bindings_ActionPressed("Options")) {
             OpenFromPlay(P_HUB);
         } else if (Bindings_ActionPressed("Save")) {
@@ -1214,65 +1210,65 @@ void Menu_Update() {
         if (Host_Pressed(KEY_ENTER)) { // the game starts again, on its first menu
             Game_StartAgain();
             WhatsNew_NextRun();
-            OpenGameMenu();
+            Menu_OpenGameMenu();
         } else if (Host_Pressed(KEY_ESC)) {
-            g_quit = true;
-            Trace("quit");
+            g_menuQuit = true;
+            Menu_Trace("quit");
         }
         return;
     }
-    if (g_asking) {
-        const Question *q = g_asking;
+    if (g_menuAsking) {
+        const Question *q = g_menuAsking;
         if (Host_Pressed(KEY_UP) || Host_Pressed(KEY_DOWN)) {
-            g_answer ^= 1;
-            Trace("cursor %s", g_answer ? "Yes" : "No");
+            g_menuAnswer ^= 1;
+            Menu_Trace("cursor %s", g_menuAnswer ? "Yes" : "No");
         }
         if (Host_Pressed(KEY_ESC)) {
-            g_asking = NULL;
-            Trace("answer no (esc)");
+            g_menuAsking = NULL;
+            Menu_Trace("answer no (esc)");
         }
         if (Host_Pressed(KEY_ENTER)) {
-            g_asking = NULL;
-            Trace("answer %s", g_answer ? "yes" : "no");
-            if (g_answer)
+            g_menuAsking = NULL;
+            Menu_Trace("answer %s", g_menuAnswer ? "yes" : "no");
+            if (g_menuAnswer)
                 q->yes();
         }
-        UpdateVoice();
+        Menu_UpdateVoice();
         return;
     }
 
     if (Host_Pressed(KEY_MORE)) {
-        if (Voice_Turn(g_voice))
-            Trace("help window %d", (int)g_voice.page + 1);
+        if (Voice_Turn(g_menuVoice))
+            Menu_Trace("help window %d", (int)g_menuVoice.page + 1);
         else
-            Trace("help more: one window");
+            Menu_Trace("help more: one window");
     }
     if (Host_Pressed(KEY_UP))
         Move(-1);
     if (Host_Pressed(KEY_DOWN))
         Move(+1);
-    if (TopHooks() && TopHooks()->keys)
-        TopHooks()->keys(); // the page's own: Tab, Page Up and Page Down
+    if (Menu_TopHooks() && Menu_TopHooks()->keys)
+        Menu_TopHooks()->keys(); // the page's own: Tab, Page Up and Page Down
 
     // The row under the cursor: its kind's keys, then Enter, then Del. Each may move the
     // cursor or open a page, so the row is read again before the next.
-    const Row *r = CursorRow();
-    if (r && KindOf(*r).keys && RowActive(*r))
-        KindOf(*r).keys(*r);
-    r = CursorRow();
-    if (r && Host_Pressed(KEY_ENTER) && RowActive(*r))
-        Activate(*r);
-    r = CursorRow();
+    const Row *r = Menu_CursorRow();
+    if (r && Menu_KindOf(*r).keys && Menu_RowActive(*r))
+        Menu_KindOf(*r).keys(*r);
+    r = Menu_CursorRow();
+    if (r && Host_Pressed(KEY_ENTER) && Menu_RowActive(*r))
+        Menu_Activate(*r);
+    r = Menu_CursorRow();
     if (Host_Pressed(KEY_DEL)) {
-        if (r && KindOf(*r).del)
-            KindOf(*r).del(*r);
-        else if (TopHooks() && TopHooks()->del)
-            TopHooks()->del();
+        if (r && Menu_KindOf(*r).del)
+            Menu_KindOf(*r).del(*r);
+        else if (Menu_TopHooks() && Menu_TopHooks()->del)
+            Menu_TopHooks()->del();
     }
 
     if (Host_Pressed(KEY_ESC))
         Pop();
 
-    WhatsNew_Frame(MenuClosed() || !Menu_CursorLit() ? NULL : CursorRow());
-    UpdateVoice();
+    WhatsNew_Frame(Menu_Closed() || !Menu_CursorLit() ? NULL : Menu_CursorRow());
+    Menu_UpdateVoice();
 }

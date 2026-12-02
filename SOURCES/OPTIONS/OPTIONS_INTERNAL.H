@@ -42,13 +42,13 @@ enum { M_RESUME,
        M_COUNT };
 enum { PAGE_ROWS_MAX = TUNING_MAX }; // More options is the longest page
 
-extern Page g_pages[P_COUNT]; // bindings.cpp and OPTIONS_MORE.CPP fill theirs in as the menu starts
-extern const Page kGamePages[3];
+extern Page g_menuPages[P_COUNT]; // bindings.cpp and OPTIONS_MORE.CPP fill theirs in as the menu starts
+extern const Page kMenuGamePages[3];
 // "Preset: Modern, changed", in that language (0 English, as `state` has it).
-const char *FormatPresetRow(char *buf, size_t n, int preset, bool changed, int lang);
-extern const char *kVersion;
-extern const char *kVersionString;
-extern const char *kCommit;
+const char *Menu_FormatPresetRow(char *buf, size_t n, int preset, bool changed, int lang);
+extern const char *kMenuVersion;
+extern const char *kMenuVersionString;
+extern const char *kMenuCommit;
 
 // ───────────────────────────── OPTIONS_MENU.CPP: the loop ─────────────────────────────
 
@@ -57,105 +57,103 @@ struct Place {
     int page;
     int row;
 };
-extern Place g_stack[8];
-extern int g_depth;
-Place &Top();
-int TopPage();
-const PageHooks *TopHooks();
-const Row *CursorRow();
-void Push(int page);
-int OpeningRow(int page); // the row Push puts the cursor on
-void CursorTo(int page, int row);
-void PutCursorOn(RowType type, int arg);
-void Activate(const Row &r);
-void OpenGameMenu();
-bool BackShown(); // the corner Back is offered: a pointer is in use and Esc goes somewhere
+extern Place g_menuStack[8];
+extern int g_menuDepth;
+Place &Menu_Top();
+const PageHooks *Menu_TopHooks();
+const Row *Menu_CursorRow();
+void Menu_Push(int page);
+int Menu_OpeningRow(int page); // the row Push puts the cursor on
+void Menu_CursorToPage(int page, int row);
+void Menu_PutCursorOn(RowType type, int arg);
+void Menu_Activate(const Row &r);
+void Menu_OpenGameMenu();
+bool Menu_BackShown(); // the corner Back is offered: a pointer is in use and Esc goes somewhere
 // The legend: only the keys the row under the cursor takes, as its kind and its page say.
-void LegendFor(const Row *r, const char **keys, MenuText *words, int *n);
-bool MenuClosed(); // the game, or the screen after Quit, is up in the menu's place
+void Menu_LegendFor(const Row *r, const char **keys, MenuText *words, int *n);
+bool Menu_Closed(); // the game, or the screen after Quit, is up in the menu's place
 
 // A row as its kind and its page have it.
-const RowKind &KindOf(const Row &r);
+const RowKind &Menu_KindOf(const Row &r);
 // In that language: 0 English, as `state` and the trace name it; Ui_Lang() as drawn.
-const char *RowLabel(const Row &r, int lang);
-bool RowActive(const Row &r);
-const char *PresetRowLabel(char *buf, size_t n, int lang);
-int ShownRows(int page, int *out);
-int Position(int page, int row);
+const char *Menu_RowLabel(const Row &r, int lang);
+bool Menu_RowActive(const Row &r);
+const char *Menu_PresetRowLabel(char *buf, size_t n, int lang);
+int Menu_ShownRows(int page, int *out);
+int Menu_Position(int page, int row);
 
 // The question that is up, and its cursor (OPTIONS_PARTS.H Question).
-extern const Question *g_asking;
-extern int g_answer; // 0 No, the safe answer, where it starts; 1 Yes
+extern const Question *g_menuAsking;
+extern int g_menuAnswer; // 0 No, the safe answer, where it starts; 1 Yes
 
-bool Wide();
 // The first shown row drawn. The loop starts it again on a new page; the view moves it to
 // keep the cursor in sight and for the wheel and the scroll bar (OPTIONS_DRAW.CPP writes it).
-extern int g_scroll;
-extern int g_wheelView; // notches turned this frame, for a page that scrolls (Menu_WheelView)
-extern int g_scrollTo;  // the first line the scroll bar asked for this frame; -1 none
+extern int g_menuScroll;
+extern int g_menuWheelView; // notches turned this frame, for a page that scrolls (Menu_WheelView)
+extern int g_menuScrollTo;  // the first line the scroll bar asked for this frame; -1 none
 
 // The pointer's targets, as the view lays them out each frame (Menu_Point).
 typedef MenuPoint PointTarget;
 enum { POINT_MAX = 96 };
-extern PointTarget g_points[POINT_MAX];
-extern int g_pointCount;    // the view starts it again each frame (OPTIONS_DRAW.CPP writes it)
-extern ScrollBarInfo g_bar; // the last draw's scroll bar (OPTIONS_DRAW.CPP writes it)
+extern PointTarget g_menuPoints[POINT_MAX];
+extern int g_menuPointCount;    // the view starts it again each frame (OPTIONS_DRAW.CPP writes it)
+extern ScrollBarInfo g_menuBar; // the last draw's scroll bar (OPTIONS_DRAW.CPP writes it)
 
 enum { CON_CLOSED,
        CON_FULL,
        CON_READONLY };
-extern int g_console;
-extern Voice g_voice;
-void UpdateVoice();
-extern char g_toast[128];
-extern U32 g_toastUntil;
-void Toast(const char *fmt, const char *a, int v);
-extern bool g_quit; // Esc on the Quit screen: the prototype ends (a fullscreen window has no close box)
+extern int g_menuConsole;
+extern Voice g_menuVoice;
+void Menu_UpdateVoice();
+extern char g_menuToast[128];
+extern U32 g_menuToastUntil;
+void Menu_ToastF(const char *fmt, const char *a, int v);
+extern bool g_menuQuit; // Esc on the Quit screen: the prototype ends (a fullscreen window has no close box)
 
 // ───────────────────────────── OPTIONS_DRAW.CPP: the view ─────────────────────────────
 
 // What was drawn last frame, for `state` and the tests.
 enum { DRAWN_MAX = 40 }; // the most rows a frame draws: a full wide screen is under 30
-extern DrawnRow g_drawn[DRAWN_MAX];
-extern int g_drawnCount;
+extern DrawnRow g_menuDrawn[DRAWN_MAX];
+extern int g_menuDrawnCount;
 struct HelpBox {
     bool shown;
     int x0, y0, x1, y1;
     const char *kind; // band, help-line, dialogue
 };
-extern HelpBox g_helpBox;
+extern HelpBox g_menuHelpBox;
 // The box the legend's chips and words took, and the 8x8 font's scale.
 struct LegendBox {
     bool shown;
     int x0, y0, x1, y1, scale;
 };
-extern LegendBox g_legendBox;
+extern LegendBox g_menuLegendBox;
 struct BackBox {
     bool shown;
     S32 x0, y0, x1, y1;
 };
-extern BackBox g_backBox;
-extern char g_legend[128];
-extern char g_pageMark[8];
-extern int g_voiceLines, g_voiceNeeded, g_voiceMax, g_voiceWidth;
-extern S32 g_consoleBottom; // the line under the console, for `state`
+extern BackBox g_menuBackBox;
+extern char g_menuLegend[128];
+extern char g_menuPageMark[8];
+extern int g_menuVoiceLines, g_menuVoiceNeeded, g_menuVoiceMax, g_menuVoiceWidth;
+extern S32 g_menuConsoleBottom; // the line under the console, for `state`
 // The loop's one question about room: does this line fit the voice it would be said in?
 // (It says a row's short help where the help would not.)
-bool VoiceFits(const char *text, const Row *r);
+bool Menu_VoiceFits(const char *text, const Row *r);
 
 // ───────────────────────────── menu_state.cpp: the switches ─────────────────────────────
 
-extern int sw_overlay;
-extern int sw_whole;
-extern int sw_propscale;
-extern int sw_zsub;
-extern int sw_videologo;
-extern int sw_opening; // Resume game's opening: the logo first, then the picture
+extern int g_menuSwOverlay;
+extern int g_menuSwWhole;
+extern int g_menuSwPropscale;
+extern int g_menuSwZsub;
+extern int g_menuSwVideologo;
+extern int g_menuSwOpening; // Resume game's opening: the logo first, then the picture
 void Menu_ReplayOpening();
-extern int sw_logosub;
-extern int sw_logocc;
-extern int sw_legendfit;
-extern int sw_greencurrent;
-extern int sw_longhelp;
-extern int sw_whatsnew; // whats_new.cpp owns it
-int LastPointer();      // the pointer used last, or the one a test fixed
+extern int g_menuSwLogosub;
+extern int g_menuSwLogocc;
+extern int g_menuSwLegendfit;
+extern int g_menuSwGreencurrent;
+extern int g_menuSwLonghelp;
+extern int g_menuSwWhatsnew; // whats_new.cpp owns it
+int Menu_LastPointer();      // the pointer used last, or the one a test fixed

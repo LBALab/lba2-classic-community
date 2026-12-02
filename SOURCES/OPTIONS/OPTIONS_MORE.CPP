@@ -87,8 +87,6 @@ static int Cursor() {
 
 static int g_visible; // lines in the table's window at the last draw
 
-static bool Wide() { return Menu_Wide(); }
-
 // ───────────────────────────── Input ─────────────────────────────
 
 void MoreOptions_Keys(int i) {
@@ -408,7 +406,7 @@ void MoreOptions_Draw() {
     g_tableShown = false;
     g_status[0] = 0;
     g_total = 0;
-    if (Wide())
+    if (Menu_Wide())
         DrawWideExp();
     else
         DrawColumnExp();

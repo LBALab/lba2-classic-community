@@ -17,15 +17,15 @@
 
 #include <SYSTEM/LOGPRINT.H>
 
-const char *kVersion = LBA2_VERSION_STRING " " LBA2_COMMIT_STRING;
-const char *kVersionString = LBA2_VERSION_STRING;
-const char *kCommit = LBA2_COMMIT_STRING;
+const char *kMenuVersion = LBA2_VERSION_STRING " " LBA2_COMMIT_STRING;
+const char *kMenuVersionString = LBA2_VERSION_STRING;
+const char *kMenuCommit = LBA2_COMMIT_STRING;
 
 // clang-format off: CI's clang-format 18.1.3 and Homebrew's 18.1.8 lay out a braced macro
 // body differently, and neither layout passes the other.
 #define NO_ROWS(name) {RAW(name), NULL, 0, NULL, false}
 // clang-format on
-Page g_pages[P_COUNT] = {
+Page g_menuPages[P_COUNT] = {
     NO_ROWS("options"),
     NO_ROWS("preset"),
     NO_ROWS("language"),
@@ -35,11 +35,11 @@ Page g_pages[P_COUNT] = {
     NO_ROWS("advanced"),
     NO_ROWS("original"),
 };
-const Page kGamePages[3] = {NO_ROWS("game menu"), NO_ROWS("load game"), NO_ROWS("save game")};
+const Page kMenuGamePages[3] = {NO_ROWS("game menu"), NO_ROWS("load game"), NO_ROWS("save game")};
 #undef NO_ROWS
 
 // The preset row has no page here yet (M4); its text, should anything ask, names the preset.
-const char *FormatPresetRow(char *buf, size_t n, int preset, bool changed, int lang) {
+const char *Menu_FormatPresetRow(char *buf, size_t n, int preset, bool changed, int lang) {
     static const MenuText kNames[2][2] = {{LABEL(MENU_LABEL_MODERN), LABEL(MENU_LABEL_MODERN_CHANGED)},
                                           {LABEL(MENU_LABEL_CLASSIC), LABEL(MENU_LABEL_CLASSIC_CHANGED)}};
     snprintf(buf, n, "%s: %s", MenuText_In(LABEL(MENU_LABEL_PRESET), lang),
@@ -50,14 +50,14 @@ const char *FormatPresetRow(char *buf, size_t n, int preset, bool changed, int l
 // The prototype's switches, as its decisions left them (its src/menu_state.cpp); lba2cc has no
 // keys to change them. The fitted legend needs the prototype's proportional scale, which
 // lba2cc does not take (Look_LegendCanFit).
-int sw_overlay = 0;
-int sw_whole = 0;
-int sw_propscale = 0;
-int sw_legendfit = 1;
-int sw_greencurrent = 0;
-int sw_longhelp = 1;
+int g_menuSwOverlay = 0;
+int g_menuSwWhole = 0;
+int g_menuSwPropscale = 0;
+int g_menuSwLegendfit = 1;
+int g_menuSwGreencurrent = 0;
+int g_menuSwLonghelp = 1;
 
-int LastPointer() { return Host_LastPointer(); }
+int Menu_LastPointer() { return Host_LastPointer(); }
 
 void Menu_JsonString(FILE *f, const char *s) {
     fputc('"', f);
@@ -74,7 +74,7 @@ void Menu_JsonString(FILE *f, const char *s) {
 }
 
 // The loop's trace goes to lba2cc's log, as a line a test can read back.
-void Trace(const char *fmt, ...) {
+void Menu_Trace(const char *fmt, ...) {
     char msg[512];
     va_list ap;
     va_start(ap, fmt);

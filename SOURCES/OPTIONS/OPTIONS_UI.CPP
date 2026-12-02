@@ -543,7 +543,7 @@ S32 Ui_ChipWidth(const char *key, S32 scale, int pad) {
     return Ui_SmallWidth(key, scale) + 8 * scale;
 }
 
-int g_roleInk = 1;
+int g_menuRoleInk = 1;
 
 // The Xbox pad's A green and B red, so Enter and Esc read as the pad's A and B do.
 enum { INK_ROLE_CONFIRM = 140,
@@ -552,9 +552,9 @@ enum { INK_ROLE_CONFIRM = 140,
 bool Ui_IsRoleInk(U8 c) { return c == INK_ROLE_CONFIRM || c == INK_ROLE_BACK; }
 
 static U8 ChipInk(bool lit, int roles) {
-    if (!lit && g_roleInk && roles == CHIP_ROLE_CONFIRM)
+    if (!lit && g_menuRoleInk && roles == CHIP_ROLE_CONFIRM)
         return INK_ROLE_CONFIRM;
-    if (!lit && g_roleInk && roles == CHIP_ROLE_BACK)
+    if (!lit && g_menuRoleInk && roles == CHIP_ROLE_BACK)
         return INK_ROLE_BACK;
     return lit ? INK_WHITE : INK_CONFIG_MENU;
 }

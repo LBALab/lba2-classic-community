@@ -24,14 +24,14 @@ static void Present() {
 // armed `ui` capture has taken its frame.
 static void RunOn(int page) {
     Menu_Init();
-    g_depth = 0;
-    Push(page);
+    g_menuDepth = 0;
+    Menu_Push(page);
     GamePieces_InitPlasma();
     Options_HostReset();
     for (;;) {
         Options_HostFrame();
         Menu_Update();
-        if (MenuClosed())
+        if (Menu_Closed())
             break;
         Menu_Draw();
         Present();
