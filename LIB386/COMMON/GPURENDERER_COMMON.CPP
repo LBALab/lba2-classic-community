@@ -2246,8 +2246,10 @@ void GpuRenderer_SetSceneInterior(S32 interior) {
 S32 GpuRenderer_IsSceneInterior(void) {
     /* GpuScene is sticky in SetSceneInterior even with the flag off, so the
        query has to re-check it: the Screen-plate / clear-not-restore rule is
-       only true when the room is actually batched into the FBO. */
-    return (s_active && GpuScene && s_sceneInterior) ? TRUE : FALSE;
+       only true when the room is actually batched into the FBO. A bank that
+       did not fit the brick page draws the room into Log instead, which the
+       plate's clear and BoxClean's clear would wipe. */
+    return (s_active && GpuScene && s_sceneInterior && !s_brickPackFailed) ? TRUE : FALSE;
 }
 
 void GpuRenderer_SetSoftwarePolys(S32 enabled) {
@@ -2702,7 +2704,10 @@ void GpuRenderer_Shutdown(void) {
 /* (Re)makes the target at the render quality, or at the highest lower one
    the device takes: 4x at 1920x1080 is 7680x4320, past the 4096 limit of
    older mobile GPUs. When not even 1x can be made the renderer stops, as a
-   failed Init does, and the software path draws. Returns FALSE then. */
+   failed Init does, and the window is made a software one again, as the boot
+   fallback makes it: the software present cannot draw through a window made
+   for a GPU backend. Returns FALSE then; the game sees the renderer inactive
+   (GpuRenderer_IsActive) and records software. */
 static S32 Common_MakeTarget(void) {
     U32 quality = s_renderQuality;
     for (;;) {
@@ -2723,6 +2728,9 @@ static S32 Common_MakeTarget(void) {
     Log_Error("[GPU] no %ux%u target: the renderer stops, software draws",
               s_resX, s_resY);
     GpuRenderer_Shutdown();
+    if (!Window_SetSurface(PLATFORM_SURFACE_SOFTWARE)) {
+        Log_Error("[GPU] no software window either: %s", g_platform.system.get_error());
+    }
     return FALSE;
 }
 
@@ -2749,7 +2757,9 @@ void GpuRenderer_SetRenderQuality(U32 quality) {
     if (quality == 0) {
         quality = 1;
     }
-    if (quality > 4) {
+    /* The tiers are 1x, 2x and 4x: a 3, stored or typed, is the 4x tier, on
+       every path that applies it (boot, a backend switch, the cvar). */
+    if (quality >= 3) {
         quality = 4;
     }
     if (s_renderQuality == quality) {

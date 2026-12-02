@@ -1,6 +1,7 @@
 #include "../AUDIO_CONSOLE.H"
 #include <SYSTEM/INPUT_FLOW.H>
 #include "CONSOLE.H"
+#include "../RENDER_SWITCH.H" /* Renderer_ApplyChoice (renderer) */
 #include "CONSOLE_STATE.H"
 #include "CONSOLE_GIVE.H"
 #include "../C_EXTERN.H"
@@ -370,7 +371,7 @@ static void cmd_screenshot(int argc, const char *argv[]) {
     char path[ADELINE_MAX_PATH];
 
     unique_shoot_path("shot", "png", &seq, path, ADELINE_MAX_PATH);
-    Console_RequestScreenshot(path, 1); /* 1 = PNG via SavePNG in game */
+    Console_RequestScreenshot(path, 1); /* 1 = PNG, composed by Control_ScreenshotTo in game */
     Console_Print("Screenshot (no console): %s", path);
 }
 
@@ -579,7 +580,8 @@ static void cmd_ui_dispatch(int argc, const char *argv[]) {
     if (argc >= 3 && !strcmp(argv[1], "holomap")) {
         /* HoloMap fades to black, opens HoloGlobe (the rotating planet view),
            and runs until FlagHoloEnd.  Holo_RequestCapture arms a one-shot
-           SavePNG inside HoloGlobe's loop after the fade-in + zoom-in settle,
+           frame write (Control_ScreenshotTo) inside HoloGlobe's loop after the
+           fade-in + zoom-in settle,
            then sets FlagHoloEnd so HoloMap exits cleanly. */
         Holo_RequestCapture(argv[2]);
         HoloMap();
@@ -623,9 +625,10 @@ static void cmd_ui_dispatch(int argc, const char *argv[]) {
     if (argc >= 4 && !strcmp(argv[1], "dialog")) {
         /* Dial(text, drawscene) opens a dialogue bubble + portrait for the
            given text-id in the currently-loaded dialogue bank.  Dial_Request-
-           Capture arms a one-shot SavePNG that fires the first time the
-           typewriter completes a page (ret == 0 or 2), then sets flagabort
-           so Dial exits cleanly without waiting for input. */
+           Capture arms a one-shot Control_ScreenshotTo (Log; under a GPU
+           backend, Log composed over the offscreen target) that fires the
+           first time the typewriter completes a page (ret == 0 or 2), then
+           sets flagabort so Dial exits cleanly without waiting for input. */
         S32 text_id = (S32)atoi(argv[2]);
         Dial_RequestCapture(argv[3]);
         Dial(text_id, TRUE);
@@ -634,8 +637,9 @@ static void cmd_ui_dispatch(int argc, const char *argv[]) {
     }
     if (argc >= 3 && !strcmp(argv[1], "menu-options")) {
         /* OptionsMenu(FALSE) opens the in-game options/pause menu and drives
-           DoGameMenu.  Menu_RequestCapture arms a one-shot SavePNG inside
-           DoGameMenu's loop; on capture, DoGameMenu returns 1000 (ESC
+           DoGameMenu.  Menu_RequestCapture arms a one-shot Control_ScreenshotTo
+           inside DoGameMenu's loop (composed: Log over the offscreen target
+           under a GPU backend); on capture, DoGameMenu returns 1000 (ESC
            sentinel) and OptionsMenu's case-1000 exits cleanly. */
         Menu_RequestCapture(argv[2]);
         OptionsMenu(FALSE);
@@ -653,6 +657,7 @@ static void cmd_ui_dispatch(int argc, const char *argv[]) {
         if (Console_GetCaptureBlackBg()) {
             memset(Log, 0, (size_t)ModeDesiredX * (size_t)ModeDesiredY);
             memset(Screen, 0, (size_t)ModeDesiredX * (size_t)ModeDesiredY);
+            Control_ClearCaptureTarget();
         }
         Display_MainCapture(argv[2]);
         Console_Print("ui display -> %s (presented_matches_rendered=%d)", argv[2],
@@ -691,6 +696,7 @@ static void cmd_ui_dispatch(int argc, const char *argv[]) {
         if (Console_GetCaptureBlackBg()) {
             memset(Log, 0, (size_t)ModeDesiredX * (size_t)ModeDesiredY);
             memset(Screen, 0, (size_t)ModeDesiredX * (size_t)ModeDesiredY);
+            Control_ClearCaptureTarget();
         }
         Resolution_MainCapture(argv[2]);
         Console_Print("ui resolution -> %s (presented_matches_rendered=%d)", argv[2],
@@ -716,8 +722,8 @@ static void cmd_ui_dispatch(int argc, const char *argv[]) {
     if (argc >= 3 && !strcmp(argv[1], "slideshow")) {
         /* End-of-island / end-game still-image montage. SlideShow loads
            pre-rendered screenshots from scrshot.hqr, each shown with a story
-           caption via Dial. SlideShow_RequestCapture arms a one-shot SavePNG
-           inside the first frame's Dial typewriter loop, exits the slideshow
+           caption via Dial. SlideShow_RequestCapture arms a one-shot frame
+           write inside the first frame's Dial typewriter loop, exits the slideshow
            loop cleanly after the capture fires. Centred PCX + letterboxed
            dialog flow — useful for verifying the Dial_Letterbox path.
            NOTE: requires scrshot.hqr in the game data (typically Demo only);
@@ -773,7 +779,7 @@ static void cmd_ui_dispatch(int argc, const char *argv[]) {
         /* Controls-remapping screen (keyboard). Config_MainCapture loads the
            menu PCX into Screen (the background MenuConfig normally inherits
            from its Main Menu → Options → Controls invocation chain), arms a
-           one-shot SavePNG, and calls MenuConfig directly. */
+           one-shot Control_ScreenshotTo, and calls MenuConfig directly. */
         Config_MainCapture(argv[2]);
         Console_Print("ui config -> %s", argv[2]);
         return;
@@ -848,7 +854,7 @@ static void cmd_ui_dispatch(int argc, const char *argv[]) {
         /* DoFoundObj(numvar) opens the found-object cinematic: 3D rotation
            of the discovered item alongside a typewriter dialogue.  numvar
            is the TabInv slot index (e.g. FLAG_BALLE_MAGIQUE).
-           DoFoundObj_RequestCapture arms a one-shot SavePNG that fires
+           DoFoundObj_RequestCapture arms a one-shot frame write that fires
            after the countdown elapses; the hook sets flag=2 so the modal's
            while-loop exits cleanly. */
         S32 numvar = (S32)atoi(argv[2]);
@@ -1770,6 +1776,34 @@ static void cmd_vsync(int argc, const char *argv[]) {
     }
 }
 
+/* renderer [software|opengl|sdl3gpu]: switch the live renderer, and store the
+   choice in lba2.cfg at once, as vsync does: a run that never exits cleanly (an
+   Android swipe-away) keeps it. */
+static void cmd_renderer(int argc, const char *argv[]) {
+    if (argc < 2) {
+        Console_Print("Renderer: %s", GpuRenderer_BackendName(GpuRenderer_ActiveBackend()));
+        Console_Print("Usage: renderer <software|opengl|sdl3gpu>");
+        return;
+    }
+    GpuRendererBackendId id;
+    if (!strcasecmp(argv[1], "software")) {
+        id = GPU_RENDERER_BACKEND_NONE;
+    } else if (!strcasecmp(argv[1], "opengl")) {
+        id = GPU_RENDERER_BACKEND_OPENGL;
+    } else if (!strcasecmp(argv[1], "sdl3gpu")) {
+        id = GPU_RENDERER_BACKEND_SDL3GPU;
+    } else {
+        Console_Print("renderer: bad arg '%s' (use software|opengl|sdl3gpu).", argv[1]);
+        return;
+    }
+    const S32 ok = Renderer_ApplyChoice(id);
+    Console_Print("Renderer: %s%s", GpuRenderer_BackendName(GpuRenderer_ActiveBackend()),
+                  ok ? "" : " (the one asked for could not start)");
+    if (!WriteConfigValue("Renderer", DisplayRenderer)) {
+        Console_Print("(this run only: could not write cfg)");
+    }
+}
+
 /* fixedtimestep [on|off|toggle|<ms>]: issue #358. Throttle the simulation to advance at
    most once per <ms> of game-time (on = 16 = ~60 Hz) so movement/animation stops speeding
    up or freezing above 60 fps (vsync off, high-refresh). off/0 restores per-frame sim.
@@ -2580,8 +2614,9 @@ void Console_RegisterAll(void) {
                               "ui {inventory|holomap|menu-options|menu-advanced|menu-camera|menu-main|menu-main-options|config|slideshow} <path> | ui config-pad | ui holoplan <island> <path> | ui video <name> <path> | ui {dialog|found-object} <id> <path> | ui pcx-message <pcx-idx> <text-id> [<path>] [big|full|normal] | ui askchoice [--press <key>] <question-id> <choice-id>...",
                               "Composite verb for UI regression fixtures: opens a UI modal "
                               "with a deterministic auto-exit, writes the settled frame to <path> "
-                              "via SavePNG, then closes.  Compose with --load / --exec to drive "
-                              "headless captures of UI state.");
+                              "via Control_ScreenshotTo (Log; under a GPU backend, Log composed "
+                              "over the offscreen target), then closes.  Compose with --load / "
+                              "--exec to drive headless captures of UI state.");
     Console_RegisterCommandEx("savebug", cmd_savebug, "Save current game to bugs dir (optional name)", "savebug [name]",
                               "Requires in-game loaded cube (not during video); writes bugs/<name>.lba.");
     Console_RegisterCommandEx("resolution", cmd_resolution,
@@ -2603,6 +2638,12 @@ void Console_RegisterAll(void) {
                               "Toggle vertical sync (no args = show state)",
                               "vsync [on|off|toggle]",
                               "Caps the frame rate to the display refresh. Persists to lba2.cfg (VSync key).");
+
+    Console_RegisterCommandEx("renderer", cmd_renderer,
+                              "Switch the renderer (no args = show the live one)",
+                              "renderer [software|opengl|sdl3gpu]",
+                              "Remakes the window for the renderer and starts it, falling back to "
+                              "software if it cannot start. Saved to lba2.cfg (Renderer key) at once.");
 
     Console_RegisterCommandEx("fixedtimestep", cmd_fixedtimestep,
                               "Throttle the sim to ~60 Hz so movement is frame-rate independent",

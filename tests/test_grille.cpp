@@ -139,6 +139,19 @@ void DrawRecover(S32 x0, S32 y0, S32 x1, S32 y1, S32 color) {
 }
 extern "C" void SetScreenPitch(U32 *newTabOffLine) { (void)newTabOffLine; }
 
+S32 ModeLabyrinthe = 0;
+
+/* GRILLE.CPP's GPU brick path (GPU/GPURENDERER.H). No renderer runs here: the bank goes
+   nowhere and every brick takes AffGraph, the only path the ASM half has. */
+extern "C" void GpuRenderer_SetBrickBank(const void *bank) { (void)bank; }
+extern "C" S32 GpuRenderer_DrawBrick(S32 brickIdx, S32 x, S32 y, U16 zo) {
+    (void)brickIdx;
+    (void)x;
+    (void)y;
+    (void)zo;
+    return 0;
+}
+
 static U8 g_buf_cube[64 * 25 * 64 * 2];
 static U8 g_buf_map[4096];
 static U8 g_tab_block[4096];

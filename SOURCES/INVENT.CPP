@@ -9,6 +9,7 @@
 #include "UI_LAYOUT.H" /* UI_VCENTER_OFS */
 
 #include <FILEIO/SAVEPNG.H>
+#include <GPU/GPURENDERER.H> /* GpuRenderer_SetOverlayOpaqueRect: modal UI region */
 #include <SVGA/SCREEN.H>
 #include <SVGA/VIDEO.H>
 #include <SYSTEM/KEYBOARD.H>
@@ -1039,6 +1040,27 @@ void Inv_RequestCapture(const char *path) {
     s_inv_capture_countdown = 5; /* iterations to advance before SavePNG */
 }
 
+/* Under a GPU renderer the plate goes into Log only where the inventory draws
+   over it, the wheel and the name box: elsewhere Log keeps what it held --
+   index 0 where the scene lives in the target, the HUD -- so the frozen scene
+   round the wheel keeps its actors, as the software path has them. Screen takes
+   Log's pixels there, since OpenInventory copies the whole of Screen into Log. */
+static void Inv_PlateInsideOnly(void) {
+    const S32 w = (S32)ModeDesiredX, h = (S32)ModeDesiredY;
+    U8 *scr = (U8 *)Screen;
+    const U8 *log = (const U8 *)Log;
+    for (S32 y = 0; y < h; y++) {
+        const S32 row = y * w;
+        for (S32 x = 0; x < w; x++) {
+            const S32 inWheel = x >= INV_START_X && x <= INV_END_X && y >= INV_START_Y && y <= INV_END_Y;
+            const S32 inName = x >= INV_NAME_X0 && x <= INV_NAME_X1 && y >= INV_NAME_Y0 && y <= INV_NAME_Y1;
+            if (!inWheel && !inName) {
+                scr[row + x] = log[row + x];
+            }
+        }
+    }
+}
+
 void MenuInventory(U32 tempo) {
     if (Control_IsVerbose())
         fprintf(stderr, "[control] modal: MenuInventory (tempo=%u, DemoSlide=%d) -- "
@@ -1135,6 +1157,48 @@ void MenuInventory(U32 tempo) {
             memset(Screen, 0, (size_t)ModeDesiredX * (size_t)ModeDesiredY);
         } else {
             AffScene(AFF_ALL_NO_FLIP);
+        }
+    }
+
+    /* The inventory is a full-2D modal: on a GPU backend the present
+       composite would leave Log's palette index 0 transparent and the 3D
+       island would show through the slot squares the original draws as
+       opaque black (the software present always mapped index 0 black). Pin
+       the wheel rectangle as an opaque-overlay region now, so every present
+       from the open animation through the modal loop looks like the software
+       frame; outside the wheel the frozen 3D scene still shows. */
+    GpuRenderer_SetOverlayOpaqueRect(INV_START_X + 1, INV_START_Y + 1,
+                                     INV_END_X - 1, INV_END_Y - 1);
+
+    /* Screen plate under a GPU backend: AFF_ALL ends with CopyScreen(Log,
+       Screen) while Log is cleared for the FBO composite, so Screen holds
+       zeros. OpenInventory's CopyScreen(Screen, Log) would then feed
+       ShadeBoxBlk empty indices and the wheel would darken to a flat shade
+       instead of the scene. Rebuild the plate once here (after any capture
+       pre-arm AffScene, which has the same hole): terrain for the exterior,
+       room for the interior — AFF_ALL no longer builds the interior one,
+       DrawOverBrick's front-wall re-blits being FBO quads now. Skipped for
+       the cleanroom --black-bg golden, which must stay scene-free. Interior
+       with the flag off keeps the plate AFF_ALL copied out of Log. The plate
+       is lit with the island's light, not the inventory's set above, and goes
+       into Log at once, so the open animation shows the scene inside its
+       growing frame as software does rather than the pinned rect's black. */
+    if (GpuRenderer_IsActive() && !(s_inv_capture_path[0] && Console_GetCaptureBlackBg())) {
+        if (CubeMode == CUBE_EXTERIEUR || GpuRenderer_IsSceneInterior()) {
+            /* (the plate draws with the terrain's or the room's textures and
+               leaves them current: the slots' bodies are drawn with the
+               bodies' page, the one "Init Textures" below sets) */
+            AlphaLight = memoalphalight;
+            BetaLight = memobetalight;
+            if (CubeMode == CUBE_EXTERIEUR)
+                AffGrilleExt_BuildScreenPlate();
+            else
+                AffGrille_BuildScreenPlate();
+            PtrMap = ObjPtrMap = BufferTexture;
+            RepMask = 0xFFFF;
+            SetLightVector(OBJ_ALPHA_LIGHT, OBJ_BETA_LIGHT, 0);
+            Inv_PlateInsideOnly();
+            CopyScreen(Screen, Log);
         }
     }
 
@@ -1405,6 +1469,10 @@ void MenuInventory(U32 tempo) {
     InitWaitNoKey();
     /* A held D-pad navigation key must not cast its gameplay spell on return. */
     WaitNoMenuInput();
+
+    /* Back to the gameplay frame: index 0 is a transparent window onto the
+       3D target again once the modal owns nothing. */
+    GpuRenderer_SetOverlayOpaqueRect(0, 0, 0, 0);
 }
 
 /*══════════════════════════════════════════════════════════════════════════*
@@ -1441,8 +1509,9 @@ extern S32 Dial_Y0;
 /*──────────────────────────────────────────────────────────────────────────*/
 /* Harness capture state — see DoFoundObj_RequestCapture() in INVENT.H.  When
    the path is non-empty, DoFoundObj's modal loop counts down per iteration;
-   on reaching zero it SavePNGs and sets flag=2 so the loop exits cleanly
-   without waiting for input.  Countdown gives the open-rotation animation
+   on reaching zero it writes the settled frame and sets flag=2 so the loop
+   exits cleanly without waiting for input.  Countdown gives the open-rotation
+   animation
    and the typewriter text time to settle into the steady "item showcase"
    state a player sees mid-cinematic. */
 static char s_found_capture_path[ADELINE_MAX_PATH] = "";
@@ -1760,12 +1829,12 @@ void DoFoundObj(S32 numvar) {
         BoxUpdate();
 
         /* Harness one-shot capture: count down per iteration; on reaching
-           zero SavePNG (read Log -- the cinematic composites the rotating
-           item and dialogue strip there, same pattern as ui dialog and ui
-           holomap) and set flag=2 so the modal loop exits cleanly. */
+           zero write the settled frame (read Log -- the cinematic composites
+           the rotating item and dialogue strip there, same pattern as ui
+           dialog and ui holomap) and set flag=2 so the modal loop exits
+           cleanly. */
         if (s_found_capture_path[0] && --s_found_capture_countdown <= 0) {
-            SavePNG(s_found_capture_path, Log, (S32)ModeDesiredX,
-                    (S32)ModeDesiredY, PtrPal);
+            Control_ScreenshotTo(s_found_capture_path);
             s_found_capture_path[0] = '\0';
             flag = 2;
             break;

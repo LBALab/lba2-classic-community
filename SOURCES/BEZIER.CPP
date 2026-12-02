@@ -13,6 +13,9 @@
 
 #include "C_EXTERN.H"
 
+#include <GL/RENDER_GL.H>    // GpuScene
+#include <GPU/GPURENDERER.H> // GpuRenderer_Shadow*: exterior shadow spans
+
 // One entry per screen scanline: sizes the shadow-fill span tables below and
 // bounds the fill loop. Must cover the active ModeResY, so it tracks the
 // max supported height (ADELINE_MAX_Y_RES) exactly like TabOffLine[]. Pinning
@@ -27,6 +30,45 @@ S32 TabNbPoint[MAX_SCAN_LINES];
 S32 MinYTabPoint, MaxYTabPoint;
 
 S32 XS0, YS0, XS1, YS1, XS2, YS2, XS3, YS3;
+
+// True while DrawShadow feeds its spans to the GPU. The exterior terrain
+// lives in the offscreen target, not Log, so ShadeBoxBlk has nothing to
+// darken there; the spans become alpha-black quads over the target instead.
+// With GpuScene the interior room also lives in the FBO: the same spans
+// darken it there (flat, no depth) while UseSwShade keeps ShadeBoxBlkOverlay
+// for non-zero actor pixels still in the Log — each buffer receives the
+// darken its pixels received when they shared one buffer.
+static S32 UseGpuShadow = FALSE;
+static S32 UseSwShade = TRUE;
+
+// Nearest of the four footprint-corner clip-Zs (GET_ZO space), gathered in
+// ProjectShadowExt and given to the GPU as the shadow's ground plane. A span
+// passes the GEQUAL depth test when the stored surface is at-or-farther than
+// the plane, so the plane must sit at-or-nearer than every ground point the
+// footprint covers: the nearest corner (the minimum — smaller GET_ZO is
+// nearer) guarantees the footprint's own terrain always passes and the shadow
+// paints whole, while anything nearer than that corner — a ridge or wall
+// between camera and object — still culls it. An average sits the plane at
+// the footprint centre and lets the near half of its own ground cull it,
+// cutting every shadow in half.
+static S32 ShadowPlaneAZ = 0;
+
+static void ShadeSpan(S32 x0, S32 y, S32 x1) {
+    if (UseGpuShadow) {
+        GpuRenderer_ShadowSpan(x0, y, x1);
+    }
+    if (UseSwShade) {
+        /* Dual path (UseGpuShadow also set): Log is an overlay, not the
+           framebuffer — 0 is transparent and must stay 0 so the FBO shows
+           through. Plain ShadeBoxBlk maps 0 through clut[0] (opaque), which
+           paints the shadow span as a solid hole over the room and body. */
+        if (UseGpuShadow) {
+            ShadeBoxBlkOverlay(x0, y, x1, y, ShadowLevel);
+        } else {
+            ShadeBoxBlk(x0, y, x1, y, ShadowLevel);
+        }
+    }
+}
 
 //▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
 void CalculeLigneOmbre(S32 x1, S32 y1, S32 x2, S32 y2) {
@@ -214,9 +256,9 @@ void DrawLineShade(S32 x0, S32 z0, S32 x1, S32 z1, S32 x2, S32 z2, S32 x3, S32 z
         case 2: //----------------------------------------------------
 
             if (TabCoorPoint[y][0] < TabCoorPoint[y][1])
-                ShadeBoxBlk(TabCoorPoint[y][0], y, TabCoorPoint[y][1], y, ShadowLevel);
+                ShadeSpan(TabCoorPoint[y][0], y, TabCoorPoint[y][1]);
             else
-                ShadeBoxBlk(TabCoorPoint[y][1], y, TabCoorPoint[y][0], y, ShadowLevel);
+                ShadeSpan(TabCoorPoint[y][1], y, TabCoorPoint[y][0]);
             break;
 
         case 4: //----------------------------------------------------
@@ -231,14 +273,14 @@ void DrawLineShade(S32 x0, S32 z0, S32 x1, S32 z1, S32 x2, S32 z2, S32 x3, S32 z
             }
 
             if (TabCoorPoint[y][0] < TabCoorPoint[y][1])
-                ShadeBoxBlk(TabCoorPoint[y][0], y, TabCoorPoint[y][1], y, ShadowLevel);
+                ShadeSpan(TabCoorPoint[y][0], y, TabCoorPoint[y][1]);
             else
-                ShadeBoxBlk(TabCoorPoint[y][1], y, TabCoorPoint[y][0], y, ShadowLevel);
+                ShadeSpan(TabCoorPoint[y][1], y, TabCoorPoint[y][0]);
 
             if (TabCoorPoint[y][2] < TabCoorPoint[y][3])
-                ShadeBoxBlk(TabCoorPoint[y][2], y, TabCoorPoint[y][3], y, ShadowLevel);
+                ShadeSpan(TabCoorPoint[y][2], y, TabCoorPoint[y][3]);
             else
-                ShadeBoxBlk(TabCoorPoint[y][3], y, TabCoorPoint[y][2], y, ShadowLevel);
+                ShadeSpan(TabCoorPoint[y][3], y, TabCoorPoint[y][2]);
             break;
         }
 
@@ -348,8 +390,14 @@ S32 ProjectShadowExt(T_SORT *ptrs, S32 beta) {
     S32 cy;
     S32 altitude_ref;
     S32 dx2, dz2;
+    S32 shadowPlaneCount = 0;
+    S32 shadowCornerAZ;
 
     ClearScreenMinMax();
+
+    // reset across object changes; the first corner seeds it and later
+    // corners narrow it to the nearest (see the note at ShadowPlaneAZ)
+    ShadowPlaneAZ = 0;
 
     xw = ptrs->Xw;
     yw = ptrs->Yw;
@@ -387,8 +435,13 @@ S32 ProjectShadowExt(T_SORT *ptrs, S32 beta) {
         cy = altitude_ref + ALTITUDE_MAX;
 
     LongWorldRotatePoint(X0, cy, Z0);
-    if (!LongProjectPoint(X0, Y0, Z0))
+    shadowCornerAZ = (S32)GET_ZO(CameraZr - Z0);
+    if (shadowPlaneCount == 0 || shadowCornerAZ < ShadowPlaneAZ)
+        ShadowPlaneAZ = shadowCornerAZ;
+    shadowPlaneCount++;
+    if (!LongProjectPoint(X0, Y0, Z0)) {
         return FALSE;
+    }
     XS0 = Xp;
     YS0 = Yp;
     AdjustScreenMinMax();
@@ -408,8 +461,13 @@ S32 ProjectShadowExt(T_SORT *ptrs, S32 beta) {
         cy = altitude_ref + ALTITUDE_MAX;
 
     LongWorldRotatePoint(X0, cy, Z0);
-    if (!LongProjectPoint(X0, Y0, Z0))
+    shadowCornerAZ = (S32)GET_ZO(CameraZr - Z0);
+    if (shadowPlaneCount == 0 || shadowCornerAZ < ShadowPlaneAZ)
+        ShadowPlaneAZ = shadowCornerAZ;
+    shadowPlaneCount++;
+    if (!LongProjectPoint(X0, Y0, Z0)) {
         return FALSE;
+    }
     XS1 = Xp;
     YS1 = Yp;
     AdjustScreenMinMax();
@@ -429,8 +487,13 @@ S32 ProjectShadowExt(T_SORT *ptrs, S32 beta) {
         cy = altitude_ref + ALTITUDE_MAX;
 
     LongWorldRotatePoint(X0, cy, Z0);
-    if (!LongProjectPoint(X0, Y0, Z0))
+    shadowCornerAZ = (S32)GET_ZO(CameraZr - Z0);
+    if (shadowPlaneCount == 0 || shadowCornerAZ < ShadowPlaneAZ)
+        ShadowPlaneAZ = shadowCornerAZ;
+    shadowPlaneCount++;
+    if (!LongProjectPoint(X0, Y0, Z0)) {
         return FALSE;
+    }
     XS2 = Xp;
     YS2 = Yp;
     AdjustScreenMinMax();
@@ -450,8 +513,13 @@ S32 ProjectShadowExt(T_SORT *ptrs, S32 beta) {
         cy = altitude_ref + ALTITUDE_MAX;
 
     LongWorldRotatePoint(X0, cy, Z0);
-    if (!LongProjectPoint(X0, Y0, Z0))
+    shadowCornerAZ = (S32)GET_ZO(CameraZr - Z0);
+    if (shadowPlaneCount == 0 || shadowCornerAZ < ShadowPlaneAZ)
+        ShadowPlaneAZ = shadowCornerAZ;
+    shadowPlaneCount++;
+    if (!LongProjectPoint(X0, Y0, Z0)) {
         return FALSE;
+    }
     XS3 = Xp;
     YS3 = Yp;
     AdjustScreenMinMax();
@@ -464,7 +532,28 @@ S32 ProjectShadowExt(T_SORT *ptrs, S32 beta) {
 
 //▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
 void DrawShadow() {
+    UseGpuShadow = FALSE;
+    UseSwShade = TRUE;
+    if (CubeMode == CUBE_EXTERIEUR AND GpuRenderer_IsActive()) {
+        GpuRenderer_ShadowBegin((S32)ShadowLevel, ShadowPlaneAZ);
+        UseGpuShadow = TRUE;
+        UseSwShade = FALSE; /* room/terrain is in the FBO, not Log */
+    } else if (CubeMode == CUBE_INTERIEUR AND GpuRenderer_IsSceneInterior()) {
+        /* Dual path: flat GPU spans darken the FBO room; ShadeBoxBlkOverlay
+           keeps darkening non-zero actor pixels still sitting in the Log
+           (index 0 stays transparent so the FBO body shows through). */
+        GpuRenderer_ShadowBeginFlat((S32)ShadowLevel);
+        UseGpuShadow = TRUE;
+        UseSwShade = TRUE;
+    }
+
     DrawLineShade(XS0, YS0, XS1, YS1, XS2, YS2, XS3, YS3);
+
+    if (UseGpuShadow) {
+        GpuRenderer_ShadowEnd();
+        UseGpuShadow = FALSE;
+    }
+    UseSwShade = TRUE;
 
     //	BoxMovingAdd( ClipXMin, ClipYMin, ClipXMax, ClipYMax ) ;
 

@@ -158,6 +158,10 @@ void Fill_Poly_SetHook(FillPolyHookFn hook) {
     s_fillPolyHook = hook;
 }
 
+S32 Fill_Poly_HasHook(void) {
+    return s_fillPolyHook != NULL;
+}
+
 S32 Fill_Poly_GpuOnly(S32 Type_Poly, S32 Color_Poly, S32 Nb_Points,
                       Struc_Point *Ptr_Points) {
     return s_fillPolyHook != NULL &&

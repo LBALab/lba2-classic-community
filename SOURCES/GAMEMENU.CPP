@@ -32,10 +32,12 @@
 #include <SYSTEM/MOUSE.H>
 #include <PLATFORM/PLATFORM.H> /* PLATFORM_FILTER_* (Scaling row) */
 #include <POLYGON/POLYFILT.H>  /* POLY_TEX_FILTER_* (Texture filter row) */
+#include <GPU/GPURENDERER.H>   /* GpuRenderer_ActiveBackend (the menu capture) */
 
 #include "GAMEMENU_MOUSE.H"
-#include "CONFIG_FILE.H" /* ConfigFile_MarkVSyncSetThisRun, ConfigFile_Setting (Display's rendering rows) */
-#include "UI_LAYOUT.H"   /* UI_CENTER_X, UI_VCENTER_OFS */
+#include "CONFIG_FILE.H"   /* ConfigFile_MarkVSyncSetThisRun, ConfigFile_Setting (Display's rendering rows) */
+#include "RENDER_SWITCH.H" /* Renderer_OweRedraw: the scene drawn whole after a full-screen picture */
+#include "UI_LAYOUT.H"     /* UI_CENTER_X, UI_VCENTER_OFS */
 
 #include <dirent.h>
 #include <stdint.h>
@@ -2740,8 +2742,9 @@ void Menu_MainCapture(const char *path) {
 
 /* Harness capture state — see Menu_RequestCapture() in GAMEMENU.H.  When the
    path is non-empty, DoGameMenu's modal loop counts down per iteration;
-   on reaching zero it SavePNGs and returns 1000 (the "ESC" sentinel) so the
-   wrapping menu loop (OptionsMenu, MainGameMenu, ...) sees a clean exit.
+   on reaching zero it writes the settled frame (Control_ScreenshotTo) and
+   returns 1000 (the "ESC" sentinel) so the wrapping menu loop
+   (OptionsMenu, MainGameMenu, ...) sees a clean exit.
    The countdown gives the menu's fade-in and any per-frame text/sprite
    animations time to settle into a steady visual state. */
 static char s_menu_capture_path[ADELINE_MAX_PATH] = "";
@@ -3186,7 +3189,13 @@ S32 DoGameMenu(U16 *ptrmenu) {
             s_menu_capture_matches_presented =
                 ModeResX == ModeDesiredX && ModeResY == ModeDesiredY &&
                 memcmp(Phys, Log, (size_t)ModeDesiredX * (size_t)ModeDesiredY) == 0;
-            SavePNG(s_menu_capture_path, Phys, (S32)ModeResX, (S32)ModeResY, PtrPal);
+            /* Under a GPU backend the scene behind the menu is in the
+               offscreen target, so the capture composes Phys over it: Phys,
+               as on software, since BoxClean may already have reset Log. */
+            if (GpuRenderer_ActiveBackend() != GPU_RENDERER_BACKEND_NONE)
+                Control_ScreenshotFrom(s_menu_capture_path, (const U8 *)Phys, (U32)ModeResX, (U32)ModeResY);
+            else
+                SavePNG(s_menu_capture_path, Phys, (S32)ModeResX, (S32)ModeResY, PtrPal);
             s_menu_capture_path[0] = '\0';
             AsciiMode = FALSE;
             return 1000;
@@ -3733,6 +3742,7 @@ S32 OptionsMenu(S32 flagflip) {
             /* Cleanroom golden — menu panel composites over solid black. */
             memset(Log, 0, (size_t)ModeDesiredX * (size_t)ModeDesiredY);
             memset(Screen, 0, (size_t)ModeDesiredX * (size_t)ModeDesiredY);
+            Control_ClearCaptureTarget();
         } else {
             AffScene(AFF_ALL_NO_FLIP);
         }
@@ -4933,7 +4943,14 @@ void Credits(S32 mode) {
     Console_SetSlideShowActive(1);
 
     GetResPath(tmpFilePath, ADELINE_MAX_PATH, CREDITS_HQR_NAME);
+    /* The credits draw their models with the Z-buffered fillers in a loop of
+       their own. Under a GPU renderer those go to the software fillers too,
+       into Log with the rest of the credits, over a black target. */
+    GpuRenderer_SetSoftwarePolys(1);
+    GpuRenderer_SetSceneClearIndex(0);
+    GpuRenderer_ClearFBO();
     GamePlayCredits(tmpFilePath, mode);
+    GpuRenderer_SetSoftwarePolys(0);
 
     Console_SetSlideShowActive(0);
 
@@ -4983,7 +5000,7 @@ void Credits(S32 mode) {
 
 /* Harness capture state — see SlideShow_RequestCapture() in GAMEMENU.H. When
    armed, SlideShow's main loop breaks out after the first frame's Dial returns
-   (Dial itself does the SavePNG via Dial_RequestCapture, which we arm
+   (Dial itself does the frame write via Dial_RequestCapture, which we arm
    alongside this flag). Same compose pattern as Menu_*Capture / Inv_*Capture. */
 static int s_slideshow_capture_active = 0;
 
@@ -4994,7 +5011,7 @@ void SlideShow_RequestCapture(const char *path) {
         return;
     }
     s_slideshow_capture_active = 1;
-    /* The actual SavePNG happens inside Dial's typewriter loop — same hook
+    /* The actual frame write happens inside Dial's typewriter loop — same hook
        used by `ui dialog`. We just need to break out of the slideshow loop
        after that fires so the harness doesn't iterate the remaining shots. */
     Dial_RequestCapture(path);
@@ -5031,6 +5048,10 @@ S32 SlideShow(void) {
     /* Prevent opening console during slideshow frames (no stable gameplay buffers/callback flow there). */
     Console_SetSlideShowActive(1);
     Bulle = FALSE;
+    /* (under a GPU renderer the present shows the target through Log's index 0, and the stills' black would show the last 3D frame: the
+       target is cleared black under them, as the credits clear it; the game draws the next frame whole after) */
+    GpuRenderer_SetSceneClearIndex(0);
+    GpuRenderer_ClearFBO();
 
     /* The slideshow renders centred 4:3 PCX stills with story text on top.
        Setting Dial_Letterbox keeps the dialog box inside the picture's 4:3
@@ -5067,8 +5088,8 @@ S32 SlideShow(void) {
 
         Dial(START_SLIDESHOW_TEXT + n, FALSE);
 
-        /* Harness: SlideShow_RequestCapture arms a one-shot SavePNG in Dial
-           above. After it fires, exit cleanly without iterating remaining
+        /* Harness: SlideShow_RequestCapture arms a one-shot frame write in
+           Dial above. After it fires, exit cleanly without iterating remaining
            shots so the harness's --exit can finish promptly. */
         if (s_slideshow_capture_active) {
             s_slideshow_capture_active = 0;
@@ -5129,6 +5150,7 @@ S32 SlideShow(void) {
     /* Restore normal console availability once slideshow exits. */
     Console_SetSlideShowActive(0);
     Dial_Letterbox = memoDialLetterbox;
+    Renderer_OweRedraw();
     return ret;
 }
 
@@ -5540,6 +5562,11 @@ void EffectPcx(U8 numpcx, U8 *screen, U8 effect, U8 flagbcl) {
     if (!FlagFade)
         FadeToBlackAndSamples(PtrPal);
 
+    /* (under a GPU renderer the present shows the target through Log's index 0, and the picture's black would show the last 3D frame: the
+       target is cleared black under it, as the credits clear it; the game draws the next frame whole after) */
+    GpuRenderer_SetSceneClearIndex(0);
+    GpuRenderer_ClearFBO();
+
     BoxReset(); // pour virer les boites de la scene
 
     // charge palette qui se trouve derriere dans le .HQR
@@ -5617,6 +5644,7 @@ void EffectPcx(U8 numpcx, U8 *screen, U8 effect, U8 flagbcl) {
     } else
         RestoreTimer();
 
+    Renderer_OweRedraw();
     Dial_Letterbox = memoDialLetterbox;
 }
 

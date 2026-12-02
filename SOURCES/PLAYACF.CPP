@@ -14,6 +14,10 @@
    module's header belongs outside the backend guard below. */
 #include "AMBIANCE.H"
 
+/* TheEndCheckFile is called from PlayAllAcf with the MVIDEO_BACKEND=null builds
+   too, so the exit-path header must not be locked behind the SMACKER guard. */
+#include "BOOT_EXIT.H"
+
 #ifdef USE_MVIDEO_SMACKER
 #include "VIDEO_SOURCE.H"
 #include "INPUT.H"
@@ -34,6 +38,8 @@ int VideoLogIsEnabled(void) {
 }
 
 #include <SVGA/DIRTYBOX.H>
+#include <GPU/GPURENDERER.H> /* GpuRenderer_ClearFBO: the video's black over a black target */
+#include "RENDER_SWITCH.H"   /* Renderer_OweRedraw: the scene drawn whole after it */
 #include <SVGA/SCREEN.H>
 #include <SVGA/VIDEO.H>
 #include <SYSTEM/KEYBOARD_KEYS.H>
@@ -539,6 +545,12 @@ S32 PlayAcf(const char *name) {
         Video_ComputeCineRect((S32)ModeDesiredX, (S32)ModeDesiredY, VideoFullScreen,
                               &dstW, &dstH, &dstX0, &dstY0);
         memset(Log, 0, (size_t)ModeDesiredX * (size_t)ModeDesiredY);
+        /* (under a GPU renderer the present shows the target through Log's
+           index 0, and this picture's black would show the last 3D frame:
+           the target is cleared black under it, as the credits clear it; the
+           game draws the next frame whole after it) */
+        GpuRenderer_SetSceneClearIndex(0);
+        GpuRenderer_ClearFBO();
         U8 *cineOrigin = (U8 *)Log + (size_t)dstY0 * (size_t)ModeDesiredX + (size_t)dstX0;
 
         U8 *pal = NULL;
@@ -689,6 +701,7 @@ S32 PlayAcf(const char *name) {
         HQ_ResumeSamples();
         InitWaitNoKey();
         InitWaitNoInput(I_MENUS);
+        Renderer_OweRedraw();
         s_playacf_playing = 0;
         return MyKey;
     }

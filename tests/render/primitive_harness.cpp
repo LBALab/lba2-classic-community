@@ -13,6 +13,7 @@
 // pol_work / svga data globals the primitives read or update.
 U8 Fill_Flag_ZBuffer = 0;
 U8 Fill_Flag_NZW = 0;
+U8 Fill_Flag_3DPass = 0;
 U32 Fill_ZBuffer_Factor = 0;
 S32 ScreenXMin, ScreenXMax, ScreenYMin, ScreenYMax;
 S32 ClipXMin, ClipXMax, ClipYMin, ClipYMax;
@@ -24,6 +25,10 @@ int g_failures = 0;
 
 // The pol_work fillers have C linkage (POLY.H wraps them in extern "C").
 extern "C" {
+// No GPU here: every sphere and line goes to the software spies below.
+S32 Fill_Poly_GpuOnly(S32, S32, S32, Struc_Point *) { return 0; }
+S32 Fill_Poly_HasHook(void) { return 0; }
+
 void Fill_Sphere(S32 type, S32 col, S32 cx, S32 cy, S32 rayon, S32 /*z*/) {
     g_spy.sphere_calls++;
     g_spy.sphere_type = type;
@@ -58,6 +63,7 @@ void spy_reset() {
     ScreenXMin = ScreenYMin = 0x7FFFFFFF;
     ScreenXMax = ScreenYMax = (S32)0x80000000;
     Fill_Flag_ZBuffer = 0;
+    Fill_Flag_3DPass = 0;
 }
 
 void check(const char *what, S32 got, S32 want) {

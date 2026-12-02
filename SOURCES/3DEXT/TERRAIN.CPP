@@ -3,6 +3,7 @@
 #include "../RETAILFIX.H"
 
 #include <SVGA/SCREEN.H>
+#include <GPU/GPURENDERER.H> // GpuRenderer_IsActive: exterior Log clear under the GPU hybrid
 
 #define LIMITE_LOIN (60 * 1024)
 #define COLOR_LIMITE 255
@@ -102,9 +103,22 @@ void DrawSkySeaZBuf() {
 /*──────────────────────────────────────────────────────────────────────────*/
 
 void ClsTerrainZBuf() {
-    SetClearColor((U8)FogCoul);
-    Cls();
-    SetClearColor(0);
+    /* Software-plate passes force the software fillers while the backend is
+       still active (GpuRenderer_SetSoftwarePolys): the clear must then be
+       the software FogCoul fill, or the plate would start from zeros and
+       ShadeBoxBlk would darken holes instead of scene colours. */
+    if (GpuRenderer_IsActive() && !GpuRenderer_GetSoftwarePolys()) {
+        /* The GPU target already holds this frame's terrain; only palette
+           index 0 is transparent in the present composite, so a FogCoul fill
+           here would park an opaque overlay over that target. Keep Log at
+           index 0 so the offscreen scene shows through. */
+        SetClearColor(0);
+        Cls();
+    } else {
+        SetClearColor((U8)FogCoul);
+        Cls();
+        SetClearColor(0);
+    }
 
     memset(PtrZBuffer, 255, SIZE_Z_BUFFER); // Clear ZBuffer
 }
@@ -883,6 +897,7 @@ void AffichageTerrainZBuf(void) {
 
     PtrMap = GroundTexture;
     RepMask = 0xFFFF;
+    Fill_GroundTiles = 1;
 
     ptra = &SommetAffichable[0][0];
     ptrs = &SommetRot[0][0];
@@ -914,6 +929,7 @@ void AffichageTerrainZBuf(void) {
         ptrs++;
     }
 
+    Fill_GroundTiles = 0;
     DrawOneSea(Y_SEA);
 
 #ifdef LBA_EDITOR
@@ -1105,6 +1121,7 @@ void DrawAnimatedPolys() {
 
     PtrMap = GroundTexture;
     RepMask = 0xFFFF;
+    Fill_GroundTiles = 1;
 
     Switch_Fillers(FILL_POLY_FOG_NZW);
 
@@ -1135,7 +1152,15 @@ void DrawAnimatedPolys() {
 
     // Met a jour Screen pour recouvrements
     BoxBlitStaticListToScreen();
+    /* The same for a GPU renderer, whose terrain lives in its target: a still
+       frame starts from the snapshot taken after the terrain pass, and this
+       redraws only part of the water, so the snapshot is taken again with
+       it. Not once the palette has moved on (a fade): the snapshot's colours
+       are then stale, and the scene is redrawn whole instead. */
+    if (GpuRenderer_IsActive() AND !GpuRenderer_SnapshotStale())
+        GpuRenderer_SnapshotTerrain();
 
+    Fill_GroundTiles = 0;
     Switch_Fillers(FILL_POLY_TEXTURES);
     SetCLUT(PalLevel);
 

@@ -20,6 +20,7 @@ extern S32 GfxDitherShading;
 #include "CONFIG_FILE.H"
 #include "CONTROL.H"
 #include "RES_SWITCH.H"
+#include "RENDER_SWITCH.H" /* Renderer_TakeRedraw */
 #include "CONSOLE/CONSOLE.H"
 #include "EXIT_SCREEN.H"
 #include "PERFTRACE.H"
@@ -855,12 +856,15 @@ restartloop:
         /* Console screenshot (PNG): performed here where Log + PtrPal are valid.
            Capture Log, the presented buffer (SDL PresentFrame uploads Log); Screen
            is the clean-background secondary and misses the per-frame 3D models and
-           the foreground-brick re-blit. */
+           the foreground-brick re-blit. Under a GPU backend Log is only the
+           palette-index overlay, so the write composes it over the offscreen
+           target (Control_ScreenshotTo) and the capture still shows the frame
+           the player sees. */
         {
             char shotPath[ADELINE_MAX_PATH];
             int is_png = 0;
             if (Console_HasPendingScreenshot(shotPath, sizeof(shotPath), &is_png) && is_png) {
-                SavePNG(shotPath, Log, ModeDesiredX, ModeDesiredY, PtrPal);
+                Control_ScreenshotTo(shotPath);
                 Console_ClearPendingScreenshot();
             }
         }
@@ -2078,6 +2082,17 @@ restartloop:
            draws nothing. */
         if (FollowCamIsoGlide())
             FirstTime = AFF_ALL_FLIP;
+        /* A renderer switch took the scene drawn so far with it. */
+        if (Renderer_TakeRedraw())
+            FirstTime = AFF_ALL_FLIP;
+        /* A GPU target keeps the scene in colours, so a palette change since it
+           was last drawn whole (a fade) leaves the stored picture wrong: draw it
+           whole again. Here in the game loop only, never inside a modal's
+           AffScene (a message, a found object), whose box a full redraw would
+           wipe; and only where the snapshot is used, outdoors or a GpuScene
+           room. The software path keeps indices and never sees this. */
+        if (GpuRenderer_SnapshotStale() AND(CubeMode == CUBE_EXTERIEUR OR GpuRenderer_IsSceneInterior()))
+            FirstTime = AFF_ALL_FLIP;
 
         Perftrace_PhaseBegin(PERFTRACE_PHASE_SCENE);
         AffScene(FirstTime);
@@ -2290,6 +2305,13 @@ static void ControlPresentService(void) {
     Control_ServiceListen();
     /* Every mode presents, so this is where the mouse's capture is decided. */
     MouseCapture_Update();
+}
+
+/* Whether the console draws on this frame (open, or a PPM screenshot pending).
+   When it and the touch overlay both say no and a GPU backend owns the present,
+   the frame goes as palette indices, unconverted. */
+static S32 ConsolePrePresentNeedsArgb(void) {
+    return Console_PrePresentNeedsArgb();
 }
 
 int Lba2Main(int argc, char *argv[]) {
@@ -2610,6 +2632,7 @@ int Lba2Main(int argc, char *argv[]) {
     SetEventFilter(Console_FeedEvent);
     SetPresentServiceCallback(ControlPresentService);
     SetPrePresentCallback(Console_PrePresent);
+    SetPrePresentNeedsArgb(ConsolePrePresentNeedsArgb);
 
     /* Touch virtual gamepad (Android / mobile). Init before Perftrace so
        timing callbacks nest correctly. No-op on non-Android builds.
@@ -2622,6 +2645,7 @@ int Lba2Main(int argc, char *argv[]) {
        nothing to draw. */
     TouchOverlay_Init();
     SetOverlayPrePresentCallback(TouchOverlay_Render);
+    SetOverlayPrePresentNeedsArgb(TouchOverlay_PrePresentNeedsArgb);
 
     /* Perftrace: ring-buffer per-frame timing capture; off by default, opt-in
        via the `perftrace` console verb. See docs/PERFTRACE.md. */
