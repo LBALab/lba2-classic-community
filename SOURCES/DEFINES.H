@@ -242,11 +242,7 @@
 
 /* TYPE_OBJ_3D … TYPE_EXTRA: COMMON.H (included above). */
 
-/*──────────────────────────────────────────────────────────────────────────*/
-/* pour les menus (GAMEMENU.CPP) */
-
-#define MENU_SHADE_LVL 11  // Shade à l'interieur des menus
-#define SCREEN_SHADE_LVL 8 // Shade sous les menus
+/* MENU_SHADE_LVL, SCREEN_SHADE_LVL: GAMEMENU.H (included below). */
 
 /*──────────────────────────────────────────────────────────────────────────*/
 /* UI canvas placement (UI_CANVAS_H, UI_VCENTER_OFS, UI_VBOTTOM_OFS,

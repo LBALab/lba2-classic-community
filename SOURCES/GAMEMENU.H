@@ -14,8 +14,13 @@ enum MenuSystem { MENU_SYSTEM_ORIGINAL,
                   MENU_SYSTEM_LBA2CC };
 extern S32 MenuSystemChoice;
 
+/* The shade behind and inside the menus. FlagShadeMenu is lba2.cfg's, defined in GLOBAL.CPP. */
+#define MENU_SHADE_LVL 11  // Shade à l'interieur des menus
+#define SCREEN_SHADE_LVL 8 // Shade sous les menus
+extern S32 FlagShadeMenu;
+
 /*--------------------------------------------------------------------------*/
-extern Func_Init3DView Init3DView;
+extern void Init3DView(void); /* a Func_Init3DView (PTRFUNC.H) */
 /*--------------------------------------------------------------------------*/
 extern void Init3DGame(void);
 /*--------------------------------------------------------------------------*/
@@ -72,29 +77,29 @@ extern S32 OptionsMenu(S32 flagflip);
    menu loop exits cleanly.
    Pass NULL or "" to disarm.  Used by the console "ui menu-options <path>"
    verb. */
-extern void Menu_RequestCapture(const char *path);
+extern void GameMenu_RequestCapture(const char *path);
 /* Harness hook: capture the boot-time main game menu (Resume / New Game /
    Load / Options / Quit -- the screen the player sees at launch).  Does
    the minimal MainGameMenu setup (loads the PCR_MENU background bitmap,
-   InitPlasmaMenu, BuildGameMainMenu, InitDial(0)), arms Menu_RequestCapture,
+   InitPlasmaMenu, BuildGameMainMenu, InitDial(0)), arms GameMenu_RequestCapture,
    then drives DoGameMenu(GameMainMenu) which captures and returns 1000.
    Skips the surrounding MainGameMenu while-loop, fade transitions, and any
    case-driven cinematic playback so the verb is non-blocking. */
-extern void Menu_MainCapture(const char *path);
+extern void GameMenu_MainCapture(const char *path);
 /* Capture Options entered from the boot menu. Returns whether every visible
    indexed pixel matches the composed page, including the restored backdrop. */
-extern S32 Menu_MainOptionsCapture(const char *path);
+extern S32 GameMenu_MainOptionsCapture(const char *path);
 /* Whether the last menu capture's presented frame matched the composed page
    (every visible indexed pixel). FALSE until a capture has fired. */
-extern S32 Menu_CaptureMatchesPresented(void);
+extern S32 GameMenu_CaptureMatchesPresented(void);
 /* A menu loop's frame: when a capture is armed and its countdown has run out, saves the frame
    as presented and returns TRUE, and the loop leaves as on Esc. DoGameMenu and the new menu's
    loop (SOURCES/OPTIONS/OPTIONS_RUN.CPP) each call it once a frame. */
-extern S32 Menu_TakeArmedCapture(void);
+extern S32 GameMenu_TakeArmedCapture(void);
 /* Harness hook: capture the Display submenu (Phase 2 runtime-resolution
-   UX). Mirrors Menu_MainCapture: does the minimal pre-pass the regular
+   UX). Mirrors GameMenu_MainCapture: does the minimal pre-pass the regular
    OptionsMenu -> GereDisplayMenu path does (InitPlasmaMenu, palette
-   sync, dial bank), arms Menu_RequestCapture, drives DoGameMenu on the
+   sync, dial bank), arms GameMenu_RequestCapture, drives DoGameMenu on the
    DisplayMenu array. The capture site inside DoGameMenu fires and
    returns 1000. Background pixels come from the caller's Log/Screen
    state -- `ui --black-bg display` clears them first; the plain verb
@@ -154,7 +159,7 @@ extern void Credits(S32 mode);
 extern S32 SlideShow(void);
 /*--------------------------------------------------------------------------*/
 /* Arm a one-shot frame write inside SlideShow's first frame and exit cleanly
-   after capturing. Mirrors Inv_RequestCapture / Menu_RequestCapture /
+   after capturing. Mirrors Inv_RequestCapture / GameMenu_RequestCapture /
    Dial_RequestCapture etc. Wire into the harness via `ui slideshow <path>`. */
 extern void SlideShow_RequestCapture(const char *path);
 /*--------------------------------------------------------------------------*/

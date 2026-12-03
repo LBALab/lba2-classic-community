@@ -71,7 +71,7 @@ void Console_SetSlideShowActive(int active);
  *  scene-free and byte-identity actually means "the UI rendered correctly", not
  *  "the UI + scene happened to be deterministic at this resolution".
  *
- *  Only meaningful while a capture is armed (Inv_/Dial_/Menu_RequestCapture);
+ *  Only meaningful while a capture is armed (Inv_/Dial_/GameMenu_RequestCapture);
  *  cmd_ui clears the flag at the end of the verb so non-harness flows are
  *  unaffected. */
 void Console_SetCaptureBlackBg(int active);

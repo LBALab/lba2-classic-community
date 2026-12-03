@@ -1,6 +1,8 @@
 #ifndef	COMMON_H
 #define	COMMON_H
 
+#include <3D/MOVE.H>              /* MOVE, in T_EXTRA */
+#include <SYSTEM/ADELINE_TYPES.H> /* S32, U8, ... */
 #include <SYSTEM/LIMITS.H>
 
 // j'en ai marre de planter sur des Rnd(0) !!!!!!!!!!!!!!!!!!!!!

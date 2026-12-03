@@ -107,7 +107,7 @@ moves when the aggregation actually recedes is how many translation units end up
 with `DEFINES.H` in front of them, and it needs a compiled tree to see:
 
 ```bash
-scripts/ci/check-build-graph.py --report   # 57 TUs today; median TU pulls 5 headers
+scripts/ci/check-build-graph.py --report   # 56 TUs today; median TU pulls 5 headers
 ```
 
 `linux.yml`'s build job runs it on every push, so the figure cannot quietly rot.

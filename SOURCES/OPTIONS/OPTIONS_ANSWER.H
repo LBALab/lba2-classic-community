@@ -10,9 +10,10 @@ void Options_HostFrame(void);
 void Options_HostReset(void);
 
 // What the loop and the host read of the game itself. Answered in OPTIONS_UI.CPP, the one file of
-// the menu's that includes C_EXTERN.H, so the rest stay out of DEFINES.H's fan-in
-// (scripts/ci/check-build-graph.py).
+// the menu's that reads it (OPTIONS_HOST.CPP and OPTIONS_RUN.CPP include INPUT.H, which declares
+// MyKey, for the input calls, but ask through here); none of the menu includes C_EXTERN.H,
+// so it stays out of DEFINES.H's fan-in (scripts/ci/check-build-graph.py).
 S32 Options_GameKey(void);     // the key the last input read saw (MyKey)
-S32 Options_TakeCapture(void); // an armed `ui` capture's frame, once due (Menu_TakeArmedCapture)
+S32 Options_TakeCapture(void); // an armed `ui` capture's frame, once due (GameMenu_TakeArmedCapture)
 
 #endif

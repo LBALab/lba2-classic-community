@@ -19,7 +19,7 @@
 #include <stdio.h>
 #include <string.h>
 
-// What SCREEN_SHADE_LVL (DEFINES.H, 8) keeps of the light through the menu palette's fog table,
+// What SCREEN_SHADE_LVL (GAMEMENU.H, 8) keeps of the light through the menu palette's fog table,
 // measured on the game's scene outside the boxes (2026-11-18: r 0.71, g 0.67, b 0.68).
 static const float GAME_DIM_KEEP = 0.69f;
 
@@ -337,7 +337,7 @@ static int LegendPerColumn(int n) { return n > 3 ? (n + 1) / 2 : n; }
 static void LegendColumn(const char **keys, const MenuText *words, int i0, int i1, S32 scale, S32 *chipW, S32 *wordW) {
     *chipW = *wordW = 0;
     for (int i = i0; i < i1; i++) {
-        S32 c = Ui_ChipWidth(keys[i], scale, Bindings_LegendPadFamily()), t = Ui_WordWidth(LegendWord(words[i]), scale);
+        S32 c = Ui_ChipWidth(keys[i], scale, MenuBindings_LegendPadFamily()), t = Ui_WordWidth(LegendWord(words[i]), scale);
         *chipW = c > *chipW ? c : *chipW;
         *wordW = t > *wordW ? t : *wordW;
     }
@@ -459,10 +459,10 @@ static void DrawLegendStacked(S32 x0, S32 y0, const char **keys, const char **ra
             LegendColumn(keys, words, i, i + per < n ? i + per : n, scale, &chipW, &wordW);
         }
         S32 y = y0 + (i % per) * pitch;
-        S32 c = Ui_ChipWidth(keys[i], scale, Bindings_LegendPadFamily());
+        S32 c = Ui_ChipWidth(keys[i], scale, MenuBindings_LegendPadFamily());
         const bool lit = LegendPoint(x + chipW - c, y - 1, x + chipW + 4 * scale + Ui_WordWidth(LegendWord(words[i]), scale),
                                      y + chipH, keys[i], LegendEn(words[i]));
-        Ui_Chip(x + chipW - c, y, keys[i], scale, lit, Bindings_LegendPadFamily(), LegendRoles(raws[i], LegendEn(words[i])));
+        Ui_Chip(x + chipW - c, y, keys[i], scale, lit, MenuBindings_LegendPadFamily(), LegendRoles(raws[i], LegendEn(words[i])));
         Ui_Word(x + chipW + 4 * scale, y + chipH / 2 - 4 * scale, LegendWord(words[i]), lit ? INK_WHITE : INK_CONFIG_MENU,
                 scale);
         LegendRecord(i, keys[i], LegendEn(words[i]));
@@ -562,11 +562,11 @@ static S32 DrawLegendRow(S32 x, S32 y, const char **keys, const char **raws, con
     for (int i = 0; i < n; i++) {
         if (i)
             w += 12 * scale;
-        S32 c = Ui_ChipWidth(keys[i], scale, Bindings_LegendPadFamily());
+        S32 c = Ui_ChipWidth(keys[i], scale, MenuBindings_LegendPadFamily());
         if (draw) {
             const bool lit = LegendPoint(x + w, y - 1, x + w + c + 4 * scale + Ui_WordWidth(LegendWord(words[i]), scale),
                                          y + 12 * scale, keys[i], LegendEn(words[i]));
-            Ui_Chip(x + w, y, keys[i], scale, lit, Bindings_LegendPadFamily(), LegendRoles(raws[i], LegendEn(words[i])));
+            Ui_Chip(x + w, y, keys[i], scale, lit, MenuBindings_LegendPadFamily(), LegendRoles(raws[i], LegendEn(words[i])));
             Ui_Word(x + w + c + 4 * scale, y + 2 * scale, LegendWord(words[i]), lit ? INK_WHITE : INK_CONFIG_MENU, scale);
             LegendRecord(i, keys[i], LegendEn(words[i]));
             LegendGrow(x + w, y, x + w + c + 4 * scale + Ui_WordWidth(LegendWord(words[i]), scale) - 1,
@@ -585,7 +585,7 @@ static float DrawLegendRowFit(float x, float y, const char **keys, const char **
     if (draw)
         g_menuLegend[0] = 0;
     float w = 0;
-    const int pad = Bindings_LegendPadFamily();
+    const int pad = MenuBindings_LegendPadFamily();
     for (int i = 0; i < n; i++) {
         if (i)
             w += 12 * f;
@@ -610,7 +610,7 @@ static float DrawLegendRowFit(float x, float y, const char **keys, const char **
 // The legend's keys as the device used last names them (a pad's buttons after a pad press).
 static void LegendKeys(const char **in, const char **out, int nk) {
     for (int i = 0; i < nk && i < 8; i++)
-        out[i] = Bindings_LegendKey(in[i]);
+        out[i] = MenuBindings_LegendKey(in[i]);
 }
 
 void Menu_DrawDialogueIn(S32 x0, S32 y0, S32 x1, S32 y1, const char **keysGiven, const MenuText *wordsGiven, int nk) {
@@ -1002,7 +1002,7 @@ void Menu_DrawFoot(const char **keysGiven, const MenuText *wordsGiven, int nk) {
     // After a pad press the legend names the pad's buttons, not the keyboard's.
     const char *keys[8];
     for (int i = 0; i < nk && i < 8; i++)
-        keys[i] = Bindings_LegendKey(keysIn[i]);
+        keys[i] = MenuBindings_LegendKey(keysIn[i]);
     WideFrame f = Menu_WideFrame();
     S32 W = f.w, H = f.h;
     const S32 side = WIDE_INSET_X;

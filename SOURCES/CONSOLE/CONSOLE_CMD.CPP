@@ -637,14 +637,14 @@ static void cmd_ui_dispatch(int argc, const char *argv[]) {
     }
     if (argc >= 3 && !strcmp(argv[1], "menu-options")) {
         /* OptionsMenu(FALSE) opens the in-game options/pause menu and drives
-           DoGameMenu.  Menu_RequestCapture arms a one-shot Control_ScreenshotTo
+           DoGameMenu.  GameMenu_RequestCapture arms a one-shot Control_ScreenshotTo
            inside DoGameMenu's loop (composed: Log over the offscreen target
            under a GPU backend); on capture, DoGameMenu returns 1000 (ESC
            sentinel) and OptionsMenu's case-1000 exits cleanly. */
-        Menu_RequestCapture(argv[2]);
+        GameMenu_RequestCapture(argv[2]);
         OptionsMenu(FALSE);
         Console_Print("ui menu-options -> %s (presented_matches_rendered=%d)", argv[2],
-                      (int)Menu_CaptureMatchesPresented());
+                      (int)GameMenu_CaptureMatchesPresented());
         return;
     }
     if (argc >= 3 && !strcmp(argv[1], "display")) {
@@ -661,7 +661,7 @@ static void cmd_ui_dispatch(int argc, const char *argv[]) {
         }
         Display_MainCapture(argv[2]);
         Console_Print("ui display -> %s (presented_matches_rendered=%d)", argv[2],
-                      (int)Menu_CaptureMatchesPresented());
+                      (int)GameMenu_CaptureMatchesPresented());
         return;
     }
     if (argc >= 3 && !strcmp(argv[1], "menu-advanced")) {
@@ -673,7 +673,7 @@ static void cmd_ui_dispatch(int argc, const char *argv[]) {
         }
         Advanced_MainCapture(argv[2]);
         Console_Print("ui menu-advanced -> %s (presented_matches_rendered=%d)", argv[2],
-                      (int)Menu_CaptureMatchesPresented());
+                      (int)GameMenu_CaptureMatchesPresented());
         return;
     }
     if (argc >= 3 && !strcmp(argv[1], "menu-camera")) {
@@ -685,7 +685,7 @@ static void cmd_ui_dispatch(int argc, const char *argv[]) {
         }
         Camera_MainCapture(argv[2]);
         Console_Print("ui menu-camera -> %s (presented_matches_rendered=%d)", argv[2],
-                      (int)Menu_CaptureMatchesPresented());
+                      (int)GameMenu_CaptureMatchesPresented());
         return;
     }
     if (argc >= 3 && !strcmp(argv[1], "resolution")) {
@@ -700,21 +700,21 @@ static void cmd_ui_dispatch(int argc, const char *argv[]) {
         }
         Resolution_MainCapture(argv[2]);
         Console_Print("ui resolution -> %s (presented_matches_rendered=%d)", argv[2],
-                      (int)Menu_CaptureMatchesPresented());
+                      (int)GameMenu_CaptureMatchesPresented());
         return;
     }
     if (argc >= 3 && !strcmp(argv[1], "menu-main")) {
         /* Boot-time main menu (Resume / New / Load / Options / Quit).
-           Menu_MainCapture does the MainGameMenu setup minus the case-driven
+           GameMenu_MainCapture does the MainGameMenu setup minus the case-driven
            cinematic side effects, arms the capture, and calls DoGameMenu
            directly. */
-        Menu_MainCapture(argv[2]);
+        GameMenu_MainCapture(argv[2]);
         Console_Print("ui menu-main -> %s (presented_matches_rendered=%d)", argv[2],
-                      (int)Menu_CaptureMatchesPresented());
+                      (int)GameMenu_CaptureMatchesPresented());
         return;
     }
     if (argc >= 3 && !strcmp(argv[1], "menu-main-options")) {
-        S32 matches = Menu_MainOptionsCapture(argv[2]);
+        S32 matches = GameMenu_MainOptionsCapture(argv[2]);
         Console_Print("ui menu-main-options -> %s (presented_matches_rendered=%d)",
                       argv[2], (int)matches);
         return;

@@ -25,7 +25,8 @@ void GamePieces_Frame(S32 x0, S32 y0, S32 x1, S32 y1, bool red = false);
 // Darken, do not blend (FLOW_A.CPP ShadeBoxBlk).
 void GamePieces_Shade(S32 x0, S32 y0, S32 x1, S32 y1, S32 level);
 
-// Frame colours (INVENT.CPP) and shade levels (DEFINES.H).
+// Frame colours (INVENT.CPP) and shade levels (GAMEMENU.H: MENU_SHADE_LVL, and SCREEN_SHADE_LVL
+// here as PANEL_SHADE_LVL). lba2cc's OPTIONS_UI.CPP sees both headers: keep the values equal.
 #define COUL_DOWN_BLUE ((10 * 16) + 9)
 #define COUL_UP_BLUE ((10 * 16) + 15)
 #define COUL_DOWN_RED ((4 * 16) + 9)

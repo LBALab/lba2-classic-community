@@ -530,9 +530,11 @@ time. In lba2cc each has one job:
 Behind the doors ([What the menu asks of the game](#what-the-menu-asks-of-the-game)) are files
 of lba2cc's own, one for each door, named for it; the prototype answers the same headers with
 its bench (decided 2026-12-02, in M1). What any of them reads of the game's own state goes
-through `OPTIONS_UI.CPP`, the menu's one file with `C_EXTERN.H` in front of it, so the menu adds
-one translation unit to `DEFINES.H`'s fan-in (`scripts/ci/check-build-graph.py`), not one per
-door:
+through `OPTIONS_UI.CPP`, which reads it through the module headers that declare it (`INPUT.H`,
+`RES_SWITCH.H`, `GAMEMENU.H`, `COMMON.H` and the like) and not `C_EXTERN.H`, so the menu adds no
+translation unit to `DEFINES.H`'s fan-in (`scripts/ci/check-build-graph.py`). Other files of the
+menu may include those headers for their constants and calls (`OPTIONS_HOST.CPP` and `OPTIONS_RUN.CPP`
+include `INPUT.H` for the input calls), but ask for state such as `MyKey` through `OPTIONS_UI.CPP`:
 
 | File | Answers |
 |---|---|
@@ -545,11 +547,17 @@ door:
 
 The rest of lba2cc includes `OPTIONS_RUN.H` alone; the answer files call each other through
 `OPTIONS_ANSWER.H`, which the carried files never include. lba2cc links every file into one
-namespace, so what the menu's files share carries the menu's prefix (decided 2026-12-03):
-functions `Menu_`, the loop's state `g_menu`, the settings door `MenuSettings_`, so `Settings_`
-stays `SETTINGS.H`'s. Types take it too (`MenuVoice` and its `MenuVoice_` functions), since a
-type has no symbol for a link to report: two definitions of one name only show as GCC's `-Wodr`
-under LTO, as the audio mixer's `Voice` did. A name a page's file keeps to itself is `static` there.
+namespace, so no name the menu's files share may be one the engine uses (decided 2026-12-03,
+narrowed the same day). The menu's modules keep prefixes of their own: `Menu_` for the stack and
+the loop, whose state is `g_menu`, and `Ui_`, `Host_`, `Game_`, `Tuning_`, `MoreOptions_` and the
+rest for the doors and parts. Where the engine already has a prefix, the menu's name takes `Menu`
+in front: the settings door is `MenuSettings_`, so `Settings_` stays `SETTINGS.H`'s, and the key
+bindings are `MenuBindings_`, so `Bindings_` stays `INPUT_BINDINGS.H`'s. Today's menu gave up
+`Menu_` for the same reason: its `ui` capture functions are `GameMenu_`. Before a new prefix
+lands, `nm` over the build shows whether the engine defines any name with it. Types take the same
+care (`MenuVoice` and its `MenuVoice_` functions), since a type has no symbol for a link to report:
+two definitions of one name only show as GCC's `-Wodr` under LTO, as the audio mixer's `Voice`
+did. A name a page's file keeps to itself is `static` there.
 
 What stays where it is: the values in the six settings tables
 ([SOURCES/SETTINGS.H](../../SOURCES/SETTINGS.H)), with the fields S2 adds; the labels in

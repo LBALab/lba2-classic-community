@@ -2711,7 +2711,7 @@ static void DrawScreenSaveNoFlip(U8 *ptr, S32 x, S32 y);
    capture, and call DoGameMenu directly.  The capture site inside
    DoGameMenu (added for ui menu-options) fires and returns 1000, so this
    function returns cleanly without entering MainGameMenu's outer loop. */
-void Menu_MainCapture(const char *path) {
+void GameMenu_MainCapture(const char *path) {
     char tmpFilePathScreen[ADELINE_MAX_PATH];
 
     /* Setup mirrors MainGameMenu() lines 3373-3416 minus the audio start
@@ -2733,12 +2733,12 @@ void Menu_MainCapture(const char *path) {
     BuildGameMainMenu(TRUE);
     InitDial(0);
 
-    Menu_RequestCapture(path);
+    GameMenu_RequestCapture(path);
     DoGameMenu(GameMainMenu);
-    Menu_RequestCapture(NULL); /* disarm if DoGameMenu somehow exited without firing it */
+    GameMenu_RequestCapture(NULL); /* disarm if DoGameMenu somehow exited without firing it */
 }
 
-/* Harness capture state — see Menu_RequestCapture() in GAMEMENU.H.  When the
+/* Harness capture state — see GameMenu_RequestCapture() in GAMEMENU.H.  When the
    path is non-empty, DoGameMenu's modal loop counts down per iteration;
    on reaching zero it writes the settled frame (Control_ScreenshotTo) and
    returns 1000 (the "ESC" sentinel) so the wrapping menu loop
@@ -2749,7 +2749,7 @@ static char s_menu_capture_path[ADELINE_MAX_PATH] = "";
 static int s_menu_capture_countdown = 0;
 static S32 s_menu_capture_matches_presented = FALSE;
 
-void Menu_RequestCapture(const char *path) {
+void GameMenu_RequestCapture(const char *path) {
     if (!path || !path[0]) {
         s_menu_capture_path[0] = '\0';
         s_menu_capture_countdown = 0;
@@ -2762,11 +2762,11 @@ void Menu_RequestCapture(const char *path) {
                                       menu fade-in and dynamic-item initial draws */
 }
 
-S32 Menu_CaptureMatchesPresented(void) {
+S32 GameMenu_CaptureMatchesPresented(void) {
     return s_menu_capture_matches_presented;
 }
 
-S32 Menu_TakeArmedCapture(void) {
+S32 GameMenu_TakeArmedCapture(void) {
     /* Capture the visible frame, not the prepared offscreen page: dirty
        rectangles must propagate every restored backdrop pixel to Phys. */
     if (!s_menu_capture_path[0] || --s_menu_capture_countdown > 0)
@@ -2792,13 +2792,13 @@ S32 Menu_TakeArmedCapture(void) {
     return TRUE;
 }
 
-S32 Menu_MainOptionsCapture(const char *path) {
-    Menu_MainCapture(path);
+S32 GameMenu_MainOptionsCapture(const char *path) {
+    GameMenu_MainCapture(path);
     CopyScreen(Screen, Log);
     BoxStaticAdd(0, 0, (S32)ModeDesiredX - 1, (S32)ModeDesiredY - 1);
-    Menu_RequestCapture(path);
+    GameMenu_RequestCapture(path);
     OptionsMenu(TRUE);
-    Menu_RequestCapture(NULL);
+    GameMenu_RequestCapture(NULL);
     return s_menu_capture_matches_presented;
 }
 
@@ -3200,7 +3200,7 @@ S32 DoGameMenu(U16 *ptrmenu) {
             return 1000;
         }
 
-        if (Menu_TakeArmedCapture()) {
+        if (GameMenu_TakeArmedCapture()) {
             AsciiMode = FALSE;
             return 1000;
         }
@@ -3337,9 +3337,9 @@ S32 GereLanguageMenu(void) {
 static void BuildResolutionMenu(void); /* defined below, near GereResolutionMenu */
 
 // Harness one-shot capture of the Display submenu. Mirrors
-// Menu_MainCapture's pattern: do the minimal setup the regular
+// GameMenu_MainCapture's pattern: do the minimal setup the regular
 // OptionsMenu → GereDisplayMenu path does (plasma init, palette, dial
-// bank), arm the shared Menu_RequestCapture countdown, drive DoGameMenu
+// bank), arm the shared GameMenu_RequestCapture countdown, drive DoGameMenu
 // directly on DisplayMenu so the capture site inside DoGameMenu fires
 // and returns 1000. Background pixels come from whatever the caller
 // (cmd_ui) put in Log/Screen — for `ui --black-bg display` that's a
@@ -3354,9 +3354,9 @@ void Display_MainCapture(const char *path) {
     PaletteSync(PtrPalNormal);
     InitDial(0);
 
-    Menu_RequestCapture(path);
+    GameMenu_RequestCapture(path);
     DoGameMenu(DisplayMenu);
-    Menu_RequestCapture(NULL); /* disarm if DoGameMenu somehow exited otherwise */
+    GameMenu_RequestCapture(NULL); /* disarm if DoGameMenu somehow exited otherwise */
 }
 
 // Harness one-shot capture of the Advanced options page, the same way.
@@ -3370,9 +3370,9 @@ void Advanced_MainCapture(const char *path) {
     PaletteSync(PtrPalNormal);
     InitDial(0);
 
-    Menu_RequestCapture(path);
+    GameMenu_RequestCapture(path);
     DoGameMenu(AdvancedOptionMenu);
-    Menu_RequestCapture(NULL);
+    GameMenu_RequestCapture(NULL);
 }
 
 // Harness one-shot capture of the Camera page, the same way.
@@ -3386,9 +3386,9 @@ void Camera_MainCapture(const char *path) {
     PaletteSync(PtrPalNormal);
     InitDial(0);
 
-    Menu_RequestCapture(path);
+    GameMenu_RequestCapture(path);
     DoGameMenu(CameraMenu);
-    Menu_RequestCapture(NULL);
+    GameMenu_RequestCapture(NULL);
 }
 
 // Harness one-shot capture of the resolution sub-page. Same shape as
@@ -3412,9 +3412,9 @@ void Resolution_MainCapture(const char *path) {
        cursor on the current row, where the blue cursor bar takes precedence). */
     ResolutionMenu[0] = 0;
 
-    Menu_RequestCapture(path);
+    GameMenu_RequestCapture(path);
     DoGameMenu(ResolutionMenu);
-    Menu_RequestCapture(NULL); /* disarm if DoGameMenu somehow exited otherwise */
+    GameMenu_RequestCapture(NULL); /* disarm if DoGameMenu somehow exited otherwise */
     /* Clear the sub-page-local statics so neither the green marker nor the
        BuildCustomMenuText range guard can affect any other menu. */
     s_menuMarkRow = -1;

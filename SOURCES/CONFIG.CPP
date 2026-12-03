@@ -642,7 +642,7 @@ S32 CheckKeyConfig(S32 key) {
    reaching zero it writes the rendered config screen (Control_ScreenshotTo)
    and sets `ok = TRUE` so the loop exits cleanly without modifying the saved
    key bindings.
-   Mirror of Menu_RequestCapture (GAMEMENU.CPP) / Inv_RequestCapture etc. */
+   Mirror of GameMenu_RequestCapture (GAMEMENU.CPP) / Inv_RequestCapture etc. */
 static char s_config_capture_path[ADELINE_MAX_PATH] = "";
 static int s_config_capture_countdown = 0;
 
@@ -661,7 +661,7 @@ void Config_RequestCapture(const char *path) {
 /* Full harness entry: set up the screen background MenuConfig expects from
    its in-game invocation chain (Main Menu → Options → Controls loads the
    menu PCX into Screen), arm the capture, and call MenuConfig. Mirror of
-   GAMEMENU.CPP's Menu_MainCapture. */
+   GAMEMENU.CPP's GameMenu_MainCapture. */
 static void Config_LoadMenuBackground(void) {
     char tmpFilePathScreen[ADELINE_MAX_PATH];
 

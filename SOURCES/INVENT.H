@@ -1,6 +1,7 @@
 #ifndef INVENT_H
 #define INVENT_H
 
+#include "COMMON.H"    /* T_EXTRA */
 #include "UI_LAYOUT.H" /* UI_VCENTER_OFS */
 
 /*#ifdef	LBA_EDITOR

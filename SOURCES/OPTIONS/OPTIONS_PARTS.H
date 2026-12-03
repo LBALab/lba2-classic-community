@@ -157,7 +157,7 @@ void Menu_TopRowTo(int row);
 void Menu_SyncView();
 
 // The pages: the Options pages, then Keys and buttons (its groups) and a page of each group's
-// actions, which bindings.cpp makes from its tables (Bindings_Pages), then More options, a row
+// actions, which bindings.cpp makes from its tables (MenuBindings_Pages), then More options, a row
 // for each of its values, which OPTIONS_MORE.CPP makes from its table (MoreOptions_Pages), then
 // the game menu and its two save lists, then What's new (whats_new.cpp).
 enum { KEY_GROUPS = 7 }; // bindings.cpp kGroups
@@ -179,8 +179,8 @@ enum {
     P_WHATSNEW, // a trial (OPTIONS_WHATSNEW.H)
     P_COUNT
 };
-void Bindings_Pages(Page *pages);    // fills pages[P_KEYS] and pages[P_KEY_GROUP + group]
-void MoreOptions_Pages(Page *pages); // fills pages[P_MORE]
+void MenuBindings_Pages(Page *pages); // fills pages[P_KEYS] and pages[P_KEY_GROUP + group]
+void MoreOptions_Pages(Page *pages);  // fills pages[P_MORE]
 
 // Where the player is: the page on top of the stack (-1 before Menu_Init) and the row its
 // cursor is on, checked as it is read; and the view's scroll (the first row drawn; on More

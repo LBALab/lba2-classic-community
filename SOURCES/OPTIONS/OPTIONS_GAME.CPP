@@ -72,23 +72,23 @@ void Game_UnderOptions() {}
 
 // Keys and buttons: no page yet. The menu's own keys are the host's (OPTIONS_HOST.CPP); a
 // game action never opens a page from inside the menu.
-void Bindings_Pages(Page *pages) { (void)pages; }
-bool Bindings_ActionPressed(const char *action) {
+void MenuBindings_Pages(Page *pages) { (void)pages; }
+bool MenuBindings_ActionPressed(const char *action) {
     (void)action;
     return false;
 }
-int Bindings_LegendPadFamily() { return Host_LastInputWasPad() ? 1 : 0; }
+int MenuBindings_LegendPadFamily() { return Host_LastInputWasPad() ? 1 : 0; }
 
 // After a pad press, the legend names the pad's buttons for the menu's fixed keys (A Enter,
 // B Esc, X Del, Back Tab, Y Space), as the host maps them.
-const char *Bindings_LegendKey(const char *key) {
+const char *MenuBindings_LegendKey(const char *key) {
     const char *and_ = strchr(key, CHIP_AND[0]);
     if (and_) {
         static char joined[48];
         char first[24];
         snprintf(first, sizeof first, "%.*s", (int)(and_ - key), key);
-        snprintf(joined, sizeof joined, "%s%s", Bindings_LegendKey(first), CHIP_AND);
-        strncat(joined, Bindings_LegendKey(and_ + 1), sizeof joined - strlen(joined) - 1);
+        snprintf(joined, sizeof joined, "%s%s", MenuBindings_LegendKey(first), CHIP_AND);
+        strncat(joined, MenuBindings_LegendKey(and_ + 1), sizeof joined - strlen(joined) - 1);
         return joined;
     }
     if (!Host_LastInputWasPad())

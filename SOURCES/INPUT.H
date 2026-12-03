@@ -70,6 +70,8 @@
 
 // Input
 extern U32 LastInput;
+// The last key read, 0 when none. Defined in GLOBAL.CPP; InitWaitNoKey below clears it.
+extern S32 MyKey;
 extern U32 WaitNoKey;
 
 #define ClearWaitNoInput() ClearNoRepeatInput()
