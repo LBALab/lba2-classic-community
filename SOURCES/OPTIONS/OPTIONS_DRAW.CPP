@@ -19,7 +19,7 @@
 #include <stdio.h>
 #include <string.h>
 
-// What SCREEN_SHADE_LVL (DEFINES.H, 8) keeps of the light through the menu palette's fog table,
+// What SCREEN_SHADE_LVL (GAMEMENU.H, 8) keeps of the light through the menu palette's fog table,
 // measured on the game's scene outside the boxes (2026-11-18: r 0.71, g 0.67, b 0.68).
 static const float GAME_DIM_KEEP = 0.69f;
 
