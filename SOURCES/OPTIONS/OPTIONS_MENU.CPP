@@ -503,7 +503,7 @@ static void Pop() {
 void Menu_Init() {
     MenuSettings_Fresh();
     SetOwnKinds();
-    Bindings_Pages(g_menuPages);
+    MenuBindings_Pages(g_menuPages);
     MoreOptions_Pages(g_menuPages);
     WhatsNew_Pages(g_menuPages);
     g_menuPages[P_MAIN] = kMenuGamePages[0];
@@ -1206,11 +1206,11 @@ void Menu_Update() {
         if (Host_Pressed(KEY_ESC)) { // the Menus key in play: current.lba keeps this screen
             Game_MenuKey();
             Menu_OpenGameMenu();
-        } else if (Bindings_ActionPressed("Options")) {
+        } else if (MenuBindings_ActionPressed("Options")) {
             OpenFromPlay(P_HUB);
-        } else if (Bindings_ActionPressed("Save")) {
+        } else if (MenuBindings_ActionPressed("Save")) {
             OpenFromPlay(P_SAVE);
-        } else if (Bindings_ActionPressed("Load")) {
+        } else if (MenuBindings_ActionPressed("Load")) {
             if (Game_HaveSaves())
                 OpenFromPlay(P_LOAD);
         } else if (Host_Pressed(KEY_ENTER)) { // on to the next place: a scene change writes the autosave

@@ -860,7 +860,7 @@ S32 MenuVoice_Draw(const MenuVoice &v, S32 x0, S32 y0, S32 width, S32 maxLines, 
 // file that includes the module headers declaring it (INPUT.H, RES_SWITCH.H, GAMEMENU.H).
 
 S32 Options_GameKey(void) { return MyKey; }
-S32 Options_TakeCapture(void) { return Menu_TakeArmedCapture(); }
+S32 Options_TakeCapture(void) { return GameMenu_TakeArmedCapture(); }
 
 bool Host_Fullscreen() { return DisplayFullScreen != 0; }
 
