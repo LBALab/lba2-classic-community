@@ -15,6 +15,10 @@
 #      options opens the page; Esc goes back to Advanced options, and Enter opens it again.
 #   6. The game's Menus input (F10 on the keyboard, Start on a pad) leaves the page, as it
 #      leaves today's menu.
+#   7. A key held from play through the opening neither presses nor repeats.
+#   8. Right on the Graphics group's renderer row switches the live renderer. A renderer that
+#      cannot start (headless has no window for OpenGL, and usually no GPU device) is stepped
+#      past, so the row ends on the renderer that runs, and lba2.cfg's Renderer says it.
 #
 # No run may trace a "problem" line: a console name in More options' own lists that names no
 # setting, or a row left out because the page is full.
@@ -109,4 +113,30 @@ play 640x480 English "key up 150; key 61 3 20; key up 2 180; key esc 2 220"
 moves=$(cursor_rows | wc -l | tr -d ' ')
 [ "$moves" = 1 ] || fail "Up held through the opening moved the cursor $moves times, want 1 (the press after it)"
 
-pass "$n rows walked, steps written, a fix moves the master to Custom, 7 captures, opened twice from today's menu, F10 leaves, a held key waits"
+# 8. The renderer row, reached from the first row by the shorter way round: Down to it, or Up
+# past the last row (the walk lists rows 2 to n, then row 1).
+at=$(printf '%s\n' "$walk" | grep -n -x gfx_renderer | cut -d: -f1)
+[ -n "$at" ] || fail "the renderer row gfx_renderer is not in More options"
+if [ "$at" -le $((n - at)) ]; then way=down presses=$at; else way=up presses=$((n - at)); fi
+keys="" t=30
+for _ in $(seq "$presses"); do keys="${keys}key $way 2 $t; " t=$((t + 6)); done
+run 640x480 English "${keys}key right 2 $((t + 20)); key esc 2 $((t + 80))"
+[ "$(cursor_rows | tail -n 1)" = gfx_renderer ] || fail "$presses $way presses did not reach gfx_renderer"
+steps=$(sed -n 's/^menu: \(set\|refused\) gfx_renderer=/\1 /p' "$LOG" | paste -sd, -)
+[ -n "$steps" ] || fail "Right on gfx_renderer set nothing"
+# Each refused renderer is one the row did not keep: the set before it already reads another.
+sed -n 's/^menu: \(set\|refused\) gfx_renderer=/\1 /p' "$LOG" | awk '
+    $1 == "set" { shown = $2 }
+    $1 == "refused" && $2 == shown { bad = 1 }
+    END { exit bad }' || fail "the row shows a renderer it was refused: $steps"
+last=$(sed -n 's/^menu: set gfx_renderer=//p' "$LOG" | tail -n 1)
+case "$last" in Software) want=0 ;; OpenGL/ES) want=1 ;; "SDL3 GPU") want=2 ;; *) fail "gfx_renderer ended on '$last'" ;; esac
+cfg_has "Renderer: $want" || fail "the row ended on $last, but lba2.cfg's Renderer is not $want"
+# Back on Software, where it started, only once both GPU renderers were tried and refused.
+if [ "$last" = Software ]; then
+    for r in OpenGL/ES "SDL3 GPU"; do
+        grep -qx "menu: refused gfx_renderer=$r" "$LOG" || fail "the row came back to Software without trying $r: $steps"
+    done
+fi
+
+pass "$n rows walked, steps written, a fix moves the master to Custom, 7 captures, opened twice from today's menu, F10 leaves, a held key waits, the renderer row ends on a renderer that runs ($steps)"

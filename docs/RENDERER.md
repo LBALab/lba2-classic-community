@@ -3,7 +3,8 @@
 The hardware-accelerated render path for the 3D scene and the final composite.
 It is an option under construction; the engine still draws with the software
 renderer by default, and the GPU path is switched in with the `Renderer`
-lba2.cfg key or the `renderer` console command (see Status below).
+lba2.cfg key, the `renderer` console command, or More options' Graphics row
+(the `gfx_renderer` cvar; see Status below).
 
 ## Where the behavior lives
 
@@ -492,7 +493,8 @@ warning. A GL context attaches only to a window made for OpenGL, and an SDL3
 GPU device refuses the window the software present built, so the boot choice
 is made before `InitGraphics`: `Renderer_PrepareBootSurface` sets the
 surface (`Window_SetSurface`) and the window is created with it (see Platform
-layer above). A runtime switch — the `renderer` console command — goes through
+layer above). A runtime switch — the `renderer` console command, or a write of
+the `gfx_renderer` cvar, which is what More options' Graphics row does — goes through
 `Renderer_ApplyChoice`
 (`../SOURCES/RENDER_SWITCH.CPP`): it tears down the backend, sets the
 target's surface, which remakes the window, and re-inits, falling back to
@@ -568,7 +570,8 @@ covered 3D polygons into its offscreen target and composites it under the
 software Log overlay, which supplies the 2D HUD, the sprites and the polygons
 the GPU path declines. The present path is chosen with the lba2.cfg
 `Renderer` key (0 software, 1 OpenGL, 2 SDL3 GPU), honoured at boot, and
-switched live with the `renderer` console command; the
+switched live with the `renderer` console command or More options' Graphics
+row (`gfx_renderer`); the
 `LBA2_GPU_RENDERER=opengl|sdl3gpu` env is kept as a one-run dev override. Absent or unknown values keep the
 software rasterizer, which is still the shipped default.
 

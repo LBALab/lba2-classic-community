@@ -39,7 +39,7 @@ static const GroupDef kGroups[] = {
     {"cam_recenter_delay", {"Auto camera", "The Auto camera's timings, zones and HD framing.", false}},
     {"mouse_confine", {"Mouse", "How the mouse turns the camera, and where the cursor may go.", true}},
     {"pad_deadzone", {"Gamepad", "The right stick's camera and the stick deadzone.", true}},
-    {"quality", {"Graphics", "The GPU renderers' scale, texture filter and scene.", true}},
+    {"quality", {"Graphics", "The renderer, and the GPU renderers' scale, filter and scene.", true}},
     {"snd_cd", {"Sound", "The CD music's volume.", true}},
     {"fix_retail",
      {"Fix retail bugs",
@@ -128,6 +128,7 @@ static const RowDef kRowDefs[] = {
     {"cam_mouse_drag", TUNING_CHOICE, 1, {"Free orbit", "Right-drag"}, false, false, NULL},
     {"cam_glide", TUNING_NUMBER, 5, {NULL}, false, false, NULL},
     {"pad_deadzone", TUNING_NUMBER, 500, {NULL}, false, false, NULL},
+    {"gfx_renderer", TUNING_CHOICE, 1, {"Software", "OpenGL/ES", "SDL3 GPU"}, false, false, NULL},
     {"quality", TUNING_NUMBER, 1, {NULL}, false, false, QualityNext},
     {"gpuscene", TUNING_TOGGLE, 1, {NULL}, true, false, NULL}, // phased GPU scene layers
     {"snd_cd", TUNING_NUMBER, 8, {NULL}, false, false, NULL},

@@ -971,7 +971,7 @@ pages scroll there too.
 
 More options is generated from the settings table: every tuning value and Experimental-ring
 setting with no row of its own elsewhere, grouped by the table that declares it (the Auto camera
-22, the mouse 9, the gamepad 7, the graphics 3), labelled with its console name and help text, in
+22, the mouse 9, the gamepad 7, the graphics 4), labelled with its console name and help text, in
 English, then the From 1997 group. Grouped by category, 38 of the 41 would fall under Controls
 and camera. A row in the Experimental ring carries an "experimental" tag after its name and its
 help starts "Experimental:" (today `cam_zone_anchor` and `cam_world_anchor`,
