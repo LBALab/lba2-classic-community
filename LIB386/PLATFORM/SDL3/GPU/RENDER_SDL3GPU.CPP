@@ -294,6 +294,7 @@ static const float s_quadVerts[16] = {
 static void S3_TargetDestroy(void);
 static void S3_DestroyContext(void);
 static void S3_FlushDraws(void);
+static void S3_FlushTarget(void);
 static void S3_ApplyPresentMode(void);
 
 //──────────────────────────────────────────────────────────────────────────
@@ -891,7 +892,7 @@ static S32 S3_TargetReadDepth(void *depthDst, U32 width, U32 height) {
 
     /* The target pass must be closed before a copy pass can touch the frame's
        command buffer; rendering the queued terrain also fills the target. */
-    S3_FlushDraws();
+    S3_FlushTarget();
     if (s_frameCmd == NULL) {
         s_frameCmd = SDL_AcquireGPUCommandBuffer(s_device);
         if (s_frameCmd == NULL) {
@@ -975,7 +976,7 @@ static S32 S3_TargetReadColor(void *colorDst, U32 width, U32 height) {
         return FALSE;
     }
 
-    S3_FlushDraws();
+    S3_FlushTarget();
     if (s_frameCmd == NULL) {
         s_frameCmd = SDL_AcquireGPUCommandBuffer(s_device);
         if (s_frameCmd == NULL) {
@@ -1057,7 +1058,7 @@ static S32 S3_TargetSnapshotTerrain(void) {
 
     /* Render the terrain tiles queued so far so the target holds the complete
        pass before it is copied. */
-    S3_FlushDraws();
+    S3_FlushTarget();
 
     if (s_frameCmd == NULL) {
         s_frameCmd = SDL_AcquireGPUCommandBuffer(s_device);
@@ -1510,9 +1511,13 @@ static S32 S3_TargetIsValid(void) {
 
 static void S3_TargetBindClear(U32 rgb) {
     /* The clear is deferred to the first triangle pass of the frame so it
-       shares the frame command buffer with the draws it precedes. */
+       shares the frame command buffer with the draws it precedes. Draws
+       already queued are dropped: the clear erases them, as glClear erases
+       what GL drew before it (a camera-cut restart re-enters mid-frame). */
     s_targetClearRgb = rgb;
     s_targetNeedsClear = TRUE;
+    s_drawCount = 0;
+    s_frameVertCount = 0;
 }
 
 static U32 S3_TargetWidth(void) {
@@ -1711,19 +1716,10 @@ static S32 S3_TargetCopyColorRect(U32 x, U32 y, U32 width, U32 height) {
         return FALSE;
     }
 
-    S3_FlushDraws();
+    S3_FlushTarget();
     if (s_targetPass != NULL) {
         SDL_EndGPURenderPass(s_targetPass);
         s_targetPass = NULL;
-    }
-    if (s_targetNeedsClear) {
-        /* No draw has opened the target pass this frame: open and close one
-           so the deferred clear lands before the copy reads the rect. */
-        S3_BeginTargetPass();
-        if (s_targetPass != NULL) {
-            SDL_EndGPURenderPass(s_targetPass);
-            s_targetPass = NULL;
-        }
     }
     if (s_frameCmd == NULL) {
         s_frameCmd = SDL_AcquireGPUCommandBuffer(s_device);
@@ -1936,6 +1932,20 @@ static void S3_BeginTargetPass(void) {
 
     s_targetPass = SDL_BeginGPURenderPass(s_frameCmd, &cti, 1, &dti);
     s_targetNeedsClear = FALSE;
+}
+
+/* Renders the queued draws, then lands a clear still pending (no draw has
+   opened the target pass since it was asked for) in a pass of its own, so
+   what reads, copies or presents the target sees this frame, not the last. */
+static void S3_FlushTarget(void) {
+    S3_FlushDraws();
+    if (s_targetNeedsClear && s_targetColor != NULL && s_targetDepth != NULL) {
+        S3_BeginTargetPass();
+        if (s_targetPass != NULL) {
+            SDL_EndGPURenderPass(s_targetPass);
+            s_targetPass = NULL;
+        }
+    }
 }
 
 /* Uploads the frame's accumulated vertices and replays its draw list in one
@@ -2271,13 +2281,7 @@ static void S3_ClearBackbuffer(void) {
 
     /* Clear the offscreen target if nothing drew to it this frame, so the
        composite never samples a stale image. */
-    if (s_targetNeedsClear && s_targetColor != NULL) {
-        S3_BeginTargetPass();
-        if (s_targetPass != NULL) {
-            SDL_EndGPURenderPass(s_targetPass);
-            s_targetPass = NULL;
-        }
-    }
+    S3_FlushTarget();
 
     if (s_frameCmd == NULL) {
         s_frameCmd = SDL_AcquireGPUCommandBuffer(s_device);
