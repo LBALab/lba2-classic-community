@@ -102,7 +102,7 @@ Experimental build for an Xbox One or Series X|S in Developer Mode: download `lb
 - GNU Make — only required for the `make` shortcuts; plain CMake works without it
 - Optional: UASM — only required for `ENABLE_ASM=ON` workflows
 
-On macOS, install with `brew install ninja sdl3`.
+On macOS, install with `brew install ninja sdl3 glslang spirv-cross`. The last two build the SDL3 GPU renderer's Metal shaders, and configure stops without them.
 
 Run `./scripts/dev/check-tooling.sh` to see what your machine is missing. That covers the build; the tools needed for testing, linting, packaging, Android, and releasing are indexed by tier in [docs/TOOLING.md](docs/TOOLING.md).
 

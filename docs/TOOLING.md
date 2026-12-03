@@ -197,6 +197,36 @@ The image includes CMake, Ninja, devkitA64, libnx, Switch SDL2 and its static de
 | Pillow | [make-vita-icons.py](../scripts/packaging/make-vita-icons.py): regenerate LiveArea images after changing the source icon | — | `pip install Pillow`; normal builds use committed images |
 
 The SDK supports native Linux amd64/arm64 hosts, including Docker Desktop on Apple Silicon. The probe checks the daemon, cached base image, Python FTP/TCP imports and the SDK's optional DEBUGNET library without pulling or rebuilding. The existing Pillow probe covers optional image regeneration, and the host Python probe covers the optional receiver. DEBUGNET is linked only by `build-vita.sh --diagnostics`; ordinary VPKs do not depend on it. See [VITA.md](VITA.md).
+### SDL3 GPU shaders
+
+The SDL3 GPU backend compiles its shaders at build time; the repo ships no
+prebuilt bytecode. Without these the configure *succeeds and warns*, except
+on macOS, where it stops without a GLSL compiler and a SPIR-V cross-compiler
+(Metal is the backend's only driver there), so `check-tooling.sh` lists both
+as build requirements on macOS. Elsewhere a
+green build says nothing about whether `Renderer: sdl3gpu` will start — every
+CI leg asserts the generated format header instead, which is also the cheapest
+way to see locally what a build can render. A `GPURENDERER=OFF` build needs
+none of it.
+
+| Tool | Needed for | Version owner | Install |
+|------|-----------|---------------|---------|
+| `glslangValidator` (or `glslang`, `glslc`) | GLSL → SPIR-V, the source every other format is cross-compiled from | — (any recent release) | `apt install glslang-tools`, `brew install glslang`, `pacman -S mingw-w64-ucrt-x86_64-glslang` |
+| `spirv-cross` (or `SDL_shadercross`) | SPIR-V → MSL on macOS, SPIR-V → HLSL on Windows | — | `brew install spirv-cross`, `pacman -S mingw-w64-ucrt-x86_64-spirv-cross`. SDL_shadercross is the translator SDL itself uses, but it publishes no releases, so there is no binary to point at |
+| `dxc` | HLSL → DXIL, the D3D12 shader format (Windows only) | [scripts/ci/install-dxc.sh](../scripts/ci/install-dxc.sh) (release URL + SHA-256) | `bash scripts/ci/install-dxc.sh` under MSYS2, which installs into `$MSYSTEM_PREFIX/bin`. MSYS2 packages no `dxc` |
+
+What each platform ends up shipping:
+
+- **macOS** — SPIR-V + MSL. There is no fallback: the configure **fails** if
+  `glslang` is missing or neither `spirv-cross` nor `SDL_shadercross` is
+  present, because Metal is the only driver and SPIR-V alone cannot run.
+- **Windows** — DXIL and SPIR-V. The backend asks for D3D12 by name first
+  (SDL left to choose probes Metal → Vulkan → D3D12) and falls back to Vulkan
+  if D3D12 refuses the device. Without `dxc` the build embeds SPIR-V alone and
+  runs on Vulkan.
+- **Linux and Android** — SPIR-V (Vulkan).
+
+`check-tooling.sh` reports all three rows under its per-lane section.
 
 ### Releasing
 
@@ -314,6 +344,7 @@ degrade to a skip when absent.
 | Build and play | 1 | retail game data — [GAME_DATA.md](GAME_DATA.md) |
 | Fix a bug in `SOURCES/` | 1 + clang-format | `make test` for the host pass |
 | Touch `LIB386/` | 1 + 2 | the container runs the ASM suite for you |
+| Work on the SDL3 GPU renderer | 1 + [SDL3 GPU shaders](#sdl3-gpu-shaders) | the configure only warns without the translators, so assert the format header — [RENDERER.md](RENDERER.md#build) |
 | Edit a script or workflow | 1 + shellcheck / ruff / actionlint | run `shellcheck -S warning` to match the gate |
 | Edit docs only | lychee | `make docs-links`; the [docs-only CI gate](CI.md) covers `build` and `test`, but the link check still runs |
 | Run the control harness | 1 | retail data; Pillow for image asserts — [CONTROL.md](CONTROL.md) |

@@ -133,11 +133,21 @@ set(_PLATFORM_SOURCES
     SDL3/WINDOW.CPP
     SDL3/HOST.CPP)
 
+# The SDL3 GPU renderer: an SDL3 client by nature, so it lives in this backend
+# and the engine reaches it through window.gpu_renderer.
+if(GPURENDERER)
+    add_subdirectory(SDL3/GPU)
+endif()
+
 function(add_sdl3_platform target)
     add_library(${target} STATIC ${_PLATFORM_SOURCES})
     target_include_directories(${target} PUBLIC ${CMAKE_SOURCE_DIR}/LIB386/H)
     target_link_libraries(${target} PRIVATE ${_SDL3_TARGET})
     target_compile_definitions(${target} PRIVATE SDL_DISABLE_OLD_NAMES)
+    if(GPURENDERER)
+        target_link_libraries(${target} PRIVATE gs3)
+        target_compile_definitions(${target} PRIVATE LBA2_SDL3_GPU_RENDERER)
+    endif()
     if(ANDROID OR LBA2_GLES2)
         # The GL context's dialect, the GL renderer's build decision
         # (LIB386/GL/CMakeLists.txt).
