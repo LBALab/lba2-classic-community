@@ -22,7 +22,7 @@ jobs:
 
     steps:
       - name: Code Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install clang-format
         # Keep this major version in sync with CLANG_FORMAT_MAJOR in
@@ -63,7 +63,7 @@ jobs:
 
     steps:
       - name: Code Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Check architecture boundaries
         run: python3 ./scripts/ci/check-arch.py

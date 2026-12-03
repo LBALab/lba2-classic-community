@@ -189,27 +189,22 @@ Pushing the tag auto-creates the GitHub Release: the five per-platform
 release workflows
 (`release-{linux-appimage,linux-tarball,macos,windows,android}.yml`)
 each fire on `push: tags: ['v*']`, attach their artifact, and trigger
-`softprops/action-gh-release@v2` which materialises the Release. No
+`softprops/action-gh-release@v3` which materialises the Release. No
 manual `gh release create` is needed.
 
-Two things still need maintainer action after the workflows finish:
+Two things are left once the workflows finish:
 
-**1. Replace the auto-generated body with the CHANGELOG section.** The
-per-platform workflows each set `generate_release_notes: true`, which
-re-appends the PR-title dump on every run, so the body lands duplicated
-several times over and has to be replaced wholesale. Don't expect one
-copy per workflow: the runs interleave, and v0.12.0's five runs left
-four copies (a 54 KB body against the 30 KB the CHANGELOG section
-actually needs)
-([#153](https://github.com/LBALab/lba2-classic-community/issues/153);
-until that lands, dedup is a manual step). Extract the
-`## [<version>]` section from `CHANGELOG.md`, wrap it in a short
-header + Full Changelog footer, un-wrap to single-line bullets, and
-publish via `gh release edit --notes-file`.
+**1. Check the body.** The per-platform workflows each set
+`generate_release_notes: true`. Each run replaces the generated notes
+rather than appending to them, so the body holds one copy of the PR-title
+list (releases up to v0.13.2 held several, see
+[#153](https://github.com/LBALab/lba2-classic-community/issues/153)).
 
-The extraction, un-wrap script, and wrapper template are in
-[docs/RELEASE_TEMPLATES.md](RELEASE_TEMPLATES.md). Worked example:
-the v0.10.0 body —
+Replacing it with the `## [<version>]` section of `CHANGELOG.md` is
+optional. If you do, re-running any platform's release job afterwards
+puts the generated notes back. The extraction, un-wrap script and wrapper
+template are in [docs/RELEASE_TEMPLATES.md](RELEASE_TEMPLATES.md); publish
+with `gh release edit --notes-file`. Worked example: the v0.10.0 body —
 <https://github.com/LBALab/lba2-classic-community/releases/tag/v0.10.0>.
 
 **2. Run the [post-release smoke test](#post-release-smoke-test)**
@@ -448,7 +443,7 @@ platform fires first, and adding a new platform is a copy-and-fill exercise:
 | **Triggers** | `push: tags: ['v*']` + `workflow_dispatch:`. Tags do real releases; dispatch is for validation runs. |
 | **Job structure** | Two jobs: `build` (matrix, even if 1×1) → `release`. The `build` job is a `uses:` call into `.github/workflows/reusable-build-<platform>.yml` — all toolchain setup, configure, build, and bundle steps live there so `release-latest.yml` can share them. Reusables live at the top level of `.github/workflows/`; GitHub Actions rejects `workflow_call` files in subdirectories. `fail-fast: false` so one arch failing doesn't drop others. |
 | **Artifact handoff** | Reusable build legs use `actions/upload-artifact@v7` with `name: <artifact-prefix>-<arch>`, where `artifact-prefix` is a workflow input. Tag callers leave it at the default (`AppImage`, `LinuxTarball`, `Windows`, `macOS`, `Android`); `release-latest.yml` overrides to `latest-*`. The release job downloads via `pattern: '<prefix>-*' merge-multiple: true`. |
-| **Release upload** | `softprops/action-gh-release@v2` with `generate_release_notes: true`. Asset attach is idempotent across the four per-tag workflows; body is **not** — the action appends the regenerated notes on every run, so the body lands duplicated 4× and is replaced post-tag by the CHANGELOG extraction in [Drafting the release](#drafting-the-release). Tracked as [#153](https://github.com/LBALab/lba2-classic-community/issues/153). |
+| **Release upload** | `softprops/action-gh-release@v3` with `generate_release_notes: true`. Asset attach and the generated body are both idempotent across the per-tag workflows: each run replaces the generated notes, so the body holds one copy. See [Drafting the release](#drafting-the-release). |
 | **Tag-only upload** | Release job is gated by `if: startsWith(github.ref, 'refs/tags/')`. `workflow_dispatch` produces downloadable artifacts via the build job's upload step but does not touch the Releases page (avoids creating a "release" named after a branch). |
 | **Artifact naming** | `<exe>-<version>-<platform>-<arch>.<ext>`, e.g. `lba2cc-0.11.0-windows-x64.zip`, `lba2cc-0.11.0-linux-x86_64.tar.gz`, `lba2cc-0.11.0-macos-universal.dmg`, `lba2cc-0.11.0-android-arm64-v8a.apk`. The AppImage's platform label is `anylinux` (`lba2cc-0.11.0-anylinux-x86_64.AppImage`) and it ships a `.zsync` companion alongside it for delta self-update. Each artifact self-updates within its own channel: the tag field in `gh-releases-zsync` is a reserved keyword rather than a tag name, so tagged AppImages carry `latest` ("newest non-prerelease") and rolling ones carry `latest-pre` ("newest prerelease"). See [Rolling latest pre-release](#rolling-latest-pre-release) for why the rolling build cannot be left on the default. |
 | **Version source** | `build/VERSION.txt`, generated by `cmake/git_version.cmake` from the canonical `VERSION` file. Read once after configure. |
@@ -730,7 +725,7 @@ script + a reusable build workflow + a thin caller + one matrix leg in
    `on: push: tags: ['v*'] + workflow_dispatch`, a `build` job that just
    `uses:` the reusable, and a `release` job gated by
    `if: startsWith(github.ref, 'refs/tags/')` that downloads via
-   `pattern: '<Platform>-*'` and runs `softprops/action-gh-release@v2`
+   `pattern: '<Platform>-*'` and runs `softprops/action-gh-release@v3`
    with the artifact's glob and `*-symbols.tar.xz`.
    ~25 lines total — `release-windows.yml` is the cleanest example.
 
