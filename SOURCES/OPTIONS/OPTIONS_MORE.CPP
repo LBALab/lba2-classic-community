@@ -135,8 +135,9 @@ static const char *RowHelp(int i, char *buf, size_t n) {
 }
 
 // The row's help is in the table's own status lines, in the 8x8 font (decided 2026-11-12):
-// the console's English, whole, never paged. The voice says the row's group.
-void MoreOptions_Say() { Menu_Say(Tuning_Group(Tuning_Row(Cursor()).group).help); }
+// the console's English, whole, never paged. The voice says the row's group, in the Text
+// language.
+void MoreOptions_Say() { Menu_SayText(Tuning_Group(Tuning_Row(Cursor()).group).help); }
 
 // ───────────────────────────── Drawing ─────────────────────────────
 
@@ -283,7 +284,7 @@ static void DrawTable(S32 px0, S32 px1, S32 py0, S32 py1) {
         d.x0 = px0 + 8, d.x1 = px1 - 8, d.y0 = y - s, d.y1 = y + 9 * s - 1;
         d.textLeft = nameX;
         if (line[k] < 0) {
-            const char *name = Tuning_Group(-1 - line[k]).name;
+            const char *name = MenuText_In(Tuning_Group(-1 - line[k]).name, Ui_Lang());
             Ui_Small(nameX, y, name, INK_CONFIG_HEAD, s);
             snprintf(d.text, sizeof d.text, "%s", name);
             d.head = true;
@@ -423,7 +424,7 @@ bool MoreOptions_Table(MoreOptionsTable *out) {
     return true;
 }
 
-const char *MoreOptions_CursorGroupHelp() { return Tuning_Group(Tuning_Row(Cursor()).group).help; }
+MenuText MoreOptions_CursorGroupHelp() { return Tuning_Group(Tuning_Row(Cursor()).group).help; }
 
 const char *MoreOptions_CursorName() { return Tuning_Row(Cursor()).name; }
 
@@ -439,13 +440,13 @@ void MoreOptions_Where(char *buf, size_t n) {
     const int i = Cursor();
     char val[24];
     ValueText(i, val, sizeof val);
-    snprintf(buf, n, "%s | %s | %s", Tuning_Group(Tuning_Row(i).group).name, Tuning_Row(i).name, val);
+    snprintf(buf, n, "%s | %s | %s", MenuText_En(Tuning_Group(Tuning_Row(i).group).name), Tuning_Row(i).name, val);
 }
 
 void MoreOptions_WriteState(FILE *f) {
     const int i = Cursor();
     fprintf(f, "{\"group\":");
-    Menu_JsonString(f, Tuning_Group(Tuning_Row(i).group).name);
+    Menu_JsonString(f, MenuText_En(Tuning_Group(Tuning_Row(i).group).name));
     fprintf(f, ",\"row\":");
     Menu_JsonString(f, Tuning_Row(i).name);
     fprintf(f, ",\"scroll\":%d,\"visible\":%d,\"total\":%d,\"status\":", Menu_Scroll(), g_visible, g_total);

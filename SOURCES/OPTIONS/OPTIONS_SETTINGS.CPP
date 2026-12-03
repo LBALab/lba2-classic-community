@@ -31,36 +31,38 @@
 // them, named by a console name its table holds so a reordered table list cannot relabel it.
 // Its rows are the player's settings, or tuning values a preset will put back to their
 // defaults (the plan's "What a preset leaves alone").
+//
+// Its name and help are text ids, in the six languages (MENU_LABELS.TSV, MENU_HELP.TSV): a
+// group added or taken away moves no other group's texts. The help says what the group is
+// for and never lists its rows, so a row added to the table or pruned from it leaves it true
+// (MENU_PLAN.md, "More options' language"). tests/menu_labels fails on a MORE_GROUP text no
+// group here names.
 struct GroupDef {
     const char *cvar;
     TuningGroup group;
 };
 static const GroupDef kGroups[] = {
-    {"cam_recenter_delay", {"Auto camera", "The Auto camera's timings, zones and HD framing.", false}},
-    {"mouse_confine", {"Mouse", "How the mouse turns the camera, and where the cursor may go.", true}},
-    {"pad_deadzone", {"Gamepad", "The right stick's camera and the stick deadzone.", true}},
-    {"quality", {"Graphics", "The GPU renderers' scale, texture filter and scene.", true}},
-    {"snd_cd", {"Sound", "The CD music's volume.", true}},
-    {"fix_retail",
-     {"Fix retail bugs",
-      "Bugs of the 1997 game. Yes fixes them all, No plays by the original's rules, Custom lets "
-      "each switch decide.",
-      true}},
+    {"cam_recenter_delay",
+     {LABEL(MENU_LABEL_MORE_GROUP_AUTO_CAMERA), HELP(MENU_HELP_MORE_GROUP_AUTO_CAMERA), false}},
+    {"mouse_confine", {LABEL(MENU_LABEL_MORE_GROUP_MOUSE), HELP(MENU_HELP_MORE_GROUP_MOUSE), true}},
+    {"pad_deadzone", {LABEL(MENU_LABEL_MORE_GROUP_GAMEPAD), HELP(MENU_HELP_MORE_GROUP_GAMEPAD), true}},
+    {"quality", {LABEL(MENU_LABEL_MORE_GROUP_GRAPHICS), HELP(MENU_HELP_MORE_GROUP_GRAPHICS), true}},
+    {"snd_cd", {LABEL(MENU_LABEL_MORE_GROUP_SOUND), HELP(MENU_HELP_MORE_GROUP_SOUND), true}},
+    {"fix_retail", {LABEL(MENU_LABEL_MORE_GROUP_FIX_RETAIL), HELP(MENU_HELP_MORE_GROUP_FIX_RETAIL), true}},
 };
 enum { GROUP_COUNT = sizeof kGroups / sizeof kGroups[0] };
 // More options sizes its lines by TUNING_GROUP_MAX. C++98 has no static_assert: a negative
 // array size stands in, as in BOOT_EXIT.CPP.
 typedef char MenuGroupsFitTheirLines[(int)GROUP_COUNT <= (int)TUNING_GROUP_MAX ? 1 : -1];
 
-// The words of More options in the Text language: Fix retail bugs, a player's setting, as it
-// read on today's Advanced options (MENU_LABELS.TSV). The rest of the page is the settings
-// tables' English, as the menu plan has the tuning rows until their own texts come.
+// The value names of Fix retail bugs in the Text language, as they read on today's Advanced
+// options (MENU_LABELS.TSV). The other rows are the settings tables' English, as the menu
+// plan has them.
 struct Word {
     const char *english;
     int label;
 };
 static const Word kWords[] = {
-    {"Fix retail bugs", MENU_LABEL_FIX_RETAIL_BUGS},
     {"No", MENU_LABEL_RETAIL_FIXES_NO},
     {"Yes", MENU_LABEL_RETAIL_FIXES_YES},
     {"Custom", MENU_LABEL_RETAIL_FIXES_CUSTOM},
@@ -241,12 +243,7 @@ static void Build() {
 }
 
 int Tuning_GroupCount() { return GROUP_COUNT; }
-const TuningGroup &Tuning_Group(int g) {
-    static TuningGroup shown[GROUP_COUNT];
-    shown[g] = kGroups[g].group;
-    shown[g].name = InLang(shown[g].name, Ui_Lang());
-    return shown[g];
-}
+const TuningGroup &Tuning_Group(int g) { return kGroups[g].group; }
 int Tuning_Count() {
     Build();
     return s_count;

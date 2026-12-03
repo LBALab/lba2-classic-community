@@ -29,9 +29,13 @@ enum { TUNING_GROUP_MAX = 8 };
 // A group is where a row is declared. Its rows are the player's settings, which no preset
 // changes (the menu plan's "What a preset leaves alone"), or tuning values, which a preset
 // puts back to their defaults.
+//
+// Its name and help are text ids (MENU_LABEL_MORE_GROUP_*, MENU_HELP_MORE_GROUP_*), in every
+// language, while its rows are the console's English. The help says what the group is for and
+// never lists its rows, so a row added or taken away leaves it true (MENU_PLAN.md).
 struct TuningGroup {
-    const char *name;
-    const char *help;
+    MenuText name;
+    MenuText help;
     bool player;
 };
 
