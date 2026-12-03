@@ -119,7 +119,11 @@ vec4 bilinearCLUT(vec2 tc, float widthMask, float heightMask,
     vec4 c10 = clutLookup(t10, gouraudRow);
     vec4 c01 = clutLookup(t01, gouraudRow);
     vec4 c11 = clutLookup(t11, gouraudRow);
-    return mix(mix(c00, c10, fu), mix(c01, c11, fu), fv);
+    /* The colour smoothed; its alpha, the palette index the target keeps
+       for a blend sprite to read back, one texel's (as GL's). */
+    vec4 m = mix(mix(c00, c10, fu), mix(c01, c11, fu), fv);
+    m.a = c00.a;
+    return m;
 }
 void main() {
     vec4 color;
