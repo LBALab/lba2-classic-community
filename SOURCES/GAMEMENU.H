@@ -14,8 +14,13 @@ enum MenuSystem { MENU_SYSTEM_ORIGINAL,
                   MENU_SYSTEM_LBA2CC };
 extern S32 MenuSystemChoice;
 
+/* The shade behind and inside the menus. FlagShadeMenu is lba2.cfg's, defined in GLOBAL.CPP. */
+#define MENU_SHADE_LVL 11  // Shade à l'interieur des menus
+#define SCREEN_SHADE_LVL 8 // Shade sous les menus
+extern S32 FlagShadeMenu;
+
 /*--------------------------------------------------------------------------*/
-extern Func_Init3DView Init3DView;
+extern void Init3DView(void); /* a Func_Init3DView (PTRFUNC.H) */
 /*--------------------------------------------------------------------------*/
 extern void Init3DGame(void);
 /*--------------------------------------------------------------------------*/

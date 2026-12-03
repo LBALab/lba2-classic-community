@@ -44,7 +44,7 @@ the same PR that introduces the rule.
 | 1 | `LIB386/` must not include `SOURCES/` | AGENTS.md | 0 | gate |
 | 2 | No STL and no `std::` in shipped code | CODESTYLE | 0 | gate |
 | 3 | Platform `#ifdef`s only in the platform layer | AGENTS.md, PLATFORM.md | 1 named exception | gate |
-| 4 | `C_EXTERN.H` extern count may only fall | REFACTOR_ROADMAP | 252 | ratchet |
+| 4 | `C_EXTERN.H` extern count may only fall | REFACTOR_ROADMAP | 249 | ratchet |
 | 5 | `DEFINES.H` must not aggregate a new module header | CODESTYLE | 42 | ratchet |
 | 6 | The `console` library must not depend on game code | CODESTYLE | 1 | gate, after a fix |
 | 7 | No repo reference in a user-facing string | AGENTS.md | 2 | gate, after a fix |
@@ -132,7 +132,7 @@ used the same figure to describe its result: the extern count in
 [C_EXTERN.H](../../SOURCES/C_EXTERN.H), 266 before the audio move and 252 after.
 
 ```bash
-grep -cE '^\s*extern ' SOURCES/C_EXTERN.H   # 252
+grep -cE '^\s*extern ' SOURCES/C_EXTERN.H   # 249
 ```
 
 Adopting the maintainer's own metric matters more than the metric being perfect. It is already

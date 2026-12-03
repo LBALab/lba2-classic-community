@@ -124,3 +124,7 @@ bool Res_LoadBootFullscreen(void);
 #ifdef __cplusplus
 }
 #endif
+
+/* The fullscreen choice the window was made with and lba2.cfg keeps (DisplayFullScreen).
+   Defined in GLOBAL.CPP with C++ linkage, so declared outside the block above. */
+extern S32 DisplayFullScreen;

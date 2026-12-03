@@ -12,12 +12,14 @@
 #include "OPTIONS_UI.H"
 #include "OPTIONS_ANSWER.H"
 
-#include "../C_EXTERN.H"
 #include "../ANIMTEX.H"
+#include "../COMMON.H" /* ALL_ANGLES, CADRE_RED */
 #include "../FLOW.H"
 #include "../GAMEMENU.H"
+#include "../INPUT.H" /* MyKey */
 #include "../INVENT.H"
 #include "../MESSAGE.H"
+#include "../RES_SWITCH.H" /* DisplayFullScreen */
 
 #include <POLYGON/POLY.H>
 #include <SVGA/CLIP.H>
@@ -25,6 +27,7 @@
 #include <SVGA/FONT.H>
 #include <SVGA/PLOT.H>
 #include <SVGA/SCREEN.H>
+#include <SYSTEM/FASTCPY.H>
 #include <SYSTEM/STRING.H>
 
 #include <assert.h>
@@ -854,7 +857,7 @@ S32 MenuVoice_Draw(const MenuVoice &v, S32 x0, S32 y0, S32 width, S32 maxLines, 
 
 // ───────────────────────────── The game's own state ─────────────────────────────
 // What the host and the loop read of the game (OPTIONS_ANSWER.H): here, so this is the menu's one
-// file with C_EXTERN.H in front of it.
+// file that includes the module headers declaring it (INPUT.H, RES_SWITCH.H, GAMEMENU.H).
 
 S32 Options_GameKey(void) { return MyKey; }
 S32 Options_TakeCapture(void) { return Menu_TakeArmedCapture(); }
