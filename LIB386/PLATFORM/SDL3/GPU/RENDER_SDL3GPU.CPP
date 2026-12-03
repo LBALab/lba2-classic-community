@@ -1832,7 +1832,9 @@ static U32 S3_ClutPipelineIndex(const GpuDrawParams *p) {
         dt = 2;
     }
     dw = (dt != 0 && p->depthWrite) ? 1 : 0;
-    bl = p->blend ? 1 : 0;
+    /* TRAME (alphaMode 2) comes with blend set, but its kept pixels are
+       opaque and write their own palette index, as GL draws it unblended. */
+    bl = (p->blend && p->alphaMode != 2) ? 1 : 0;
     return (U32)(dt * 4 + dw * 2 + bl);
 }
 
