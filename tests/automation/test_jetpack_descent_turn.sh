@@ -9,7 +9,10 @@
 # Test: on the Wannies fragment save, put the hero on the roof above where he stands (y 6534; the
 # open air starts past x 10200), switch to the Super Jetpack (J) and fly east off the edge. Hold
 # Up+Left once he is coming down, and read his heading and anim at two moments of the descent:
-#   - fix on: he turns, at the rate he turns flying level (about 16 a tick at 60 Hz);
+#   - fix on: he turns about as fast as flying level (16 a tick at 60 Hz, against 16.4: the
+#     descent anim's ANIM_MASTER_ROT has ManualRealAngle restart the move each frame, which drops
+#     the leftover fraction, as the original's jump turn does), and no more: a turn applied twice
+#     a frame (about 1920 over the 60 ticks) fails;
 #   - fix off, each way a player can switch it off: he doesn't turn.
 # Both moments must be in the descent anim, else the route didn't take him off the roof.
 #
@@ -49,9 +52,9 @@ check() { # name rules turns(1|0)
     if [ "$anim1" != "$ARRIMAGE" ] || [ "$anim2" != "$ARRIMAGE" ]; then
         fails="$fails
   $1: not coming down at both moments (anims '$anim1' '$anim2', want $ARRIMAGE): the route missed the drop"
-    elif [ "$3" = 1 ] && [ "$turn" -lt 600 ]; then
+    elif [ "$3" = 1 ] && { [ "$turn" -lt 600 ] || [ "$turn" -gt 1300 ]; }; then
         fails="$fails
-  $1: turned $turn over 60 ticks coming down, want about 960 (the level rate)"
+  $1: turned $turn over 60 ticks coming down, want about 960 (600 to 1300)"
     elif [ "$3" = 0 ] && [ "$turn" != 0 ]; then
         fails="$fails
   $1: turned $turn coming down, want 0 (the original's)"
