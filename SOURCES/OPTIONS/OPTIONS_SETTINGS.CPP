@@ -39,7 +39,7 @@ static const GroupDef kGroups[] = {
     {"cam_recenter_delay", {"Auto camera", "The Auto camera's timings, zones and HD framing.", false}},
     {"mouse_confine", {"Mouse", "How the mouse turns the camera, and where the cursor may go.", true}},
     {"pad_deadzone", {"Gamepad", "The right stick's camera and the stick deadzone.", true}},
-    {"quality", {"Graphics", "The renderer, and the GPU renderers' scale, filter and scene.", true}},
+    {"quality", {"Graphics", "The GPU renderers' scale, texture filter and scene.", true}},
     {"snd_cd", {"Sound", "The CD music's volume.", true}},
     {"fix_retail",
      {"Fix retail bugs",
