@@ -1226,6 +1226,8 @@ static S32 S3_CreateContext(U32 resX, U32 resY) {
         return FALSE;
     }
 
+    /* Which driver the device came up on, in every player's log. */
+    Platform_Log(PLATFORM_LOG_INFO, "[SDL3GPU] driver: %s", SDL_GetGPUDeviceDriver(s_device));
     Platform_Log(PLATFORM_LOG_DEBUG, "[SDL3GPU] context ready (%ux%u, swapchain 0x%X)",
                  (unsigned)resX, (unsigned)resY, (unsigned)s_swapchainFormat);
     return TRUE;
