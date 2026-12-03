@@ -27,7 +27,7 @@ times every fixture, reports the ones over their tier's budget, and keeps the ti
 Attaching the run record to a PR that touches engine behaviour is the cheapest way to show the
 suite still passes, since CI cannot say so.
 
-100 fixtures: 55 small, 33 medium, 12 big.
+101 fixtures: 55 small, 34 medium, 12 big.
 
 | Fixture | Tier | What it pins | Also needs |
 |---|---|---|---|
@@ -81,6 +81,7 @@ suite still passes, since CI cannot say so.
 | [test_input_hold_throttle.sh](test_input_hold_throttle.sh) | medium | Phase 1 harness regression (docs/plan/INPUT_SIM_PLAN.md): a sustained `input` hold is metered in SIM ticks and OR'd into Input every rendered frame, so it is consumed on every sim step and drives the hero the same over equal game-time whatever the fixed-timestep throttle does. | - |
 | [test_input_injection.sh](test_input_injection.sh) | small | `input` console command: the harness can drive the hero's input without a keyboard. | - |
 | [test_item_use_throttle.sh](test_item_use_throttle.sh) | small | #392 regression: the fixed-timestep throttle must not drop a one-frame inventory item-use. | - |
+| [test_jetpack_descent_turn.sh](test_jetpack_descent_turn.sh) | medium | The Super Jetpack must turn while it comes down from a height to its float level (#748). | - |
 | [test_jump_hold_repress.sh](test_jump_hold_repress.sh) | small | A jump survives Up being held through it, and ends on the frame Up is re-pressed. | - |
 | [test_jump_takeoff_foot.sh](test_jump_takeoff_foot.sh) | small | The running jump takes off from whichever foot is down, and the press frame decides which. | - |
 | [test_load.sh](test_load.sh) | small | --load: restore a save before the loop, then advance and dump. | save fixture |
