@@ -530,9 +530,11 @@ time. In lba2cc each has one job:
 Behind the doors ([What the menu asks of the game](#what-the-menu-asks-of-the-game)) are files
 of lba2cc's own, one for each door, named for it; the prototype answers the same headers with
 its bench (decided 2026-12-02, in M1). What any of them reads of the game's own state goes
-through `OPTIONS_UI.CPP`, which includes the module headers that declare it (`INPUT.H`,
+through `OPTIONS_UI.CPP`, which reads it through the module headers that declare it (`INPUT.H`,
 `RES_SWITCH.H`, `GAMEMENU.H`, `COMMON.H` and the like) and not `C_EXTERN.H`, so the menu adds no
-translation unit to `DEFINES.H`'s fan-in (`scripts/ci/check-build-graph.py`):
+translation unit to `DEFINES.H`'s fan-in (`scripts/ci/check-build-graph.py`). Other files of the
+menu may include those headers for their constants and calls (`OPTIONS_HOST.CPP` and `OPTIONS_RUN.CPP`
+include `INPUT.H` for the input calls), but ask for state such as `MyKey` through `OPTIONS_UI.CPP`:
 
 | File | Answers |
 |---|---|

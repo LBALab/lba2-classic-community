@@ -11,11 +11,12 @@ The engine communicates almost entirely through global variables declared in
 `SOURCES/C_EXTERN.H` and defined in `SOURCES/GLOBAL.CPP` (plus a handful defined in
 `KEYBOARD.CPP`, `MESSAGE.CPP`, `OBJECT.CPP`). The count is 249 extern declarations and
 falling: modules have begun taking their own state, so a domain's globals may now live
-in that module's header instead. `FOLLOWCAM.H` and `AMBIANCE.H` are the two so far, and
-the tables below mark what has left the bus. There is no encapsulation boundary, so a
-function cannot be reasoned about in isolation: to know what `HitObj` does you must know
-`GodMode` gates it, and to change `GodMode` safely you must know everyone who reads it.
-That is a web, not a tree, and webs do not fit in one's head.
+in that module's header instead. `FOLLOWCAM.H` and `AMBIANCE.H` define their own;
+`INPUT.H`, `RES_SWITCH.H` and `GAMEMENU.H` declare theirs while `GLOBAL.CPP` still
+defines them. The tables below mark what has left the bus. There is no encapsulation
+boundary, so a function cannot be reasoned about in isolation: to know what `HitObj`
+does you must know `GodMode` gates it, and to change `GodMode` safely you must know
+everyone who reads it. That is a web, not a tree, and webs do not fit in one's head.
 
 This map assigns each global to the domain that *owns* it (writes it, is conceptually
 responsible for it) and flags the domains that merely *read* it. The reads across a
