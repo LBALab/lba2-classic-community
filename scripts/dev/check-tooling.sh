@@ -263,6 +263,23 @@ else
     row gap "git" "the format and tidy scripts enumerate files with git ls-files"
 fi
 
+# On Apple the SDL3 GPU backend's configure stops without a GLSL compiler and a
+# SPIR-V cross-compiler (LIB386/PLATFORM/SDL3/GPU/CMakeLists.txt): Metal is its
+# only driver and loads MSL made from the SPIR-V. So there they are build
+# requirements; elsewhere they are a lane's (tier 3).
+if [ "$HOST" = macos ]; then
+    if glsl_compiler="$(first_of glslangValidator glslang glslc)"; then
+        row ok "GLSL compiler" "$glsl_compiler — the SDL3 GPU shaders, GLSL to SPIR-V"
+    else
+        row gap "GLSL compiler" "configure fails on macOS without it — brew install glslang"
+    fi
+    if cross_compiler="$(first_of shadercross spirv-cross)"; then
+        row ok "SPIR-V cross-compiler" "$cross_compiler — SPIR-V to MSL for Metal"
+    else
+        row gap "SPIR-V cross-compiler" "configure fails on macOS without it — brew install spirv-cross"
+    fi
+fi
+
 # ---------------------------------------------------------------------------
 # Tier 2 — pass review
 # ---------------------------------------------------------------------------
@@ -450,21 +467,21 @@ fi
 # SDL3 GPU backend shaders. They are compiled in at configure time, so a
 # missing translator does not fail the build — it leaves the backend with
 # nothing to load and the renderer falls back. Reported rather than fatal for
-# that reason: the software and OpenGL renderers need none of it, and the
-# Apple case below is the one where it is not optional.
-if glsl_compiler="$(first_of glslangValidator glslang glslc)"; then
-    row ok "GLSL compiler" "$glsl_compiler — GLSL to SPIR-V"
-else
-    row gap "GLSL compiler" "apt install glslang-tools, brew install glslang, pacman -S mingw-w64-ucrt-x86_64-glslang"
-fi
-if cross_compiler="$(first_of shadercross spirv-cross)"; then
-    row ok "SPIR-V cross-compiler" "$cross_compiler — MSL on macOS, HLSL on Windows"
-elif [ "$HOST" = macos ]; then
-    row gap "SPIR-V cross-compiler" "mandatory here: configure fails on Apple without it (brew install spirv-cross)"
-elif [ "$HOST" = windows ]; then
-    row gap "SPIR-V cross-compiler" "for DXIL/D3D12 — pacman -S mingw-w64-ucrt-x86_64-spirv-cross"
-else
-    row info "SPIR-V cross-compiler" "not needed on Linux; SPIR-V is the format the backend loads"
+# that reason: the software and OpenGL renderers need none of it. On macOS,
+# where configure needs both, they are tier 1 rows (above).
+if [ "$HOST" != macos ]; then
+    if glsl_compiler="$(first_of glslangValidator glslang glslc)"; then
+        row ok "GLSL compiler" "$glsl_compiler — GLSL to SPIR-V"
+    else
+        row gap "GLSL compiler" "apt install glslang-tools, pacman -S mingw-w64-ucrt-x86_64-glslang"
+    fi
+    if cross_compiler="$(first_of shadercross spirv-cross)"; then
+        row ok "SPIR-V cross-compiler" "$cross_compiler — HLSL on Windows"
+    elif [ "$HOST" = windows ]; then
+        row gap "SPIR-V cross-compiler" "for DXIL/D3D12 — pacman -S mingw-w64-ucrt-x86_64-spirv-cross"
+    else
+        row info "SPIR-V cross-compiler" "not needed on Linux; SPIR-V is the format the backend loads"
+    fi
 fi
 if [ "$HOST" = windows ]; then
     if have dxc; then

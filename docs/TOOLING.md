@@ -200,7 +200,10 @@ The SDK supports native Linux amd64/arm64 hosts, including Docker Desktop on App
 ### SDL3 GPU shaders
 
 The SDL3 GPU backend compiles its shaders at build time; the repo ships no
-prebuilt bytecode. Without these the configure *succeeds and warns*, so a
+prebuilt bytecode. Without these the configure *succeeds and warns*, except
+on macOS, where it stops without a GLSL compiler and a SPIR-V cross-compiler
+(Metal is the backend's only driver there), so `check-tooling.sh` lists both
+as build requirements on macOS. Elsewhere a
 green build says nothing about whether `Renderer: sdl3gpu` will start — every
 CI leg asserts the generated format header instead, which is also the cheapest
 way to see locally what a build can render. A `GPURENDERER=OFF` build needs
