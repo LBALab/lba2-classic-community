@@ -23,6 +23,9 @@ vec4 paletteLookup(float idx) {
    like the software present (patch-then-filter, matching a CPU patch of the
    ARGB staging before hardware bilinear). */
 vec4 indexedTexel(ivec2 p) {
+    /* texelFetch ignores the sampler's clamp, and the bilinear taps reach one
+       texel past each edge: clamp first, as GL's indexedTexel does. */
+    p = clamp(p, ivec2(0), ivec2(int(uSizeX), int(uSizeY)) - 1);
     float idx = texelFetch(uTex, p, 0).r * 255.0;
     vec4 color = paletteLookup(idx);
     if (uOpaqueX1 > uOpaqueX0 && uOpaqueY1 > uOpaqueY0 &&
