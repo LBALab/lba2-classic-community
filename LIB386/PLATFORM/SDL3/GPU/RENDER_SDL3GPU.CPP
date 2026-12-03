@@ -30,6 +30,7 @@
 #include <GPU/GPURENDERER_BACKEND.H>
 #include <PLATFORM/LETTERBOX.H>
 
+#include <math.h>
 #include <string.h>
 #include <stdlib.h>
 
@@ -2086,20 +2087,27 @@ static void S3_FlushDraws(void) {
             }
             /* Scissor to the software Fill_Poly clip window (engine pixels
                through screenScale into target pixels). SDL3 GPU render
-               targets use a top-left origin, same as the engine rows. */
+               targets use a top-left origin, same as the engine rows. The
+               mapped edges aren't integers: the low ones are floored and the
+               high ones ceiled, as GL does, so a truncated edge never loses
+               the window's last row or column; then held to the target. */
             {
                 const float engW = 2.0f / cmd->screenScale[0];
                 const float engH = 2.0f / cmd->screenScale[1];
                 const float sx = (float)s_targetW / engW;
                 const float sy = (float)s_targetH / engH;
-                const float x0 = (float)cmd->clipX0 * sx;
-                const float y0 = (float)cmd->clipY0 * sy;
-                const float w = (float)(cmd->clipX1 - cmd->clipX0 + 1) * sx;
-                const float h = (float)(cmd->clipY1 - cmd->clipY0 + 1) * sy;
+                float x0 = floorf((float)cmd->clipX0 * sx);
+                float y0 = floorf((float)cmd->clipY0 * sy);
+                float x1 = ceilf((float)(cmd->clipX1 + 1) * sx);
+                float y1 = ceilf((float)(cmd->clipY1 + 1) * sy);
+                x0 = (x0 < 0.0f) ? 0.0f : x0;
+                y0 = (y0 < 0.0f) ? 0.0f : y0;
+                x1 = (x1 > (float)s_targetW) ? (float)s_targetW : x1;
+                y1 = (y1 > (float)s_targetH) ? (float)s_targetH : y1;
                 scissor.x = (int)x0;
                 scissor.y = (int)y0;
-                scissor.w = (w > 0.0f) ? (int)w : 0;
-                scissor.h = (h > 0.0f) ? (int)h : 0;
+                scissor.w = (x1 > x0) ? (int)(x1 - x0) : 0;
+                scissor.h = (y1 > y0) ? (int)(y1 - y0) : 0;
                 SDL_SetGPUScissor(s_targetPass, &scissor);
             }
             sp.screenScale[0] = cmd->screenScale[0];
