@@ -34,7 +34,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Code Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Build genuine SDL2 at the supported API floor
         run: |
           version=$(sed -n 's/.*find_package(SDL2 \([0-9.]*\) REQUIRED CONFIG).*/\1/p' LIB386/PLATFORM/CMakeLists.txt)
@@ -83,7 +83,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Code Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Configure without SDL
         run: |
           cmake -S . -B build-null -G Ninja \
@@ -108,7 +108,7 @@ jobs:
 
     steps:
       - name: Code Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install SDL3
         uses: ./.github/actions/setup-sdl3
@@ -249,7 +249,7 @@ jobs:
 
     steps:
       - name: Code Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install SDL3
         uses: ./.github/actions/setup-sdl3
@@ -297,7 +297,7 @@ jobs:
 
     steps:
       - name: Code Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install SDL3
         uses: ./.github/actions/setup-sdl3
@@ -330,7 +330,7 @@ jobs:
 
     steps:
       - name: Code Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install SDL3
         uses: ./.github/actions/setup-sdl3
@@ -373,7 +373,7 @@ jobs:
 
     steps:
       - name: Code Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install SDL3
         uses: ./.github/actions/setup-sdl3

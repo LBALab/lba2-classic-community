@@ -46,7 +46,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # Full history, so cmake/git_version.cmake gives the version that
           # names the package, as in reusable-build-windows.yml.
@@ -54,7 +54,7 @@ jobs:
       # The script downloads the release it pins and checks its digest; the
       # cache only saves the download. Key it on the script, which holds the pin.
       - name: Cache llvm-mingw
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: out/toolchains
           key: llvm-mingw-${{ runner.os }}-${{ hashFiles('scripts/dev/build-uwp.sh') }}
@@ -72,13 +72,13 @@ jobs:
           UWP_SIGN_KEY: ${{ secrets.UWP_SIGN_KEY }}
         run: bash scripts/dev/package-uwp.sh "$GITHUB_RUN_NUMBER"
       - name: Upload exe
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: lba2cc-uwp-x64
           path: out/build/uwp-ci/SOURCES/lba2cc.exe
           if-no-files-found: error
       - name: Upload appx
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ inputs.artifact-name || 'lba2cc-xbox' }}
           path: out/uwp/lba2cc-*-xbox-x64.appx

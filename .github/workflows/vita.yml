@@ -35,7 +35,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Build and package with the pinned Docker SDK
         run: bash scripts/dev/build-vita.sh
       - name: Check VPK and network deployment with the pinned SDK
@@ -45,13 +45,13 @@ jobs:
             --volume "$PWD:/src" --workdir /src \
             "$image" python3 tests/platform/test_vita_deploy.py
       - name: Upload VPK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ inputs.artifact-name || 'lba2cc-vita' }}
           path: out/vita/lba2cc-vita.vpk
           if-no-files-found: error
       - name: Upload matching debug ELF and deployment files
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: lba2cc-vita-debug
           path: |
@@ -61,7 +61,7 @@ jobs:
           if-no-files-found: error
       - name: Upload build log
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: lba2cc-vita-build-log
           path: build_logs/vita-build-*.log
