@@ -27,7 +27,7 @@ times every fixture, reports the ones over their tier's budget, and keeps the ti
 Attaching the run record to a PR that touches engine behaviour is the cheapest way to show the
 suite still passes, since CI cannot say so.
 
-101 fixtures: 55 small, 34 medium, 12 big.
+102 fixtures: 55 small, 35 medium, 12 big.
 
 | Fixture | Tier | What it pins | Also needs |
 |---|---|---|---|
@@ -86,6 +86,7 @@ suite still passes, since CI cannot say so.
 | [test_jump_takeoff_foot.sh](test_jump_takeoff_foot.sh) | small | The running jump takes off from whichever foot is down, and the press frame decides which. | - |
 | [test_load.sh](test_load.sh) | small | --load: restore a save before the loop, then advance and dump. | save fixture |
 | [test_melee_throttle.sh](test_melee_throttle.sh) | small | The fixed-timestep throttle must not drop the hero's melee press EDGE (#407 case 1). | - |
+| [test_menu_hub_sound.sh](test_menu_hub_sound.sh) | medium | The new menu's hub and its Sound page (SOURCES/OPTIONS/, docs/plan/MENU_PLAN.md M2), walked by their keys from play. | - |
 | [test_menu_more_options.sh](test_menu_more_options.sh) | medium | More options, the new menu's first page (SOURCES/OPTIONS/, docs/plan/MENU_PLAN.md M1), walked by its keys from play. | - |
 | [test_mouse_capture.sh](test_mouse_capture.sh) | small | The mouse camera's relative mode must end when the camera stops asking for it. | - |
 | [test_move_framerate.sh](test_move_framerate.sh) | small | High-frame-rate movement invariance (issue #358). | save fixture |

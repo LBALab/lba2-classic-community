@@ -5,7 +5,8 @@
 #define OPTIONS_RUN_H
 
 // The new menu, from OptionsMenu's door once it has set the screen up as for its own pages,
-// until the player leaves it. Until the Options pages come over it opens on More options.
+// until the player leaves it. It opens on the hub, which lists the Options pages that have
+// come over (the plan's M2).
 void Options_Run(void);
 
 // The More options page alone, from today's Advanced options; the screen is left as a page of

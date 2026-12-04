@@ -55,7 +55,7 @@ static void RunOn(int page) {
     }
 }
 
-void Options_Run(void) { RunOn(P_MORE); }
+void Options_Run(void) { RunOn(P_HUB); }
 
 void Options_RunMore(void) {
     RunOn(P_MORE);

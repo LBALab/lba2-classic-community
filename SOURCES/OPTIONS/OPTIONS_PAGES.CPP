@@ -1,11 +1,13 @@
 // lba2cc's pages of the new menu, and what the loop's files read beside them (OPTIONS_INTERNAL.H):
 // the version, the look and the prototype's switches at the values lba2cc runs with.
 //
-// Until the Options pages come over (the menu plan's M2), the new menu has one page: More
-// options, which OPTIONS_MORE.CPP fills in from the settings tables as the menu starts. The
-// rest of the stack's pages are here with no rows, so the loop's files read the same table on
-// the bench and here. The prototype's row tables (its src/menu_pages.cpp) are the bench's.
+// The Options pages come over a page at a time (the menu plan's M2). Their rows are the
+// prototype's (its src/menu_pages.cpp), row for row, so that once every page is here the two
+// tables are one file the bench and lba2cc share. Until then the hub lists the pages that have
+// come, and a page still to come has no rows here. More options, which OPTIONS_MORE.CPP fills
+// in from the settings tables as the menu starts, is on Advanced and reset, as on the bench.
 #include "OPTIONS.H"
+#include "OPTIONS_ANSWER.H"
 #include "OPTIONS_INTERNAL.H"
 #include "OPTIONS_LOOK.H"
 #include "OPTIONS_RUN.H"
@@ -26,19 +28,57 @@ const char *kMenuCommit = LBA2_COMMIT_STRING;
 
 // clang-format off: CI's clang-format 18.1.3 and Homebrew's 18.1.8 lay out a braced macro
 // body differently, and neither layout passes the other.
+#define SETTING_ROW(s) {R_SETTING, NO_TEXT, s, NO_TEXT, NULL, NULL, NO_TEXT}
+// A row there only while `when` holds: today's Sound page has no Voices row without speech.
+#define SETTING_ROW_WHEN(s, when) {R_SETTING, NO_TEXT, s, NO_TEXT, when, NULL, NO_TEXT}
+// The 1997 rows take the game's own text from TEXT.HQR by number, as GAMEMENU.CPP does.
+#define RETURN_ROW {R_RETURN, HQR(26), 0, NO_TEXT, NULL, NULL, NO_TEXT} // "Return to previous menu"
+// clang-format on
+
+// The hub, as the prototype has it, with the pages that have come over. Still to come: What's
+// new (M5), the preset row (M4), Language and interface, Display and graphics, Controls and
+// camera.
+static const Row kHubRows[] = {
+    {R_RETURN, LABEL(MENU_LABEL_RETURN_GAME), 0, HELP(MENU_HELP_RETURN_GAME), NULL, NULL, NO_TEXT},
+    {R_CATEGORY, LABEL(MENU_LABEL_SOUND), P_SOUND, HELP(MENU_HELP_SOUND), NULL, NULL, NO_TEXT},
+    {R_CATEGORY, LABEL(MENU_LABEL_ADVANCED_RESET), P_ADVANCED, HELP(MENU_HELP_ADVANCED_RESET), NULL, NULL, NO_TEXT},
+};
+
+static const Row kSoundRows[] = {
+    RETURN_ROW,
+    SETTING_ROW(S_MASTER),
+    SETTING_ROW(S_SFX),
+    SETTING_ROW_WHEN(S_VOICES, Options_GameSpeaks),
+    SETTING_ROW(S_MUSIC),
+    SETTING_ROW(S_REVERSE),
+};
+
+// Advanced and reset, with the one row that has come over: More options. Still to come: Fix
+// retail bugs (a More options row until then), Console, Reset settings and its undo.
+static const Row kAdvancedRows[] = {
+    RETURN_ROW,
+    // The page holds every console setting without a row of its own: tuning for finished
+    // features and the few unfinished ones, which it marks experimental.
+    {R_ACTION, LABEL(MENU_LABEL_MORE_OPTIONS), A_EXP, HELP(MENU_HELP_MORE_OPTIONS), NULL, NULL, NO_TEXT},
+};
+
+// clang-format off: CI's clang-format 18.1.3 and Homebrew's 18.1.8 lay out a braced macro
+// body differently, and neither layout passes the other.
+#define PAGE(name, rows) {name, rows, (int)(sizeof rows / sizeof rows[0]), NULL, false}
 #define NO_ROWS(name) {RAW(name), NULL, 0, NULL, false}
 // clang-format on
 Page g_menuPages[P_COUNT] = {
-    NO_ROWS("options"),
+    PAGE(LABEL(MENU_LABEL_OPTIONS), kHubRows),
     NO_ROWS("preset"),
     NO_ROWS("language"),
     NO_ROWS("display"),
-    NO_ROWS("sound"),
+    PAGE(LABEL(MENU_LABEL_SOUND), kSoundRows),
     NO_ROWS("controls"),
-    NO_ROWS("advanced"),
+    PAGE(LABEL(MENU_LABEL_ADVANCED_RESET), kAdvancedRows),
     NO_ROWS("original"),
 };
 const Page kMenuGamePages[3] = {NO_ROWS("game menu"), NO_ROWS("load game"), NO_ROWS("save game")};
+#undef PAGE
 #undef NO_ROWS
 
 // The preset row has no page here yet (M4); its text, should anything ask, names the preset.

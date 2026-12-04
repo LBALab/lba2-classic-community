@@ -15,5 +15,6 @@ void Options_HostReset(void);
 // so it stays out of DEFINES.H's fan-in (scripts/ci/check-build-graph.py).
 S32 Options_GameKey(void);     // the key the last input read saw (MyKey)
 S32 Options_TakeCapture(void); // an armed `ui` capture's frame, once due (GameMenu_TakeArmedCapture)
+bool Options_GameSpeaks(void); // the data has speech, so the Voices volume means something (FlagSpeak)
 
 #endif

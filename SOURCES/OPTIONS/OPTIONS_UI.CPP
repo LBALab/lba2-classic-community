@@ -857,12 +857,15 @@ S32 MenuVoice_Draw(const MenuVoice &v, S32 x0, S32 y0, S32 width, S32 maxLines, 
 
 // ───────────────────────────── The game's own state ─────────────────────────────
 // What the host and the loop read of the game (OPTIONS_ANSWER.H): here, so this is the menu's one
-// file that reads it, through the module headers declaring it (INPUT.H, RES_SWITCH.H, GAMEMENU.H).
+// file that reads it, through the module headers declaring it (INPUT.H, RES_SWITCH.H, GAMEMENU.H,
+// MESSAGE.H).
 // OPTIONS_HOST.CPP and OPTIONS_RUN.CPP include INPUT.H too, for the input calls; they ask for MyKey
 // through Options_GameKey all the same.
 
 S32 Options_GameKey(void) { return MyKey; }
 S32 Options_TakeCapture(void) { return GameMenu_TakeArmedCapture(); }
+// As today's Sound page asks it (GereVolumeMenu): with no speech in the data, no Voices row.
+bool Options_GameSpeaks(void) { return FlagSpeak != 0; }
 
 bool Host_Fullscreen() { return DisplayFullScreen != 0; }
 

@@ -96,3 +96,12 @@ MENU_LABEL_YES_PLAY_CLASSIC	Yes, play Classic	Oui, jouer en Classique	Ja, Klassi
 MENU_LABEL_YES_RESET_SETTINGS	Yes, reset settings	Oui, réinitialiser	Ja, zurücksetzen	Sí, restablecer	Sì, ripristina	Sim, repor
 MENU_LABEL_YES_SAVE_OVER	Yes, save over it	Oui, l'écraser	Ja, überschreiben	Sí, sobrescribirla	Sì, sovrascrivilo	Sim, gravar por cima
 MENU_LABEL_YES_START_AGAIN	Yes, start again	Oui, recommencer	Ja, neu anfangen	Sí, empezar de nuevo	Sì, ricomincia	Sim, recomeçar
+
+# M2: the hub and the pages that have come over (Sound), the prototype's stand-in translations.
+MENU_LABEL_OPTIONS	Options	Options	Optionen	Opciones	Opzioni	Opções
+MENU_LABEL_RETURN_GAME	Return to the game	Retour au jeu	Zurück zum Spiel	Volver al juego	Torna al gioco	Voltar ao jogo
+MENU_LABEL_SOUND	Sound	Son	Ton	Sonido	Audio	Som
+MENU_LABEL_ADVANCED_RESET	Advanced and reset	Avancé et réinitialisation	Erweitert und Zurücksetzen	Avanzado y restablecer	Avanzate e ripristino	Avançado e reposição
+MENU_LABEL_REVERSE_STEREO	Reverse stereo	Stéréo inverse	Stereo invertieren	Invertir canales estéreo	Ribaltare suono stereo	Estéreo inverso
+MENU_LABEL_OFF	Off	Non	Aus	No	No	Não
+MENU_LABEL_ON	On	Oui	An	Sí	Sì	Sim
