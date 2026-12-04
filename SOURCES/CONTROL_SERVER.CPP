@@ -318,7 +318,7 @@ static int run_server_verb(const char *line) {
     if (strcmp(line, "stream") == 0) {
         resp_addf("stream: %s. Use `stream on` / `stream off`.", s_streaming ? "on" : "off");
         resp_addf("  Streams the engine log, which is where the trace verbs write:");
-        resp_addf("  objtrace / lifetrace / cubetrace / camtrace / input trace.");
+        resp_addf("  objtrace / lifetrace / cubetrace / camtrace / menutrace / input trace.");
         resp_addf("  Set `loglevel debug` for the traces that log at debug severity.");
         return 1;
     }

@@ -8,14 +8,17 @@
 #include "OPTIONS.H"
 #include "OPTIONS_INTERNAL.H"
 #include "OPTIONS_LOOK.H"
+#include "OPTIONS_RUN.H"
 #include "OPTIONS_TRACE.H"
 
-#include "BUILD_INFO.h" // LBA2_VERSION_STRING, LBA2_COMMIT_STRING
+#include "../CONSOLE/CONSOLE.H" // Console_RegisterCommandEx, for menutrace
+#include "BUILD_INFO.h"         // LBA2_VERSION_STRING, LBA2_COMMIT_STRING
 
 #include <stdarg.h>
 #include <stdio.h>
+#include <stdlib.h>
 
-#include <SYSTEM/LOGPRINT.H>
+#include <SYSTEM/LOG.H>
 
 const char *kMenuVersion = LBA2_VERSION_STRING " " LBA2_COMMIT_STRING;
 const char *kMenuVersionString = LBA2_VERSION_STRING;
@@ -73,14 +76,34 @@ void Menu_JsonString(FILE *f, const char *s) {
     fputc('"', f);
 }
 
-// The loop's trace goes to lba2cc's log, as a line a test can read back.
+// The loop's trace goes to lba2cc's log, as a line a test can read back, once console
+// `menutrace 1` has turned it on: a player's log does not fill with one line per key.
+static int s_menuTrace = 0;
+
 void Menu_Trace(const char *fmt, ...) {
+    if (!s_menuTrace)
+        return;
     char msg[512];
     va_list ap;
     va_start(ap, fmt);
     vsnprintf(msg, sizeof msg, fmt, ap);
     va_end(ap);
-    LogPrintf("menu: %s\n", msg);
+    Log_Info("menu: %s", msg);
+}
+
+// menutrace <0|1>: the switch Menu_Trace reads.
+static void cmd_menutrace(int argc, const char *argv[]) {
+    if (argc >= 2)
+        s_menuTrace = atoi(argv[1]) ? 1 : 0;
+    Console_Print("menutrace: %s", s_menuTrace ? "ON" : "OFF");
+}
+
+void Options_RegisterCommands(void) {
+    Console_RegisterCommandEx("menutrace", cmd_menutrace, "Log the new menu's input and state changes",
+                              "menutrace <0|1>",
+                              "Logs a \"menu:\" line for each page opened or closed, cursor move, "
+                              "setting changed and line said, so a headless run can read back what "
+                              "the new menu did.");
 }
 
 // The look door (OPTIONS_LOOK.H). lba2cc's menu has the game font and today's backdrop
