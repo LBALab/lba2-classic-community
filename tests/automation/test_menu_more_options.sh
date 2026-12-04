@@ -4,7 +4,8 @@
 #
 #   1. Down held walks every row once and wraps to the first: each listed setting is a row,
 #      none twice, the switches today's pages hold are not listed, and Fix retail bugs leads
-#      its fixes.
+#      its fixes. On each group's own row the voice says that group's help, in English and
+#      in French.
 #   2. Right twice and Left once on the first row step it 60, 65, 70, 65, and lba2.cfg holds
 #      the 65 written through Settings_Apply.
 #   3. Up wraps to the last row, a retail fix; Right turns it off, and the master moves to
@@ -68,6 +69,30 @@ for s in menu_system cam_follow cam_interior snd_master gfx_texfilter; do
 done
 after=$(printf '%s\n' "$walk" | grep -A1 -x fix_retail | tail -n 1)
 case "$after" in fix_*) ;; *) fail "Fix retail bugs is not followed by its fixes (next: '$after')" ;; esac
+
+# The voice on each group's own row, the console name its kGroups entry names, is that group's
+# help in the run's Text language (MENU_HELP.TSV's column for it). It once kept the first
+# group's help all the way down (2026-11-11, in the menu prototype). The trace logs the voice
+# in CP850, as the game font draws it.
+groups=$(tr '\n' ' ' <"$REPO/SOURCES/OPTIONS/OPTIONS_SETTINGS.CPP" \
+    | grep -o '{"[a-z_0-9]*", *{LABEL([A-Z_0-9]*), *HELP([A-Z_0-9]*)' \
+    | sed 's/{"\([a-z_0-9]*\)".*HELP(\([A-Z_0-9]*\))/\1 \2/')
+[ -n "$groups" ] || fail "no group found in OPTIONS_SETTINGS.CPP's kGroups"
+voice_check() { # voice_check <language> <MENU_HELP.TSV column>
+    local said cvar id want got
+    said=$(LC_ALL=C awk '/^menu: cursor /{if (row != "") print row "\t" voice; row = $3; next}
+        /^menu: say /{voice = substr($0, 11)} END {if (row != "") print row "\t" voice}' "$LOG")
+    while read -r cvar id; do
+        want=$(LC_ALL=C awk -F'\t' -v id="$id" -v c="$2" '$1 == id {print $c}' "$REPO/SOURCES/MENU_HELP.TSV" \
+            | iconv -f UTF-8 -t CP850)
+        got=$(printf '%s\n' "$said" | LC_ALL=C awk -F'\t' -v r="$cvar" '$1 == r {print $2; exit}')
+        [ -n "$want" ] || fail "MENU_HELP.TSV has no $1 text for $id"
+        [ "$got" = "$want" ] || fail "in $1 on $cvar the voice says '$got', not $id"
+    done <<<"$groups"
+}
+voice_check English 2
+run 640x480 FR "key down 400 30; key esc 2 460"
+voice_check French 3
 
 # 2. Left and Right step the first row and write lba2.cfg.
 run 640x480 English "key right 2 30; key right 2 60; key left 2 90; key esc 2 130"
@@ -139,4 +164,4 @@ if [ "$last" = Software ]; then
     done
 fi
 
-pass "$n rows walked, steps written, a fix moves the master to Custom, 7 captures, opened twice from today's menu, F10 leaves, a held key waits, the renderer row ends on a renderer that runs ($steps)"
+pass "$n rows walked, the group help said in English and French, steps written, a fix moves the master to Custom, 7 captures, opened twice from today's menu, F10 leaves, a held key waits, the renderer row ends on a renderer that runs ($steps)"
