@@ -24,7 +24,8 @@
 # No run may trace a "problem" line: a console name in More options' own lists that names no
 # setting, or a row left out because the page is full.
 #
-# The menu writes "menu: ..." trace lines to adeline.log; the checks read those.
+# Console `menutrace 1` has the menu write "[INFO] menu: ..." trace lines to adeline.log; the
+# checks read those.
 # Tier: medium
 TESTNAME=menu_more_options
 . "$(dirname "$0")/lib.sh"
@@ -43,17 +44,17 @@ play() {
     rm -f "$LOG" "$CFG"
     timeout "$LBA2_TEST_TIMEOUT" "$LBA2_BIN" --headless --no-autosave --language "$2" \
         --resolution "$1" --vsync on ${NO_PACE[@]+"${NO_PACE[@]}"} --load "$(engine_path "$SAVE")" \
-        --exec-at 60 "${MENU_SYSTEM-menu_system 1; }$3" --fixed-dt 16 --tick "${TICKS:-300}" --exit >"$OUT" 2>&1 \
+        --exec-at 60 "menutrace 1; ${MENU_SYSTEM-menu_system 1; }$3" --fixed-dt 16 --tick "${TICKS:-300}" --exit >"$OUT" 2>&1 \
         || fail "run '$3' at $1 in $2 returned non-zero"
     ! grep -q -- '--language: invalid' "$OUT" || fail "--language $2 was refused, so the run was in English"
-    ! grep '^menu: problem' "$LOG" || fail "More options traced a problem"
+    ! grep '^\[INFO\] menu: problem' "$LOG" || fail "More options traced a problem"
 }
 # run <resolution> <language> <keys>: F4 opens the page from play, the keys walk it, and it closes.
 run() {
     play "$1" "$2" "key 61 3; $3"
-    grep -q 'menu: close menu' "$LOG" || fail "the menu did not close after '$3'"
+    grep -q '\[INFO\] menu: close menu' "$LOG" || fail "the menu did not close after '$3'"
 }
-cursor_rows() { sed -n 's/^menu: cursor \([a-z_0-9]*\).*/\1/p' "$LOG"; }
+cursor_rows() { sed -n 's/^\[INFO\] menu: cursor \([a-z_0-9]*\).*/\1/p' "$LOG"; }
 
 # 1. The walk. The cursor starts on the first row, so the trace names it when Down wraps to it,
 # and the walk is every row up to the first one named a second time.
@@ -80,8 +81,8 @@ groups=$(tr '\n' ' ' <"$REPO/SOURCES/OPTIONS/OPTIONS_SETTINGS.CPP" \
 [ -n "$groups" ] || fail "no group found in OPTIONS_SETTINGS.CPP's kGroups"
 voice_check() { # voice_check <language> <MENU_HELP.TSV column>
     local said cvar id want got
-    said=$(LC_ALL=C awk '/^menu: cursor /{if (row != "") print row "\t" voice; row = $3; next}
-        /^menu: say /{voice = substr($0, 11)} END {if (row != "") print row "\t" voice}' "$LOG")
+    said=$(LC_ALL=C awk '/^\[INFO\] menu: cursor /{if (row != "") print row "\t" voice; row = $4; next}
+        /^\[INFO\] menu: say /{voice = substr($0, 18)} END {if (row != "") print row "\t" voice}' "$LOG")
     while read -r cvar id; do
         want=$(LC_ALL=C awk -F'\t' -v id="$id" -v c="$2" '$1 == id {print $c}' "$REPO/SOURCES/MENU_HELP.TSV" \
             | iconv -f UTF-8 -t CP850)
@@ -96,7 +97,7 @@ voice_check French 3
 
 # 2. Left and Right step the first row and write lba2.cfg.
 run 640x480 English "key right 2 30; key right 2 60; key left 2 90; key esc 2 130"
-sets=$(sed -n "s/^menu: set $first=//p" "$LOG" | tr '\n' ' ')
+sets=$(sed -n "s/^\[INFO\] menu: set $first=//p" "$LOG" | tr '\n' ' ')
 [ "$sets" = "65 70 65 " ] || fail "$first stepped '$sets', want '65 70 65'"
 cfg_has 'FollowCamReengageFrames: 65' || fail "lba2.cfg does not hold the 65 set"
 
@@ -104,7 +105,7 @@ cfg_has 'FollowCamReengageFrames: 65' || fail "lba2.cfg does not hold the 65 set
 run 640x480 English "key up 2 30; key right 2 60; key esc 2 100"
 last=$(cursor_rows | tail -n 1)
 case "$last" in fix_*) ;; *) fail "the last row is '$last', not a retail fix" ;; esac
-grep -q "^menu: set $last=Off" "$LOG" || fail "Right did not turn $last off"
+grep -q "^\[INFO\] menu: set $last=Off" "$LOG" || fail "Right did not turn $last off"
 cfg_has 'RetailFixes: 2' || fail "the master is not Custom after a fix changed"
 
 # 4. Every Text language at the top of the resolution list, English at its foot, captured as
@@ -114,7 +115,7 @@ for spot in 640x480:EN 1920x1080:EN 1920x1080:FR 1920x1080:DE 1920x1080:SP 1920x
     res=${spot%%:*} lang=${spot#*:}
     out="$(mktemp_ext .png)"
     play "$res" "$lang" "ui menu-options $(engine_path "$out")"
-    grep -q 'menu: open page=More options' "$LOG" || fail "More options did not open at $res in $lang"
+    grep -q '\[INFO\] menu: open page=More options' "$LOG" || fail "More options did not open at $res in $lang"
     grep -q 'presented_matches_rendered=1' "$OUT" \
         || { rm -f "$out"; fail "More options at $res in $lang: the frame shown is not the frame drawn"; }
     [ -s "$out" ] || fail "no capture at $res in $lang"
@@ -126,8 +127,8 @@ done
 # by Esc back to Advanced options; then Esc twice leaves Advanced options and Options.
 MENU_SYSTEM='' TICKS=600 play 640x480 English "key 61 3; key up 2 40; key up 2 70; key enter 2 100; \
 key up 2 140; key enter 2 170; key esc 2 230; key enter 2 280; key esc 2 340; key esc 2 400; key esc 2 460"
-opens=$(grep -c '^menu: open page=More options' "$LOG")
-closes=$(grep -c '^menu: close menu' "$LOG")
+opens=$(grep -c '^\[INFO\] menu: open page=More options' "$LOG")
+closes=$(grep -c '^\[INFO\] menu: close menu' "$LOG")
 [ "$opens" = 2 ] && [ "$closes" = 2 ] || fail "today's menu opened More options $opens times and closed it $closes times, want 2 and 2"
 
 # 6. F10 is scancode 67 (F4 is 61).
@@ -147,20 +148,20 @@ keys="" t=30
 for _ in $(seq "$presses"); do keys="${keys}key $way 2 $t; " t=$((t + 6)); done
 run 640x480 English "${keys}key right 2 $((t + 20)); key esc 2 $((t + 80))"
 [ "$(cursor_rows | tail -n 1)" = gfx_renderer ] || fail "$presses $way presses did not reach gfx_renderer"
-steps=$(sed -E -n 's/^menu: (set|refused) gfx_renderer=/\1 /p' "$LOG" | paste -sd, -)
+steps=$(sed -E -n 's/^\[INFO\] menu: (set|refused) gfx_renderer=/\1 /p' "$LOG" | paste -sd, -)
 [ -n "$steps" ] || fail "Right on gfx_renderer set nothing"
 # Each refused renderer is one the row did not keep: the set before it already reads another.
-sed -E -n 's/^menu: (set|refused) gfx_renderer=/\1 /p' "$LOG" | awk '
+sed -E -n 's/^\[INFO\] menu: (set|refused) gfx_renderer=/\1 /p' "$LOG" | awk '
     $1 == "set" { shown = $2 }
     $1 == "refused" && $2 == shown { bad = 1 }
     END { exit bad }' || fail "the row shows a renderer it was refused: $steps"
-last=$(sed -n 's/^menu: set gfx_renderer=//p' "$LOG" | tail -n 1)
+last=$(sed -n 's/^\[INFO\] menu: set gfx_renderer=//p' "$LOG" | tail -n 1)
 case "$last" in Software) want=0 ;; OpenGL/ES) want=1 ;; "SDL3 GPU") want=2 ;; *) fail "gfx_renderer ended on '$last'" ;; esac
 cfg_has "Renderer: $want" || fail "the row ended on $last, but lba2.cfg's Renderer is not $want"
 # Back on Software, where it started, only once both GPU renderers were tried and refused.
 if [ "$last" = Software ]; then
     for r in OpenGL/ES "SDL3 GPU"; do
-        grep -qx "menu: refused gfx_renderer=$r" "$LOG" || fail "the row came back to Software without trying $r: $steps"
+        grep -qx "\[INFO\] menu: refused gfx_renderer=$r" "$LOG" || fail "the row came back to Software without trying $r: $steps"
     done
 fi
 

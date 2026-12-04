@@ -12,4 +12,7 @@ void Options_Run(void);
 // today's menu leaves it for the page under it.
 void Options_RunMore(void);
 
+// The new menu's console commands (menutrace), registered from Console_RegisterAll.
+void Options_RegisterCommands(void);
+
 #endif

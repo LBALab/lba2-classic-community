@@ -460,7 +460,7 @@ One command per line in; that command's console output back verbatim, terminated
 reading `<<END>>`. Anything the engine logs while the command runs lands in the response
 too, since the log fans out to the console. `stream on` additionally pushes every log
 record as it happens, each prefixed `! `, which is how the trace verbs (`objtrace`,
-`lifetrace`, `cubetrace`, `camtrace`, `input trace`) reach a driver live rather than only
+`lifetrace`, `cubetrace`, `camtrace`, `menutrace`, `input trace`) reach a driver live rather than only
 `adeline.log`. One client at a time; `exit` shuts the engine down and is the last command a
 connection gets an answer to.
 

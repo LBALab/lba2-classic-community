@@ -11,7 +11,8 @@
 #include "../DIRECTORIES.H"
 #include "../CONFIG_FILE.H"
 #include "../DISTRIB.H"
-#include "../FOLLOWCAM.H" // cam_* cvars and the camtrace toggle
+#include "../FOLLOWCAM.H"           // cam_* cvars and the camtrace toggle
+#include "../OPTIONS/OPTIONS_RUN.H" // Options_RegisterCommands (menutrace)
 #include "../PLAYACF.H"
 #include "../RETAILFIX.H" // fix_* cvars
 #include <POLYGON/POLYFILT.H>
@@ -2694,6 +2695,7 @@ void Console_RegisterAll(void) {
                               "Logs island + from -> to cube on each ChangeCube, tracing the game's "
                               "cube-to-cube flow across a playthrough or the demo reel.");
     FollowCam_RegisterCommands();
+    Options_RegisterCommands();
     Console_RegisterCommandEx("inputflow", cmd_inputflow, "Per-boundary input flow counters",
                               "inputflow | inputflow reset",
                               "Counts the input signal on both sides of each layer it crosses and "
