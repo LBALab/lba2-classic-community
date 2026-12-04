@@ -122,10 +122,10 @@ keys="" t=30
 for _ in $(seq "$presses"); do keys="${keys}key $way 2 $t; " t=$((t + 6)); done
 run 640x480 English "${keys}key right 2 $((t + 20)); key esc 2 $((t + 80))"
 [ "$(cursor_rows | tail -n 1)" = gfx_renderer ] || fail "$presses $way presses did not reach gfx_renderer"
-steps=$(sed -n 's/^menu: \(set\|refused\) gfx_renderer=/\1 /p' "$LOG" | paste -sd, -)
+steps=$(sed -E -n 's/^menu: (set|refused) gfx_renderer=/\1 /p' "$LOG" | paste -sd, -)
 [ -n "$steps" ] || fail "Right on gfx_renderer set nothing"
 # Each refused renderer is one the row did not keep: the set before it already reads another.
-sed -n 's/^menu: \(set\|refused\) gfx_renderer=/\1 /p' "$LOG" | awk '
+sed -E -n 's/^menu: (set|refused) gfx_renderer=/\1 /p' "$LOG" | awk '
     $1 == "set" { shown = $2 }
     $1 == "refused" && $2 == shown { bad = 1 }
     END { exit bad }' || fail "the row shows a renderer it was refused: $steps"
