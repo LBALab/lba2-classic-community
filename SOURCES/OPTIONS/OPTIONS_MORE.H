@@ -1,8 +1,11 @@
 // The More options page: every console setting with no row of its own in
 // the Options, from lba2cc's settings tables (the menu plan's step 8). Most tune
-// finished features; the few lba2cc calls experimental carry a tag. English only,
-// labelled with the console name.
+// finished features; the few lba2cc calls experimental carry a tag. The rows are the
+// console's English, labelled with the console name; the group heads and their help are in
+// the Text language.
 #pragma once
+
+#include "OPTIONS_TEXT.H"
 
 #include <stdio.h>
 
@@ -46,9 +49,9 @@ struct MoreOptionsTable {
 bool MoreOptions_Table(MoreOptionsTable *out);
 const char *MoreOptions_CursorName(); // the console name under the cursor
 const char *MoreOptions_CursorValue();
-const char *MoreOptions_CursorGroupHelp(); // the help of the group the cursor's row is in
-bool MoreOptions_CursorIsNumber();         // the cursor's row is a number (Enter leaves it)
-bool MoreOptions_CursorPresetsSet();       // the cursor's row is a tuning value, which presets set
+MenuText MoreOptions_CursorGroupHelp(); // the help of the group the cursor's row is in
+bool MoreOptions_CursorIsNumber();      // the cursor's row is a number (Enter leaves it)
+bool MoreOptions_CursorPresetsSet();    // the cursor's row is a tuning value, which presets set
 
 // Where the cursor is ("Auto camera | cam_ease_ms | 300").
 void MoreOptions_Where(char *buf, size_t n);

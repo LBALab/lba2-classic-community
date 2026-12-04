@@ -715,7 +715,8 @@ Sound, Controls and camera, Gameplay (once it has its second row; until then Fix
 stays on Advanced and reset), and Advanced and reset. The prototype's tables say which rows each
 holds. These are the parts that rest on lba2cc rather than on the prototype:
 
-- **From 1997, on More options** (decided 2026-11-11): Detail level (each step down takes away
+- **From 1997, on More options** (decided 2026-11-11; the group went on 2026-12-03, when the
+  prototype's groups became lba2cc's, and the 1997 Options page keeps them): Detail level (each step down takes away
   animated water, rain, the far scenery, then shadows; `SetDetailLevel` in
   [SOURCES/GAMEMENU.CPP](../../SOURCES/GAMEMENU.CPP)) and Video size, labelled Movies (at
   original size or fit to screen; original size was for slow CD drives), were for the machines
@@ -765,9 +766,18 @@ turns; the writer ends a window with `@P`, as `TEXT.HQR` ends a 1997 dialogue pa
 - **The Text row changes the whole menu** (decided 2026-11-12): labels, values, page titles,
   answers, the column heads and the legend's words, not only the help. The 1997 rows keep their
   `TEXT.HQR` text; every new label comes in the six languages, as M2 says. Key names, numbers
-  and More options' tuning rows stay as they are, but for Fix retail bugs, a player's setting,
-  which keeps the words today's Advanced options gave it. A text is translated where it is drawn and
+  and More options' rows stay as they are, but for Fix retail bugs' values, which keep the words
+  today's Advanced options gave them. A text is translated where it is drawn and
   measured, so every width the layout takes is the translated one.
+- **More options' language** (decided 2026-12-03). Its group heads and the group help the voice
+  says are in the six languages; its rows and their help stay the console's English, so a
+  setting can come or go with no translation. A group's name and help are text ids
+  (`MENU_LABEL_MORE_GROUP_<G>`, `MENU_HELP_MORE_GROUP_<G>`) in its entry in `OPTIONS_SETTINGS.CPP`,
+  never found by their English or by the group's place, and `tests/menu_labels` fails on a
+  `MORE_GROUP` text no group names. A group's help says what the group is for and never lists
+  its rows ("How the mouse works in play.", not "Sensitivity, invert and confine."), so a row
+  added to its table or pruned from it leaves the help true. The translations are stand-ins,
+  not yet reviewed by native speakers.
 - **Every window fits two lines in every language.** Measured on the 1997 game's own `TEXT.HQR`,
   its translations of a sentence run 1.1 times the English typically and up to 1.5 times
   (German) in their longest tenth, so English is not held to a budget; each window is measured
@@ -970,10 +980,10 @@ a scroll bar beside it; at 640x480 the help's dialogue window leaves room for fe
 pages scroll there too.
 
 More options is generated from the settings table: every tuning value and Experimental-ring
-setting with no row of its own elsewhere, grouped by the table that declares it (the Auto camera
-22, the mouse 9, the gamepad 7, the graphics 3), labelled with its console name and help text, in
-English, then the From 1997 group. Grouped by category, 38 of the 41 would fall under Controls
-and camera. A row in the Experimental ring carries an "experimental" tag after its name and its
+setting with no row of its own elsewhere, grouped by the table that declares it (the Auto camera,
+the mouse, the gamepad, the graphics, the sound, Fix retail bugs), labelled with its console name
+and help text in English, under group heads in the Text language (Languages, "More options'
+language"). Grouped by category, most would fall under Controls and camera. A row in the Experimental ring carries an "experimental" tag after its name and its
 help starts "Experimental:" (today `cam_zone_anchor` and `cam_world_anchor`,
 [CAMERA.md](../CAMERA.md)); the ring field gives the tag, so a setting that moves inward loses
 it with no change to the page. An experiment then needs no hand-made row and no translations. It
