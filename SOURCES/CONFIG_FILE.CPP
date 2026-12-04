@@ -180,6 +180,15 @@ static void ApplyGpuTexFilter(S32 on) {
         Renderer_OweRedraw();
 }
 
+/* A runtime Renderer write (the `gfx_renderer` cvar, More options' Graphics row)
+   switches the live renderer, as the `renderer` command does: Renderer_ApplyChoice
+   remakes the window for it and, when it cannot start, puts software back and
+   records 0, which is then what the row reads. Reading lba2.cfg does not come
+   here: the boot starts the stored choice itself (Renderer_InitBootBackend). */
+static void ApplyRenderer(S32 id) {
+    Renderer_ApplyChoice((GpuRendererBackendId)id);
+}
+
 /* GpuScene moves the room, sprites and HUD between Log and the target, so the
    picture both hold describes the old setting: draw the next frame whole. */
 static void ApplyGpuScene(S32 on) {
@@ -220,9 +229,12 @@ static const T_SETTING BootSettings[] = {
        choice: this row reads the stored value back over the fallback's 0, so
        the next start tries it again (a driver update may have fixed it). A
        runtime switch that cannot start records software, which is then what
-       the display shows. The live backend is GpuRenderer_ActiveBackend. */
-    {"Renderer", NULL, NULL, &DisplayRenderer, SETTING_OR_DEFAULT, GPU_RENDERER_BACKEND_NONE,
-     0, GPU_RENDERER_BACKEND_COUNT - 1, NULL, NULL, NULL, NULL, NULL, SETTING_NOT_RECORDED},
+       the display shows. The live backend is GpuRenderer_ActiveBackend. A runtime
+       write switches the live renderer (ApplyRenderer). */
+    {"Renderer", NULL, "gfx_renderer", &DisplayRenderer, SETTING_OR_DEFAULT, GPU_RENDERER_BACKEND_NONE,
+     0, GPU_RENDERER_BACKEND_COUNT - 1, NULL, NULL, ApplyRenderer, NULL,
+     "The renderer (0 = software, 1 = OpenGL/ES, 2 = SDL3 GPU); one that cannot start puts software back",
+     SETTING_NOT_RECORDED},
     /* The GPU CLUT/overlay sampling flag (the Display submenu's Bilinear row).
        Boot keeps the GL renderer's original default (bilinear on); the software
        rasterizer reads the separate TextureFilter key. */

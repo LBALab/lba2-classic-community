@@ -130,6 +130,7 @@ static const RowDef kRowDefs[] = {
     {"cam_mouse_drag", TUNING_CHOICE, 1, {"Free orbit", "Right-drag"}, false, false, NULL},
     {"cam_glide", TUNING_NUMBER, 5, {NULL}, false, false, NULL},
     {"pad_deadzone", TUNING_NUMBER, 500, {NULL}, false, false, NULL},
+    {"gfx_renderer", TUNING_CHOICE, 1, {"Software", "OpenGL/ES", "SDL3 GPU"}, false, false, NULL},
     {"quality", TUNING_NUMBER, 1, {NULL}, false, false, QualityNext},
     {"gpuscene", TUNING_TOGGLE, 1, {NULL}, true, false, NULL}, // phased GPU scene layers
     {"snd_cd", TUNING_NUMBER, 8, {NULL}, false, false, NULL},
@@ -285,8 +286,20 @@ void Tuning_Step(int i, int dir) {
         v = w < t.min ? t.min : w > t.max ? t.max
                                           : (int)w;
     } else {
+        // A switch or a choice steps in order, round. Its owner may refuse a value: a
+        // renderer that cannot start puts software back (RENDER_SWITCH.CPP). A refused
+        // value is stepped past, as Settings_Cycle does, so the row ends on a value its
+        // owner took, and never shows one it did not.
         const int count = t.max - t.min + 1;
-        v = t.min + ((v - t.min + dir) % count + count) % count;
+        for (int tries = 1; tries < count; tries++) {
+            v = t.min + ((v - t.min + dir) % count + count) % count;
+            Put(i, v, "set");
+            if (Tuning_Value(i) == v)
+                return;
+            char buf[24];
+            Menu_Trace("refused %s=%s", s_rows[i].name, ValueTextIn(i, v, buf, sizeof buf, 0));
+        }
+        return;
     }
     if (v != Tuning_Value(i))
         Put(i, v, "set");
