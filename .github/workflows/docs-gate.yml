@@ -37,6 +37,9 @@ on:
   pull_request:
     paths: *doc-paths
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest

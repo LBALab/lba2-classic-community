@@ -34,6 +34,9 @@ env:
   ACTIONLINT_VERSION: '1.7.12'
   RUFF_VERSION: '0.16.3'
 
+permissions:
+  contents: read
+
 jobs:
   # Rule selection and the two suppressions live in .shellcheckrc so a local run
   # matches. Severity is the exception: shellcheck only takes it from the

@@ -11,6 +11,9 @@ on:
       - 'v*' # Triggers only on version tags
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   build:
     uses: ./.github/workflows/reusable-build-linux-appimage.yml

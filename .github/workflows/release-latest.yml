@@ -41,6 +41,9 @@ concurrency:
   group: release-latest
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   build-linux:
     uses: ./.github/workflows/reusable-build-linux-appimage.yml

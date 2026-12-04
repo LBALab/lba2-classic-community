@@ -21,6 +21,9 @@ on:
         required: false
         default: LinuxTarball
 
+permissions:
+  contents: read
+
 jobs:
   build:
     name: "Build ${{ matrix.arch }}"
