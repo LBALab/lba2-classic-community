@@ -61,6 +61,9 @@ static const Row kAdvancedRows[] = {
     // features and the few unfinished ones, which it marks experimental.
     {R_ACTION, LABEL(MENU_LABEL_MORE_OPTIONS), A_EXP, HELP(MENU_HELP_MORE_OPTIONS), NULL, NULL, NO_TEXT},
 };
+#undef SETTING_ROW
+#undef SETTING_ROW_WHEN
+#undef RETURN_ROW
 
 // clang-format off: CI's clang-format 18.1.3 and Homebrew's 18.1.8 lay out a braced macro
 // body differently, and neither layout passes the other.
