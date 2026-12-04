@@ -20,6 +20,9 @@ on:
         required: false
         default: macOS
 
+permissions:
+  contents: read
+
 jobs:
   build:
     name: "Build ${{ matrix.arch }}"

@@ -20,6 +20,9 @@ on:
         required: false
         default: Windows
 
+permissions:
+  contents: read
+
 jobs:
   build:
     name: "Build ${{ matrix.arch }}"

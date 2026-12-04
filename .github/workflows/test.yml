@@ -58,6 +58,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref || github.run_id }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   # Job id must stay `test` — branch protection on main requires this check name.
   test:
