@@ -16,5 +16,11 @@ void Options_HostReset(void);
 S32 Options_GameKey(void);     // the key the last input read saw (MyKey)
 S32 Options_TakeCapture(void); // an armed `ui` capture's frame, once due (GameMenu_TakeArmedCapture)
 bool Options_GameSpeaks(void); // the data has speech, so the Voices volume means something (FlagSpeak)
+// The Sound page's sounds, as today's plays them: what the volume row of setting s plays while
+// the cursor is on it (true when it started a sound), and the paused game samples let play while
+// the page is up (Open says whether they were paused, for Close).
+bool Options_GameSoundPreview(int s);
+S32 Options_GameSoundPageOpen(void);
+void Options_GameSoundPageClose(S32 wasPaused);
 
 #endif
