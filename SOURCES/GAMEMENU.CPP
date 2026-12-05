@@ -2290,14 +2290,96 @@ void InitShakeChoice() {
 }
 /*──────────────────────────────────────────────────────────────────────────*/
 
+// What a volume row plays while the cursor is on it, so the player hears the
+// level they set: a sound effect for 2 (samples) and 6 (master), the menu's
+// voice for 3, the menu's music for 4 (jingle) and 5 (CD). Today's Sound page
+// calls it from DrawOneChoice each frame, the new menu from its loop
+// (Options_GameSoundPreview). TRUE when it started a sound.
+S32 GameMenu_PreviewVolume(S32 type) {
+    U8 *samplePtr;
+    S32 sampleSizeBytes;
+    S32 started = FALSE;
+
+    if (SamplesEnable) {
+        switch (type) {
+        case 2: // sample volume
+        case 6: // Master volume
+            // bruitons un peu la situation (violement)
+
+            if ((TimerRefHR - TimerSample) > 35 * 20 AND !IsSamplePlaying(SampleMenu)) {
+                TimerSample = TimerRefHR;
+
+                do {
+                    SampleMenu = 0 + MyRnd(28);
+                } while (!HQR_GiveOffset(HQR_Samples, SampleMenu));
+
+                PanMenu = 20 + MyRnd(88);
+
+                HQ_MixSample(SampleMenu, 0x1000, 600, 1, PanMenu, 127);
+                started = TRUE;
+            } else if (SampleVolume != LastSampleVolume) {
+                HQ_ChangePanSample(SampleMenu, 127, PanMenu);
+                LastSampleVolume = SampleVolume;
+            }
+            break;
+
+#ifndef DEMO
+        case 3: // voice volume
+            // bruitons un peu la situation (violement)
+
+            if ((TimerRefHR - TimerSample) > 5000 AND !IsSamplePlaying(VoiceMenu)) {
+                TimerSample = TimerRefHR;
+
+                VoiceMenu = SAMPLE_VOICE_MENU + LanguageCD;
+
+                PanMenu = 20 + MyRnd(88);
+
+                samplePtr = (U8 *)GivePtrSample(VoiceMenu, &sampleSizeBytes);
+                PlaySample(samplePtr, sampleSizeBytes, VoiceMenu, 0x1000, 1, VoiceVolume, PanMenu);
+                started = TRUE;
+            } else if (VoiceVolume != LastVoiceVolume) {
+                ChangeVolumePanSample(VoiceMenu, VoiceVolume, PanMenu);
+                LastVoiceVolume = VoiceVolume;
+            }
+            break;
+#endif
+
+        case 4: // Music Volume
+            if ((TimerRefHR - TimerSample) > 1000) {
+                TimerSample = TimerRefHR;
+#ifdef CDROM
+                if (IsCDPlaying())
+                    StopMusic();
+#endif
+                PlayMusic(JINGLE_TRACK_MENU, TRUE);
+                started = TRUE;
+            }
+            break;
+
+        case 5: // CD Volume
+            if ((TimerRefHR - TimerSample) > 1000) {
+                TimerSample = TimerRefHR;
+#ifdef CDROM
+                if (IsStreamPlaying())
+                    StopMusic();
+                PlayMusic(CD_TRACK_MENU, TRUE);
+                started = TRUE;
+#endif
+            }
+            break;
+        }
+    }
+    return started;
+}
+
+/*──────────────────────────────────────────────────────────────────────────*/
+
 void DrawOneChoice(S32 x, S32 y, S32 type, S32 num, S32 select) {
     S32 x2, x0, y0, x1, y1;
     S32 dx;
     char string[256];
     S32 value;
     S32 drawslider = FALSE;
-    U8 *samplePtr;
-    S32 sampleSizeBytes;
 
     x0 = x - LargeurMenu / 2;
     x1 = x + LargeurMenu / 2;
@@ -2358,71 +2440,7 @@ void DrawOneChoice(S32 x, S32 y, S32 type, S32 num, S32 select) {
             DrawFire(y0, FIRE_SLIDER_MENU);
             Box(x2, y0, x1, y1, COUL_SELECT_MENU);
 
-            if (SamplesEnable) {
-                switch (type) {
-                case 2: // sample volume
-                case 6: // Master volume
-                    // bruitons un peu la situation (violement)
-
-                    if ((TimerRefHR - TimerSample) > 35 * 20 AND !IsSamplePlaying(SampleMenu)) {
-                        TimerSample = TimerRefHR;
-
-                        do {
-                            SampleMenu = 0 + MyRnd(28);
-                        } while (!HQR_GiveOffset(HQR_Samples, SampleMenu));
-
-                        PanMenu = 20 + MyRnd(88);
-
-                        HQ_MixSample(SampleMenu, 0x1000, 600, 1, PanMenu, 127);
-                    } else if (SampleVolume != LastSampleVolume) {
-                        HQ_ChangePanSample(SampleMenu, 127, PanMenu);
-                        LastSampleVolume = SampleVolume;
-                    }
-                    break;
-
-#ifndef DEMO
-                case 3: // voice volume
-                    // bruitons un peu la situation (violement)
-
-                    if ((TimerRefHR - TimerSample) > 5000 AND !IsSamplePlaying(VoiceMenu)) {
-                        TimerSample = TimerRefHR;
-
-                        VoiceMenu = SAMPLE_VOICE_MENU + LanguageCD;
-
-                        PanMenu = 20 + MyRnd(88);
-
-                        samplePtr = (U8 *)GivePtrSample(VoiceMenu, &sampleSizeBytes);
-                        PlaySample(samplePtr, sampleSizeBytes, VoiceMenu, 0x1000, 1, VoiceVolume, PanMenu);
-                    } else if (VoiceVolume != LastVoiceVolume) {
-                        ChangeVolumePanSample(VoiceMenu, VoiceVolume, PanMenu);
-                        LastVoiceVolume = VoiceVolume;
-                    }
-                    break;
-#endif
-
-                case 4: // Music Volume
-                    if ((TimerRefHR - TimerSample) > 1000) {
-                        TimerSample = TimerRefHR;
-#ifdef CDROM
-                        if (IsCDPlaying())
-                            StopMusic();
-#endif
-                        PlayMusic(JINGLE_TRACK_MENU, TRUE);
-                    }
-                    break;
-
-                case 5: // CD Volume
-                    if ((TimerRefHR - TimerSample) > 1000) {
-                        TimerSample = TimerRefHR;
-#ifdef CDROM
-                        if (IsStreamPlaying())
-                            StopMusic();
-                        PlayMusic(CD_TRACK_MENU, TRUE);
-#endif
-                    }
-                    break;
-                }
-            }
+            GameMenu_PreviewVolume(type);
         }
 
     } else if (select & 2) {
@@ -3230,13 +3248,26 @@ S32 DoGameMenu(U16 *ptrmenu) {
 /*══════════════════════════════════════════════════════════════════════════*/
 /*──────────────────────────────────────────────────────────────────────────*/
 
+// A Sound page lets the game's paused samples play while it is up, so its rows
+// can be heard, and pauses them again as it closes. Open says whether they were
+// paused, for Close.
+S32 GameMenu_SoundPageOpen(void) {
+    S32 wasPaused = (GetSamplesPausedCount() > 0);
+    if (wasPaused)
+        ResumeSamples();
+    return wasPaused;
+}
+
+void GameMenu_SoundPageClose(S32 wasPaused) {
+    if (wasPaused)
+        PauseSamples();
+}
+
 S32 GereVolumeMenu(void) {
     S32 select;
     S32 flag = 0;
 
-    S32 wasPaused = (GetSamplesPausedCount() > 0);
-    if (wasPaused)
-        ResumeSamples();
+    S32 wasPaused = GameMenu_SoundPageOpen();
 
     CopyScreen(Screen, Log);
     BoxStaticAdd(0, 0, ModeDesiredX - 1, ModeDesiredY - 1);
@@ -3271,8 +3302,7 @@ S32 GereVolumeMenu(void) {
 
     SetVolumeJingle(JingleVolume);
 
-    if (wasPaused)
-        PauseSamples();
+    GameMenu_SoundPageClose(wasPaused);
 
     CopyScreen(Screen, Log);
     BoxStaticAdd(0, 0, ModeDesiredX - 1, ModeDesiredY - 1);

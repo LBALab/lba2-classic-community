@@ -64,6 +64,13 @@ extern void ShowGameSaveResult(S32 saved);
 extern void FinishSaveRename(S32 saved);
 /*--------------------------------------------------------------------------*/
 extern void DrawOneChoice(S32 x, S32 y, S32 type, S32 num, S32 select);
+/* A Sound page's sounds, today's and the new menu's (SOURCES/OPTIONS/OPTIONS_UI.CPP):
+   what a volume row plays while the cursor is on it (type as DrawOneChoice's: 2 samples,
+   3 voices, 4 music, 5 CD, 6 master; TRUE when it started a sound), and the paused game
+   samples let play while the page is up (Open returns whether they were paused). */
+extern S32 GameMenu_PreviewVolume(S32 type);
+extern S32 GameMenu_SoundPageOpen(void);
+extern void GameMenu_SoundPageClose(S32 wasPaused);
 /*--------------------------------------------------------------------------*/
 extern void DrawGameMenu(U16 *ptrmenu, S32 justone);
 /*--------------------------------------------------------------------------*/

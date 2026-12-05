@@ -35,7 +35,8 @@ extern S32 Dial_ForceFlag;
 
 extern S32 FlagAnimWhoSpeak;
 
-extern S32 Language; // English
+extern S32 Language;  // English
+extern S32 FlagSpeak; // the data has speech in the voice language (InitLanguage)
 
 #ifdef CDROM
 extern S32 LanguageCD; // Français, a changer of course!

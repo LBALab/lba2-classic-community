@@ -67,8 +67,9 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   its default. Fix retail bugs and each of its fixes are there, under Fix
   retail bugs.
 - `menu_system 1` in the console (`MenuSystem: 1` in `lba2.cfg`) is an
-  experimental switch to the new menu; for now it opens More options in place
-  of Options. It is off by default.
+  experimental switch to the new menu, in place of Options. It is off by
+  default. So far the new menu has a Sound page (the volumes and Reverse
+  stereo) and an Advanced and reset page that opens More options.
 
 ### Developer tools
 

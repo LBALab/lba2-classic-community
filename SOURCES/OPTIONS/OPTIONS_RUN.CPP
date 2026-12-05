@@ -35,6 +35,26 @@ static void TraceVoice() {
     Menu_Trace("say %s", last);
 }
 
+// Today's Sound page's sounds while the Sound page is up: the paused game samples play, and the
+// volume row under the cursor plays at its level ("menu: preview <setting>" when one starts).
+struct SoundPage {
+    bool up;
+    S32 wasPaused;
+};
+static void SoundFrame(SoundPage &sp) {
+    const bool up = !Menu_Closed() && Menu_TopPage() == P_SOUND;
+    if (up != sp.up) {
+        if (up)
+            sp.wasPaused = Options_GameSoundPageOpen();
+        else
+            Options_GameSoundPageClose(sp.wasPaused);
+        sp.up = up;
+    }
+    const Row *r = up ? Menu_CursorRow() : NULL;
+    if (r && r->type == R_SETTING && Options_GameSoundPreview(r->arg))
+        Menu_Trace("preview %s", MenuSettings_Def(r->arg).id);
+}
+
 // Until the player leaves the page (Esc at the bottom of the stack plays: Game_Play), or an
 // armed `ui` capture has taken its frame.
 static void RunOn(int page) {
@@ -42,10 +62,12 @@ static void RunOn(int page) {
     s_traced[0] = 0;
     GamePieces_InitPlasma();
     Options_HostReset();
+    SoundPage sound = {false, 0};
     for (;;) {
         Options_HostFrame();
         Menu_Update();
         TraceVoice();
+        SoundFrame(sound);
         if (Menu_Closed())
             break;
         Menu_Draw();
@@ -53,9 +75,11 @@ static void RunOn(int page) {
         if (Options_TakeCapture())
             break;
     }
+    if (sound.up)
+        Options_GameSoundPageClose(sound.wasPaused);
 }
 
-void Options_Run(void) { RunOn(P_MORE); }
+void Options_Run(void) { RunOn(P_HUB); }
 
 void Options_RunMore(void) {
     RunOn(P_MORE);

@@ -25,9 +25,9 @@ set settings, and never change the game's rules.
   both games share ([LBA1_PORT_PLAN.md](LBA1_PORT_PLAN.md) §5). Each page has its own
   `Gere*Menu` loop with a `switch` on the text id.
 - Those handlers write the globals directly (`FollowCamera ^= 1` in `GereCameraMenu`), which is
-  why Vsync needs a hand-written `ConfigFile_MarkVSyncSetThisRun()` to be saved. Only More
-  options, the new menu's first page (M1), writes through `Settings_Apply`, Fix retail bugs
-  among its rows.
+  why Vsync needs a hand-written `ConfigFile_MarkVSyncSetThisRun()` to be saved. Only the new
+  menu's pages write through `Settings_Apply`: More options (M1), Fix retail bugs among its
+  rows, and Sound (M2).
 - Five rows have no settings-table row to go through. Texts, Voices and Display text set
   `Language`, `LanguageCD` and `FlagDisplayText`, which `lba2.cfg` spells as words where a row
   holds a number; Resolution and the two binding screens have writers of their own. Of the 212
@@ -180,8 +180,8 @@ not a preset's). In `lba2.cfg` it is `MenuSystem`, 0 or 1.
   Advanced options, so the page model runs in play from its first step, on a page that is new
   rather than a second copy of one that works. Fix retail bugs and its fixes are rows of More
   options, under their own group, so the page had room without a ninth row (decided
-  2026-12-02). Until the new menu has more pages, `menu_system` on lba2cc opens Options on More
-  options too.
+  2026-12-02). `menu_system` on lba2cc opens the new menu's
+  Options, which lists the pages that have come over (M2, a page at a time).
 - **The way in moves inward as a setting does.** First Experimental: the console, `lba2.cfg`,
   and the Experimental group of More options, so a tester with only a pad can reach it; until
   the whole menu is across, that is enough (decided 2026-12-01). Then an option: a Menu system
@@ -189,8 +189,10 @@ not a preset's). In `lba2.cfg` it is `MenuSystem`, 0 or 1.
   menu, once every page a player can reach has a page in the new menu; a new Options that
   hands back to today's game menu and save screens would read as two menus stitched together,
   not as one.
-  Then the default, with today's menu one row away. That last step is a decision of its own
-  with its own evidence, and this plan does not schedule it.
+  Then the default, with today's menu one row away: once the whole menu is across, lba2cc is
+  the menu system and Original stays as a choice, not the default (decided 2026-12-04). When
+  that step lands is a decision of its own with its own evidence, and this plan does not
+  schedule it.
 - **The Menu system row says what is behind it.** Once What's new is in (M5) it carries its dot
   (open question 16),
   and it reads changed when the player has changed a setting only the new menu has a row for,
@@ -398,6 +400,15 @@ options):
   lists with a scroll bar (#738). PR #835's filter rows land here by agreement with its
   author. A check fails a label that uses a reserved word (GLOSSARY). Texts, Voices and Display text
   are rows of kinds of their own, as Resolution is, until S3 gives them settings rows.
+  M2 lands a page at a time, each playable with `menu_system` on lba2cc (decided 2026-12-04).
+  First the hub, with Sound and with Advanced and reset holding only More options, so More
+  options can still be reached; its walks run in the game
+  ([tests/automation/test_menu_hub_sound.sh](../../tests/automation/test_menu_hub_sound.sh)).
+  The tables are the prototype's row for row, held in lba2cc's `OPTIONS_PAGES.CPP` until every
+  page is across, when the two become the one shared file the step that makes them the same
+  thing asks for ([One copy, and a bench to try it on](#one-copy-and-a-bench-to-try-it-on)).
+  The Voices volume is there only when the data has speech, as on today's Sound page; the
+  prototype's table does not ask yet.
 - **S2, every setting's fields**, which store nothing: they live in a table of the menu's own,
   and the values from before on the settings rows feed only the console and the fixtures. The
   ring, whether presets set it, switch or tuning value,
@@ -420,7 +431,8 @@ Then **the Menu system row** in today's menu (Options or Display, open question 
 new menu, once every page a player can reach has a page in the new menu: the new menu becomes
 an option. It has no preset row until M4, and the row carries no What's new dot until M5. Each
 of these is its own PR when it is ready: the camera presets (#733); the Console row (#679)
-with the version; the Frame rate row. The new menu as the default is a decision of its own, not a step here.
+with the version; the Frame rate row. The new menu as the default, with Original kept as a choice (decided 2026-12-04), comes when
+its evidence is in, not as a step here.
 
 **A fresh install opening on the game menu** (decided 2026-11-16) needs neither the new menu nor
 the storage steps, and is a PR of its own whenever it is ready. A player sees it, so it has a line
@@ -542,7 +554,7 @@ include `INPUT.H` for the input calls), but ask for state such as `MyKey` throug
 | `OPTIONS_HOST.CPP` | the host: keys and pad buttons, the pointer, the clock, the screen |
 | `OPTIONS_UI.CPP` | drawing and text: the font, the frames, the plasma, the voice, the labels and help; and the game state the others read (the last key, the backdrop, fullscreen, the `ui` capture) |
 | `OPTIONS_SETTINGS.CPP` | the settings: More options' rows from the settings tables, through `Settings_Apply` |
-| `OPTIONS_PAGES.CPP` | the page tables, empty until M2 fills the Options pages, and the look |
+| `OPTIONS_PAGES.CPP` | the page tables, which M2 fills a page at a time (the hub, Sound, Advanced and reset so far), and the look |
 | `OPTIONS_GAME.CPP` | stand-ins for the game, Keys and buttons and What's new until their pages come |
 
 The rest of lba2cc includes `OPTIONS_RUN.H` alone; the answer files call each other through

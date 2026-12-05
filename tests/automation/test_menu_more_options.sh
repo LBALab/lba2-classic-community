@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # More options, the new menu's first page (SOURCES/OPTIONS/, docs/plan/MENU_PLAN.md M1), walked
-# by its keys from play. `menu_system 1` makes Options open it, so F4 reaches it in one press.
+# by its keys from play. `menu_system 1` makes Options open the new menu's hub, so F4 opens it
+# and Down, Enter, Enter reach More options through Advanced and reset.
 #
 #   1. Down held walks every row once and wraps to the first: each listed setting is a row,
 #      none twice, the switches today's pages hold are not listed, and Fix retail bugs leads
@@ -14,8 +15,8 @@
 #      English at 640x480.
 #   5. With today's menu (menu_system 0, the default), Options > Advanced options > More
 #      options opens the page; Esc goes back to Advanced options, and Enter opens it again.
-#   6. The game's Menus input (F10 on the keyboard, Start on a pad) leaves the page, as it
-#      leaves today's menu.
+#   6. The game's Menus input (F10 on the keyboard, Start on a pad) goes back a page, as it
+#      does on today's menu, and leaves the menu from its hub.
 #   7. A key held from play through the opening neither presses nor repeats.
 #   8. Right on the Graphics group's renderer row switches the live renderer. A renderer that
 #      cannot start (headless has no window for OpenGL, and usually no GPU device) is stepped
@@ -49,12 +50,19 @@ play() {
     ! grep -q -- '--language: invalid' "$OUT" || fail "--language $2 was refused, so the run was in English"
     ! grep '^\[INFO\] menu: problem' "$LOG" || fail "More options traced a problem"
 }
-# run <resolution> <language> <keys>: F4 opens the page from play, the keys walk it, and it closes.
+# The way to More options once the menu is open, all before frame 30: the hub opens on Sound,
+# Down is Advanced and reset, and Enter twice opens it and its More options row.
+TO_MORE="key down 2 8; key enter 2 14; key enter 2 20;"
+# run <resolution> <language> <keys>: F4 opens the menu from play and its keys reach More options,
+# the keys walk it (the last of them Esc, back to Advanced and reset), and two Esc more close it.
 run() {
-    play "$1" "$2" "key 61 3; $3"
-    grep -q '\[INFO\] menu: close menu' "$LOG" || fail "the menu did not close after '$3'"
+    local last
+    last=$(printf '%s\n' "$3" | grep -o '[0-9][0-9]*' | tail -n 1)
+    play "$1" "$2" "key 61 3; $TO_MORE $3; key esc 2 $((last + 30)); key esc 2 $((last + 60))"
+    grep -q '\[INFO\] menu: close options' "$LOG" || fail "the menu did not close after '$3'"
 }
-cursor_rows() { sed -n 's/^\[INFO\] menu: cursor \([a-z_0-9]*\).*/\1/p' "$LOG"; }
+# More options' rows are console names; the hub's and Advanced and reset's are words.
+cursor_rows() { sed -n 's/^\[INFO\] menu: cursor \([a-z_][a-z_0-9]*\)$/\1/p' "$LOG"; }
 
 # 1. The walk. The cursor starts on the first row, so the trace names it when Down wraps to it,
 # and the walk is every row up to the first one named a second time.
@@ -114,7 +122,7 @@ cfg_has 'RetailFixes: 2' || fail "the master is not Custom after a fix changed"
 for spot in 640x480:EN 1920x1080:EN 1920x1080:FR 1920x1080:DE 1920x1080:SP 1920x1080:IT 1920x1080:PO; do
     res=${spot%%:*} lang=${spot#*:}
     out="$(mktemp_ext .png)"
-    play "$res" "$lang" "ui menu-options $(engine_path "$out")"
+    play "$res" "$lang" "$TO_MORE ui menu-options $(engine_path "$out")"
     grep -q '\[INFO\] menu: open page=More options' "$LOG" || fail "More options did not open at $res in $lang"
     grep -q 'presented_matches_rendered=1' "$OUT" \
         || { rm -f "$out"; fail "More options at $res in $lang: the frame shown is not the frame drawn"; }
@@ -131,12 +139,16 @@ opens=$(grep -c '^\[INFO\] menu: open page=More options' "$LOG")
 closes=$(grep -c '^\[INFO\] menu: close menu' "$LOG")
 [ "$opens" = 2 ] && [ "$closes" = 2 ] || fail "today's menu opened More options $opens times and closed it $closes times, want 2 and 2"
 
-# 6. F10 is scancode 67 (F4 is 61).
-run 640x480 English "key 67 2 60"
+# 6. F10 is scancode 67 (F4 is 61). It goes back a page, as Esc does, and as it does on today's
+# menu: three presses leave More options, Advanced and reset and the hub.
+play 640x480 English "key 61 3; $TO_MORE key 67 2 60; key 67 2 90; key 67 2 120"
+grep -q '\[INFO\] menu: open page=More options' "$LOG" || fail "More options did not open before F10"
+grep -q '\[INFO\] menu: close options' "$LOG" || fail "three F10 presses did not close the menu"
 
-# 7. Up held from play through F4 neither presses nor repeats; once let go, a press moves one row.
+# 7. Up held from play through F4 neither presses nor repeats; once let go, a press moves one row
+# (on the hub, from Sound round to Advanced and reset).
 play 640x480 English "key up 150; key 61 3 20; key up 2 180; key esc 2 220"
-moves=$(cursor_rows | wc -l | tr -d ' ')
+moves=$(grep -c '^\[INFO\] menu: cursor ' "$LOG")
 [ "$moves" = 1 ] || fail "Up held through the opening moved the cursor $moves times, want 1 (the press after it)"
 
 # 8. The renderer row, reached from the first row by the shorter way round: Down to it, or Up

@@ -7,6 +7,7 @@
 #include "OPTIONS_LANG.H"
 #include "OPTIONS_HOST.H"
 #include "OPTIONS_PIECES.H"
+#include "OPTIONS_SETTINGS.H" /* S_MASTER ..., the Sound page's settings */
 #include "OPTIONS_TEXT.H"
 #include "OPTIONS_TRACE.H"
 #include "OPTIONS_UI.H"
@@ -857,12 +858,36 @@ S32 MenuVoice_Draw(const MenuVoice &v, S32 x0, S32 y0, S32 width, S32 maxLines, 
 
 // ───────────────────────────── The game's own state ─────────────────────────────
 // What the host and the loop read of the game (OPTIONS_ANSWER.H): here, so this is the menu's one
-// file that reads it, through the module headers declaring it (INPUT.H, RES_SWITCH.H, GAMEMENU.H).
+// file that reads it, through the module headers declaring it (INPUT.H, RES_SWITCH.H, GAMEMENU.H,
+// MESSAGE.H).
 // OPTIONS_HOST.CPP and OPTIONS_RUN.CPP include INPUT.H too, for the input calls; they ask for MyKey
 // through Options_GameKey all the same.
 
 S32 Options_GameKey(void) { return MyKey; }
 S32 Options_TakeCapture(void) { return GameMenu_TakeArmedCapture(); }
+// As today's Sound page asks it (GereVolumeMenu): with no speech in the data, no Voices row;
+// the demo's Sound page never has one.
+bool Options_GameSpeaks(void) {
+#ifdef DEMO
+    return false;
+#else
+    return FlagSpeak != 0;
+#endif
+}
+
+// Today's Sound page's sounds (GereVolumeMenu, DrawOneChoice): the volume rows by its types.
+bool Options_GameSoundPreview(int s) {
+    static const struct {
+        int s;
+        S32 type;
+    } kTypes[] = {{S_MASTER, 6}, {S_SFX, 2}, {S_VOICES, 3}, {S_MUSIC, 4}};
+    for (size_t i = 0; i < sizeof kTypes / sizeof kTypes[0]; i++)
+        if (kTypes[i].s == s)
+            return GameMenu_PreviewVolume(kTypes[i].type) != FALSE;
+    return false;
+}
+S32 Options_GameSoundPageOpen(void) { return GameMenu_SoundPageOpen(); }
+void Options_GameSoundPageClose(S32 wasPaused) { GameMenu_SoundPageClose(wasPaused); }
 
 bool Host_Fullscreen() { return DisplayFullScreen != 0; }
 

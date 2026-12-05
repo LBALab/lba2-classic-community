@@ -8,8 +8,9 @@
 // form, a row's kind, a number's step, a choice's names, the experimental mark) is in the
 // menu's own table below, keyed by console name: the start of the menu plan's step S2.
 //
-// The Options pages' settings (S_*) and the presets have no page of the new menu yet (the plan's
-// M2 and M4): until then they answer with the game's Text language and nothing else.
+// The Options pages' settings (S_*) come over a page at a time (the plan's M2): Sound's are
+// rows of the settings tables, as More options' are; the rest, and the presets (M4), answer
+// with the game's Text language and nothing else until their page comes.
 #include "OPTIONS_SETTINGS.H"
 
 #include "OPTIONS_LANG.H"
@@ -370,28 +371,136 @@ bool Tuning_PresetChanged() {
 // The Text language, as the Text row orders it: lba2cc's Language has the same order.
 static int TextLanguage() { return Language >= 0 && Language < LANG_COUNT ? (int)Language : 0; }
 
-const Setting &MenuSettings_Def(int s) {
-    (void)s;
-    static Setting none;
-    return none;
+// The settings the pages that have come over show (the plan's M2, a page at a time): each is
+// a row of lba2cc's settings tables, read from its live value and written through
+// Settings_Apply, as More options' rows are, so lba2.cfg is written as today's pages write it,
+// when the game leaves. The labels and help are the prototype's (its src/menu_settings.cpp);
+// a fresh install's value is the table's default. A setting with no page here yet has no
+// entry, and answers as nothing.
+struct PageSetting {
+    int s;
+    const char *cvar;
+    Setting def;
+};
+// clang-format off: CI's clang-format 18.1.3 and Homebrew's 18.1.8 lay out these braced
+// initialisers differently.
+static PageSetting kPageSettings[] = {
+    // The four volumes are the 1997 game's own texts, TEXT.HQR 23, 19, 20, 21, as today's
+    // Sound page shows them (decided 2026-12-01).
+    {S_MASTER, "snd_master", {"master", HQR(23), K_SLIDER, 127, {NO_TEXT}, 0, 0, false, HELP(MENU_HELP_MASTER), NO_TEXT}},
+    {S_SFX, "snd_wave", {"sfx", HQR(19), K_SLIDER, 127, {NO_TEXT}, 0, 0, false, HELP(MENU_HELP_SFX), NO_TEXT}},
+    {S_VOICES, "snd_voice", {"voices", HQR(20), K_SLIDER, 127, {NO_TEXT}, 0, 0, false, HELP(MENU_HELP_VOICES), NO_TEXT}},
+    {S_MUSIC, "snd_music", {"music", HQR(21), K_SLIDER, 127, {NO_TEXT}, 0, 0, false, HELP(MENU_HELP_MUSIC), NO_TEXT}},
+    {S_REVERSE, "snd_reverse_stereo", {"reverse_stereo", LABEL(MENU_LABEL_REVERSE_STEREO), K_TOGGLE, 1, {LABEL(MENU_LABEL_OFF), LABEL(MENU_LABEL_ON)}, 0, 0, false, HELP(MENU_HELP_REVERSE_STEREO), NO_TEXT}},
+};
+// clang-format on
+enum { PAGE_SETTING_COUNT = sizeof kPageSettings / sizeof kPageSettings[0] };
+
+static PageSetting *PageSettingOf(int s) {
+    for (int i = 0; i < PAGE_SETTING_COUNT; i++)
+        if (kPageSettings[i].s == s)
+            return &kPageSettings[i];
+    return NULL;
 }
 
-int MenuSettings_Value(int s) { return s == S_TEXT_LANG ? TextLanguage() : 0; }
-bool MenuSettings_Put(int s, int value) {
-    (void)s, (void)value;
-    return false;
+// The settings table row of a page's setting, found once; its fresh value is the table's
+// default. A console name no table holds is said, as More options' are.
+static const T_SETTING *TableRowOf(PageSetting &p) {
+    S32 n = 0;
+    const T_SETTING *table = TableOf(p.cvar, &n);
+    for (S32 i = 0; table && i < n; i++)
+        if (!strcmp(table[i].cvar ? table[i].cvar : "", p.cvar)) {
+            p.def.fresh = p.def.classic = (int)table[i].def;
+            return &table[i];
+        }
+    Menu_Trace("problem Options: no setting is named %s (kPageSettings)", p.cvar);
+    return NULL;
 }
-void MenuSettings_Step(int s, int dir) { (void)s, (void)dir; }
+
+static const T_SETTING *LiveOf(int s) {
+    static const T_SETTING *rows[S_COUNT];
+    static bool found[S_COUNT];
+    if (s < 0 || s >= S_COUNT)
+        return NULL;
+    if (!found[s]) {
+        found[s] = true;
+        PageSetting *p = PageSettingOf(s);
+        rows[s] = p ? TableRowOf(*p) : NULL;
+    }
+    return rows[s];
+}
+
+const Setting &MenuSettings_Def(int s) {
+    static Setting none;
+    PageSetting *p = PageSettingOf(s);
+    if (!p)
+        return none;
+    LiveOf(s); // the fresh value comes from the table
+    return p->def;
+}
+
+int MenuSettings_Value(int s) {
+    if (s == S_TEXT_LANG)
+        return TextLanguage();
+    const T_SETTING *t = LiveOf(s);
+    return t ? (int)*t->value : 0;
+}
+
+// how: the trace's verb, or NULL when the caller traces the change itself.
+static void PutValue(int s, int value, const char *how) {
+    const T_SETTING *t = LiveOf(s);
+    if (!t || value == MenuSettings_Value(s))
+        return;
+    Settings_Apply(t, (S32)value);
+    if (!how)
+        return;
+    char buf[32];
+    Menu_Trace("%s %s=%s", how, MenuSettings_Def(s).id, MenuSettings_ValueText(s, buf, sizeof buf, 0));
+}
+
+// Quiet, as the prototype's: its caller, a slider dragged with the pointer, traces the change.
+bool MenuSettings_Put(int s, int value) {
+    if (!LiveOf(s) || value < 0 || value > MenuSettings_Def(s).max)
+        return false;
+    PutValue(s, value, NULL);
+    return true;
+}
+
+// As the prototype steps them: a slider by 8 of its 127 and stops at its ends, a switch or a
+// choice goes round.
+void MenuSettings_Step(int s, int dir) {
+    const Setting &st = MenuSettings_Def(s);
+    if (!LiveOf(s))
+        return;
+    int v = MenuSettings_Value(s);
+    if (st.kind == K_SLIDER || st.kind == K_STEPS) {
+        v += dir * (st.kind == K_SLIDER && st.max >= 100 ? 8 : 1);
+        v = v < 0 ? 0 : v > st.max ? st.max
+                                   : v;
+    } else {
+        v = ((v + dir) % (st.max + 1) + st.max + 1) % (st.max + 1);
+    }
+    PutValue(s, v, "set");
+}
+
 const char *MenuSettings_ValueText(int s, char *buf, size_t n, int lang) {
-    (void)s, (void)lang;
-    if (n)
-        buf[0] = 0;
+    if (!n)
+        return buf;
+    buf[0] = 0;
+    const Setting &st = MenuSettings_Def(s);
+    if (!LiveOf(s))
+        return buf;
+    const int v = MenuSettings_Value(s);
+    if (st.kind == K_SLIDER || st.kind == K_STEPS)
+        snprintf(buf, n, "%d", v);
+    else if (v >= 0 && v <= st.max && v < (int)(sizeof st.names / sizeof st.names[0]))
+        snprintf(buf, n, "%s", MenuText_In(st.names[v], lang));
     return buf;
 }
-bool MenuSettings_Changed(int s) {
-    (void)s;
-    return false;
-}
+
+// "Changed is a colour": it differs from a fresh install. No page's setting here is one a
+// preset sets, so the preset does not come into it until the presets do (M4).
+bool MenuSettings_Changed(int s) { return LiveOf(s) && MenuSettings_Value(s) != MenuSettings_Def(s).fresh; }
 // A fresh install's values are lba2.cfg's defaults, which the game has already read; the menu
 // opening over them changes none.
 void MenuSettings_Fresh() {}
