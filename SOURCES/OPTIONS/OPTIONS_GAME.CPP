@@ -81,16 +81,7 @@ int MenuBindings_LegendPadFamily() { return Host_LastInputWasPad() ? 1 : 0; }
 
 // After a pad press, the legend names the pad's buttons for the menu's fixed keys (A Enter,
 // B Esc, X Del, Back Tab, Y Space), as the host maps them.
-const char *MenuBindings_LegendKey(const char *key) {
-    const char *and_ = strchr(key, CHIP_AND[0]);
-    if (and_) {
-        static char joined[48];
-        char first[24];
-        snprintf(first, sizeof first, "%.*s", (int)(and_ - key), key);
-        snprintf(joined, sizeof joined, "%s%s", MenuBindings_LegendKey(first), CHIP_AND);
-        strncat(joined, MenuBindings_LegendKey(and_ + 1), sizeof joined - strlen(joined) - 1);
-        return joined;
-    }
+static const char *PadName(const char *key) {
     if (!Host_LastInputWasPad())
         return key;
     static const char *const kFixed[][2] = {{"Enter", "A"}, {"Esc", "B"}, {"Del", "X"}, {"Tab", "Back"}, {"Space", "Y"}};
@@ -98,6 +89,24 @@ const char *MenuBindings_LegendKey(const char *key) {
         if (!strcmp(key, kFixed[i][0]))
             return kFixed[i][1];
     return key;
+}
+
+// A key of several keys is named one at a time into one buffer, however many it joins.
+const char *MenuBindings_LegendKey(const char *key) {
+    if (!strchr(key, CHIP_AND[0]))
+        return PadName(key);
+    static char joined[48];
+    joined[0] = 0;
+    for (const char *part = key;;) {
+        const char *and_ = strchr(part, CHIP_AND[0]);
+        char one[24];
+        snprintf(one, sizeof one, "%.*s", and_ ? (int)(and_ - part) : (int)strlen(part), part);
+        strncat(joined, PadName(one), sizeof joined - strlen(joined) - 1);
+        if (!and_)
+            return joined;
+        strncat(joined, CHIP_AND, sizeof joined - strlen(joined) - 1);
+        part = and_ + 1;
+    }
 }
 
 // What's new: nothing is new until the menu can say what moved (the plan's S5 and M5).
