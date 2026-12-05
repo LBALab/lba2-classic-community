@@ -27,9 +27,9 @@ set settings, and never change the game's rules.
 - Those handlers write the globals directly (`FollowCamera ^= 1` in `GereCameraMenu`), which is
   why Vsync needs a hand-written `ConfigFile_MarkVSyncSetThisRun()` to be saved. Only the new
   menu's pages write through `Settings_Apply`: More options (M1), Fix retail bugs among its
-  rows, and Sound (M2). Language and interface (M2) steps its rows through the same game calls
-  today's Choose language and Display text rows use, and Display and graphics (M2) the calls
-  today's Display rows use.
+  rows, Sound (M2) and the cameras on Controls and camera (M2). Language and interface (M2)
+  steps its rows through the same game calls today's Choose language and Display text rows use,
+  and Display and graphics (M2) the calls today's Display rows use.
 - Five rows have no settings-table row to go through. Texts, Voices and Display text set
   `Language`, `LanguageCD` and `FlagDisplayText`, which `lba2.cfg` spells as words where a row
   holds a number; Resolution and the two binding screens have writers of their own. Voices
@@ -430,6 +430,12 @@ options):
   Resolution steps in place, as the prototype's does: Left and Right switch the screen with
   the page open. Fullscreen is there where a window is possible, and the rendering rows while
   the software renderer draws (open question 20). Frame rate waits for its own PR (below).
+  Then Controls and camera, below Sound: Keys and buttons, which opens today's Controller page
+  until M6 (open question 14), and the Outdoors, Indoors and Movie cameras, today's Camera page
+  and Advanced options' Movie camera row
+  ([tests/automation/test_menu_controls.sh](../../tests/automation/test_menu_controls.sh)).
+  Button names waits for the prompts it names, and invert and sensitivity stay on More options
+  until open question 3 is settled (decided 2026-12-05).
 - **S2, every setting's fields**, which store nothing: they live in a table of the menu's own,
   and the values from before on the settings rows feed only the console and the fixtures. The
   ring, whether presets set it, switch or tuning value,
@@ -1134,7 +1140,8 @@ writers persisting the player's tables while a replay has borrowed them.
 2. Settled: three rows, Texture filter, Dithered shading and Scaling, on Display and graphics,
    not one Image row (decided 2026-12-05).
 3. How many rows invert and sensitivity take: each has two axes and two devices. The prototype
-   has one of each.
+   has one of each. Until this is settled, Controls and camera has neither, and the mouse's and
+   the stick's own rows stay on More options (decided 2026-12-05).
 4. Whether a category page gets its own reset, as a row or as a key in the legend.
 5. Whether "Fix retail bugs" reads well to players, since "retail" is a developer's word; if it
    changes, with the M2 labels.
@@ -1164,8 +1171,9 @@ writers persisting the player's tables while a replay has borrowed them.
 14. Which step brings the game menu, Load game and Save game over as pages of this menu, as the
     prototype has them (rows in `menu_pages.cpp`, over a stand-in game). That they come is
     decided (2026-11-18), and before the Menu system row (2026-12-01): a player who picks the
-    new menu should not be handed back to today's game menu. Open with it: whether the
-    Controls page may still open today's key binding screens (until M6) when the row lands.
+    new menu should not be handed back to today's game menu. Settled with it (2026-12-05): the
+    Controls page may still open today's key binding screens until M6, when the row lands; its
+    Keys and buttons row opens today's Controller page.
 15. What choosing the other preset does with a player's changes. The model it sits in (the
     maintainer, 2026-11-18): settings are a way inward, and Modern is a milestone on it. Some
     settings are a preference whatever the preset. An experimental or unpolished feature is
