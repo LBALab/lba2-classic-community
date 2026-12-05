@@ -514,8 +514,6 @@ const Setting &MenuSettings_Def(int s) {
 int MenuSettings_Value(int s) {
     if (OwnSetting *o = OwnOf(s))
         return o->value();
-    if (s == S_TEXT_LANG) // a build with no Language and interface page still has a Text language
-        return TextLanguage();
     const T_SETTING *t = LiveOf(s);
     return t ? (int)*t->value : 0;
 }
@@ -534,11 +532,13 @@ static void PutValue(int s, int value, const char *how) {
 
 // Quiet, as the prototype's: its caller, a slider dragged with the pointer, traces the change.
 bool MenuSettings_Put(int s, int value) {
-    if (OwnSetting *o = OwnOf(s)) { // stepped there, as its row steps, at most once round
+    if (OwnSetting *o = OwnOf(s)) { // stepped there as its row steps, toward it and never round
         if (value < 0 || value > o->def.max)
             return false;
-        for (int tries = 0; tries <= o->def.max && o->value() != value; tries++)
-            o->step(1);
+        // Never round: Voices' None is last, and stepping through it turns the text on.
+        const int dir = value > o->value() ? 1 : -1;
+        for (int tries = 0; tries < o->def.max && o->value() != value; tries++)
+            o->step(dir);
         return o->value() == value;
     }
     if (!LiveOf(s) || value < 0 || value > MenuSettings_Def(s).max)

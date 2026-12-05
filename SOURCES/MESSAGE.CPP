@@ -432,7 +432,10 @@ void InitLanguage() {
     if (!VoicesNone) {
         if (n < 0) {
             n = FirstVoiceLanguage();
-            Log_Warn("LanguageCD '%s' not recognised, using %s", string, TabLanguage[n]);
+            if (VoiceLanguagesPresentCount() > 0)
+                Log_Warn("LanguageCD '%s' not recognised, using %s", string, TabLanguage[n]);
+            else
+                Log_Warn("LanguageCD '%s' not recognised, and this copy has no voices", string);
         } else if (!VoiceLanguagePresent(n) && VoiceLanguagesPresentCount() > 0) {
             Log_Warn("LanguageCD '%s' has no voices in this copy, using %s", string,
                      TabLanguage[FirstVoiceLanguage()]);
