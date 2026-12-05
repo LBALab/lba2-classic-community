@@ -22,6 +22,7 @@
 #include "PTRFUNC.H"
 
 #include <3D/CAMERA.H>
+#include <GPU/GPURENDERER.H> /* GpuRenderer_Resize */
 #include <SVGA/CLIP.H>
 #include <SVGA/DIRTYBOX.H>
 #include <SVGA/SCREEN.H>
@@ -163,6 +164,11 @@ static bool ResizeSdlSurfaces(U32 w, U32 h, bool keepWindowSize) {
         return false;
     if (!ResizeVideoSurface(w, h))
         return false;
+    /* A GPU renderer draws at the size it was started with until it is told
+       otherwise: its target and its depth readback into PtrZBuffer, which
+       is now w x h, would keep the old size and write past a smaller buffer.
+       Does nothing when software draws. */
+    GpuRenderer_Resize(w, h);
     /* Clip window MUST be set after ResizeVideoSurface — SetClipWindow
        clamps to ModeResX / ModeResY, which is the video-surface size, not
        the Log size.  If we set the clip with the old ModeResX still in
