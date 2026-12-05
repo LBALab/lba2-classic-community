@@ -36,12 +36,22 @@ const char *kMenuCommit = LBA2_COMMIT_STRING;
 // clang-format on
 
 // The hub, as the prototype has it, with the pages that have come over. Still to come: What's
-// new (M5), the preset row (M4), Language and interface, Display and graphics, Controls and
-// camera.
+// new (M5), the preset row (M4), Display and graphics, Controls and camera.
 static const Row kHubRows[] = {
     {R_RETURN, LABEL(MENU_LABEL_RETURN_GAME), 0, HELP(MENU_HELP_RETURN_GAME), NULL, NULL, NO_TEXT},
+    {R_CATEGORY, LABEL(MENU_LABEL_LANGUAGE_INTERFACE), P_LANG, HELP(MENU_HELP_LANGUAGE_INTERFACE), NULL, NULL, NO_TEXT},
     {R_CATEGORY, LABEL(MENU_LABEL_SOUND), P_SOUND, HELP(MENU_HELP_SOUND), NULL, NULL, NO_TEXT},
     {R_CATEGORY, LABEL(MENU_LABEL_ADVANCED_RESET), P_ADVANCED, HELP(MENU_HELP_ADVANCED_RESET), NULL, NULL, NO_TEXT},
+};
+
+// The prototype's Background and Font rows are the bench's own (its Twinsun, its Zilla Slab):
+// lba2cc has neither, so its page has the three language rows. Voices is there when the copy
+// has voices in any language.
+static const Row kLangRows[] = {
+    RETURN_ROW,
+    SETTING_ROW(S_TEXT_LANG),
+    SETTING_ROW_WHEN(S_VOICE_LANG, Options_GameHasVoices),
+    SETTING_ROW(S_SUBTITLES),
 };
 
 static const Row kSoundRows[] = {
@@ -73,7 +83,7 @@ static const Row kAdvancedRows[] = {
 Page g_menuPages[P_COUNT] = {
     PAGE(LABEL(MENU_LABEL_OPTIONS), kHubRows),
     NO_ROWS("preset"),
-    NO_ROWS("language"),
+    PAGE(LABEL(MENU_LABEL_LANGUAGE_INTERFACE), kLangRows),
     NO_ROWS("display"),
     PAGE(LABEL(MENU_LABEL_SOUND), kSoundRows),
     NO_ROWS("controls"),

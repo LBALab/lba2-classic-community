@@ -875,6 +875,16 @@ bool Options_GameSpeaks(void) {
 #endif
 }
 
+// The copy has voices in at least one language (InitLanguage looked): the demo and a copy
+// installed without voices have none, and nothing to choose.
+bool Options_GameHasVoices(void) {
+#if defined(DEMO) || !defined(CDROM)
+    return false;
+#else
+    return VoiceLanguagesPresentCount() > 0;
+#endif
+}
+
 // Today's Sound page's sounds (GereVolumeMenu, DrawOneChoice): the volume rows by its types.
 bool Options_GameSoundPreview(int s) {
     static const struct {

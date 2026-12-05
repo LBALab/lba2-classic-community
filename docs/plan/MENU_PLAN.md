@@ -27,10 +27,13 @@ set settings, and never change the game's rules.
 - Those handlers write the globals directly (`FollowCamera ^= 1` in `GereCameraMenu`), which is
   why Vsync needs a hand-written `ConfigFile_MarkVSyncSetThisRun()` to be saved. Only the new
   menu's pages write through `Settings_Apply`: More options (M1), Fix retail bugs among its
-  rows, and Sound (M2).
+  rows, and Sound (M2). Language and interface (M2) steps its rows through the same game calls
+  today's Choose language and Display text rows use.
 - Five rows have no settings-table row to go through. Texts, Voices and Display text set
   `Language`, `LanguageCD` and `FlagDisplayText`, which `lba2.cfg` spells as words where a row
-  holds a number; Resolution and the two binding screens have writers of their own. Of the 212
+  holds a number; Resolution and the two binding screens have writers of their own. Voices
+  offers only the languages the copy has voices for, then None (`StepVoiceLanguage` in
+  [SOURCES/MESSAGE.CPP](../../SOURCES/MESSAGE.CPP)), in both menus. Of the 212
   keys in a fresh `lba2.cfg`, 60 come from the six settings tables and 144 are bindings.
 - `ui menu-*` captures the Options, Advanced and Camera pages. Volume, Language, Display,
   Resolution and Controller have no capture.
@@ -110,7 +113,8 @@ engine. lba2cc does not carry these over:
   alone](#what-a-preset-leaves-alone)), and a fresh install keeps the Auto camera off until it moves
   on by default (#839).
 - **Background and Font rows** on Language and interface: lba2cc has neither the Twinsun
-  background nor the Zilla Slab face.
+  background nor the Zilla Slab face, so its page has the three language rows, and its hub help
+  for the page names the languages alone.
 - **Rows that stand in for work not done here.** Image stands in for the filters (#835, open
   question 2), Invert camera and Camera speed for the invert and sensitivity rows (open
   question 3), Button names for the prompts #371 adds, the Console row's version for lba2cc's
@@ -399,7 +403,8 @@ options):
 - **M2, the hub and the category pages (#782)**, new labels in six languages, the windowed
   lists with a scroll bar (#738). PR #835's filter rows land here by agreement with its
   author. A check fails a label that uses a reserved word (GLOSSARY). Texts, Voices and Display text
-  are rows of kinds of their own, as Resolution is, until S3 gives them settings rows.
+  answer through the settings door from the game's own globals, as Resolution will, until S3
+  gives them settings rows.
   M2 lands a page at a time, each playable with `menu_system` on lba2cc (decided 2026-12-04).
   First the hub, with Sound and with Advanced and reset holding only More options, so More
   options can still be reached; its walks run in the game
@@ -408,7 +413,12 @@ options):
   page is across, when the two become the one shared file the step that makes them the same
   thing asks for ([One copy, and a bench to try it on](#one-copy-and-a-bench-to-try-it-on)).
   The Voices volume is there only when the data has speech, as on today's Sound page; the
-  prototype's table does not ask yet.
+  prototype's table does not ask yet. Then Language and interface, the hub's first row, with
+  Text, Voices and Subtitles answered by the settings door from the game's own globals
+  ([tests/automation/test_menu_language.sh](../../tests/automation/test_menu_language.sh)).
+  Voices is there when the copy has voices in any language. The loop's asserts came with it:
+  each says a problem in the trace where a release build drops it, and
+  [tests/menu_guards](../../tests/menu_guards/test_menu_guards.cpp) forces each.
 - **S2, every setting's fields**, which store nothing: they live in a table of the menu's own,
   and the values from before on the settings rows feed only the console and the fixtures. The
   ring, whether presets set it, switch or tuning value,

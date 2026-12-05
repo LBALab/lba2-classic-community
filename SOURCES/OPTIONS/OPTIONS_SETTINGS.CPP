@@ -9,8 +9,9 @@
 // menu's own table below, keyed by console name: the start of the menu plan's step S2.
 //
 // The Options pages' settings (S_*) come over a page at a time (the plan's M2): Sound's are
-// rows of the settings tables, as More options' are; the rest, and the presets (M4), answer
-// with the game's Text language and nothing else until their page comes.
+// rows of the settings tables, as More options' are; Language and interface's are the game's
+// own globals, stepped as today's rows step them; the rest, and the presets (M4), answer as
+// nothing until their page comes.
 #include "OPTIONS_SETTINGS.H"
 
 #include "OPTIONS_LANG.H"
@@ -396,6 +397,75 @@ static PageSetting kPageSettings[] = {
 // clang-format on
 enum { PAGE_SETTING_COUNT = sizeof kPageSettings / sizeof kPageSettings[0] };
 
+// Language and interface's rows have no settings-table row: Text, Voices and Subtitles are the
+// game's own Language, LanguageCD and FlagDisplayText, which lba2.cfg spells as words, and
+// today's Choose language and Display text rows write them (the plan: rows of their own until
+// S3 gives them settings rows). Each steps as today's row does, through the same game call, so
+// the two menus do the same thing and lba2.cfg is written as today's writes it.
+struct OwnSetting {
+    int s;
+    int (*value)();
+    void (*step)(int dir);
+    const char *(*traced)(); // the value as the trace names it, in UTF-8; NULL: its row's text
+    Setting def;
+};
+static int TextValue() { return TextLanguage(); }
+static void TextStep(int dir) { StepTextLanguage(dir); }
+// The names lba2.cfg writes ("Français"): the row's own text is in the game font's CP850.
+static const char *TextTraced() { return GetLanguageName(Language); }
+#ifdef CDROM
+static int VoiceValue() { return VoiceChoice(); }
+static void VoiceStep(int dir) { StepVoiceLanguage(dir); }
+static const char *VoiceTraced() { return VoiceLanguageConfigName(); }
+#endif
+static int SubtitlesValue() { return FlagDisplayText ? 1 : 0; }
+// As today's Display text row: with no speech the text is the dialogue, and stays on.
+static void SubtitlesStep(int dir) {
+    (void)dir;
+    FlagDisplayText = FlagSpeak ? !FlagDisplayText : TRUE;
+}
+// clang-format off: as kPageSettings above.
+static OwnSetting kOwnSettings[] = {
+    {S_TEXT_LANG, TextValue, TextStep, TextTraced, {"text_lang", LABEL(MENU_LABEL_TEXT), K_CHOICE, LANG_COUNT - 1, {LABEL(MENU_LABEL_ENGLISH), LABEL(MENU_LABEL_FRANCAIS), LABEL(MENU_LABEL_DEUTSCH), LABEL(MENU_LABEL_ESPANOL), LABEL(MENU_LABEL_ITALIANO), LABEL(MENU_LABEL_PORTUGUES)}, 0, 0, false, HELP(MENU_HELP_TEXT_LANG), NO_TEXT}},
+#ifdef CDROM
+    // Its choices are the languages this copy has voices for, then None (VoiceChoices).
+    {S_VOICE_LANG, VoiceValue, VoiceStep, VoiceTraced, {"voice_lang", LABEL(MENU_LABEL_VOICES), K_CHOICE, 0, {NO_TEXT}, 0, 0, false, HELP(MENU_HELP_VOICE_LANG), NO_TEXT}},
+#endif
+    {S_SUBTITLES, SubtitlesValue, SubtitlesStep, NULL, {"subtitles", LABEL(MENU_LABEL_SUBTITLES), K_TOGGLE, 1, {LABEL(MENU_LABEL_OFF), LABEL(MENU_LABEL_ON)}, 1, 1, false, HELP(MENU_HELP_SUBTITLES), NO_TEXT}},
+};
+// clang-format on
+enum { OWN_SETTING_COUNT = sizeof kOwnSettings / sizeof kOwnSettings[0] };
+
+#ifdef CDROM
+// The Voices row's choices, found once: InitLanguage has looked for the copy's voices by then.
+static void VoiceChoices(Setting &def) {
+    static const MenuText kVoices[] = {LABEL(MENU_LABEL_ENGLISH), LABEL(MENU_LABEL_FRANCAIS),
+                                       LABEL(MENU_LABEL_DEUTSCH)};
+    int n = 0;
+    for (int lang = 0; lang < (int)(sizeof kVoices / sizeof kVoices[0]); lang++)
+        if (VoiceLanguagePresent(lang))
+            def.names[n++] = kVoices[lang];
+    def.names[n] = LABEL(MENU_LABEL_NONE);
+    def.max = n;
+}
+#endif
+
+static OwnSetting *OwnOf(int s) {
+    for (int i = 0; i < OWN_SETTING_COUNT; i++) {
+        if (kOwnSettings[i].s != s)
+            continue;
+#ifdef CDROM
+        static bool voicesFound;
+        if (s == S_VOICE_LANG && !voicesFound) {
+            voicesFound = true;
+            VoiceChoices(kOwnSettings[i].def);
+        }
+#endif
+        return &kOwnSettings[i];
+    }
+    return NULL;
+}
+
 static PageSetting *PageSettingOf(int s) {
     for (int i = 0; i < PAGE_SETTING_COUNT; i++)
         if (kPageSettings[i].s == s)
@@ -432,6 +502,8 @@ static const T_SETTING *LiveOf(int s) {
 
 const Setting &MenuSettings_Def(int s) {
     static Setting none;
+    if (OwnSetting *o = OwnOf(s))
+        return o->def;
     PageSetting *p = PageSettingOf(s);
     if (!p)
         return none;
@@ -440,7 +512,9 @@ const Setting &MenuSettings_Def(int s) {
 }
 
 int MenuSettings_Value(int s) {
-    if (s == S_TEXT_LANG)
+    if (OwnSetting *o = OwnOf(s))
+        return o->value();
+    if (s == S_TEXT_LANG) // a build with no Language and interface page still has a Text language
         return TextLanguage();
     const T_SETTING *t = LiveOf(s);
     return t ? (int)*t->value : 0;
@@ -460,6 +534,13 @@ static void PutValue(int s, int value, const char *how) {
 
 // Quiet, as the prototype's: its caller, a slider dragged with the pointer, traces the change.
 bool MenuSettings_Put(int s, int value) {
+    if (OwnSetting *o = OwnOf(s)) { // stepped there, as its row steps, at most once round
+        if (value < 0 || value > o->def.max)
+            return false;
+        for (int tries = 0; tries <= o->def.max && o->value() != value; tries++)
+            o->step(1);
+        return o->value() == value;
+    }
     if (!LiveOf(s) || value < 0 || value > MenuSettings_Def(s).max)
         return false;
     PutValue(s, value, NULL);
@@ -470,6 +551,14 @@ bool MenuSettings_Put(int s, int value) {
 // choice goes round.
 void MenuSettings_Step(int s, int dir) {
     const Setting &st = MenuSettings_Def(s);
+    if (OwnSetting *o = OwnOf(s)) {
+        const int was = o->value();
+        o->step(dir);
+        char buf[32];
+        if (o->value() != was)
+            Menu_Trace("set %s=%s", st.id, o->traced ? o->traced() : MenuSettings_ValueText(s, buf, sizeof buf, 0));
+        return;
+    }
     if (!LiveOf(s))
         return;
     int v = MenuSettings_Value(s);
@@ -488,7 +577,7 @@ const char *MenuSettings_ValueText(int s, char *buf, size_t n, int lang) {
         return buf;
     buf[0] = 0;
     const Setting &st = MenuSettings_Def(s);
-    if (!LiveOf(s))
+    if (!LiveOf(s) && !OwnOf(s))
         return buf;
     const int v = MenuSettings_Value(s);
     if (st.kind == K_SLIDER || st.kind == K_STEPS)
@@ -500,7 +589,9 @@ const char *MenuSettings_ValueText(int s, char *buf, size_t n, int lang) {
 
 // "Changed is a colour": it differs from a fresh install. No page's setting here is one a
 // preset sets, so the preset does not come into it until the presets do (M4).
-bool MenuSettings_Changed(int s) { return LiveOf(s) && MenuSettings_Value(s) != MenuSettings_Def(s).fresh; }
+bool MenuSettings_Changed(int s) {
+    return (LiveOf(s) || OwnOf(s)) && MenuSettings_Value(s) != MenuSettings_Def(s).fresh;
+}
 // A fresh install's values are lba2.cfg's defaults, which the game has already read; the menu
 // opening over them changes none.
 void MenuSettings_Fresh() {}

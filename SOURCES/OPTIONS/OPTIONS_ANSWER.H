@@ -13,9 +13,10 @@ void Options_HostReset(void);
 // the menu's that reads it (OPTIONS_HOST.CPP and OPTIONS_RUN.CPP include INPUT.H, which declares
 // MyKey, for the input calls, but ask through here); none of the menu includes C_EXTERN.H,
 // so it stays out of DEFINES.H's fan-in (scripts/ci/check-build-graph.py).
-S32 Options_GameKey(void);     // the key the last input read saw (MyKey)
-S32 Options_TakeCapture(void); // an armed `ui` capture's frame, once due (GameMenu_TakeArmedCapture)
-bool Options_GameSpeaks(void); // the data has speech, so the Voices volume means something (FlagSpeak)
+S32 Options_GameKey(void);        // the key the last input read saw (MyKey)
+S32 Options_TakeCapture(void);    // an armed `ui` capture's frame, once due (GameMenu_TakeArmedCapture)
+bool Options_GameSpeaks(void);    // the data has speech, so the Voices volume means something (FlagSpeak)
+bool Options_GameHasVoices(void); // the copy has voices in some language, so a Voices language row has choices
 // The Sound page's sounds, as today's plays them: what the volume row of setting s plays while
 // the cursor is on it (true when it started a sound), and the paused game samples let play while
 // the page is up (Open says whether they were paused, for Close).
