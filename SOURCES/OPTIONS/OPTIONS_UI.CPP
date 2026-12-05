@@ -122,6 +122,8 @@ const char *Lang_LabelText(int i, int lang) {
     return s_labels[i][lang];
 }
 
+static const char *TrIn(const char *s, int lang);
+
 // A 1997 row's text comes from TEXT.HQR's system bank, as GAMEMENU.CPP takes it: in the
 // language the game has loaded, which is the Text language.
 static const char *SysText(int num) {
@@ -146,9 +148,7 @@ const char *MenuText_In(MenuText t, int lang) {
     case TEXT_RAW:
         return t.s ? t.s : "";
     case TEXT_EN_LABEL:
-        if (!t.s || lang == 0)
-            return t.s ? t.s : "";
-        return Ui_Tr(t.s);
+        return t.s ? TrIn(t.s, lang) : "";
     case TEXT_EN_HELP:
         return t.s ? Lang_Tr(t.s, lang) : "";
     default:
@@ -281,8 +281,8 @@ static bool HasLetters(const char *s) {
     return false;
 }
 
-static const char *TrWhole(const char *s) {
-    const char *t = Lang_Label(s, s_lang);
+static const char *TrWhole(const char *s, int lang) {
+    const char *t = Lang_Label(s, lang);
     if (t)
         return t;
     if (HasLetters(s))
@@ -290,10 +290,12 @@ static const char *TrWhole(const char *s) {
     return s;
 }
 
-const char *Ui_Tr(const char *s) {
-    if (s_lang <= 0 || !s)
+// A text named by its English, in a language: the Text language for what is drawn, another
+// for a caller that names one (MenuText_In).
+static const char *TrIn(const char *s, int lang) {
+    if (lang <= 0 || !s)
         return s;
-    const char *t = Lang_Label(s, s_lang);
+    const char *t = Lang_Label(s, lang);
     if (t)
         return t;
     // A marked text, "Name (current)": the text and the mark each on its own.
@@ -307,22 +309,24 @@ const char *Ui_Tr(const char *s) {
             char *out = marked[at++ & 3];
             char name[256];
             snprintf(name, sizeof name, "%.*s", (int)(n - m - 1), s);
-            snprintf(out, sizeof marked[0], "%s %s", Ui_Tr(name), TrWhole(kMarks[k]));
+            snprintf(out, sizeof marked[0], "%s %s", TrIn(name, lang), TrWhole(kMarks[k], lang));
             return out;
         }
     }
     // A one-column row, "Label: Value": each side on its own.
     const char *colon = strstr(s, ": ");
     if (!colon)
-        return TrWhole(s);
+        return TrWhole(s, lang);
     static char ring[8][256];
     static int next;
     char *out = ring[next++ & 7];
     char label[256];
     snprintf(label, sizeof label, "%.*s", (int)(colon - s), s);
-    snprintf(out, sizeof ring[0], "%s: %s", TrWhole(label), TrWhole(colon + 2));
+    snprintf(out, sizeof ring[0], "%s: %s", TrWhole(label, lang), TrWhole(colon + 2, lang));
     return out;
 }
+
+const char *Ui_Tr(const char *s) { return TrIn(s, s_lang); }
 
 S32 Ui_TextWidthAsIs(const char *s) { return SizeFont((char *)s); }
 S32 Ui_TextInkWidthAsIs(const char *s) { return s[0] ? SizeFont((char *)s) - InterLeave : 0; }

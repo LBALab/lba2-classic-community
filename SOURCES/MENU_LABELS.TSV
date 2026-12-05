@@ -80,9 +80,9 @@ MENU_LABEL_MORE_GROUP_GAMEPAD	Gamepad	Manette	Gamepad	Mando	Controller	Comando
 MENU_LABEL_MORE_GROUP_GRAPHICS	Graphics	Graphismes	Grafik	Gráficos	Grafica	Gráficos
 MENU_LABEL_MORE_GROUP_SOUND	Sound	Son	Ton	Sonido	Audio	Som
 MENU_LABEL_MORE_GROUP_FIX_RETAIL	Fix retail bugs	Bugs d'origine	Originalfehler	Fallos originales	Bug originali	Bugs originais
-MENU_LABEL_RETAIL_FIXES_NO	No	non corrigés	nicht behoben	sin corregir	non corretti	não corrigidos
-MENU_LABEL_RETAIL_FIXES_YES	Yes	corrigés	behoben	corregidos	corretti	corrigidos
-MENU_LABEL_RETAIL_FIXES_CUSTOM	Custom	sur mesure	angepasst	a medida	su misura	sob medida
+MENU_LABEL_RETAIL_FIXES_NO	fix_retail|No	non corrigés	nicht behoben	sin corregir	non corretti	não corrigidos
+MENU_LABEL_RETAIL_FIXES_YES	fix_retail|Yes	corrigés	behoben	corregidos	corretti	corrigidos
+MENU_LABEL_RETAIL_FIXES_CUSTOM	fix_retail|Custom	sur mesure	angepasst	a medida	su misura	sob medida
 MENU_LABEL_NO_KEEP_IT	No, keep it	Non, la garder	Nein, behalten	No, conservarla	No, tienilo	Não, manter
 MENU_LABEL_NO_KEEP_MODERN	No, keep Modern	Non, garder Moderne	Nein, Modern behalten	No, mantener Moderno	No, tieni Moderno	Não, manter Moderno
 MENU_LABEL_NO_KEEP_MY_GAME	No, keep my game	Non, garder ma partie	Nein, mein Spiel behalten	No, mantener mi partida	No, tieni la mia partita	Não, manter o meu jogo

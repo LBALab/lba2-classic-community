@@ -18,6 +18,12 @@
  *      drops or reorders a specifier -- "%s" where the caller passes an unsigned
  *      -- is undefined behaviour, not a typo. Every language in a row must carry
  *      the same specifier sequence as English.
+ *
+ *   4. One English, two meanings. The new menu finds a label by its English
+ *      (Lang_Label, SOURCES/OPTIONS/OPTIONS_UI.CPP) and takes the first row that
+ *      has it, so two rows with the same English must read the same in every
+ *      language. A row that means something else keeps a prefix before its English
+ *      ("legend|Back", "fix_retail|No").
  */
 
 #include "MENU_LABELS.H"
@@ -111,6 +117,26 @@ int main() {
         }
     }
 
+    /* 4. Rows sharing an English share every translation. */
+    for (int i = 0; i < MENU_LABEL_COUNT; i++) {
+        for (int j = i + 1; j < MENU_LABEL_COUNT; j++) {
+            const struct MenuLabelRow *a = &LocalizedMenuLabels[i];
+            const struct MenuLabelRow *b = &LocalizedMenuLabels[j];
+            if (a->lang[0] == NULL || b->lang[0] == NULL || std::strcmp(a->lang[0], b->lang[0]) != 0) {
+                continue;
+            }
+            for (int lang = 1; lang < MENU_LANGUAGE_COUNT; lang++) {
+                if (a->lang[lang] != NULL && b->lang[lang] != NULL &&
+                    std::strcmp(a->lang[lang], b->lang[lang]) != 0) {
+                    std::printf("FAIL rows %d and %d share the English \"%s\" but read \"%s\" and \"%s\" in %s "
+                                "(found by its English, the first row wins)\n",
+                                i, j, a->lang[0], a->lang[lang], b->lang[lang], kLangName[lang]);
+                    failures++;
+                }
+            }
+        }
+    }
+
     /* The table's width against the engine's language count (NB_LANGUAGES) is a
      * compile-time check in GAMEMENU.CPP, not here: this test deliberately links
      * MENU_LABELS.CPP alone, so it cannot see the engine's constant. All it can
@@ -126,7 +152,7 @@ int main() {
         return 1;
     }
     std::printf("test_menu_labels: ok (%d labels x %d languages, ids aligned, "
-                "specifiers consistent)\n",
+                "specifiers consistent, one meaning per English)\n",
                 (int)MENU_LABEL_COUNT, MENU_LANGUAGE_COUNT);
     return 0;
 }
