@@ -471,10 +471,20 @@ static S32 RenderRowValue(S32 id) {
 
 /* Step a rendering row to its next value. Scaling goes on past a filter the
    backend refuses, so the row never shows or keeps one the window does not use. */
-static void RenderRowCycle(S32 id) {
+static void RenderRowStep(S32 id, S32 dir) {
     const T_SETTING *decl = RenderRowSetting(id);
     if (decl != NULL)
-        Settings_Cycle(decl, RenderRowValue(id), id == MENU_ID_PRESENT_FILTER ? ConfigFile_PresentFilterInUse : NULL);
+        Settings_Step(decl, RenderRowValue(id), dir, id == MENU_ID_PRESENT_FILTER ? ConfigFile_PresentFilterInUse : NULL);
+}
+
+/* The new menu's Display and graphics page steps its rendering rows through these, as this
+   page's rows step them: 0 Texture filter, 1 Dithered shading, 2 Scaling. */
+S32 GameMenu_RenderValue(S32 row) {
+    return row >= 0 && row < 3 ? RenderRowValue(MENU_ID_TEXTURE_FILTER + row) : 0;
+}
+void GameMenu_RenderStep(S32 row, S32 dir) {
+    if (row >= 0 && row < 3)
+        RenderRowStep(MENU_ID_TEXTURE_FILTER + row, dir);
 }
 
 static void BuildCustomMenuText(S32 num, char *string) {
@@ -612,63 +622,127 @@ static void CycleTextLanguage(S32 step) {
     StepTextLanguage(step);
 }
 
-// Apply a resolution chosen from the sub-page. Switches live via Res_Switch,
-// persists to lba2.cfg, and repaints the menu backdrop. No keep/revert dialog:
-// the catalog only offers modes that fit the current display, "resolution" here
-// is the internal render-framebuffer size (always scaled to the existing
-// window, never an OS display-mode change that could black out the screen), and
-// the open list is itself the escape hatch: the player can immediately pick
-// another mode or 640x480. The revert dialog also needs a live scene to repaint
-// over, which the boot main menu doesn't have. See GereResolutionMenu.
-static void ApplyResolutionChoice(U32 w, U32 h) {
+// Switch to a resolution chosen in a menu: live via Res_Switch, persisted to
+// lba2.cfg, and what the switch cleared put back. No keep/revert dialog: the
+// catalog only offers modes that fit the current display, "resolution" here is
+// the internal render-framebuffer size (always scaled to the existing window,
+// never an OS display-mode change that could black out the screen), and the
+// open list is itself the escape hatch: the player can immediately pick another
+// mode or 640x480. The revert dialog also needs a live scene to repaint over,
+// which the boot main menu doesn't have. See GereResolutionMenu.
+//
+// TRUE when the screen changed. Log and Screen then hold the menu's backdrop,
+// not yet shaded, and the plasma bar is rebuilt; the menu that asked draws the
+// rest (ApplyResolutionChoice for today's, the new menu's next frame for its).
+static S32 SwitchResolution(U32 w, U32 h) {
     /* Compare against the chosen base, not the live framebuffer: inside an
        interior the two differ, and picking the size the interior happens to be
        rendering at is still a change of base. */
     U32 baseW = 0, baseH = 0;
     Res_BaseDimensions(&baseW, &baseH);
     if (w == baseW && h == baseH)
-        return;
+        return FALSE;
 
-    if (Res_Switch(w, h)) {
-        // Persist immediately so the next launch boots at the chosen
-        // resolution. Mirrors the Phase 0 keep/revert "Keep" path.
-        WriteConfigFile();
+    if (!Res_Switch(w, h))
+        return FALSE;
 
-        // Res_Switch tears down Log/Screen and the cube reload inside
-        // it may have clobbered SkySeaTexture (where the plasma fire
-        // bar lives), so the next DoGameMenu redraw would show the
-        // row on bare black with a stale plasma highlight.
-        //
-        // Two repaint shapes depending on context:
-        //   FlagShadeMenu TRUE  → in-game (player opened Options via
-        //     ESC). Repaint the live 3D scene the same way the
-        //     keep/revert dialog does (RES_SWITCH.CPP:472-482), then
-        //     shade so the menu items pop over the dimmed scene.
-        //   FlagShadeMenu FALSE → boot main menu (player is at the
-        //     Resume / New / Load screen). The right background is
-        //     the PCR_MENU stretched PCX image, not the default cube
-        //     AffScene would paint (which would be Twinsen's house —
-        //     wrong context for the boot menu). Reload the BG using
-        //     the same Image_LoadStretched MainGameMenu uses, no
-        //     shade — the boot menu doesn't darken its own backdrop.
-        BoxReset();
-        BoxStaticAdd(0, 0, (S32)ModeDesiredX - 1, (S32)ModeDesiredY - 1);
-        if (FlagShadeMenu) {
-            AffScene(AFF_ALL_FLIP);
-        } else {
-            char tmpFilePathScreen[ADELINE_MAX_PATH];
-            GetResPath(tmpFilePathScreen, ADELINE_MAX_PATH, SCREEN_HQR_NAME);
-            Image_LoadStretched(tmpFilePathScreen, Screen, PCR_MENU);
-            CopyScreen(Screen, Log);
-        }
-        BackupScreen(TRUE);
-        InitPlasmaMenu();
-        if (FlagShadeMenu) {
-            ShadeBoxBlk(0, 0, (S32)ModeDesiredX - 1,
-                        (S32)ModeDesiredY - 1, SCREEN_SHADE_LVL);
-        }
-        BoxStaticFullflip();
+    // Persist immediately so the next launch boots at the chosen
+    // resolution. Mirrors the Phase 0 keep/revert "Keep" path.
+    WriteConfigFile();
+
+    // Res_Switch tears down Log/Screen and the cube reload inside
+    // it may have clobbered SkySeaTexture (where the plasma fire
+    // bar lives), so the next menu redraw would show the row on
+    // bare black with a stale plasma highlight.
+    //
+    // Two backdrops depending on context:
+    //   FlagShadeMenu TRUE  → in-game (player opened Options via
+    //     ESC). Repaint the live 3D scene the same way the
+    //     keep/revert dialog does (RES_SWITCH.CPP:472-482). It
+    //     presents that frame too, unshaded, as the dialog's does.
+    //   FlagShadeMenu FALSE → boot main menu (player is at the
+    //     Resume / New / Load screen). The right background is
+    //     the PCR_MENU stretched PCX image, not the default cube
+    //     AffScene would paint (which would be Twinsen's house —
+    //     wrong context for the boot menu). Reload the BG using
+    //     the same Image_LoadStretched MainGameMenu uses.
+    BoxReset();
+    BoxStaticAdd(0, 0, (S32)ModeDesiredX - 1, (S32)ModeDesiredY - 1);
+    if (FlagShadeMenu) {
+        AffScene(AFF_ALL_FLIP);
+    } else {
+        char tmpFilePathScreen[ADELINE_MAX_PATH];
+        GetResPath(tmpFilePathScreen, ADELINE_MAX_PATH, SCREEN_HQR_NAME);
+        Image_LoadStretched(tmpFilePathScreen, Screen, PCR_MENU);
+        CopyScreen(Screen, Log);
     }
+    BackupScreen(TRUE);
+    InitPlasmaMenu();
+    return TRUE;
+}
+
+// A resolution chosen from today's sub-page: switched, then the backdrop shaded
+// so the menu items pop over the dimmed scene (the boot menu doesn't darken its
+// own), and presented whole.
+static void ApplyResolutionChoice(U32 w, U32 h) {
+    if (!SwitchResolution(w, h))
+        return;
+    if (FlagShadeMenu) {
+        ShadeBoxBlk(0, 0, (S32)ModeDesiredX - 1,
+                    (S32)ModeDesiredY - 1, SCREEN_SHADE_LVL);
+    }
+    BoxStaticFullflip();
+}
+
+/* The new menu's Resolution row: the next size in the list (dir > 0) or the one before, round
+   the ends, switched to at once as a choice on the sub-page is. The new menu draws its page
+   over the backdrop itself, so nothing is shaded or presented here. A size off the list, set
+   from the console or the command line, sits between the sizes nearest it by area: Right goes
+   to the smallest one larger, Left to the largest one smaller, and past the ends round to the
+   list's other end. TRUE when the screen changed. */
+S32 GameMenu_StepResolution(S32 dir) {
+    DisplayEntry entries[DISPLAY_MENU_MAX_ENTRIES];
+    const S32 count = Display_BuildEntries(entries);
+    U32 baseW = 0, baseH = 0;
+    S32 next = -1;
+
+    if (count <= 0 || dir == 0)
+        return FALSE;
+    Res_BaseDimensions(&baseW, &baseH);
+    const S32 at = Display_FindCurrentEntry(entries, count);
+    if (at >= 0) {
+        next = ((at + dir) % count + count) % count;
+    } else {
+        // Nearest by area, not by place: the list runs by height, and on a tall display its
+        // rungs can be narrower than the 640x480 anchor before them.
+        const U32 base = baseW * baseH;
+        for (S32 i = 0; i < count; i++) {
+            const U32 area = entries[i].w * entries[i].h;
+            const U32 best = next >= 0 ? entries[next].w * entries[next].h : 0;
+            if (dir > 0 ? (area > base && (next < 0 || area < best))
+                        : (area < base && (next < 0 || area > best)))
+                next = i;
+        }
+        if (next < 0)
+            next = dir > 0 ? 0 : count - 1;
+    }
+    return SwitchResolution(entries[next].w, entries[next].h);
+}
+
+/* The Fullscreen and Vsync rows, this menu's and the new one's. */
+void GameMenu_ToggleFullscreen(void) {
+    DisplayFullScreen ^= 1;
+    SetWindowFullscreen(DisplayFullScreen != FALSE);
+}
+
+S32 GameMenu_VSync(void) {
+    return DisplayVSync;
+}
+
+void GameMenu_ToggleVSync(void) {
+    DisplayVSync ^= 1;
+    ConfigFile_MarkVSyncSetThisRun();
+    Window_SetVSync(DisplayVSync);
 }
 
 #ifdef CDROM
@@ -3532,14 +3606,11 @@ S32 GereDisplayMenu(void) {
             break;
 
         case MENU_ID_DISPLAY_FULLSCREEN:
-            DisplayFullScreen ^= 1;
-            SetWindowFullscreen(DisplayFullScreen != FALSE);
+            GameMenu_ToggleFullscreen();
             break;
 
         case MENU_ID_DISPLAY_VSYNC:
-            DisplayVSync ^= 1;
-            ConfigFile_MarkVSyncSetThisRun();
-            Window_SetVSync(DisplayVSync);
+            GameMenu_ToggleVSync();
             break;
 
         /* Scaling shows at once, on the frame being shown. The rasterizer rows
@@ -3547,7 +3618,7 @@ S32 GereDisplayMenu(void) {
         case MENU_ID_TEXTURE_FILTER:
         case MENU_ID_DITHER_SHADING:
         case MENU_ID_PRESENT_FILTER:
-            RenderRowCycle(select);
+            RenderRowStep(select, 1);
             break;
         }
     }

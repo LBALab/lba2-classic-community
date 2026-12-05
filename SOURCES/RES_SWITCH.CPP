@@ -20,9 +20,10 @@
 #include "INVENT.H" /* BackupScreen / RestoreScreen / DrawCadre / ALL_ANGLES */
 #include "PERSO.H"  /* WriteConfigFile (persist on dialog Keep) */
 #include "PTRFUNC.H"
+#include "RENDER_SWITCH.H" /* Renderer_NoteFellBack */
 
 #include <3D/CAMERA.H>
-#include <GPU/GPURENDERER.H> /* GpuRenderer_Resize */
+#include <GPU/GPURENDERER.H> /* GpuRenderer_Resize, GpuRenderer_IsActive */
 #include <SVGA/CLIP.H>
 #include <SVGA/DIRTYBOX.H>
 #include <SVGA/SCREEN.H>
@@ -167,8 +168,12 @@ static bool ResizeSdlSurfaces(U32 w, U32 h, bool keepWindowSize) {
     /* A GPU renderer draws at the size it was started with until it is told
        otherwise: its target and its depth readback into PtrZBuffer, which
        is now w x h, would keep the old size and write past a smaller buffer.
-       Does nothing when software draws. */
+       Does nothing when software draws. With no target at the new size it
+       stops and software draws, which the renderer choice then says. */
+    const S32 gpuWasActive = GpuRenderer_IsActive();
     GpuRenderer_Resize(w, h);
+    if (gpuWasActive && !GpuRenderer_IsActive())
+        Renderer_NoteFellBack();
     /* Clip window MUST be set after ResizeVideoSurface — SetClipWindow
        clamps to ModeResX / ModeResY, which is the video-surface size, not
        the Log size.  If we set the clip with the old ModeResX still in

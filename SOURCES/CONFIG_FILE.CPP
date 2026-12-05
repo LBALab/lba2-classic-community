@@ -163,11 +163,8 @@ static void ApplyRenderQuality(S32 quality) {
         Renderer_OweRedraw();
     else if (wasActive) {
         /* No target at any quality: the renderer stopped and put a software
-           window back (Common_MakeTarget), which is now what the display is.
-           Log holds no scene where the target held it, so the next frame is
-           drawn whole, or a still camera would leave it black. */
-        DisplayRenderer = GPU_RENDERER_BACKEND_NONE;
-        Renderer_OweRedraw();
+           window back, which is now what the display is. */
+        Renderer_NoteFellBack();
     }
 }
 

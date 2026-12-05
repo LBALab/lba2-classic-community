@@ -17,6 +17,7 @@
 #include <SYSTEM/KEYBOARD_KEYS.H>
 #include <SYSTEM/MOUSE.H>
 #include <SYSTEM/TIMER.H>
+#include <SYSTEM/WINDOW.H> /* Window_Surface, Window_DrawableSize */
 
 #include <string.h>
 
@@ -89,8 +90,34 @@ static bool MenusDown(int k) { return k == KEY_ESC && (Input & I_MENUS) != 0; }
 
 static bool s_rightHeld;
 
+// A window made again or resized (a renderer switched, the screen's size changed, Fullscreen
+// toggled, the player resized it) sends motion of its own with the mouse where it was, which
+// would put the cursor on the row under it. A motion counts when the pointer is somewhere
+// else, and not for two frames after the window last changed: a fullscreen change can take
+// several frames, and each of them holds the motion back again.
+struct PointerWindowKey {
+    U32 w, h;   // the game's screen
+    U32 pw, ph; // the window's pixels
+    PlatformSurfaceKind surface;
+};
+static PointerWindowKey s_window;
+static int s_settle;
+
 static void ReadPointer() {
-    const bool moved = MouseConsumeMotionFlag();
+    bool moved = MouseConsumeMotionFlag();
+    PointerWindowKey now = {(U32)ModeDesiredX, (U32)ModeDesiredY, 0, 0, Window_Surface()};
+    if (!Window_DrawableSize(&now.pw, &now.ph))
+        now.pw = now.ph = 0;
+    if (now.w != s_window.w || now.h != s_window.h || now.pw != s_window.pw || now.ph != s_window.ph ||
+        now.surface != s_window.surface) {
+        s_window = now;
+        s_settle = 2;
+    }
+    if (s_settle > 0) {
+        s_settle--;
+        moved = false;
+    }
+    moved = moved && ((S32)MouseX != s_ptr.x || (S32)MouseY != s_ptr.y);
     const bool wasHeld = s_ptr.held;
     s_ptr.moved = moved;
     s_ptr.x = (S32)MouseX;

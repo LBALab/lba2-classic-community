@@ -116,3 +116,17 @@ MENU_LABEL_DEUTSCH	Deutsch	Deutsch	Deutsch	Deutsch	Deutsch	Deutsch
 MENU_LABEL_ESPANOL	Español	Español	Español	Español	Español	Español
 MENU_LABEL_ITALIANO	Italiano	Italiano	Italiano	Italiano	Italiano	Italiano
 MENU_LABEL_PORTUGUES	Português	Português	Português	Português	Português	Português
+MENU_LABEL_DISPLAY_GRAPHICS	Display and graphics	Affichage et graphismes	Anzeige und Grafik	Pantalla y gráficos	Schermo e grafica	Ecrã e gráficos
+MENU_LABEL_SCREEN_RESOLUTION	Resolution	Résolution	Auflösung	Resolución	Risoluzione	Resolução
+MENU_LABEL_VSYNC	Vsync	Vsync	Vsync	Vsync	Vsync	Vsync
+MENU_LABEL_TEXTURE_FILTER	Texture filter	Filtrage textures	Texturfilter	Filtro de texturas	Filtro texture	Filtro de texturas
+MENU_LABEL_DITHERING	Dithered shading	Tramage	Dithering	Tramado	Dithering	Pontilhado
+MENU_LABEL_SCALING	Scaling	Mise à l'échelle	Skalierung	Escalado	Ridimensionamento	Escala
+MENU_LABEL_HORIZONTAL	Horizontal	Horizontal	Horizontal	Horizontal	Orizzontale	Horizontal
+MENU_LABEL_BILINEAR	Bilinear	Bilinéaire	Bilinear	Bilineal	Bilineare	Bilinear
+MENU_LABEL_NEAREST	Nearest	Brute	Direkt	Directo	Diretto	Direta
+MENU_LABEL_LINEAR	Linear	Linéaire	Linear	Lineal	Lineare	Linear
+MENU_LABEL_PIXEL_ART	Pixel art	Pixel art	Pixel-Art	Pixel art	Pixel art	Pixel art
+MENU_LABEL_MARK_UNFINISHED	(unfinished)	(inachevée)	(unfertig)	(sin terminar)	(incompiuta)	(inacabada)
+MENU_LABEL_RENDERER	Renderer	Rendu	Renderer	Renderizador	Renderer	Renderizador
+MENU_LABEL_SOFTWARE	Software	Logiciel	Software	Software	Software	Software

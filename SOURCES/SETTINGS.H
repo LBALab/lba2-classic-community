@@ -230,20 +230,29 @@ static inline void Settings_Apply(const T_SETTING *s, S32 value) {
         s->on_change(*s->value);
 }
 
-/* Step a row on from `from` to its next value, wrapping at its range, as a menu
- * row does. `in_use`, for an owner that may refuse a value it was told (NULL
- * otherwise), says what it took: a refused value is stepped past, so the row ends
- * on one the owner uses, and neither shows nor keeps one it does not. */
-static inline void Settings_Cycle(const T_SETTING *s, S32 from, S32 (*in_use)(void)) {
+/* Step a row from `from` to its next value (dir > 0) or the one before (dir < 0),
+ * wrapping at its range, as a menu row does. `in_use`, for an owner that may refuse
+ * a value it was told (NULL otherwise), says what it took: a refused value is
+ * stepped past, so the row ends on one the owner uses, and neither shows nor keeps
+ * one it does not. */
+static inline void Settings_Step(const T_SETTING *s, S32 from, S32 dir, S32 (*in_use)(void)) {
     S32 value = from;
     S32 tries;
 
     for (tries = s->min; tries <= s->max; tries++) {
-        value = value >= s->max ? s->min : value + 1;
+        if (dir < 0)
+            value = value <= s->min ? s->max : value - 1;
+        else
+            value = value >= s->max ? s->min : value + 1;
         Settings_Apply(s, value);
         if (in_use == NULL || in_use() == value)
             return;
     }
+}
+
+/* Settings_Step forward: Enter on today's menu rows. */
+static inline void Settings_Cycle(const T_SETTING *s, S32 from, S32 (*in_use)(void)) {
+    Settings_Step(s, from, 1, in_use);
 }
 
 /* Set a row to its value from before it existed, as the console would set it.

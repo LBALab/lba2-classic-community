@@ -43,6 +43,12 @@ S32 Renderer_TakeRedraw(void);
    gpuscene settings). */
 void Renderer_OweRedraw(void);
 
+/* The GPU renderer stopped on its own, with no target at a new size or quality,
+   and gave the window back to software (Common_MakeTarget): the choice now says
+   software, as after a switch that fails, and the next frame is drawn whole,
+   since Log holds no scene where the target held it. */
+void Renderer_NoteFellBack(void);
+
 /* Boot companion to Renderer_ApplyChoice, run once after InitGraphics with the
    backend Renderer_LoadBootChoice picked, on the window Renderer_PrepareBootSurface
    had made for it. Returns TRUE when the backend is live, FALSE on fallback to the

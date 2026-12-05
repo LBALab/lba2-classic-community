@@ -23,5 +23,27 @@ bool Options_GameHasVoices(void); // the copy has voices in some language, so a 
 bool Options_GameSoundPreview(int s);
 S32 Options_GameSoundPageOpen(void);
 void Options_GameSoundPageClose(S32 wasPaused);
+// The Display and graphics page's rows, as today's Display rows do them (GAMEMENU.CPP); the
+// screen's size and Fullscreen go through the host door (Host_StepScreen, Host_SetFullscreen).
+// The sizes the Resolution row steps through, read in one go: how many, the place of the size
+// in use (-1 off the list, set from the console or the command line), that size, whether it is
+// the 640x480 Classic anchor, and whether it is above 480 rows, which is not finished yet.
+struct GameScreen {
+    int count;
+    int at;
+    unsigned w, h;
+    bool classic;
+    bool unfinished;
+};
+void Options_GameScreen(GameScreen *out);
+bool Options_GameCanWindow(void); // a window is possible here: no Fullscreen row on a phone or TV
+bool Options_GameVSync(void);
+void Options_GameToggleVSync(void);
+int Options_GameRenderValue(int row); // 0 Texture filter, 1 Dithered shading, 2 Scaling
+// The software renderer draws: the three rendering rows are its settings, and a GPU renderer
+// reads none of them.
+bool Options_GameSoftwareRenderer(void);
+bool Options_GameHasGpuRenderer(void); // the build has GPU renderers, so the Renderer row has a choice
+void Options_GameRenderStep(int row, int dir);
 
 #endif

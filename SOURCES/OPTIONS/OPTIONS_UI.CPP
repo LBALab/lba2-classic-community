@@ -20,8 +20,10 @@
 #include "../INPUT.H" /* MyKey */
 #include "../INVENT.H"
 #include "../MESSAGE.H"
+#include "../RES_MENU.H"   /* Display_BuildEntries */
 #include "../RES_SWITCH.H" /* DisplayFullScreen */
 
+#include <GPU/GPURENDERER.H> /* GpuRenderer_IsActive */
 #include <POLYGON/POLY.H>
 #include <SVGA/CLIP.H>
 #include <SVGA/FIL_LINE.H>
@@ -30,6 +32,7 @@
 #include <SVGA/SCREEN.H>
 #include <SYSTEM/FASTCPY.H>
 #include <SYSTEM/STRING.H>
+#include <SYSTEM/WINDOW.H> /* Window_SupportsWindowedMode */
 
 #include <assert.h>
 #include <math.h>
@@ -900,6 +903,40 @@ S32 Options_GameSoundPageOpen(void) { return GameMenu_SoundPageOpen(); }
 void Options_GameSoundPageClose(S32 wasPaused) { GameMenu_SoundPageClose(wasPaused); }
 
 bool Host_Fullscreen() { return DisplayFullScreen != 0; }
+
+// The Display and graphics page, through today's Display rows' calls.
+bool Host_StepScreen(int dir) { return GameMenu_StepResolution(dir) != FALSE; }
+bool Host_SetFullscreen(bool on) {
+    if (Host_Fullscreen() != on)
+        GameMenu_ToggleFullscreen();
+    return Host_Fullscreen() == on;
+}
+void Options_GameScreen(GameScreen *out) {
+    DisplayEntry entries[DISPLAY_MENU_MAX_ENTRIES];
+    U32 w = 0, h = 0;
+    out->count = (int)Display_BuildEntries(entries);
+    out->at = (int)Display_FindCurrentEntry(entries, out->count);
+    Res_BaseDimensions(&w, &h);
+    out->w = (unsigned)w;
+    out->h = (unsigned)h;
+    out->classic = out->at >= 0 && entries[out->at].classic;
+    // Native HD is not finished: above 480 rows the interface stays a 640x480 block and
+    // interiors draw at 640 (WIDESCREEN.md Phase 7). A size set off the list counts too.
+    out->unfinished = h > 480;
+}
+bool Options_GameCanWindow(void) { return Window_SupportsWindowedMode(); }
+bool Options_GameVSync(void) { return GameMenu_VSync() != 0; }
+void Options_GameToggleVSync(void) { GameMenu_ToggleVSync(); }
+int Options_GameRenderValue(int row) { return GameMenu_RenderValue(row); }
+bool Options_GameSoftwareRenderer(void) { return !GpuRenderer_IsActive(); }
+bool Options_GameHasGpuRenderer(void) {
+#ifdef USE_GPURENDERER
+    return true;
+#else
+    return false;
+#endif
+}
+void Options_GameRenderStep(int row, int dir) { GameMenu_RenderStep(row, dir); }
 
 // The game as the menu opened over it, darkened as today's menu darkens it (OptionsMenu and
 // its pages: CopyScreen, then ShadeBoxBlk).
