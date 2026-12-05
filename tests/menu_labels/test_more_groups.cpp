@@ -4,7 +4,8 @@
  * in SOURCES/OPTIONS/OPTIONS_SETTINGS.CPP's kGroups. The compiler already refuses a group
  * whose id has no row, and test_menu_labels a row missing a language. What neither sees is
  * the other way round: a group taken away leaves its texts in the TSV files, translated and
- * shipped for nothing. So this reads the three files and fails when:
+ * shipped for nothing. So this reads the three files and fails when (reading kGroups alone: a
+ * page's row may take a group's name as its own label, as Fix retail bugs does):
  *
  *   1. a MORE_GROUP text names no group (in MENU_LABELS.TSV or MENU_HELP.TSV);
  *   2. a group has a name and no help, or a help and no name, of the same <G>;
@@ -97,6 +98,13 @@ static void EachPairMatches(const std::string &src) {
     }
 }
 
+// kGroups' initialiser, from its name to the "};" that closes it; empty when it is not found.
+static std::string GroupsTable(const std::string &src) {
+    const size_t at = src.find("kGroups[] = {");
+    const size_t end = at == std::string::npos ? at : src.find("\n};", at);
+    return end == std::string::npos ? std::string() : src.substr(at, end - at);
+}
+
 static void EachMissing(const std::set<std::string> &have, const std::set<std::string> &want, const char *what) {
     for (std::set<std::string>::const_iterator i = have.begin(); i != have.end(); ++i)
         if (!want.count(*i)) {
@@ -106,10 +114,15 @@ static void EachMissing(const std::set<std::string> &have, const std::set<std::s
 }
 
 int main() {
-    std::string labels, help, groups;
+    std::string labels, help, settings;
     if (!ReadFile("SOURCES/MENU_LABELS.TSV", &labels) || !ReadFile("SOURCES/MENU_HELP.TSV", &help) ||
-        !ReadFile("SOURCES/OPTIONS/OPTIONS_SETTINGS.CPP", &groups))
+        !ReadFile("SOURCES/OPTIONS/OPTIONS_SETTINGS.CPP", &settings))
         return 1;
+    const std::string groups = GroupsTable(settings);
+    if (groups.empty()) {
+        std::printf("FAIL OPTIONS_SETTINGS.CPP has no kGroups[] = { ... };\n");
+        return 1;
+    }
 
     const std::set<std::string> tsvNames = TsvIds(labels, "MENU_LABEL_MORE_GROUP_");
     const std::set<std::string> tsvHelp = TsvIds(help, "MENU_HELP_MORE_GROUP_");

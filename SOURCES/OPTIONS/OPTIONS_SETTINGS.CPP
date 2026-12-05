@@ -412,7 +412,8 @@ enum { PAGE_SETTING_COUNT = sizeof kPageSettings / sizeof kPageSettings[0] };
 // today's Choose language and Display text rows write them (the plan: rows of their own until
 // S3 gives them settings rows). Display and graphics' rows are today's Display rows, which
 // write lba2.cfg their own way (Resolution at once, Vsync marked as set this run, Scaling as the
-// backend takes it). Movie camera's settings-table row has no console name to find it by. Each
+// backend takes it). Movie camera's settings-table row has no console name to find it by, and
+// Fix retail bugs steps by a rule of its own. Each
 // steps as today's row does, through the same game call, so the two menus do the same thing and
 // lba2.cfg is written as today's writes it.
 struct OwnSetting {
@@ -511,6 +512,25 @@ static void MovieCameraStep(int dir) {
     if (MovieCameraRow())
         Settings_Apply(MovieCameraRow(), MovieCameraValue() ? 0 : 1);
 }
+// Fix retail bugs is RetailFixes, More options' fix_retail, as today's Advanced options row was
+// before More options took its place. It steps by that row's rule (RetailFix_MenuNext): Yes, No,
+// and Custom only while a fix is off its default.
+static const T_SETTING *RetailRow() {
+    static const T_SETTING *row;
+    if (!row) {
+        S32 n = 0;
+        const T_SETTING *table = TableOf("fix_retail", &n);
+        for (S32 i = 0; table && i < n; i++)
+            if (table[i].cvar && !strcmp(table[i].cvar, "fix_retail"))
+                row = &table[i];
+    }
+    return row;
+}
+static int RetailValue() { return (int)RetailFixes; }
+static void RetailStep(int dir) {
+    if (RetailRow())
+        Settings_Apply(RetailRow(), RetailFix_MenuNext((S32)dir));
+}
 // clang-format off: as kPageSettings above.
 static OwnSetting kOwnSettings[] = {
     {S_TEXT_LANG, TextValue, TextStep, TextTraced, NULL, false, {"text_lang", LABEL(MENU_LABEL_TEXT), K_CHOICE, LANG_COUNT - 1, {LABEL(MENU_LABEL_ENGLISH), LABEL(MENU_LABEL_FRANCAIS), LABEL(MENU_LABEL_DEUTSCH), LABEL(MENU_LABEL_ESPANOL), LABEL(MENU_LABEL_ITALIANO), LABEL(MENU_LABEL_PORTUGUES)}, 0, 0, false, HELP(MENU_HELP_TEXT_LANG), NO_TEXT}},
@@ -530,6 +550,9 @@ static OwnSetting kOwnSettings[] = {
     {S_DITHER, DitherValue, DitherStep, NULL, NULL, false, {"dither", LABEL(MENU_LABEL_DITHERING), K_TOGGLE, 1, {LABEL(MENU_LABEL_OFF), LABEL(MENU_LABEL_ON)}, 0, 0, false, HELP(MENU_HELP_DITHERING), NO_TEXT}},
     {S_SCALING, ScalingValue, ScalingStep, NULL, NULL, false, {"scaling", LABEL(MENU_LABEL_SCALING), K_CHOICE, 2, {LABEL(MENU_LABEL_NEAREST), LABEL(MENU_LABEL_LINEAR), LABEL(MENU_LABEL_PIXEL_ART)}, 0, 0, false, HELP(MENU_HELP_SCALING), NO_TEXT}},
     {S_MOVIE_CAM, MovieCameraValue, MovieCameraStep, NULL, NULL, false, {"movie_cam", LABEL(MENU_LABEL_MOVIE_CAMERA), K_TOGGLE, 1, {LABEL(MENU_LABEL_OFF), LABEL(MENU_LABEL_ON)}, 1, 1, false, HELP(MENU_HELP_MOVIE_CAM), NO_TEXT}},
+    // Its label and value names are More options' and today's Advanced options' words; the Classic
+    // preset sets it to No (M4).
+    {S_FIXBUGS, RetailValue, RetailStep, NULL, NULL, false, {"fix_bugs", LABEL(MENU_LABEL_MORE_GROUP_FIX_RETAIL), K_CHOICE, 2, {LABEL(MENU_LABEL_RETAIL_FIXES_NO), LABEL(MENU_LABEL_RETAIL_FIXES_YES), LABEL(MENU_LABEL_RETAIL_FIXES_CUSTOM)}, RETAIL_FIXES_YES, RETAIL_FIXES_NO, true, HELP(MENU_HELP_FIX_BUGS), NO_TEXT}},
 };
 // clang-format on
 enum { OWN_SETTING_COUNT = sizeof kOwnSettings / sizeof kOwnSettings[0] };
