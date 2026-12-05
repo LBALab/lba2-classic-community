@@ -121,6 +121,11 @@ void Renderer_OweRedraw(void) {
     s_redrawOwed = TRUE;
 }
 
+void Renderer_NoteFellBack(void) {
+    DisplayRenderer = GPU_RENDERER_BACKEND_NONE;
+    s_redrawOwed = TRUE;
+}
+
 S32 Renderer_ApplyChoice(GpuRendererBackendId id) {
     if (id < 0 || id >= GPU_RENDERER_BACKEND_COUNT) {
         return FALSE;
