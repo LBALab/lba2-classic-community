@@ -494,9 +494,15 @@ static void DitherStep(int dir) { Options_GameRenderStep(1, dir); }
 static int ScalingValue() { return Options_GameRenderValue(2); }
 static void ScalingStep(int dir) { Options_GameRenderStep(2, dir); }
 // Movie camera is lba2.cfg's AllCameras, today's Advanced options row, the 1997 scenario
-// cameras. Its row has no console name, so it is found by its key and turned as today's is.
+// cameras. Its row has no console name, so it is found by its key. It turns between 0 and 1:
+// a hand-written 2 reads On and turns to 0, where today's row makes it 3.
 static const T_SETTING *MovieCameraRow() {
     static const T_SETTING *row = ConfigFile_Setting("AllCameras");
+    static bool told;
+    if (!row && !told) {
+        told = true;
+        Menu_Trace("problem Options: no setting is keyed AllCameras");
+    }
     return row;
 }
 static int MovieCameraValue() { return MovieCameraRow() && *MovieCameraRow()->value ? 1 : 0; }

@@ -142,8 +142,12 @@ const char *MenuText_In(MenuText t, int lang) {
         // A row that means something else than another of the same English keeps a prefix
         // before its English ("legend|Back", "camera|Classic"); English reads what follows it.
         const char *s = Lang_LabelText(t.id, lang);
-        const char *bar = lang == 0 ? strchr(s, '|') : NULL;
-        return bar ? bar + 1 : s;
+        if (lang == 0) {
+            size_t word = strcspn(s, "| ");
+            if (word > 0 && s[word] == '|')
+                return s + word + 1;
+        }
+        return s;
     }
     case TEXT_HELP:
         assert(t.id < MENU_HELP_COUNT && "a MENU_HELP_* id");

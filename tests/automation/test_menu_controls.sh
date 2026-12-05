@@ -29,7 +29,7 @@ LOG="$(user_dir)/adeline.log"
 CFG="$(user_dir)/lba2.cfg"
 cfg_has() { tr -d '\r' <"$CFG" | grep -qx "$1"; } # lba2.cfg is written with CRLF line ends
 OUT="$(mktemp_ext .txt)"
-trap 'rm -f "$OUT"; _lib_cleanup' EXIT # and lib.sh's, which this one replaces
+trap 'rm -f "$OUT" "${shot:-}" "${today:-}" "${out:-}"; _lib_cleanup' EXIT # and lib.sh's, which this one replaces
 
 # play <resolution> <language> <console commands>: the commands run once the save has settled.
 # MENU=0 runs today's menu instead.
@@ -103,6 +103,11 @@ want="open page=Keys and buttons,controller page,close page=Keys and buttons,clo
 [ "$got" = "$want" ] || { rm -f "$shot"; fail "Enter on Keys and buttons traced '$got', want '$want'"; }
 [ "$(walk | head -1)" = "Outdoors camera" ] \
     || { rm -f "$shot"; fail "back from the Controller page, Down did not go from Keys and buttons to Outdoors camera"; }
+# Back from it, Keys and buttons' help is still there, whole: nothing is said again before the
+# cursor moves.
+resaid=$(awk '/^\[INFO\] menu: controller page/ { back = 1; next } back && /^\[INFO\] menu: cursor / { exit }
+    back && /^\[INFO\] menu: say / { print; exit }' "$LOG")
+[ -z "$resaid" ] || fail "back from the Controller page the help was said again ('$resaid')"
 grep -q 'presented_matches_rendered=1' "$OUT" \
     || { rm -f "$shot"; fail "the Controller page: the frame shown is not the frame drawn"; }
 [ -s "$shot" ] || fail "no capture of the Controller page"

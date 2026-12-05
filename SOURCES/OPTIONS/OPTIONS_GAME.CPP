@@ -1,8 +1,9 @@
 // lba2cc's answers to the doors whose pages have not come over yet: the game and its saves
 // (OPTIONS_GAME.H; the game menu, Load game and Save game), Keys and buttons
 // (OPTIONS_BINDINGS.H, the menu plan's M6) and What's new (OPTIONS_WHATSNEW.H, M5). The loop
-// names them, so they are answered; none of their pages is reachable here, and each answer
-// gives way to the real one in the step that brings its page.
+// names them, so they are answered; none of their pages is reachable here but Keys and
+// buttons' stand-in, which the run loop closes before it is drawn, and each answer gives way
+// to the real one in the step that brings its page.
 //
 // One of them does work: the menu closes on the game. Leaving the new menu's first page plays
 // (OPTIONS_MENU.CPP Pop, then Play), and here playing is going back to where OptionsMenu was
@@ -72,11 +73,14 @@ void Game_UnderOptions() {}
 
 // Keys and buttons: no page yet. Its row opens a page the run loop (OPTIONS_RUN.CPP) takes as
 // today's Controller page and closes again before it is drawn; its Return row is kept so the
-// cursor has a row while it is open. The menu's own keys are the host's (OPTIONS_HOST.CPP); a
-// game action never opens a page from inside the menu.
+// cursor has a row while it is open, and it says nothing, so the row's help is still there,
+// whole, when the Controller page comes back. The menu's own keys are the host's
+// (OPTIONS_HOST.CPP); a game action never opens a page from inside the menu.
 static const Row kKeysRows[] = {{R_RETURN, HQR(26), 0, NO_TEXT, NULL, NULL, NO_TEXT}};
+static void KeysSay() {}
+static const PageHooks kKeysHooks = {NULL, NULL, KeysSay, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL};
 void MenuBindings_Pages(Page *pages) {
-    const Page keys = {LABEL(MENU_LABEL_KEYS_BUTTONS), kKeysRows, 1, NULL, true};
+    const Page keys = {LABEL(MENU_LABEL_KEYS_BUTTONS), kKeysRows, 1, &kKeysHooks, true};
     pages[P_KEYS] = keys;
 }
 bool MenuBindings_ActionPressed(const char *action) {
