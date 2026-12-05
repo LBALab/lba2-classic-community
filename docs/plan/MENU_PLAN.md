@@ -28,7 +28,8 @@ set settings, and never change the game's rules.
   why Vsync needs a hand-written `ConfigFile_MarkVSyncSetThisRun()` to be saved. Only the new
   menu's pages write through `Settings_Apply`: More options (M1), Fix retail bugs among its
   rows, and Sound (M2). Language and interface (M2) steps its rows through the same game calls
-  today's Choose language and Display text rows use.
+  today's Choose language and Display text rows use, and Display and graphics (M2) the calls
+  today's Display rows use.
 - Five rows have no settings-table row to go through. Texts, Voices and Display text set
   `Language`, `LanguageCD` and `FlagDisplayText`, which `lba2.cfg` spells as words where a row
   holds a number; Resolution and the two binding screens have writers of their own. Voices
@@ -116,10 +117,12 @@ engine. lba2cc does not carry these over:
   background nor the Zilla Slab face, so its page has the three language rows, and its hub help
   for the page names the languages alone. The first interface row to come over brings the
   prototype's line, "The game's language and how the interface looks."
-- **Rows that stand in for work not done here.** Image stands in for the filters (#835, open
-  question 2), Invert camera and Camera speed for the invert and sensitivity rows (open
-  question 3), Button names for the prompts #371 adds, the Console row's version for lba2cc's
-  own.
+- **Image** on Display and graphics: lba2cc has today's three rendering rows, Texture filter,
+  Dithered shading and Scaling, in its place (open question 2). The prototype's Image sets its
+  own background's scale, which lba2cc does not draw.
+- **Rows that stand in for work not done here.** Invert camera and Camera speed for the invert
+  and sensitivity rows (open question 3), Button names for the prompts #371 adds, the Console
+  row's version for lba2cc's own.
 - **Its own machinery.** Its window, input and clock (lba2cc has its own), its copies of the
   game's drawing helpers (lba2cc has the originals), its settings held in memory, its game and
   saves, which are stand-ins (`src/fake_game.cpp`; the game menu, Load game and Save game
@@ -420,6 +423,13 @@ options):
   Voices is there when the copy has voices in any language. The loop's asserts came with it:
   each says a problem in the trace where a release build drops it, and
   [tests/menu_guards](../../tests/menu_guards/test_menu_guards.cpp) forces each.
+  Then Display and graphics, below Language and interface: Resolution, Renderer (More options'
+  Graphics row, in a build with GPU renderers), Fullscreen, Vsync and today's three rendering
+  rows, each stepped through the call today's Display row makes
+  ([tests/automation/test_menu_display.sh](../../tests/automation/test_menu_display.sh)).
+  Resolution steps in place, as the prototype's does: Left and Right switch the screen with
+  the page open. Fullscreen is there where a window is possible, and the rendering rows while
+  the software renderer draws (open question 20). Frame rate waits for its own PR (below).
 - **S2, every setting's fields**, which store nothing: they live in a table of the menu's own,
   and the values from before on the settings rows feed only the console and the fixtures. The
   ring, whether presets set it, switch or tuning value,
@@ -738,9 +748,10 @@ Sound, Controls and camera, Gameplay (once it has its second row; until then Fix
 stays on Advanced and reset), and Advanced and reset. The prototype's tables say which rows each
 holds. These are the parts that rest on lba2cc rather than on the prototype:
 
-- **From 1997, on More options** (decided 2026-11-11; the group went on 2026-12-03, when the
-  prototype's groups became lba2cc's, and the 1997 Options page keeps them): Detail level (each step down takes away
-  animated water, rain, the far scenery, then shadows; `SetDetailLevel` in
+- **From 1997, on More options** (decided 2026-11-11; the From 1997 group was removed on
+  2026-12-03, when the prototype's groups became lba2cc's, and the 1997 Options page keeps
+  them): Detail level (each step down takes away animated water, rain, the far scenery, then
+  shadows; `SetDetailLevel` in
   [SOURCES/GAMEMENU.CPP](../../SOURCES/GAMEMENU.CPP)) and Video size, labelled Movies (at
   original size or fit to screen; original size was for slow CD drives), were for the machines
   of the day. Reverse stereo stays on Sound: speakers the wrong way round are not a machine's
@@ -760,8 +771,9 @@ holds. These are the parts that rest on lba2cc rather than on the prototype:
   finished; HD is not: at 720 and 1080 the UI is a 640x480 block in the middle, interiors are a
   640-class blit, and the vertical framing is undecided
   ([WIDESCREEN.md, Phase 7](../WIDESCREEN.md#phase-7-native-hd)). The console's list already tags
-  those rungs experimental (`RES_CATALOG.CPP`); the menu shows them bare. The list marks them,
-  and their help says what is unfinished, until Phase 7 lands (open question 9).
+  those rungs experimental (`RES_CATALOG.CPP`); today's menu shows them bare. The new menu's
+  Resolution row marks a size above 480 rows unfinished, until Phase 7 lands (open question 9);
+  its help says what the row is for, as every row's does.
 - **Frame rate** shows the frame count in a corner while the player plays, as the console's
   `fps` and the 1997 SPEED code do (`DebugFps`, drawn by `AffNbFps` in
   [SOURCES/OBJECT.CPP](../../SOURCES/OBJECT.CPP)). It is not kept in `lba2.cfg`: off at every
@@ -1006,8 +1018,9 @@ More options is generated from the settings table: every tuning value and Experi
 setting with no row of its own elsewhere, grouped by the table that declares it (the Auto camera,
 the mouse, the gamepad, the graphics, the sound, Fix retail bugs), labelled with its console name
 and help text in English, under group heads in the Text language (Languages, "More options'
-language"). Grouped by category, most would fall under Controls and camera. A row in the Experimental ring carries an "experimental" tag after its name and its
-help starts "Experimental:" (today `cam_zone_anchor` and `cam_world_anchor`,
+language"). Grouped by category, most would fall under Controls and camera. A row in the
+Experimental ring carries an "experimental" tag after its name and its help starts
+"Experimental:" (today `cam_zone_anchor` and `cam_world_anchor`,
 [CAMERA.md](../CAMERA.md)); the ring field gives the tag, so a setting that moves inward loses
 it with no change to the page. An experiment then needs no hand-made row and no translations. It
 is a dense table in the 8x8 font, like the key binding screen.
@@ -1118,7 +1131,8 @@ writers persisting the player's tables while a replay has borrowed them.
 
 1. Category names. The wide layout's hub uses the same ones: one concept, one name, so a
    name too long for it is shortened everywhere.
-2. Image: one choice for the three filters, or three rows (#835)?
+2. Settled: three rows, Texture filter, Dithered shading and Scaling, on Display and graphics,
+   not one Image row (decided 2026-12-05).
 3. How many rows invert and sensitivity take: each has two axes and two devices. The prototype
    has one of each.
 4. Whether a category page gets its own reset, as a row or as a key in the legend.
@@ -1127,8 +1141,8 @@ writers persisting the player's tables while a replay has borrowed them.
 6. Whether the menu cursor follows rebound movement keys or the page says it does not.
 7. The reference file's name, and whether it is written every run or only when the build changes.
 8. Who checks the translations of the new labels.
-9. Whether the 720 and 1080 rungs of the resolution list stay in the list marked as unfinished,
-   or are left out until Phase 7.
+9. Settled: the 720 and 1080 rungs stay in the resolution list, marked unfinished, until Phase 7
+   (decided 2026-12-05).
 10. Whether a `Preset` line in an imported file takes out the player's own values for settings
     presets set, as choosing the preset in the menu does, and whether an imported key equal to
     the new base stays in the file as one the player named. Left alone, a Modern player who
@@ -1228,6 +1242,14 @@ writers persisting the player's tables while a replay has borrowed them.
     (deferred 2026-12-01). The leaning (2026-12-02) is Options: it is where a player looks for
     the menu itself, and it keeps Display's last row. Until it lands, More options' Experimental group is the way to the new menu,
     so this waits until every page a player can reach has a page in the new menu.
+20. How Display and graphics offers the GPU renderers' settings. The software renderer's Texture
+    filter, Dithered shading and Scaling do nothing under a GPU renderer, which has its own:
+    `gpu_texfilter`, one flag for both texture smoothing and stretching, and `quality`, the
+    render scale. For now the page has the Renderer row below Resolution, the three rows are
+    hidden while a GPU renderer draws, and the GPU renderers' own settings stay on More options
+    while they are experimental (decided 2026-12-05). When they are offered to players, either
+    each renderer's own rows show under Renderer, or the GPU renderers learn to honour the
+    software rows.
 
 ## Not in this plan
 
