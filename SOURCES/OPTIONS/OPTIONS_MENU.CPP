@@ -18,11 +18,15 @@
 static const RowKind *g_kinds[R_COUNT];
 static const RowKind kPlainKind = {};
 // Each guard below keeps its assert and, in a release build where the assert is gone, says the
-// problem in the trace and carries on safely: a row of no kind is a plain row.
+// problem in the trace and carries on safely: a row of no kind is a plain row. The guards read
+// every frame say their problem once, not once a frame.
 const RowKind &Menu_KindOf(const Row &r) {
     assert(r.type >= 0 && r.type < R_COUNT && "a row's kind is one of RowType");
     if (r.type < 0 || r.type >= R_COUNT) {
-        Menu_Trace("problem a row of kind %d, past RowType's %d", (int)r.type, (int)R_COUNT);
+        static bool said;
+        if (!said)
+            Menu_Trace("problem a row of kind %d, past RowType's %d", (int)r.type, (int)R_COUNT);
+        said = true;
         return kPlainKind;
     }
     return g_kinds[r.type] ? *g_kinds[r.type] : kPlainKind;
@@ -142,7 +146,10 @@ int Menu_ShownRows(int page, int *out) {
         if (!RowShown(p, i))
             continue;
         if (n == PAGE_ROWS_MAX) { // the rows past it are not shown
-            Menu_Trace("problem page %s shows more than %d rows (PAGE_ROWS_MAX)", MenuText_En(p.name), (int)PAGE_ROWS_MAX);
+            static bool said[P_COUNT];
+            if (!said[page])
+                Menu_Trace("problem page %s shows more than %d rows (PAGE_ROWS_MAX)", MenuText_En(p.name), (int)PAGE_ROWS_MAX);
+            said[page] = true;
             break;
         }
         out[n++] = i;
@@ -185,8 +192,13 @@ Place &Menu_Top() {
     Place &t = g_menuStack[g_menuDepth - 1];
     t.row = ResolveRow(t.page, t.row);
     assert(Selectable(g_menuPages[t.page], t.row) && "the cursor is on a row its page shows, never a head");
-    if (!Selectable(g_menuPages[t.page], t.row))
+    static int said = -1; // the page it was said for, until the cursor has a row again
+    if (Selectable(g_menuPages[t.page], t.row))
+        said = -1;
+    else if (said != t.page) {
         Menu_Trace("problem page %s has no row the cursor can be on", MenuText_En(g_menuPages[t.page].name));
+        said = t.page;
+    }
     return t;
 }
 

@@ -65,6 +65,9 @@ static void RowOfNoKind() {
     const RowKind &k = Menu_KindOf(r);
     check(k.enter == NULL && k.keys == NULL && k.value == NULL, "a row past RowType is a plain row");
     saidProblem(before, "a row of kind");
+    before = g_problems;
+    Menu_KindOf(r);
+    check(g_problems == before, "a row of no kind read again says nothing more");
 
     static const RowKind kOther = {};
     before = g_problems;
@@ -88,6 +91,9 @@ static void TooManyRows() {
     check(n == PAGE_ROWS_MAX, "a page past PAGE_ROWS_MAX shows PAGE_ROWS_MAX rows");
     check(out.canary == 0x5a5a5a5a, "the shown rows stay inside PAGE_ROWS_MAX");
     saidProblem(before, "shows more than");
+    const int again = g_problems;
+    Menu_ShownRows(P_MORE, out.shown);
+    check(g_problems == again, "the long page read again says nothing more");
 }
 
 static void StackFull() {
@@ -116,6 +122,9 @@ static void NoCursorRow() {
     int before = g_problems;
     check(Menu_CursorRow() == NULL, "an empty page has no cursor row");
     saidProblem(before, "has no row the cursor can be on");
+    before = g_problems;
+    Menu_CursorRow();
+    check(g_problems == before, "the empty page read again says nothing more");
 
     static Row heads[2];
     heads[0].type = heads[1].type = R_HEADING;
