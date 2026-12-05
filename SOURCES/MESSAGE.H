@@ -71,8 +71,23 @@ extern S32 IsVoiceFileOnHD(S32 island);
 extern void InitLanguage(void);
 extern S32 GetLanguageCount(void);
 extern const char *GetLanguageName(S32 language);
+/* The Text language, stepped round the six; the game's text reloads at once. */
+extern void StepTextLanguage(S32 step);
 #ifdef CDROM
 extern S32 GetVoiceLanguageCount(void);
+/* The voice languages this copy has banks for, found once by InitLanguage: the US and
+   Brazilian CDs have English alone, GOG, Steam and the EA CD English, French and German. */
+extern S32 VoiceLanguagePresent(S32 language);
+extern S32 VoiceLanguagesPresentCount(void);
+/* The player chose no voices: None in the menu, or LanguageCD None or empty in lba2.cfg. */
+extern S32 VoicesChosenNone(void);
+/* The Voices row's choices: the languages present in order, then None. Steps round them;
+   choosing None turns the dialogue text on, as a game with no speech always has it. */
+extern void StepVoiceLanguage(S32 step);
+/* The choice as its row shows it: the index among the choices, None last. */
+extern S32 VoiceChoice(void);
+/* What lba2.cfg's LanguageCD says: the language's name, or None. */
+extern const char *VoiceLanguageConfigName(void);
 #endif
 extern void ReloadMultiTextFile(S32 file);
 extern S32 FindText(S32 text);

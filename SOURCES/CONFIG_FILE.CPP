@@ -546,7 +546,7 @@ static void WriteOwnedConfig(void) {
     DefFileBufferWriteString(
         "Language", GetLanguageName(Settings_ValueToPersist(Language, StoredLanguage, ForcedLanguage())));
 #ifdef CDROM
-    DefFileBufferWriteString("LanguageCD", GetLanguageName(LanguageCD));
+    DefFileBufferWriteString("LanguageCD", VoiceLanguageConfigName());
 #endif
 
     DefFileBufferWriteString("LastSave", PlayerName);

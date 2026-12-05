@@ -73,7 +73,7 @@ lba2.cfg stores user preferences and last-save info. Read at startup, written at
 | Version_US | int | any | -1 when absent | Read into `Version_US` and never used anywhere. Unrelated to `Version`. See [VERSIONS.md](VERSIONS.md#version_us) |
 | ShowDistribLogo | int | 0, 1 | 1 when `Version` is declared, 0 when it is not | Whether the publisher splash is drawn. Set via the `distrib logo` console command. The default is derived rather than stored, because a release that declares nothing ships no publisher branding either and a value read off the data is not grounds for showing one. Read only, never written back. See [VERSIONS.md](VERSIONS.md) |
 | Language | string | English, Français, Deutsch, Español, Italiano, Portugues | English | Must match `TabLanguage[]` exactly (case-insensitive) |
-| LanguageCD | string | Same as Language | English | Voice CD language; only used with CDROM build |
+| LanguageCD | string | Same as Language, or None | English | Voice language; only used with CDROM build. None or empty: no voices. A language the copy has no voices for, or a name not recognised, speaks the first language it has |
 | FlagKeepVoice | string | ON, OFF | ON | Keep voice files on HD |
 | MenuMouse | int | 0, 1 | 1 | 1 = menu cursor, hover/left-click confirm, wheel for sliders and save list; 0 = keyboard/joystick only (classic) |
 | MenuSystem | int | 0, 1 | 0 | Which menu Options opens: 0 = original (today's menu), 1 = lba2cc (the new menu, experimental; it lists the pages that have come over so far: Sound, and Advanced and reset with More options). Console `menu_system`. No preset sets it. See [MENU_PLAN.md](plan/MENU_PLAN.md#todays-menu-and-the-new-menu) |

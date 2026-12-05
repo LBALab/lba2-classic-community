@@ -50,9 +50,10 @@ play() {
     ! grep -q -- '--language: invalid' "$OUT" || fail "--language $2 was refused, so the run was in English"
     ! grep '^\[INFO\] menu: problem' "$LOG" || fail "More options traced a problem"
 }
-# The way to More options once the menu is open, all before frame 30: the hub opens on Sound,
-# Down is Advanced and reset, and Enter twice opens it and its More options row.
-TO_MORE="key down 2 8; key enter 2 14; key enter 2 20;"
+# The way to More options once the menu is open, all before frame 30: the hub opens on its
+# first row, Up comes round to Advanced and reset, its last, and Enter twice opens it and its
+# More options row.
+TO_MORE="key up 2 8; key enter 2 14; key enter 2 20;"
 # run <resolution> <language> <keys>: F4 opens the menu from play and its keys reach More options,
 # the keys walk it (the last of them Esc, back to Advanced and reset), and two Esc more close it.
 run() {
@@ -146,7 +147,7 @@ grep -q '\[INFO\] menu: open page=More options' "$LOG" || fail "More options did
 grep -q '\[INFO\] menu: close options' "$LOG" || fail "three F10 presses did not close the menu"
 
 # 7. Up held from play through F4 neither presses nor repeats; once let go, a press moves one row
-# (on the hub, from Sound round to Advanced and reset).
+# (on the hub, from its first row round to Advanced and reset).
 play 640x480 English "key up 150; key 61 3 20; key up 2 180; key esc 2 220"
 moves=$(grep -c '^\[INFO\] menu: cursor ' "$LOG")
 [ "$moves" = 1 ] || fail "Up held through the opening moved the cursor $moves times, want 1 (the press after it)"

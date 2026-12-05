@@ -105,3 +105,14 @@ MENU_LABEL_ADVANCED_RESET	Advanced and reset	Avancé et réinitialisation	Erweit
 MENU_LABEL_REVERSE_STEREO	Reverse stereo	Stéréo inverse	Stereo invertieren	Invertir canales estéreo	Ribaltare suono stereo	Estéreo inverso
 MENU_LABEL_OFF	Off	Non	Aus	No	No	Não
 MENU_LABEL_ON	On	Oui	An	Sí	Sì	Sim
+MENU_LABEL_NONE	None	Aucune	Keine	Ninguna	Nessuna	Nenhuma
+MENU_LABEL_LANGUAGE_INTERFACE	Language and interface	Langue et interface	Sprache und Oberfläche	Idioma e interfaz	Lingua e interfaccia	Idioma e interface
+MENU_LABEL_TEXT	Text	Texte	Text	Texto	Testo	Texto
+MENU_LABEL_VOICES	Voices	Voix	Stimmen	Voces	Voci	Vozes
+MENU_LABEL_SUBTITLES	Subtitles	Sous-titres	Untertitel	Subtítulos	Sottotitoli	Legendas
+MENU_LABEL_ENGLISH	English	English	English	English	English	English
+MENU_LABEL_FRANCAIS	Français	Français	Français	Français	Français	Français
+MENU_LABEL_DEUTSCH	Deutsch	Deutsch	Deutsch	Deutsch	Deutsch	Deutsch
+MENU_LABEL_ESPANOL	Español	Español	Español	Español	Español	Español
+MENU_LABEL_ITALIANO	Italiano	Italiano	Italiano	Italiano	Italiano	Italiano
+MENU_LABEL_PORTUGUES	Português	Português	Português	Português	Português	Português

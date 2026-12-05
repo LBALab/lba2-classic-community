@@ -35,7 +35,7 @@ Main Menu
 │   ├── Choose language [custom localized label]
 │   │   ├── Back (26)
 │   │   ├── Texts: <language> [custom localized label]
-│   │   └── Voices: <language> [custom localized label, CDROM builds]
+│   │   └── Voices: <language or None> [custom localized label, CDROM builds]
 │   ├── Advanced options [custom localized label]
 │   │   ├── Back (26)
 │   │   ├── Reverse stereo channels OFF/ON (12/13)
@@ -146,7 +146,7 @@ The main menu still uses only the six template actions (70–75). Top-level `Gam
 | Mechanism | Where | Notes |
 |-----------|--------|--------|
 | **`BuildCustomMenuText`** | [SOURCES/GAMEMENU.CPP](../SOURCES/GAMEMENU.CPP) (`DrawOneChoice`) | Rows use either `GetMultiText` (classic dialogue IDs) or synthetic menu IDs (e.g. `MENU_ID_CHOOSE_LANGUAGE`); new headings can use in-code UTF-8 strings converted to CP850 for the font. |
-| **Language submenu** (`GereLanguageMenu` / `LanguageMenu`) | Types 8 / 9 in `DoGameMenu` | 8: cycle UI text language (`Language`, left/right); `ReloadMultiTextFile` applies immediately. 9 (CDROM): cycle voice language (`LanguageCD`). |
+| **Language submenu** (`GereLanguageMenu` / `LanguageMenu`) | Types 8 / 9 in `DoGameMenu` | 8: cycle UI text language (`Language`, left/right); `ReloadMultiTextFile` applies immediately. 9 (CDROM): cycle voice language through the languages this copy has voices for, then None (`StepVoiceLanguage`). |
 | **`Language` / `LanguageCD` in lba2.cfg** | `InitLanguage()` / `WriteConfigFile()` | Read at startup; written at process exit with other settings (see [CONFIG.md](CONFIG.md)). Not flushed when leaving Options mid-session. |
 | **Long translated labels** | `DrawOneChoice` | If `SizeFont(string) > LargeurMenu`, the selected row scrolls the label horizontally inside the clip; unselected rows align left inside the bar. |
 | **Voice preview (Volume menu)** | `DrawOneChoice`, type 3 | Uses `SAMPLE_VOICE_MENU + LanguageCD` so the voice test matches CD/voice language. |
