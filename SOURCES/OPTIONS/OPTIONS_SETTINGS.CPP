@@ -446,19 +446,23 @@ int MenuSettings_Value(int s) {
     return t ? (int)*t->value : 0;
 }
 
+// how: the trace's verb, or NULL when the caller traces the change itself.
 static void PutValue(int s, int value, const char *how) {
     const T_SETTING *t = LiveOf(s);
     if (!t || value == MenuSettings_Value(s))
         return;
     Settings_Apply(t, (S32)value);
+    if (!how)
+        return;
     char buf[32];
     Menu_Trace("%s %s=%s", how, MenuSettings_Def(s).id, MenuSettings_ValueText(s, buf, sizeof buf, 0));
 }
 
+// Quiet, as the prototype's: its caller, a slider dragged with the pointer, traces the change.
 bool MenuSettings_Put(int s, int value) {
     if (!LiveOf(s) || value < 0 || value > MenuSettings_Def(s).max)
         return false;
-    PutValue(s, value, "put");
+    PutValue(s, value, NULL);
     return true;
 }
 
