@@ -97,6 +97,11 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   configures, with no Python. A row without six translations, an id twice or
   printf markers that differ from the English stops the configure step.
 
+- The Vita build no longer fails when the code happens to end just short of
+  a 64 KiB boundary: the linker keeps room for `vita-elf-create`'s tables
+  there. About one change in 24 to the code's size used to stop packaging
+  with "segment 1 overlaps".
+
 ### Stability & fixes
 
 - In German, the Options page's Advanced options row reads "Erweiterte
