@@ -114,7 +114,8 @@ engine. lba2cc does not carry these over:
   on by default (#839).
 - **Background and Font rows** on Language and interface: lba2cc has neither the Twinsun
   background nor the Zilla Slab face, so its page has the three language rows, and its hub help
-  for the page names the languages alone.
+  for the page names the languages alone. The first interface row to come over brings the
+  prototype's line, "The game's language and how the interface looks."
 - **Rows that stand in for work not done here.** Image stands in for the filters (#835, open
   question 2), Invert camera and Camera speed for the invert and sensitivity rows (open
   question 3), Button names for the prompts #371 adds, the Console row's version for lba2cc's

@@ -45,8 +45,10 @@ static const Row kHubRows[] = {
 };
 
 // The prototype's Background and Font rows are the bench's own (its Twinsun, its Zilla Slab):
-// lba2cc has neither, so its page has the three language rows. Voices is there when the copy
-// has voices in any language.
+// lba2cc has neither, so its page has the three language rows, and the hub's help for the page
+// (MENU_HELP_LANGUAGE_INTERFACE) names the languages alone. When interface rows come over, it
+// becomes the prototype's "The game's language and how the interface looks." Voices is there
+// when the copy has voices in any language.
 static const Row kLangRows[] = {
     RETURN_ROW,
     SETTING_ROW(S_TEXT_LANG),
