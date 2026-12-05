@@ -309,11 +309,8 @@ static int WithMore(const char **in, const MenuText *inWords, int n, S32 voiceW,
 
 // A legend word's English: what the record writes and the pointer's keys are found by. The
 // legend's own words (MENU_LABEL_LEGEND_*: its Back is the menu before, not the Back an action
-// names, walking backwards) keep "legend|" before their English, to tell them apart.
-static const char *LegendEn(MenuText w) {
-    const char *e = MenuText_En(w);
-    return !strncmp(e, "legend|", 7) ? e + 7 : e;
-}
+// names, walking backwards) keep "legend|" before their English, which MenuText_En leaves out.
+static const char *LegendEn(MenuText w) { return MenuText_En(w); }
 
 // A legend word in the Text language. Keys and buttons still names its words by their English:
 // "legend|Back" first for those, as for the ids above.

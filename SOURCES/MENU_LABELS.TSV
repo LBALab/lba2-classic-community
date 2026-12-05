@@ -136,4 +136,5 @@ MENU_LABEL_OUTDOORS_CAMERA	Outdoors camera	Caméra extérieure	Kamera draußen	C
 MENU_LABEL_INDOORS_CAMERA	Indoors camera	Caméra intérieure	Kamera drinnen	Cámara interior	Telecamera interni	Câmara interior
 MENU_LABEL_MOVIE_CAMERA	Movie camera	Caméra cinéma	Filmkamera	Cámara de cine	Telecamera cinema	Câmara de cinema
 MENU_LABEL_AUTO	Auto	Auto	Auto	Auto	Auto	Auto
-MENU_LABEL_FOLLOW	Follow	Suivie	Folgend	Seguir	Segue	Seguir
+MENU_LABEL_FOLLOW	Follow	Suivi	Folgen	Seguir	Segui	Seguir
+MENU_LABEL_CAMERA_CLASSIC	camera|Classic	Classique	Klassisch	Clásica	Classica	Clássica
