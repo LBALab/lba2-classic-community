@@ -8,10 +8,10 @@
 // form, a row's kind, a number's step, a choice's names, the experimental mark) is in the
 // menu's own table below, keyed by console name: the start of the menu plan's step S2.
 //
-// The Options pages' settings (S_*) come over a page at a time (the plan's M2): Sound's are
-// rows of the settings tables, as More options' are; Language and interface's are the game's
-// own globals, stepped as today's rows step them; the rest, and the presets (M4), answer as
-// nothing until their page comes.
+// The Options pages' settings (S_*) come over a page at a time (the plan's M2): Sound's and the
+// Outdoors and Indoors cameras are rows of the settings tables, as More options' are; Language
+// and interface's, Display and graphics' and Movie camera are stepped as today's rows step them;
+// the rest, and the presets (M4), answer as nothing until their page comes.
 #include "OPTIONS_SETTINGS.H"
 
 #include "OPTIONS.H"        /* Menu_NoteScreen */
@@ -399,6 +399,10 @@ static PageSetting kPageSettings[] = {
     {S_VOICES, "snd_voice", {"voices", HQR(20), K_SLIDER, 127, {NO_TEXT}, 0, 0, false, HELP(MENU_HELP_VOICES), NO_TEXT}},
     {S_MUSIC, "snd_music", {"music", HQR(21), K_SLIDER, 127, {NO_TEXT}, 0, 0, false, HELP(MENU_HELP_MUSIC), NO_TEXT}},
     {S_REVERSE, "snd_reverse_stereo", {"reverse_stereo", LABEL(MENU_LABEL_REVERSE_STEREO), K_TOGGLE, 1, {LABEL(MENU_LABEL_OFF), LABEL(MENU_LABEL_ON)}, 0, 0, false, HELP(MENU_HELP_REVERSE_STEREO), NO_TEXT}},
+    // Today's Camera page's two switches, the Auto camera and the interior camera. Their Classic
+    // is the camera's ("camera|Classic"), as today's page has it: feminine where camera is.
+    {S_CAM_OUT, "cam_follow", {"cam_out", LABEL(MENU_LABEL_OUTDOORS_CAMERA), K_CHOICE, 1, {LABEL(MENU_LABEL_CAMERA_CLASSIC), LABEL(MENU_LABEL_AUTO)}, 0, 0, false, HELP(MENU_HELP_CAM_OUT), NO_TEXT}},
+    {S_CAM_IN, "cam_interior", {"cam_in", LABEL(MENU_LABEL_INDOORS_CAMERA), K_CHOICE, 1, {LABEL(MENU_LABEL_CAMERA_CLASSIC), LABEL(MENU_LABEL_FOLLOW)}, 0, 0, false, HELP(MENU_HELP_CAM_IN), NO_TEXT}},
 };
 // clang-format on
 enum { PAGE_SETTING_COUNT = sizeof kPageSettings / sizeof kPageSettings[0] };
@@ -408,8 +412,9 @@ enum { PAGE_SETTING_COUNT = sizeof kPageSettings / sizeof kPageSettings[0] };
 // today's Choose language and Display text rows write them (the plan: rows of their own until
 // S3 gives them settings rows). Display and graphics' rows are today's Display rows, which
 // write lba2.cfg their own way (Resolution at once, Vsync marked as set this run, Scaling as the
-// backend takes it). Each steps as today's row does, through the same game call, so the two
-// menus do the same thing and lba2.cfg is written as today's writes it.
+// backend takes it). Movie camera's settings-table row has no console name to find it by. Each
+// steps as today's row does, through the same game call, so the two menus do the same thing and
+// lba2.cfg is written as today's writes it.
 struct OwnSetting {
     int s;
     int (*value)();
@@ -488,6 +493,24 @@ static int DitherValue() { return Options_GameRenderValue(1); }
 static void DitherStep(int dir) { Options_GameRenderStep(1, dir); }
 static int ScalingValue() { return Options_GameRenderValue(2); }
 static void ScalingStep(int dir) { Options_GameRenderStep(2, dir); }
+// Movie camera is lba2.cfg's AllCameras, today's Advanced options row, the 1997 scenario
+// cameras. Its row has no console name, so it is found by its key. It turns between 0 and 1:
+// a hand-written 2 reads On and turns to 0, where today's row makes it 3.
+static const T_SETTING *MovieCameraRow() {
+    static const T_SETTING *row = ConfigFile_Setting("AllCameras");
+    static bool told;
+    if (!row && !told) {
+        told = true;
+        Menu_Trace("problem Options: no setting is keyed AllCameras");
+    }
+    return row;
+}
+static int MovieCameraValue() { return MovieCameraRow() && *MovieCameraRow()->value ? 1 : 0; }
+static void MovieCameraStep(int dir) {
+    (void)dir;
+    if (MovieCameraRow())
+        Settings_Apply(MovieCameraRow(), MovieCameraValue() ? 0 : 1);
+}
 // clang-format off: as kPageSettings above.
 static OwnSetting kOwnSettings[] = {
     {S_TEXT_LANG, TextValue, TextStep, TextTraced, NULL, false, {"text_lang", LABEL(MENU_LABEL_TEXT), K_CHOICE, LANG_COUNT - 1, {LABEL(MENU_LABEL_ENGLISH), LABEL(MENU_LABEL_FRANCAIS), LABEL(MENU_LABEL_DEUTSCH), LABEL(MENU_LABEL_ESPANOL), LABEL(MENU_LABEL_ITALIANO), LABEL(MENU_LABEL_PORTUGUES)}, 0, 0, false, HELP(MENU_HELP_TEXT_LANG), NO_TEXT}},
@@ -506,6 +529,7 @@ static OwnSetting kOwnSettings[] = {
     {S_TEXFILTER, TexFilterValue, TexFilterStep, NULL, NULL, false, {"texture_filter", LABEL(MENU_LABEL_TEXTURE_FILTER), K_CHOICE, 2, {LABEL(MENU_LABEL_OFF), LABEL(MENU_LABEL_HORIZONTAL), LABEL(MENU_LABEL_BILINEAR)}, 0, 0, false, HELP(MENU_HELP_TEXTURE_FILTER), NO_TEXT}},
     {S_DITHER, DitherValue, DitherStep, NULL, NULL, false, {"dither", LABEL(MENU_LABEL_DITHERING), K_TOGGLE, 1, {LABEL(MENU_LABEL_OFF), LABEL(MENU_LABEL_ON)}, 0, 0, false, HELP(MENU_HELP_DITHERING), NO_TEXT}},
     {S_SCALING, ScalingValue, ScalingStep, NULL, NULL, false, {"scaling", LABEL(MENU_LABEL_SCALING), K_CHOICE, 2, {LABEL(MENU_LABEL_NEAREST), LABEL(MENU_LABEL_LINEAR), LABEL(MENU_LABEL_PIXEL_ART)}, 0, 0, false, HELP(MENU_HELP_SCALING), NO_TEXT}},
+    {S_MOVIE_CAM, MovieCameraValue, MovieCameraStep, NULL, NULL, false, {"movie_cam", LABEL(MENU_LABEL_MOVIE_CAMERA), K_TOGGLE, 1, {LABEL(MENU_LABEL_OFF), LABEL(MENU_LABEL_ON)}, 1, 1, false, HELP(MENU_HELP_MOVIE_CAM), NO_TEXT}},
 };
 // clang-format on
 enum { OWN_SETTING_COUNT = sizeof kOwnSettings / sizeof kOwnSettings[0] };

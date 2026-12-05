@@ -27,7 +27,7 @@ times every fixture, reports the ones over their tier's budget, and keeps the ti
 Attaching the run record to a PR that touches engine behaviour is the cheapest way to show the
 suite still passes, since CI cannot say so.
 
-104 fixtures: 55 small, 37 medium, 12 big.
+105 fixtures: 55 small, 38 medium, 12 big.
 
 | Fixture | Tier | What it pins | Also needs |
 |---|---|---|---|
@@ -86,6 +86,7 @@ suite still passes, since CI cannot say so.
 | [test_jump_takeoff_foot.sh](test_jump_takeoff_foot.sh) | small | The running jump takes off from whichever foot is down, and the press frame decides which. | - |
 | [test_load.sh](test_load.sh) | small | --load: restore a save before the loop, then advance and dump. | save fixture |
 | [test_melee_throttle.sh](test_melee_throttle.sh) | small | The fixed-timestep throttle must not drop the hero's melee press EDGE (#407 case 1). | - |
+| [test_menu_controls.sh](test_menu_controls.sh) | medium | The new menu's Controls and camera page (SOURCES/OPTIONS/, docs/plan/MENU_PLAN.md M2), walked by its keys from play. | - |
 | [test_menu_display.sh](test_menu_display.sh) | medium | The new menu's Display and graphics page (SOURCES/OPTIONS/, docs/plan/MENU_PLAN.md M2), walked by its keys from play. | - |
 | [test_menu_hub_sound.sh](test_menu_hub_sound.sh) | medium | The new menu's hub and its Sound page (SOURCES/OPTIONS/, docs/plan/MENU_PLAN.md M2), walked by their keys from play. | - |
 | [test_menu_language.sh](test_menu_language.sh) | medium | The new menu's Language and interface page (SOURCES/OPTIONS/, docs/plan/MENU_PLAN.md M2), walked by its keys from play. | - |

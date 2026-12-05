@@ -36,12 +36,13 @@ const char *kMenuCommit = LBA2_COMMIT_STRING;
 // clang-format on
 
 // The hub, as the prototype has it, with the pages that have come over. Still to come: What's
-// new (M5), the preset row (M4), Controls and camera.
+// new (M5) and the preset row (M4).
 static const Row kHubRows[] = {
     {R_RETURN, LABEL(MENU_LABEL_RETURN_GAME), 0, HELP(MENU_HELP_RETURN_GAME), NULL, NULL, NO_TEXT},
     {R_CATEGORY, LABEL(MENU_LABEL_LANGUAGE_INTERFACE), P_LANG, HELP(MENU_HELP_LANGUAGE_INTERFACE), NULL, NULL, NO_TEXT},
     {R_CATEGORY, LABEL(MENU_LABEL_DISPLAY_GRAPHICS), P_DISPLAY, HELP(MENU_HELP_DISPLAY_GRAPHICS), NULL, NULL, NO_TEXT},
     {R_CATEGORY, LABEL(MENU_LABEL_SOUND), P_SOUND, HELP(MENU_HELP_SOUND), NULL, NULL, NO_TEXT},
+    {R_CATEGORY, LABEL(MENU_LABEL_CONTROLS_CAMERA), P_CONTROLS, HELP(MENU_HELP_CONTROLS_CAMERA), NULL, NULL, NO_TEXT},
     {R_CATEGORY, LABEL(MENU_LABEL_ADVANCED_RESET), P_ADVANCED, HELP(MENU_HELP_ADVANCED_RESET), NULL, NULL, NO_TEXT},
 };
 
@@ -83,6 +84,19 @@ static const Row kSoundRows[] = {
     SETTING_ROW(S_REVERSE),
 };
 
+// The prototype's rows but three. Keys and buttons opens today's Controller page, the 1997
+// keyboard and gamepad screens, until the page of its own comes (M6; open question 14, decided
+// 2026-12-05). Button names waits for the button prompts it names. Invert camera and Camera
+// speed stay on More options, as the mouse's and the stick's own rows, until open question 3
+// says how many rows they take.
+static const Row kControlsRows[] = {
+    RETURN_ROW,
+    {R_ACTION, LABEL(MENU_LABEL_KEYS_BUTTONS), A_KEYS, HELP(MENU_HELP_KEYS_BUTTONS), NULL, NULL, NO_TEXT},
+    SETTING_ROW(S_CAM_OUT),
+    SETTING_ROW(S_CAM_IN),
+    SETTING_ROW(S_MOVIE_CAM),
+};
+
 // Advanced and reset, with the one row that has come over: More options. Still to come: Fix
 // retail bugs (a More options row until then), Console, Reset settings and its undo.
 static const Row kAdvancedRows[] = {
@@ -106,7 +120,7 @@ Page g_menuPages[P_COUNT] = {
     PAGE(LABEL(MENU_LABEL_LANGUAGE_INTERFACE), kLangRows),
     PAGE(LABEL(MENU_LABEL_DISPLAY_GRAPHICS), kDisplayRows),
     PAGE(LABEL(MENU_LABEL_SOUND), kSoundRows),
-    NO_ROWS("controls"),
+    PAGE(LABEL(MENU_LABEL_CONTROLS_CAMERA), kControlsRows),
     PAGE(LABEL(MENU_LABEL_ADVANCED_RESET), kAdvancedRows),
     NO_ROWS("original"),
 };

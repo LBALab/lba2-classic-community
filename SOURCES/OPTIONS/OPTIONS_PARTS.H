@@ -71,7 +71,7 @@ struct Page {
     const Row *rows;
     int count;
     const PageHooks *hooks; // NULL: a list of rows
-    bool keepsReturn;       // it shows its Return row (the "original" fixture alone)
+    bool keepsReturn;       // it shows its Return row (the "original" fixture, Keys and buttons' stand-in)
 };
 
 // What a row shows besides its label, for the views to draw: a kind says what it shows, and

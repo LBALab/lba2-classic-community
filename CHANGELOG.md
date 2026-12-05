@@ -71,8 +71,9 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   default. So far the new menu has a Language and interface page (Text,
   Voices and Subtitles), a Display and graphics page (Resolution, Renderer,
   Fullscreen, Vsync and the software renderer's three rows), a Sound page (the
-  volumes and Reverse stereo) and an Advanced and reset page that opens More
-  options.
+  volumes and Reverse stereo), a Controls and camera page (Keys and buttons,
+  which opens today's Controller page, and the Outdoors, Indoors and Movie
+  cameras) and an Advanced and reset page that opens More options.
 
 ### Developer tools
 

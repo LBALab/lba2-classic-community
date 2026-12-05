@@ -137,9 +137,18 @@ static const char *SysText(int num) {
 const char *MenuText_In(MenuText t, int lang) {
     assert(lang >= 0 && lang < LANG_COUNT && "a Text language");
     switch (t.from) {
-    case TEXT_LABEL:
+    case TEXT_LABEL: {
         assert(t.id < MENU_LABEL_COUNT && "a MENU_LABEL_* id");
-        return Lang_LabelText(t.id, lang);
+        // A row that means something else than another of the same English keeps a prefix
+        // before its English ("legend|Back", "camera|Classic"); English reads what follows it.
+        const char *s = Lang_LabelText(t.id, lang);
+        if (lang == 0) {
+            size_t word = strcspn(s, "| ");
+            if (word > 0 && s[word] == '|')
+                return s + word + 1;
+        }
+        return s;
+    }
     case TEXT_HELP:
         assert(t.id < MENU_HELP_COUNT && "a MENU_HELP_* id");
         return Lang_Text(t.id, lang);
@@ -904,6 +913,7 @@ bool Options_GameSoundPreview(int s) {
     return false;
 }
 S32 Options_GameSoundPageOpen(void) { return GameMenu_SoundPageOpen(); }
+void Options_GameControllerPage(void) { GereControllerMenu(); }
 void Options_GameSoundPageClose(S32 wasPaused) { GameMenu_SoundPageClose(wasPaused); }
 
 bool Host_Fullscreen() { return DisplayFullScreen != 0; }

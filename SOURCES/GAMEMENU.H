@@ -80,6 +80,9 @@ extern S32 GameMenu_VSync(void);
 extern void GameMenu_ToggleVSync(void);
 extern S32 GameMenu_RenderValue(S32 row);
 extern void GameMenu_RenderStep(S32 row, S32 dir);
+/* Today's Controller page, the keyboard and gamepad binding screens, which the new menu's Keys
+   and buttons row opens until it has a page of its own. */
+extern S32 GereControllerMenu(void);
 /*--------------------------------------------------------------------------*/
 extern void DrawGameMenu(U16 *ptrmenu, S32 justone);
 /*--------------------------------------------------------------------------*/
