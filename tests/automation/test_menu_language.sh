@@ -32,9 +32,9 @@ trap 'rm -f "$OUT"; _lib_cleanup' EXIT # and lib.sh's, which this one replaces
 # settled. With no language the cfg's is used, so lba2.cfg keeps what the menu chose.
 play() {
     rm -f "$LOG" "$CFG"
-    local lang=()
-    [ -n "$2" ] && lang=(--language "$2")
-    timeout "$LBA2_TEST_TIMEOUT" "$LBA2_BIN" --headless --no-autosave ${lang[@]+"${lang[@]}"} \
+    local langarg=()
+    [ -n "$2" ] && langarg=(--language "$2")
+    timeout "$LBA2_TEST_TIMEOUT" "$LBA2_BIN" --headless --no-autosave ${langarg[@]+"${langarg[@]}"} \
         --resolution "$1" --vsync on ${NO_PACE[@]+"${NO_PACE[@]}"} --load "$(engine_path "$SAVE")" \
         --exec-at 60 "menutrace 1; menu_system 1; $3" --fixed-dt 16 --tick 300 --exit >"$OUT" 2>&1 \
         || fail "run '$3' at $1 in ${2:-the cfg language} returned non-zero"
