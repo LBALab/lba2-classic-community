@@ -23,6 +23,8 @@ The [wrapper](../scripts/dev/build-vita.sh) builds that cached image, runs the [
 
 Build files stay in `out/build/vita/`, separate from desktop builds. [vita-package.cmake](../cmake/vita-package.cmake) owns the title ID and derives the `NN.NN` package version from the major and minor components of the root `VERSION` file: `0.13.2-dev` becomes `00.13`, and `1.0.0` becomes `01.00`. Patch numbers, prerelease suffixes and build metadata are deliberately omitted, so patch releases share a Vita package version. Each retained component must fit in two digits; larger values fail configuration rather than wrap or truncate. The engine retains its full version, and changing `VERSION` refreshes package metadata on the next build. Changing the title ID creates a different installed application. Keep it stable for upgrades.
 
+`vita-elf-create` writes its tables after the code segment, and the SDK's linker script starts the data segment on the next 64 KiB boundary. [vita-sce-room.ld](../cmake/vita-sce-room.ld) keeps 8 KiB free before that boundary, so a build whose code happens to end just short of one still packages instead of failing with "segment 1 overlaps". The space is in the address map only; the files do not grow.
+
 LiveArea images in [packaging/vita/](../packaging/vita/) are generated from the existing [application icon](../packaging/lba2cc.png), not retail assets. After changing that source, run `python3 scripts/packaging/make-vita-icons.py` with Pillow installed and include the regenerated images. The generator produces PNG-8 indexed palettes, as required by the [VitaSDK image guidance](https://github.com/vitasdk/samples#notes-on-images). Normal cross-builds consume the committed images and need no Pillow.
 
 ## Install and supply game data
