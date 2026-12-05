@@ -71,6 +71,15 @@ extern void DrawOneChoice(S32 x, S32 y, S32 type, S32 num, S32 select);
 extern S32 GameMenu_PreviewVolume(S32 type);
 extern S32 GameMenu_SoundPageOpen(void);
 extern void GameMenu_SoundPageClose(S32 wasPaused);
+/* Today's Display rows, which the new menu's Display and graphics page steps too: the
+   resolution round the list (TRUE when it switched), Fullscreen, Vsync, and the rendering rows
+   (0 Texture filter, 1 Dithered shading, 2 Scaling) as each shows and steps. */
+extern S32 GameMenu_StepResolution(S32 dir);
+extern void GameMenu_ToggleFullscreen(void);
+extern S32 GameMenu_VSync(void);
+extern void GameMenu_ToggleVSync(void);
+extern S32 GameMenu_RenderValue(S32 row);
+extern void GameMenu_RenderStep(S32 row, S32 dir);
 /*--------------------------------------------------------------------------*/
 extern void DrawGameMenu(U16 *ptrmenu, S32 justone);
 /*--------------------------------------------------------------------------*/

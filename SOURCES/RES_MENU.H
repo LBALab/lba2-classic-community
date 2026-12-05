@@ -27,10 +27,12 @@ extern "C" {
 #define DISPLAY_MENU_MAX_ENTRIES 8
 
 /* A single row in the resolution sub-page. label is the rendered text,
-   e.g. "640x480 (Classic)" or "1280x720". */
+   e.g. "640x480 (Classic)" or "1280x720"; classic is TRUE on the catalog's
+   classic anchor, for a menu that words the tag itself. */
 typedef struct {
     U32 w;
     U32 h;
+    S32 classic;
     char label[48];
 } DisplayEntry;
 
