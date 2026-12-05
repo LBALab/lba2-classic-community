@@ -184,6 +184,14 @@ order:
 `GetLanguageCount()` returns `NB_LANGUAGES`; `GetLanguageName()` maps an index to `TabLanguage[]`,
 falling back to index 1 when out of range.
 
+The voice language is the cfg's `LanguageCD`, read by `InitLanguage()` too. The game was voiced in
+English, French and German only, and not every copy has all three: GOG, Steam and the EA CD do,
+the US and Brazilian Activision CDs have English alone. `InitLanguage()` looks for each language's
+`GAM` bank once, through the file layer, so a disc image counts as a folder does, and logs
+"Voices in this copy". A language the copy has no bank for speaks the first one it has. `None`, or
+an empty value, means no voices, and the cfg keeps it. The Voices row in both menus offers the
+languages present, then None (`StepVoiceLanguage`).
+
 Two traps here:
 
 - **`S32 Language = 1; // English` ([MESSAGE.CPP:168](../SOURCES/MESSAGE.CPP#L168)) is a stale

@@ -261,6 +261,11 @@ S32 LanguageCD = 0; // English, i.e. TabLanguage[0]
 S32 NbFileOnHD = 0; // No File for the moment
 S32 MaxVoice = 0;
 
+/* The voice languages: ListLanguage's first three, the only ones the game was voiced in. */
+#define VOICE_LANGUAGES 3
+static U32 VoicesPresent = 0;  // a bit per voice language with a bank in this copy
+static S32 VoicesNone = FALSE; // the player chose no voices (VoicesChosenNone)
+
 #endif
 //-----------------------------------------------------------------------------
 
@@ -364,6 +369,32 @@ static S32 FindLanguage(const char *name) {
     return -1;
 }
 
+#ifdef CDROM
+/* A voice language is present when its GAM bank opens through the file layer, from the
+   install's VOX folder or a mounted disc image alike. Every voiced copy has a GAM bank per
+   language it was voiced in (EN_GAM.VOX ...), and the island banks with it. */
+static void FindVoiceLanguages(void) {
+    char fileName[ADELINE_MAX_PATH];
+    char path[ADELINE_MAX_PATH];
+    VoicesPresent = 0;
+    for (S32 n = 0; n < VOICE_LANGUAGES; n++) {
+        snprintf(fileName, ADELINE_MAX_PATH, "%s%s%s", ListLanguage[n], ListFileText[START_FILE_ISLAND - 1], EXT_VOX);
+        GetVoicePath(path, ADELINE_MAX_PATH, fileName);
+        if (FileSize(path) > 0)
+            VoicesPresent |= 1u << n;
+    }
+    Log_Info("Voices in this copy: %s%s%s%s", (VoicesPresent & 1u) ? "EN " : "", (VoicesPresent & 2u) ? "FR " : "",
+             (VoicesPresent & 4u) ? "DE " : "", VoicesPresent ? "" : "none");
+}
+
+static S32 FirstVoiceLanguage(void) {
+    for (S32 n = 0; n < VOICE_LANGUAGES; n++)
+        if (VoiceLanguagePresent(n))
+            return n;
+    return 0;
+}
+#endif
+
 void InitLanguage() {
     char string[256];
     S32 n;
@@ -390,18 +421,26 @@ void InitLanguage() {
 #ifdef CDROM
     // Attention: Voix toujours Valides !!!
     strcpy(string, DefFileBufferReadStringDefault("LanguageCD", TabLanguage[0]));
+    FindVoiceLanguages();
 
-    /* No usable voice language means no speech: there is no VOX prefix to pick
-       (ListLanguage is indexed by this), so it cannot be guessed. An empty
-       LanguageCD is how a release with no voices installed says so, and stays
-       silent; anything else non-empty is a config error worth reporting. */
+    /* None, or an empty LanguageCD (how a release with no voices installed says so),
+       means no voices; a 1997 lba2.cfg takes None too. Any other name speaks: a language
+       this copy has no voices for (French voices on the US CD, from a cfg carried over),
+       or a name not recognised, speaks the first language the copy has instead. */
     n = FindLanguage(string);
-    FlagSpeak = (n >= 0);
-    if (n >= 0) {
+    VoicesNone = (string[0] == '\0' || !strcasecmp(string, "None"));
+    if (!VoicesNone) {
+        if (n < 0) {
+            n = FirstVoiceLanguage();
+            Log_Warn("LanguageCD '%s' not recognised, using %s", string, TabLanguage[n]);
+        } else if (!VoiceLanguagePresent(n) && VoiceLanguagesPresentCount() > 0) {
+            Log_Warn("LanguageCD '%s' has no voices in this copy, using %s", string,
+                     TabLanguage[FirstVoiceLanguage()]);
+            n = FirstVoiceLanguage();
+        }
         LanguageCD = n;
-    } else if (string[0] != '\0') {
-        Log_Warn("LanguageCD '%s' not recognised, no speech", string);
     }
+    FlagSpeak = !VoicesNone && VoiceLanguagePresent(LanguageCD);
 
     if (!SamplesEnable)
         FlagSpeak = FALSE; // No Sound PC
@@ -434,10 +473,81 @@ const char *GetLanguageName(S32 language) {
     return TabLanguage[language];
 }
 
+/*-------------------------------------------------------------------------*/
+void StepTextLanguage(S32 step) {
+    const S32 count = GetLanguageCount();
+
+    if (count <= 0) {
+        return;
+    }
+
+    Language += step;
+    if (Language < 0)
+        Language = count - 1;
+    if (Language >= count)
+        Language = 0;
+
+    ReloadMultiTextFile(0);
+}
+
 #ifdef CDROM
 /*-------------------------------------------------------------------------*/
 S32 GetVoiceLanguageCount(void) {
-    return 3;
+    return VOICE_LANGUAGES;
+}
+
+/*-------------------------------------------------------------------------*/
+S32 VoiceLanguagePresent(S32 language) {
+    return language >= 0 && language < VOICE_LANGUAGES && (VoicesPresent & (1u << language)) != 0;
+}
+
+S32 VoiceLanguagesPresentCount(void) {
+    S32 count = 0;
+    for (S32 n = 0; n < VOICE_LANGUAGES; n++)
+        count += VoiceLanguagePresent(n) ? 1 : 0;
+    return count;
+}
+
+S32 VoicesChosenNone(void) {
+    return VoicesNone;
+}
+
+S32 VoiceChoice(void) {
+    S32 at = 0;
+    for (S32 n = 0; n < VOICE_LANGUAGES; n++) {
+        if (!VoiceLanguagePresent(n))
+            continue;
+        if (!VoicesNone && n == LanguageCD)
+            return at;
+        at++;
+    }
+    return at; // None, after the languages
+}
+
+void StepVoiceLanguage(S32 step) {
+    S32 choices[VOICE_LANGUAGES + 1];
+    S32 count = 0;
+    for (S32 n = 0; n < VOICE_LANGUAGES; n++)
+        if (VoiceLanguagePresent(n))
+            choices[count++] = n;
+    choices[count++] = -1; // None
+    S32 at = VoiceChoice();
+    if (at >= count)
+        at = count - 1;
+    at = ((at + step) % count + count) % count;
+    if (choices[at] < 0) {
+        VoicesNone = TRUE;
+        FlagSpeak = FALSE;
+        FlagDisplayText = TRUE; // with no speech, the text is the dialogue
+    } else {
+        VoicesNone = FALSE;
+        LanguageCD = choices[at];
+        FlagSpeak = SamplesEnable;
+    }
+}
+
+const char *VoiceLanguageConfigName(void) {
+    return VoicesNone ? "None" : GetLanguageName(LanguageCD);
 }
 #endif
 

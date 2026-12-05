@@ -526,7 +526,8 @@ static void BuildCustomMenuText(S32 num, char *string) {
 
     case MENU_ID_VOICE_LANGUAGE:
 #ifdef CDROM
-        FormatUtf8ToCp850(string, 256, GetLocalizedMenuLabel(MENU_LABEL_VOICE_LANGUAGE), GetLanguageName(LanguageCD));
+        FormatUtf8ToCp850(string, 256, GetLocalizedMenuLabel(MENU_LABEL_VOICE_LANGUAGE),
+                          VoicesChosenNone() ? GetLocalizedMenuLabel(MENU_LABEL_NONE) : GetLanguageName(LanguageCD));
 #else
         string[0] = 0;
 #endif
@@ -608,19 +609,7 @@ static void BuildCustomMenuText(S32 num, char *string) {
 }
 
 static void CycleTextLanguage(S32 step) {
-    const S32 count = GetLanguageCount();
-
-    if (count <= 0) {
-        return;
-    }
-
-    Language += step;
-    if (Language < 0)
-        Language = count - 1;
-    if (Language >= count)
-        Language = 0;
-
-    ReloadMultiTextFile(0);
+    StepTextLanguage(step);
 }
 
 // Apply a resolution chosen from the sub-page. Switches live via Res_Switch,
@@ -683,30 +672,9 @@ static void ApplyResolutionChoice(U32 w, U32 h) {
 }
 
 #ifdef CDROM
-static void ClampVoiceLanguage(void) {
-    const S32 count = GetVoiceLanguageCount();
-
-    if (LanguageCD < 0 OR LanguageCD >= count) {
-        LanguageCD = 0; // English, i.e. TabLanguage[0]
-    }
-}
-
+// The languages this copy has voices for, then None (MESSAGE.CPP StepVoiceLanguage).
 static void CycleVoiceLanguage(S32 step) {
-    const S32 count = GetVoiceLanguageCount();
-
-    if (count <= 0) {
-        return;
-    }
-
-    ClampVoiceLanguage();
-
-    LanguageCD += step;
-    if (LanguageCD < 0)
-        LanguageCD = count - 1;
-    if (LanguageCD >= count)
-        LanguageCD = 0;
-
-    FlagSpeak = SamplesEnable;
+    StepVoiceLanguage(step);
 }
 #endif
 
@@ -3319,10 +3287,6 @@ S32 GereVolumeMenu(void) {
 S32 GereLanguageMenu(void) {
     S32 select;
     S32 flag = 0;
-
-#ifdef CDROM
-    ClampVoiceLanguage();
-#endif
 
     CopyScreen(Screen, Log);
     BoxStaticAdd(0, 0, ModeDesiredX - 1, ModeDesiredY - 1);
