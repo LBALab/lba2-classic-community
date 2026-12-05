@@ -17,12 +17,22 @@
 // Keys and buttons and More options set theirs as they make their pages.
 static const RowKind *g_kinds[R_COUNT];
 static const RowKind kPlainKind = {};
+// Each guard below keeps its assert and, in a release build where the assert is gone, says the
+// problem in the trace and carries on safely: a row of no kind is a plain row.
 const RowKind &Menu_KindOf(const Row &r) {
     assert(r.type >= 0 && r.type < R_COUNT && "a row's kind is one of RowType");
+    if (r.type < 0 || r.type >= R_COUNT) {
+        Menu_Trace("problem a row of kind %d, past RowType's %d", (int)r.type, (int)R_COUNT);
+        return kPlainKind;
+    }
     return g_kinds[r.type] ? *g_kinds[r.type] : kPlainKind;
 }
 void Menu_SetRowKind(RowType type, const RowKind *kind) {
     assert(type >= 0 && type < R_COUNT && "a row's kind is one of RowType");
+    if (type < 0 || type >= R_COUNT) {
+        Menu_Trace("problem a kind set for row kind %d, past RowType's %d", (int)type, (int)R_COUNT);
+        return;
+    }
     g_kinds[type] = kind;
 }
 static void SetOwnKinds();
@@ -128,9 +138,15 @@ int Menu_ShownRows(int page, int *out) {
     const Page &p = g_menuPages[page];
     assert(p.count <= PAGE_ROWS_MAX && "PAGE_ROWS_MAX holds every page's rows");
     int n = 0;
-    for (int i = 0; i < p.count; i++)
-        if (RowShown(p, i))
-            out[n++] = i;
+    for (int i = 0; i < p.count; i++) {
+        if (!RowShown(p, i))
+            continue;
+        if (n == PAGE_ROWS_MAX) { // the rows past it are not shown
+            Menu_Trace("problem page %s shows more than %d rows (PAGE_ROWS_MAX)", MenuText_En(p.name), (int)PAGE_ROWS_MAX);
+            break;
+        }
+        out[n++] = i;
+    }
     return n;
 }
 
@@ -147,7 +163,9 @@ int Menu_Position(int page, int row) {
 // A row the cursor can be on: the row itself when shown, else the next one shown, else the
 // one before (an undo row that went, after the undo).
 // A group's head is shown but never under the cursor.
-static bool Selectable(const Page &p, int i) { return RowShown(p, i) && p.rows[i].type != R_HEADING; }
+static bool Selectable(const Page &p, int i) {
+    return i >= 0 && i < p.count && RowShown(p, i) && p.rows[i].type != R_HEADING;
+}
 static int ResolveRow(int page, int row) {
     const Page &p = g_menuPages[page];
     if (row >= 0 && row < p.count && Selectable(p, row))
@@ -167,13 +185,18 @@ Place &Menu_Top() {
     Place &t = g_menuStack[g_menuDepth - 1];
     t.row = ResolveRow(t.page, t.row);
     assert(Selectable(g_menuPages[t.page], t.row) && "the cursor is on a row its page shows, never a head");
+    if (!Selectable(g_menuPages[t.page], t.row))
+        Menu_Trace("problem page %s has no row the cursor can be on", MenuText_En(g_menuPages[t.page].name));
     return t;
 }
 
+// NULL with a question up, or on a page with no row the cursor can be on (Menu_Top says so).
 const Row *Menu_CursorRow() {
     if (g_menuAsking)
         return NULL;
     const Place &t = Menu_Top();
+    if (!Selectable(g_menuPages[t.page], t.row))
+        return NULL;
     return &g_menuPages[t.page].rows[t.row];
 }
 
@@ -377,6 +400,10 @@ int Menu_OpeningRow(int page) {
 
 void Menu_Push(int page) {
     assert(g_menuDepth < (int)(sizeof g_menuStack / sizeof g_menuStack[0]) && "the stack holds the deepest way in");
+    if (g_menuDepth >= (int)(sizeof g_menuStack / sizeof g_menuStack[0])) { // the page stays where it is
+        Menu_Trace("problem page %s not opened, %d pages deep", MenuText_En(g_menuPages[page].name), g_menuDepth);
+        return;
+    }
     g_menuStack[g_menuDepth].page = page;
     g_menuStack[g_menuDepth].row = Menu_OpeningRow(page); // the first row shown: 1997's sub-menus open on their Return row
     g_menuDepth++;
