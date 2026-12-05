@@ -97,10 +97,12 @@ static const Row kControlsRows[] = {
     SETTING_ROW(S_MOVIE_CAM),
 };
 
-// Advanced and reset, with the one row that has come over: More options. Still to come: Fix
-// retail bugs (a More options row until then), Console, Reset settings and its undo.
+// Advanced and reset, with the rows that have come over: Fix retail bugs, still the first row of
+// More options' group of the same name too, and More options. Still to come: Console (#679),
+// Reset settings and its undo (M4).
 static const Row kAdvancedRows[] = {
     RETURN_ROW,
+    SETTING_ROW(S_FIXBUGS),
     // The page holds every console setting without a row of its own: tuning for finished
     // features and the few unfinished ones, which it marks experimental.
     {R_ACTION, LABEL(MENU_LABEL_MORE_OPTIONS), A_EXP, HELP(MENU_HELP_MORE_OPTIONS), NULL, NULL, NO_TEXT},
