@@ -63,7 +63,9 @@ typedef char MenuGroupsFitTheirLines[(int)GROUP_COUNT <= (int)TUNING_GROUP_MAX ?
 
 // The value names of Fix retail bugs in the Text language, as they read on today's Advanced
 // options (MENU_LABELS.TSV). The other rows are the settings tables' English, as the menu
-// plan has them.
+// plan has them. The labels keep "fix_retail|" before their English, as the legend's own
+// words keep "legend|": found here by id, a plain "No" named by its English elsewhere never
+// reads "non corrigés".
 struct Word {
     const char *english;
     int label;
