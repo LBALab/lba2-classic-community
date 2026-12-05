@@ -112,6 +112,12 @@ enum {
     S_INVERT,
     S_SENS,
     S_FIXBUGS,
+    // lba2cc's Renderer row and its three rendering rows on Display and graphics, in place of
+    // the prototype's Image (open questions 2 and 20, decided 2026-12-05).
+    S_RENDERER,
+    S_TEXFILTER,
+    S_DITHER,
+    S_SCALING,
     S_COUNT
 };
 

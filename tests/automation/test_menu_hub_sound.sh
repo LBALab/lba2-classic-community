@@ -2,8 +2,8 @@
 # The new menu's hub and its Sound page (SOURCES/OPTIONS/, docs/plan/MENU_PLAN.md M2), walked by
 # their keys from play. `menu_system 1` makes Options open the hub, so F4 reaches it in one press.
 #
-#   1. The hub opens on Language and interface, lists it, Sound and Advanced and reset, and Down
-#      comes round; on each row the voice says its help (MENU_HELP.TSV).
+#   1. The hub opens on Language and interface, lists it, Display and graphics, Sound and Advanced
+#      and reset, and Down comes round; on each row the voice says its help (MENU_HELP.TSV).
 #   2. Sound lists its rows once each and comes round. A headless run has no audio, so no speech:
 #      the Voices row is not there, as today's Sound page has none without speech.
 #   3. Left on General volume steps it 127, 119, 111; Right on Reverse stereo turns it on, and
@@ -62,20 +62,21 @@ says() { # says <row> <MENU_HELP id>
     case "$got" in "$want" | "$want @P"*) ;; *) fail "on $1 the voice says '$got', not $2 ('$want')" ;; esac
 }
 
-# 1. The hub. It opens on Language and interface and says so; Down three times comes round.
-play 640x480 English "key 61 3; key down 2 30; key down 2 40; key down 2 50; key esc 2 80"
+# 1. The hub. It opens on Language and interface and says so; Down four times comes round.
+play 640x480 English "key 61 3; key down 2 30; key down 2 40; key down 2 50; key down 2 60; key esc 2 90"
 hub=$(walk | paste -sd, -)
-want="Sound,Advanced and reset,Language and interface"
+want="Display and graphics,Sound,Advanced and reset,Language and interface"
 [ "$hub" = "$want" ] || fail "Down on the hub came to '$hub', want '$want'"
 grep -q "^\[INFO\] menu: say $(help_en MENU_HELP_LANGUAGE_INTERFACE)\$" "$LOG" \
     || fail "the hub did not open saying Language and interface's help"
+says "Display and graphics" MENU_HELP_DISPLAY_GRAPHICS
 says "Sound" MENU_HELP_SOUND
 says "Advanced and reset" MENU_HELP_ADVANCED_RESET
 grep -q '\[INFO\] menu: close options' "$LOG" || fail "Esc on the hub did not close the menu"
 
 # 2. Sound's rows, Down held until it comes round.
-play 640x480 English "key 61 3; key down 2 20; key enter 2 30; key down 60 40; key esc 2 140; key esc 2 170"
-grep -q '\[INFO\] menu: open page=Sound' "$LOG" || fail "Enter on the hub's second row did not open Sound"
+play 640x480 English "key 61 3; key down 2 20; key down 2 25; key enter 2 30; key down 60 40; key esc 2 140; key esc 2 170"
+grep -q '\[INFO\] menu: open page=Sound' "$LOG" || fail "Enter on the hub's third row did not open Sound"
 rows=$(walk Sound | paste -sd, -)
 want="Sound effects volume,Music volume,Reverse stereo,General volume"
 [ "$rows" = "$want" ] || fail "Sound's rows came '$rows', want '$want' (no Voices row without speech)"
@@ -85,7 +86,7 @@ says "Reverse stereo" MENU_HELP_REVERSE_STEREO
 says "General volume" MENU_HELP_MASTER
 
 # 3. Steps, and what lba2.cfg keeps of them.
-play 640x480 English "key 61 3; key down 2 20; key enter 2 30; key left 2 40; key left 2 50; key up 2 60; \
+play 640x480 English "key 61 3; key down 2 20; key down 2 25; key enter 2 30; key left 2 40; key left 2 50; key up 2 60; \
 key right 2 70; key enter 2 80; key enter 2 90; key esc 2 120; key esc 2 150"
 sets=$(sed -n 's/^\[INFO\] menu: set //p' "$LOG" | paste -sd, -)
 want="master=119,master=111,reverse_stereo=On,reverse_stereo=Off,reverse_stereo=On"
@@ -101,7 +102,7 @@ for spot in 640x480:EN 1920x1080:EN 1920x1080:FR 1920x1080:DE 1920x1080:SP 1920x
     for page in Options Sound; do
         out="$(mktemp_ext .png)"
         keys=""
-        [ "$page" = Sound ] && keys="key down 2 6; key enter 2 10;"
+        [ "$page" = Sound ] && keys="key down 2 4; key down 2 8; key enter 2 12;"
         play "$res" "$lang" "$keys ui menu-options $(engine_path "$out")"
         grep -q "\[INFO\] menu: open page=$page" "$LOG" || { rm -f "$out"; fail "$page did not open at $res in $lang"; }
         grep -q 'presented_matches_rendered=1' "$OUT" \

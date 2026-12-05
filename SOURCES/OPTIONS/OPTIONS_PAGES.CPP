@@ -36,10 +36,11 @@ const char *kMenuCommit = LBA2_COMMIT_STRING;
 // clang-format on
 
 // The hub, as the prototype has it, with the pages that have come over. Still to come: What's
-// new (M5), the preset row (M4), Display and graphics, Controls and camera.
+// new (M5), the preset row (M4), Controls and camera.
 static const Row kHubRows[] = {
     {R_RETURN, LABEL(MENU_LABEL_RETURN_GAME), 0, HELP(MENU_HELP_RETURN_GAME), NULL, NULL, NO_TEXT},
     {R_CATEGORY, LABEL(MENU_LABEL_LANGUAGE_INTERFACE), P_LANG, HELP(MENU_HELP_LANGUAGE_INTERFACE), NULL, NULL, NO_TEXT},
+    {R_CATEGORY, LABEL(MENU_LABEL_DISPLAY_GRAPHICS), P_DISPLAY, HELP(MENU_HELP_DISPLAY_GRAPHICS), NULL, NULL, NO_TEXT},
     {R_CATEGORY, LABEL(MENU_LABEL_SOUND), P_SOUND, HELP(MENU_HELP_SOUND), NULL, NULL, NO_TEXT},
     {R_CATEGORY, LABEL(MENU_LABEL_ADVANCED_RESET), P_ADVANCED, HELP(MENU_HELP_ADVANCED_RESET), NULL, NULL, NO_TEXT},
 };
@@ -54,6 +55,23 @@ static const Row kLangRows[] = {
     SETTING_ROW(S_TEXT_LANG),
     SETTING_ROW_WHEN(S_VOICE_LANG, Options_GameHasVoices),
     SETTING_ROW(S_SUBTITLES),
+};
+
+// The prototype's rows but two: Frame rate comes in a PR of its own (the plan's Order of work),
+// and Image is today's three rendering rows (open question 2, decided 2026-12-05). Fullscreen is
+// there where a window is possible, as on today's Display page. Renderer, below Resolution, is
+// More options' Graphics row, here too in a build with GPU renderers. The rendering rows are the
+// software renderer's, there while it draws: a GPU renderer reads none of them, and its own
+// settings stay on More options while it is experimental (decided 2026-12-05, open question 20).
+static const Row kDisplayRows[] = {
+    RETURN_ROW,
+    SETTING_ROW(S_RESOLUTION),
+    SETTING_ROW_WHEN(S_RENDERER, Options_GameHasGpuRenderer),
+    SETTING_ROW_WHEN(S_FULLSCREEN, Options_GameCanWindow),
+    SETTING_ROW(S_VSYNC),
+    SETTING_ROW_WHEN(S_TEXFILTER, Options_GameSoftwareRenderer),
+    SETTING_ROW_WHEN(S_DITHER, Options_GameSoftwareRenderer),
+    SETTING_ROW_WHEN(S_SCALING, Options_GameSoftwareRenderer),
 };
 
 static const Row kSoundRows[] = {
@@ -86,7 +104,7 @@ Page g_menuPages[P_COUNT] = {
     PAGE(LABEL(MENU_LABEL_OPTIONS), kHubRows),
     NO_ROWS("preset"),
     PAGE(LABEL(MENU_LABEL_LANGUAGE_INTERFACE), kLangRows),
-    NO_ROWS("display"),
+    PAGE(LABEL(MENU_LABEL_DISPLAY_GRAPHICS), kDisplayRows),
     PAGE(LABEL(MENU_LABEL_SOUND), kSoundRows),
     NO_ROWS("controls"),
     PAGE(LABEL(MENU_LABEL_ADVANCED_RESET), kAdvancedRows),

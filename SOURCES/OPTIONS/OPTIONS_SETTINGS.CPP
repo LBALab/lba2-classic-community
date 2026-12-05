@@ -14,6 +14,10 @@
 // nothing until their page comes.
 #include "OPTIONS_SETTINGS.H"
 
+#include "OPTIONS.H"        /* Menu_NoteScreen */
+#include "OPTIONS_ANSWER.H" /* the Display and graphics rows' game calls */
+#include "OPTIONS_HOST.H"   /* Host_StepScreen, Host_SetFullscreen */
+
 #include "OPTIONS_LANG.H"
 #include "OPTIONS_TEXT.H"
 #include "OPTIONS_TRACE.H"
@@ -400,13 +404,19 @@ enum { PAGE_SETTING_COUNT = sizeof kPageSettings / sizeof kPageSettings[0] };
 // Language and interface's rows have no settings-table row: Text, Voices and Subtitles are the
 // game's own Language, LanguageCD and FlagDisplayText, which lba2.cfg spells as words, and
 // today's Choose language and Display text rows write them (the plan: rows of their own until
-// S3 gives them settings rows). Each steps as today's row does, through the same game call, so
-// the two menus do the same thing and lba2.cfg is written as today's writes it.
+// S3 gives them settings rows). Display and graphics' rows are today's Display rows, which
+// write lba2.cfg their own way (Resolution at once, Vsync marked as set this run, Scaling as the
+// backend takes it). Each steps as today's row does, through the same game call, so the two
+// menus do the same thing and lba2.cfg is written as today's writes it.
 struct OwnSetting {
     int s;
     int (*value)();
     void (*step)(int dir);
     const char *(*traced)(); // the value as the trace names it, in UTF-8; NULL: its row's text
+    // The value as its row shows it, when no name of def's says it (the screen in use); NULL:
+    // its name.
+    const char *(*text)(char *buf, size_t n, int lang);
+    bool screen; // the player's screen, never a changed colour (the prototype's ValueChanged)
     Setting def;
 };
 static int TextValue() { return TextLanguage(); }
@@ -424,14 +434,76 @@ static void SubtitlesStep(int dir) {
     (void)dir;
     FlagDisplayText = FlagSpeak ? !FlagDisplayText : TRUE;
 }
+// The Resolution row: the screen in use, its place in the list as the value, one past the
+// last when it is off the list, so a step onto the list's first size is a change the trace
+// sees. Shown as the size, the Classic anchor named, and marked when the rung is not finished
+// (open question 9, decided 2026-12-05: in the list, marked).
+static int ScreenValue() {
+    GameScreen sc;
+    Options_GameScreen(&sc);
+    return sc.at >= 0 ? sc.at : sc.count;
+}
+static void ScreenStep(int dir) {
+    if (Host_StepScreen(dir))
+        Menu_NoteScreen();
+}
+static const char *ScreenText(char *buf, size_t n, int lang) {
+    GameScreen sc;
+    Options_GameScreen(&sc);
+    int used = snprintf(buf, n, "%ux%u", sc.w, sc.h);
+    if (sc.classic && used >= 0 && (size_t)used < n)
+        used += snprintf(buf + used, n - used, " (%s)", MenuText_In(LABEL(MENU_LABEL_CLASSIC), lang));
+    if (sc.unfinished && used >= 0 && (size_t)used < n)
+        snprintf(buf + used, n - used, " %s", MenuText_In(LABEL(MENU_LABEL_MARK_UNFINISHED), lang));
+    return buf;
+}
+static int FullscreenValue() { return Host_Fullscreen() ? 1 : 0; }
+static void FullscreenStep(int dir) {
+    (void)dir;
+    if (Host_SetFullscreen(!Host_Fullscreen()))
+        Menu_NoteScreen();
+}
+static int VSyncValue() { return Options_GameVSync() ? 1 : 0; }
+static void VSyncStep(int dir) {
+    (void)dir;
+    Options_GameToggleVSync();
+}
+// The Renderer row is lba2.cfg's Renderer, stepped as More options' Graphics row steps it: a
+// renderer that cannot start puts software back, and the row steps past it to one that runs.
+static const T_SETTING *RendererRow() {
+    static const T_SETTING *row = ConfigFile_Setting("Renderer");
+    return row;
+}
+static S32 RendererInUse() { return RendererRow() ? *RendererRow()->value : 0; }
+static int RendererValue() { return (int)RendererInUse(); }
+static void RendererStep(int dir) {
+    if (RendererRow())
+        Settings_Step(RendererRow(), RendererInUse(), dir, RendererInUse);
+}
+static int TexFilterValue() { return Options_GameRenderValue(0); }
+static void TexFilterStep(int dir) { Options_GameRenderStep(0, dir); }
+static int DitherValue() { return Options_GameRenderValue(1); }
+static void DitherStep(int dir) { Options_GameRenderStep(1, dir); }
+static int ScalingValue() { return Options_GameRenderValue(2); }
+static void ScalingStep(int dir) { Options_GameRenderStep(2, dir); }
 // clang-format off: as kPageSettings above.
 static OwnSetting kOwnSettings[] = {
-    {S_TEXT_LANG, TextValue, TextStep, TextTraced, {"text_lang", LABEL(MENU_LABEL_TEXT), K_CHOICE, LANG_COUNT - 1, {LABEL(MENU_LABEL_ENGLISH), LABEL(MENU_LABEL_FRANCAIS), LABEL(MENU_LABEL_DEUTSCH), LABEL(MENU_LABEL_ESPANOL), LABEL(MENU_LABEL_ITALIANO), LABEL(MENU_LABEL_PORTUGUES)}, 0, 0, false, HELP(MENU_HELP_TEXT_LANG), NO_TEXT}},
+    {S_TEXT_LANG, TextValue, TextStep, TextTraced, NULL, false, {"text_lang", LABEL(MENU_LABEL_TEXT), K_CHOICE, LANG_COUNT - 1, {LABEL(MENU_LABEL_ENGLISH), LABEL(MENU_LABEL_FRANCAIS), LABEL(MENU_LABEL_DEUTSCH), LABEL(MENU_LABEL_ESPANOL), LABEL(MENU_LABEL_ITALIANO), LABEL(MENU_LABEL_PORTUGUES)}, 0, 0, false, HELP(MENU_HELP_TEXT_LANG), NO_TEXT}},
 #ifdef CDROM
     // Its choices are the languages this copy has voices for, then None (VoiceChoices).
-    {S_VOICE_LANG, VoiceValue, VoiceStep, VoiceTraced, {"voice_lang", LABEL(MENU_LABEL_VOICES), K_CHOICE, 0, {NO_TEXT}, 0, 0, false, HELP(MENU_HELP_VOICE_LANG), NO_TEXT}},
+    {S_VOICE_LANG, VoiceValue, VoiceStep, VoiceTraced, NULL, false, {"voice_lang", LABEL(MENU_LABEL_VOICES), K_CHOICE, 0, {NO_TEXT}, 0, 0, false, HELP(MENU_HELP_VOICE_LANG), NO_TEXT}},
 #endif
-    {S_SUBTITLES, SubtitlesValue, SubtitlesStep, NULL, {"subtitles", LABEL(MENU_LABEL_SUBTITLES), K_TOGGLE, 1, {LABEL(MENU_LABEL_OFF), LABEL(MENU_LABEL_ON)}, 1, 1, false, HELP(MENU_HELP_SUBTITLES), NO_TEXT}},
+    {S_SUBTITLES, SubtitlesValue, SubtitlesStep, NULL, NULL, false, {"subtitles", LABEL(MENU_LABEL_SUBTITLES), K_TOGGLE, 1, {LABEL(MENU_LABEL_OFF), LABEL(MENU_LABEL_ON)}, 1, 1, false, HELP(MENU_HELP_SUBTITLES), NO_TEXT}},
+    // Its last value is the list's, found each time OwnOf reads it: the list follows the display.
+    {S_RESOLUTION, ScreenValue, ScreenStep, NULL, ScreenText, true, {"resolution", LABEL(MENU_LABEL_SCREEN_RESOLUTION), K_CHOICE, 0, {NO_TEXT}, 0, 0, false, HELP(MENU_HELP_RESOLUTION), NO_TEXT}},
+    {S_FULLSCREEN, FullscreenValue, FullscreenStep, NULL, NULL, true, {"fullscreen", LABEL(MENU_LABEL_DISPLAY_FULLSCREEN), K_TOGGLE, 1, {LABEL(MENU_LABEL_OFF), LABEL(MENU_LABEL_ON)}, 1, 1, false, HELP(MENU_HELP_FULLSCREEN), NO_TEXT}},
+    {S_VSYNC, VSyncValue, VSyncStep, NULL, NULL, false, {"vsync", LABEL(MENU_LABEL_VSYNC), K_TOGGLE, 1, {LABEL(MENU_LABEL_OFF), LABEL(MENU_LABEL_ON)}, 1, 1, false, HELP(MENU_HELP_VSYNC), NO_TEXT}},
+    // Software, then the GPU renderers in GpuRendererBackendId's order.
+    {S_RENDERER, RendererValue, RendererStep, NULL, NULL, false, {"renderer", LABEL(MENU_LABEL_RENDERER), K_CHOICE, 2, {LABEL(MENU_LABEL_SOFTWARE), RAW("OpenGL/ES"), RAW("SDL3 GPU")}, 0, 0, false, HELP(MENU_HELP_RENDERER), NO_TEXT}},
+    // Today's three rendering rows (#835; open question 2, decided 2026-12-05: three rows, not one Image row).
+    {S_TEXFILTER, TexFilterValue, TexFilterStep, NULL, NULL, false, {"texture_filter", LABEL(MENU_LABEL_TEXTURE_FILTER), K_CHOICE, 2, {LABEL(MENU_LABEL_OFF), LABEL(MENU_LABEL_HORIZONTAL), LABEL(MENU_LABEL_BILINEAR)}, 0, 0, false, HELP(MENU_HELP_TEXTURE_FILTER), NO_TEXT}},
+    {S_DITHER, DitherValue, DitherStep, NULL, NULL, false, {"dither", LABEL(MENU_LABEL_DITHERING), K_TOGGLE, 1, {LABEL(MENU_LABEL_OFF), LABEL(MENU_LABEL_ON)}, 0, 0, false, HELP(MENU_HELP_DITHERING), NO_TEXT}},
+    {S_SCALING, ScalingValue, ScalingStep, NULL, NULL, false, {"scaling", LABEL(MENU_LABEL_SCALING), K_CHOICE, 2, {LABEL(MENU_LABEL_NEAREST), LABEL(MENU_LABEL_LINEAR), LABEL(MENU_LABEL_PIXEL_ART)}, 0, 0, false, HELP(MENU_HELP_SCALING), NO_TEXT}},
 };
 // clang-format on
 enum { OWN_SETTING_COUNT = sizeof kOwnSettings / sizeof kOwnSettings[0] };
@@ -461,6 +533,11 @@ static OwnSetting *OwnOf(int s) {
             VoiceChoices(kOwnSettings[i].def);
         }
 #endif
+        if (s == S_RESOLUTION) { // the list as the display has it now
+            GameScreen sc;
+            Options_GameScreen(&sc);
+            kOwnSettings[i].def.max = sc.count > 0 ? sc.count - 1 : 0;
+        }
         return &kOwnSettings[i];
     }
     return NULL;
@@ -577,8 +654,11 @@ const char *MenuSettings_ValueText(int s, char *buf, size_t n, int lang) {
         return buf;
     buf[0] = 0;
     const Setting &st = MenuSettings_Def(s);
-    if (!LiveOf(s) && !OwnOf(s))
+    const OwnSetting *own = OwnOf(s);
+    if (!LiveOf(s) && !own)
         return buf;
+    if (own && own->text)
+        return own->text(buf, n, lang);
     const int v = MenuSettings_Value(s);
     if (st.kind == K_SLIDER || st.kind == K_STEPS)
         snprintf(buf, n, "%d", v);
@@ -590,7 +670,10 @@ const char *MenuSettings_ValueText(int s, char *buf, size_t n, int lang) {
 // "Changed is a colour": it differs from a fresh install. No page's setting here is one a
 // preset sets, so the preset does not come into it until the presets do (M4).
 bool MenuSettings_Changed(int s) {
-    return (LiveOf(s) || OwnOf(s)) && MenuSettings_Value(s) != MenuSettings_Def(s).fresh;
+    const OwnSetting *own = OwnOf(s);
+    if (own && own->screen)
+        return false;
+    return (LiveOf(s) || own) && MenuSettings_Value(s) != MenuSettings_Def(s).fresh;
 }
 // A fresh install's values are lba2.cfg's defaults, which the game has already read; the menu
 // opening over them changes none.
