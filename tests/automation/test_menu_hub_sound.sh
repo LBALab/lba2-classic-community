@@ -2,8 +2,9 @@
 # The new menu's hub and its Sound page (SOURCES/OPTIONS/, docs/plan/MENU_PLAN.md M2), walked by
 # their keys from play. `menu_system 1` makes Options open the hub, so F4 reaches it in one press.
 #
-#   1. The hub opens on Language and interface, lists it, Display and graphics, Sound and Advanced
-#      and reset, and Down comes round; on each row the voice says its help (MENU_HELP.TSV).
+#   1. The hub opens on Language and interface, lists it, Display and graphics, Sound, Controls
+#      and camera and Advanced and reset, and Down comes round; on each row the voice says its
+#      help (MENU_HELP.TSV).
 #   2. Sound lists its rows once each and comes round. A headless run has no audio, so no speech:
 #      the Voices row is not there, as today's Sound page has none without speech.
 #   3. Left on General volume steps it 127, 119, 111; Right on Reverse stereo turns it on, and
@@ -62,15 +63,16 @@ says() { # says <row> <MENU_HELP id>
     case "$got" in "$want" | "$want @P"*) ;; *) fail "on $1 the voice says '$got', not $2 ('$want')" ;; esac
 }
 
-# 1. The hub. It opens on Language and interface and says so; Down four times comes round.
-play 640x480 English "key 61 3; key down 2 30; key down 2 40; key down 2 50; key down 2 60; key esc 2 90"
+# 1. The hub. It opens on Language and interface and says so; Down five times comes round.
+play 640x480 English "key 61 3; key down 2 30; key down 2 40; key down 2 50; key down 2 60; key down 2 70; key esc 2 100"
 hub=$(walk | paste -sd, -)
-want="Display and graphics,Sound,Advanced and reset,Language and interface"
+want="Display and graphics,Sound,Controls and camera,Advanced and reset,Language and interface"
 [ "$hub" = "$want" ] || fail "Down on the hub came to '$hub', want '$want'"
 grep -q "^\[INFO\] menu: say $(help_en MENU_HELP_LANGUAGE_INTERFACE)\$" "$LOG" \
     || fail "the hub did not open saying Language and interface's help"
 says "Display and graphics" MENU_HELP_DISPLAY_GRAPHICS
 says "Sound" MENU_HELP_SOUND
+says "Controls and camera" MENU_HELP_CONTROLS_CAMERA
 says "Advanced and reset" MENU_HELP_ADVANCED_RESET
 grep -q '\[INFO\] menu: close options' "$LOG" || fail "Esc on the hub did not close the menu"
 

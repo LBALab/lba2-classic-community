@@ -55,6 +55,17 @@ static void SoundFrame(SoundPage &sp) {
         Menu_Trace("preview %s", MenuSettings_Def(r->arg).id);
 }
 
+// Keys and buttons has no page of its own yet (the plan's M6): opening it runs today's Controller
+// page, drawn and run as today's Options menu runs it, and leaving that comes back to the row.
+static void KeysFrame() {
+    if (Menu_Closed() || Menu_TopPage() != P_KEYS)
+        return;
+    Menu_Trace("controller page");
+    Options_GameControllerPage();
+    Menu_Back();
+    Options_HostReset(); // what closed it is held, not pressed again
+}
+
 // Until the player leaves the page (Esc at the bottom of the stack plays: Game_Play), or an
 // armed `ui` capture has taken its frame.
 static void RunOn(int page) {
@@ -66,6 +77,7 @@ static void RunOn(int page) {
     for (;;) {
         Options_HostFrame();
         Menu_Update();
+        KeysFrame();
         TraceVoice();
         SoundFrame(sound);
         if (Menu_Closed())

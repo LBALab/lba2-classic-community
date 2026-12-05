@@ -130,3 +130,10 @@ MENU_LABEL_PIXEL_ART	Pixel art	Pixel art	Pixel-Art	Pixel art	Pixel art	Pixel art
 MENU_LABEL_MARK_UNFINISHED	(unfinished)	(inachevée)	(unfertig)	(sin terminar)	(incompiuta)	(inacabada)
 MENU_LABEL_RENDERER	Renderer	Rendu	Renderer	Renderizador	Renderer	Renderizador
 MENU_LABEL_SOFTWARE	Software	Logiciel	Software	Software	Software	Software
+MENU_LABEL_CONTROLS_CAMERA	Controls and camera	Commandes et caméra	Steuerung und Kamera	Controles y cámara	Comandi e telecamera	Controlos e câmara
+MENU_LABEL_KEYS_BUTTONS	Keys and buttons	Touches et boutons	Tasten und Knöpfe	Teclas y botones	Tasti e pulsanti	Teclas e botões
+MENU_LABEL_OUTDOORS_CAMERA	Outdoors camera	Caméra extérieure	Kamera draußen	Cámara exterior	Telecamera esterni	Câmara exterior
+MENU_LABEL_INDOORS_CAMERA	Indoors camera	Caméra intérieure	Kamera drinnen	Cámara interior	Telecamera interni	Câmara interior
+MENU_LABEL_MOVIE_CAMERA	Movie camera	Caméra cinéma	Filmkamera	Cámara de cine	Telecamera cinema	Câmara de cinema
+MENU_LABEL_AUTO	Auto	Auto	Auto	Auto	Auto	Auto
+MENU_LABEL_FOLLOW	Follow	Suivie	Folgend	Seguir	Segue	Seguir

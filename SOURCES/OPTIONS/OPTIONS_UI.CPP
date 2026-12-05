@@ -904,6 +904,7 @@ bool Options_GameSoundPreview(int s) {
     return false;
 }
 S32 Options_GameSoundPageOpen(void) { return GameMenu_SoundPageOpen(); }
+void Options_GameControllerPage(void) { GereControllerMenu(); }
 void Options_GameSoundPageClose(S32 wasPaused) { GameMenu_SoundPageClose(wasPaused); }
 
 bool Host_Fullscreen() { return DisplayFullScreen != 0; }

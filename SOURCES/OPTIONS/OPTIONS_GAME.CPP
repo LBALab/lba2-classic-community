@@ -70,9 +70,15 @@ GameSpot Game_SaveSpot(int save) {
 void Game_UnderMenu(bool inGame) { (void)inGame; }
 void Game_UnderOptions() {}
 
-// Keys and buttons: no page yet. The menu's own keys are the host's (OPTIONS_HOST.CPP); a
+// Keys and buttons: no page yet. Its row opens a page the run loop (OPTIONS_RUN.CPP) takes as
+// today's Controller page and closes again before it is drawn; its Return row is kept so the
+// cursor has a row while it is open. The menu's own keys are the host's (OPTIONS_HOST.CPP); a
 // game action never opens a page from inside the menu.
-void MenuBindings_Pages(Page *pages) { (void)pages; }
+static const Row kKeysRows[] = {{R_RETURN, HQR(26), 0, NO_TEXT, NULL, NULL, NO_TEXT}};
+void MenuBindings_Pages(Page *pages) {
+    const Page keys = {LABEL(MENU_LABEL_KEYS_BUTTONS), kKeysRows, 1, NULL, true};
+    pages[P_KEYS] = keys;
+}
 bool MenuBindings_ActionPressed(const char *action) {
     (void)action;
     return false;
