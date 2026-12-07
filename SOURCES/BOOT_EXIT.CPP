@@ -132,6 +132,10 @@ static void ShowFatalErrorDialog(const char *title, const char *message) {
         return;
     if (Control_IsActive())
         return;
+    /* --headless-gpu keeps the real video driver, where a box would open and
+       wait for a click nobody can give. */
+    if (Control_IsHeadless())
+        return;
     g_platform.host.message_box(PLATFORM_MESSAGE_ERROR, title, message);
 }
 

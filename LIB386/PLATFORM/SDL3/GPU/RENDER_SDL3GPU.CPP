@@ -2529,10 +2529,21 @@ static S32 S3_ReadPresented(void *dst, U32 width, U32 height, S32 linear,
     cti.load_op = SDL_GPU_LOADOP_CLEAR;
     cti.store_op = SDL_GPU_STOREOP_STORE;
     pass = SDL_BeginGPURenderPass(cmd, &cti, 1, NULL);
+    if (pass == NULL) {
+        SDL_CancelGPUCommandBuffer(cmd);
+        return FALSE;
+    }
+    /* The scene quad records nothing before a target exists, as at the
+       present; the overlay always draws there, so a capture without it is
+       refused rather than read back blank. */
     S3_RecordPresentQuad(pass, cmd, 0, linear, 0, 0, 0, 0, 0, 0, width, height);
-    S3_RecordPresentQuad(pass, cmd, 1, linear, opaqueX0, opaqueY0, opaqueX1,
-                         opaqueY1, 0, 0, width, height);
+    const S32 overlay = S3_RecordPresentQuad(pass, cmd, 1, linear, opaqueX0, opaqueY0,
+                                             opaqueX1, opaqueY1, 0, 0, width, height);
     SDL_EndGPURenderPass(pass);
+    if (!overlay) {
+        SDL_CancelGPUCommandBuffer(cmd);
+        return FALSE;
+    }
 
     cp = SDL_BeginGPUCopyPass(cmd);
     SDL_zero(src);

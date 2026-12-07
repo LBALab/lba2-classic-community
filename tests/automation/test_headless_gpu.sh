@@ -9,6 +9,8 @@ TESTNAME=headless_gpu
 . "$(dirname "$0")/lib.sh"
 precheck
 need_save
+# The renderer each run uses comes from its own lba2.cfg; this would override it.
+unset LBA2_GPU_RENDERER
 
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/lba2-hgpu-XXXXXX")"
 trap 'rm -rf "$WORK"; _lib_cleanup' EXIT
@@ -46,6 +48,11 @@ PY
 }
 
 run sw --headless 0
+# A platform with no GPU renderer to hide (SDL2, null, UWP) refuses the flag, and a
+# machine whose video driver cannot start has nothing to run it on: both skip.
+timeout "$LBA2_TEST_TIMEOUT" "$LBA2_BIN" --headless-gpu --no-autosave --user-dir "$(engine_path "$WORK/probe")" \
+    --language English --tick 1 --exit >"$WORK/probe.log" 2>&1 \
+    || skip "--headless-gpu does not run here: $(grep -m1 -iE 'headless-gpu|video|error' "$WORK/probe.log")"
 run sw-hidden --headless-gpu 0
 same_state sw sw-hidden || fail "software under --headless-gpu played differently from --headless"
 cmp -s "$WORK/sw.png" "$WORK/sw-hidden.png" \

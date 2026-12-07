@@ -324,6 +324,9 @@ static void Common_UploadPalette(void) {
         return;
     }
     s_backend->TexUpdatePalette(lut);
+    /* The present resolves the overlay through this palette too, so the last
+       present can no longer be drawn again as the window showed it. */
+    s_drawnSincePresent = TRUE;
     memcpy(s_uploadedPalette, lut, sizeof(s_uploadedPalette));
     s_uploadedPaletteValid = 1;
 }
@@ -2423,8 +2426,9 @@ S32 GpuRenderer_ReadbackWindow(void *rgb, U32 width, U32 height) {
         return FALSE;
     }
     if (s_drawnSincePresent) {
-        /* The target is the next frame's by now, half drawn or cleared. */
-        Log_Warn("[GPU] window capture: the target was drawn on after the last present");
+        /* The target is the next frame's by now, half drawn or cleared, or
+           the palette the overlay resolves through has changed. */
+        Log_Warn("[GPU] window capture: the target or palette changed after the last present");
         return FALSE;
     }
     return s_backend->ReadPresented(rgb, width, height, s_lastPresentLinear,

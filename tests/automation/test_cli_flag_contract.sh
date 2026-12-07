@@ -92,6 +92,14 @@ WRITERS="
 # control server's own test rather than this one's job.
 NOT_RUN="--help -h --version --help-all --pick-game-dir --disc --listen"
 
+# --headless-gpu stops the run on a platform with no GPU renderer to hide (SDL2, null,
+# UWP), before any settings exist, so there it is listed as not run.
+if ! ctl --user-dir "$tmp/hgpu-probe" --language English --no-audio --tick 1 --exit \
+        --headless-gpu >/dev/null 2>&1 </dev/null; then
+    MODES=$(printf '%s\n' "$MODES" | grep -v '^--headless-gpu|')
+    NOT_RUN="$NOT_RUN --headless-gpu"
+fi
+
 settings_snapshot() { # settings_snapshot <user-dir> <out-file>
     ( cd "$1" 2>/dev/null && find . -type f ! -name 'adeline.log' ! -name 'adeline.prev.log' | sort | while read -r f; do
         printf '%s %s\n' "$(md5sum < "$f" | cut -c1-16)" "$f"
