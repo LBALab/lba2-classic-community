@@ -1194,10 +1194,10 @@ int Control_ScreenshotWindow(const char *path) {
         return 0;
     U32 *shown = (U32 *)malloc(w * h * sizeof(U32));
     const int ok = shown && GpuRenderer_ReadbackWindow(shown, w, h);
-    if (ok)
+    if (ok) {
         SavePNGRGB((char *)path, shown, (S32)w, (S32)h);
-    else
-        Log_Warn("[control] %s: no window capture", path);
+        Log_Info("[control] %s: saved what the window showed", path);
+    }
     free(shown);
     return ok;
 }
@@ -1214,7 +1214,7 @@ void Control_ScreenshotTo(const char *path) {
     if (Control_ScreenshotWindow(path))
         return;
     if (GpuRenderer_IsActive())
-        Log_Warn("[control] %s: composing Log over the target instead", path);
+        Log_Warn("[control] %s: no window capture, composing Log over the target instead", path);
     Control_ScreenshotFrom(path, (const U8 *)Log, (U32)ModeDesiredX, (U32)ModeDesiredY);
 }
 

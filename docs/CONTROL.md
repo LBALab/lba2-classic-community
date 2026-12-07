@@ -562,10 +562,13 @@ whole savegame baseline corpus) are byte-identical to the merged behaviour. See
 
 Console verbs drive each modal UI surface from the harness, render a settled frame,
 write the PNG, then exit cleanly. Most of them write through `Control_ScreenshotTo`: Log
-under a software backend; under a GPU backend, Log composed over a colour readback of the
-offscreen target — the same write `--screenshot` uses, so the capture shows the frame the
-player sees rather than the overlay alone. Two write their own buffer instead: `ui
-inventory` reads `Screen`, and `ui video` writes Log with the cinematic's own palette. The
+under a software backend; under a GPU backend, the frame the window showed (the last
+present drawn again and read back), or Log composed over a colour readback of the offscreen
+target, with a warning, when something changed the target since — the same write
+`--screenshot` uses, so the capture shows the frame the player sees rather than the overlay
+alone. Two write their own buffer instead: `ui inventory` reads `Screen`, and `ui video`
+writes, once the movie frame is presented, the window under a GPU backend and otherwise Log
+with the cinematic's own palette. The
 world-space `--dump-state` is the guardrail for *simulation* state; these are the guardrail
 for *UI* rendering — what widescreen, font, palette, or layout changes are most likely to
 disturb.

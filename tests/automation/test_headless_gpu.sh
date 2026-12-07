@@ -73,6 +73,9 @@ video() {
         --exec-at 60 "ui video INTRO $(engine_path "$WORK/video-$1.png")" --tick 200 \
         --exit >"$WORK/video-$1.log" 2>&1 || fail "video $1: non-zero exit ($?)"
     [ -f "$WORK/video-$1.png" ] || fail "video $1: no capture"
+    # A refused window capture falls back to Log, which equals software's by construction.
+    ! grep -q "window capture" "$WORK/video-$1.log" \
+        || fail "video $1: the capture is not the window's: $(grep -m1 'window capture' "$WORK/video-$1.log")"
 }
 video sw 0
 
@@ -91,6 +94,9 @@ for pair in opengl:1 sdl3gpu:2; do
     run "$name-b" --headless-gpu "${pair#*:}"
     cmp -s "$WORK/$name-a.png" "$WORK/$name-b.png" || fail "$name drew a different picture on a second run"
     video "$name" "${pair#*:}"
+    grep -q "renderer active: $name" "$WORK/video-$name.log" || fail "video $name: $name did not start"
+    grep -q "saved what the window showed" "$WORK/video-$name.log" \
+        || fail "video $name: the movie frame was not taken from the window"
     cmp -s "$WORK/video-sw.png" "$WORK/video-$name.png" \
         || fail "$name showed the movie differently from software (a frame with no 3D in it)"
     checked="$checked $name"

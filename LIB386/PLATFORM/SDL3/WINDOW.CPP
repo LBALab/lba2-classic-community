@@ -294,9 +294,11 @@ bool SDL3_SetHiddenWindow(void) {
 #if defined(__linux__) && !defined(__ANDROID__)
     /* With no display server to reach, end on the offscreen driver: it has EGL
        and Vulkan, so a GPU renderer still gets a device (Mesa's llvmpipe and
-       lavapipe on a machine with no GPU). An SDL_VIDEO_DRIVER in the
-       environment still decides. */
-    SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "wayland,x11,offscreen");
+       lavapipe on a machine with no GPU). The list replaces SDL's own order,
+       so kmsdrm is not tried. A driver already chosen, by SDL_VIDEO_DRIVER in
+       the environment or by --headless's dummy, still decides. */
+    if (SDL_GetHint(SDL_HINT_VIDEO_DRIVER) == NULL)
+        SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "wayland,x11,offscreen");
 #endif
     return true;
 }

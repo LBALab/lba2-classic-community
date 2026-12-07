@@ -85,7 +85,8 @@ void Control_DumpStateTo(const char *path);
 
 /* Under a GPU renderer, writes the frame the window showed at the last present
    (GpuRenderer_ReadbackWindow) and returns 1. Returns 0 on software, or when
-   the capture is refused (logged); the caller then writes its own picture. */
+   the capture is refused (the renderer logs why); the caller then writes its own
+   picture. */
 int Control_ScreenshotWindow(const char *path);
 /* Write the frame the player sees to \a path as a PNG: Log on software; under a GPU
    backend, the frame the window showed (Control_ScreenshotWindow), or if that is
