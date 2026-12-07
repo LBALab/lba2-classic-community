@@ -79,6 +79,9 @@ lba2cc --help                 print the player-facing flag list and exit (an unk
                               --exec "cube 154; teleport actor 3" teleports in the OLD
                               cube and the pending change then resets the hero. Instead:
                               --exec "cube 154" --exec-at 10 "teleport actor 3"
+                              Each --exec or --exec-at holds at most 1023 characters;
+                              a longer one is refused. Split it over more --exec-at
+                              at the same tick, which run in order.
        --tick <N>             advance N simulation ticks
        --fixed-dt <ms>        advance the clock by a constant <ms> per tick (deterministic,
                               but only in a --headless run)
@@ -641,7 +644,8 @@ is the windowless-but-audible pairing; see `test_askchoice_menus_consume.sh`.
 
 `ui config-pad` opens the Game Controller screen and neither captures nor exits on its own: it
 runs until something accepts or leaves it. No command runs while it is up, so arm the `key`
-holds that drive it in the same command line, before the verb, each with its own delay:
+holds that drive it in the same command line, before the verb, each with its own delay. Up to
+256 holds can wait at once; one more is refused with a `could not schedule` line:
 
 ```bash
 lba2cc --headless --fixed-dt 16 --user-dir /tmp/u \
