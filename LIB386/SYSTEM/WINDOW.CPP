@@ -66,6 +66,8 @@ void *Window_GLProcAddress(const char *name) { return g_platform.gl.proc_address
 S32 Window_GLSetSwapInterval(S32 interval) { return g_platform.gl.set_swap_interval(interval) ? TRUE : FALSE; }
 void ManageWindow() {}
 
+void (*Window_BeforeQuit)(void) = NULL;
+
 void HandleEventsWindow(const PlatformEvent *event) {
     assert(event != NULL);
     if (!IsWindowInitialized())
@@ -80,6 +82,8 @@ void HandleEventsWindow(const PlatformEvent *event) {
         AppFocusAudio_OnChange(false);
         break;
     case PLATFORM_EVENT_QUIT:
+        if (Window_BeforeQuit != NULL)
+            Window_BeforeQuit();
         exit(0); // TODO: Implement graceful exit
         break;
     default:
