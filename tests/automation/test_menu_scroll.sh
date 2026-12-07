@@ -11,7 +11,7 @@
 #      stops at the top and leaves the cursor where it is. From the last row, one notch up takes
 #      the cursor to the window's new last row.
 #   3. A list that fits says nothing: Language and interface at 640x480 has no scroll bar, and the
-#      wheel moves nothing there.
+#      wheel moves neither a window nor the cursor there.
 #
 # The row counts are read from the trace, not assumed: Renderer and Fullscreen come and go by build.
 # No run may trace a "problem" line.
@@ -94,7 +94,7 @@ got=$(on_page | grep '^\(scroll\|cursor\|view\)' | sed 1d | paste -sd, -)
 
 # 3. A page that fits: no bar, and the wheel moves nothing.
 play "Language and interface" "$TO_LANG; wheel -2 30; wheel 2 40; key esc 2 80; key esc 2 110"
-# The hub before it has a bar at 640x480, so the page may say once that it went ("view all").
-! on_page | grep '^\(view first\|scroll\)' || fail "Language and interface at 640x480 traced a window"
+! on_page | grep '^\(view\|scroll\)' || fail "Language and interface at 640x480 traced a window"
+! on_page | grep '^cursor' || fail "the wheel moved the cursor on Language and interface, which has no window"
 
 pass "Down moves the window over $DISPLAY's $T rows ($V shown at 640x480) and wraps it to the top, the wheel moves it and takes the cursor along, and a page that fits has none"

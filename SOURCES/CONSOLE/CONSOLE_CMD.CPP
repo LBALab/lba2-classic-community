@@ -2168,6 +2168,8 @@ static void cmd_mouse(int argc, const char *argv[]) {
 
 /* Bound on one injected wheel turn, in notches: the accumulator it feeds holds 8 either way. */
 #define WHEEL_INJECT_MAX 8
+/* Bound on its delay, in polls: hours of play, and far from wrapping the poll clock. */
+#define WHEEL_DELAY_MAX 1000000
 
 /* wheel <notches> [delay] | wheel off: turn the mouse wheel, as a device does. Up is positive.
    The turn lands on one poll, `delay` polls from now, so a menu walk can arm its turns together
@@ -2191,8 +2193,8 @@ static void cmd_wheel(int argc, const char *argv[]) {
                       WHEEL_INJECT_MAX);
         return;
     }
-    if (argc >= 3 && !console_parse_count(argv[2], &delay, 0)) {
-        Console_Print("wheel: bad delay '%s' (want a non-negative integer)", argv[2]);
+    if (argc >= 3 && (!console_parse_count(argv[2], &delay, 0) || delay > WHEEL_DELAY_MAX)) {
+        Console_Print("wheel: bad delay '%s' (want 0..%d polls)", argv[2], WHEEL_DELAY_MAX);
         return;
     }
     if (!Control_WheelTurn((S32)notches, (U32)delay)) {

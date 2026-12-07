@@ -296,7 +296,7 @@ void Control_MouseClear(void);
    fixture arms every turn of a menu walk together, by delay, as it does its keys. */
 int Control_WheelTurn(S32 notches, U32 delayPolls);
 
-/* Drop the turns still waiting (console `wheel off`). */
+/* Drop the turns still waiting, and any that landed unread (console `wheel off`). */
 void Control_WheelClear(void);
 
 /* Hold the right stick at (x, y) in SDL axis units for the next `durPolls` polls,

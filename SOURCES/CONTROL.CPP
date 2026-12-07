@@ -1859,6 +1859,9 @@ static int s_wheel_turn_count = 0;
 
 void Control_WheelClear(void) {
     s_wheel_turn_count = 0;
+    /* And what landed unread: where nothing reads the wheel (an interior), a turn sits in the
+       accumulator for the next reader, as Control_MouseClear says of the motion. */
+    ConsumeMouseWheelY();
 }
 
 int Control_WheelTurn(S32 notches, U32 delayPolls) {
