@@ -579,20 +579,23 @@ S32 PlayAcf(const char *name) {
                 PaletteSync(pal);
             }
 
-            /* Harness one-shot capture — saves a composited frame past the
-               cinematic's initial fade-in (frame 0 is uniformly black for the
-               INTRO smk; we pick a later frame so the golden is meaningful
-               regardless of whether audio init / pre-fill is enabled). The PNG is
-               written here from Log, so the fade-to-black at fin_play doesn't
-               affect it. */
+            BoxStaticAdd(0, 0, (S32)(ModeDesiredX - 1), (S32)(ModeDesiredY - 1));
+            BoxUpdate();
+
+            /* Harness one-shot capture — saves a frame past the cinematic's
+               initial fade-in (frame 0 is uniformly black for the INTRO smk; we
+               pick a later frame so the golden is meaningful regardless of
+               whether audio init / pre-fill is enabled). Taken after the
+               present, so under a GPU renderer it is the frame the window
+               showed; software writes Log, which the present does not change.
+               Either way it is written before the fade-to-black at fin_play. */
             if (s_video_capture_path[0] && c >= 25u) {
-                SavePNG(s_video_capture_path, Log, (S32)ModeDesiredX,
-                        (S32)ModeDesiredY, pal ? pal : PtrPal);
+                if (!Control_ScreenshotWindow(s_video_capture_path))
+                    SavePNG(s_video_capture_path, Log, (S32)ModeDesiredX,
+                            (S32)ModeDesiredY, pal ? pal : PtrPal);
                 s_video_capture_path[0] = '\0';
                 goto fin_play;
             }
-            BoxStaticAdd(0, 0, (S32)(ModeDesiredX - 1), (S32)(ModeDesiredY - 1));
-            BoxUpdate();
 
             /* Pace each frame against whatever clock is timing this run
                (Timer_ClockSource): the host clock in an ordinary session, and the

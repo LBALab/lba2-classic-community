@@ -83,11 +83,15 @@ S32 Control_SetDigestVersion(S32 v);
    from outside wants one per probe, so the console `dumpstate` verb routes here. */
 void Control_DumpStateTo(const char *path);
 
+/* Under a GPU renderer, writes the frame the window showed at the last present
+   (GpuRenderer_ReadbackWindow) and returns 1. Returns 0 on software, or when
+   the capture is refused (logged); the caller then writes its own picture. */
+int Control_ScreenshotWindow(const char *path);
 /* Write the frame the player sees to \a path as a PNG: Log on software; under a GPU
-   backend, Log composited over a colour readback of the offscreen target (index 0
-   transparent, matching the present). The UI-capture hooks in the modal loops route
-   here for the same reason --screenshot does: Log alone is only the overlay once the
-   3D lives in the target, so SavePNG(Log) would write the UI over nothing. */
+   backend, the frame the window showed (Control_ScreenshotWindow), or if that is
+   refused, Log composited over a colour readback of the offscreen target. The
+   UI-capture hooks in the modal loops route here for the same reason --screenshot
+   does: Log alone is only the overlay once the 3D lives in the target. */
 void Control_ScreenshotTo(const char *path);
 
 /* The same capture of a given 8-bit frame (width x height, rows width apart),

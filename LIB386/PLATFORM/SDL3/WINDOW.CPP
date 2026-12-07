@@ -291,6 +291,13 @@ bool SDL3_IsWindowInitialized(void) { return s_initialized; }
 
 bool SDL3_SetHiddenWindow(void) {
     s_hidden = true;
+#if defined(__linux__) && !defined(__ANDROID__)
+    /* With no display server to reach, end on the offscreen driver: it has EGL
+       and Vulkan, so a GPU renderer still gets a device (Mesa's llvmpipe and
+       lavapipe on a machine with no GPU). An SDL_VIDEO_DRIVER in the
+       environment still decides. */
+    SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "wayland,x11,offscreen");
+#endif
     return true;
 }
 

@@ -34,8 +34,9 @@ and off by default there too.
 > **`--headless` runs on software only.** Its video driver has no OpenGL or GPU device, so a
 > configured GPU renderer falls back to software. `--headless-gpu` is the same mode with the
 > real video driver and a hidden window, so the OpenGL and SDL3 GPU renderers start, and
-> `--screenshot` saves what the window would have shown. Check the log's
-> `renderer active:` line: a machine with no GPU device still falls back.
+> `--screenshot` saves what the window would have shown. On Linux with no display server it
+> uses SDL's offscreen driver, where Mesa's llvmpipe and lavapipe stand in for a GPU. Check
+> the log's `renderer active:` line: a machine with no GPU device still falls back.
 >
 > **`--headless` does not hide a connected gamepad.** The engine opens every controller it
 > finds, window or not, so a stick moved while a run is in flight lands in that run. The

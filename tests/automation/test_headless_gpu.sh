@@ -1,12 +1,16 @@
 #!/usr/bin/env bash
 # --headless-gpu runs the OpenGL and SDL3 GPU renderers with no visible window, and its screenshot is what the window showed.
 # Each renderer must start rather than fall back to software, play the same game as a software
-# --headless run of the same inputs, and give the same picture when run twice. A machine with no
-# GPU device for the real video driver (a Linux box under SDL's dummy driver) skips a renderer
-# that does not start; LBA2_REQUIRE_GPU=1 makes that a failure instead.
+# --headless run of the same inputs, give the same picture when run twice, and show a movie frame
+# byte for byte as software does (it has no 3D for the renderers to differ on). A machine where a
+# renderer gets no device (SDL_VIDEO_DRIVER=dummy, or Linux with no Mesa) skips that renderer;
+# LBA2_REQUIRE_GPU=1 makes that a failure instead.
 # Tier: big
 TESTNAME=headless_gpu
 . "$(dirname "$0")/lib.sh"
+# No display needed: --headless uses the dummy driver, and on Linux --headless-gpu
+# falls through to SDL's offscreen driver when no display server answers.
+have_display() { return 0; }
 precheck
 need_save
 # The renderer each run uses comes from its own lba2.cfg; this would override it.
@@ -58,6 +62,20 @@ same_state sw sw-hidden || fail "software under --headless-gpu played differentl
 cmp -s "$WORK/sw.png" "$WORK/sw-hidden.png" \
     || fail "software under --headless-gpu drew a different picture from --headless"
 
+# video <tag> <Renderer cfg value>: a frame of the intro movie, captured after its present.
+video() {
+    local ud="$WORK/user-video-$1"
+    mkdir -p "$ud"
+    printf 'Renderer: %s\n' "$2" >"$ud/lba2.cfg"
+    timeout "$LBA2_TEST_TIMEOUT" "$LBA2_BIN" --headless-gpu --no-autosave ${NO_PACE[@]+"${NO_PACE[@]}"} \
+        --user-dir "$(engine_path "$ud")" --language English --resolution 640x480 --fixed-dt 16 \
+        --load "$(engine_path "$LBA2_TEST_SAVE")" \
+        --exec-at 60 "ui video INTRO $(engine_path "$WORK/video-$1.png")" --tick 200 \
+        --exit >"$WORK/video-$1.log" 2>&1 || fail "video $1: non-zero exit ($?)"
+    [ -f "$WORK/video-$1.png" ] || fail "video $1: no capture"
+}
+video sw 0
+
 checked=""
 for pair in opengl:1 sdl3gpu:2; do
     name=${pair%%:*}
@@ -72,8 +90,11 @@ for pair in opengl:1 sdl3gpu:2; do
     same_state sw "$name-a" || fail "$name played differently from software"
     run "$name-b" --headless-gpu "${pair#*:}"
     cmp -s "$WORK/$name-a.png" "$WORK/$name-b.png" || fail "$name drew a different picture on a second run"
+    video "$name" "${pair#*:}"
+    cmp -s "$WORK/video-sw.png" "$WORK/video-$name.png" \
+        || fail "$name showed the movie differently from software (a frame with no 3D in it)"
     checked="$checked $name"
 done
 [ -n "$checked" ] || skip "neither GPU renderer starts here"
 
-pass "software is the same hidden or headless;$checked start, play as software does and repeat their picture"
+pass "software is the same hidden or headless;$checked start, play as software does, repeat their picture and show the movie as software does"
