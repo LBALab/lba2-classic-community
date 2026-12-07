@@ -53,7 +53,7 @@ play() {
 # The way to More options once the menu is open, all before frame 30: the hub opens on its
 # first row, Up comes round to Advanced and reset, its last, Enter opens it on Fix retail bugs,
 # and Down and Enter open its More options row.
-TO_MORE="key up 2 8; key enter 2 14; key down 2 17; key enter 2 20;"
+TO_MORE="key up 2 8; key enter 2 14; key down 2 18; key enter 2 22;"
 # run <resolution> <language> <keys>: F4 opens the menu from play and its keys reach More options,
 # the keys walk it (the last of them Esc, back to Advanced and reset), and two Esc more close it.
 run() {

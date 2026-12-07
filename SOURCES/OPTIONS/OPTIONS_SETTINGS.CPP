@@ -515,15 +515,17 @@ static void MovieCameraStep(int dir) {
 // Fix retail bugs is RetailFixes, More options' fix_retail, as today's Advanced options row was
 // before More options took its place. It steps by that row's rule (RetailFix_MenuNext): Yes, No,
 // and Custom only while a fix is off its default.
+static const T_SETTING *FindRetailRow() {
+    S32 n = 0;
+    const T_SETTING *table = RetailFix_Settings(&n);
+    for (S32 i = 0; i < n; i++)
+        if (table[i].cvar && !strcmp(table[i].cvar, "fix_retail"))
+            return &table[i];
+    Menu_Trace("problem Options: no setting is named fix_retail");
+    return NULL;
+}
 static const T_SETTING *RetailRow() {
-    static const T_SETTING *row;
-    if (!row) {
-        S32 n = 0;
-        const T_SETTING *table = TableOf("fix_retail", &n);
-        for (S32 i = 0; table && i < n; i++)
-            if (table[i].cvar && !strcmp(table[i].cvar, "fix_retail"))
-                row = &table[i];
-    }
+    static const T_SETTING *row = FindRetailRow();
     return row;
 }
 static int RetailValue() { return (int)RetailFixes; }
@@ -716,8 +718,8 @@ const char *MenuSettings_ValueText(int s, char *buf, size_t n, int lang) {
     return buf;
 }
 
-// "Changed is a colour": it differs from a fresh install. No page's setting here is one a
-// preset sets, so the preset does not come into it until the presets do (M4).
+// "Changed is a colour": it differs from a fresh install. Of the pages' settings only Fix retail
+// bugs is one a preset sets; the preset does not come into it until the presets do (M4).
 bool MenuSettings_Changed(int s) {
     const OwnSetting *own = OwnOf(s);
     if (own && own->screen)

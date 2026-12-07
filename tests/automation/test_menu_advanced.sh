@@ -5,8 +5,8 @@
 #
 #   1. Enter opens the page on Fix retail bugs; Down comes round through More options, each
 #      row saying its help (MENU_HELP.TSV).
-#   2. Fix retail bugs steps as today's row did (RetailFix_MenuNext): Right goes Yes, No, Yes
-#      and Left Yes, No, Yes while every fix is at its default. With a fix off, Custom comes
+#   2. Fix retail bugs steps as today's row did (RetailFix_MenuNext): from Yes, Right goes No,
+#      Yes, No and Left Yes, No, Yes while every fix is at its default. With a fix off, Custom comes
 #      in: Right from it goes Yes, No, Custom. lba2.cfg keeps the master under RetailFixes and
 #      the fix as the console left it.
 #   3. The row reads the setting live: set to No from the console first, Right goes to Yes.
