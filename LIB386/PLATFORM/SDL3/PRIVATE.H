@@ -9,6 +9,7 @@ extern "C" {
 
 bool SDL3_Init(void);
 bool SDL3_SetHeadless(void);
+bool SDL3_SetHiddenWindow(void);
 void SDL3_ClearError(void);
 uint64_t SDL3_Ticks(void);
 uint64_t SDL3_Counter(void);

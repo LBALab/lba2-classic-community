@@ -227,6 +227,15 @@ typedef struct GpuRendererBackend {
     void (*ClearBackbuffer)(void);
     void (*DrawPresentQuad)(S32 which, S32 linear, S32 opaqueX0, S32 opaqueY0,
                             S32 opaqueX1, S32 opaqueY1);
+    // The frame the window last showed, for a capture: the present's two
+    // quads drawn again, with its shaders and the opaque rect it used, into
+    // a texture of the present's own size (no letterbox, no window scaling),
+    // then read back as top-down U32 0x00RRGGBB. width/height must be the
+    // present texture's size. Called between frames, after a present and
+    // before the next frame draws. FALSE if unavailable.
+    S32(*ReadPresented)
+    (void *dst, U32 width, U32 height, S32 linear, S32 opaqueX0, S32 opaqueY0,
+     S32 opaqueX1, S32 opaqueY1);
 } GpuRendererBackend;
 
 //──────────────────────────────────────────────────────────────────────────

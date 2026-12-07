@@ -96,6 +96,15 @@ void GpuRenderer_ReadbackDepthBuffer(void);
 // so a GPU run captures the 3D the player sees, not only the Log overlay.
 S32 GpuRenderer_ReadbackPresented(void *rgb, U32 width, U32 height);
 
+// What the window showed at the last present, at the present's size
+// (engine pixels, no letterbox), as a top-down 0x00RRGGBB buffer: the
+// backend draws its present quads again into a texture of its own, so the
+// capture goes through the same shaders, rules and opaque rect the window
+// did. Call it between frames, before the next frame draws. FALSE when no
+// backend is active, the backend cannot capture, the size is not the last
+// present's, or the target was drawn on since (logged).
+S32 GpuRenderer_ReadbackWindow(void *rgb, U32 width, U32 height);
+
 // The engine's 3D pass. AffScene opens it around each exterior body draw
 // (ObjectDisplay, and the dart body draw) so non-Z-buffered body polys batch
 // into the offscreen target with the terrain GEQUAL test instead of the Log

@@ -8,9 +8,9 @@ and for record/replay regression nets.
 This is an outside-in harness. It reuses existing engine seams — the
 [console command bus](CONSOLE.md) for `--exec`, the normal save-load sequence for
 `--load`, the existing PNG writer for `--screenshot` (Log alone under software; under a
-GPU backend, Log composited over a colour readback of the offscreen target via
-`GpuRenderer_ReadbackPresented` / `SavePNGRGB`, so the capture matches what the player
-sees) — rather than changing game logic. It
+GPU backend, the frame the window showed, which the backend draws again with its present
+shaders into a texture and reads back through `GpuRenderer_ReadbackWindow`) — rather than
+changing game logic. It
 is not a scripting runtime. See
 [AUTOMATION_RESEARCH.md](plan/AUTOMATION_RESEARCH.md) and
 [AUTOMATION_PLAN.md](plan/AUTOMATION_PLAN.md) for the design.
@@ -30,6 +30,12 @@ and off by default there too.
 > `--no-audio`, since a live audio thread branches the simulation too.
 >
 > Pair it with `--no-autosave` unless you want the run rewriting your `autosave.lba`.
+>
+> **`--headless` runs on software only.** Its video driver has no OpenGL or GPU device, so a
+> configured GPU renderer falls back to software. `--headless-gpu` is the same mode with the
+> real video driver and a hidden window, so the OpenGL and SDL3 GPU renderers start, and
+> `--screenshot` saves what the window would have shown. Check the log's
+> `renderer active:` line: a machine with no GPU device still falls back.
 >
 > **`--headless` does not hide a connected gamepad.** The engine opens every controller it
 > finds, window or not, so a stick moved while a run is in flight lands in that run. The
@@ -56,6 +62,8 @@ lba2cc --help                 print the player-facing flag list and exit (an unk
                               table, so it can't drift from what the engine accepts
        --headless             no window, no audio device: the supported mode for
                               automation. See the note above.
+       --headless-gpu         --headless with a hidden window on the real video driver,
+                              so the GPU renderers can run. See the note above.
        --no-autosave          don't write autosaves (autosave.lba / current.lba), which an
                               in-game scene transition would otherwise rewrite on your own
                               install. Explicit saves still work: the menu's Save, and the

@@ -23,7 +23,7 @@
 #include <3D/PROJREC.H> /* Projrec_BeginCapture / Projrec_EndCapture */
 #include <AIL/SAMPLE.H> /* Sample_DriverPlaysSound: whether audio actually came up */
 #include <FILEIO/SAVEPNG.H>
-#include <GPU/GPURENDERER.H> /* GpuRenderer_ReadbackPresented: capture the FBO, not only Log */
+#include <GPU/GPURENDERER.H> /* GpuRenderer_ReadbackWindow: capture what the window showed */
 #include <SVGA/SCREEN.H>     /* Screen, ModeDesiredX/Y */
 #include <SVGA/VIDEO.H>      /* Palette() */
 #include <SYSTEM/STRING.H>   /* EqualsIgnoringCaseAndEncoding for --language */
@@ -531,6 +531,25 @@ void Control_ParseArgs(int *argc, char *argv[]) {
         }
         if (!strcmp(a, "--ignore-focus")) {
             s_ignore_focus = 1;
+            read += 1;
+            continue;
+        }
+        if (!strcmp(a, "--headless-gpu")) {
+            /* --headless for the GPU renderers: no audio device and no visible window, but
+               the real video driver, whose windows are created hidden. The dummy driver of
+               --headless has no OpenGL or GPU device, so a GPU renderer falls back to
+               software there; a hidden window keeps the device, and the frames it would
+               have shown are still read back by --screenshot. */
+            if (!g_platform.system.set_hidden_window()) {
+                Log_Error("--headless-gpu: %s", g_platform.system.get_error());
+                exit(EXIT_FAILURE);
+            }
+            if (!AIL_SetHeadless()) {
+                Log_Error("Unable to select device-free audio for headless mode");
+                exit(EXIT_FAILURE);
+            }
+            s_headless = 1;
+            s_no_audio = 1;
             read += 1;
             continue;
         }
@@ -1170,13 +1189,26 @@ static void control_dump_state(const char *path) {
 
 void Control_ScreenshotTo(const char *path) {
     /* Capture the frame the player sees. On software that is Log (the
-       presented buffer). Under a GPU backend the 3D lives in the offscreen
-       target and Log is only the palette-index overlay (index 0 transparent),
-       so SavePNG(Log) would miss the sky/terrain; composite Log over a colour
-       readback of the target instead. Screen is a secondary buffer that only
-       holds the clean brick background, so it misses the per-frame 3D models
-       and the foreground-brick re-blit. */
-    Control_ScreenshotFrom(path, (const U8 *)Log, (U32)ModeDesiredX, (U32)ModeDesiredY);
+       presented buffer). Under a GPU backend the window shows the offscreen
+       target with Log's overlay drawn over it by the present's shaders, so
+       ask the backend for that frame: the same quads drawn again into a
+       texture and read back, which shows what the window did, holes and
+       opaque rects included. Screen is a secondary buffer that only holds
+       the clean brick background, so it misses the per-frame 3D models and
+       the foreground-brick re-blit. */
+    const U32 w = (U32)ModeDesiredX;
+    const U32 h = (U32)ModeDesiredY;
+    if (GpuRenderer_IsActive() && w > 0 && h > 0) {
+        U32 *shown = (U32 *)malloc(w * h * sizeof(U32));
+        if (shown && GpuRenderer_ReadbackWindow(shown, w, h)) {
+            SavePNGRGB((char *)path, shown, (S32)w, (S32)h);
+            free(shown);
+            return;
+        }
+        free(shown);
+        Log_Warn("[control] %s: no window capture, composing Log over the target instead", path);
+    }
+    Control_ScreenshotFrom(path, (const U8 *)Log, w, h);
 }
 
 void Control_ScreenshotFrom(const char *path, const U8 *pixels, U32 width, U32 height) {

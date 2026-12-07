@@ -13,6 +13,7 @@ PlatformInterface Interface() {
     api.system.init = SDL3_Init;
     api.system.shutdown = SDL_Quit;
     api.system.set_headless = SDL3_SetHeadless;
+    api.system.set_hidden_window = SDL3_SetHiddenWindow;
     api.system.get_error = SDL_GetError;
     api.system.clear_error = SDL3_ClearError;
     api.system.ticks_ms = SDL3_Ticks;

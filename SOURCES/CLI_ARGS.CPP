@@ -93,6 +93,9 @@ static const T_CLI_FLAG CliFlags[] = {
                                                  "game from a script: a visible window pauses the\n"
                                                  "game whenever it loses focus, which makes a run\n"
                                                  "unreproducible. Implies --no-audio."},
+    {"--headless-gpu", 0, 0, 0, 0, NULL, "", "--headless, but the window is only hidden, so the\n"
+                                             "OpenGL and SDL3 GPU renderers can run. Screenshots\n"
+                                             "show what the window would have shown."},
     {"--no-autosave", 0, 0, 0, 0, NULL, "", "don't write autosaves. Without this, walking the\n"
                                             "hero into a new scene rewrites your autosave.\n"
                                             "Saving from the menu still works."},

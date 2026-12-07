@@ -297,6 +297,7 @@ static void S3_DestroyContext(void);
 static void S3_FlushDraws(void);
 static void S3_FlushTarget(void);
 static void S3_ApplyPresentMode(void);
+static void S3_DestroyCapture(void); /* with the window composite */
 
 //──────────────────────────────────────────────────────────────────────────
 // Shader and pipeline creation
@@ -1376,6 +1377,7 @@ static void S3_DestroyContext(void) {
         SDL_ReleaseGPUTransferBuffer(s_device, s_readbackDepthTb);
         s_readbackDepthTb = NULL;
     }
+    S3_DestroyCapture();
     s_readbackDepthTbBytes = 0;
     if (s_frameVerts != NULL) {
         free(s_frameVerts);
@@ -2331,8 +2333,13 @@ static void S3_ClearBackbuffer(void) {
     s_swapchainH = sh;
 }
 
-static void S3_DrawPresentQuad(S32 which, S32 linear, S32 opaqueX0,
-                               S32 opaqueY0, S32 opaqueX1, S32 opaqueY1) {
+/* One present quad into `pass` at the viewport given: the window's
+   (S3_DrawPresentQuad) or the capture's (S3_ReadPresented). FALSE if there
+   was nothing to draw. */
+static S32 S3_RecordPresentQuad(SDL_GPURenderPass *pass, SDL_GPUCommandBuffer *cmd,
+                                S32 which, S32 linear, S32 opaqueX0, S32 opaqueY0,
+                                S32 opaqueX1, S32 opaqueY1, S32 vpX, S32 vpY,
+                                U32 vpW, U32 vpH) {
     SDL_GPUGraphicsPipeline *pipe;
     SDL_GPUTexture *tex;
     SDL_GPUSampler *sampler;
@@ -2342,16 +2349,12 @@ static void S3_DrawPresentQuad(S32 which, S32 linear, S32 opaqueX0,
     SDL_GPUTextureSamplerBinding binds[2];
     S3PresentParams pp;
     S32 indexed = 0;
-    S32 sizeX = (S32)s_presentW;
-    S32 sizeY = (S32)s_presentH;
-
-    if (s_swapchainPass == NULL) {
-        return;
-    }
+    S32 sizeX;
+    S32 sizeY;
 
     if (which == 0) {
         if (s_targetColor == NULL) {
-            return;
+            return FALSE;
         }
         pipe = s_presentOpaque;
         tex = s_targetColor;
@@ -2360,8 +2363,7 @@ static void S3_DrawPresentQuad(S32 which, S32 linear, S32 opaqueX0,
         sizeY = (S32)s_targetH;
     } else {
         if (s_overlayTex == NULL) {
-            S3_SubmitFrame();
-            return;
+            return FALSE;
         }
         pipe = s_presentBlend;
         tex = s_overlayTex;
@@ -2374,40 +2376,37 @@ static void S3_DrawPresentQuad(S32 which, S32 linear, S32 opaqueX0,
         sizeY = (S32)s_overlayH;
     }
     if (pipe == NULL) {
-        if (which != 0) {
-            S3_SubmitFrame();
-        }
-        return;
+        return FALSE;
     }
 
-    SDL_BindGPUGraphicsPipeline(s_swapchainPass, pipe);
+    SDL_BindGPUGraphicsPipeline(pass, pipe);
 
     SDL_zero(vp);
-    vp.x = (float)s_vpX;
-    vp.y = (float)s_vpY;
-    vp.w = (float)s_vpW;
-    vp.h = (float)s_vpH;
+    vp.x = (float)vpX;
+    vp.y = (float)vpY;
+    vp.w = (float)vpW;
+    vp.h = (float)vpH;
     vp.min_depth = 0.0f;
     vp.max_depth = 1.0f;
-    SDL_SetGPUViewport(s_swapchainPass, &vp);
+    SDL_SetGPUViewport(pass, &vp);
 
     SDL_zero(scissor);
-    scissor.x = s_vpX;
-    scissor.y = s_vpY;
-    scissor.w = (int)s_vpW;
-    scissor.h = (int)s_vpH;
-    SDL_SetGPUScissor(s_swapchainPass, &scissor);
+    scissor.x = vpX;
+    scissor.y = vpY;
+    scissor.w = (int)vpW;
+    scissor.h = (int)vpH;
+    SDL_SetGPUScissor(pass, &scissor);
 
     SDL_zero(vb);
     vb.buffer = s_quadVbo;
     vb.offset = 0;
-    SDL_BindGPUVertexBuffers(s_swapchainPass, 0, &vb, 1);
+    SDL_BindGPUVertexBuffers(pass, 0, &vb, 1);
 
     binds[0].texture = tex;
     binds[0].sampler = sampler;
     binds[1].texture = s_paletteTex;
     binds[1].sampler = s_samplerNearest;
-    SDL_BindGPUFragmentSamplers(s_swapchainPass, 0, binds, 2);
+    SDL_BindGPUFragmentSamplers(pass, 0, binds, 2);
 
     SDL_zero(pp);
     pp.indexed = indexed;
@@ -2418,13 +2417,171 @@ static void S3_DrawPresentQuad(S32 which, S32 linear, S32 opaqueX0,
     pp.opaqueY1 = (float)opaqueY1;
     pp.sizeX = (float)sizeX;
     pp.sizeY = (float)sizeY;
-    SDL_PushGPUFragmentUniformData(s_frameCmd, 0, &pp, sizeof(pp));
+    SDL_PushGPUFragmentUniformData(cmd, 0, &pp, sizeof(pp));
 
-    SDL_DrawGPUPrimitives(s_swapchainPass, 4, 1, 0, 0);
+    SDL_DrawGPUPrimitives(pass, 4, 1, 0, 0);
+    return TRUE;
+}
 
+static void S3_DrawPresentQuad(S32 which, S32 linear, S32 opaqueX0,
+                               S32 opaqueY0, S32 opaqueX1, S32 opaqueY1) {
+    if (s_swapchainPass == NULL) {
+        return;
+    }
+    S3_RecordPresentQuad(s_swapchainPass, s_frameCmd, which, linear, opaqueX0,
+                         opaqueY0, opaqueX1, opaqueY1, s_vpX, s_vpY, s_vpW,
+                         s_vpH);
     if (which != 0) {
         S3_SubmitFrame();
     }
+}
+
+/* The capture target: the present's own size, in the swapchain's format so
+   the present pipelines draw into it. */
+static SDL_GPUTexture *s_captureTex = NULL;
+static U32 s_captureW = 0;
+static U32 s_captureH = 0;
+static SDL_GPUTransferBuffer *s_captureTb = NULL;
+static U32 s_captureTbBytes = 0;
+
+static void S3_DestroyCapture(void) {
+    if (s_device != NULL && s_captureTex != NULL) {
+        SDL_ReleaseGPUTexture(s_device, s_captureTex);
+    }
+    if (s_device != NULL && s_captureTb != NULL) {
+        SDL_ReleaseGPUTransferBuffer(s_device, s_captureTb);
+    }
+    s_captureTex = NULL;
+    s_captureTb = NULL;
+    s_captureTbBytes = 0;
+    s_captureW = 0;
+    s_captureH = 0;
+}
+
+/* The window's last frame, drawn again by the present's quads into the
+   capture target at the present's size, with no letterbox. Uses a command
+   buffer of its own; the target must hold the presented frame still, so it
+   refuses while this frame's draws are queued or its target pass is open.
+   A clear asked for but not yet landed has not touched the target. */
+static S32 S3_ReadPresented(void *dst, U32 width, U32 height, S32 linear,
+                            S32 opaqueX0, S32 opaqueY0, S32 opaqueX1,
+                            S32 opaqueY1) {
+    SDL_GPUCommandBuffer *cmd;
+    SDL_GPUColorTargetInfo cti;
+    SDL_GPURenderPass *pass;
+    SDL_GPUCopyPass *cp;
+    SDL_GPUTextureRegion src;
+    SDL_GPUTextureTransferInfo dstInfo;
+    SDL_GPUFence *fence;
+    const U8 *mapped;
+    U32 *out;
+    S32 swapRB;
+    U32 i;
+
+    if (s_device == NULL || dst == NULL || s_overlayTex == NULL ||
+        width != s_overlayW || height != s_overlayH || s_drawCount != 0 ||
+        s_targetPass != NULL) {
+        return FALSE;
+    }
+    if (s_swapchainFormat == SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM) {
+        swapRB = TRUE;
+    } else if (s_swapchainFormat == SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM) {
+        swapRB = FALSE;
+    } else {
+        Platform_Log(PLATFORM_LOG_WARN, "[SDL3GPU] no capture for swapchain format %d",
+                     (int)s_swapchainFormat);
+        return FALSE;
+    }
+
+    if (s_captureTex == NULL || s_captureW != width || s_captureH != height) {
+        SDL_GPUTextureCreateInfo tci;
+        if (s_captureTex != NULL) {
+            SDL_ReleaseGPUTexture(s_device, s_captureTex);
+            s_captureTex = NULL;
+        }
+        SDL_zero(tci);
+        tci.type = SDL_GPU_TEXTURETYPE_2D;
+        tci.format = s_swapchainFormat;
+        tci.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET;
+        tci.width = width;
+        tci.height = height;
+        tci.layer_count_or_depth = 1;
+        tci.num_levels = 1;
+        s_captureTex = SDL_CreateGPUTexture(s_device, &tci);
+        if (s_captureTex == NULL) {
+            Platform_Log(PLATFORM_LOG_WARN, "[SDL3GPU] capture texture failed: %s", SDL_GetError());
+            return FALSE;
+        }
+        s_captureW = width;
+        s_captureH = height;
+    }
+    if (!S3_EnsureReadbackTb(&s_captureTb, &s_captureTbBytes, width * height * 4)) {
+        return FALSE;
+    }
+
+    cmd = SDL_AcquireGPUCommandBuffer(s_device);
+    if (cmd == NULL) {
+        return FALSE;
+    }
+    SDL_zero(cti);
+    cti.texture = s_captureTex;
+    cti.clear_color.a = 1.0f;
+    cti.load_op = SDL_GPU_LOADOP_CLEAR;
+    cti.store_op = SDL_GPU_STOREOP_STORE;
+    pass = SDL_BeginGPURenderPass(cmd, &cti, 1, NULL);
+    if (pass == NULL) {
+        SDL_CancelGPUCommandBuffer(cmd);
+        return FALSE;
+    }
+    /* The scene quad records nothing before a target exists, as at the
+       present; the overlay always draws there, so a capture without it is
+       refused rather than read back blank. */
+    S3_RecordPresentQuad(pass, cmd, 0, linear, 0, 0, 0, 0, 0, 0, width, height);
+    const S32 overlay = S3_RecordPresentQuad(pass, cmd, 1, linear, opaqueX0, opaqueY0,
+                                             opaqueX1, opaqueY1, 0, 0, width, height);
+    SDL_EndGPURenderPass(pass);
+    if (!overlay) {
+        SDL_CancelGPUCommandBuffer(cmd);
+        return FALSE;
+    }
+
+    cp = SDL_BeginGPUCopyPass(cmd);
+    SDL_zero(src);
+    src.texture = s_captureTex;
+    src.w = width;
+    src.h = height;
+    src.d = 1;
+    SDL_zero(dstInfo);
+    dstInfo.transfer_buffer = s_captureTb;
+    dstInfo.pixels_per_row = width;
+    dstInfo.rows_per_layer = height;
+    SDL_DownloadFromGPUTexture(cp, &src, &dstInfo);
+    SDL_EndGPUCopyPass(cp);
+
+    fence = SDL_SubmitGPUCommandBufferAndAcquireFence(cmd);
+    if (fence == NULL) {
+        Platform_Log(PLATFORM_LOG_WARN, "[SDL3GPU] capture submit failed: %s", SDL_GetError());
+        return FALSE;
+    }
+    if (!SDL_WaitForGPUFences(s_device, true, &fence, 1)) {
+        SDL_ReleaseGPUFence(s_device, fence);
+        return FALSE;
+    }
+    SDL_ReleaseGPUFence(s_device, fence);
+
+    mapped = (const U8 *)SDL_MapGPUTransferBuffer(s_device, s_captureTb, false);
+    if (mapped == NULL) {
+        return FALSE;
+    }
+    /* Rows are already top-down: SDL3 GPU targets share the engine's origin. */
+    out = (U32 *)dst;
+    for (i = 0; i < width * height; i++) {
+        const U8 *p = mapped + i * 4;
+        out[i] = swapRB ? (((U32)p[2] << 16) | ((U32)p[1] << 8) | (U32)p[0])
+                        : (((U32)p[0] << 16) | ((U32)p[1] << 8) | (U32)p[2]);
+    }
+    SDL_UnmapGPUTransferBuffer(s_device, s_captureTb);
+    return TRUE;
 }
 
 //──────────────────────────────────────────────────────────────────────────
@@ -2455,4 +2612,5 @@ const GpuRendererBackend GpuRendererBackendSDL3GPU = {
     S3_DrawTriangles,
     S3_ClearBackbuffer,
     S3_DrawPresentQuad,
+    S3_ReadPresented,
 };
