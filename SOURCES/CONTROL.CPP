@@ -540,8 +540,8 @@ void Control_ParseArgs(int *argc, char *argv[]) {
                --headless has no OpenGL or GPU device, so a GPU renderer falls back to
                software there; a hidden window keeps the device, and the frames it would
                have shown are still read back by --screenshot. */
-            if (g_platform.system.set_hidden_window == NULL || !g_platform.system.set_hidden_window()) {
-                Log_Error("--headless-gpu: this platform cannot hide its window");
+            if (!g_platform.system.set_hidden_window()) {
+                Log_Error("--headless-gpu: %s", g_platform.system.get_error());
                 exit(EXIT_FAILURE);
             }
             if (!AIL_SetHeadless()) {

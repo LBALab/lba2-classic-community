@@ -33,6 +33,11 @@ bool Headless() {
     SDL_SetError("Unable to select dummy video driver");
     return false;
 }
+/* --headless-gpu keeps a hidden window for a GPU renderer, and SDL2 has none. */
+bool NoHiddenWindow() {
+    SDL_SetError("The SDL2 platform has no GPU renderer to run in a hidden window");
+    return false;
+}
 uint64_t ThreadID() { return (uint64_t)SDL_ThreadID(); }
 uint64_t Ticks() { return SDL_GetTicks64(); }
 uint64_t Counter() { return SDL_GetPerformanceCounter(); }
@@ -202,6 +207,7 @@ PlatformInterface Interface() {
     api.system.init = Init;
     api.system.shutdown = Shutdown;
     api.system.set_headless = Headless;
+    api.system.set_hidden_window = NoHiddenWindow;
     api.system.get_error = SDL_GetError;
     api.system.clear_error = SDL_ClearError;
     api.system.ticks_ms = Ticks;

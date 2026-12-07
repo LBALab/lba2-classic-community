@@ -95,6 +95,11 @@ bool Headless() {
     return true;
 }
 
+/* --headless-gpu keeps a hidden window for a GPU renderer, and UWP has none. */
+bool NoHiddenWindow() {
+    return Uwp_Fail("UWP has no GPU renderer to run in a hidden window");
+}
+
 /* Headless, the display is not measured, as with SDL's dummy driver and the
    null backend, so what a run does never depends on the screen it ran on
    (the boot resolution's auto-detect falls through to the default). */
@@ -169,6 +174,7 @@ PlatformInterface Interface() {
     api.system.init = Ready;
     api.system.shutdown = Shutdown;
     api.system.set_headless = Headless;
+    api.system.set_hidden_window = NoHiddenWindow;
     api.system.get_error = HostOs_Error;
     api.system.clear_error = HostOs_ClearError;
     api.system.ticks_ms = HostOs_Ticks;

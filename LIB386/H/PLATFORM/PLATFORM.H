@@ -152,7 +152,8 @@ typedef struct PlatformSystem {
     void (*shutdown)(void);
     bool (*set_headless)(void); /* before init; retain a present-capable offscreen target */
     /* Before init: keep the real video driver but create every window hidden, so a GPU
-       renderer still gets a device and context. NULL where the platform has none. */
+       renderer still gets a device and context. Fails, with the reason, on a platform
+       that has no GPU renderer. */
     bool (*set_hidden_window)(void);
     const char *(*get_error)(void);
     void (*clear_error)(void);

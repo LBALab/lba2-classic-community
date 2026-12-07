@@ -241,6 +241,7 @@ bool DrawableSize(uint32_t *width, uint32_t *height) {
 }
 const struct GpuRendererBackend *NoGpuRenderer() { return NULL; }
 bool NoGLContext() { return Fail("Null platform has no OpenGL context"); }
+bool NoHiddenWindow() { return Fail("Null platform has no GPU renderer to run in a hidden window"); }
 void NoGLAction() {}
 void *NoGLProc(const char *) {
     Fail("Null platform has no OpenGL context");
@@ -254,6 +255,7 @@ PlatformInterface Interface() {
     api.system.init = Ready;
     api.system.shutdown = WindowEnd;
     api.system.set_headless = Ready;
+    api.system.set_hidden_window = NoHiddenWindow;
     api.system.get_error = HostOs_Error;
     api.system.clear_error = HostOs_ClearError;
     api.system.ticks_ms = HostOs_Ticks;
