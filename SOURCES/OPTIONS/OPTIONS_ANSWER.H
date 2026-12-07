@@ -8,6 +8,9 @@
 // For the host answer (OPTIONS_HOST.CPP): a frame's input, and the keys held as the menu opens.
 void Options_HostFrame(void);
 void Options_HostReset(void);
+// The console the Console row opened (Host_OpenConsole) is up; not one F12 opened.
+bool Options_ConsoleFromRow(void);
+void Options_ConsoleClosed(void);
 
 // What the loop and the host read of the game itself. Answered in OPTIONS_UI.CPP, the one file of
 // the menu's that reads it (OPTIONS_HOST.CPP and OPTIONS_RUN.CPP include INPUT.H, which declares

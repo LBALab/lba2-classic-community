@@ -185,8 +185,8 @@ static void console_take_presses(void) {
             if (keys_down(TabKeys, sc) && !keys_down(s_consoleKeysBefore, sc))
                 Console_Pressed(0);
         for (U32 sc = K_GAMEPAD_BASE; sc < K_GAMEPAD_BASE + K_GAMEPAD_COUNT && Console_IsOpen(); sc++)
-            if (keys_down(TabKeys, sc) && !keys_down(s_consoleKeysBefore, sc))
-                Console_Pressed(Joystick_IsButtonScancode(sc));
+            if (Joystick_IsButtonScancode(sc) && keys_down(TabKeys, sc) && !keys_down(s_consoleKeysBefore, sc))
+                Console_Pressed(1); /* a stick or trigger past its deadzone is not a press */
     }
     memcpy(s_consoleKeysBefore, TabKeys, sizeof s_consoleKeysBefore);
     s_consoleKeysTaken = 1;

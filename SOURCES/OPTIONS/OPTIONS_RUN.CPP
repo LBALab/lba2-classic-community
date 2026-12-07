@@ -91,15 +91,16 @@ static void KeysFrame() {
 
 // The console opened from the Console row is lba2cc's own (Host_OpenConsole): it takes the input
 // while it is up, and the menu traces when it goes ("menu: close console"). What closed it is held,
-// not pressed again on the menu.
+// not pressed again on the menu. One F12 opened is not traced.
 static void ConsoleFrame(bool &up) {
-    if (Console_IsOpen()) {
+    if (Options_ConsoleFromRow()) {
         up = true;
         return;
     }
     if (!up)
         return;
     up = false;
+    Options_ConsoleClosed();
     Menu_Trace("close console");
     Options_HostReset();
 }
@@ -117,7 +118,8 @@ static void RunOn(int page) {
     for (;;) {
         Options_HostFrame();
         ConsoleFrame(console);
-        Menu_Update();
+        if (!Console_IsOpen()) // a console up takes the input: the pointer moves nothing beneath it
+            Menu_Update();
         ConsoleFrame(console);
         KeysFrame();
         TraceVoice();

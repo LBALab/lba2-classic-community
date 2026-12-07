@@ -8,12 +8,12 @@
 #   2. Enter opens the full console. While it is up the menu takes no key: Down moves nothing.
 #      A pad's B closes it, and the menu stays on the row (B is Back on the menu: what closed the
 #      console is not pressed again). Down then moves the cursor.
-#   3. The pad's A opens it read-only, and the A still held from choosing the row does not close
-#      it. A key (Down) closes it without moving the cursor; A opens it again and B closes it,
-#      the page still up.
+#   3. The pad's A opens it read-only, and neither the A still held from choosing the row nor the
+#      left stick pushed (it is not a button) closes it. A key (Down) closes it without moving the
+#      cursor; A opens it again and B closes it, the page still up.
 #
-# The console's look (the line in place of the prompt) is checked in tests/console; the version on
-# the row in the captures of test_menu_advanced.sh. No run may trace a "problem" line.
+# The console's look (the line in place of the prompt) is checked in tests/console. The version on
+# the row is not read back here. No run may trace a "problem" line.
 # Tier: medium
 TESTNAME=menu_console
 . "$(dirname "$0")/lib.sh"
@@ -72,7 +72,7 @@ want="cursor More options,cursor Console,open console mode=full,close console,cu
 
 # 3. Read-only, from a pad. Each press is held 10 polls, as a player's is: the console checks
 #    from its second frame, so a press of 2 would end before it looked.
-play "$TO_CONSOLE; key pad-a 10 50; key down 10 80; key pad-a 10 100; key pad-b 10 130; key esc 2 160; key esc 2 190"
+play "$TO_CONSOLE; key pad-a 10 50; key 1039 10 65; key down 10 80; key pad-a 10 100; key pad-b 10 130; key esc 2 160; key esc 2 190"
 want="cursor More options,cursor Console,open console mode=read-only,close console,open console mode=read-only,close console,close page=$PAGE"
 [ "$(did)" = "$want" ] || fail "from a pad: the menu did '$(did)', want '$want'"
 

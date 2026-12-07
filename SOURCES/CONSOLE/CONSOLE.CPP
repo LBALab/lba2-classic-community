@@ -1548,8 +1548,9 @@ int Console_FeedEvent(const PlatformEvent *event) {
     if (!s_console_open)
         return 0;
     /* Android's Back closes either console, as Esc on an empty line does. A read-only console
-       closes on any key; it is not queued as typing. (Consumed here, the key never reaches
-       TabKeys, so Console_Pressed only sees a key a test injects there.) */
+       closes on any key; it is not queued as typing. Console_Pressed sees a key from the polled
+       state too, but only one held across a poll: a press that goes down and up between two
+       polls (adb's on Android) arrives here alone. */
     if (scan == CONSOLE_SCANCODE_BACK || s_read_only) {
         if (!ev->key.repeat)
             Console_Close();
