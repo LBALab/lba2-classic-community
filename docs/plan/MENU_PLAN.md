@@ -37,7 +37,8 @@ set settings, and never change the game's rules.
   [SOURCES/MESSAGE.CPP](../../SOURCES/MESSAGE.CPP)), in both menus. Of the 212
   keys in a fresh `lba2.cfg`, 60 come from the six settings tables and 144 are bindings.
 - `ui menu-*` captures the Options, Advanced and Camera pages. Volume, Language, Display,
-  Resolution and Controller have no capture.
+  Resolution and Controller have no capture. The new menu's hub and pages are captured through
+  `ui menu-options` with keys armed before it.
 - Advanced options is full at 8 rows, all a page holds at 640x480 (#738). PR #849 made room for
   the interior camera by turning the Auto camera row into a Camera page.
 - 14 of the 60 settings-table rows give a value from before (`SETTING_BEFORE`); count with
@@ -467,7 +468,11 @@ options):
   prefix, also sets player's settings (the mouse confine, the fixed timestep), so the presets
   reuse it through the presets-set field. Before it, on main, a `ui` capture for each page
   that has none, and a check that selects each row once and compares the `lba2.cfg` it writes
-  with main's: a capture shows a page, not what its rows write.
+  with main's: a capture shows a page, not what its rows write. Both are in for the new menu,
+  on the software renderer
+  ([tests/automation/test_menu_baseline.sh](../../tests/automation/test_menu_baseline.sh)):
+  the hub and its six pages have goldens, and each row stepped Right and Left once has its set
+  lines and changed `lba2.cfg` keys kept. S2 does not touch today's pages.
 - **M3, More options tagged** (after S2): its Experimental-ring rows carry the experimental
   tag, and `menu_system` is listed with them, so a tester with only a pad can try the new menu
   as its pages land (decided 2026-12-01). Until the Menu system row, this is the only way to it
