@@ -592,9 +592,10 @@ static void cmd_ui_dispatch(int argc, const char *argv[]) {
     if (argc >= 4 && !strcmp(argv[1], "video")) {
         /* PlayAcf opens an ACF / Smacker cinematic by name and runs the
            playback loop until end-of-file, ESC, or I_MENUS input.
-           Video_RequestCapture arms a one-shot SavePNG inside the loop
-           after the first composited frame; the PNG is written from Log
-           before PlayAcf's tail, so the capture is unaffected by it.
+           Video_RequestCapture arms a one-shot capture inside the loop
+           once the first composited frame is presented (the window under a
+           GPU renderer, Log otherwise), before PlayAcf's tail, so the
+           capture is unaffected by it.
            PlayAcf leaves the screen black on exit (its contract) -- fine
            for this headless capture verb. Useful for regression-testing
            widescreen centring of cutscenes. */

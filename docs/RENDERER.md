@@ -580,11 +580,20 @@ shaders, filter and opaque rect, into a texture of the present's size and
 reads it back (`GpuRenderer_ReadbackWindow`). The capture refuses, and the
 screenshot falls back to composing `Log` over the target with a warning, if
 anything drew on the target after the present. On macOS the OpenGL capture
-equals the window's own backbuffer read before the swap, byte for byte.
+equals the window's own backbuffer read before the swap, byte for byte. The
+`ui video` capture is taken the same way, after the movie frame's present.
+
+On Linux with no display server, `--headless-gpu` ends its driver list
+(`wayland,x11,offscreen`, in place of SDL's own order, so `kmsdrm` is not
+tried) on SDL's offscreen driver, which has EGL and Vulkan:
+with Mesa's llvmpipe and lavapipe both backends start on a machine with no GPU
+(checked in a container with SDL 3.4.18). A driver already chosen, by
+`SDL_VIDEO_DRIVER` in the environment or by `--headless`, still decides.
 
 `tests/automation/test_headless_gpu.sh` holds both backends to the software
-game: the same `--dump-state` after the same inputs, and the same picture on a
-second run. A renderer that does not start on the machine is skipped by name;
+game: the same `--dump-state` after the same inputs, the same picture on a
+second run, and a movie frame equal to software's byte for byte, since it has
+no 3D in it. A renderer that does not start on the machine is skipped by name;
 `LBA2_REQUIRE_GPU=1` fails it instead.
 
 ## Status

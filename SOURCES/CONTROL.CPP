@@ -1187,6 +1187,21 @@ static void control_dump_state(const char *path) {
     fclose(f);
 }
 
+int Control_ScreenshotWindow(const char *path) {
+    const U32 w = (U32)ModeDesiredX;
+    const U32 h = (U32)ModeDesiredY;
+    if (!GpuRenderer_IsActive() || w == 0 || h == 0)
+        return 0;
+    U32 *shown = (U32 *)malloc(w * h * sizeof(U32));
+    const int ok = shown && GpuRenderer_ReadbackWindow(shown, w, h);
+    if (ok) {
+        SavePNGRGB((char *)path, shown, (S32)w, (S32)h);
+        Log_Info("[control] %s: saved what the window showed", path);
+    }
+    free(shown);
+    return ok;
+}
+
 void Control_ScreenshotTo(const char *path) {
     /* Capture the frame the player sees. On software that is Log (the
        presented buffer). Under a GPU backend the window shows the offscreen
@@ -1196,19 +1211,11 @@ void Control_ScreenshotTo(const char *path) {
        opaque rects included. Screen is a secondary buffer that only holds
        the clean brick background, so it misses the per-frame 3D models and
        the foreground-brick re-blit. */
-    const U32 w = (U32)ModeDesiredX;
-    const U32 h = (U32)ModeDesiredY;
-    if (GpuRenderer_IsActive() && w > 0 && h > 0) {
-        U32 *shown = (U32 *)malloc(w * h * sizeof(U32));
-        if (shown && GpuRenderer_ReadbackWindow(shown, w, h)) {
-            SavePNGRGB((char *)path, shown, (S32)w, (S32)h);
-            free(shown);
-            return;
-        }
-        free(shown);
+    if (Control_ScreenshotWindow(path))
+        return;
+    if (GpuRenderer_IsActive())
         Log_Warn("[control] %s: no window capture, composing Log over the target instead", path);
-    }
-    Control_ScreenshotFrom(path, (const U8 *)Log, w, h);
+    Control_ScreenshotFrom(path, (const U8 *)Log, (U32)ModeDesiredX, (U32)ModeDesiredY);
 }
 
 void Control_ScreenshotFrom(const char *path, const U8 *pixels, U32 width, U32 height) {
