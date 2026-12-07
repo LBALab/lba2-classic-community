@@ -153,7 +153,7 @@ Path removal succeeds if the path is already absent. Directory removal requires 
 
 `window.init` is idempotent and prepares display discovery before framebuffer sizing; the later `create` call creates the actual surface. Message-box and folder-dialog services initialise their own native prerequisites, so callers do not manage video subsystems.
 
-`--headless` selects the SDL2/SDL3 dummy video driver through the PAL and the matching dummy audio driver through `AIL_SetHeadless` before initialisation. The engine continues to own fixed-dt simulation time independently of the backend's wall clock.
+`--headless` selects the SDL2/SDL3 dummy video driver through the PAL and the matching dummy audio driver through `AIL_SetHeadless` before initialisation. `--headless-gpu` calls `set_hidden_window` instead of `set_headless`: the real video driver stays, and windows are created hidden, so a GPU renderer still gets a device. Only SDL3 implements it; on a backend that leaves it NULL the flag is refused. The engine continues to own fixed-dt simulation time independently of the backend's wall clock.
 
 ## Adding another backend
 

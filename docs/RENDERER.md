@@ -568,6 +568,25 @@ applies them:
   draws the next frame whole instead of the objects alone when they differ
   (a modal's own `AffScene` call keeps its box).
 
+## Testing a GPU renderer
+
+`--headless-gpu` runs the game like `--headless`, with no audio device and no
+visible window, but on the real video driver with the window hidden, so both
+backends start (`--headless`'s dummy driver has no GL or GPU device, and a GPU
+renderer falls back to software there). Under it, `--screenshot` and the
+console `screenshot` save the frame the window showed: the backend's
+`ReadPresented` draws the last present's two quads again, with the same
+shaders, filter and opaque rect, into a texture of the present's size and
+reads it back (`GpuRenderer_ReadbackWindow`). The capture refuses, and the
+screenshot falls back to composing `Log` over the target with a warning, if
+anything drew on the target after the present. On macOS the OpenGL capture
+equals the window's own backbuffer read before the swap, byte for byte.
+
+`tests/automation/test_headless_gpu.sh` holds both backends to the software
+game: the same `--dump-state` after the same inputs, and the same picture on a
+second run. A renderer that does not start on the machine is skipped by name;
+`LBA2_REQUIRE_GPU=1` fails it instead.
+
 ## Status
 
 Engine wiring is in place and both GPU backends render. The GPU draws the

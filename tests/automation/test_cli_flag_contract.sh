@@ -48,6 +48,7 @@ MODES="
 --data-dir|--data-dir \"$LBA2_GAME_DIR\"
 --user-dir|
 --headless|--headless
+--headless-gpu|--headless-gpu
 --no-autosave|--no-autosave
 --tick|--tick 3
 --exit|--exit

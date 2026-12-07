@@ -18,6 +18,8 @@ SDL_Texture *s_texture = NULL;
 uint32_t s_width = 0;
 uint32_t s_height = 0;
 bool s_fullscreen = false;
+/* --headless-gpu: windows are made hidden on the real video driver. */
+bool s_hidden = false;
 SDL_ScaleMode s_scaleMode = SDL_SCALEMODE_NEAREST;
 PlatformSurfaceKind s_surface = PLATFORM_SURFACE_SOFTWARE;
 SDL_GLContext s_glContext = NULL;
@@ -159,6 +161,8 @@ SDL_Window *CreateNativeWindow(int x, int y, int width, int height, bool fullscr
        Window sizes and mouse coordinates stay in points either way. */
     SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_HIGH_PIXEL_DENSITY_BOOLEAN, true);
 #endif
+    if (s_hidden)
+        SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_HIDDEN_BOOLEAN, true);
     SDL_Window *window = SDL_CreateWindowWithProperties(props);
     SDL_DestroyProperties(props);
     if (window == NULL) {
@@ -284,6 +288,11 @@ void SDL3_EndWindow(void) {
 }
 
 bool SDL3_IsWindowInitialized(void) { return s_initialized; }
+
+bool SDL3_SetHiddenWindow(void) {
+    s_hidden = true;
+    return true;
+}
 
 bool SDL3_CreateWindow(uint32_t width, uint32_t height, bool fullscreen) {
     assert(s_initialized);

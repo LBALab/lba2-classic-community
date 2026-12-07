@@ -1086,11 +1086,14 @@ static S32 GL_CreateContext(U32 resX, U32 resY) {
     return TRUE;
 }
 
+static void GL_DestroyCapture(void); /* with the window composite */
+
 static void GL_DestroyContext(void) {
     if (!s_initialized) {
         return;
     }
 
+    GL_DestroyCapture();
     if (s_overlayTex) {
         glDeleteTextures(1, &s_overlayTex);
         s_overlayTex = 0;
@@ -2121,15 +2124,10 @@ static void GL_ClearBackbuffer(void) {
     glViewport(box.x, box.y, box.w, box.h);
 }
 
-static void GL_DrawPresentQuad(S32 which, S32 linear, S32 opaqueX0,
-                               S32 opaqueY0, S32 opaqueX1, S32 opaqueY1) {
-    if (!s_initialized) {
-        return;
-    }
-    if (!Window_GLMakeCurrent()) {
-        return;
-    }
-
+/* One present quad into whatever framebuffer and viewport are bound: the
+   window's (GL_DrawPresentQuad) or the capture's (GL_ReadPresented). */
+static void GL_PresentQuad(S32 which, S32 linear, S32 opaqueX0, S32 opaqueY0,
+                           S32 opaqueX1, S32 opaqueY1) {
     /* The FBO source is always LINEAR, matching the reference driver. The
        overlay's effective filter was applied at TexUpdatePresent (ARGB) or
        is selected by uLinear (R8 four-tap path). */
@@ -2210,9 +2208,109 @@ static void GL_DrawPresentQuad(S32 which, S32 linear, S32 opaqueX0,
         glUseProgram(0);
         glBindTexture(GL_TEXTURE_2D, 0);
         glDisable(GL_BLEND);
+    }
+}
 
+static void GL_DrawPresentQuad(S32 which, S32 linear, S32 opaqueX0,
+                               S32 opaqueY0, S32 opaqueX1, S32 opaqueY1) {
+    if (!s_initialized) {
+        return;
+    }
+    if (!Window_GLMakeCurrent()) {
+        return;
+    }
+    GL_PresentQuad(which, linear, opaqueX0, opaqueY0, opaqueX1, opaqueY1);
+    if (which != 0) {
         Window_GL_SwapWindow();
     }
+}
+
+/* The capture target: the present's own size, colour only. */
+static GLuint s_captureFbo = 0;
+static GLuint s_captureTex = 0;
+static U32 s_captureW = 0;
+static U32 s_captureH = 0;
+
+static void GL_DestroyCapture(void) {
+    if (s_captureFbo) {
+        glDeleteFramebuffers(1, &s_captureFbo);
+        s_captureFbo = 0;
+    }
+    if (s_captureTex) {
+        glDeleteTextures(1, &s_captureTex);
+        s_captureTex = 0;
+    }
+    s_captureW = 0;
+    s_captureH = 0;
+}
+
+static S32 GL_EnsureCapture(U32 width, U32 height) {
+    if (s_captureFbo && s_captureW == width && s_captureH == height) {
+        return TRUE;
+    }
+    GL_DestroyCapture();
+    glGenTextures(1, &s_captureTex);
+    glBindTexture(GL_TEXTURE_2D, s_captureTex);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, (GLsizei)width, (GLsizei)height, 0,
+                 GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    glGenFramebuffers(1, &s_captureFbo);
+    glBindFramebuffer(GL_FRAMEBUFFER, s_captureFbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D,
+                           s_captureTex, 0);
+    const GLenum status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    if (status != GL_FRAMEBUFFER_COMPLETE) {
+        GL_DestroyCapture();
+        return FALSE;
+    }
+    s_captureW = width;
+    s_captureH = height;
+    return TRUE;
+}
+
+/* The window's last frame, drawn again by the present's quads into the
+   capture target at the present's size, with no letterbox. Rows come back
+   bottom-up and leave top-down. */
+static S32 GL_ReadPresented(void *dst, U32 width, U32 height, S32 linear,
+                            S32 opaqueX0, S32 opaqueY0, S32 opaqueX1,
+                            S32 opaqueY1) {
+    if (!s_initialized || dst == NULL || s_overlayTex == 0 ||
+        width != s_texWidth || height != s_texHeight) {
+        return FALSE;
+    }
+    if (!Window_GLMakeCurrent() || !GL_EnsureCapture(width, height)) {
+        return FALSE;
+    }
+    U8 *rgba = (U8 *)malloc((size_t)width * height * 4);
+    if (rgba == NULL) {
+        return FALSE;
+    }
+
+    glBindFramebuffer(GL_FRAMEBUFFER, s_captureFbo);
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_SCISSOR_TEST);
+    glViewport(0, 0, (GLsizei)width, (GLsizei)height);
+    glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+    GL_PresentQuad(0, linear, 0, 0, 0, 0);
+    GL_PresentQuad(1, linear, opaqueX0, opaqueY0, opaqueX1, opaqueY1);
+    glReadPixels(0, 0, (GLsizei)width, (GLsizei)height, GL_RGBA,
+                 GL_UNSIGNED_BYTE, rgba);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+
+    U32 *out = (U32 *)dst;
+    for (U32 y = 0; y < height; y++) {
+        const U8 *row = rgba + (size_t)(height - 1 - y) * width * 4;
+        for (U32 x = 0; x < width; x++) {
+            const U8 *p = row + x * 4;
+            out[y * width + x] = ((U32)p[0] << 16) | ((U32)p[1] << 8) | (U32)p[2];
+        }
+    }
+    free(rgba);
+    return TRUE;
 }
 
 /* ── Backend vtable ─────────────────────────────────────────────────────── */
@@ -2244,6 +2342,7 @@ const GpuRendererBackend GpuRendererBackendGL = {
     GL_DrawTriangles,
     GL_ClearBackbuffer,
     GL_DrawPresentQuad,
+    GL_ReadPresented,
 };
 
 #endif /* USE_GPURENDERER */

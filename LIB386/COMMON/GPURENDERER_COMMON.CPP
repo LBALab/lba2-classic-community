@@ -74,6 +74,15 @@ static const GpuRendererBackend *Common_TableLookup(GpuRendererBackendId id) {
 // Renderer state
 //──────────────────────────────────────────────────────────────────────────
 static const GpuRendererBackend *s_backend = NULL;
+
+/* What the last present drew, for GpuRenderer_ReadbackWindow: its size,
+   filter and opaque rect, and whether the target has been drawn on since. */
+static S32 s_lastPresentValid = FALSE;
+static U32 s_lastPresentW = 0;
+static U32 s_lastPresentH = 0;
+static S32 s_lastPresentLinear = 0;
+static S32 s_lastPresentOpaque[4] = {0, 0, 0, 0};
+static S32 s_drawnSincePresent = FALSE;
 static GpuRendererBackendId s_backendId = GPU_RENDERER_BACKEND_NONE;
 static S32 s_active = 0;
 static S32 s_vsyncWanted = 1; /* present pacing, default on */
@@ -852,6 +861,7 @@ void GpuRenderer_FlushBatch(void) {
 
     GpuDrawParams params;
     Common_BuildDrawParams(&params);
+    s_drawnSincePresent = TRUE;
     s_backend->DrawTriangles((const GpuVertex *)s_batchVerts,
                              s_batchVertCount, &params);
 
@@ -968,6 +978,7 @@ static void Common_FlushShadowSpans(void) {
     params.clipX1 = ClipXMax;
     params.clipY1 = ClipYMax;
 
+    s_drawnSincePresent = TRUE;
     s_backend->DrawTriangles((const GpuVertex *)s_shadowVerts,
                              s_shadowVertCount, &params);
     s_shadowVertCount = 0;
@@ -1683,6 +1694,7 @@ S32 GpuRenderer_DrawBlendSprite(S32 x, S32 y, S32 factorx, S32 factory,
 
     s_backend->TexUpdateTransPal(transPal);
     s_backend->TexUpdateBlendLog(s_packRg, rectW, rectH);
+    s_drawnSincePresent = TRUE;
     if (!s_backend->TargetCopyColorRect((U32)b.xMin, (U32)b.yMin, rectW,
                                         rectH)) {
         return 0;
@@ -1755,6 +1767,7 @@ S32 GpuRenderer_DrawBlendSprite(S32 x, S32 y, S32 factorx, S32 factory,
             v[k].RepMask = 0;
         }
     }
+    s_drawnSincePresent = TRUE;
     s_backend->DrawTriangles(v, 6, &params);
     return 1;
 }
@@ -2279,6 +2292,7 @@ void GpuRenderer_ClearFBO(void) {
         /* The index rides in the top byte: the target's alpha records every
            pixel's palette index, and a sky gap is FogCoul to a blend over it,
            as it is in the software Log. */
+        s_drawnSincePresent = TRUE;
         s_backend->TargetBindClear(((U32)s_sceneClearIndex << 24) | rgb);
     }
     /* The FBO now holds valid terrain depth for the rest of the frame (and
@@ -2388,6 +2402,34 @@ void GpuRenderer_Present(const void *pixels, U32 pitch, U32 width,
     s_backend->ClearBackbuffer();
     s_backend->DrawPresentQuad(0, filterLinear, 0, 0, 0, 0);
     s_backend->DrawPresentQuad(1, filterLinear, ox0, oy0, ox1, oy1);
+
+    s_lastPresentValid = TRUE;
+    s_lastPresentW = width;
+    s_lastPresentH = height;
+    s_lastPresentLinear = filterLinear;
+    s_lastPresentOpaque[0] = ox0;
+    s_lastPresentOpaque[1] = oy0;
+    s_lastPresentOpaque[2] = ox1;
+    s_lastPresentOpaque[3] = oy1;
+    s_drawnSincePresent = FALSE;
+}
+
+S32 GpuRenderer_ReadbackWindow(void *rgb, U32 width, U32 height) {
+    if (!s_active || rgb == NULL || s_backend->ReadPresented == NULL) {
+        return FALSE;
+    }
+    if (!s_lastPresentValid || width != s_lastPresentW || height != s_lastPresentH) {
+        Log_Warn("[GPU] window capture: no %ux%u frame presented", width, height);
+        return FALSE;
+    }
+    if (s_drawnSincePresent) {
+        /* The target is the next frame's by now, half drawn or cleared. */
+        Log_Warn("[GPU] window capture: the target was drawn on after the last present");
+        return FALSE;
+    }
+    return s_backend->ReadPresented(rgb, width, height, s_lastPresentLinear,
+                                    s_lastPresentOpaque[0], s_lastPresentOpaque[1],
+                                    s_lastPresentOpaque[2], s_lastPresentOpaque[3]);
 }
 
 // Refills PtrZBuffer from the GPU depth target (converted to the engine's aZ
@@ -2578,6 +2620,7 @@ void GpuRenderer_RestoreTerrain(void) {
     /* Composite the stored terrain first, then land whatever the AFF_OBJETS
        head already queued (that frame's animated polys): the FLUSH comes after
        so those polys draw over the scrubbed terrain, not under it. */
+    s_drawnSincePresent = TRUE;
     s_backend->TargetRestoreTerrain();
     GpuRenderer_FlushBatch();
 }
@@ -2663,6 +2706,7 @@ void GpuRenderer_Shutdown(void) {
     Fill_Poly_Set3DPass(0);
 
     s_backend->TargetDestroy();
+    s_lastPresentValid = FALSE;
     s_backend->DestroyContext();
     s_backend = NULL;
     s_backendId = GPU_RENDERER_BACKEND_NONE;
@@ -2750,6 +2794,7 @@ void GpuRenderer_Resize(U32 resX, U32 resY) {
     s_terrainValid = 0;
 
     s_backend->TargetDestroy();
+    s_lastPresentValid = FALSE;
     Common_MakeTarget();
 }
 
@@ -2777,6 +2822,7 @@ void GpuRenderer_SetRenderQuality(U32 quality) {
     s_fboHasRoom = 0;
     s_terrainValid = 0;
     s_backend->TargetDestroy();
+    s_lastPresentValid = FALSE;
     Common_MakeTarget();
 }
 
@@ -2828,6 +2874,12 @@ void GpuRenderer_Resize(U32 resX, U32 resY) {
     (void)resY;
 }
 S32 GpuRenderer_IsActive(void) { return FALSE; }
+S32 GpuRenderer_ReadbackWindow(void *rgb, U32 width, U32 height) {
+    (void)rgb;
+    (void)width;
+    (void)height;
+    return FALSE;
+}
 GpuRendererBackendId GpuRenderer_ActiveBackend(void) {
     return GPU_RENDERER_BACKEND_NONE;
 }
