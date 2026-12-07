@@ -941,6 +941,9 @@ void Options_GameScreen(GameScreen *out) {
 bool Options_GameCanWindow(void) { return Window_SupportsWindowedMode(); }
 bool Options_GameVSync(void) { return GameMenu_VSync() != 0; }
 void Options_GameToggleVSync(void) { GameMenu_ToggleVSync(); }
+extern S32 DebugFps; // GLOBAL.CPP; C_EXTERN.H stays out of the menu (OPTIONS_ANSWER.H)
+bool Options_GameFps(void) { return DebugFps != 0; }
+void Options_GameToggleFps(void) { DebugFps = !DebugFps; }
 int Options_GameRenderValue(int row) { return GameMenu_RenderValue(row); }
 bool Options_GameSoftwareRenderer(void) { return !GpuRenderer_IsActive(); }
 bool Options_GameHasGpuRenderer(void) {

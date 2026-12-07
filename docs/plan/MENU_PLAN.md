@@ -431,7 +431,8 @@ options):
   ([tests/automation/test_menu_display.sh](../../tests/automation/test_menu_display.sh)).
   Resolution steps in place, as the prototype's does: Left and Right switch the screen with
   the page open. Fullscreen is there where a window is possible, and the rendering rows while
-  the software renderer draws (open question 20). Frame rate waits for its own PR (below).
+  the software renderer draws (open question 20). Frame rate, under Vsync, is the console's `fps`,
+  off at every start.
   Then Controls and camera, below Sound: Keys and buttons, which opens today's Controller page
   until M6 (open question 14), and the Outdoors, Indoors and Movie cameras, today's Camera page
   and Advanced options' Movie camera row
@@ -453,7 +454,7 @@ options):
   Reset settings with its undo (M4) is still to come.
   The windowed lists came over with M1's files: a page longer than the screen shows the rows
   that fit with a scroll bar, the window follows the cursor and the wrap, and the wheel and the
-  bar move it. At 640x480 Display and graphics shows 4 of its 7 rows, and the hub 4 of its 5.
+  bar move it. At 640x480 Display and graphics shows 4 of its 8 rows, and the hub 4 of its 5.
   The game checks it with `menutrace`'s view lines and a `wheel` console command
   ([tests/automation/test_menu_scroll.sh](../../tests/automation/test_menu_scroll.sh)); a press
   or a drag on the bar is still checked only in the prototype's self test. The save list gets
@@ -478,8 +479,8 @@ options):
 
 Then **the Menu system row** in today's menu (Options or Display, open question 19) and in the
 new menu, once every page a player can reach has a page in the new menu: the new menu becomes
-an option. It has no preset row until M4, and the row carries no What's new dot until M5. Each
-of these is its own PR when it is ready: the camera presets (#733); the Frame rate row. The new menu as the default, with Original kept as a choice (decided 2026-12-04), comes when
+an option. It has no preset row until M4, and the row carries no What's new dot until M5. The
+camera presets (#733) are a PR of their own when they are ready. The new menu as the default, with Original kept as a choice (decided 2026-12-04), comes when
 its evidence is in, not as a step here.
 
 **A fresh install opening on the game menu** (decided 2026-11-16) needs neither the new menu nor

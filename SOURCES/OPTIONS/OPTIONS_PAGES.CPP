@@ -70,8 +70,8 @@ static const Row kLangRows[] = {
     SETTING_ROW(S_SUBTITLES),
 };
 
-// The prototype's rows but two: Frame rate comes in a PR of its own (the plan's Order of work),
-// and Image is today's three rendering rows (open question 2, decided 2026-12-05). Fullscreen is
+// The prototype's rows but one: Image is today's three rendering rows (open question 2, decided
+// 2026-12-05). Frame rate sits under Vsync (decided 2026-11-03). Fullscreen is
 // there where a window is possible, as on today's Display page. Renderer, below Resolution, is
 // More options' Graphics row, here too in a build with GPU renderers. The rendering rows are the
 // software renderer's, there while it draws: a GPU renderer reads none of them, and its own
@@ -82,6 +82,7 @@ static const Row kDisplayRows[] = {
     SETTING_ROW_WHEN(S_RENDERER, Options_GameHasGpuRenderer),
     SETTING_ROW_WHEN(S_FULLSCREEN, Options_GameCanWindow),
     SETTING_ROW(S_VSYNC),
+    SETTING_ROW(S_FPS),
     SETTING_ROW_WHEN(S_TEXFILTER, Options_GameSoftwareRenderer),
     SETTING_ROW_WHEN(S_DITHER, Options_GameSoftwareRenderer),
     SETTING_ROW_WHEN(S_SCALING, Options_GameSoftwareRenderer),
