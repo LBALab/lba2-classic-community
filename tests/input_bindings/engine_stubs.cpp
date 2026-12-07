@@ -30,10 +30,12 @@ void BoxUpdate(void) {}
 int Console_IsOpen(void) { return TestConsoleOpen; }
 void Console_Update(void) {}
 int Console_GetToggleScancode(void) { return 0; }
+void Console_Pressed(int) {}
 int Console_ShouldSuppressInputThisFrame(void) { return TestConsoleSuppress; }
 
 void GetJoys(U32 *) {}
 void TouchInput_SetGameplay(S32 gameplay) { TestTouchGameplay = gameplay; }
 void TouchInput_EndGameplayPoll(void) {}
 U32 JoystickFirstPressedScancode(void) { return 0; }
+S32 Joystick_IsButtonScancode(U32) { return 0; }
 }

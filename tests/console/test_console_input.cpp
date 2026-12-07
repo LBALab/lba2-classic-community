@@ -145,6 +145,53 @@ int main(void) {
     CHECK(Console_InputIsolated() == 0);
     CHECK(Console_ShouldSuppressInputThisFrame() == 0);
 
+    /* What a press does (Console_Pressed, from the polled keys): a pad button closes the full
+       console; a key does not, it is typing. A read-only console closes on either. Opening an
+       open console changes nothing. */
+    Console_Close();
+    Console_Open(0);
+    CHECK(Console_IsOpen() == 1 && Console_IsReadOnly() == 0);
+    Console_Open(1);
+    CHECK(Console_IsReadOnly() == 0);
+    Console_Pressed(0);
+    CHECK(Console_IsOpen() == 1);
+    Console_Pressed(1);
+    CHECK(Console_IsOpen() == 0);
+    Console_Open(1);
+    CHECK(Console_IsOpen() == 1 && Console_IsReadOnly() == 1);
+    Console_Pressed(0);
+    CHECK(Console_IsOpen() == 0 && Console_IsReadOnly() == 0);
+    Console_Open(1);
+    Console_Pressed(1);
+    CHECK(Console_IsOpen() == 0);
+    Console_Open(1);
+    Console_Toggle(); /* F12 closes it too */
+    CHECK(Console_IsOpen() == 0);
+    Console_Toggle(); /* and opens the full one */
+    CHECK(Console_IsOpen() == 1 && Console_IsReadOnly() == 0);
+    Console_Close();
+
+    /* A key as the keyboard sends it (Console_FeedEvent): it closes a read-only console, and is
+       typing in the full one. Android's Back (SDL3 scancode 282) closes either. */
+    PlatformEvent ev;
+    memset(&ev, 0, sizeof ev);
+    ev.type = PLATFORM_EVENT_KEY_DOWN;
+    ev.key.scancode = 44; /* Space */
+    Console_Open(1);
+    CHECK(Console_FeedEvent(&ev) == 1);
+    CHECK(Console_IsOpen() == 0);
+    Console_Open(0);
+    CHECK(Console_FeedEvent(&ev) == 1);
+    CHECK(Console_IsOpen() == 1);
+    ev.key.scancode = 282;
+    CHECK(Console_FeedEvent(&ev) == 1);
+    CHECK(Console_IsOpen() == 0);
+    Console_Open(1);
+    CHECK(Console_FeedEvent(&ev) == 1);
+    CHECK(Console_IsOpen() == 0);
+    CHECK(Console_FeedEvent(&ev) == 0); /* closed: the game's */
+    Console_ShouldSuppressInputThisFrame();
+
     if (g_failures == 0)
         printf("test_console_input: OK\n");
     return g_failures != 0;

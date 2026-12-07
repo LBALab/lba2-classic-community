@@ -61,6 +61,10 @@ U32 JoystickFirstPressedScancode(void);
 // (e.g. the credits skip) that must not fire on stick drift. Poll the pad first.
 S32 JoystickButtonPressed(void);
 
+// True for a pad scancode that is a button (as JoystickButtonPressed counts them), false for a
+// stick direction, a trigger or anything that is not a pad scancode.
+S32 Joystick_IsButtonScancode(U32 scancode);
+
 #ifdef __cplusplus
 }
 #endif

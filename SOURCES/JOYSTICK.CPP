@@ -406,8 +406,13 @@ void Joystick_SetVirtualPad(S32 present) {
 // Reads the edge-detected first-pressed scancode, so poll the pad
 // (UpdateJoystick/GetJoys) earlier in the same frame before calling this.
 S32 JoystickButtonPressed(void) {
-    switch (s_firstPressedThisFrame) {
-    case 0: // nothing newly pressed
+    return Joystick_IsButtonScancode(s_firstPressedThisFrame);
+}
+
+S32 Joystick_IsButtonScancode(U32 scancode) {
+    if (scancode < K_GAMEPAD_BASE || scancode >= K_GAMEPAD_BASE + K_GAMEPAD_COUNT)
+        return 0;
+    switch (scancode) {
     case K_GAMEPAD_LSTICK_UP:
     case K_GAMEPAD_LSTICK_DOWN:
     case K_GAMEPAD_LSTICK_LEFT:
