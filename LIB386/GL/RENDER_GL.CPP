@@ -631,11 +631,6 @@ static U8 *s_uploadScratch = NULL; /* repacked present rows (GLES drivers
                                       without a row stride or BGRA source) */
 static U32 s_uploadScratchBytes = 0;
 
-/* ── GL state — batch VBO ───────────────────────────────────────────────── */
-
-static const U32 BATCH_MAX_VERTS = 4096; /* matches the common-layer budget */
-static GLuint s_batchVBO = 0;
-
 /* ── GL state — FBO (offscreen target for 3D, SSAA-scaled) ──────────────── */
 static GLuint s_fbo = 0;
 static GLuint s_fboColorTex = 0;
@@ -1011,12 +1006,6 @@ static S32 GL_CreateContext(U32 resX, U32 resY) {
                  GL_STATIC_DRAW);
     glBindBuffer(GL_ARRAY_BUFFER, 0);
 
-    /* Batch VBO for 3D triangles (dynamic) */
-    glGenBuffers(1, &s_batchVBO);
-    glBindBuffer(GL_ARRAY_BUFFER, s_batchVBO);
-    glBufferData(GL_ARRAY_BUFFER, BATCH_MAX_VERTS * 14, NULL, GL_DYNAMIC_DRAW);
-    glBindBuffer(GL_ARRAY_BUFFER, 0);
-
     /* ── Create fixed-role textures ── */
     /* Atlas texture (256×256, 8-bit LUMINANCE) */
     glGenTextures(1, &s_atlasTex);
@@ -1169,10 +1158,6 @@ static void GL_DestroyContext(void) {
     if (s_fboVbo) {
         glDeleteBuffers(1, &s_fboVbo);
         s_fboVbo = 0;
-    }
-    if (s_batchVBO) {
-        glDeleteBuffers(1, &s_batchVBO);
-        s_batchVBO = 0;
     }
     if (s_program) {
         glDeleteProgram(s_program);
@@ -1907,9 +1892,12 @@ static void GL_DrawTriangles(const GpuVertex *verts, U32 vertexCount,
         glViewport(0, 0, (GLsizei)s_texWidth, (GLsizei)s_texHeight);
     }
 
-    /* Upload batch vertices to VBO (14 bytes per packed vertex) */
-    glBindBuffer(GL_ARRAY_BUFFER, s_batchVBO);
-    glBufferSubData(GL_ARRAY_BUFFER, 0, vertexCount * 14, verts);
+    /* The batch's vertices go to the draw as a client array (14 bytes per
+       packed vertex): the driver takes its own copy at the draw. A frame sends
+       thousands of small batches, and rewriting one buffer for each makes the
+       driver wait for the draw before it (on macOS, most of the frame). */
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+    const U8 *base = (const U8 *)verts;
 
     glUseProgram(s_clutProgram);
 
@@ -2006,27 +1994,27 @@ static void GL_DrawTriangles(const GpuVertex *verts, U32 vertexCount,
     /* aPos: 2 × GL_SHORT, stride=14, offset=0 */
     glEnableVertexAttribArray(s_clut_aPos);
     glVertexAttribPointer(s_clut_aPos, 2, GL_SHORT, GL_FALSE, 14,
-                          (const void *)0);
+                          (const void *)(base + 0));
 
     /* aTexCoord: 2 × GL_UNSIGNED_SHORT, stride=14, offset=4 */
     glEnableVertexAttribArray(s_clut_aTexCoord);
     glVertexAttribPointer(s_clut_aTexCoord, 2, GL_UNSIGNED_SHORT, GL_FALSE, 14,
-                          (const void *)4);
+                          (const void *)(base + 4));
 
     /* aLight: 1 × GL_UNSIGNED_SHORT, stride=14, offset=8 */
     glEnableVertexAttribArray(s_clut_aLight);
     glVertexAttribPointer(s_clut_aLight, 1, GL_UNSIGNED_SHORT, GL_FALSE, 14,
-                          (const void *)8);
+                          (const void *)(base + 8));
 
     /* aZ: 1 × GL_UNSIGNED_SHORT, stride=14, offset=10 */
     glEnableVertexAttribArray(s_clut_aZ);
     glVertexAttribPointer(s_clut_aZ, 1, GL_UNSIGNED_SHORT, GL_FALSE, 14,
-                          (const void *)10);
+                          (const void *)(base + 10));
 
     /* aRepMask: 1 × GL_UNSIGNED_SHORT, stride=14, offset=12 */
     glEnableVertexAttribArray(s_clut_aRepMask);
     glVertexAttribPointer(s_clut_aRepMask, 1, GL_UNSIGNED_SHORT, GL_FALSE, 14,
-                          (const void *)12);
+                          (const void *)(base + 12));
 
     /* Depth rules resolved by the common layer (see Common_BuildDrawParams):
        GEQUAL for the terrain/bodies, ALWAYS for NZW coplanar animated polys,

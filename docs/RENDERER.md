@@ -54,7 +54,12 @@ compiles and cross-compiles its GLSL 450 sources in
   backend offers no depth readback (the engine keeps the software Z-buffer)
   and allocates no terrain depth snapshot (restore never sampled it). The
   same dialect builds on a desktop host with `-DLBA2_GLES2=ON`, where an EGL
-  context runs the exact code Android does.
+  context runs the exact code Android does. Each batch's vertices reach the
+  draw as a client array, which the driver copies at the draw. A frame has
+  thousands of small batches, and rewriting one vertex buffer for each made
+  the driver wait for the previous draw every time: on macOS that was most of
+  the frame, and a new buffer per batch instead cost the NVIDIA and Adreno
+  drivers more than it saved.
 - **SDL3 GPU** (`../LIB386/PLATFORM/SDL3/GPU/`) is the SDL3 platform's own
   GPU renderer, so it is built only with `PLATFORM_BACKEND=sdl3` and the
   engine reaches it through `g_platform.window.gpu_renderer()`, never by
