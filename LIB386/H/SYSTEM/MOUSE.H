@@ -52,6 +52,10 @@ void PeekMouseMotion(S32 *dx, S32 *dy);
 /// moved during a replay cannot reach the game.
 void SetMouseMotion(S32 dx, S32 dy);
 
+/// Turn the wheel by `notches` (up is positive), as a wheel event does: into the
+/// accumulator ConsumeMouseWheelY drains, under the same cap.
+void TurnMouseWheelY(S32 notches);
+
 /// Returns accumulated vertical wheel motion since last call and clears the accumulator.
 S32 ConsumeMouseWheelY(void);
 

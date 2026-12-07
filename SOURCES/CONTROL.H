@@ -290,6 +290,15 @@ int Control_MouseMove(S32 dx, S32 dy, U32 buttons, U32 durPolls);
 /* Stop the motion and lift the buttons it held (console `mouse off`). */
 void Control_MouseClear(void);
 
+/* Turn the mouse wheel by `notches` (up is positive) on the poll `delayPolls` from now, as a
+   wheel event does. Returns 1, or 0 for no notches or a full table (8 turns waiting). Several
+   may wait at once: --exec-at places one command, and ticks stand still inside the menus, so a
+   fixture arms every turn of a menu walk together, by delay, as it does its keys. */
+int Control_WheelTurn(S32 notches, U32 delayPolls);
+
+/* Drop the turns still waiting (console `wheel off`). */
+void Control_WheelClear(void);
+
 /* Hold the right stick at (x, y) in SDL axis units for the next `durPolls` polls,
    reporting a pad present for as long as it runs. Returns 1, or 0 for a zero-length
    hold. One at a time, as with the mouse.

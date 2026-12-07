@@ -1845,6 +1845,44 @@ static void control_mouse_apply(void) {
     Click |= (S32)s_mouse_buttons;
 }
 
+/* Wheel turns, each on one poll. A table rather than one at a time, unlike the mouse: the
+   wheel is a count of notches, not a level, so two turns never fight over a value, and a
+   fixture turning down then up inside one menu (where ticks stand still and --exec-at cannot
+   place a second command) needs both armed at once. */
+#define CONTROL_WHEEL_MAX_TURNS 8
+typedef struct {
+    S32 notches;
+    U32 at; /* the poll it lands on */
+} T_ControlWheelTurn;
+static T_ControlWheelTurn s_wheel_turns[CONTROL_WHEEL_MAX_TURNS];
+static int s_wheel_turn_count = 0;
+
+void Control_WheelClear(void) {
+    s_wheel_turn_count = 0;
+}
+
+int Control_WheelTurn(S32 notches, U32 delayPolls) {
+    if (notches == 0 || s_wheel_turn_count >= CONTROL_WHEEL_MAX_TURNS)
+        return 0;
+    /* +1 as for the key holds: the earliest poll it can be seen on is the next one. */
+    s_wheel_turns[s_wheel_turn_count].notches = notches;
+    s_wheel_turns[s_wheel_turn_count].at = s_key_poll + delayPolls + 1;
+    s_wheel_turn_count++;
+    return 1;
+}
+
+static void control_wheel_apply(void) {
+    int i, w = 0;
+
+    for (i = 0; i < s_wheel_turn_count; i++) {
+        if (s_wheel_turns[i].at == s_key_poll)
+            TurnMouseWheelY(s_wheel_turns[i].notches);
+        else if (s_wheel_turns[i].at > s_key_poll)
+            s_wheel_turns[w++] = s_wheel_turns[i];
+    }
+    s_wheel_turn_count = w;
+}
+
 static S16 s_stick_x = 0, s_stick_y = 0;
 static T_ControlSpan s_stick_span;
 
@@ -1891,6 +1929,7 @@ extern "C" void ApplyHarnessKeys(void) {
 
     s_key_poll++;
     control_mouse_apply();
+    control_wheel_apply();
     control_stick_apply();
 
     for (i = 0; i < s_key_hold_count; i++) {

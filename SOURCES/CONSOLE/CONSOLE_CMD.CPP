@@ -2166,6 +2166,42 @@ static void cmd_mouse(int argc, const char *argv[]) {
                   polls, buttons, (unsigned)Control_KeyPollCount());
 }
 
+/* Bound on one injected wheel turn, in notches: the accumulator it feeds holds 8 either way. */
+#define WHEEL_INJECT_MAX 8
+
+/* wheel <notches> [delay] | wheel off: turn the mouse wheel, as a device does. Up is positive.
+   The turn lands on one poll, `delay` polls from now, so a menu walk can arm its turns together
+   with its keys. */
+static void cmd_wheel(int argc, const char *argv[]) {
+    if (argc < 2) {
+        Console_Print("Usage: wheel <notches> [delay] | wheel off");
+        Console_Print("Notches up are positive (-%d..%d). Delay in input polls, the clock `key` counts.",
+                      WHEEL_INJECT_MAX, WHEEL_INJECT_MAX);
+        return;
+    }
+    if (!strcasecmp(argv[1], "off")) {
+        Control_WheelClear();
+        Console_Print("wheel: cleared");
+        return;
+    }
+    long notches = 0, delay = 0;
+    if (!console_parse_signed(argv[1], &notches) || notches == 0 || notches < -WHEEL_INJECT_MAX ||
+        notches > WHEEL_INJECT_MAX) {
+        Console_Print("wheel: bad notches '%s' (want a non-zero integer, -%d..%d)", argv[1], WHEEL_INJECT_MAX,
+                      WHEEL_INJECT_MAX);
+        return;
+    }
+    if (argc >= 3 && !console_parse_count(argv[2], &delay, 0)) {
+        Console_Print("wheel: bad delay '%s' (want a non-negative integer)", argv[2]);
+        return;
+    }
+    if (!Control_WheelTurn((S32)notches, (U32)delay)) {
+        Console_Print("wheel: could not schedule (8 turns already waiting)");
+        return;
+    }
+    Console_Print("wheel: %ld notch(es) in %ld poll(s) (now %u)", notches, delay, (unsigned)Control_KeyPollCount());
+}
+
 /* stick <x> <y> [polls] | stick off: hold the gamepad right stick, in SDL axis units
    (-32767..32767, deadzone in JoystickDeadzone). Reports a pad present while it runs,
    because the analog camera asks before it reads the axes. The left stick is not here:
@@ -2716,6 +2752,11 @@ void Console_RegisterAll(void) {
                               "the analog camera through the mouse rather than past it, so a "
                               "session recording carries the motion. `camnudge` is the shortcut "
                               "straight to the nudge.");
+    Console_RegisterCommandEx("wheel", cmd_wheel, "Turn the mouse wheel, as a device does",
+                              "wheel <notches> [delay] | wheel off",
+                              "Notches into the accumulator a wheel event feeds (up is positive), "
+                              "on one input poll `delay` polls from now. Several turns may wait at "
+                              "once, so a menu walk arms them with its keys.");
     Console_RegisterCommandEx("camnudge", cmd_camnudge, "Inject a manual camera nudge (stick/mouse stand-in)",
                               "camnudge <dBeta> [dAlpha] [frames]",
                               "Feeds the same per-frame nudge the gamepad right stick and the mouse "
