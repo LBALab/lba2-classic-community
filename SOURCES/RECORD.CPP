@@ -105,6 +105,7 @@
 
 #include <SYSTEM/KEYBOARD.H>
 #include <SYSTEM/MOUSE.H>
+#include <GPU/GPURENDERER.H> /* GpuRenderer_Shutdown, before exit() */
 #include <SYSTEM/PLATFORM.H> /* Sys_PlatformName, so this file carries no #ifdef chain */
 #include <SYSTEM/RANDOM.H>   /* Rnd_StreamName for the numeric contract in the header */
 #include <SYSTEM/STRING.H>   /* ade_strcasestr, for the .rec suffix test */
@@ -3288,8 +3289,10 @@ void Record_PollHook(void) {
                    the end of one. Measured: without this the detector printed and the run
                    went on holding a core until an outside timeout, which is the behaviour
                    it exists to fix. */
-                if (s_replayFromCli)
+                if (s_replayFromCli) {
+                    GpuRenderer_Shutdown(); /* before exit(): see TheEnd */
                     exit(2);
+                }
             }
         } else {
             /* The engine is mid-session with nothing left to drive it, and whatever it
@@ -3318,8 +3321,10 @@ void Record_PollHook(void) {
             /* Only when nothing else is driving the run. With the harness armed it has
                a tick budget and artifacts to write, and exiting from here would skip
                the --dump-state the caller asked for. */
-            if (s_replayFromCli && !Control_IsActive())
+            if (s_replayFromCli && !Control_IsActive()) {
+                GpuRenderer_Shutdown(); /* before exit(): see TheEnd */
                 exit(s_hashMismatchTick < 0 ? 0 : 2);
+            }
         }
         /* Progress, so a long replay is not a silent one. */
         if ((s_polls % 20000) == 0)

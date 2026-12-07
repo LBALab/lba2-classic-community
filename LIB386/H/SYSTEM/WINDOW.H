@@ -10,6 +10,9 @@ extern "C" {
 
 // --- Public state ------------------------------------------------------------
 extern bool AppActive; ///< Application running and in focus status
+/** Called before exit() when the window is closed, if set. The game points it
+ *  at GpuRenderer_Shutdown while a GPU renderer runs (see TheEnd). */
+extern void (*Window_BeforeQuit)(void);
 
 // --- Initialization ----------------------------------------------------------
 bool InitWindow(const char *title);

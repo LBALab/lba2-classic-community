@@ -416,11 +416,17 @@ void InitAdeline(S32 argc, char *argv[]) {
             Log_Warn("Window   arrived after %ums of waiting", waitedMs);
         }
 #ifdef USE_GPURENDERER
+        /* Closing the window stops the renderer before exit(), see TheEnd. Set
+           whatever the boot renderer: one can be switched on in game. It does
+           nothing while none runs. */
+        Window_BeforeQuit = GpuRenderer_Shutdown;
         if (bootBackend != GPU_RENDERER_BACKEND_NONE) {
             /* The renderer is opt-in; init failure falls back to software, so a
                window that cannot host the requested backend keeps the game
                playable. */
             if (Renderer_InitBootBackend(bootBackend, reqResX, reqResY)) {
+                /* A fallback: the exits that can run from here on call it first,
+                   see TheEnd in BOOT_EXIT.CPP. */
                 atexit(GpuRenderer_Shutdown);
                 /* The stored render scale applies to whichever backend came up;
                    a software fallback has no GPU target and ignores it. A
