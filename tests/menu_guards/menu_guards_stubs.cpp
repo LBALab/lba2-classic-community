@@ -37,6 +37,7 @@ bool Game_Unsaved() { return false; }
 
 bool Host_Fullscreen() { return false; }
 bool Host_LastInputWasPad() { return false; }
+bool Host_OpenConsole(bool) { return true; }
 U32 Host_LogicalH() { return 480; }
 U32 Host_LogicalW() { return 640; }
 U32 Host_PhysH() { return 480; }

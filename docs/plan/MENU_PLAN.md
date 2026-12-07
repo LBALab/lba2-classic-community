@@ -443,8 +443,14 @@ options):
   a fix is off its default), and still the first row of More options' group of the same name
   ([tests/automation/test_menu_advanced.sh](../../tests/automation/test_menu_advanced.sh)).
   The prototype's row had a label of its own with the same English, which the label check
-  refuses; the prototype now takes the group's label and these words. Console (#679) and Reset
-  settings with its undo (M4) are still to come.
+  refuses; the prototype now takes the group's label and these words.
+  Then Console, the page's last row (#679): Enter opens lba2cc's own console through the host
+  door (`Host_OpenConsole`), the full console after a key or touch, read-only after a pad
+  button, and its value is the version, the commit's first 7 after it between releases. A pad
+  button closes either console, any key or button the read-only one, and the menu takes no
+  press from what closed it
+  ([tests/automation/test_menu_console.sh](../../tests/automation/test_menu_console.sh)).
+  Reset settings with its undo (M4) is still to come.
   The windowed lists came over with M1's files: a page longer than the screen shows the rows
   that fit with a scroll bar, the window follows the cursor and the wrap, and the wheel and the
   bar move it. At 640x480 Display and graphics shows 4 of its 7 rows, and the hub 4 of its 5.
@@ -473,8 +479,7 @@ options):
 Then **the Menu system row** in today's menu (Options or Display, open question 19) and in the
 new menu, once every page a player can reach has a page in the new menu: the new menu becomes
 an option. It has no preset row until M4, and the row carries no What's new dot until M5. Each
-of these is its own PR when it is ready: the camera presets (#733); the Console row (#679)
-with the version; the Frame rate row. The new menu as the default, with Original kept as a choice (decided 2026-12-04), comes when
+of these is its own PR when it is ready: the camera presets (#733); the Frame rate row. The new menu as the default, with Original kept as a choice (decided 2026-12-04), comes when
 its evidence is in, not as a step here.
 
 **A fresh install opening on the game menu** (decided 2026-11-16) needs neither the new menu nor
@@ -721,7 +726,7 @@ The menu is in one mode at a time, held as one value, not a flag for each:
 - **Waiting for a key** on Keys and buttons: every key and button goes to the binding until one
   is taken or the wait is left.
 
-The Console row opens lba2cc's console (`Console_Toggle`), which takes the input itself,
+The Console row opens lba2cc's console (`Console_Open`), which takes the input itself,
 so it is not a mode of the menu either.
 
 The prototype is partway there. Every question, Keys and buttons' two among them, is one

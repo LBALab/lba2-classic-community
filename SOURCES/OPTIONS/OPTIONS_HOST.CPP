@@ -9,6 +9,7 @@
 
 #include "OPTIONS_ANSWER.H"
 
+#include "../CONSOLE/CONSOLE.H" /* Console_Open */
 #include "../INPUT.H"
 
 #include <SVGA/SCREEN.H>
@@ -185,6 +186,10 @@ void Host_PressNow(UiKey k) { s_pressed[k] = true; }
 void Host_Unpress(UiKey k) { s_pressed[k] = false; }
 S32 Host_RawPressed() { return s_raw; }
 bool Host_LastInputWasPad() { return s_lastPad; }
+bool Host_OpenConsole(bool readOnly) {
+    Console_Open(readOnly ? 1 : 0);
+    return true;
+}
 int Host_LastPointer() { return s_lastPointer; }
 void Host_Pointer(HostPointer *out) { *out = s_ptr; }
 

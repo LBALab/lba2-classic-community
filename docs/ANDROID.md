@@ -535,7 +535,11 @@ Limits:
   [RENDERER.md](RENDERER.md). The SDL3 GPU backend needs Vulkan.
 - **CD audio**: CD-ROM music tracks are not available. Use the digital
   sample backend (`SOUND_BACKEND=sdl`).
-- **Text input**: Console commands still require a hardware keyboard. Save-game
+- **Text input**: Console commands still require a hardware keyboard, or the
+  on-screen one: the new menu's Console row (`menu_system 1`) opens the console
+  after a touch with the keyboard up, and after a pad button read-only, to read
+  its messages. Back closes it. Commands are lower case, and the on-screen
+  keyboard may capitalise the first letter. Save-game
   naming no longer does — without a physical keyboard (touch, gamepad, or
   Android TV) the save menu auto-generates a name from the date and the current
   island instead of prompting.

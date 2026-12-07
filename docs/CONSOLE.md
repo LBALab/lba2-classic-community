@@ -20,6 +20,8 @@ The console is supported with the SDL backend (default in this project).
 - When the console is open, all keyboard input is consumed by the console (no game/menu input).
 - Type a line and press **Enter** (or numpad Enter) to run a command or cheat.
 - **Esc**: clear the input line; pressing Esc on an already-empty line closes the console.
+- **A pad button**, and **Back** on Android, close the console (a pad cannot type). On Android the first Back hides the on-screen keyboard, as it does in any app.
+- **From the new menu** (`menu_system 1`): the Console row on Advanced and reset opens the console, and shows the version. Chosen with a key or the mouse it opens the console above; chosen with a pad button it opens read-only, the messages with no prompt and no on-screen keyboard, and any key, button, click or touch closes it.
 - **Up/Down**: recall previous commands (input history).
 - **Page Up / Page Down** and the **mouse wheel**: scroll console output; the input line stays fixed at the bottom. When you are not at the newest lines, the last visible scrollback line shows `...`.
 - **Left/Right/Home/End**: move the edit cursor within the input line. **Backspace** deletes the character before the cursor; **Delete** the one at it.
