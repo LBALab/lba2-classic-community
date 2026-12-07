@@ -407,9 +407,10 @@ options):
   they move into the engine's automation (point 5 of [Testing](#testing-against-the-original)).
 - **M2, the hub and the category pages (#782)**, new labels in six languages, the windowed
   lists with a scroll bar (#738). PR #835's filter rows land here by agreement with its
-  author. A check fails a label that uses a reserved word (GLOSSARY). Texts, Voices and Display text
-  answer through the settings door from the game's own globals, as Resolution will, until S3
-  gives them settings rows.
+  author. A check fails a label that uses a reserved word (GLOSSARY) against its rule
+  ([tests/menu_labels/test_label_words.cpp](../../tests/menu_labels/test_label_words.cpp)).
+  Texts, Voices and Display text answer through the settings door from the game's own globals,
+  as Resolution will, until S3 gives them settings rows.
   M2 lands a page at a time, each playable with `menu_system` on lba2cc (decided 2026-12-04).
   First the hub, with Sound and with Advanced and reset holding only More options, so More
   options can still be reached; its walks run in the game

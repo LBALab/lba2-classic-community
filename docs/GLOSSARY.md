@@ -70,6 +70,9 @@ it; changed is never chosen. A preset sets only the game's settings, never the p
   that acts on values says settings (Reset settings), as docs and `lba2.cfg` do; a row that
   takes a change back says what it undoes (Undo preset, Undo reset).
 
+[tests/menu_labels/test_label_words.cpp](../tests/menu_labels/test_label_words.cpp) fails a menu
+label that breaks one of these rules, and a word reserved here needs a rule there.
+
 ### One concept, several names
 
 Older names stay where changing them would break a player's file or a recording. New settings
