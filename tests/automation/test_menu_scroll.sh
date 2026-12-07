@@ -1,0 +1,100 @@
+#!/usr/bin/env bash
+# The new menu's window over a list longer than the screen (SOURCES/OPTIONS/, docs/plan/MENU_PLAN.md
+# M2, #738), walked by its keys and the mouse wheel from play. `menu_system 1` makes Options open
+# the hub; Display and graphics, the row below Language and interface, is longer than 640x480 holds.
+#
+#   1. Down through Display and graphics at 640x480: the window shows the first rows with a scroll
+#      bar ("menu: view"), stays put while the cursor is inside it, moves a row at a time once the
+#      cursor passes its last row, and goes back to the top when Down wraps to the first row.
+#   2. The wheel moves the window without a key (`wheel`, a device's turn): two notches down from
+#      the top move it two rows and take the cursor along to the first row shown; up past the top
+#      stops at the top and leaves the cursor where it is. From the last row, one notch up takes
+#      the cursor to the window's new last row.
+#   3. A list that fits says nothing: Language and interface at 640x480 has no scroll bar, and the
+#      wheel moves nothing there.
+#
+# The row counts are read from the trace, not assumed: Renderer and Fullscreen come and go by build.
+# No run may trace a "problem" line.
+# Tier: medium
+TESTNAME=menu_scroll
+. "$(dirname "$0")/lib.sh"
+precheck
+export LC_ALL=C # the log holds the game font's CP850 too; every match here is by bytes
+
+SAVE="$REPO/tests/savegame/corpus/saves/steam_classic_2023/Anon1.LBA"
+[ -f "$SAVE" ] || skip "fixture save missing: $SAVE"
+LOG="$(user_dir)/adeline.log"
+CFG="$(user_dir)/lba2.cfg"
+OUT="$(mktemp_ext .txt)"
+trap 'rm -f "$OUT"; _lib_cleanup' EXIT # and lib.sh's, which this one replaces
+
+# play <page> <console commands>: Options, then the page, then the commands, at 640x480.
+play() {
+    rm -f "$LOG" "$CFG"
+    timeout "$LBA2_TEST_TIMEOUT" "$LBA2_BIN" --headless --no-autosave --language English \
+        --resolution 640x480 --vsync on ${NO_PACE[@]+"${NO_PACE[@]}"} --load "$(engine_path "$SAVE")" \
+        --exec-at 60 "menutrace 1; menu_system 1; $2" --fixed-dt 16 --tick 400 --exit >"$OUT" 2>&1 \
+        || fail "run '$2' returned non-zero"
+    ! grep -q 'Unknown command: wheel' "$OUT" || fail "the console has no wheel command"
+    ! grep '^\[INFO\] menu: problem' "$LOG" || fail "the menu traced a problem"
+    grep -q "\[INFO\] menu: open page=$1\$" "$LOG" || fail "the hub did not open $1"
+    PAGE=$1
+}
+# The page's own lines, from its opening to its closing.
+on_page() {
+    awk -v page="$PAGE" '$0 == "[INFO] menu: open page=" page { open = 1; next }
+        $0 == "[INFO] menu: close page=" page { exit }
+        open && sub(/^\[INFO\] menu: /, "") { print }' "$LOG"
+}
+views() { on_page | sed -n 's/^view first=\([0-9]*\) .*/\1/p' | paste -sd, -; }
+rows() { on_page | sed -n 's/^cursor \(.*\)/\1/p'; }
+DISPLAY="Display and graphics"
+TO_DISPLAY="key 61 3; key down 2 8; key enter 2 14"
+TO_LANG="key 61 3; key enter 2 14"
+
+# 1. Down until it wraps: the page's rows and the window over them.
+downs="" # more Downs than any build has rows
+for d in 30 40 50 60 70 80 90 100 110 120; do downs="$downs key down 2 $d;"; done
+play "$DISPLAY" "$TO_DISPLAY;$downs key esc 2 150; key esc 2 180"
+first=$(on_page | sed -n 's/^view first=0 visible=\([0-9]*\) total=\([0-9]*\)$/\1 \2/p' | head -1)
+[ -n "$first" ] || fail "$DISPLAY at 640x480 drew no scroll bar: $(on_page | grep '^view' | paste -sd, -)"
+read -r V T <<<"$first"
+[ "$V" -lt "$T" ] || fail "the window shows $V of $T rows"
+# The rows the cursor came to, in order: Resolution, where the page opens, comes last, at the wrap.
+order=$(rows | awk '!seen[$0]++' | paste -sd, -)
+n=$(rows | awk '!seen[$0]++' | wc -l | tr -d ' ')
+[ "$n" -eq "$T" ] || fail "Down came to $n rows ('$order'), the bar counts $T"
+want=0
+for ((i = 1; i <= T - V; i++)); do want="$want,$i"; done
+want="$want,0"
+# Up to the wrap: Downs past it walk on into the window at the top.
+got=$(views | cut -d, -f"1-$((T - V + 2))")
+[ "$got" = "$want" ] || fail "Down moved the window '$(views)', want '$want' first ($V of $T rows)"
+[ "$(rows | sed -n "${T}p")" = Resolution ] || fail "Down $T times did not wrap to Resolution: '$order'"
+
+# The rows as the page lists them, Resolution first, for the wheel's checks.
+ROW=(Resolution)
+while IFS= read -r r; do ROW+=("$r"); done < <(rows | awk '!seen[$0]++' | grep -vx Resolution)
+
+# 2. The wheel from the top: two notches down, then five up.
+play "$DISPLAY" "$TO_DISPLAY; wheel -2 40; wheel 5 60; key esc 2 120; key esc 2 150"
+down=$((T - V < 2 ? T - V : 2))
+want="scroll $down (wheel),cursor ${ROW[$down]} (pointer),view first=$down visible=$V total=$T,scroll 0 (wheel)"
+want="$want,view first=0 visible=$V total=$T"
+got=$(on_page | grep '^\(scroll\|cursor\|view\)' | sed 1d | paste -sd, -) # less the opening view
+[ "$got" = "$want" ] || fail "the wheel from the top gave '$got', want '$want'"
+
+# From the last row (Up wraps to it), one notch up.
+play "$DISPLAY" "$TO_DISPLAY; key up 2 30; wheel 1 50; key esc 2 120; key esc 2 150"
+last=$((T - 1))
+want="cursor ${ROW[$last]},view first=$((T - V)) visible=$V total=$T,scroll $((T - V - 1)) (wheel)"
+want="$want,cursor ${ROW[$((last - 1))]} (pointer),view first=$((T - V - 1)) visible=$V total=$T"
+got=$(on_page | grep '^\(scroll\|cursor\|view\)' | sed 1d | paste -sd, -)
+[ "$got" = "$want" ] || fail "one notch up from the last row gave '$got', want '$want'"
+
+# 3. A page that fits: no bar, and the wheel moves nothing.
+play "Language and interface" "$TO_LANG; wheel -2 30; wheel 2 40; key esc 2 80; key esc 2 110"
+# The hub before it has a bar at 640x480, so the page may say once that it went ("view all").
+! on_page | grep '^\(view first\|scroll\)' || fail "Language and interface at 640x480 traced a window"
+
+pass "Down moves the window over $DISPLAY's $T rows ($V shown at 640x480) and wraps it to the top, the wheel moves it and takes the cursor along, and a page that fits has none"

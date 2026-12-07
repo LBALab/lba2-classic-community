@@ -445,6 +445,13 @@ options):
   The prototype's row had a label of its own with the same English, which the label check
   refuses; the prototype now takes the group's label and these words. Console (#679) and Reset
   settings with its undo (M4) are still to come.
+  The windowed lists came over with M1's files: a page longer than the screen shows the rows
+  that fit with a scroll bar, the window follows the cursor and the wrap, and the wheel and the
+  bar move it. At 640x480 Display and graphics shows 4 of its 7 rows, and the hub 4 of its 5.
+  The game checks it with `menutrace`'s view lines and a `wheel` console command
+  ([tests/automation/test_menu_scroll.sh](../../tests/automation/test_menu_scroll.sh)); a press
+  or a drag on the bar is still checked only in the prototype's self test. The save list gets
+  its window with the game's own pages, and #738 stays open until the new menu replaces today's.
 - **S2, every setting's fields**, which store nothing: they live in a table of the menu's own,
   and the values from before on the settings rows feed only the console and the fixtures. The
   ring, whether presets set it, switch or tuning value,
