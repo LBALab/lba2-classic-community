@@ -700,6 +700,11 @@ void SDL3_GLSwap(void) {
 bool SDL3_GLSetSwapInterval(int32_t interval) {
     if (s_glContext == NULL)
         return SDL_SetError("No OpenGL context");
+    /* A hidden window (--headless-gpu) shows nothing to pace, and on macOS its
+       synced swap waits for a display refresh that never comes once the
+       display sleeps: the run hangs. */
+    if (s_hidden)
+        interval = 0;
     return SDL_GL_SetSwapInterval((int)interval);
 }
 }
