@@ -42,6 +42,9 @@ void Options_GameScreen(GameScreen *out);
 bool Options_GameCanWindow(void); // a window is possible here: no Fullscreen row on a phone or TV
 bool Options_GameVSync(void);
 void Options_GameToggleVSync(void);
+// The frame count in a corner during play (DebugFps, the console's `fps`); never saved.
+bool Options_GameFps(void);
+void Options_GameToggleFps(void);
 int Options_GameRenderValue(int row); // 0 Texture filter, 1 Dithered shading, 2 Scaling
 // The software renderer draws: the three rendering rows are its settings, and a GPU renderer
 // reads none of them.

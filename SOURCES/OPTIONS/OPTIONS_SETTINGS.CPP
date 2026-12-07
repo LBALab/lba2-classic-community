@@ -10,7 +10,8 @@
 //
 // The Options pages' settings (S_*) come over a page at a time (the plan's M2): Sound's and the
 // Outdoors and Indoors cameras are rows of the settings tables, as More options' are; Language
-// and interface's, Display and graphics' and Movie camera are stepped as today's rows step them;
+// and interface's, Display and graphics' and Movie camera are stepped as today's rows step them
+// (Frame rate as the console's `fps` does);
 // the rest, and the presets (M4), answer as nothing until their page comes.
 #include "OPTIONS_SETTINGS.H"
 
@@ -476,6 +477,12 @@ static void VSyncStep(int dir) {
     (void)dir;
     Options_GameToggleVSync();
 }
+// Frame rate is the console's `fps`: not kept in lba2.cfg, off at every start, and no preset sets it.
+static int FpsValue() { return Options_GameFps() ? 1 : 0; }
+static void FpsStep(int dir) {
+    (void)dir;
+    Options_GameToggleFps();
+}
 // The Renderer row is lba2.cfg's Renderer, stepped as More options' Graphics row steps it: a
 // renderer that cannot start puts software back, and the row steps past it to one that runs.
 static const T_SETTING *RendererRow() {
@@ -545,6 +552,7 @@ static OwnSetting kOwnSettings[] = {
     {S_RESOLUTION, ScreenValue, ScreenStep, NULL, ScreenText, true, {"resolution", LABEL(MENU_LABEL_SCREEN_RESOLUTION), K_CHOICE, 0, {NO_TEXT}, 0, 0, false, HELP(MENU_HELP_RESOLUTION), NO_TEXT}},
     {S_FULLSCREEN, FullscreenValue, FullscreenStep, NULL, NULL, true, {"fullscreen", LABEL(MENU_LABEL_DISPLAY_FULLSCREEN), K_TOGGLE, 1, {LABEL(MENU_LABEL_OFF), LABEL(MENU_LABEL_ON)}, 1, 1, false, HELP(MENU_HELP_FULLSCREEN), NO_TEXT}},
     {S_VSYNC, VSyncValue, VSyncStep, NULL, NULL, false, {"vsync", LABEL(MENU_LABEL_VSYNC), K_TOGGLE, 1, {LABEL(MENU_LABEL_OFF), LABEL(MENU_LABEL_ON)}, 1, 1, false, HELP(MENU_HELP_VSYNC), NO_TEXT}},
+    {S_FPS, FpsValue, FpsStep, NULL, NULL, false, {"fps", LABEL(MENU_LABEL_FRAME_RATE), K_TOGGLE, 1, {LABEL(MENU_LABEL_OFF), LABEL(MENU_LABEL_ON)}, 0, 0, false, HELP(MENU_HELP_FPS), NO_TEXT}},
     // Software, then the GPU renderers in GpuRendererBackendId's order.
     {S_RENDERER, RendererValue, RendererStep, NULL, NULL, false, {"renderer", LABEL(MENU_LABEL_RENDERER), K_CHOICE, 2, {LABEL(MENU_LABEL_SOFTWARE), RAW("OpenGL/ES"), RAW("SDL3 GPU")}, 0, 0, false, HELP(MENU_HELP_RENDERER), NO_TEXT}},
     // Today's three rendering rows (#835; open question 2, decided 2026-12-05: three rows, not one Image row).

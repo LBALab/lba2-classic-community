@@ -3,8 +3,8 @@
 # by its keys from play. `menu_system 1` makes Options open the hub; Display and graphics is the
 # row below Language and interface.
 #
-#   1. Enter opens the page; Resolution, Renderer, Fullscreen, Vsync, Texture filter, Dithered
-#      shading and Scaling come round, each saying its help (MENU_HELP.TSV). Where no window is
+#   1. Enter opens the page; Resolution, Renderer, Fullscreen, Vsync, Frame rate, Texture filter,
+#      Dithered shading and Scaling come round, each saying its help (MENU_HELP.TSV). Where no window is
 #      possible there is no Fullscreen row, as on today's Display page. The three rendering rows
 #      are the software renderer's, hidden while a GPU renderer draws; a headless run draws in
 #      software.
@@ -12,7 +12,8 @@
 #      Left back, each a real switch ("menu: screen"), and lba2.cfg keeps the size it ended on.
 #      A size above 480 rows is marked unfinished. From a size off the list, below all of it,
 #      Right goes to the smallest size larger and Left round to the largest.
-#   3. Vsync, Texture filter, Dithered shading and Scaling step as today's rows do, Texture filter
+#   3. Vsync, Texture filter, Dithered shading and Scaling step as today's rows do, Frame rate as
+#      the console's `fps` does (the game's count in play, not kept in lba2.cfg), Texture filter
 #      round its three values and back with Left, and lba2.cfg keeps each. Right on Renderer
 #      tries the GPU renderers, which a headless run cannot start, and stays on Software, as
 #      More options' Graphics row does.
@@ -70,7 +71,7 @@ sets() { sed -n 's/^\[INFO\] menu: set //p' "$LOG" | paste -sd, -; }
 # 1. The page's rows, Down held until it comes round, and the hub's help for the page.
 play 640x480 English "$OPEN; key down 80 40; key esc 2 140; key esc 2 170"
 rows=$(walk | paste -sd, -)
-full="Renderer,Fullscreen,Vsync,Texture filter,Dithered shading,Scaling,Resolution"
+full="Renderer,Fullscreen,Vsync,Frame rate,Texture filter,Dithered shading,Scaling,Resolution"
 case "$rows" in
 "$full") window=yes ;;
 "${full/Fullscreen,/}") window=no ;;
@@ -80,6 +81,7 @@ grep -qF "menu: say $(help_en MENU_HELP_DISPLAY_GRAPHICS)" "$LOG" || fail "the h
 says Resolution MENU_HELP_RESOLUTION
 [ "$window" = no ] || says Fullscreen MENU_HELP_FULLSCREEN
 says Vsync MENU_HELP_VSYNC
+says "Frame rate" MENU_HELP_FPS
 says Renderer MENU_HELP_RENDERER
 says "Texture filter" MENU_HELP_TEXTURE_FILTER
 says "Dithered shading" MENU_HELP_DITHERING
@@ -120,19 +122,22 @@ esac
 [ "${largest#*x}" -ge "${size#*x}" ] && [ "$largest" != 640x480 ] \
     || fail "Left from 512x384 went to $largest, not round to the largest size (at least $size)"
 
-# 3. The rows below: Right on Renderer, Enter on Vsync, Right three times round Texture filter
-#    and Left once, Enter on Dithered shading, Right on Scaling. Fullscreen is left alone.
+# 3. The rows below: Right on Renderer, Enter on Vsync, Enter on Frame rate, Right three times
+#    round Texture filter and Left once, Enter on Dithered shading, Right on Scaling. Fullscreen
+#    is left alone. Frame rate's set line reads the game's own count back (the console's `fps`),
+#    and lba2.cfg is left without it.
 down=""
 [ "$window" = no ] || down="key down 2 48;"
 play 640x480 English "$OPEN; key down 2 40; key right 2 44; $down key down 2 52; key enter 2 60; \
-key down 2 70; key right 2 80; key right 2 90; key right 2 100; key left 2 110; key down 2 120; \
+key down 2 64; key enter 2 68; key down 2 72; key right 2 80; key right 2 90; key right 2 100; key left 2 110; key down 2 120; \
 key enter 2 130; key down 2 140; key right 2 150; key esc 2 180; key esc 2 210"
-want="vsync=Off,texture_filter=Horizontal,texture_filter=Bilinear,texture_filter=Off,texture_filter=Bilinear"
+want="vsync=Off,fps=On,texture_filter=Horizontal,texture_filter=Bilinear,texture_filter=Off,texture_filter=Bilinear"
 want="$want,dither=On,scaling=Linear"
 [ "$(sets)" = "$want" ] || fail "the rows below Resolution set '$(sets)', want '$want'"
 for kv in "VSync: 0" "Renderer: 0" "TextureFilter: 2" "DitherShading: 1" "PresentFilter: 1"; do
     cfg_has "$kv" || fail "lba2.cfg does not hold $kv"
 done
+! tr -d '\r' <"$CFG" | grep -qiE '^(fps|debugfps|framerate)' || fail "lba2.cfg keeps Frame rate; it is off at every start"
 
 # 4. The page reached from the hub before the capture's frame, in every Text language.
 captures=0

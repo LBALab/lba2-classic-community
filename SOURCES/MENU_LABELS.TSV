@@ -120,6 +120,7 @@ MENU_LABEL_PORTUGUES	Português	Português	Português	Português	Português	Port
 MENU_LABEL_DISPLAY_GRAPHICS	Display and graphics	Affichage et graphismes	Anzeige und Grafik	Pantalla y gráficos	Schermo e grafica	Ecrã e gráficos
 MENU_LABEL_SCREEN_RESOLUTION	Resolution	Résolution	Auflösung	Resolución	Risoluzione	Resolução
 MENU_LABEL_VSYNC	Vsync	Vsync	Vsync	Vsync	Vsync	Vsync
+MENU_LABEL_FRAME_RATE	Frame rate	Images par seconde	Bildrate	Imágenes por segundo	Framerate	Imagens por segundo
 MENU_LABEL_TEXTURE_FILTER	Texture filter	Filtrage textures	Texturfilter	Filtro de texturas	Filtro texture	Filtro de texturas
 MENU_LABEL_DITHERING	Dithered shading	Tramage	Dithering	Tramado	Dithering	Pontilhado
 MENU_LABEL_SCALING	Scaling	Mise à l'échelle	Skalierung	Escalado	Ridimensionamento	Escala
