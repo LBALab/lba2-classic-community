@@ -66,10 +66,10 @@ says() { # says <row> <MENU_HELP id>
     case "$got" in "$want" | "$want @P"*) ;; *) fail "on $1 the voice says '$got', not $2 ('$want')" ;; esac
 }
 sets() { sed -n 's/^\[INFO\] menu: set //p' "$LOG" | paste -sd, -; }
-# The trace's lines from the page's opening on, but the voice's and the cursor's.
+# The trace's lines from the page's opening on, but the voice's, the cursor's and the window's.
 events() {
     awk -v page="$PAGE" '!open { if ($0 == "[INFO] menu: open page=" page) open = 1; next }
-        /^\[INFO\] menu: / && !/ (say|cursor) / { sub(/^\[INFO\] menu: /, ""); print }' "$LOG"
+        /^\[INFO\] menu: / && !/ (say|cursor|view) / { sub(/^\[INFO\] menu: /, ""); print }' "$LOG"
 }
 
 # 1. The page's rows, Down held until it comes round, and the hub's help for the page.

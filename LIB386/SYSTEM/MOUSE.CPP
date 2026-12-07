@@ -234,17 +234,21 @@ void HandleEventsMouse(const PlatformEvent *event) {
         break;
 
     case PLATFORM_EVENT_MOUSE_WHEEL:
-        // No finger makes a wheel event: this is a mouse or a touchpad.
-        NotePointerSource(false);
-        MouseWheelYAccum += (S32)lround((double)platformEvent->wheel.y);
-        if (MouseWheelYAccum > MOUSE_WHEEL_ACCUM_CAP)
-            MouseWheelYAccum = MOUSE_WHEEL_ACCUM_CAP;
-        if (MouseWheelYAccum < -MOUSE_WHEEL_ACCUM_CAP)
-            MouseWheelYAccum = -MOUSE_WHEEL_ACCUM_CAP;
+        TurnMouseWheelY((S32)lround((double)platformEvent->wheel.y));
         break;
     default:
         break;
     }
+}
+
+void TurnMouseWheelY(S32 notches) {
+    // No finger makes a wheel event: this is a mouse or a touchpad.
+    NotePointerSource(false);
+    MouseWheelYAccum += notches;
+    if (MouseWheelYAccum > MOUSE_WHEEL_ACCUM_CAP)
+        MouseWheelYAccum = MOUSE_WHEEL_ACCUM_CAP;
+    if (MouseWheelYAccum < -MOUSE_WHEEL_ACCUM_CAP)
+        MouseWheelYAccum = -MOUSE_WHEEL_ACCUM_CAP;
 }
 
 S32 ConsumeMouseWheelY(void) {

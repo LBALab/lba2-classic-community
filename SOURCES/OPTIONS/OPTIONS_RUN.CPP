@@ -35,6 +35,28 @@ static void TraceVoice() {
     Menu_Trace("say %s", last);
 }
 
+// The window over a list longer than the screen, traced when a page opens with one and when the
+// frame's scroll bar changes ("menu: view first=F visible=V total=T", first counted from 0;
+// "menu: view all" when the bar goes on the same page), so a fixture can follow the window as
+// the cursor and the wheel move it. A list that fits says nothing.
+static ScrollBarInfo s_view;
+static int s_viewPage = -1;
+static void TraceView() {
+    const ScrollBarInfo &b = Menu_ScrollBar();
+    if (Menu_TopPage() != s_viewPage) { // a page opened: its window is news, however like the last
+        s_viewPage = Menu_TopPage();
+        s_view.shown = false;
+    }
+    if (b.shown == s_view.shown &&
+        (!b.shown || (b.first == s_view.first && b.visible == s_view.visible && b.total == s_view.total)))
+        return;
+    s_view = b;
+    if (b.shown)
+        Menu_Trace("view first=%d visible=%d total=%d", b.first, b.visible, b.total);
+    else
+        Menu_Trace("view all");
+}
+
 // Today's Sound page's sounds while the Sound page is up: the paused game samples play, and the
 // volume row under the cursor plays at its level ("menu: preview <setting>" when one starts).
 struct SoundPage {
@@ -71,6 +93,7 @@ static void KeysFrame() {
 static void RunOn(int page) {
     Menu_OpenAlone(page);
     s_traced[0] = 0;
+    s_viewPage = -1;
     GamePieces_InitPlasma();
     Options_HostReset();
     SoundPage sound = {false, 0};
@@ -83,6 +106,7 @@ static void RunOn(int page) {
         if (Menu_Closed())
             break;
         Menu_Draw();
+        TraceView();
         Present();
         if (Options_TakeCapture())
             break;
