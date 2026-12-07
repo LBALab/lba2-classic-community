@@ -27,7 +27,7 @@ set settings, and never change the game's rules.
 - Those handlers write the globals directly (`FollowCamera ^= 1` in `GereCameraMenu`), which is
   why Vsync needs a hand-written `ConfigFile_MarkVSyncSetThisRun()` to be saved. Only the new
   menu's pages write through `Settings_Apply`: More options (M1), Fix retail bugs among its
-  rows, Sound (M2) and the cameras on Controls and camera (M2). Language and interface (M2)
+  rows and on Advanced and reset (M2), Sound (M2) and the cameras on Controls and camera (M2). Language and interface (M2)
   steps its rows through the same game calls today's Choose language and Display text rows use,
   and Display and graphics (M2) the calls today's Display rows use.
 - Five rows have no settings-table row to go through. Texts, Voices and Display text set
@@ -144,7 +144,8 @@ engine. lba2cc does not carry these over:
    [moving inward](../ARCHITECTURE.md#moving-inward) asks for, and the Modern-ring settings are
    also tested all on at once, since a player can turn them all on.
 4. **Every row is one more to test** (principle 6). A page opens when it has rows to hold:
-   Gameplay opens with its second row, and until then Fix retail bugs is listed in More options.
+   Gameplay opens with its second row, and until then Fix retail bugs is listed in More options
+   and, in the new menu, on Advanced and reset.
 5. **The original stays reachable** (principle 1). The 1997 menu code stays as the reference, and
    today's menu stays the default until the new one is ready
    ([Today's menu and the new menu](#todays-menu-and-the-new-menu)).
@@ -436,6 +437,13 @@ options):
   ([tests/automation/test_menu_controls.sh](../../tests/automation/test_menu_controls.sh)).
   Button names waits for the prompts it names, and invert and sensitivity stay on More options
   until open question 3 is settled (decided 2026-12-05).
+  Then Fix retail bugs, Advanced and reset's first row: More options' `fix_retail`, with its
+  label and today's words for its values, stepping as today's row did (Yes, No, and Custom while
+  a fix is off its default), and still the first row of More options' group of the same name
+  ([tests/automation/test_menu_advanced.sh](../../tests/automation/test_menu_advanced.sh)).
+  The prototype's row had a label of its own with the same English, which the label check
+  refuses; the prototype now takes the group's label and these words. Console (#679) and Reset
+  settings with its undo (M4) are still to come.
 - **S2, every setting's fields**, which store nothing: they live in a table of the menu's own,
   and the values from before on the settings rows feed only the console and the fixtures. The
   ring, whether presets set it, switch or tuning value,
@@ -581,7 +589,7 @@ include `INPUT.H` for the input calls), but ask for state such as `MyKey` throug
 | `OPTIONS_HOST.CPP` | the host: keys and pad buttons, the pointer, the clock, the screen |
 | `OPTIONS_UI.CPP` | drawing and text: the font, the frames, the plasma, the voice, the labels and help; and the game state the others read (the last key, the backdrop, fullscreen, the `ui` capture) |
 | `OPTIONS_SETTINGS.CPP` | the settings: More options' rows from the settings tables, through `Settings_Apply` |
-| `OPTIONS_PAGES.CPP` | the page tables, which M2 fills a page at a time (the hub, Sound, Advanced and reset so far), and the look |
+| `OPTIONS_PAGES.CPP` | the page tables, which M2 fills a page at a time (the hub and its five pages so far), and the look |
 | `OPTIONS_GAME.CPP` | stand-ins for the game, Keys and buttons and What's new until their pages come |
 
 The rest of lba2cc includes `OPTIONS_RUN.H` alone; the answer files call each other through

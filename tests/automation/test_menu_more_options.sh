@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # More options, the new menu's first page (SOURCES/OPTIONS/, docs/plan/MENU_PLAN.md M1), walked
 # by its keys from play. `menu_system 1` makes Options open the new menu's hub, so F4 opens it
-# and Down, Enter, Enter reach More options through Advanced and reset.
+# and Up, Enter, Down, Enter reach More options through Advanced and reset.
 #
 #   1. Down held walks every row once and wraps to the first: each listed setting is a row,
 #      none twice, the switches today's pages hold are not listed, and Fix retail bugs leads
@@ -51,9 +51,9 @@ play() {
     ! grep '^\[INFO\] menu: problem' "$LOG" || fail "More options traced a problem"
 }
 # The way to More options once the menu is open, all before frame 30: the hub opens on its
-# first row, Up comes round to Advanced and reset, its last, and Enter twice opens it and its
-# More options row.
-TO_MORE="key up 2 8; key enter 2 14; key enter 2 20;"
+# first row, Up comes round to Advanced and reset, its last, Enter opens it on Fix retail bugs,
+# and Down and Enter open its More options row.
+TO_MORE="key up 2 8; key enter 2 14; key down 2 18; key enter 2 22;"
 # run <resolution> <language> <keys>: F4 opens the menu from play and its keys reach More options,
 # the keys walk it (the last of them Esc, back to Advanced and reset), and two Esc more close it.
 run() {
