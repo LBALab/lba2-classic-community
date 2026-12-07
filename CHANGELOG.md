@@ -73,8 +73,13 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Fullscreen, Vsync and the software renderer's three rows), a Sound page (the
   volumes and Reverse stereo), a Controls and camera page (Keys and buttons,
   which opens today's Controller page, and the Outdoors, Indoors and Movie
-  cameras) and an Advanced and reset page (Fix retail bugs, and the row that
-  opens More options).
+  cameras) and an Advanced and reset page (Fix retail bugs, the row that
+  opens More options, and Console, which opens the console and shows the
+  version).
+- A pad button closes the console, so a player on a pad is not left in it,
+  and so does Back on Android.
+  Opened from the new menu's Console row after a pad button, the console shows
+  its messages without a prompt, and any key or button closes it.
 
 ### Developer tools
 

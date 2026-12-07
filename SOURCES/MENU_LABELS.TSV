@@ -73,6 +73,7 @@ MENU_LABEL_MARK_CURRENT	(current)	(actuel)	(aktuell)	(actual)	(attuale)	(atual)
 MENU_LABEL_MODERN	Modern	Moderne	Modern	Moderno	Moderno	Moderno
 MENU_LABEL_MODERN_CHANGED	Modern, changed	Moderne, modifié	Modern, geändert	Moderno, cambiado	Moderno, modificato	Moderno, alterado
 MENU_LABEL_MORE_OPTIONS	More options	Plus d'options	Weitere Optionen	Más opciones	Altre opzioni	Mais opções
+MENU_LABEL_CONSOLE	Console	Console	Konsole	Consola	Console	Consola
 MENU_LABEL_DEFAULT	Default	Défaut	Standard	Por defecto	Predefinito	Padrão
 MENU_LABEL_MORE_GROUP_AUTO_CAMERA	Auto camera	Caméra Auto	Auto-Kamera	Cámara Auto	Telecamera Auto	Câmara Auto
 MENU_LABEL_MORE_GROUP_MOUSE	Mouse	Souris	Maus	Ratón	Mouse	Rato

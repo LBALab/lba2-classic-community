@@ -716,8 +716,10 @@ static void OpenKeys() { Menu_Push(P_KEYS); }
 static void AskReset() { Menu_Ask(&kAskReset); }
 static void OpenMore() { Menu_Push(P_MORE); }
 static void OpenConsole() {
-    g_menuConsole = Host_LastInputWasPad() ? CON_READONLY : CON_FULL;
-    Menu_Trace("open console mode=%s", g_menuConsole == CON_READONLY ? "read-only" : "full");
+    const int mode = Host_LastInputWasPad() ? CON_READONLY : CON_FULL;
+    Menu_Trace("open console mode=%s", mode == CON_READONLY ? "read-only" : "full");
+    if (!Host_OpenConsole(mode == CON_READONLY))
+        g_menuConsole = mode;
 }
 // What's new's To try row: More options, on the row it names.
 static void OpenTry() {

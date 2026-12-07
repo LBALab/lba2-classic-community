@@ -12,6 +12,7 @@
 #include <PLATFORM/PLATFORM.H>
 
 #define CONSOLE_TEXT_COLOUR 15
+#define CONSOLE_SCANCODE_BACK 282 /* SDL3 SDL_SCANCODE_AC_BACK: Android's Back */
 
 /* Bumped from 128 so the boot log (now fed in via the Log_* console sink) isn't
  * evicted by gameplay output before the player opens the console. */
@@ -64,6 +65,7 @@ struct cvar_entry {
 };
 
 static int s_console_open = 0;
+static int s_read_only = 0; /* opened from the menu by a pad: messages only */
 static Console_VerbClaimFn s_verb_claim = NULL;
 static struct cmd_entry s_cmds[CONSOLE_MAX_CMDS];
 static int s_cmd_count = 0;
@@ -175,6 +177,7 @@ static void console_teardown(void) {
     s_r.buf = NULL;
     s_r.w = 0;
     input_clear();
+    s_read_only = 0;
     s_just_closed = 1;
 }
 
@@ -248,18 +251,42 @@ void Console_EnsureRegistered(void) {
     }
 }
 
-void Console_Toggle(void) {
-    s_console_open = !s_console_open;
-    if (s_console_open) {
-        Console_EnsureRegistered();
-        s_history_index = -1;
-        s_in.sel_anchor = -1;
-        scrsel_reset();
+static void console_open(int read_only) {
+    s_console_open = 1;
+    s_read_only = read_only ? 1 : 0;
+    Console_EnsureRegistered();
+    s_history_index = -1;
+    s_in.sel_anchor = -1;
+    scrsel_reset();
+    /* Read-only takes no text: no on-screen keyboard over the messages, and no OS cursor for a
+       player who has no mouse in hand. */
+    if (!s_read_only) {
         console_set_text_input(1);
         console_set_os_cursor(1);
-    } else {
-        console_teardown();
     }
+}
+
+void Console_Toggle(void) {
+    if (s_console_open) {
+        s_console_open = 0;
+        console_teardown();
+    } else {
+        console_open(0);
+    }
+}
+
+void Console_Open(int read_only) {
+    if (!s_console_open)
+        console_open(read_only);
+}
+
+int Console_IsReadOnly(void) {
+    return s_console_open && s_read_only;
+}
+
+void Console_Pressed(int is_pad_button) {
+    if (s_console_open && (is_pad_button || s_read_only))
+        Console_Close();
 }
 
 void Console_Close(void) {
@@ -1198,7 +1225,10 @@ static void Console_Draw(void) {
     {
         char prompt[CONSOLE_INPUT_MAX + 8];
         char rendered[CONSOLE_INPUT_MAX + 8];
-        snprintf(prompt, sizeof(prompt), "]> %s", s_in.line);
+        if (s_read_only)
+            snprintf(prompt, sizeof(prompt), "Read only. Any button closes it.");
+        else
+            snprintf(prompt, sizeof(prompt), "]> %s", s_in.line);
         utf8_to_cp437(prompt, rendered, sizeof rendered);
         AffStringToBuffer(s_r.buf, s_r.w, 8, y, rendered, CONSOLE_TEXT_COLOUR);
         s_r.input_row = y / CONSOLE_LINE_HEIGHT;
@@ -1223,7 +1253,7 @@ static void Console_Draw(void) {
      * Hidden while the input row is selected (the block marks the spot). */
     {
         int sel_on_input = (s_r.input_row >= 0 && s_r.input_row < CONSOLE_MAX_ROWS && s_r.row_sel_start[s_r.input_row] >= 0);
-        if (!sel_on_input && s_r.input_row >= 0 && ((s_in.blink >> 5) & 1u) == 0u) {
+        if (!s_read_only && !sel_on_input && s_r.input_row >= 0 && ((s_in.blink >> 5) & 1u) == 0u) {
             S32 cx = 8 + (3 + s_in.cursor) * 8;
             S32 cy = (S32)s_r.input_row * CONSOLE_LINE_HEIGHT;
             if (cx + 8 <= (S32)s_r.w)
@@ -1380,6 +1410,10 @@ int Console_FeedEvent(const PlatformEvent *event) {
         int dbl;
         if (!s_console_open)
             return 0;
+        if (s_read_only) { /* a click or a touch closes it, as any key does */
+            Console_Close();
+            return 1;
+        }
         if (ev->button.button == PLATFORM_BUTTON_RIGHT) {
             /* Right-click copies the current selection, then clears it. */
             if (s_scrsel.active || sel_span(&lo, &hi))
@@ -1478,6 +1512,8 @@ int Console_FeedEvent(const PlatformEvent *event) {
         const char *t;
         if (!s_console_open)
             return 0;
+        if (s_read_only)
+            return 1; /* nothing is typed into a read-only console */
         for (t = ev->text.text; t && *t; t++) {
             unsigned char c = (unsigned char)*t;
             int next;
@@ -1511,6 +1547,15 @@ int Console_FeedEvent(const PlatformEvent *event) {
     }
     if (!s_console_open)
         return 0;
+    /* Android's Back closes either console, as Esc on an empty line does. A read-only console
+       closes on any key; it is not queued as typing. Console_Pressed sees a key from the polled
+       state too, but only one held across a poll: a press that goes down and up between two
+       polls (adb's on Android) arrives here alone. */
+    if (scan == CONSOLE_SCANCODE_BACK || s_read_only) {
+        if (!ev->key.repeat)
+            Console_Close();
+        return 1;
+    }
 
     /* Don't queue key repeat for Enter so we only submit once per keypress */
     if (ev->key.repeat && (scan == (S32)K_ENTER || scan == (S32)K_NUMPAD_ENTER))

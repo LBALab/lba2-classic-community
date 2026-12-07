@@ -155,6 +155,9 @@ bool Host_InjectRaw(const char *name);
 bool Host_InjectPad(const char *name);
 // What the player touched last: true when it was the pad.
 bool Host_LastInputWasPad();
+// The Console row (#679): opens the game's own console, read-only for a pad, and says true; a
+// host without one says false and the menu draws its stand-in.
+bool Host_OpenConsole(bool readOnly);
 // What the player used last, if it was a pointer: POINTER_MOUSE after the mouse moved,
 // clicked or turned its wheel, POINTER_TOUCH after a finger; POINTER_NONE once a key or a
 // pad's button is pressed. The menu shows its pointer-only pieces (the corner Back) by it.

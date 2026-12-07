@@ -19,10 +19,22 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include <SYSTEM/LOG.H>
 
-const char *kMenuVersion = LBA2_VERSION_STRING " " LBA2_COMMIT_STRING;
+// The Console row's value: a release's number alone ("0.14.0"); a build between releases, whose
+// VERSION carries a suffix ("0.14.0-dev"), with the commit's first 7, so a bug report names it.
+static const char *MenuVersion() {
+    static char s[64];
+    const char *v = LBA2_VERSION_STRING, *c = LBA2_COMMIT_STRING;
+    if (!strchr(v, '-') || !strcmp(c, "unknown"))
+        snprintf(s, sizeof s, "%s", v);
+    else
+        snprintf(s, sizeof s, "%s %.7s", v, c);
+    return s;
+}
+const char *kMenuVersion = MenuVersion();
 const char *kMenuVersionString = LBA2_VERSION_STRING;
 const char *kMenuCommit = LBA2_COMMIT_STRING;
 
@@ -98,14 +110,16 @@ static const Row kControlsRows[] = {
 };
 
 // Advanced and reset, with the rows that have come over: Fix retail bugs, still the first row of
-// More options' group of the same name too, and More options. Still to come: Console (#679),
-// Reset settings and its undo (M4).
+// More options' group of the same name too, More options and Console. Still to come: Reset
+// settings and its undo (M4).
 static const Row kAdvancedRows[] = {
     RETURN_ROW,
     SETTING_ROW(S_FIXBUGS),
     // The page holds every console setting without a row of its own: tuning for finished
     // features and the few unfinished ones, which it marks experimental.
     {R_ACTION, LABEL(MENU_LABEL_MORE_OPTIONS), A_EXP, HELP(MENU_HELP_MORE_OPTIONS), NULL, NULL, NO_TEXT},
+    // The row's value is the version, so a bug report can name the build from the menu.
+    {R_ACTION, LABEL(MENU_LABEL_CONSOLE), A_CONSOLE, HELP(MENU_HELP_CONSOLE), NULL, NULL, NO_TEXT},
 };
 #undef SETTING_ROW
 #undef SETTING_ROW_WHEN

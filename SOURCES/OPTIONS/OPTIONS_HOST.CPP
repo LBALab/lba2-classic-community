@@ -9,6 +9,7 @@
 
 #include "OPTIONS_ANSWER.H"
 
+#include "../CONSOLE/CONSOLE.H" /* Console_Open */
 #include "../INPUT.H"
 
 #include <SVGA/SCREEN.H>
@@ -185,6 +186,18 @@ void Host_PressNow(UiKey k) { s_pressed[k] = true; }
 void Host_Unpress(UiKey k) { s_pressed[k] = false; }
 S32 Host_RawPressed() { return s_raw; }
 bool Host_LastInputWasPad() { return s_lastPad; }
+static bool s_consoleFromRow; // the console up is the one the Console row opened
+bool Host_OpenConsole(bool readOnly) {
+    Console_Open(readOnly ? 1 : 0);
+    s_consoleFromRow = Console_IsOpen() != 0;
+    return true;
+}
+bool Options_ConsoleFromRow() {
+    if (!Console_IsOpen())
+        return false;
+    return s_consoleFromRow;
+}
+void Options_ConsoleClosed() { s_consoleFromRow = false; }
 int Host_LastPointer() { return s_lastPointer; }
 void Host_Pointer(HostPointer *out) { *out = s_ptr; }
 

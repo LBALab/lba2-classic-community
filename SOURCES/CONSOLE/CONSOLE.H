@@ -22,6 +22,15 @@ int Console_IsOpen(void);
 void Console_Toggle(void);
 /** Close the console if open (e.g. before playvideo/cube so the game takes over). Sets suppress-input-for-one-frame. */
 void Console_Close(void);
+/** Open the console from the new menu's Console row (#679). Read-only shows the messages with no
+ *  prompt and no on-screen keyboard, for a player on a pad; any key, button, click or touch closes
+ *  it. Full is the console F12 opens. Does nothing when it is already open. */
+void Console_Open(int read_only);
+int Console_IsReadOnly(void);
+/** A key or pad button went down while the console is open (INPUT.CPP, from the polled TabKeys;
+ *  sticks and triggers are not passed): a pad button closes either console, since a pad cannot
+ *  type; any press closes a read-only one. */
+void Console_Pressed(int is_pad_button);
 /** Process one frame of input (drains key queue filled by Console_FeedEvent). Call when console is open. */
 void Console_Update(void);
 void Console_Print(const char *fmt, ...);

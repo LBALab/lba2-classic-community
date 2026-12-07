@@ -1,8 +1,10 @@
 #include "C_EXTERN.H"
 
 #include <stdio.h>
+#include <string.h>
 
 #include <SYSTEM/KEYBOARD.H>
+#include <SYSTEM/KEYBOARD_KEYS.H> /* K_GAMEPAD_* */
 #include <SYSTEM/TIMER.H>
 
 #include "INPUT.H"
@@ -167,6 +169,29 @@ void WriteGamepadConfig(void) {
 }
 
 //-------------------------------------------------------------------------
+/* What was held the last frame the console was open, so a press that comes after it opened
+   closes it (Console_Pressed) and one held from before, like the Enter or pad button that chose
+   the menu's Console row, does not. Read from TabKeys, which an injected key reaches too. */
+static U8 s_consoleKeysBefore[TABKEYS_NUM_KEYS];
+static int s_consoleKeysTaken;
+
+static int keys_down(const U8 *keys, U32 sc) {
+    return sc < 256 ? (keys[sc] & 0x80) != 0 : (keys[256 - 32 + (sc >> 3)] & (1 << (sc & 7))) != 0;
+}
+
+static void console_take_presses(void) {
+    if (s_consoleKeysTaken) {
+        for (U32 sc = 1; sc < 512 && Console_IsOpen(); sc++)
+            if (keys_down(TabKeys, sc) && !keys_down(s_consoleKeysBefore, sc))
+                Console_Pressed(0);
+        for (U32 sc = K_GAMEPAD_BASE; sc < K_GAMEPAD_BASE + K_GAMEPAD_COUNT && Console_IsOpen(); sc++)
+            if (Joystick_IsButtonScancode(sc) && keys_down(TabKeys, sc) && !keys_down(s_consoleKeysBefore, sc))
+                Console_Pressed(1); /* a stick or trigger past its deadzone is not a press */
+    }
+    memcpy(s_consoleKeysBefore, TabKeys, sizeof s_consoleKeysBefore);
+    s_consoleKeysTaken = 1;
+}
+
 static void PollInput(void) {
     S32 suppressConsole;
     // GetJoys() writes the gamepad state into TabKeys; GetInput() then folds
@@ -193,6 +218,10 @@ static void PollInput(void) {
         if (Key == toggle_scancode)
             Key = 0;
     }
+    if (!Console_IsOpen())
+        s_consoleKeysTaken = 0; /* the next opening starts from what is held then */
+    else
+        console_take_presses();
     suppressConsole = Console_ShouldSuppressInputThisFrame();
     MenuInput_Poll(suppressConsole || Console_IsOpen());
     /* When we just closed the console, suppress all game input for one frame so the toggle key doesn't trigger camera etc. */
