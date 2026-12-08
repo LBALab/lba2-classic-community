@@ -959,9 +959,10 @@ static S32 S3_TargetReadDepth(void *depthDst, U32 width, U32 height) {
     return TRUE;
 }
 
-/* Colour readback: U32 0x00RRGGBB, bottom-up (flip SDL's top-down download
+/* Colour readback: U32 0xIIRRGGBB, bottom-up (flip SDL's top-down download
    with the same helper as depth). The colour target is B8G8R8A8; on LE that
-   is already [B,G,R,A] in memory, mask to 0x00RRGGBB after the flip. */
+   is already [B,G,R,A] in memory: 0xIIRRGGBB after the flip, the alpha the
+   palette index each draw records. */
 static S32 S3_TargetReadColor(void *colorDst, U32 width, U32 height) {
     U32 colorBytes;
     SDL_GPUCopyPass *cp;
@@ -969,9 +970,6 @@ static S32 S3_TargetReadColor(void *colorDst, U32 width, U32 height) {
     SDL_GPUTextureTransferInfo dstInfo;
     SDL_GPUFence *fence;
     const void *mapped;
-    U32 *pixels;
-    U32 count;
-    U32 i;
 
     if (s_device == NULL || s_targetColor == NULL || colorDst == NULL ||
         width == 0 || height == 0) {
@@ -1036,12 +1034,6 @@ static S32 S3_TargetReadColor(void *colorDst, U32 width, U32 height) {
     }
     S3_CopyReadbackPlane(colorDst, mapped, width, height, 4);
     SDL_UnmapGPUTransferBuffer(s_device, s_readbackDepthTb);
-
-    pixels = (U32 *)colorDst;
-    count = width * height;
-    for (i = 0; i < count; i++) {
-        pixels[i] &= 0x00FFFFFFu;
-    }
     return TRUE;
 }
 

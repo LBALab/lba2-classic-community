@@ -105,6 +105,35 @@ S32 GpuRenderer_ReadbackPresented(void *rgb, U32 width, U32 height);
 // present's, or the target was drawn on since (logged).
 S32 GpuRenderer_ReadbackWindow(void *rgb, U32 width, U32 height);
 
+// 2D UI over the scene (dialogue, menus, inventory, behaviour). The UI works
+// on Log's palette indices the way software does: it shades them, and draws
+// black with index 0. Under a GPU renderer the scene is in the offscreen
+// target and Log holds index 0 there, the window onto it, so the shade has
+// nothing to darken and a black stroke opens a hole. FlattenScene copies the
+// target into Log and Screen wherever they hold index 0: each pixel's palette
+// index as the draw recorded it (the target's alpha), or the nearest colour
+// where the pixel was filtered or blended, never 0. While that copy is the
+// target's view (no clear since: bodies drawn again over the same terrain,
+// as the speaker under a dialogue, keep it) and the palette is the one
+// it was taken with, the present shows the target wherever Log still holds
+// the copy and Log's own colour elsewhere, index 0 opaque black: only the
+// pixels the UI changed lose the target's colour depth. Call it once the
+// modal has backed up the buffers it restores from, so the backup keeps the
+// window onto the target. FALSE (nothing copied) with no backend, a render
+// scale that is not a whole multiple, or a failed read; the caller keeps
+// its own fallback then. FlattenEnd puts index 0 back where the copy is
+// still untouched in Log and Screen and stops the composing; call it before
+// the modal restores the scene. Both take Log's size.
+S32 GpuRenderer_FlattenScene(void *log, void *screen, U32 width, U32 height);
+void GpuRenderer_FlattenEnd(void *log, void *screen, U32 width, U32 height);
+// TRUE while such a copy is held and still the target's view.
+S32 GpuRenderer_IsFlattened(void);
+// Puts the copy back into Log over a dirty box (x1, y1 exclusive), where the
+// box would otherwise clear to the window onto the target: there the present
+// shows the target live, bodies drawn since included. FALSE, nothing done,
+// when no copy is held.
+S32 GpuRenderer_FlattenRestoreBox(void *log, U32 width, U32 height, S32 x0, S32 y0, S32 x1, S32 y1);
+
 // The engine's 3D pass. AffScene opens it around each exterior body draw
 // (ObjectDisplay, and the dart body draw) so non-Z-buffered body polys batch
 // into the offscreen target with the terrain GEQUAL test instead of the Log

@@ -715,6 +715,13 @@ static void cmd_ui_dispatch(int argc, const char *argv[]) {
                       (int)GameMenu_CaptureMatchesPresented());
         return;
     }
+    if (argc >= 3 && !strcmp(argv[1], "menu-pause")) {
+        /* The main game menu as Esc opens it in play, over the dimmed scene. */
+        GameMenu_PauseCapture(argv[2]);
+        Console_Print("ui menu-pause -> %s (presented_matches_rendered=%d)", argv[2],
+                      (int)GameMenu_CaptureMatchesPresented());
+        return;
+    }
     if (argc >= 3 && !strcmp(argv[1], "menu-main-options")) {
         S32 matches = GameMenu_MainOptionsCapture(argv[2]);
         Console_Print("ui menu-main-options -> %s (presented_matches_rendered=%d)",
@@ -1892,6 +1899,29 @@ static void cmd_teleport(int argc, const char *argv[]) {
     Console_Print("Usage: teleport <x> <y> <z> [beta] | teleport actor <n>");
 }
 
+/* cinema [0|1]: read, or bring the cutscene bars in or out as a scene script's LM_CINEMA_MODE does
+   (GERELIFE.CPP), without the script: the bars over any scene, for a test of how they draw. */
+static void cmd_cinema(int argc, const char *argv[]) {
+    if (argc < 2) {
+        Console_Print("cinema = %d", (int)CinemaMode);
+        return;
+    }
+    const U8 num = atoi(argv[1]) ? 1 : 0;
+    if (num != CinemaMode) {
+        CinemaMode = num;
+        if (!num) {
+            FirstTime = AFF_ALL_FLIP;
+            DureeCycleCinema = BoundRegleTrois(1, 500, 39, ClipWindowYMin);
+        } else {
+            DureeCycleCinema = BoundRegleTrois(1, 500, 39, 39 - ClipWindowYMin);
+        }
+        DebCycleCinema = ClipWindowYMin;
+        LastYCinema = ClipWindowYMin;
+        TimerCinema = TimerRefHR;
+    }
+    Console_Print("cinema = %d", (int)CinemaMode);
+}
+
 /* varcube <n> [value] / vargame <n> [value]: read or set a scene (cube) or game Life variable.
    With no value, prints the current one; with a value, sets it. Lets a console/harness session drive
    quest state directly -- e.g. arm the flag an NPC's script waits on to reach an interaction stage. */
@@ -2700,6 +2730,8 @@ void Console_RegisterAll(void) {
                               "behaviour [0..13]", "0=Normal 1=Sportif 2=Aggressive 3=Discreet 4=Protopack. Routes through SetComportement.");
     Console_RegisterCommandEx("weapon", cmd_weapon, "Read/set hero active weapon",
                               "weapon [n]", "Sets the Weapon global (1=magic ball). Ammo/inventory may need vargame.");
+    Console_RegisterCommandEx("cinema", cmd_cinema, "Read/set the cutscene bars",
+                              "cinema [0|1]", "Brings the cutscene bars in (1) or out (0) as a scene script does.");
     Console_RegisterCommandEx("varcube", cmd_varcube, "Read/set a scene (cube) Life variable",
                               "varcube <n> [value]",
                               "Reads the cube var, or sets it with a value. Drives quest state.");

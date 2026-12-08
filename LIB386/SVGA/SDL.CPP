@@ -40,6 +40,10 @@ static PrePresentNeedsArgbFn s_overlayPrePresentNeedsArgb = NULL;
    library has no GPU dependency: the ASM equivalence tests link it without one. */
 static GpuPresentFn s_gpuPresent = NULL;
 static GpuIsActiveFn s_gpuIsActive = NULL;
+static GpuFlattenFn s_gpuFlatten = NULL;
+/* SetPresentLetterbox: rows outside [top, bottom) take index 0 opaque. */
+static S32 s_barsTop = 0;
+static S32 s_barsBottom = 0x7FFFFFFF;
 /* The frame in ARGB, for a GPU present that an overlay has to draw on; kept
    between frames and remade when the frame's size changes. */
 static U32 *s_gpuArgb = NULL;
@@ -188,6 +192,13 @@ void SetOverlayPrePresentCallback(PrePresentFn fn) { s_overlayPrePresent = fn; }
 void SetPrePresentNeedsArgb(PrePresentNeedsArgbFn fn) { s_prePresentNeedsArgb = fn; }
 void SetOverlayPrePresentNeedsArgb(PrePresentNeedsArgbFn fn) { s_overlayPrePresentNeedsArgb = fn; }
 
+void SetGpuFlattenHook(GpuFlattenFn fn) { s_gpuFlatten = fn; }
+
+void SetPresentLetterbox(S32 top, S32 bottom) {
+    s_barsTop = top;
+    s_barsBottom = bottom;
+}
+
 void SetGpuPresentHooks(GpuPresentFn present, GpuIsActiveFn isActive) {
     s_gpuPresent = present;
     s_gpuIsActive = isActive;
@@ -226,7 +237,11 @@ static bool GpuOwnsPresent(void) { return s_gpuPresent != NULL && s_gpuIsActive 
    converted here with entry 0 transparent, drawn on, and handed over in ARGB;
    without memory for that, the overlays are left out of the frame instead. */
 static void PresentFrameGpu(const U8 *palette) {
-    const bool needsArgb = (s_prePresentNeedsArgb != NULL && s_prePresentNeedsArgb()) ||
+    S32 logOnly = FALSE;
+    const U8 *match = NULL;
+    const U8 *flat = s_gpuFlatten != NULL ? s_gpuFlatten(palette, ModeResX, ModeResY, &logOnly, &match) : NULL;
+    const bool bars = s_barsTop > 0 || s_barsBottom < (S32)ModeResY;
+    const bool needsArgb = flat != NULL || bars || (s_prePresentNeedsArgb != NULL && s_prePresentNeedsArgb()) ||
                            (s_overlayPrePresentNeedsArgb != NULL && s_overlayPrePresentNeedsArgb());
     const size_t pixels = (size_t)ModeResX * (size_t)ModeResY;
     if (needsArgb && s_gpuArgbPixels != pixels) {
@@ -247,13 +262,29 @@ static void PresentFrameGpu(const U8 *palette) {
     for (S32 i = 0; i < PAL_MAX_COLORS; ++i) {
         lut[i] = 0xFF000000u | ((U32)palette[i * 3] << 16) | ((U32)palette[i * 3 + 1] << 8) | (U32)palette[i * 3 + 2];
     }
-    lut[0] &= 0x00FFFFFFu;
     const U8 *src = (const U8 *)Phys;
-    for (U32 y = 0; y < ModeResY; ++y) {
-        const U8 *row = src + y * VideoSurfacePitch();
-        U32 *dst = argb + y * ModeResX;
-        for (U32 x = 0; x < ModeResX; ++x)
-            dst[x] = lut[row[x]];
+    if (flat != NULL) {
+        /* UI over a copy of the scene: the target shows where the copy is
+           untouched and the scene has its colour, Log's colour elsewhere, its
+           black opaque. */
+        for (U32 y = 0; y < ModeResY; ++y) {
+            const U8 *row = src + y * VideoSurfacePitch();
+            const U8 *copy = flat + y * ModeResX;
+            const U8 *see = match + y * ModeResX;
+            U32 *dst = argb + y * ModeResX;
+            for (U32 x = 0; x < ModeResX; ++x)
+                dst[x] = (!logOnly && see[x] && row[x] == copy[x]) ? (lut[row[x]] & 0x00FFFFFFu) : lut[row[x]];
+        }
+    } else {
+        const U32 black = lut[0];
+        lut[0] &= 0x00FFFFFFu;
+        for (U32 y = 0; y < ModeResY; ++y) {
+            const U8 *row = src + y * VideoSurfacePitch();
+            U32 *dst = argb + y * ModeResX;
+            lut[0] = ((S32)y < s_barsTop || (S32)y >= s_barsBottom) ? black : (black & 0x00FFFFFFu);
+            for (U32 x = 0; x < ModeResX; ++x)
+                dst[x] = lut[row[x]];
+        }
     }
     const U32 pitch = ModeResX * (U32)sizeof(U32);
     ApplyOverlays(argb, pitch, ModeResX, ModeResY, palette);

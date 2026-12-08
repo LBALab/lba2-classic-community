@@ -525,8 +525,15 @@ void MenuComportement(S32 affone) {
        interior without GpuScene keeps the Log it had, actors and all. */
     BackupScreen(TRUE); // Screen => ScreenAux
 
-    GpuRenderer_SetOverlayOpaqueRect(CTRL_X0, CTRL_Y0, CTRL_X1, CTRL_Y1 + 90);
-    if (GpuRenderer_IsActive()) {
+    /* Better than the plate: the scene itself, actors included, into Log and
+       Screen (after the backup, so RestoreScreen puts back the window onto
+       the target). The pinned rect and the plate are the way when no copy
+       can be made. */
+    const S32 flattened = GpuRenderer_IsActive() &&
+                          GpuRenderer_FlattenScene(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
+    if (!flattened)
+        GpuRenderer_SetOverlayOpaqueRect(CTRL_X0, CTRL_Y0, CTRL_X1, CTRL_Y1 + 90);
+    if (!flattened && GpuRenderer_IsActive()) {
         /* (the plate draws with the terrain's or the room's textures and leaves
            them current: Twinsen's four poses are drawn with the bodies' page) */
         /* (into Log only where the menu draws over it: elsewhere Log keeps
@@ -675,6 +682,7 @@ void MenuComportement(S32 affone) {
        3D target again once the modal owns nothing. Clear before RestoreScreen
        so its AffScene present is not forced opaque over the whole frame. */
     GpuRenderer_SetOverlayOpaqueRect(0, 0, 0, 0);
+    GpuRenderer_FlattenEnd(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
 
     RestoreScreen();
 

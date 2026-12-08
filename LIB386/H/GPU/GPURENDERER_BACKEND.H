@@ -146,8 +146,9 @@ typedef struct GpuRendererBackend {
     // unreadable.
     S32(*TargetReadDepth)
     (void *dst, U32 width, U32 height);
-    // Colour readback of the offscreen target: U32 0x00RRGGBB, bottom-up
-    // rows (GL's origin). width/height are the target's own size. FALSE if
+    // Colour readback of the offscreen target: U32 0xIIRRGGBB, II the
+    // palette index the pixel was drawn with (the alpha every draw records),
+    // bottom-up rows (GL's origin). width/height are the target's own size. FALSE if
     // the backend cannot read colour (the caller then falls back to Log).
     S32(*TargetReadColor)
     (void *dst, U32 width, U32 height);

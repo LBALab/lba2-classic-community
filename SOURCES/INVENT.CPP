@@ -8,7 +8,6 @@
 #include "IMAGE_LOAD.H"
 #include "UI_LAYOUT.H" /* UI_VCENTER_OFS */
 
-#include <FILEIO/SAVEPNG.H>
 #include <GPU/GPURENDERER.H> /* GpuRenderer_SetOverlayOpaqueRect: modal UI region */
 #include <SVGA/SCREEN.H>
 #include <SVGA/VIDEO.H>
@@ -1037,7 +1036,7 @@ void Inv_RequestCapture(const char *path) {
     }
     strncpy(s_inv_capture_path, path, ADELINE_MAX_PATH - 1);
     s_inv_capture_path[ADELINE_MAX_PATH - 1] = '\0';
-    s_inv_capture_countdown = 5; /* iterations to advance before SavePNG */
+    s_inv_capture_countdown = 5; /* iterations to advance before the capture */
 }
 
 /* Under a GPU renderer the plate goes into Log only where the inventory draws
@@ -1151,7 +1150,7 @@ void MenuInventory(U32 tempo) {
         if (Console_GetCaptureBlackBg()) {
             /* Cleanroom golden — wheel composites over solid black, not
                the live scene.  Both Log and Screen because the wheel's
-               draw path touches both; whichever the SavePNG ends up
+               draw path touches both; whichever the capture ends up
                reading is guaranteed scene-free. */
             memset(Log, 0, (size_t)ModeDesiredX * (size_t)ModeDesiredY);
             memset(Screen, 0, (size_t)ModeDesiredX * (size_t)ModeDesiredY);
@@ -1163,12 +1162,16 @@ void MenuInventory(U32 tempo) {
     /* The inventory is a full-2D modal: on a GPU backend the present
        composite would leave Log's palette index 0 transparent and the 3D
        island would show through the slot squares the original draws as
-       opaque black (the software present always mapped index 0 black). Pin
-       the wheel rectangle as an opaque-overlay region now, so every present
-       from the open animation through the modal loop looks like the software
-       frame; outside the wheel the frozen 3D scene still shows. */
-    GpuRenderer_SetOverlayOpaqueRect(INV_START_X + 1, INV_START_Y + 1,
-                                     INV_END_X - 1, INV_END_Y - 1);
+       opaque black (the software present always mapped index 0 black), and
+       the wheel's shade would have no scene in Log to darken. The scene
+       itself goes into Log and Screen, so the wheel shades it, actors
+       included, and its blacks stay black, as on software. When no copy can
+       be made, pin the wheel rectangle as an opaque-overlay region and build
+       the plate below instead; outside the wheel the frozen 3D scene shows. */
+    const S32 flattened = GpuRenderer_IsActive() && !(s_inv_capture_path[0] && Console_GetCaptureBlackBg()) &&
+                          GpuRenderer_FlattenScene(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
+    if (!flattened)
+        GpuRenderer_SetOverlayOpaqueRect(INV_START_X + 1, INV_START_Y + 1, INV_END_X - 1, INV_END_Y - 1);
 
     /* Screen plate under a GPU backend: AFF_ALL ends with CopyScreen(Log,
        Screen) while Log is cleared for the FBO composite, so Screen holds
@@ -1183,7 +1186,7 @@ void MenuInventory(U32 tempo) {
        is lit with the island's light, not the inventory's set above, and goes
        into Log at once, so the open animation shows the scene inside its
        growing frame as software does rather than the pinned rect's black. */
-    if (GpuRenderer_IsActive() && !(s_inv_capture_path[0] && Console_GetCaptureBlackBg())) {
+    if (!flattened && GpuRenderer_IsActive() && !(s_inv_capture_path[0] && Console_GetCaptureBlackBg())) {
         if (CubeMode == CUBE_EXTERIEUR || GpuRenderer_IsSceneInterior()) {
             /* (the plate draws with the terrain's or the room's textures and
                leaves them current: the slots' bodies are drawn with the
@@ -1430,8 +1433,10 @@ void MenuInventory(U32 tempo) {
            clock stops advancing in the loop once flagname falls to 0 (no more
            AffObjName BoxUpdate per iteration), so we break out explicitly. */
         if (s_inv_capture_path[0] && --s_inv_capture_countdown <= 0) {
-            SavePNG(s_inv_capture_path, Screen, (S32)ModeDesiredX,
-                    (S32)ModeDesiredY, PtrPal);
+            /* The frame the player sees: Log on software, the window under a
+               GPU backend. Screen is only the plate under the wheel, without
+               the selected item's name or its latest turn. */
+            Control_ScreenshotTo(s_inv_capture_path);
             s_inv_capture_path[0] = '\0';
             break;
         }
@@ -1472,6 +1477,7 @@ void MenuInventory(U32 tempo) {
 
     /* Back to the gameplay frame: index 0 is a transparent window onto the
        3D target again once the modal owns nothing. */
+    GpuRenderer_FlattenEnd(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
     GpuRenderer_SetOverlayOpaqueRect(0, 0, 0, 0);
 }
 

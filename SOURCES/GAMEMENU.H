@@ -105,6 +105,9 @@ extern void GameMenu_RequestCapture(const char *path);
    Skips the surrounding MainGameMenu while-loop, fade transitions, and any
    case-driven cinematic playback so the verb is non-blocking. */
 extern void GameMenu_MainCapture(const char *path);
+/* Harness hook: capture the main game menu as Esc opens it in play, over the
+   dimmed scene, then go back to the game as Resume does. */
+extern void GameMenu_PauseCapture(const char *path);
 /* Capture Options entered from the boot menu. Returns whether every visible
    indexed pixel matches the composed page, including the restored backdrop. */
 extern S32 GameMenu_MainOptionsCapture(const char *path);

@@ -22,7 +22,8 @@
 #include <GPU/GPUPRESENT_DIRTY.H>
 #include <POLYGON/POLY.H>
 #include <SVGA/CLIP.H>
-#include <SVGA/FONT.H> /* PtrFont / ColMask walk behind GpuRenderer_DrawHudText */
+#include <SVGA/DIRTYBOX.H> /* BoxStaticAdd: the copied scene reaches Phys whole */
+#include <SVGA/FONT.H>     /* PtrFont / ColMask walk behind GpuRenderer_DrawHudText */
 #include <SVGA/SCREEN.H>
 #include <SVGA/SCREENXY.H>
 #include <PLATFORM/PLATFORM.H> /* g_platform.window.gpu_renderer */
@@ -83,6 +84,14 @@ static U32 s_lastPresentH = 0;
 static S32 s_lastPresentLinear = 0;
 static S32 s_lastPresentOpaque[4] = {0, 0, 0, 0};
 static S32 s_drawnSincePresent = FALSE;
+/* Counts the clears of the offscreen target (AFF_ALL: a new view of the
+   scene), so a copy of it (GpuRenderer_FlattenScene) knows when it no longer
+   shows the same scene. Bodies drawn again over the same terrain (AFF_OBJETS:
+   the speaker's animation under a dialogue) keep it: where Log still holds
+   the copy, the present shows the target live. */
+static U32 s_targetGeneration = 0;
+/* The present being made composes against that copy (Common_FlattenForPresent). */
+static S32 s_flatPresenting = FALSE;
 static GpuRendererBackendId s_backendId = GPU_RENDERER_BACKEND_NONE;
 static S32 s_active = 0;
 static S32 s_vsyncWanted = 1; /* present pacing, default on */
@@ -2296,6 +2305,7 @@ void GpuRenderer_ClearFBO(void) {
            pixel's palette index, and a sky gap is FogCoul to a blend over it,
            as it is in the software Log. */
         s_drawnSincePresent = TRUE;
+        s_targetGeneration++;
         s_backend->TargetBindClear(((U32)s_sceneClearIndex << 24) | rgb);
     }
     /* The FBO now holds valid terrain depth for the rest of the frame (and
@@ -2359,10 +2369,13 @@ void GpuRenderer_Present(const void *pixels, U32 pitch, U32 width,
        software present's opaque-black-on-alpha-0 rule applies per sampled
        texel for both the ARGB and R8 uploads, so neither staging buffer is
        rewritten before upload. */
-    const S32 ox0 = s_overlayOpaqueX0;
-    const S32 oy0 = s_overlayOpaqueY0;
-    const S32 ox1 = s_overlayOpaqueX1;
-    const S32 oy1 = s_overlayOpaqueY1;
+    /* A frame composed against a copy of the scene carries its own alpha,
+       index 0 already opaque where the UI drew it: no rect applies. */
+    const S32 ox0 = s_flatPresenting ? 0 : s_overlayOpaqueX0;
+    const S32 oy0 = s_flatPresenting ? 0 : s_overlayOpaqueY0;
+    const S32 ox1 = s_flatPresenting ? 0 : s_overlayOpaqueX1;
+    const S32 oy1 = s_flatPresenting ? 0 : s_overlayOpaqueY1;
+    s_flatPresenting = FALSE;
 
     /* The 2D overlay (Log buffer: ARGB staging, or raw indices on R8) is the
        topmost layer. Under GpuScene the indexed upload shrinks to the region
@@ -2514,6 +2527,25 @@ void GpuRenderer_ReadbackDepthBuffer(void) {
     }
 }
 
+/* The target's colour, read whole into one buffer both read-backs share
+   (bottom-up rows, 0xIIRRGGBB): at 4x quality it is the largest allocation
+   the renderer makes. */
+static U32 *s_colorBuf = NULL;
+static U32 s_colorBufSize = 0;
+
+static S32 Common_ReadTargetColor(U32 fboW, U32 fboH) {
+    const U32 totalPixels = fboW * fboH;
+    if (s_colorBufSize < totalPixels) {
+        free(s_colorBuf);
+        s_colorBuf = (U32 *)malloc(totalPixels * sizeof(U32));
+        s_colorBufSize = s_colorBuf ? totalPixels : 0;
+    }
+    if (s_colorBuf == NULL) {
+        return FALSE;
+    }
+    return s_backend->TargetReadColor(s_colorBuf, fboW, fboH);
+}
+
 //──────────────────────────────────────────────────────────────────────────
 // Colour readback of the offscreen target into a top-down 0x00RRGGBB buffer
 // (see GpuRenderer_ReadbackPresented in GPU/GPURENDERER.H). Used by --screenshot
@@ -2532,19 +2564,7 @@ S32 GpuRenderer_ReadbackPresented(void *rgb, U32 width, U32 height) {
         return FALSE;
     }
 
-    const U32 totalPixels = fboW * fboH;
-    static U32 *s_colorBuf = NULL;
-    static U32 s_colorBufSize = 0;
-    if (s_colorBufSize < totalPixels) {
-        free(s_colorBuf);
-        s_colorBuf = (U32 *)malloc(totalPixels * sizeof(U32));
-        s_colorBufSize = s_colorBuf ? totalPixels : 0;
-    }
-    if (s_colorBuf == NULL) {
-        return FALSE;
-    }
-
-    if (!s_backend->TargetReadColor(s_colorBuf, fboW, fboH)) {
+    if (!Common_ReadTargetColor(fboW, fboH)) {
         return FALSE;
     }
 
@@ -2591,6 +2611,242 @@ S32 GpuRenderer_ReadbackPresented(void *rgb, U32 width, U32 height) {
         }
     }
     return TRUE;
+}
+
+//──────────────────────────────────────────────────────────────────────────
+// The scene copied into Log while 2D UI is up over it (see
+// GpuRenderer_FlattenScene in GPU/GPURENDERER.H).
+//──────────────────────────────────────────────────────────────────────────
+static U8 *s_flat = NULL;       /* the scene as palette indices, never 0 */
+static U8 *s_flatFilled = NULL; /* bit 0: Log took s_flat here, bit 1: Screen did */
+/* 1 where the target shows s_flat's colour (within FLAT_INDEX_SLACK): only
+   there may the present show the target for a pixel still equal to the copy.
+   Elsewhere the same index could be the UI's own (a shade that maps a dark
+   colour to itself, a plasma ink), and the target would show the scene
+   unshaded through it: the copy's palette colour stands in, as on software. */
+static U8 *s_flatMatch = NULL;
+static U32 s_flatW = 0;
+static U32 s_flatH = 0;
+static U32 s_flatGeneration = 0;
+static U32 s_flatLut[256]; /* the palette the indices were chosen with */
+static S32 s_flatActive = FALSE;
+
+/* The palette index nearest to a colour, index 0 left out: in Log, 0 is the
+   window onto the target. A 15-bit cache, filled as colours turn up. */
+static U8 Common_NearestNonZero(U32 rgb, const U32 *lut, S16 *cache) {
+    const S32 r = (S32)((rgb >> 16) & 0xFF), g = (S32)((rgb >> 8) & 0xFF), b = (S32)(rgb & 0xFF);
+    const U32 key = ((U32)(r >> 3) << 10) | ((U32)(g >> 3) << 5) | (U32)(b >> 3);
+    if (cache[key] < 0) {
+        S32 best = 1, bestDist = 0x7FFFFFFF;
+        for (S32 c = 1; c < 256; c++) {
+            const S32 dr = (S32)((lut[c] >> 16) & 0xFF) - r;
+            const S32 dg = (S32)((lut[c] >> 8) & 0xFF) - g;
+            const S32 db = (S32)(lut[c] & 0xFF) - b;
+            const S32 dist = dr * dr + dg * dg + db * db;
+            if (dist < bestDist) {
+                bestDist = dist;
+                best = c;
+            }
+        }
+        cache[key] = (S16)best;
+    }
+    return (U8)cache[key];
+}
+
+/* How far a drawn colour may sit from its recorded index's palette colour and
+   still be that index: past it, the pixel was filtered or blended (bilinear,
+   a shadow span, a TRANS half) and the nearest colour stands in. */
+#define FLAT_INDEX_SLACK 12
+
+static S32 Common_FlatNear(U32 q, U32 rgb) {
+    const S32 dr = (S32)((q >> 16) & 0xFF) - (S32)((rgb >> 16) & 0xFF);
+    const S32 dg = (S32)((q >> 8) & 0xFF) - (S32)((rgb >> 8) & 0xFF);
+    const S32 db = (S32)(q & 0xFF) - (S32)(rgb & 0xFF);
+    return dr <= FLAT_INDEX_SLACK && dr >= -FLAT_INDEX_SLACK && dg <= FLAT_INDEX_SLACK &&
+           dg >= -FLAT_INDEX_SLACK && db <= FLAT_INDEX_SLACK && db >= -FLAT_INDEX_SLACK;
+}
+
+S32 GpuRenderer_FlattenScene(void *log, void *screen, U32 width, U32 height) {
+    if (!s_active || log == NULL || width == 0 || height == 0) {
+        return FALSE;
+    }
+    /* Already holding this scene (a dialogue opened over a menu): keep it. */
+    if (s_flatActive && s_flatGeneration == s_targetGeneration && s_flatW == width &&
+        s_flatH == height) {
+        return TRUE;
+    }
+    GpuRenderer_FlattenEnd(log, screen, width, height);
+
+    GpuRenderer_FlushBatch();
+    const U32 fboW = s_backend->TargetWidth();
+    const U32 fboH = s_backend->TargetHeight();
+    if (fboW < width || fboH < height || fboW % width != 0 || fboH % height != 0) {
+        return FALSE;
+    }
+    const size_t pixels = (size_t)width * height;
+    if (s_flatW * s_flatH != pixels) {
+        free(s_flat);
+        free(s_flatFilled);
+        free(s_flatMatch);
+        s_flat = (U8 *)malloc(pixels);
+        s_flatFilled = (U8 *)malloc(pixels);
+        s_flatMatch = (U8 *)malloc(pixels);
+        if (s_flat == NULL || s_flatFilled == NULL || s_flatMatch == NULL) {
+            free(s_flat);
+            free(s_flatFilled);
+            free(s_flatMatch);
+            s_flat = s_flatFilled = s_flatMatch = NULL;
+            s_flatW = s_flatH = 0;
+            return FALSE;
+        }
+        s_flatW = width;
+        s_flatH = height;
+    }
+    if (!Common_ReadTargetColor(fboW, fboH)) {
+        return FALSE;
+    }
+    const U32 *lut = GL_GetPaletteLUT();
+    if (lut == NULL) {
+        return FALSE;
+    }
+    memcpy(s_flatLut, lut, sizeof(s_flatLut));
+    static S16 cache[32768];
+    for (U32 i = 0; i < 32768; i++) {
+        cache[i] = -1;
+    }
+
+    /* One target sample per Log pixel, the middle of its block at a render
+       scale above 1: an index cannot be averaged. */
+    const U32 scaleX = fboW / width, scaleY = fboH / height;
+    U8 *lg = (U8 *)log;
+    U8 *sc = (U8 *)screen;
+    for (U32 y = 0; y < height; y++) {
+        const U32 *srcRow = s_colorBuf + (size_t)(fboH - 1 - (y * scaleY + scaleY / 2)) * fboW;
+        for (U32 x = 0; x < width; x++) {
+            const U32 p = srcRow[x * scaleX + scaleX / 2];
+            const U32 rgb = p & 0x00FFFFFFu;
+            U32 idx = p >> 24;
+            if (idx != 0 && !Common_FlatNear(s_flatLut[idx], rgb)) {
+                idx = 0;
+            }
+            if (idx == 0) {
+                idx = Common_NearestNonZero(rgb, s_flatLut, cache);
+            }
+            /* The whole block the present would show, at a render scale above 1. */
+            U8 match = 1;
+            for (U32 sy = 0; sy < scaleY && match; sy++) {
+                const U32 *blockRow = s_colorBuf + (size_t)(fboH - 1 - (y * scaleY + sy)) * fboW + x * scaleX;
+                for (U32 sx = 0; sx < scaleX; sx++) {
+                    if (!Common_FlatNear(s_flatLut[idx], blockRow[sx] & 0x00FFFFFFu)) {
+                        match = 0;
+                        break;
+                    }
+                }
+            }
+            const size_t i = (size_t)y * width + x;
+            U8 filled = 0;
+            s_flat[i] = (U8)idx;
+            s_flatMatch[i] = match;
+            if (lg[i] == 0) {
+                lg[i] = (U8)idx;
+                filled |= 1;
+            }
+            if (sc != NULL && sc[i] == 0) {
+                sc[i] = (U8)idx;
+                filled |= 2;
+            }
+            s_flatFilled[i] = filled;
+        }
+    }
+    s_flatGeneration = s_targetGeneration;
+    s_flatActive = TRUE;
+    /* The present reads Phys, which takes only Log's dirty boxes: the copy
+       has to reach all of it, or Phys still holds index 0 where the UI drew
+       nothing and shows it black. */
+    BoxStaticAdd(0, 0, (S32)width - 1, (S32)height - 1);
+    return TRUE;
+}
+
+void GpuRenderer_FlattenEnd(void *log, void *screen, U32 width, U32 height) {
+    if (!s_flatActive) {
+        return;
+    }
+    s_flatActive = FALSE;
+    /* A resolution change reallocated the buffers: nothing of ours is left. */
+    if (width != s_flatW || height != s_flatH) {
+        return;
+    }
+    /* Where the scene was copied in and nothing drew over it, Log and Screen
+       go back to the window onto the target. */
+    U8 *lg = (U8 *)log;
+    U8 *sc = (U8 *)screen;
+    const size_t pixels = (size_t)width * height;
+    for (size_t i = 0; i < pixels; i++) {
+        if (lg != NULL && (s_flatFilled[i] & 1) && lg[i] == s_flat[i]) {
+            lg[i] = 0;
+        }
+        if (sc != NULL && (s_flatFilled[i] & 2) && sc[i] == s_flat[i]) {
+            sc[i] = 0;
+        }
+    }
+    /* And Phys takes the window back whole, as it took the copy. */
+    BoxStaticAdd(0, 0, (S32)width - 1, (S32)height - 1);
+}
+
+S32 GpuRenderer_FlattenRestoreBox(void *log, U32 width, U32 height, S32 x0, S32 y0, S32 x1, S32 y1) {
+    if (!s_flatActive || s_flatGeneration != s_targetGeneration || log == NULL || width != s_flatW ||
+        height != s_flatH) {
+        return FALSE;
+    }
+    if (x0 < 0) {
+        x0 = 0;
+    }
+    if (y0 < 0) {
+        y0 = 0;
+    }
+    if (x1 > (S32)width) {
+        x1 = (S32)width;
+    }
+    if (y1 > (S32)height) {
+        y1 = (S32)height;
+    }
+    U8 *lg = (U8 *)log;
+    for (S32 y = y0; y < y1; y++) {
+        if (x1 > x0) {
+            memcpy(lg + (size_t)y * width + x0, s_flat + (size_t)y * width + x0, (size_t)(x1 - x0));
+        }
+    }
+    return TRUE;
+}
+
+S32 GpuRenderer_IsFlattened(void) {
+    return s_flatActive && s_flatGeneration == s_targetGeneration;
+}
+
+/* The present seam's question (SetGpuFlattenHook): while a copy of this very
+   target is in Log, the frame shows the target wherever Log still holds the
+   copy and the target has its colour (s_flatMatch), and Log's own colour
+   elsewhere, index 0 included, opaque. The palette must be the one the copy
+   was taken with, or Log's colours have moved away from the target's (a
+   fade): then Log shows whole, as on software. */
+static const U8 *Common_FlattenForPresent(const U8 *palette, U32 width, U32 height, S32 *logOnly,
+                                          const U8 **match) {
+    s_flatPresenting = FALSE;
+    *logOnly = FALSE;
+    *match = s_flatMatch;
+    if (!s_flatActive || s_flatGeneration != s_targetGeneration || width != s_flatW ||
+        height != s_flatH || palette == NULL) {
+        return NULL;
+    }
+    for (S32 c = 0; c < 256; c++) {
+        const U32 rgb = ((U32)palette[c * 3] << 16) | ((U32)palette[c * 3 + 1] << 8) | (U32)palette[c * 3 + 2];
+        if (rgb != (s_flatLut[c] & 0x00FFFFFFu)) {
+            *logOnly = TRUE;
+            break;
+        }
+    }
+    s_flatPresenting = TRUE;
+    return s_flat;
 }
 
 //──────────────────────────────────────────────────────────────────────────
@@ -2687,6 +2943,7 @@ S32 GpuRenderer_Init(GpuRendererBackendId backend, U32 resX, U32 resY) {
        on the software path, which the ASM equivalence tests link without any
        GPU dependency — GpuRenderer_Init is what the tests never reach. */
     SetGpuPresentHooks(GpuRenderer_Present, GpuRenderer_IsActive);
+    SetGpuFlattenHook(Common_FlattenForPresent);
     Fill_Poly_SetHook(GpuRenderer_RenderTriangleList);
     Fill_Poly_Set3DPass(0);
 
@@ -2705,6 +2962,8 @@ void GpuRenderer_Shutdown(void) {
 
     /* Drop the seams first so a torn-down renderer never drives a frame. */
     SetGpuPresentHooks(NULL, NULL);
+    SetGpuFlattenHook(NULL);
+    s_flatActive = FALSE;
     Window_SetGpuVSyncHook(NULL);
     Fill_Poly_SetHook(NULL);
     Fill_Poly_Set3DPass(0);
@@ -2925,6 +3184,30 @@ S32 GpuRenderer_ReadbackPresented(void *rgb, U32 width, U32 height) {
     return FALSE;
 }
 void GpuRenderer_SetVSync(S32 enabled) { (void)enabled; }
+S32 GpuRenderer_FlattenScene(void *log, void *screen, U32 width, U32 height) {
+    (void)log;
+    (void)screen;
+    (void)width;
+    (void)height;
+    return FALSE;
+}
+void GpuRenderer_FlattenEnd(void *log, void *screen, U32 width, U32 height) {
+    (void)log;
+    (void)screen;
+    (void)width;
+    (void)height;
+}
+S32 GpuRenderer_FlattenRestoreBox(void *log, U32 width, U32 height, S32 x0, S32 y0, S32 x1, S32 y1) {
+    (void)log;
+    (void)width;
+    (void)height;
+    (void)x0;
+    (void)y0;
+    (void)x1;
+    (void)y1;
+    return FALSE;
+}
+S32 GpuRenderer_IsFlattened(void) { return FALSE; }
 void GpuRenderer_SetOverlayOpaqueRect(S32 x0, S32 y0, S32 x1, S32 y1) {
     (void)x0;
     (void)y0;

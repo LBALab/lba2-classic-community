@@ -22,6 +22,7 @@
 #endif
 
 #include <SVGA/SCREEN.H>
+#include <SVGA/SDL.H> /* SetPresentLetterbox */
 #include <SVGA/VIDEO.H>
 #include <SYSTEM/HQFILE.H>
 #include <SYSTEM/KEYBOARD_KEYS.H>
@@ -4974,6 +4975,13 @@ void FixeCinemaMode(S32 flagflip) {
             LastYCinema = ClipWindowYMin;
         }
     }
+
+    /* The bars are index 0, which a GPU present shows the scene through: it
+       keeps those rows black. A clip top above 0 is the bars (see above). */
+    if (ClipWindowYMin > 0)
+        SetPresentLetterbox(ClipWindowYMin, ClipWindowYMax + 1);
+    else
+        SetPresentLetterbox(0, (S32)ModeDesiredY);
 }
 
 /*──────────────────────────────────────────────────────────────────────────*/
@@ -5579,6 +5587,14 @@ void AffNbFps(void) {
 //▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
 /*──────────────────────────────────────────────────────────────────────────*/
 
+/* Interior GpuScene box clean while a 2D modal holds a copy of the scene in
+   Log: the copy goes back where the box would clear to index 0. */
+static void FlattenBoxOneClean(T_BOX *pbox) {
+    if (!GpuRenderer_FlattenRestoreBox(Log, (U32)ModeDesiredX, (U32)ModeDesiredY, pbox->x0, pbox->y0,
+                                       pbox->x1, pbox->y1))
+        DefaultBoxOneClear(pbox);
+}
+
 void AffScene(S32 flagflip) {
     /* Before anything rasterizes: the blend tables have to match the palette
        this frame draws with, and turning the filter on must not let a frame
@@ -5657,11 +5673,13 @@ startaffscene:
        room lives in the FBO, so Log's dirty regions must clear to 0 for the
        present to show the room through — and Screen may hold the plate a 2D
        modal rebuilt on demand, which the default restore would paste over
-       the FBO bodies. Set every AffScene so mid-dialog BoxClean callers
+       the FBO bodies. While a 2D modal holds a copy of the scene in Log
+       (GpuRenderer_FlattenScene), index 0 would show black: the regions take
+       the copy back instead, through which the present shows the room live. Set every AffScene so mid-dialog BoxClean callers
        inherit the rule; flag off / exterior restore the default and stay
        byte-identical. */
     if (GpuRenderer_IsSceneInterior())
-        SetBoxOneClean(DefaultBoxOneClear);
+        SetBoxOneClean(GpuRenderer_IsFlattened() ? FlattenBoxOneClean : DefaultBoxOneClear);
     else
         SetBoxOneClean(NULL);
 
