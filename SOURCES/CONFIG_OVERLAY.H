@@ -31,10 +31,12 @@
  * The core here names no engine state, so tests/config_overlay drives it alone.
  */
 
-#define CONFIG_OVERLAY_MAX_KEYS 64     /* settings autoexec.cfg can hold back */
-#define CONFIG_OVERLAY_MAX_CAPTURE 256 /* keys one full config write holds */
+#define CONFIG_OVERLAY_MAX_KEYS 64 /* settings autoexec.cfg can hold back */
+/* Keys one full config write holds: about 240 in 2026-12 (144 bindings and the
+   settings tables), so twice that. Past it, CaptureOverflowed says so. */
+#define CONFIG_OVERLAY_MAX_CAPTURE 512
 #define CONFIG_OVERLAY_KEY_MAX 64
-#define CONFIG_OVERLAY_VALUE_MAX 160
+#define CONFIG_OVERLAY_VALUE_MAX 128
 
 #ifdef __cplusplus
 extern "C" {
@@ -52,11 +54,18 @@ void ConfigOverlay_CaptureEnd(void);
 void ConfigOverlay_Suppress(int on);
 
 /* Fold the after-render against the before-render: every key the command changed
-   becomes an overlay entry, keeping the first value the file held. `report` (may
+   becomes an overlay entry, keeping the value the file held. A key already held
+   keeps its kept value, unless something moved it off autoexec's since (the player,
+   during a wait): then the file holds the player's value, and that is kept. `report` (may
    be NULL) hears each new entry, with kept NULL for a key the file did not hold,
    and a key that does not fit with kept and now NULL. Returns the entries added. */
 typedef void (*ConfigOverlay_ReportFn)(const char *key, const char *kept, const char *now);
 int ConfigOverlay_Fold(ConfigOverlay_ReportFn report);
+
+/* Non-zero when the last captures dropped a key: more than MAX_CAPTURE keys, or a
+   key or value too long. A setting among the dropped is not held back, so the
+   caller has to say so. */
+int ConfigOverlay_CaptureOverflowed(void);
 
 int ConfigOverlay_Count(void);
 void ConfigOverlay_ResetForTests(void);

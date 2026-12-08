@@ -116,7 +116,13 @@ int ConfigOverlay_Fold(ConfigOverlay_ReportFn report) {
             continue; /* the command left it alone */
         e = entry_find(after->key);
         if (e != NULL) {
-            /* Changed again by a later line: the file still keeps the first value. */
+            /* Changed again by a later line. If it still stood at autoexec's value the
+               file keeps what it kept; if not, the player moved it in between and the
+               file holds their value, which is the one to keep now. */
+            if (before == NULL || strcmp(before->value, e->now) != 0) {
+                e->has_kept = before != NULL;
+                copy_str(e->kept, sizeof e->kept, before != NULL ? before->value : "");
+            }
             copy_str(e->now, sizeof e->now, after->value);
             continue;
         }
@@ -137,6 +143,10 @@ int ConfigOverlay_Fold(ConfigOverlay_ReportFn report) {
     return added;
 }
 
+int ConfigOverlay_CaptureOverflowed(void) {
+    return s_capture_overflow[0] || s_capture_overflow[1];
+}
+
 int ConfigOverlay_Count(void) {
     return s_entry_count;
 }
@@ -144,6 +154,7 @@ int ConfigOverlay_Count(void) {
 void ConfigOverlay_ResetForTests(void) {
     s_entry_count = 0;
     s_captured[0] = s_captured[1] = 0;
+    s_capture_overflow[0] = s_capture_overflow[1] = 0;
     s_capturing = -1;
     s_suppress = 0;
 }

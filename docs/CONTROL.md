@@ -83,6 +83,8 @@ lba2cc --help                 print the player-facing flag list and exit (an unk
                               a longer one is refused: use --exec-file.
                               Both run as console scripts, so `wait <ticks>` works
                               inside them: --exec "cube 154; wait 10; teleport actor 3"
+                              `//` is a comment only where a command starts. A script
+                              still waiting at the end, or refused, fails the run.
        --exec-file <file>     run a file of console commands on the first tick, before
                               --exec: one per line or ';'-separated, `//` comments,
                               `wait <ticks>` and `exec <name>` between them. Up to 16383

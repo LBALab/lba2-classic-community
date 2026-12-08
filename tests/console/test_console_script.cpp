@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <sys/stat.h>
 #include <unistd.h>
 #include <vector>
 
@@ -111,7 +112,7 @@ int main(void) {
     reset();
     Console_ScriptRunText("p a;p b\n\n  p c  \r\np d", "t", 0);
     expect_ran("a|b|c|d");
-    CHECK(Console_ScriptPending(NULL, 0, NULL) == 0);
+    CHECK(Console_ScriptPending(0, NULL, 0, NULL) == 0);
 
     /* A comment runs to the end of its line, ';' included; `//` inside a word is not
        one, so a path keeps its slashes. */
@@ -127,7 +128,7 @@ int main(void) {
     {
         char label[16];
         long w = 0;
-        CHECK(Console_ScriptPending(label, sizeof label, &w) == 1);
+        CHECK(Console_ScriptPending(0, label, sizeof label, &w) == 1);
         CHECK(!strcmp(label, "t") && w == 2);
     }
     Console_ScriptTick();
@@ -136,7 +137,7 @@ int main(void) {
     expect_ran("a|b");
     Console_ScriptTick();
     expect_ran("a|b|c");
-    CHECK(Console_ScriptPending(NULL, 0, NULL) == 0);
+    CHECK(Console_ScriptPending(0, NULL, 0, NULL) == 0);
 
     /* Two runs drain oldest first, and each waits on its own. */
     reset();
@@ -174,7 +175,7 @@ int main(void) {
     reset();
     Console_Execute("exec inner");
     expect_ran("i1");
-    CHECK(Console_ScriptPending(NULL, 0, NULL) == 1);
+    CHECK(Console_ScriptPending(0, NULL, 0, NULL) == 1);
     Console_ScriptTick();
     expect_ran("i1|i2");
 
@@ -194,7 +195,7 @@ int main(void) {
     Console_ScriptRunText("exec self", "t", 0);
     CHECK(said("nested more than 8 deep"));
     CHECK(g_ran.size() == CONSOLE_SCRIPT_MAX_DEPTH);
-    CHECK(Console_ScriptPending(NULL, 0, NULL) == 0);
+    CHECK(Console_ScriptPending(0, NULL, 0, NULL) == 0);
 
     /* Breadth: a file that execs itself eight times would run 8^8 commands; the run
        stops at its command limit instead. */
@@ -206,7 +207,7 @@ int main(void) {
         reset();
         Console_ScriptRunText("exec fan", "t", 0);
         CHECK(said("stopped after 65536 commands"));
-        CHECK(Console_ScriptPending(NULL, 0, NULL) == 0);
+        CHECK(Console_ScriptPending(0, NULL, 0, NULL) == 0);
     }
 
     /* Size: text and files at the limit are refused, not cut. */
@@ -281,6 +282,48 @@ int main(void) {
         CHECK(g_hook[i] == (i % 2 ? "1:1" : "1:0"));
     Console_ScriptSetLineHook(NULL);
 
+    /* Pending counts only the runs the mask names: a command line's must finish, a
+       script the player typed need not. */
+    reset();
+    Console_ScriptRunText("wait 3; p cl", "cl", CONSOLE_SCRIPT_COMMAND_LINE);
+    Console_ScriptRunText("wait 3; p typed", "typed", 0);
+    CHECK(Console_ScriptPending(0, NULL, 0, NULL) == 2);
+    {
+        char label[16];
+        CHECK(Console_ScriptPending(CONSOLE_SCRIPT_COMMAND_LINE, label, sizeof label, NULL) == 1);
+        CHECK(!strcmp(label, "cl"));
+    }
+
+    /* A command line's own text keeps a `//` inside an argument; a command that starts
+       with one is still a comment; a file it execs takes comments after commands. */
+    write_file("commented.cfg", "p f // gone\n");
+    reset();
+    Console_ScriptRunText("p //host/share; exec commented; p x //y; // p gone; p gone", "--exec",
+                          CONSOLE_SCRIPT_COMMAND_LINE | CONSOLE_SCRIPT_NO_INLINE_COMMENTS);
+    expect_ran("//host/share|f|x //y");
+
+    /* A file that opens but cannot be read is not called too long. */
+    mkdir((g_dir + "/folder.cfg").c_str(), 0700);
+    reset();
+    Console_Execute("exec folder");
+    CHECK(said("cannot read"));
+    CHECK(!said("bytes, at most"));
+    rmdir((g_dir + "/folder.cfg").c_str());
+
+    /* runonly runs its command as a run-only run; the recorder stores a run-only
+       run's commands as `runonly <command>`, once, and never the verb itself. */
+    reset();
+    Console_ScriptSetLineHook(hook);
+    Console_Execute("runonly p lent");
+    expect_ran("lent");
+    CHECK(g_hook.size() == 2 && g_hook[0] == "5:0" && g_hook[1] == "5:1");
+    CHECK(g_rec.size() == 1 && g_rec[0] == "runonly p lent");
+    reset();
+    Console_ScriptRunText("p a; exec one", "autoexec.cfg", CONSOLE_SCRIPT_OVERLAY);
+    CHECK(g_rec.size() == 2 && g_rec[0] == "runonly p a" && g_rec[1] == "runonly p n");
+    Console_ScriptSetLineHook(NULL);
+
+    unlink((g_dir + "/commented.cfg").c_str());
     unlink((g_dir + "/inner.cfg").c_str());
     unlink((g_dir + "/two words.cfg").c_str());
     unlink((g_dir + "/self.cfg").c_str());

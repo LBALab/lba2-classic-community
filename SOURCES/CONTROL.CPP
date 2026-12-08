@@ -86,6 +86,10 @@ static char s_exec_file[CONSOLE_SCRIPT_MAX_BYTES];
 static int s_no_autoexec = 0;
 static int s_autoexec_done = 0;
 
+/* Command-line scripts the console refused (no free run, a control byte): they
+   never ran, so the run must not pass. */
+static int s_scripts_refused = 0;
+
 /* The attract/demo reel: the menu enters it at cube 193 (GAMEMENU.CPP) and the authored
    demo copies run to 221 (docs/SCENES.md). Used only to warn that --demo is a no-op
    elsewhere, so an off-by-one here costs a spurious warning, not behaviour. */
@@ -1007,32 +1011,38 @@ static long control_effective_ticks(void) {
 }
 
 /* The command line's commands run as a console script, so `wait` and `exec` work in
-   them: `--exec "cube 154; wait 10; teleport actor 3"` is one flag. */
-static void control_run_commands(const char *cmds, const char *label) {
+   them: `--exec "cube 154; wait 10; teleport actor 3"` is one flag. `flags` adds to
+   COMMAND_LINE: --exec and --exec-at text keeps a `//` inside an argument. */
+static void control_run_commands(const char *cmds, const char *label, int flags) {
     if (!cmds || !cmds[0])
         return;
 
     /* Mirror console output to stdout so --exec results are observable / testable. */
     Console_SetLineSinkForTests(control_console_echo);
     Console_EnsureRegistered();
-    Console_ScriptRunText(cmds, label, 0);
+    if (!Console_ScriptRunText(cmds, label, CONSOLE_SCRIPT_COMMAND_LINE | flags)) {
+        fprintf(stderr, "[control] %s was refused, so it never ran (the reason is on stdout)\n", label);
+        s_scripts_refused++;
+    }
 }
 
 static void control_run_exec(void) {
     if (s_have_exec_file)
-        control_run_commands(s_exec_file, s_exec_file_label);
+        control_run_commands(s_exec_file, s_exec_file_label, 0);
     if (s_have_exec)
-        control_run_commands(s_exec, "--exec");
+        control_run_commands(s_exec, "--exec", CONSOLE_SCRIPT_NO_INLINE_COMMENTS);
 }
 
-/* Once, at the first game tick, armed or not. A missing file is the usual case and
-   says nothing. */
+/* Once, at the first game tick of a game, armed or not. A missing file is the usual
+   case and says nothing. The title screen's attract reel ticks MainLoop too, with
+   DemoSlide set until a game is started or loaded; autoexec waits for that game
+   rather than spending itself on the reel. */
 static void control_run_autoexec(void) {
     char path[ADELINE_MAX_PATH];
     char dir[ADELINE_MAX_PATH];
     FILE *f;
 
-    if (s_autoexec_done)
+    if (s_autoexec_done || DemoSlide)
         return;
     s_autoexec_done = 1;
     if (s_no_autoexec || Record_IsReplaying())
@@ -1064,7 +1074,7 @@ static void control_run_exec_at(long tick) {
             char label[32];
             s_exec_at[i].fired = 1;
             snprintf(label, sizeof label, "--exec-at %ld", s_exec_at[i].tick);
-            control_run_commands(s_exec_at[i].cmds, label);
+            control_run_commands(s_exec_at[i].cmds, label, CONSOLE_SCRIPT_NO_INLINE_COMMENTS);
         }
     }
 }
@@ -1518,13 +1528,14 @@ int Control_UnfiredExecAt(void) {
             n++;
         }
     }
-    /* Likewise a script from the command line still waiting when the run ended: its
-       last commands never ran. A player's autoexec is not the command line's, but a
-       harness run with one is rare enough that saying so beats a quiet pass. */
+    /* Likewise a script from the command line still waiting when the run ended, or one
+       the console refused: its commands never ran. Only the command line's: a script
+       the player typed, or autoexec.cfg, is not what this run was asked to do. */
+    n += s_scripts_refused;
     {
         char label[64];
         long wait = 0;
-        int pending = Console_ScriptPending(label, sizeof label, &wait);
+        int pending = Console_ScriptPending(CONSOLE_SCRIPT_COMMAND_LINE, label, sizeof label, &wait);
         if (pending > 0) {
             fprintf(stderr,
                     "[control] %s never finished: still waiting %ld tick(s) when the run ended at "

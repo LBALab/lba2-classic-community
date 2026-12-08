@@ -584,12 +584,26 @@ static void WriteOwnedConfig(void) {
     WriteOwnedConfigBody(TRUE);
 }
 
-/* What a full write would put in the file, recorded and not written. */
-static void CaptureConfig(S32 which) {
+/* What a full write would put in the file, recorded and not written. In a buffer of
+   its own and with the reader's state put back, as WriteConfigFileAside does:
+   ScreenAux may hold the scene's background, and this runs around every command of
+   autoexec.cfg. Returns FALSE when there was no memory for it. */
+static S32 CaptureConfig(S32 which) {
+    void *buffer = malloc(OWNED_CONFIG_SIZE);
+    void *was = OwnedConfigBuffer;
+    T_DEFFILE_STATE saved;
+
+    if (!buffer)
+        return FALSE;
+    DefFileBufferSaveState(&saved);
+    OwnedConfigBuffer = buffer;
     ConfigOverlay_CaptureBegin(which);
     WriteOwnedConfigBody(FALSE);
     ConfigOverlay_CaptureEnd();
-    RestackDataConfig();
+    OwnedConfigBuffer = was;
+    DefFileBufferRestoreState(&saved);
+    free(buffer);
+    return TRUE;
 }
 
 static void ReportOverlay(const char *key, const char *kept, const char *now) {
@@ -602,17 +616,38 @@ static void ReportOverlay(const char *key, const char *kept, const char *now) {
         Console_Print("autoexec.cfg: %s %s is for this run only; lba2.cfg keeps %s", key, now, kept);
 }
 
+/* Set between the two halves of a command from a run-only script: its writes are
+   being dropped and its changes are not folded yet. */
+static S32 OverlayLineOpen = FALSE;
+static S32 OverlayLineCaptured = FALSE;
+
+static void OverlayLineBegin(void) {
+    OverlayLineCaptured = CaptureConfig(0);
+    ConfigOverlay_Suppress(1);
+    OverlayLineOpen = TRUE;
+}
+
+static void OverlayLineEnd(void) {
+    ConfigOverlay_Suppress(0);
+    OverlayLineOpen = FALSE;
+    if (!OverlayLineCaptured OR !CaptureConfig(1)) {
+        Console_Print("autoexec.cfg: no memory to hold its settings back; lba2.cfg may save them");
+        return;
+    }
+    ConfigOverlay_Fold(ReportOverlay);
+    if (ConfigOverlay_CaptureOverflowed())
+        Console_Print("autoexec.cfg: lba2.cfg holds more than %d keys or one too long; a setting past them "
+                      "may be saved",
+                      CONFIG_OVERLAY_MAX_CAPTURE);
+}
+
 static void ScriptLineHook(int flags, int phase) {
     if (!(flags & CONSOLE_SCRIPT_OVERLAY))
         return;
-    if (phase == 0) {
-        CaptureConfig(0);
-        ConfigOverlay_Suppress(1);
-    } else {
-        ConfigOverlay_Suppress(0);
-        CaptureConfig(1);
-        ConfigOverlay_Fold(ReportOverlay);
-    }
+    if (phase == 0)
+        OverlayLineBegin();
+    else if (OverlayLineOpen)
+        OverlayLineEnd();
 }
 
 void ConfigFile_InstallScriptOverlay(void) {
@@ -620,9 +655,21 @@ void ConfigFile_InstallScriptOverlay(void) {
     Console_ScriptSetLineHook(ScriptLineHook);
 }
 
+/* A full write in the middle of such a command (`exit` ends the game from inside
+   it; a menu it opened saves) would otherwise be dropped whole. Fold what the
+   command changed so far, write with that held back, and open the command again. */
+static void WriteOwnedConfigFolded(void) {
+    const S32 open = OverlayLineOpen;
+    if (open)
+        OverlayLineEnd();
+    WriteOwnedConfig();
+    if (open)
+        OverlayLineBegin();
+}
+
 /*──────────────────────────────────────────────────────────────────────────*/
 void WriteConfigFile(void) {
-    WriteOwnedConfig();
+    WriteOwnedConfigFolded();
     /* Reads after this point see what the boot assembled, which matters because
        this is also called mid-run: the options menu and a resolution switch. */
     RestackDataConfig();
@@ -632,6 +679,10 @@ S32 WriteConfigFileAside(void) {
     void *buffer = malloc(OWNED_CONFIG_SIZE);
     if (!buffer)
         return FALSE;
+    /* Suspended in the middle of an autoexec command: as WriteOwnedConfigFolded. */
+    const S32 open = OverlayLineOpen;
+    if (open)
+        OverlayLineEnd();
     T_DEFFILE_STATE saved;
     DefFileBufferSaveState(&saved);
     OwnedConfigBuffer = buffer;
@@ -641,5 +692,7 @@ S32 WriteConfigFileAside(void) {
     OwnedConfigBuffer = NULL;
     DefFileBufferRestoreState(&saved);
     free(buffer);
+    if (open)
+        OverlayLineBegin();
     return TRUE;
 }

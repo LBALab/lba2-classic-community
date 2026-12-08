@@ -37,9 +37,19 @@ extern "C" {
 #define CONSOLE_SCRIPT_MAX_LINES 65536  /* commands one run may execute */
 #define CONSOLE_SCRIPT_MAX_WAIT 1000000 /* ticks one wait may ask for */
 
-/* The run's settings only last for this run: the engine keeps them out of lba2.cfg
-   (autoexec.cfg). Passed to the line hook; nested execs inherit it. */
+/* Run flags. Nested execs inherit their run's.
+   OVERLAY: the run's settings only last for this run; the engine keeps them out of
+   lba2.cfg (autoexec.cfg, `runonly`). Passed to the line hook, and a recording
+   stores each of the run's commands as `runonly <command>` so a replay keeps them
+   out too.
+   COMMAND_LINE: started by --exec, --exec-at or --exec-file, whose run must finish
+   for the run to pass (Console_ScriptPending's mask).
+   NO_INLINE_COMMENTS: the run's own text is a command line, where `//` may start an
+   argument (a UNC path); only a command that begins with `//` is a comment. A file
+   it execs still takes comments after its commands. */
 #define CONSOLE_SCRIPT_OVERLAY 1
+#define CONSOLE_SCRIPT_COMMAND_LINE 2
+#define CONSOLE_SCRIPT_NO_INLINE_COMMENTS 4
 
 /* Where `exec <name>` looks. The engine sets the user dir; NULL or "" refuses every
    exec by name. The string is copied. */
@@ -56,16 +66,17 @@ int Console_ScriptRunText(const char *text, const char *label, int flags);
 int Console_ScriptRunFile(const char *path, const char *label, int flags);
 
 /* Read a whole script file into `buf` (NUL-terminated). Returns 1 on success; 0 when
-   it cannot be opened (*len = -1) or is CONSOLE_SCRIPT_MAX_BYTES or longer (*len =
-   its size). For a caller that has to refuse before the engine boots. */
+   it cannot be opened or read (*len = -1) or is CONSOLE_SCRIPT_MAX_BYTES or longer
+   (*len = its size). For a caller that has to refuse before the engine boots. */
 int Console_ScriptReadFile(const char *path, char *buf, size_t cap, long *len);
 
 /* One game tick: each waiting run counts down, and a run whose wait ends drains. */
 void Console_ScriptTick(void);
 
-/* Runs still holding commands. When `label` is not NULL it gets the oldest one's
-   label, and `*wait` its remaining ticks. */
-int Console_ScriptPending(char *label, size_t cap, long *wait);
+/* Runs still holding commands whose flags include all of `mask` (0 for every run).
+   When `label` is not NULL it gets the oldest one's label, and `*wait` its remaining
+   ticks. */
+int Console_ScriptPending(int mask, char *label, size_t cap, long *wait);
 
 /* Called around each command a run executes: phase 0 before, 1 after, with the
    run's flags. NULL to remove. */
@@ -75,7 +86,7 @@ void Console_ScriptSetLineHook(Console_ScriptLineHook hook);
 /* Non-zero while a command from a run is executing; the run's flags in *flags. */
 int Console_ScriptExecuting(int *flags);
 
-/* Register `exec` and `wait`. Called from Console_RegisterAll. */
+/* Register `exec`, `wait` and `runonly`. Called from Console_RegisterAll. */
 void Console_ScriptRegister(void);
 
 /* For tests: drop every run. */

@@ -161,6 +161,36 @@ int main() {
     FullWrite();
     CHECK(Holds("VSync: 1"));
 
+    // The player moves a held key during a wait, then a later autoexec line changes
+    // it again: the file keeps the player's value, not the one from before autoexec.
+    ConfigOverlay_ResetForTests();
+    g_reports.clear();
+    WriteFile(original);
+    g_live["Ease"] = "300";
+    AutoexecLine([] { g_live["Ease"] = "450"; });
+    g_live["Ease"] = "500"; // the player, in the menu
+    FullWrite();
+    CHECK(Holds("Ease: 500"));
+    AutoexecLine([] { g_live["Ease"] = "600"; });
+    FullWrite();
+    CHECK(Holds("Ease: 500"));
+
+    // A capture with more keys than it holds says so.
+    ConfigOverlay_ResetForTests();
+    CHECK(!ConfigOverlay_CaptureOverflowed());
+    {
+        std::map<std::string, std::string> saved = g_live;
+        for (int i = 0; i < CONFIG_OVERLAY_MAX_CAPTURE + 1; i++) {
+            char k[16];
+            std::snprintf(k, sizeof k, "Many%03d", i);
+            g_live[k] = "1";
+        }
+        Capture(0);
+        CHECK(ConfigOverlay_CaptureOverflowed());
+        g_live = saved;
+        WriteFile(original);
+    }
+
     // Past the limit, a key is reported as not fitting and is saved as it comes.
     ConfigOverlay_ResetForTests();
     g_reports.clear();

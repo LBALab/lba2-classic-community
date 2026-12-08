@@ -78,8 +78,10 @@ int Console_ScriptReadFile(const char *path, char *buf, size_t cap, long *len) {
     }
     got = fread(buf, 1, (size_t)n, f);
     fclose(f);
-    if (got != (size_t)n)
+    if (got != (size_t)n) {
+        *len = -1; /* opened but not read: a folder, or an I/O error, not a size */
         return 0;
+    }
     buf[n] = '\0';
     return 1;
 }
@@ -110,6 +112,10 @@ static T_SCRIPT_RUN *run_alloc(void) {
 static int run_take(T_SCRIPT_RUN *r, char *out) {
     size_t i = 0, end, n;
     int comment = 0;
+    /* A command line's own text (depth 0 of a NO_INLINE_COMMENTS run) takes `//`
+       only where a command begins; anything a nested exec put in front is file
+       text and takes it after a blank too. */
+    const int inline_comments = !((r->flags & CONSOLE_SCRIPT_NO_INLINE_COMMENTS) && r->depth == 0);
 
     if (r->len == 0)
         return 0;
@@ -126,10 +132,14 @@ static int run_take(T_SCRIPT_RUN *r, char *out) {
        line's start or after a blank. A comment runs to the end of the line, ';'
        included. */
     while (i < r->len && r->text[i] != '\n' && r->text[i] != ';') {
-        if (r->text[i] == '/' && i + 1 < r->len && r->text[i + 1] == '/' &&
-            (i == 0 || r->text[i - 1] == ' ' || r->text[i - 1] == '\t' || r->text[i - 1] == '\r')) {
-            comment = 1;
-            break;
+        if (r->text[i] == '/' && i + 1 < r->len && r->text[i + 1] == '/') {
+            size_t k = i;
+            while (k > 0 && (r->text[k - 1] == ' ' || r->text[k - 1] == '\t' || r->text[k - 1] == '\r'))
+                k--;
+            if (k == 0 || (inline_comments && k < i)) {
+                comment = 1;
+                break;
+            }
         }
         i++;
     }
@@ -281,12 +291,12 @@ void Console_ScriptTick(void) {
     }
 }
 
-int Console_ScriptPending(char *label, size_t cap, long *wait) {
+int Console_ScriptPending(int mask, char *label, size_t cap, long *wait) {
     T_SCRIPT_RUN *oldest = NULL;
     int i, n = 0;
 
     for (i = 0; i < CONSOLE_SCRIPT_MAX_RUNS; i++) {
-        if (!s_runs[i].used)
+        if (!s_runs[i].used || (s_runs[i].flags & mask) != mask)
             continue;
         n++;
         if (oldest == NULL || s_runs[i].seq < oldest->seq)
@@ -430,7 +440,41 @@ static void cmd_wait(int argc, const char *argv[]) {
     s_current->wait = n;
 }
 
+/* ---- runonly --------------------------------------------------------------- */
+
+/* The rest of the line as a run of its own whose settings last for the run, as
+   autoexec.cfg's do. A recording stores autoexec's commands this way, so a replay
+   keeps them out of lba2.cfg too. */
+static void cmd_runonly(int argc, const char *argv[]) {
+    char line[SCRIPT_LINE_MAX];
+    size_t at = 0;
+    int i;
+
+    if (argc < 2) {
+        Console_Print("Usage: runonly <command>");
+        return;
+    }
+    line[0] = '\0';
+    for (i = 1; i < argc; i++) {
+        size_t l = strlen(argv[i]);
+        if (at + l + 2 > sizeof line) {
+            Console_Print("runonly: the command is %d characters or longer", SCRIPT_LINE_MAX);
+            return;
+        }
+        if (at)
+            line[at++] = ' ';
+        memcpy(line + at, argv[i], l);
+        at += l;
+        line[at] = '\0';
+    }
+    Console_ScriptRunText(line, "runonly", CONSOLE_SCRIPT_OVERLAY | CONSOLE_SCRIPT_NO_INLINE_COMMENTS);
+}
+
 void Console_ScriptRegister(void) {
+    Console_RegisterCommandEx("runonly", cmd_runonly, "Run a command whose settings last for this run only",
+                              "runonly <command>",
+                              "The command runs as autoexec.cfg's do: a setting it changes applies now, and "
+                              "lba2.cfg keeps what it held. Changing the setting again later saves it as usual.");
     Console_RegisterCommandEx("exec", cmd_exec, "Run a file of console commands",
                               "exec <file>",
                               "Reads <file> from the user folder (.cfg is added when the name has no "

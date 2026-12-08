@@ -42,17 +42,17 @@ Unknown commands print a hint to use **cmdlist**. Commands that need an in-game 
 
 ## Scripts
 
-A script is a file of console commands: one per line or separated by `;`, with `//` starting a comment that runs to the end of the line.
+A script is a file of console commands: one per line or separated by `;`, with `//` starting a comment that runs to the end of the line, at the start of a command or after a blank.
 
 - **exec** &lt;file&gt; runs a file from the user folder (the one with `lba2.cfg`); `.cfg` is added when the name has no extension, and a name may hold a space. Not a full path and not `..`: a file anywhere else goes through `--exec-file`. Inside a script, the file's commands run before the rest of it.
 - **wait** [ticks] pauses the script for that many game ticks, 1 without a number. Only inside a script. Ticks stand still while a menu or a dialogue is open, so a waiting script waits through it.
-- **autoexec.cfg** in the user folder runs once, when a game first starts (the first game tick, not the title menu), before the command line's `--exec-file` and `--exec`, which therefore win. `--no-autoexec` skips it, and a replay never runs it: the recording already holds the commands it ran.
-- **autoexec.cfg's settings last for the run.** A setting it changes applies, and `lba2.cfg` keeps what it held, so deleting `autoexec.cfg` undoes it. Each one says so as it is set (`autoexec.cfg: VSync 0 is for this run only; lba2.cfg keeps 1`). Changing the setting during the run, in the menu or at the prompt, saves it as usual. Setting it back to exactly autoexec's value cannot be told from never touching it, and keeps the old one.
-- The command line runs scripts too: `--exec` and `--exec-at` take `wait`, and `--exec-file <file>` runs a file from anywhere ([CONTROL.md](CONTROL.md)).
+- **autoexec.cfg** in the user folder runs once, when a game first starts (the first game tick, not the title menu or its attract demo), before the command line's `--exec-file` and `--exec`, which therefore win. `--no-autoexec` skips it, and a replay never runs it: the recording already holds the commands it ran.
+- **autoexec.cfg's settings last for the run.** A setting it changes applies, and `lba2.cfg` keeps what it held, so deleting `autoexec.cfg` undoes it. Each one says so as it is set (`autoexec.cfg: VSync 0 is for this run only; lba2.cfg keeps 1`). Changing the setting during the run, in the menu or at the prompt, saves it as usual. Setting it back to exactly autoexec's value cannot be told from never touching it, and keeps the old one. **runonly** &lt;command&gt; runs one command the same way.
+- The command line runs scripts too: `--exec` and `--exec-at` take `wait`, and `--exec-file <file>` runs a file from anywhere ([CONTROL.md](CONTROL.md)). In `--exec` and `--exec-at` text, `//` is a comment only where a command starts, so an argument may begin with it.
 
 The limits, each refused with a line that names it: a script holds at most 16383 bytes unread, an `exec` nests at most 8 deep, one script runs at most 65536 commands, a command is under 256 characters, 8 scripts run at once, and a wait is at most 1000000 ticks.
 
-A session recording holds the commands a script ran, at the tick they ran, and never `exec` or `wait` themselves, so a replay needs neither the file nor its timing.
+A session recording holds the commands a script ran, at the tick they ran, and never `exec` or `wait` themselves, so a replay needs neither the file nor its timing. It holds autoexec's commands as `runonly <command>`, so a replay keeps their settings out of `lba2.cfg` too.
 
 ## Cheats (by name)
 
@@ -117,6 +117,7 @@ These mirror the classic key-sequence cheats; you can type their name directly a
 | **settings_before** [prefix] | Set every setting whose cvar name starts with `prefix` (all of them without one) to its value from before it existed, the one that switches its behaviour off, and print each. A setting declares that value on its row (`SETTING_BEFORE` in `SETTINGS.H`); one that only tunes another has none (`SETTING_BEFORE_NONE`) and is left alone. `settings_before cam_` is the Auto camera without its later behaviours, which the camera fixtures measure from (`CAM_PLAIN` in `tests/automation/camlib.sh`). `settings_before fix_` is the original's rules: every retail fix off, then `fix_retail` on 0. |
 | **exec** &lt;file&gt; | Run a file of console commands from the user folder. See [Scripts](#scripts). |
 | **wait** [ticks] | Inside a script, run the rest that many game ticks later. See [Scripts](#scripts). |
+| **runonly** &lt;command&gt; | Run a command whose settings last for this run only, as autoexec.cfg's do. See [Scripts](#scripts). |
 | **exit**      | Exit the game immediately (clean shutdown). |
 
 ## CVars

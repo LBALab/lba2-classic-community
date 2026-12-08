@@ -1,4 +1,5 @@
 #include "CONSOLE.H"
+#include "CONSOLE_SCRIPT.H" /* runonly: how a run's commands are recorded */
 #include <ctype.h>
 
 #include <stdarg.h>
@@ -1671,7 +1672,7 @@ extern "C" __attribute__((weak)) void Record_CommandHook(const char *line) { (vo
    runs are, at the tick they run, so a replay needs neither the file, which may have
    changed, nor the waits, and does not run the file's lines a second time. */
 static int console_verb_is_script_control(const char *line) {
-    static const char *const verbs[] = {"exec", "wait"};
+    static const char *const verbs[] = {"exec", "wait", "runonly"};
     size_t i;
     while (*line && (unsigned char)*line <= ' ')
         line++;
@@ -1684,8 +1685,19 @@ static int console_verb_is_script_control(const char *line) {
 }
 
 void Console_Execute(const char *line) {
-    if (!console_verb_is_script_control(line))
-        Record_CommandHook(line);
+    if (!console_verb_is_script_control(line)) {
+        /* A command from a run whose settings last for the run (autoexec.cfg) is
+           recorded so a replay runs it the same way, or the replay would save what
+           autoexec only lent. */
+        int flags = 0;
+        if (Console_ScriptExecuting(&flags) && (flags & CONSOLE_SCRIPT_OVERLAY)) {
+            char wrapped[CONSOLE_LINE_MAX + 16];
+            snprintf(wrapped, sizeof wrapped, "runonly %s", line);
+            Record_CommandHook(wrapped);
+        } else {
+            Record_CommandHook(line);
+        }
+    }
     s_executing++;
     console_execute_body(line);
     s_executing--;
