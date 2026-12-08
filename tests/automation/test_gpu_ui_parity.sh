@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 2D UI over a GPU scene looks as it does on software (#883): the dialogue box, the options
 # menu (the original and the new one, MenuSystem 1), the main menu Esc opens in play, the
-# inventory and the cutscene bars, each captured from the window under OpenGL and SDL3 GPU
+# inventory, the cutscene bars, and a dialogue with the bars up, each captured from the window under OpenGL and SDL3 GPU
 # and compared with software in the places the UI draws.
 #
 # Three checks, each against a software capture of the same run:
@@ -55,6 +55,8 @@ capture() {
     local what=(--exec-at 60 "ui $* $(engine_path "$png")")
     [ "$1" = plain ] && what=(--screenshot "$(engine_path "$png")")
     [ "$1" = cinema ] && what=(--exec-at 60 "cinema 1" --screenshot "$(engine_path "$png")")
+    # The bars slide in over about 39 ticks; the dialogue opens once they are down.
+    [ "$1" = cinema-dialog ] && what=(--exec-at 60 "cinema 1" --exec-at 160 "ui dialog 1 $(engine_path "$png")")
     timeout "$LBA2_TEST_TIMEOUT" "$LBA2_BIN" --headless-gpu --no-autosave ${NO_PACE[@]+"${NO_PACE[@]}"} \
         --user-dir "$(engine_path "$ud")" --language English --resolution 640x480 --fixed-dt 16 \
         --load "$(engine_path "$LBA2_TEST_SAVE")" "${what[@]}" --tick 400 \
@@ -129,6 +131,8 @@ PAUSE=("shade/pause-row-2:60,205,580,240" "shade/pause-row-3:60,261,580,296"
        "inks/pause-plasma-bar:47,145,594,188")
 INVENTORY=("shade/inventory-name-box:12,433,200,468" "holes/inventory-name-shadow:12,433,628,468")
 CINEMA=("holes/cinema-bar-top:0,0,640,40" "holes/cinema-bar-bottom:0,440,640,480")
+# The dialogue's copy of the scene must leave the bars black: the target has the scene there.
+CINEMA_DIALOG=("${CINEMA[@]}" "shade/cinema-dialogue-box:20,400,620,430")
 SCENE_ONLY=("${DIALOG[@]:0:2}" "${MENU[@]:0:5}" "${NEWMENU[@]}" "${PAUSE[@]:0:4}" "${INVENTORY[0]}")
 
 timeout "$LBA2_TEST_TIMEOUT" "$LBA2_BIN" --headless-gpu --no-autosave --user-dir "$(engine_path "$WORK/probe")" \
@@ -142,6 +146,7 @@ MENU_SYSTEM=1 capture sw-newmenu 0 menu-options
 capture sw-pause 0 menu-pause
 capture sw-inventory 0 inventory
 capture sw-cinema 0 cinema
+capture sw-cinema-dialog 0 cinema-dialog
 
 checked="" failures=""
 for pair in opengl:1 sdl3gpu:2; do
@@ -161,7 +166,8 @@ for pair in opengl:1 sdl3gpu:2; do
     capture "$name-pause" "$r" menu-pause
     capture "$name-inventory" "$r" inventory
     capture "$name-cinema" "$r" cinema
-    for s in dialog menu newmenu pause inventory cinema; do
+    capture "$name-cinema-dialog" "$r" cinema-dialog
+    for s in dialog menu newmenu pause inventory cinema cinema-dialog; do
         case $s in
             dialog) checks=("${DIALOG[@]}") ;;
             menu) checks=("${MENU[@]}") ;;
@@ -169,6 +175,7 @@ for pair in opengl:1 sdl3gpu:2; do
             pause) checks=("${PAUSE[@]}") ;;
             inventory) checks=("${INVENTORY[@]}") ;;
             cinema) checks=("${CINEMA[@]}") ;;
+            cinema-dialog) checks=("${CINEMA_DIALOG[@]}") ;;
         esac
         out=$(compare "$WORK/sw-$s.png" "$WORK/$name-$s.png" "${checks[@]}") \
             || failures="$failures"$'\n'"$(printf '%s\n' "$out" | sed "s/^/  $name /")"
@@ -178,4 +185,4 @@ done
 [ -n "$checked" ] || skip "neither GPU renderer starts here"
 [ -z "$failures" ] || fail "2D UI over the GPU scene differs from software:$failures"
 
-pass "the dialogue box, the menus, the inventory and the cutscene bars look as on software under$checked"
+pass "the dialogue box, the menus, the inventory and the cutscene bars, alone and under a dialogue, look as on software under$checked"

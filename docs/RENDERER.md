@@ -672,8 +672,12 @@ only overlay mapping is `palette index 0 = opaque black`:
   After a palette change (a fade) every pixel is `Log`'s. Indoors under
   `GpuScene`, the dirty boxes clean back to the copy rather than to 0
   (`AffScene`), so the speaker shows through it. `FlattenEnd` puts 0 back
-  where the copy is untouched. `tests/automation/test_gpu_ui_parity.sh`
-  compares these surfaces with software.
+  where the copy is untouched. The calls nest: a modal opened inside another
+  (an item's description, a `Dial` inside the inventory) shares the copy, and
+  only the outermost `FlattenEnd` ends it. The cutscene bars' rows stay out of
+  the copy, so a dialogue in a cutscene keeps them black.
+  `tests/automation/test_gpu_ui_parity.sh` compares these surfaces with
+  software.
 - **Menu plate after the attract reel.** Esc from the reel puts the menu's
   PCX plate into `Log`, but the target still holds the reel's last scene,
   which the plate's black (the plasma bar's dark spots) would show. The reel's
@@ -682,9 +686,11 @@ only overlay mapping is `palette index 0 = opaque black`:
 - **Cutscene bars.** The letterbox is index 0 rows outside the clip window
   (`FixeCinemaMode`, `../SOURCES/OBJECT.CPP`), and the target there still
   holds the scene (the terrain snapshot an objects-only frame restores is
-  whole). `FixeCinemaMode` hands the rows to `SetPresentLetterbox`, and the
-  present takes index 0 opaque in them, through the ARGB path. The console's
-  `cinema 1` brings the bars in over any scene for the fixture.
+  whole). `FixeCinemaMode` hands the rows to
+  `GpuRenderer_SetPresentLetterbox`, and the present shader takes index 0
+  opaque in them by the same rule as the opaque overlay region below, on the
+  indexed upload as on ARGB. The console's `cinema 1` brings the bars in over
+  any scene for the fixture.
 - **Opaque overlay regions.** Where the copy cannot be taken (a target the
   window size does not divide, or the inventory's cleanroom `--black-bg`
   golden), the inventory and the behaviour modal fall back to pinning their

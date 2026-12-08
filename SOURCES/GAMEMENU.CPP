@@ -678,9 +678,12 @@ static S32 SwitchResolution(U32 w, U32 h) {
     }
     BackupScreen(TRUE);
     /* The repaint started a new view of the scene: the menu goes over a copy
-       of it, as on opening (OptionsMenu). */
-    if (FlagShadeMenu)
+       of it, as on opening (OptionsMenu). It replaces the menu's copy of the
+       old view: the menu ends one copy on leaving, not two. */
+    if (FlagShadeMenu) {
+        GpuRenderer_FlattenEnd(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
         GpuRenderer_FlattenScene(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
+    }
     InitPlasmaMenu();
     return TRUE;
 }

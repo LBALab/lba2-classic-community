@@ -22,7 +22,6 @@
 #endif
 
 #include <SVGA/SCREEN.H>
-#include <SVGA/SDL.H> /* SetPresentLetterbox */
 #include <SVGA/VIDEO.H>
 #include <SYSTEM/HQFILE.H>
 #include <SYSTEM/KEYBOARD_KEYS.H>
@@ -4979,9 +4978,9 @@ void FixeCinemaMode(S32 flagflip) {
     /* The bars are index 0, which a GPU present shows the scene through: it
        keeps those rows black. A clip top above 0 is the bars (see above). */
     if (ClipWindowYMin > 0)
-        SetPresentLetterbox(ClipWindowYMin, ClipWindowYMax + 1);
+        GpuRenderer_SetPresentLetterbox(ClipWindowYMin, ClipWindowYMax + 1);
     else
-        SetPresentLetterbox(0, (S32)ModeDesiredY);
+        GpuRenderer_SetPresentLetterbox(0, (S32)ModeDesiredY);
 }
 
 /*──────────────────────────────────────────────────────────────────────────*/

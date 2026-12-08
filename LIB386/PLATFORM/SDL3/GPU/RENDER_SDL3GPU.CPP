@@ -137,7 +137,13 @@ typedef struct S3PresentParams {
     float opaqueY1;
     float sizeX; /* present texture size in engine pixels */
     float sizeY;
+    float barsTop;    /* cutscene bars: rows above this one */
+    float barsBottom; /* and from this one on present index 0 opaque */
+    float padEnd[2];  /* struct size stays a 16-byte multiple for SDL */
 } S3PresentParams;
+
+/* barsBottom when there are none: no row is above 0 or past this one. */
+#define S3_NO_BARS_BOTTOM 65536.0f
 
 //──────────────────────────────────────────────────────────────────────────
 // Backend state
@@ -2330,8 +2336,8 @@ static void S3_ClearBackbuffer(void) {
    was nothing to draw. */
 static S32 S3_RecordPresentQuad(SDL_GPURenderPass *pass, SDL_GPUCommandBuffer *cmd,
                                 S32 which, S32 linear, S32 opaqueX0, S32 opaqueY0,
-                                S32 opaqueX1, S32 opaqueY1, S32 vpX, S32 vpY,
-                                U32 vpW, U32 vpH) {
+                                S32 opaqueX1, S32 opaqueY1, S32 barsTop, S32 barsBottom,
+                                S32 vpX, S32 vpY, U32 vpW, U32 vpH) {
     SDL_GPUGraphicsPipeline *pipe;
     SDL_GPUTexture *tex;
     SDL_GPUSampler *sampler;
@@ -2409,6 +2415,9 @@ static S32 S3_RecordPresentQuad(SDL_GPURenderPass *pass, SDL_GPUCommandBuffer *c
     pp.opaqueY1 = (float)opaqueY1;
     pp.sizeX = (float)sizeX;
     pp.sizeY = (float)sizeY;
+    /* (the scene quad is opaque everywhere: no bars apply to it) */
+    pp.barsTop = which == 0 ? 0.0f : (float)barsTop;
+    pp.barsBottom = which == 0 ? S3_NO_BARS_BOTTOM : (float)barsBottom;
     SDL_PushGPUFragmentUniformData(cmd, 0, &pp, sizeof(pp));
 
     SDL_DrawGPUPrimitives(pass, 4, 1, 0, 0);
@@ -2416,13 +2425,14 @@ static S32 S3_RecordPresentQuad(SDL_GPURenderPass *pass, SDL_GPUCommandBuffer *c
 }
 
 static void S3_DrawPresentQuad(S32 which, S32 linear, S32 opaqueX0,
-                               S32 opaqueY0, S32 opaqueX1, S32 opaqueY1) {
+                               S32 opaqueY0, S32 opaqueX1, S32 opaqueY1,
+                               S32 barsTop, S32 barsBottom) {
     if (s_swapchainPass == NULL) {
         return;
     }
     S3_RecordPresentQuad(s_swapchainPass, s_frameCmd, which, linear, opaqueX0,
-                         opaqueY0, opaqueX1, opaqueY1, s_vpX, s_vpY, s_vpW,
-                         s_vpH);
+                         opaqueY0, opaqueX1, opaqueY1, barsTop, barsBottom,
+                         s_vpX, s_vpY, s_vpW, s_vpH);
     if (which != 0) {
         S3_SubmitFrame();
     }
@@ -2457,7 +2467,7 @@ static void S3_DestroyCapture(void) {
    A clear asked for but not yet landed has not touched the target. */
 static S32 S3_ReadPresented(void *dst, U32 width, U32 height, S32 linear,
                             S32 opaqueX0, S32 opaqueY0, S32 opaqueX1,
-                            S32 opaqueY1) {
+                            S32 opaqueY1, S32 barsTop, S32 barsBottom) {
     SDL_GPUCommandBuffer *cmd;
     SDL_GPUColorTargetInfo cti;
     SDL_GPURenderPass *pass;
@@ -2528,9 +2538,9 @@ static S32 S3_ReadPresented(void *dst, U32 width, U32 height, S32 linear,
     /* The scene quad records nothing before a target exists, as at the
        present; the overlay always draws there, so a capture without it is
        refused rather than read back blank. */
-    S3_RecordPresentQuad(pass, cmd, 0, linear, 0, 0, 0, 0, 0, 0, width, height);
-    const S32 overlay = S3_RecordPresentQuad(pass, cmd, 1, linear, opaqueX0, opaqueY0,
-                                             opaqueX1, opaqueY1, 0, 0, width, height);
+    S3_RecordPresentQuad(pass, cmd, 0, linear, 0, 0, 0, 0, 0, 0, 0, 0, width, height);
+    const S32 overlay = S3_RecordPresentQuad(pass, cmd, 1, linear, opaqueX0, opaqueY0, opaqueX1,
+                                             opaqueY1, barsTop, barsBottom, 0, 0, width, height);
     SDL_EndGPURenderPass(pass);
     if (!overlay) {
         SDL_CancelGPUCommandBuffer(cmd);

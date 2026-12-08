@@ -224,19 +224,21 @@ typedef struct GpuRendererBackend {
     // x1<=x0 / y1<=y0 clears it): inside it index 0 / alpha 0 presents as
     // opaque black like the software present, outside it stays transparent.
     // The rect is a shader uniform so both the ARGB and R8 uploads honour it
-    // without a CPU patch of the staging buffer.
+    // without a CPU patch of the staging buffer. The cutscene bars take the
+    // same rule by rows: above barsTop and from barsBottom on (0 and the
+    // present's height: no bars). which 0 ignores both.
     void (*ClearBackbuffer)(void);
     void (*DrawPresentQuad)(S32 which, S32 linear, S32 opaqueX0, S32 opaqueY0,
-                            S32 opaqueX1, S32 opaqueY1);
+                            S32 opaqueX1, S32 opaqueY1, S32 barsTop, S32 barsBottom);
     // The frame the window last showed, for a capture: the present's two
-    // quads drawn again, with its shaders and the opaque rect it used, into
+    // quads drawn again, with its shaders and the opaque rect and bars it used, into
     // a texture of the present's own size (no letterbox, no window scaling),
     // then read back as top-down U32 0x00RRGGBB. width/height must be the
     // present texture's size. Called between frames, after a present and
     // before the next frame draws. FALSE if unavailable.
     S32(*ReadPresented)
     (void *dst, U32 width, U32 height, S32 linear, S32 opaqueX0, S32 opaqueY0,
-     S32 opaqueX1, S32 opaqueY1);
+     S32 opaqueX1, S32 opaqueY1, S32 barsTop, S32 barsBottom);
 } GpuRendererBackend;
 
 //──────────────────────────────────────────────────────────────────────────

@@ -83,6 +83,9 @@ static U32 s_lastPresentW = 0;
 static U32 s_lastPresentH = 0;
 static S32 s_lastPresentLinear = 0;
 static S32 s_lastPresentOpaque[4] = {0, 0, 0, 0};
+/* A bars bottom past any frame: no bars. */
+#define GPU_NO_BARS_BOTTOM 65536
+static S32 s_lastPresentBars[2] = {0, GPU_NO_BARS_BOTTOM};
 static S32 s_drawnSincePresent = FALSE;
 /* Counts the clears of the offscreen target (AFF_ALL: a new view of the
    scene), so a copy of it (GpuRenderer_FlattenScene) knows when it no longer
@@ -140,6 +143,10 @@ static S32 s_overlayOpaqueX0 = 0;
 static S32 s_overlayOpaqueY0 = 0;
 static S32 s_overlayOpaqueX1 = 0;
 static S32 s_overlayOpaqueY1 = 0;
+/* The cutscene bars (GpuRenderer_SetPresentLetterbox): rows above the top and
+   from the bottom on present index 0 opaque. 0 and GPU_NO_BARS_BOTTOM: none. */
+static S32 s_barsTop = 0;
+static S32 s_barsBottom = GPU_NO_BARS_BOTTOM;
 
 /* ── Batch buffer ──────────────────────────────────────────────────────── */
 
@@ -2329,6 +2336,11 @@ S32 GpuRenderer_IsOverlayOpaque(void) {
            s_overlayOpaqueY1 > s_overlayOpaqueY0;
 }
 
+void GpuRenderer_SetPresentLetterbox(S32 top, S32 bottom) {
+    s_barsTop = top > 0 ? top : 0;
+    s_barsBottom = bottom > s_barsTop ? bottom : GPU_NO_BARS_BOTTOM;
+}
+
 /* Overlay upload rect state (GPUPRESENT_DIRTY.H): last frame's nonzero
    bounds and the surface size they belong to. A size the plan has not seen
    is what drops the history. */
@@ -2416,8 +2428,8 @@ void GpuRenderer_Present(const void *pixels, U32 pitch, U32 width,
        1 = the 2D overlay on top. The backend presents inside the last
        call (swap / submit). */
     s_backend->ClearBackbuffer();
-    s_backend->DrawPresentQuad(0, filterLinear, 0, 0, 0, 0);
-    s_backend->DrawPresentQuad(1, filterLinear, ox0, oy0, ox1, oy1);
+    s_backend->DrawPresentQuad(0, filterLinear, 0, 0, 0, 0, 0, 0);
+    s_backend->DrawPresentQuad(1, filterLinear, ox0, oy0, ox1, oy1, s_barsTop, s_barsBottom);
 
     s_lastPresentValid = TRUE;
     s_lastPresentW = width;
@@ -2427,6 +2439,8 @@ void GpuRenderer_Present(const void *pixels, U32 pitch, U32 width,
     s_lastPresentOpaque[1] = oy0;
     s_lastPresentOpaque[2] = ox1;
     s_lastPresentOpaque[3] = oy1;
+    s_lastPresentBars[0] = s_barsTop;
+    s_lastPresentBars[1] = s_barsBottom;
     s_drawnSincePresent = FALSE;
 }
 
@@ -2446,7 +2460,8 @@ S32 GpuRenderer_ReadbackWindow(void *rgb, U32 width, U32 height) {
     }
     return s_backend->ReadPresented(rgb, width, height, s_lastPresentLinear,
                                     s_lastPresentOpaque[0], s_lastPresentOpaque[1],
-                                    s_lastPresentOpaque[2], s_lastPresentOpaque[3]);
+                                    s_lastPresentOpaque[2], s_lastPresentOpaque[3],
+                                    s_lastPresentBars[0], s_lastPresentBars[1]);
 }
 
 // Refills PtrZBuffer from the GPU depth target (converted to the engine's aZ
@@ -2617,7 +2632,7 @@ S32 GpuRenderer_ReadbackPresented(void *rgb, U32 width, U32 height) {
 // The scene copied into Log while 2D UI is up over it (see
 // GpuRenderer_FlattenScene in GPU/GPURENDERER.H).
 //──────────────────────────────────────────────────────────────────────────
-static U8 *s_flat = NULL;       /* the scene as palette indices, never 0 */
+static U8 *s_flat = NULL;       /* the scene as palette indices, 0 only in the bars */
 static U8 *s_flatFilled = NULL; /* bit 0: Log took s_flat here, bit 1: Screen did */
 /* 1 where the target shows s_flat's colour (within FLAT_INDEX_SLACK): only
    there may the present show the target for a pixel still equal to the copy.
@@ -2630,6 +2645,13 @@ static U32 s_flatH = 0;
 static U32 s_flatGeneration = 0;
 static U32 s_flatLut[256]; /* the palette the indices were chosen with */
 static S32 s_flatActive = FALSE;
+/* How many modals hold the copy: each FlattenScene opens one, each FlattenEnd
+   closes one, and only the last puts the window back. A dialogue opened inside
+   the inventory (an item's description) shares the inventory's copy, and its
+   end must leave the inventory composing over it. */
+static U32 s_flatDepth = 0;
+
+static void Common_FlattenRestore(void *log, void *screen, U32 width, U32 height);
 
 /* The palette index nearest to a colour, index 0 left out: in Log, 0 is the
    window onto the target. A 15-bit cache, filled as colours turn up. */
@@ -2670,12 +2692,16 @@ S32 GpuRenderer_FlattenScene(void *log, void *screen, U32 width, U32 height) {
     if (!s_active || log == NULL || width == 0 || height == 0) {
         return FALSE;
     }
-    /* Already holding this scene (a dialogue opened over a menu): keep it. */
+    /* Already holding this scene (a dialogue opened over the inventory): share it. */
     if (s_flatActive && s_flatGeneration == s_targetGeneration && s_flatW == width &&
         s_flatH == height) {
+        s_flatDepth++;
         return TRUE;
     }
-    GpuRenderer_FlattenEnd(log, screen, width, height);
+    /* A copy of an older view goes, and the new one is held by its holders too. */
+    const U32 outer = s_flatActive ? s_flatDepth : 0;
+    Common_FlattenRestore(log, screen, width, height);
+    s_flatDepth = 0;
 
     GpuRenderer_FlushBatch();
     const U32 fboW = s_backend->TargetWidth();
@@ -2721,6 +2747,15 @@ S32 GpuRenderer_FlattenScene(void *log, void *screen, U32 width, U32 height) {
     U8 *lg = (U8 *)log;
     U8 *sc = (U8 *)screen;
     for (U32 y = 0; y < height; y++) {
+        if ((S32)y < s_barsTop || (S32)y >= s_barsBottom) {
+            /* A cutscene bar: the target has the scene there, software has
+               black. Left at index 0, which the composed present shows
+               opaque, and never see-through. */
+            memset(s_flat + (size_t)y * width, 0, width);
+            memset(s_flatMatch + (size_t)y * width, 0, width);
+            memset(s_flatFilled + (size_t)y * width, 0, width);
+            continue;
+        }
         const U32 *srcRow = s_colorBuf + (size_t)(fboH - 1 - (y * scaleY + scaleY / 2)) * fboW;
         for (U32 x = 0; x < width; x++) {
             const U32 p = srcRow[x * scaleX + scaleX / 2];
@@ -2760,6 +2795,7 @@ S32 GpuRenderer_FlattenScene(void *log, void *screen, U32 width, U32 height) {
     }
     s_flatGeneration = s_targetGeneration;
     s_flatActive = TRUE;
+    s_flatDepth = outer + 1;
     /* The present reads Phys, which takes only Log's dirty boxes: the copy
        has to reach all of it, or Phys still holds index 0 where the UI drew
        nothing and shows it black. */
@@ -2768,6 +2804,18 @@ S32 GpuRenderer_FlattenScene(void *log, void *screen, U32 width, U32 height) {
 }
 
 void GpuRenderer_FlattenEnd(void *log, void *screen, U32 width, U32 height) {
+    if (!s_flatActive) {
+        return;
+    }
+    if (s_flatDepth > 1) {
+        s_flatDepth--;
+        return;
+    }
+    s_flatDepth = 0;
+    Common_FlattenRestore(log, screen, width, height);
+}
+
+static void Common_FlattenRestore(void *log, void *screen, U32 width, U32 height) {
     if (!s_flatActive) {
         return;
     }
@@ -2964,6 +3012,7 @@ void GpuRenderer_Shutdown(void) {
     SetGpuPresentHooks(NULL, NULL);
     SetGpuFlattenHook(NULL);
     s_flatActive = FALSE;
+    s_flatDepth = 0;
     Window_SetGpuVSyncHook(NULL);
     Fill_Poly_SetHook(NULL);
     Fill_Poly_Set3DPass(0);
@@ -3208,6 +3257,10 @@ S32 GpuRenderer_FlattenRestoreBox(void *log, U32 width, U32 height, S32 x0, S32 
     return FALSE;
 }
 S32 GpuRenderer_IsFlattened(void) { return FALSE; }
+void GpuRenderer_SetPresentLetterbox(S32 top, S32 bottom) {
+    (void)top;
+    (void)bottom;
+}
 void GpuRenderer_SetOverlayOpaqueRect(S32 x0, S32 y0, S32 x1, S32 y1) {
     (void)x0;
     (void)y0;

@@ -123,7 +123,10 @@ S32 GpuRenderer_ReadbackWindow(void *rgb, U32 width, U32 height);
 // scale that is not a whole multiple, or a failed read; the caller keeps
 // its own fallback then. FlattenEnd puts index 0 back where the copy is
 // still untouched in Log and Screen and stops the composing; call it before
-// the modal restores the scene. Both take Log's size.
+// the modal restores the scene. Both take Log's size. They nest: a modal
+// opened inside another (an item's description in the inventory) shares the
+// copy, and only the outermost FlattenEnd ends it. Every FlattenScene call
+// is matched by one FlattenEnd, whatever it returned.
 S32 GpuRenderer_FlattenScene(void *log, void *screen, U32 width, U32 height);
 void GpuRenderer_FlattenEnd(void *log, void *screen, U32 width, U32 height);
 // TRUE while such a copy is held and still the target's view.
@@ -318,6 +321,12 @@ void GpuRenderer_SetOverlayOpaqueRect(S32 x0, S32 y0, S32 x1, S32 y1);
 // black inside it). Hooks that punch Log to expose an FBO quad ask this
 // first: the punch would surface as black inside the pinned frame.
 S32 GpuRenderer_IsOverlayOpaque(void);
+
+// The cutscene bars: rows above top and from bottom on are bars, drawn with
+// palette index 0. The present keeps index 0 opaque black there, as on
+// software, instead of showing the scene behind, and a copy of the scene
+// (FlattenScene) leaves those rows black. 0 and the frame's height: no bars.
+void GpuRenderer_SetPresentLetterbox(S32 top, S32 bottom);
 
 #ifdef __cplusplus
 }

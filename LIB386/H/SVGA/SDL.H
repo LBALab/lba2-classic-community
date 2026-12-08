@@ -31,12 +31,6 @@ typedef const U8 *(*GpuFlattenFn)(const U8 *palette, U32 width, U32 height, S32 
                                   const U8 **match);
 void SetGpuFlattenHook(GpuFlattenFn fn);
 
-// The cutscene bars: rows above top and from bottom on are bars, drawn with
-// palette index 0. Under a GPU renderer index 0 is see-through, so there it is
-// opaque black, as on software, instead of showing the scene behind. 0 and the
-// frame's height: no bars.
-void SetPresentLetterbox(S32 top, S32 bottom);
-
 // TRUE while a GPU renderer owns the present path (either OpenGL or SDL3 GPU).
 // The window layer asks this, not the GL backend's global, so both GPU
 // backends get the same letterbox-aware mouse mapping and sys keeps no link
