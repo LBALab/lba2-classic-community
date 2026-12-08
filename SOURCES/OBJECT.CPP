@@ -10,6 +10,7 @@
 #include "RECORD.H"    /* Record_SeedHook: the boot scene load's seed on a replay */
 #include "RETAILFIX.H" /* RetailFix_On (DoDir: the Super Jetpack's turn coming down) */
 #include "SAVEGAME.H"
+#include "SCENEKEEP.H" /* SceneKeep_*: a scene kept as it was left (#538) */
 #include "ZONE_GEOM.H" // ZonePointInBox -- single source of truth for the zone box test
 
 #include <SYSTEM/LOG.H> // cubetrace
@@ -1306,6 +1307,7 @@ void ChangeCube() {
     T_OBJET *ptrobj = &ListObjet[NUM_PERSO];
     S32 oldcube;
     S32 flagload;
+    S32 resume;
 
     APtObj = ptrobj;
 
@@ -1372,6 +1374,11 @@ void ChangeCube() {
     //	HQ_StopSample() ;
 
     //	FreeGrille() ;
+
+    /* scene_keep (#538): the scene left through a zone is kept, before it
+       is cleared; off, this does nothing. */
+    SceneKeep_Leave(oldcube);
+
     ClearScene();
 
     // perso reinit
@@ -1405,6 +1412,11 @@ void ChangeCube() {
     // load gri
 
     PtrInitGrille(NewCube); /*	HQR	*/
+
+    /* A scene kept as it was left comes back instead of starting afresh:
+       its objects are not initialised here, SceneKeep_Resume below puts
+       them back. Always FALSE with scene_keep off. */
+    resume = SceneKeep_Arrive();
 
     ManageSystem(); // for streaming
 
@@ -1466,7 +1478,8 @@ void ChangeCube() {
     RestartPerso();
 
     if (!FlagLoadGame) {
-        StartInitAllObjs();
+        if (!resume)
+            StartInitAllObjs();
 
         if (!FlagDrawHorizon
                     OR CubeMode +
@@ -1567,6 +1580,12 @@ void ChangeCube() {
 
         NewCube = -1;
     } else {
+        /* After RazListPartFlow and the buggy's flag above, which would
+           undo what it puts back, and before the Protective spell is cast
+           again below. */
+        if (resume)
+            SceneKeep_Resume();
+
         RestoreTimer();
 
         // Si le Sort de protection était actif, on le réactive
