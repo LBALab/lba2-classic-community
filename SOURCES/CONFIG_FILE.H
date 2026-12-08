@@ -31,6 +31,11 @@ extern S32 WriteConfigFileAside(void);
 /* Persist one key without rewriting the rest. */
 extern S32 WriteConfigValue(const char *ident, S32 value);
 
+/* autoexec.cfg's settings last only for the run (CONFIG_OVERLAY.H): installs the
+ * write filter and the console script's line hook that feeds it. Called from
+ * Console_RegisterAll, once. */
+extern void ConfigFile_InstallScriptOverlay(void);
+
 /* The language the cfg resolved to, recorded by boot after InitLanguage and
  * before --language may replace it for this run. WriteConfigFile needs it to put
  * the player's own language back rather than persisting the override. */

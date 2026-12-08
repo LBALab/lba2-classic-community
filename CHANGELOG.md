@@ -83,6 +83,13 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Developer tools
 
+- The console runs scripts. `exec <file>` runs a file of console commands
+  from the user folder, and `wait <ticks>` inside one runs the rest later.
+  An `autoexec.cfg` there runs when a game first starts; the settings it
+  changes last for that run and `lba2.cfg` keeps its own, so deleting the file
+  undoes them. `--exec-file <file>` runs a script from the command line, and
+  `--exec` and `--exec-at` take `wait` too; `--no-autoexec` skips the file.
+
 - The new menu's baseline check no longer fails on every build but the one
   its pictures came from: the Console row on Advanced and reset shows the
   version and commit, and is left out of the comparison.

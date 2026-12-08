@@ -41,6 +41,14 @@ static S32 LayersAttached = FALSE;
 // key owned, as it should be.
 static char *LayerStart = NULL;
 
+static T_DEFFILE_WRITE_FILTER WriteFilter = NULL;
+
+T_DEFFILE_WRITE_FILTER DefFileBufferSetWriteFilter(T_DEFFILE_WRITE_FILTER filter) {
+    T_DEFFILE_WRITE_FILTER was = WriteFilter;
+    WriteFilter = filter;
+    return was;
+}
+
 //══════════════════════════════════════════════════════════════════════════
 static inline S32 ReadBufferString(const char *identificateur) {
     char *ptrdef;
@@ -404,6 +412,20 @@ S32 DefFileBufferWriteString(const char *ident, const char *string) {
 
     if (!OrgPtrDef) {
         return FALSE;
+    }
+
+    if (WriteFilter != NULL) {
+        const char *replacement = NULL;
+        switch (WriteFilter(ident, string, &replacement)) {
+        case DEFFILE_WRITE_SKIP:
+            return TRUE;
+        case DEFFILE_WRITE_REPLACE:
+            if (replacement != NULL)
+                string = replacement;
+            break;
+        default:
+            break;
+        }
     }
 
     /* The buffer holds lower-priority layers the file does not, and a write

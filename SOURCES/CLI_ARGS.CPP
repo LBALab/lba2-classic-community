@@ -109,6 +109,11 @@ static const T_CLI_FLAG CliFlags[] = {
     {"--exec", 1, 0, 0, 1, NULL, "<cmds>", "run ';'-separated console commands on the first tick.\n"
                                            "Not repeatable, unlike --exec-at: chain commands\n"
                                            "with ';' in one --exec."},
+    {"--exec-file", 1, 0, 0, 1, NULL, "<file>", "run a file of console commands on the first tick,\n"
+                                                "before --exec: one per line, `wait <ticks>`\n"
+                                                "between them. For a script too long for --exec"},
+    /* Describes the run: it only leaves the player's autoexec.cfg unread. */
+    {"--no-autoexec", 0, 0, 0, 0, NULL, "", "don't run autoexec.cfg from the user folder"},
     {"--exec-at", 2, 0, 0, 1, NULL, "<tick> <cmds>", "run console commands at tick <tick>; repeatable.\n"
                                                      "Use this when a command depends on a scene change\n"
                                                      "having settled, which --exec cannot wait for."},

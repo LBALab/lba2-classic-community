@@ -92,6 +92,24 @@ void DefFileBufferSaveState(T_DEFFILE_STATE *out);
 void DefFileBufferRestoreState(const T_DEFFILE_STATE *in);
 
 //****************************************************************************
+// A write filter sees every key write before it reaches the file, and may let it
+// through, write another value in its place, or drop it. One point every writer
+// passes, so a rule about what reaches the file (autoexec.cfg's settings lasting
+// only for the run, CONFIG_OVERLAY.H) cannot be missed by a writer added later.
+// A dropped write returns TRUE: the caller asked for nothing the filter refused.
+typedef enum {
+    DEFFILE_WRITE_AS_IS = 0,
+    DEFFILE_WRITE_REPLACE, // write *replacement instead
+    DEFFILE_WRITE_SKIP     // write nothing
+} T_DEFFILE_WRITE;
+
+typedef T_DEFFILE_WRITE (*T_DEFFILE_WRITE_FILTER)(const char *ident, const char *string,
+                                                  const char **replacement);
+
+// NULL removes it. Returns the filter it displaced.
+T_DEFFILE_WRITE_FILTER DefFileBufferSetWriteFilter(T_DEFFILE_WRITE_FILTER filter);
+
+//****************************************************************************
 S32 DefFileBufferWriteString(const char *ident, const char *string);
 
 //****************************************************************************

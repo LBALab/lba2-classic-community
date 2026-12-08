@@ -1,0 +1,88 @@
+#ifndef CONSOLE_SCRIPT_H
+#define CONSOLE_SCRIPT_H
+
+#include <stddef.h> /* size_t */
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/*
+ * Console scripts: `exec <file>`, `wait [ticks]`, and the runs that carry them.
+ *
+ * A script is text of console commands, one per line or separated by ';', with `//`
+ * starting a comment. It runs as a run: a buffer drained from the front, one command
+ * at a time, through Console_Execute. A run starts by running at once, at its
+ * caller's point, until it ends or reaches a `wait`; the rest is drained by
+ * Console_ScriptTick, which the engine calls once per game tick at the point where
+ * --exec, --exec-at and a replay's commands already run. One clock, one point.
+ *
+ * `exec` from inside a run puts the file's lines in front of the rest of that run,
+ * as Quake and Doom 3 do, so `exec a; cube 3` runs all of a before the cube change,
+ * and a `wait` inside a pauses the run that exec'd it. `exec` typed at the prompt
+ * starts a run of its own.
+ *
+ * Ticks stand still while a menu or a dialogue has the frame, so a waiting run waits
+ * through it. Counting input polls inside menus is a later step.
+ *
+ * Neither `exec` nor `wait` is recorded by a session recording; the commands a
+ * script runs are, at the tick they ran. A replay therefore needs neither the file
+ * nor the waits, and cannot run the file's lines a second time.
+ */
+
+/* Every limit has a name and a refusal that says which. */
+#define CONSOLE_SCRIPT_MAX_RUNS 8       /* runs alive at once */
+#define CONSOLE_SCRIPT_MAX_BYTES 16384  /* what one run holds unread, file text included */
+#define CONSOLE_SCRIPT_MAX_DEPTH 8      /* exec inside exec */
+#define CONSOLE_SCRIPT_MAX_LINES 65536  /* commands one run may execute */
+#define CONSOLE_SCRIPT_MAX_WAIT 1000000 /* ticks one wait may ask for */
+
+/* The run's settings only last for this run: the engine keeps them out of lba2.cfg
+   (autoexec.cfg). Passed to the line hook; nested execs inherit it. */
+#define CONSOLE_SCRIPT_OVERLAY 1
+
+/* Where `exec <name>` looks. The engine sets the user dir; NULL or "" refuses every
+   exec by name. The string is copied. */
+void Console_ScriptSetDirectory(const char *dir);
+
+/* Start a run of `text`, labelled for messages ("--exec", "autoexec.cfg"). Runs at
+   once until it ends or waits. Returns 0 when refused (no free run, too long), with
+   a line saying why; 1 otherwise. */
+int Console_ScriptRunText(const char *text, const char *label, int flags);
+
+/* Read a file by the path given, not resolved against the directory, and start a
+   run of it. Returns 0 with a line saying why when the file cannot be read or is
+   too long, 1 otherwise. */
+int Console_ScriptRunFile(const char *path, const char *label, int flags);
+
+/* Read a whole script file into `buf` (NUL-terminated). Returns 1 on success; 0 when
+   it cannot be opened (*len = -1) or is CONSOLE_SCRIPT_MAX_BYTES or longer (*len =
+   its size). For a caller that has to refuse before the engine boots. */
+int Console_ScriptReadFile(const char *path, char *buf, size_t cap, long *len);
+
+/* One game tick: each waiting run counts down, and a run whose wait ends drains. */
+void Console_ScriptTick(void);
+
+/* Runs still holding commands. When `label` is not NULL it gets the oldest one's
+   label, and `*wait` its remaining ticks. */
+int Console_ScriptPending(char *label, size_t cap, long *wait);
+
+/* Called around each command a run executes: phase 0 before, 1 after, with the
+   run's flags. NULL to remove. */
+typedef void (*Console_ScriptLineHook)(int flags, int phase);
+void Console_ScriptSetLineHook(Console_ScriptLineHook hook);
+
+/* Non-zero while a command from a run is executing; the run's flags in *flags. */
+int Console_ScriptExecuting(int *flags);
+
+/* Register `exec` and `wait`. Called from Console_RegisterAll. */
+void Console_ScriptRegister(void);
+
+/* For tests: drop every run. */
+void Console_ScriptResetForTests(void);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* CONSOLE_SCRIPT_H */

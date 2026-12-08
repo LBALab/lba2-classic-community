@@ -1,6 +1,8 @@
 #include "C_EXTERN.H"
 
 #include "CONFIG_FILE.H"
+#include "CONFIG_OVERLAY.H"         /* autoexec.cfg: settings for the run only */
+#include "CONSOLE/CONSOLE_SCRIPT.H" /* the line hook that feeds it */
 #include "SETTINGS.H"
 #include "CONSOLE/CONSOLE.H" /* Console_SetToggleScancode */
 #include "CONTROL.H"         /* Control_Has* / Control_Get*: the per-run overrides */
@@ -525,15 +527,16 @@ S32 WriteConfigValue(const char *ident, S32 value) {
 }
 
 /* The owned file alone, left open on its own: the first two of the three
-   steps. */
-static void WriteOwnedConfig(void) {
+   steps. `batch` 0 is for a capture (CONFIG_OVERLAY.H), whose writes the filter
+   drops, so there is nothing to commit and no temp file to make. */
+static void WriteOwnedConfigBody(S32 batch) {
     OpenOwnedConfig();
 
     // Batch the whole save into one fsync + atomic rename. Without this, each of
     // the ~30 writes below would fsync + rename on its own, which is noticeably
     // slow on a settings change. If a batch can't start, the writes fall back to
     // the per-call atomic path and still persist correctly.
-    S32 batched = DefFileBufferBeginBatch();
+    S32 batched = batch ? DefFileBufferBeginBatch() : FALSE;
 
     WriteInputConfig(); // Sauve Config Clavier dans LBA2.CFG
     Settings_WriteConfig(GamepadSettings, GAMEPAD_SETTING_COUNT);
@@ -575,6 +578,46 @@ static void WriteOwnedConfig(void) {
     if (batched) {
         DefFileBufferEndBatch();
     }
+}
+
+static void WriteOwnedConfig(void) {
+    WriteOwnedConfigBody(TRUE);
+}
+
+/* What a full write would put in the file, recorded and not written. */
+static void CaptureConfig(S32 which) {
+    ConfigOverlay_CaptureBegin(which);
+    WriteOwnedConfigBody(FALSE);
+    ConfigOverlay_CaptureEnd();
+    RestackDataConfig();
+}
+
+static void ReportOverlay(const char *key, const char *kept, const char *now) {
+    if (now == NULL)
+        Console_Print("autoexec.cfg: %s does not fit among the %d settings held back; lba2.cfg will save it",
+                      key, CONFIG_OVERLAY_MAX_KEYS);
+    else if (kept == NULL)
+        Console_Print("autoexec.cfg: %s %s is for this run only; not saved to lba2.cfg", key, now);
+    else
+        Console_Print("autoexec.cfg: %s %s is for this run only; lba2.cfg keeps %s", key, now, kept);
+}
+
+static void ScriptLineHook(int flags, int phase) {
+    if (!(flags & CONSOLE_SCRIPT_OVERLAY))
+        return;
+    if (phase == 0) {
+        CaptureConfig(0);
+        ConfigOverlay_Suppress(1);
+    } else {
+        ConfigOverlay_Suppress(0);
+        CaptureConfig(1);
+        ConfigOverlay_Fold(ReportOverlay);
+    }
+}
+
+void ConfigFile_InstallScriptOverlay(void) {
+    DefFileBufferSetWriteFilter(ConfigOverlay_Filter);
+    Console_ScriptSetLineHook(ScriptLineHook);
 }
 
 /*──────────────────────────────────────────────────────────────────────────*/

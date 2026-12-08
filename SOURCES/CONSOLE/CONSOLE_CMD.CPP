@@ -4,6 +4,7 @@
 #include "../RENDER_SWITCH.H" /* Renderer_ApplyChoice (renderer) */
 #include "CONSOLE_STATE.H"
 #include "CONSOLE_GIVE.H"
+#include "CONSOLE_SCRIPT.H" // exec, wait
 #include "../C_EXTERN.H"
 #include "../COMMON.H"
 #include "../CHEATCOD.H"  // TryExecuteCheatByName, the one verb claim the console offers
@@ -2580,6 +2581,15 @@ void Console_RegisterAll(void) {
        It offers each typed verb here first and dispatches its own table only if
        nothing claims it. */
     Console_SetVerbClaim(TryExecuteCheatByName);
+
+    /* `exec <name>` reads from the user folder, where autoexec.cfg lives. */
+    {
+        char userDir[ADELINE_MAX_PATH];
+        GetDefaultUserDir(userDir);
+        Console_ScriptSetDirectory(userDir);
+    }
+    Console_ScriptRegister();
+    ConfigFile_InstallScriptOverlay();
 
     Console_RegisterCommandEx("cube", cmd_cube, "Go to cube N (e.g. cube 5)", "cube <number>",
                               "Any state; closes console. Cube change applies next frame.");
