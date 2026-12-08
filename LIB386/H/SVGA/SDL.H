@@ -23,12 +23,11 @@ void SetGpuPresentHooks(GpuPresentFn present, GpuIsActiveFn isActive);
 
 // While 2D UI is up over a copy of the scene (GpuRenderer_FlattenScene), the
 // frame goes as ARGB: the hook returns that copy (width x height palette
-// indices) and, in *match, where the scene has the copy's colour. A pixel
-// still equal to the copy is see-through where *match is non-zero; every
-// other one is opaque, index 0 as black. *logOnly set: the palette has changed
-// since the copy, every pixel is opaque. NULL: no copy, the usual present.
-typedef const U8 *(*GpuFlattenFn)(const U8 *palette, U32 width, U32 height, S32 *logOnly,
-                                  const U8 **match);
+// indices, 0 only in the cutscene bars). A pixel still equal to a non-zero
+// index of the copy is see-through; every other one is opaque, index 0 as
+// black. *logOnly set: the palette has changed since the copy, every pixel
+// is opaque. NULL: no copy, the usual present.
+typedef const U8 *(*GpuFlattenFn)(const U8 *palette, U32 width, U32 height, S32 *logOnly);
 void SetGpuFlattenHook(GpuFlattenFn fn);
 
 // TRUE while a GPU renderer owns the present path (either OpenGL or SDL3 GPU).

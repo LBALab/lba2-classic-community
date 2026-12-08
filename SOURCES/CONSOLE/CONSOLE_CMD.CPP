@@ -1907,13 +1907,15 @@ static void cmd_cinema(int argc, const char *argv[]) {
         return;
     }
     const U8 num = atoi(argv[1]) ? 1 : 0;
-    if (num != CinemaMode) {
+    /* (bars already in keep the script's value: above 1 it names the cube Esc goes to) */
+    if (num != (CinemaMode ? 1 : 0)) {
         CinemaMode = num;
         if (!num) {
             FirstTime = AFF_ALL_FLIP;
             DureeCycleCinema = BoundRegleTrois(1, 500, 39, ClipWindowYMin);
         } else {
             DureeCycleCinema = BoundRegleTrois(1, 500, 39, 39 - ClipWindowYMin);
+            ListVarGame[FLAG_ESC] = 0;
         }
         DebCycleCinema = ClipWindowYMin;
         LastYCinema = ClipWindowYMin;

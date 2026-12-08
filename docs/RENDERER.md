@@ -664,14 +664,12 @@ only overlay mapping is `palette index 0 = opaque black`:
   over the same terrain, as the speaker under a dialogue, keep it) and the
   palette is the one it was taken under, the present (`PresentFrameGpu`,
   `../LIB386/SVGA/SDL.CPP`) goes ARGB: a pixel still equal to the copy shows
-  the target live, any other `Log` pixel its own colour, index 0 opaque black.
-  Only where the target has the copy's colour (within the slack) does an equal
-  pixel show it: elsewhere the same index can be the UI's own (a shade that
-  maps a dark colour to itself), so the copy's palette colour stands in, as on
-  software.
+  the target live (the speaker under a dialogue moves), any other `Log` pixel
+  its own colour, index 0 opaque black.
   After a palette change (a fade) every pixel is `Log`'s. Indoors under
-  `GpuScene`, the dirty boxes clean back to the copy rather than to 0
-  (`AffScene`), so the speaker shows through it. `FlattenEnd` puts 0 back
+  `GpuScene`, the dirty boxes clean from `Screen`, which holds the copy,
+  rather than to 0 (`AffScene`, and the copy itself for a modal that does not
+  draw the scene), so the speaker shows through it. `FlattenEnd` puts 0 back
   where the copy is untouched. The calls nest: a modal opened inside another
   (an item's description, a `Dial` inside the inventory) shares the copy, and
   only the outermost `FlattenEnd` ends it. The cutscene bars' rows stay out of

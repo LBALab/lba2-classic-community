@@ -131,11 +131,6 @@ S32 GpuRenderer_FlattenScene(void *log, void *screen, U32 width, U32 height);
 void GpuRenderer_FlattenEnd(void *log, void *screen, U32 width, U32 height);
 // TRUE while such a copy is held and still the target's view.
 S32 GpuRenderer_IsFlattened(void);
-// Puts the copy back into Log over a dirty box (x1, y1 exclusive), where the
-// box would otherwise clear to the window onto the target: there the present
-// shows the target live, bodies drawn since included. FALSE, nothing done,
-// when no copy is held.
-S32 GpuRenderer_FlattenRestoreBox(void *log, U32 width, U32 height, S32 x0, S32 y0, S32 x1, S32 y1);
 
 // The engine's 3D pass. AffScene opens it around each exterior body draw
 // (ObjectDisplay, and the dart body draw) so non-Z-buffered body polys batch
@@ -325,7 +320,8 @@ S32 GpuRenderer_IsOverlayOpaque(void);
 // The cutscene bars: rows above top and from bottom on are bars, drawn with
 // palette index 0. The present keeps index 0 opaque black there, as on
 // software, instead of showing the scene behind, and a copy of the scene
-// (FlattenScene) leaves those rows black. 0 and the frame's height: no bars.
+// (FlattenScene) leaves those rows black. A bottom not below the top (0, 0):
+// no bars.
 void GpuRenderer_SetPresentLetterbox(S32 top, S32 bottom);
 
 #ifdef __cplusplus

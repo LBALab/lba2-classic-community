@@ -225,8 +225,8 @@ typedef struct GpuRendererBackend {
     // opaque black like the software present, outside it stays transparent.
     // The rect is a shader uniform so both the ARGB and R8 uploads honour it
     // without a CPU patch of the staging buffer. The cutscene bars take the
-    // same rule by rows: above barsTop and from barsBottom on (0 and the
-    // present's height: no bars). which 0 ignores both.
+    // same rule by rows: above barsTop and from barsBottom on (0 and a
+    // bottom past the frame: no bars). which 0 ignores both.
     void (*ClearBackbuffer)(void);
     void (*DrawPresentQuad)(S32 which, S32 linear, S32 opaqueX0, S32 opaqueY0,
                             S32 opaqueX1, S32 opaqueY1, S32 barsTop, S32 barsBottom);

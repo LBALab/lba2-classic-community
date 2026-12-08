@@ -2634,12 +2634,6 @@ S32 GpuRenderer_ReadbackPresented(void *rgb, U32 width, U32 height) {
 //──────────────────────────────────────────────────────────────────────────
 static U8 *s_flat = NULL;       /* the scene as palette indices, 0 only in the bars */
 static U8 *s_flatFilled = NULL; /* bit 0: Log took s_flat here, bit 1: Screen did */
-/* 1 where the target shows s_flat's colour (within FLAT_INDEX_SLACK): only
-   there may the present show the target for a pixel still equal to the copy.
-   Elsewhere the same index could be the UI's own (a shade that maps a dark
-   colour to itself, a plasma ink), and the target would show the scene
-   unshaded through it: the copy's palette colour stands in, as on software. */
-static U8 *s_flatMatch = NULL;
 static U32 s_flatW = 0;
 static U32 s_flatH = 0;
 static U32 s_flatGeneration = 0;
@@ -2710,24 +2704,22 @@ S32 GpuRenderer_FlattenScene(void *log, void *screen, U32 width, U32 height) {
         return FALSE;
     }
     const size_t pixels = (size_t)width * height;
-    if (s_flatW * s_flatH != pixels) {
+    if ((size_t)s_flatW * s_flatH != pixels) {
         free(s_flat);
         free(s_flatFilled);
-        free(s_flatMatch);
         s_flat = (U8 *)malloc(pixels);
         s_flatFilled = (U8 *)malloc(pixels);
-        s_flatMatch = (U8 *)malloc(pixels);
-        if (s_flat == NULL || s_flatFilled == NULL || s_flatMatch == NULL) {
+        if (s_flat == NULL || s_flatFilled == NULL) {
             free(s_flat);
             free(s_flatFilled);
-            free(s_flatMatch);
-            s_flat = s_flatFilled = s_flatMatch = NULL;
+            s_flat = s_flatFilled = NULL;
             s_flatW = s_flatH = 0;
             return FALSE;
         }
-        s_flatW = width;
-        s_flatH = height;
     }
+    /* (also when only the shape changed, at the same pixel count) */
+    s_flatW = width;
+    s_flatH = height;
     if (!Common_ReadTargetColor(fboW, fboH)) {
         return FALSE;
     }
@@ -2752,7 +2744,6 @@ S32 GpuRenderer_FlattenScene(void *log, void *screen, U32 width, U32 height) {
                black. Left at index 0, which the composed present shows
                opaque, and never see-through. */
             memset(s_flat + (size_t)y * width, 0, width);
-            memset(s_flatMatch + (size_t)y * width, 0, width);
             memset(s_flatFilled + (size_t)y * width, 0, width);
             continue;
         }
@@ -2767,21 +2758,9 @@ S32 GpuRenderer_FlattenScene(void *log, void *screen, U32 width, U32 height) {
             if (idx == 0) {
                 idx = Common_NearestNonZero(rgb, s_flatLut, cache);
             }
-            /* The whole block the present would show, at a render scale above 1. */
-            U8 match = 1;
-            for (U32 sy = 0; sy < scaleY && match; sy++) {
-                const U32 *blockRow = s_colorBuf + (size_t)(fboH - 1 - (y * scaleY + sy)) * fboW + x * scaleX;
-                for (U32 sx = 0; sx < scaleX; sx++) {
-                    if (!Common_FlatNear(s_flatLut[idx], blockRow[sx] & 0x00FFFFFFu)) {
-                        match = 0;
-                        break;
-                    }
-                }
-            }
             const size_t i = (size_t)y * width + x;
             U8 filled = 0;
             s_flat[i] = (U8)idx;
-            s_flatMatch[i] = match;
             if (lg[i] == 0) {
                 lg[i] = (U8)idx;
                 filled |= 1;
@@ -2796,6 +2775,14 @@ S32 GpuRenderer_FlattenScene(void *log, void *screen, U32 width, U32 height) {
     s_flatGeneration = s_targetGeneration;
     s_flatActive = TRUE;
     s_flatDepth = outer + 1;
+    /* Indoors under GpuScene the last gameplay frame left the box clean
+       clearing to index 0, which the composed present shows black. The
+       modal keeps its backdrop in Screen, which now holds the copy: boxes
+       clean from it, as on software (AffScene, when the modal draws the
+       scene again, puts its own rule back). */
+    if (GpuRenderer_IsSceneInterior()) {
+        SetBoxOneClean(NULL);
+    }
     /* The present reads Phys, which takes only Log's dirty boxes: the copy
        has to reach all of it, or Phys still holds index 0 where the UI drew
        nothing and shows it black. */
@@ -2820,6 +2807,10 @@ static void Common_FlattenRestore(void *log, void *screen, U32 width, U32 height
         return;
     }
     s_flatActive = FALSE;
+    /* The gameplay frame's indoor rule again (AffScene). */
+    if (GpuRenderer_IsSceneInterior()) {
+        SetBoxOneClean(DefaultBoxOneClear);
+    }
     /* A resolution change reallocated the buffers: nothing of ours is left. */
     if (width != s_flatW || height != s_flatH) {
         return;
@@ -2841,47 +2832,19 @@ static void Common_FlattenRestore(void *log, void *screen, U32 width, U32 height
     BoxStaticAdd(0, 0, (S32)width - 1, (S32)height - 1);
 }
 
-S32 GpuRenderer_FlattenRestoreBox(void *log, U32 width, U32 height, S32 x0, S32 y0, S32 x1, S32 y1) {
-    if (!s_flatActive || s_flatGeneration != s_targetGeneration || log == NULL || width != s_flatW ||
-        height != s_flatH) {
-        return FALSE;
-    }
-    if (x0 < 0) {
-        x0 = 0;
-    }
-    if (y0 < 0) {
-        y0 = 0;
-    }
-    if (x1 > (S32)width) {
-        x1 = (S32)width;
-    }
-    if (y1 > (S32)height) {
-        y1 = (S32)height;
-    }
-    U8 *lg = (U8 *)log;
-    for (S32 y = y0; y < y1; y++) {
-        if (x1 > x0) {
-            memcpy(lg + (size_t)y * width + x0, s_flat + (size_t)y * width + x0, (size_t)(x1 - x0));
-        }
-    }
-    return TRUE;
-}
-
 S32 GpuRenderer_IsFlattened(void) {
     return s_flatActive && s_flatGeneration == s_targetGeneration;
 }
 
 /* The present seam's question (SetGpuFlattenHook): while a copy of this very
    target is in Log, the frame shows the target wherever Log still holds the
-   copy and the target has its colour (s_flatMatch), and Log's own colour
+   copy, live (the speaker under a dialogue moves), and Log's own colour
    elsewhere, index 0 included, opaque. The palette must be the one the copy
    was taken with, or Log's colours have moved away from the target's (a
    fade): then Log shows whole, as on software. */
-static const U8 *Common_FlattenForPresent(const U8 *palette, U32 width, U32 height, S32 *logOnly,
-                                          const U8 **match) {
+static const U8 *Common_FlattenForPresent(const U8 *palette, U32 width, U32 height, S32 *logOnly) {
     s_flatPresenting = FALSE;
     *logOnly = FALSE;
-    *match = s_flatMatch;
     if (!s_flatActive || s_flatGeneration != s_targetGeneration || width != s_flatW ||
         height != s_flatH || palette == NULL) {
         return NULL;
@@ -3245,16 +3208,6 @@ void GpuRenderer_FlattenEnd(void *log, void *screen, U32 width, U32 height) {
     (void)screen;
     (void)width;
     (void)height;
-}
-S32 GpuRenderer_FlattenRestoreBox(void *log, U32 width, U32 height, S32 x0, S32 y0, S32 x1, S32 y1) {
-    (void)log;
-    (void)width;
-    (void)height;
-    (void)x0;
-    (void)y0;
-    (void)x1;
-    (void)y1;
-    return FALSE;
 }
 S32 GpuRenderer_IsFlattened(void) { return FALSE; }
 void GpuRenderer_SetPresentLetterbox(S32 top, S32 bottom) {

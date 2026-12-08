@@ -2769,15 +2769,6 @@ static void GameMenuApplyMouseWheelDoGameMenu(U16 *ptrmenu, S16 selected, S32 wy
 void BuildGameMainMenu(S32 firstloop);
 static void DrawScreenSaveNoFlip(U8 *ptr, S32 x, S32 y);
 
-/* Harness one-shot capture of the boot-time main game menu -- the screen a
-   player sees at launch with Resume / New Game / Load / Options / Quit.
-   The normal entry point MainGameMenu() runs a while-loop with case-driven
-   side effects (Credits, PlayAcf, save-game zoom animations) that we don't
-   want under the harness; instead, replicate just the minimal setup
-   MainGameMenu does before its DoGameMenu(GameMainMenu) call, arm the
-   capture, and call DoGameMenu directly.  The capture site inside
-   DoGameMenu (added for ui menu-options) fires and returns 1000, so this
-   function returns cleanly without entering MainGameMenu's outer loop. */
 /* Out of the game into the menu: the scene, as MainLoop left it in Log, becomes the
    menu's dimmed backdrop. */
 static void ShadeSceneUnderMenu(S32 overScene) {
@@ -2801,6 +2792,7 @@ static void ShadeSceneUnderMenu(S32 overScene) {
     BoxStaticFullflip();
 }
 
+/* Harness hook: the main game menu as Esc opens it in play (GAMEMENU.H). */
 void GameMenu_PauseCapture(const char *path) {
     /* MainGameMenu after MainLoop returns on Esc, minus the save and the music. */
     StopSpeak();
@@ -2833,6 +2825,15 @@ void GameMenu_PauseCapture(const char *path) {
     RestoreTimer();
 }
 
+/* Harness one-shot capture of the boot-time main game menu -- the screen a
+   player sees at launch with Resume / New Game / Load / Options / Quit.
+   The normal entry point MainGameMenu() runs a while-loop with case-driven
+   side effects (Credits, PlayAcf, save-game zoom animations) that we don't
+   want under the harness; instead, replicate just the minimal setup
+   MainGameMenu does before its DoGameMenu(GameMainMenu) call, arm the
+   capture, and call DoGameMenu directly.  The capture site inside
+   DoGameMenu (added for ui menu-options) fires and returns 1000, so this
+   function returns cleanly without entering MainGameMenu's outer loop. */
 void GameMenu_MainCapture(const char *path) {
     char tmpFilePathScreen[ADELINE_MAX_PATH];
 

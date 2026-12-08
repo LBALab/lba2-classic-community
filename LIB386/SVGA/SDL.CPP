@@ -230,8 +230,7 @@ static bool GpuOwnsPresent(void) { return s_gpuPresent != NULL && s_gpuIsActive 
    without memory for that, the overlays are left out of the frame instead. */
 static void PresentFrameGpu(const U8 *palette) {
     S32 logOnly = FALSE;
-    const U8 *match = NULL;
-    const U8 *flat = s_gpuFlatten != NULL ? s_gpuFlatten(palette, ModeResX, ModeResY, &logOnly, &match) : NULL;
+    const U8 *flat = s_gpuFlatten != NULL ? s_gpuFlatten(palette, ModeResX, ModeResY, &logOnly) : NULL;
     const bool needsArgb = flat != NULL || (s_prePresentNeedsArgb != NULL && s_prePresentNeedsArgb()) ||
                            (s_overlayPrePresentNeedsArgb != NULL && s_overlayPrePresentNeedsArgb());
     const size_t pixels = (size_t)ModeResX * (size_t)ModeResY;
@@ -255,16 +254,15 @@ static void PresentFrameGpu(const U8 *palette) {
     }
     const U8 *src = (const U8 *)Phys;
     if (flat != NULL) {
-        /* UI over a copy of the scene: the target shows where the copy is
-           untouched and the scene has its colour, Log's colour elsewhere, its
-           black opaque. */
+        /* UI over a copy of the scene: the target shows live where the copy
+           is untouched, Log's colour elsewhere, its black opaque (the copy's
+           0, in the cutscene bars, included). */
         for (U32 y = 0; y < ModeResY; ++y) {
             const U8 *row = src + y * VideoSurfacePitch();
             const U8 *copy = flat + y * ModeResX;
-            const U8 *see = match + y * ModeResX;
             U32 *dst = argb + y * ModeResX;
             for (U32 x = 0; x < ModeResX; ++x)
-                dst[x] = (!logOnly && see[x] && row[x] == copy[x]) ? (lut[row[x]] & 0x00FFFFFFu) : lut[row[x]];
+                dst[x] = (!logOnly && row[x] != 0 && row[x] == copy[x]) ? (lut[row[x]] & 0x00FFFFFFu) : lut[row[x]];
         }
     } else {
         lut[0] &= 0x00FFFFFFu;
