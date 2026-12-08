@@ -310,6 +310,13 @@ static void cmd_timer(int argc, const char *argv[]) {
     Console_Print("Timer +%d (now %u)", delta, (unsigned int)TimerRefHR);
 }
 
+static void cmd_freeze(int argc, const char *argv[]) {
+    if (argc >= 2 && argv[1][0]) {
+        SceneFreeze_Set(strtol(argv[1], NULL, 0) != 0);
+    }
+    Console_Print("freeze: %s", SceneFreeze_IsOn() ? "ON" : "OFF");
+}
+
 static void cmd_status(int argc, const char *argv[]) {
     char linebuf[128];
     (void)argc;
@@ -2671,6 +2678,12 @@ void Console_RegisterAll(void) {
     Console_RegisterCommandEx("listsaves", cmd_listsaves, "List save games (names)", "(no args)", "Reads save/ directory.");
     Console_RegisterCommandEx("listbugs", cmd_listbugs, "List bug saves in bugs directory", "(no args)", "Reads bugs/ directory.");
     Console_RegisterCommandEx("timer", cmd_timer, "Advance timer by N ms (default 200)", "timer [ms]", "Advances high-res timer.");
+    Console_RegisterCommandEx("freeze", cmd_freeze, "Stop the game on this frame, still drawing it",
+                              "freeze [0|1]",
+                              "1 stops the simulation and holds the clock; the scene is drawn "
+                              "whole every frame, the same each time, so captures under each "
+                              "renderer show one moment. 0 carries on from it. No argument shows "
+                              "the state. Not saved.");
     Console_RegisterCommandEx("status", cmd_status, "Print island, cube, chapter, objs, FPS, pos", "(no args)",
                               "Snapshot of current game state.");
     Console_RegisterCommandEx("screenshot", cmd_screenshot, "Save next frame as PNG (no console)", "(no args)",
