@@ -202,15 +202,18 @@ int main(void) {
     Console_ScriptTick(0);
     expect_ran("1a|2a|2b|1b");
 
-    /* wait's refusals. */
+    /* wait's refusals. In a script a refused wait stops it: going on would run the
+       rest early. */
     reset();
     Console_Execute("wait 3");
     CHECK(said("only inside a script"));
     Console_ScriptRunText("wait 0; p a", "t", 0);
     CHECK(said("a whole number of ticks"));
-    expect_ran("a");
-    Console_ScriptRunText("wait 2x; p b", "t", 0);
-    expect_ran("a|b");
+    CHECK(said("the rest of it is not run"));
+    expect_ran("");
+    Console_ScriptRunText("p b; wait 2x; p c", "t", 0);
+    expect_ran("b");
+    CHECK(Console_ScriptPending(0, NULL, 0, NULL) == 0);
 
     /* exec: the file's lines go in front of the rest, and a wait inside it pauses
        the run that exec'd it. .cfg is added to a bare name; a name may hold a
@@ -431,21 +434,37 @@ int main(void) {
     Console_ScriptPoll(0, 0);
     Console_ScriptPoll(0, 0);
     expect_ran("a|b");
-    Console_ScriptPoll(1, 0); /* already ended; still waits for the tick */
-    expect_ran("a|b");
     Console_ScriptTick(0);
     expect_ran("a|b|c");
     CHECK(Console_ScriptPending(0, NULL, 0, NULL) == 0);
 
-    /* `wait 2 ticks` is `wait 2`; a third word that is neither is refused. */
+    /* A poll wait that runs out on MainLoop's poll (no drain) and then finds a menu
+       polling (drain) before the tick goes on there: the menu holds the ticks back. */
+    reset();
+    Console_ScriptRunText("wait 1 polls; p a", "t", 0);
+    Console_ScriptPoll(0, 0);
+    expect_ran("");
+    {
+        char what[64];
+        Console_ScriptPendingWhat(0, what, sizeof what);
+        CHECK(std::string(what) == "for the next tick, its polls done");
+    }
+    Console_ScriptPoll(1, 0);
+    expect_ran("a");
+    CHECK(Console_ScriptPending(0, NULL, 0, NULL) == 0);
+
+    /* `wait 2 ticks` is `wait 2`; a third word that is neither stops the run. */
     reset();
     Console_ScriptRunText("wait 2 ticks; p a; wait 2 frames; p b", "t", 0);
     Console_ScriptPoll(1, 0);
     Console_ScriptTick(0);
     expect_ran("");
     Console_ScriptTick(0);
-    expect_ran("a|b");
-    CHECK(said("wait: frames: ticks or polls"));
+    expect_ran("a");
+    CHECK(said("wait frames: ticks or polls"));
+    CHECK(Console_ScriptPending(0, NULL, 0, NULL) == 0);
+    CHECK(g_failed == "t: wait frames: ticks or polls");
+    g_failed.clear();
 
     /* waitfor: asked at each draining poll and each tick; one that holds already lets
        the run go on at once; held polls leave it alone. */
@@ -511,6 +530,22 @@ int main(void) {
     CHECK(Console_ScriptPending(0, NULL, 0, NULL) == 0);
     expect_ran("");
     CHECK(g_failed.find("waitfor menu Sound: not met in 30 seconds; on screen: something else") != std::string::npos);
+
+    /* Time a run is held (the attract reel) does not count against its waitfor. */
+    reset();
+    g_failed.clear();
+    g_clock = 1000;
+    Console_ScriptRunText("waitfor menu Sound; p late", "t", CONSOLE_SCRIPT_AUTOEXEC);
+    g_clock = 1000 + 2 * CONSOLE_SCRIPT_WAITFOR_MS;
+    Console_ScriptPoll(1, CONSOLE_SCRIPT_AUTOEXEC);
+    g_clock++;
+    Console_ScriptPoll(1, 0);
+    CHECK(Console_ScriptPending(0, NULL, 0, NULL) == 1);
+    CHECK(g_failed.empty());
+    g_cond_true = "menu Sound";
+    Console_ScriptPoll(1, 0);
+    expect_ran("late");
+    g_cond_true = "";
 
     /* A command that polls inside a poll's drain runs no script from those polls: the
        other run waiting on polls neither counts them nor drains inside the command. */

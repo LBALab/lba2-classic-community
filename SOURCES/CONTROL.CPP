@@ -699,6 +699,11 @@ void Control_ParseArgs(int *argc, char *argv[]) {
                 s_load_name ? "--load" : "--replay");
         exit(2);
     }
+    /* --demo makes every tick the attract reel's, and those never start the run. */
+    if (s_boot && s_demo) {
+        fprintf(stderr, "[control] --boot: starts at the title menu, so it takes no --demo\n");
+        exit(2);
+    }
 
     /* A batch run (one that advances ticks or quits on its own) has nobody watching the
        window, so never let focus loss stop its clock.
@@ -1062,7 +1067,15 @@ static long control_effective_ticks(void) {
 /* Keyboard polls since the last tick. Two or more means something other than MainLoop
    is polling: a menu, a dialogue, a fade. */
 static U32 s_polls_since_tick = 0;
+/* A game tick has run (not the attract reel's): before one there is no play to be in. */
+static int s_game_ticked = 0;
 static int control_key_any_down(void); /* with the key holds, below */
+
+/* The game's own loop is ticking: at most the one poll MainLoop takes each tick, and not
+   the attract reel, which ticks MainLoop with DemoSlide set. */
+static int control_in_play(void) {
+    return s_game_ticked && s_polls_since_tick <= 1 && !DemoSlide;
+}
 
 /* ASCII case folded; the game font's own bytes compare as they are. */
 static int control_cond_same(const char *a, const char *b, size_t n) {
@@ -1105,7 +1118,7 @@ static void control_cond_describe(char *why, size_t cap) {
         snprintf(why, cap, "menu %s, cursor %s", page, cursor);
     else if (GameMenu_ScriptState(&isMain, cursor, sizeof cursor))
         snprintf(why, cap, "%s, cursor %s", isMain ? "title" : "gamemenu", cursor);
-    else if (s_polls_since_tick <= 1 && !DemoSlide)
+    else if (control_in_play())
         snprintf(why, cap, "play");
     else
         snprintf(why, cap, "none of the conditions (a dialogue, a cutscene, a fade?)");
@@ -1137,9 +1150,7 @@ static int control_script_condition_1(const char *cond, char *why, size_t cap) {
     if (control_cond_word(cond, "gamemenu", &arg) && !arg[0])
         return GameMenu_ScriptState(NULL, NULL, 0);
     if (control_cond_word(cond, "play", &arg) && !arg[0])
-        /* The game's own loop is ticking: at most the one poll MainLoop takes each tick,
-           and not the attract reel, which ticks MainLoop with DemoSlide set. */
-        return s_polls_since_tick <= 1 && !DemoSlide;
+        return control_in_play();
     snprintf(why, cap, "conditions are menu [page], cursor <row>, title, gamemenu, play");
     return -1;
 }
@@ -1746,6 +1757,8 @@ int Control_UnfiredExecAt(void) {
 
 void Control_TickHook(void) {
     s_polls_since_tick = 0;
+    if (!DemoSlide)
+        s_game_ticked = 1;
     /* The deferred close from the load path, taken at the first tick the step is armed.
        A run that never arms one keeps the bracket open, which is what it had before this
        existed: such a run has no replay to disagree with, so there is nothing for the
@@ -2082,9 +2095,14 @@ int Control_KeyHold(U32 scancode, U32 delayPolls, U32 durPolls) {
         return 0;
 
     /* Drop elapsed holds so a test that arms repeatedly cannot fill the table. */
-    for (r = 0; r < s_key_hold_count; r++)
+    for (r = 0; r < s_key_hold_count; r++) {
         if (s_key_holds[r].end > s_key_poll)
             s_key_holds[w++] = s_key_holds[r];
+        else
+            /* Lifted as the expiry in ApplyHarnessKeys lifts it: a script arms keys from
+               inside a poll, ahead of that expiry, and a pad bit left set stays down. */
+            control_key_poke(s_key_holds[r].scancode, 0);
+    }
     s_key_hold_count = w;
 
     if (s_key_hold_count >= CONTROL_KEY_MAX_HOLDS)
@@ -2301,6 +2319,38 @@ static void control_stick_apply(void) {
     Joystick_SetRightStick(s_stick_x, s_stick_y);
 }
 
+/* A --boot run that quits on its own, whose scripts are done and whose keys are up while
+   no game has started, would cycle the title and its attract reel until something kills
+   it: the --tick budget counts game ticks only. Only time with a menu up (or the reel)
+   counts, so a game loading after the last key never does; then fail, saying so. */
+#define CONTROL_BOOT_IDLE_MS 2000
+static void control_boot_idle_check(void) {
+    static int idle = 0;
+    static unsigned long since = 0;
+    unsigned long now = control_script_clock();
+    int i, busy = Console_ScriptPending(CONSOLE_SCRIPT_COMMAND_LINE, NULL, 0, NULL) > 0 ||
+                  !(DemoSlide || GameMenu_ScriptState(NULL, NULL, 0) || Options_ScriptState(NULL, 0, NULL, 0));
+
+    for (i = 0; i < s_key_hold_count && !busy; i++)
+        busy = s_key_holds[i].end > s_key_poll;
+    if (busy) {
+        idle = 0;
+        return;
+    }
+    if (!idle) {
+        idle = 1;
+        since = now;
+        return;
+    }
+    if (now - since > CONTROL_BOOT_IDLE_MS) {
+        fprintf(stderr, "[control] --boot: the scripts are done and no game started in %d seconds; "
+                        "start one from the menu, or end the script with exit\n",
+                CONTROL_BOOT_IDLE_MS / 1000);
+        fflush(stderr);
+        TheEnd(PROGRAM_FAIL, "control: --boot ended at the title");
+    }
+}
+
 /* Strong override of the weak hook in LIB386/SYSTEM/KEYBOARD.CPP. Runs inside
    UpdateKeyboardState, after it has rebuilt TabKeys[0..255] from SDL and after
    GetJoys has written the joystick tail, and before GetInput's CheckKey scan. */
@@ -2313,6 +2363,8 @@ extern "C" void ApplyHarnessKeys(void) {
        of them arms now is down from the next poll. They drain here only while
        something other than MainLoop polls; in play they drain at the next tick. */
     Console_ScriptPoll(s_polls_since_tick >= 2, DemoSlide ? CONSOLE_SCRIPT_AUTOEXEC : 0);
+    if (s_boot_waiting && s_exit)
+        control_boot_idle_check();
     control_mouse_apply();
     control_wheel_apply();
     control_stick_apply();

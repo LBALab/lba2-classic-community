@@ -8,7 +8,12 @@
 #      from there, and the run ends on it at exit 0 in the save's cube.
 #   3. New Game from the title starts a new game, through the intro, with nothing in hand.
 #   4. --boot logos shows both logos first and still reaches the title.
-#   5. --boot with --load is refused: the title is where the game gets picked.
+#   5. --boot with --load is refused: the title is where the game gets picked; so is --demo,
+#      whose ticks are all the attract reel's.
+#   6. `waitfor play` does not hold before a game has ticked: one run waits on it from startup
+#      while another picks Resume Game, and it goes on in the save's cube.
+#   7. A run whose scripts end at the title without starting a game or `exit` fails, saying
+#      so, rather than cycling the title and its attract reel until it is killed.
 # Tier: medium
 TESTNAME=boot_title
 . "$(dirname "$0")/lib.sh"
@@ -67,5 +72,22 @@ boot refused 'exit\n' --boot title --load "$(engine_path "$LBA2_TEST_SAVE")" --t
 [ $? = 2 ] || fail "--boot with --load was not refused"
 grep -q -- '--boot: starts at the title menu, so it takes no --load' "$tmp/refused.err" \
     || fail "--boot with --load did not say why"
+boot refused_demo 'exit\n' --boot title --demo --tick 2 --exit
+[ $? = 2 ] || fail "--boot with --demo was not refused"
+grep -q -- '--boot: starts at the title menu, so it takes no --demo' "$tmp/refused_demo.err" \
+    || fail "--boot with --demo did not say why"
+
+# --- 6. waitfor play waits for a game ----------------------------------------------------------
+boot play 'waitfor play\nonscreen\nstatus\nexit\n' --boot title \
+    --exec 'waitfor title; key enter 2' --tick 30 --exit \
+    || fail "waitfor play from startup failed: $(tail -2 "$tmp/play.err")"
+[ "$(onscreen play)" = "play" ] || fail "waitfor play held at '$(onscreen play)', not in play"
+grep -q '^\[control\] Island: 0  Cube: 42 ' "$tmp/play.out" || fail "waitfor play went on before the save's cube"
+
+# --- 7. done at the title ----------------------------------------------------------------------
+boot idle 'waitfor title\nkey down 2\n' --boot title --tick 20 --exit
+[ $? = 0 ] && fail "a --boot run that ended at the title passed"
+grep -q -- '--boot: the scripts are done and no game started' "$tmp/idle.err" \
+    || fail "a --boot run that ended at the title did not say why: $(tail -2 "$tmp/idle.err")"
 
 pass

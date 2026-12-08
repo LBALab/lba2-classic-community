@@ -97,7 +97,7 @@ lba2cc --help                 print the player-facing flag list and exit (an unk
                               start before it, right after autoexec.cfg; --exec-at, --tick
                               and the budget count from the first tick of the game the
                               title starts (the attract demo's ticks do not count). No
-                              --load or --replay. See "Driving a menu from a script"
+                              --load, --replay or --demo. See "Driving a menu from a script"
        --tick <N>             advance N simulation ticks
        --fixed-dt <ms>        advance the clock by a constant <ms> per tick (deterministic,
                               but only in a --headless run)
@@ -739,7 +739,9 @@ lba2cc --headless --boot title --user-dir returning --fixed-dt 16 --exec-file ne
 `--tick` counts from the first tick of the game the title started. `--boot logos` shows the
 distributor and Adeline logos first. Left at the title, the attract demo starts after a minute
 of game time, which `--fixed-dt` without pacing reaches in a few seconds; `title` does not hold
-while it plays. See `test_boot_title.sh`.
+while it plays. A run with `--exit` whose scripts end at a menu, keys up, with no game started
+and no `exit`, fails after two seconds there and says so, as no tick budget can end it. See
+`test_boot_title.sh`.
 
 ### Test fixtures and goldens
 

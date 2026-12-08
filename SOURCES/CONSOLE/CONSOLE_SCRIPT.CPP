@@ -390,8 +390,12 @@ void Console_ScriptPoll(int drain, int hold) {
         if (next == NULL)
             break;
         done = next->seq;
-        if (next->flags & hold)
+        if (next->flags & hold) {
+            /* Time held (the attract reel) is not time the condition had to hold. */
+            if (next->cond[0] && s_clock != NULL)
+                next->cond_since = s_clock();
             continue;
+        }
         if (next->cond[0]) {
             if (s_clock != NULL && s_clock() - next->cond_since > CONSOLE_SCRIPT_WAITFOR_MS) {
                 char msg[SCRIPT_LINE_MAX + 256], now[160];
@@ -408,6 +412,10 @@ void Console_ScriptPoll(int drain, int hold) {
         } else if (next->wait_polls && next->wait > 0) {
             if (--next->wait > 0 || !drain)
                 continue;
+            next->wait_polls = 0;
+        } else if (next->wait_polls && drain) {
+            /* Ran out on MainLoop's poll, and a menu opened before the tick came: the
+               menu holds the ticks back, so the run goes on here. */
             next->wait_polls = 0;
         } else {
             continue; /* waiting for ticks, or a run of a tick still under way */
@@ -452,6 +460,8 @@ void Console_ScriptPendingWhat(int mask, char *what, size_t cap) {
         return;
     if (oldest->cond[0])
         snprintf(what, cap, "for %s", oldest->cond);
+    else if (oldest->wait_polls && oldest->wait == 0)
+        snprintf(what, cap, "for the next tick, its polls done");
     else
         snprintf(what, cap, "%ld %s(s)", oldest->wait, oldest->wait_polls ? "poll" : "tick");
 }
@@ -580,7 +590,9 @@ static void cmd_wait(int argc, const char *argv[]) {
         if (!strcmp(argv[2], "polls") || !strcmp(argv[2], "poll")) {
             polls = 1;
         } else if (strcmp(argv[2], "ticks") && strcmp(argv[2], "tick")) {
-            Console_Print("wait: %s: ticks or polls", argv[2]);
+            char msg[SCRIPT_LINE_MAX + 32];
+            snprintf(msg, sizeof msg, "wait %s: ticks or polls", argv[2]);
+            run_fail(s_current, msg); /* a wait that does not wait would run the rest early */
             return;
         }
     }
@@ -588,7 +600,10 @@ static void cmd_wait(int argc, const char *argv[]) {
         char *end = NULL;
         n = strtol(argv[1], &end, 10);
         if (end == argv[1] || *end != '\0' || n < 1 || n > CONSOLE_SCRIPT_MAX_WAIT) {
-            Console_Print("wait: %s: a whole number of ticks or polls, 1 to %d", argv[1], CONSOLE_SCRIPT_MAX_WAIT);
+            char msg[SCRIPT_LINE_MAX + 64];
+            snprintf(msg, sizeof msg, "wait %s: a whole number of ticks or polls, 1 to %d", argv[1],
+                     CONSOLE_SCRIPT_MAX_WAIT);
+            run_fail(s_current, msg);
             return;
         }
     }
