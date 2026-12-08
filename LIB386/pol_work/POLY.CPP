@@ -151,7 +151,7 @@ S32 Read_Next_Right(Struc_Point *PtA, Struc_Point *PtB);
    must not run for it. A hook that returns 0 leaves the poly to the software
    path, which is how the ASM equivalence tests see unchanged behaviour: the
    hook is only ever set from GpuRenderer_Init (the common layer's init, in
-   LIB386/COMMON), which the tests never reach. */
+   LIB386/GPU/GPURENDERER.CPP), which the tests never reach. */
 static FillPolyHookFn s_fillPolyHook = NULL;
 
 void Fill_Poly_SetHook(FillPolyHookFn hook) {

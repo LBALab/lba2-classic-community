@@ -13,7 +13,7 @@
 
 #include "C_EXTERN.H"
 
-#include <GL/RENDER_GL.H>    // GpuScene
+#include <GPU/RENDER_GL.H>   // GpuScene
 #include <GPU/GPURENDERER.H> // GpuRenderer_Shadow*: exterior shadow spans
 
 // One entry per screen scanline: sizes the shadow-fill span tables below and

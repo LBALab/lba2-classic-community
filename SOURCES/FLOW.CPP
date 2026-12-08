@@ -3,7 +3,7 @@
 
 #include <SYSTEM/LE.H>
 #include <GPU/GPURENDERER.H> // GpuRenderer_DrawFlowDot
-#include <GL/RENDER_GL.H>    // GpuScene
+#include <GPU/RENDER_GL.H>   // GpuScene
 #include <POLYGON/POLY.H>    // GET_ZO
 
 /*══════════════════════════════════════════════════════════════════════════*

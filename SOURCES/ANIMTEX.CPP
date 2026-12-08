@@ -1,6 +1,6 @@
 #include "C_EXTERN.H"
 
-#include "ANIMTEX.H" /* AtlasTextureDirty (defined in LIB386/GL/RENDER_GL.CPP) */
+#include "ANIMTEX.H" /* AtlasTextureDirty (defined in LIB386/GPU/GL/RENDER_GL.CPP) */
 #include "PLASMA.H"
 #include "FIRE.H"
 

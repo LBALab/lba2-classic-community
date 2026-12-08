@@ -3,7 +3,7 @@
 #include <POLYGON/POLYFILT.H>
 
 #include <GPU/GPURENDERER.H> // GpuRenderer_BeginFrame: per-frame filter latch
-#include <GL/RENDER_GL.H>    // GpuScene
+#include <GPU/RENDER_GL.H>   // GpuScene
 
 #include "DEMO_SEED.H"
 #include "FOLLOWCAM.H" /* FollowCamera: camera zones re-aim the Auto camera; the interior follow's cuts */

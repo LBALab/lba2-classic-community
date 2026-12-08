@@ -8,7 +8,7 @@ lba2.cfg key, the `renderer` console command, or More options' Graphics row
 
 ## Where the behavior lives
 
-`../LIB386/COMMON/GPURENDERER_COMMON.CPP` is the renderer's engine: it owns
+`../LIB386/GPU/GPURENDERER.CPP` is the renderer's engine: it owns
 every decision that is not drawing. It resolves each polygon type into a
 `GpuDrawParams`, batches the packed 14-byte vertices, decides when to flush
 (z-buffer fill surfaces, CLUT/fog steps, offscreen-copy and high-Z passes,
@@ -27,16 +27,26 @@ and composites the two framebuffers onto the window. It decides nothing.
 
 ## Backends
 
+Where a backend lives depends on what it needs from the host. One that runs
+on any host able to give it a surface sits beside the core in
+`../LIB386/GPU/<NAME>/`, and the core names it in `Common_TableLookup`: the
+GL backend, which loads every entry point through the platform's `gl` group.
+One that exists on a single host is that platform backend's own, under
+`../LIB386/PLATFORM/<host>/GPU/`, and the core asks the host for it through
+`window.gpu_renderer`, which returns NULL where there is none: the SDL3 GPU
+backend, which needs SDL's GPU device and window. That keeps SDL inside the
+platform backends, as CODESTYLE.md's Layers section requires.
+
 The shaders live at the backend that needs them. The SDL3 GPU backend
 compiles and cross-compiles its GLSL 450 sources in
 `../LIB386/PLATFORM/SDL3/GPU/SHADERS/*.glsl`.
 
-- **OpenGL / GLES 2.0** (`../LIB386/GL/RENDER_GL.CPP`) is functional. It
+- **OpenGL / GLES 2.0** (`../LIB386/GPU/GL/RENDER_GL.CPP`) is functional. It
   carries its shaders inline and picks the dialect at build time: `USE_GLES2`
   (defined by CMake for Android) selects the `#version 100` GLES header set,
   desktop keeps the `#version 110` GL 2.1 one. The source itself names no
   platform, so desktop and Android share the draw code. It includes no system
-  GL header and links no GL library: `../LIB386/GL/GL_API.H` declares the
+  GL header and links no GL library: `../LIB386/GPU/GL/GL_API.H` declares the
   GL 2.1 / GLES 2.0 subset it uses, and every entry point, GL 1.1's included,
   is loaded from the context through the platform's `gl` group (see Platform
   layer below), which also serves Windows, whose system GL library exports
@@ -465,7 +475,7 @@ path untouched and the ASM equivalence tests free of GPU dependencies:
   shadow + colour, `INCRUST_SYS_TEXT`, `INCRUST_CMPT` in
   `../SOURCES/OBJECT.CPP`) and `DrawBulle` (`../SOURCES/INCRUST.CPP`) try
   `TryGpuIncrustText` first and fall back to `Font` when it returns 0;
-  `GpuRenderer_DrawHudText` (`../LIB386/COMMON/GPURENDERER_COMMON.CPP`)
+  `GpuRenderer_DrawHudText` (`../LIB386/GPU/GPURENDERER.CPP`)
   mirrors `Font` / `AffMask` / `ClippingMask` — a cursor walk for ink
   bounds and the `Screen*` publication a visible glyph leaves behind (a
   fully outside glyph leaves the previous publication, spaces advance by
@@ -515,9 +525,9 @@ that drew it. The switch can run inside a present, in the middle of
 
 The GPU path draws each polygon the way the software filler for its type
 does, so a frame shows the same palette indices on either renderer.
-`Common_BuildDrawParams` (`../LIB386/COMMON/GPURENDERER_COMMON.CPP`) resolves
+`Common_BuildDrawParams` (`../LIB386/GPU/GPURENDERER.CPP`) resolves
 these per batch into `GpuDrawParams`, and the CLUT fragment shader (inline in
-`../LIB386/GL/RENDER_GL.CPP`, `../LIB386/PLATFORM/SDL3/GPU/SHADERS/clut.frag.glsl` for SDL3 GPU)
+`../LIB386/GPU/GL/RENDER_GL.CPP`, `../LIB386/PLATFORM/SDL3/GPU/SHADERS/clut.frag.glsl` for SDL3 GPU)
 applies them:
 
 - **Winding.** The textured fillers (types 8-24) draw nothing for a polygon
@@ -615,7 +625,7 @@ Two options belong to the GPU renderers. `GpuTexFilter` (cvar
 present filter for the Log layer — bodies, sprites and HUD — wherever the
 present scales it. `RenderQuality` (cvar `quality`) sets the render scale 1x,
 2x or 4x:
-`GpuRenderer_SetRenderQuality` (`../LIB386/COMMON/GPURENDERER_COMMON.CPP`)
+`GpuRenderer_SetRenderQuality` (`../LIB386/GPU/GPURENDERER.CPP`)
 rebuilds the offscreen target at the new size. The tier scales only what the
 GPU draws: body polygons decline the intake (`GpuRenderer_RenderTriangleList`
 returns 0 while `Fill_Flag_ZBuffer` is clear) and rasterize into the software
@@ -716,3 +726,18 @@ Remaining work, in order:
    under each pixel (see Matching the software fillers); SDL3 GPU still blends
    it half over the target until it copies the target under the batch the
    same way.
+4. **Shaders written twice** — the GL backend's inline GLSL 100/110 strings
+   (`s_fragSrc`, `s_clutFragSrc` and their vertex pairs in RENDER_GL.CPP) and
+   the SDL3 GPU backend's GLSL 450 sources implement the same CLUT, dither,
+   stipple and alpha-mode logic by hand, so every fix has to land in both
+   alike. Generating the GL dialects from the 450 sources (spirv-cross writes
+   GLSL 100 ES and 110) would leave one copy; it changes what GL compiles, so
+   it needs both backends compared against software.
+5. **The platform knows the renderer's contract** — the SDL3 platform
+   implements `GpuRendererBackend` from `GPU/GPURENDERER_BACKEND.H` to hand
+   it out through `window.gpu_renderer`. It is the one engine header the
+   platform library includes beyond the stated exceptions, and
+   `make arch-check` passes it only because `GPU` is not in its list of
+   engine header folders. Either the header becomes part of the platform
+   contract, beside `PLATFORM/PLATFORM.H`, or the platform hands out the
+   device and the backend moves beside the core.

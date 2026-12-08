@@ -3,7 +3,7 @@
 //──────────────────────────────────────────────────────────────────────────
 // The game renders through this API when a GPU backend is active; otherwise
 // it falls through to the software rasterizer untouched. The implementation
-// (LIB386/COMMON/GPURENDERER_COMMON.CPP) is driver-agnostic: it resolves
+// (LIB386/GPU/GPURENDERER.CPP) is driver-agnostic: it resolves
 // polygon types, packs vertices and composes frames on top of one backend
 // vtable (GPU/GPURENDERER_BACKEND.H), so the engine never names OpenGL or
 // SDL3 GPU directly. Mirrors the commonrend/glrend/sdl3gpurend split of the

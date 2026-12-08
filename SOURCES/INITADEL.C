@@ -12,7 +12,7 @@
 #include "JOYSTICK.H"
 
 #include "RES_DISCOVERY.H" /* Res_GetDiscoverySource for the Assets banner line */
-#include <GL/RENDER_GL.H>
+#include <GPU/RENDER_GL.H>
 #include <GPU/GPURENDERER.H> /* GpuRenderer boot init for the chosen backend */
 #include <SYSTEM/ANDROID.H>  /* Android_GetPreviousCrashNote for the banner */
 #include <SYSTEM/LOG.H>

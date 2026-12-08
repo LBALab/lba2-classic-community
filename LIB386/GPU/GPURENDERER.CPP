@@ -7,7 +7,7 @@
 // vertex packing, batch flush triggers, the frame composite and the readback
 // post-process (Y-flip, aZ inverse, SSAA downscale, ARGB→palette-index).
 //
-// The logic mirrors LIB386/GL/RENDER_GL.CPP, the reference driver. Semantics
+// The logic mirrors LIB386/GPU/GL/RENDER_GL.CPP, the reference driver. Semantics
 // that are behaviour-visible in the game must not drift: poly-mode mapping,
 // depth-test rules, and the SW fallbacks (body polys outside the engine's 3D
 // pass, NZW polys before the first terrain pass, menu plasma type-8 with

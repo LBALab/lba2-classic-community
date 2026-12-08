@@ -26,18 +26,11 @@ add_subdirectory(pol_work)
 add_subdirectory(SVGA)
 add_subdirectory(SYSTEM)
 
-# The GL renderer core. Built unconditionally: when GPURENDERER is on it is
-# the working backend, otherwise RENDER_GL.CPP compiles the stub set that
-# keeps every unconditional caller (WINDOW, SDL, menu, config) linkable.
-add_subdirectory(GL)
-
-# Common GPU renderer code shared by both backends. Built unconditionally for
-# the same reason as GL: its !USE_GPURENDERER half compiles the GpuRenderer_*
-# stubs that keep every unconditional caller (menu, config, RENDER_SWITCH)
-# linkable when the renderer is off. The SDL3 GPU renderer is the SDL3
-# platform backend's own (LIB386/PLATFORM/SDL3/GPU), reached through the
-# platform contract.
-add_subdirectory(COMMON)
+# The GPU renderer: its core and the GL backend, both built unconditionally
+# (see GPU/CMakeLists.txt). The SDL3 GPU renderer is the SDL3 platform
+# backend's own (LIB386/PLATFORM/SDL3/GPU), reached through the platform
+# contract.
+add_subdirectory(GPU)
 
 if(ENABLE_POLY_RECORDING OR LBA2_BUILD_TESTS)
   add_subdirectory(SNAPSHOT)

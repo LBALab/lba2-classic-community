@@ -150,7 +150,7 @@ function(add_sdl3_platform target)
     endif()
     if(ANDROID OR LBA2_GLES2)
         # The GL context's dialect, the GL renderer's build decision
-        # (LIB386/GL/CMakeLists.txt).
+        # (LIB386/GPU/GL/CMakeLists.txt).
         target_compile_definitions(${target} PRIVATE USE_GLES2)
     endif()
     if(LBA2_BUILD_TESTS)
