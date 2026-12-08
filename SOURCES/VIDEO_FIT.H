@@ -49,4 +49,40 @@ static inline void Video_ComputeCineRect(int modeX, int modeY, int fitToFrame,
     *dstY0 = (modeY - h) / 2;
 }
 
+/* Destination rectangle for a 640x480 picture shown with dialogue (#429): the
+   scripts' PCX backdrops (LM_PCX, LM_PCX_MESS_OBJ: EffectPcx, EffectPcxMess)
+   and the slideshow's stills. The same flag as the movies, so a cinematic's
+   still and its movie are framed alike:
+
+     0 - original size: the picture unscaled, centred, as Image_LoadCentered
+         puts it (the offsets are its own, so the two agree at every size).
+
+     1 - fit to screen: the largest uniform scale that fits 640x480 inside
+         modeX x modeY, then centred; the limiting axis is filled exactly and
+         the other is pillar/letter-boxed. Integer maths, so the limiting
+         axis is the frame's own size, never a rounding past it. At 640x480
+         this is the picture's own rectangle, so both branches are the
+         original layout there. */
+static inline void Video_ComputePictureRect(int modeX, int modeY, int fitToFrame,
+                                            int *dstW, int *dstH,
+                                            int *dstX0, int *dstY0) {
+    int w = 640;
+    int h = 480;
+
+    if (fitToFrame) {
+        if (modeX * 480 <= modeY * 640) { /* width limits: letterbox */
+            w = modeX;
+            h = modeX * 480 / 640;
+        } else { /* height limits: pillarbox */
+            h = modeY;
+            w = modeY * 640 / 480;
+        }
+    }
+
+    *dstW = w;
+    *dstH = h;
+    *dstX0 = (modeX - w) / 2;
+    *dstY0 = (modeY - h) / 2;
+}
+
 #endif // VIDEO_FIT_H

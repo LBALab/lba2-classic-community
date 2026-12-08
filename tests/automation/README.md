@@ -27,7 +27,7 @@ times every fixture, reports the ones over their tier's budget, and keeps the ti
 Attaching the run record to a PR that touches engine behaviour is the cheapest way to show the
 suite still passes, since CI cannot say so.
 
-112 fixtures: 55 small, 42 medium, 15 big.
+113 fixtures: 55 small, 43 medium, 15 big.
 
 | Fixture | Tier | What it pins | Also needs |
 |---|---|---|---|
@@ -140,6 +140,7 @@ suite still passes, since CI cannot say so.
 | [test_ui_menu_options_hd.sh](test_ui_menu_options_hd.sh) | small | ui menu-options @ 1280x720: the first mode the resolution menu offers where the framebuffer is taller than the 480-line authored canvas, so UI_VCENTER_OFS is non-zero and the UI floats vertically as well as horizontally. | UI goldens |
 | [test_ui_menu_options_uhd.sh](test_ui_menu_options_uhd.sh) | small | ui menu-options @ 1920x1080: the tallest framebuffer the engine accepts (ADELINE_MAX_Y_RES, which sizes TabOffLine[]), and so the largest vertical float the authored canvas ever sits at: UI_VCENTER_OFS is 300 here against 120 at 720. | UI goldens |
 | [test_ui_menu_options_wide.sh](test_ui_menu_options_wide.sh) | small | ui menu-options @ 768x480: re-renders the in-game options/pause menu at the Steam Deck render width and asserts the centred 640x480 crop of the capture is byte-identical to the existing 640 golden. | UI goldens |
+| [test_ui_pcx_fit.sh](test_ui_pcx_fit.sh) | medium | ui pcx-message: a dialogue picture fitted to the frame, or left at its own size, as the movies are (#429). | - |
 | [test_ui_video.sh](test_ui_video.sh) | small | ui video: capture the first composited frame of the INTRO cinematic, byte- compare to the committed golden. | UI goldens |
 | [test_user_dirs.sh](test_user_dirs.sh) | small | The folders the engine writes into have to exist before it writes into them, and it has to say so when one cannot be made. | - |
 | [test_walkthrough_opening.sh](test_walkthrough_opening.sh) | medium | Walkthrough e2e: drive the OPENING of the game through the engine, from a cold boot, with no savegame. | - |

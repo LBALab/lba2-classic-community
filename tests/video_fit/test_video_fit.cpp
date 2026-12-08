@@ -1,5 +1,6 @@
-/* Host conformance test for the FMV cinematic fit-rect math
- * (SOURCES/VIDEO_FIT.H, Video_ComputeCineRect).
+/* Host conformance test for the cinematic fit-rect math
+ * (SOURCES/VIDEO_FIT.H: Video_ComputeCineRect for the FMVs, and
+ * Video_ComputePictureRect for the 640x480 dialogue pictures, #429).
  *
  * PlayAcf sizes the 320x200 Smacker upscale rectangle once per playback from
  * this function. Two policies, selected by the VideoFullScreen cfg flag:
@@ -107,6 +108,55 @@ int main() {
     const int ladder[][2] = {{640, 480}, {848, 480}, {1024, 480}, {1280, 480}, {1920, 480}, {1280, 720}, {1024, 768}, {1920, 1080}};
     for (const auto &r : ladder)
         checkInvariants("fit-ladder", r[0], r[1], 1);
+
+    /* --- the 640x480 dialogue pictures (Video_ComputePictureRect, #429) ---- */
+    struct PictureCase {
+        const char *name;
+        int modeX, modeY, fit, w, h, x, y;
+    };
+    const PictureCase pictures[] = {
+        /* original size: unscaled and centred, Image_LoadCentered's offsets */
+        {"pic orig 640x480", 640, 480, 0, 640, 480, 0, 0},
+        {"pic orig 1280x720", 1280, 720, 0, 640, 480, 320, 120},
+        {"pic orig 1920x1080", 1920, 1080, 0, 640, 480, 640, 300},
+        /* fit: the limiting axis filled, the other boxed */
+        {"pic fit 640x480", 640, 480, 1, 640, 480, 0, 0},
+        {"pic fit 848x480", 848, 480, 1, 640, 480, 104, 0},   /* already fills the height */
+        {"pic fit 1280x720", 1280, 720, 1, 960, 720, 160, 0}, /* pillarbox */
+        {"pic fit 1920x1080", 1920, 1080, 1, 1440, 1080, 240, 0},
+        {"pic fit 2560x1080", 2560, 1080, 1, 1440, 1080, 560, 0},
+        {"pic fit 1366x768", 1366, 768, 1, 1024, 768, 171, 0},
+        {"pic fit 1024x768", 1024, 768, 1, 1024, 768, 0, 0},    /* 4:3: fills it */
+        {"pic fit 1280x1024", 1280, 1024, 1, 1280, 960, 0, 32}, /* taller: letterbox */
+        {"pic fit 320x240", 320, 240, 1, 320, 240, 0, 0},       /* smaller: scaled down */
+    };
+    for (const auto &c : pictures) {
+        int w = -1, h = -1, x = -1, y = -1;
+        Video_ComputePictureRect(c.modeX, c.modeY, c.fit, &w, &h, &x, &y);
+        if (w != c.w || h != c.h || x != c.x || y != c.y) {
+            std::printf("FAIL %s (%dx%d, fit=%d): got {w=%d h=%d x0=%d y0=%d}, "
+                        "want {w=%d h=%d x0=%d y0=%d}\n",
+                        c.name, c.modeX, c.modeY, c.fit, w, h, x, y, c.w, c.h, c.x, c.y);
+            failures++;
+        }
+    }
+
+    /* Fitted pictures never distort (w:h stays 4:3 to within the integer
+       division's one pixel), stay inside the frame, are centred, and fill the
+       limiting axis exactly. */
+    const int pictureLadder[][2] = {{640, 480}, {800, 600}, {848, 480}, {1024, 600}, {1280, 720}, {1280, 800}, {1280, 1024}, {1366, 768}, {1920, 1080}, {2560, 1080}, {3840, 2160}, {768, 1024}};
+    for (const auto &r : pictureLadder) {
+        int w = 0, h = 0, x = 0, y = 0;
+        Video_ComputePictureRect(r[0], r[1], 1, &w, &h, &x, &y);
+        long skew = (long)w * 480 - (long)h * 640;
+        if (skew < 0)
+            skew = -skew;
+        if (w <= 0 || h <= 0 || x < 0 || y < 0 || x + w > r[0] || y + h > r[1] || x != (r[0] - w) / 2 ||
+            y != (r[1] - h) / 2 || skew >= 640 || (w != r[0] && h != r[1])) {
+            std::printf("FAIL picture-ladder %dx%d: w=%d h=%d x0=%d y0=%d skew=%ld\n", r[0], r[1], w, h, x, y, skew);
+            failures++;
+        }
+    }
 
     if (failures != 0) {
         std::printf("test_video_fit: %d check(s) FAILED\n", failures);
