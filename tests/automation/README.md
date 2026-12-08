@@ -27,7 +27,7 @@ times every fixture, reports the ones over their tier's budget, and keeps the ti
 Attaching the run record to a PR that touches engine behaviour is the cheapest way to show the
 suite still passes, since CI cannot say so.
 
-112 fixtures: 55 small, 42 medium, 15 big.
+113 fixtures: 55 small, 43 medium, 15 big.
 
 | Fixture | Tier | What it pins | Also needs |
 |---|---|---|---|
@@ -117,6 +117,7 @@ suite still passes, since CI cannot say so.
 | [test_res_switch_cfg.sh](test_res_switch_cfg.sh) | small | Persistence: lba2.cfg's ResolutionX / ResolutionY are read at boot. | save fixture |
 | [test_res_switch_console.sh](test_res_switch_console.sh) | medium | Console verb `resolution`: drive Res_Switch through the user-facing path. | save fixture |
 | [test_res_switch_dialog.sh](test_res_switch_dialog.sh) | small | Resolution confirmation: timeout reverts; held D-pad navigation cannot activate jetpack or advance gameplay time after confirmation. | save fixture |
+| [test_retail_bazaar_holomap.sh](test_retail_bazaar_holomap.sh) | medium | The holomap bought at the White Leaf Desert bazaar must work, and stay sold. | - |
 | [test_retail_penguin_pickups.sh](test_retail_penguin_pickups.sh) | medium | Three Meca-Penguins found lying about must add one to the count, not set it to one (#749). | - |
 | [test_retail_shared_clover.sh](test_retail_shared_clover.sh) | medium | The clover boxes in the hideout under Celebration and in Island CX's secret passage must each be had once (#751). | - |
 | [test_ring_off_is_gone.sh](test_ring_off_is_gone.sh) | big | With the Auto camera off, none of its settings changes anything: the game, the camera or the picture. | - |
