@@ -31,12 +31,15 @@ The principles are structural. The contracts and the seams are read at `as_of`.
 - **Verbs call existing engine functions.** A command reaches the engine through the function a player's action would, `LoadGameNumCube`, `PlayAcf`, `DoFoundObj`, not through a console-only path. The one recorded departure is that a cube change from the console does not autosave, so a debug teleport leaves the player's slots alone.[^console-doc]
 - **Output is a parsed contract.** Harness scripts, the socket's clients and the probe sweeps match on the lines; information is appended after a value and never spliced into a prefix. See [the output decision](/decisions/console-output-is-a-parsed-contract.md).
 - **One bus, four front-ends.** `Console_Execute` is fed by the keyboard, by `--exec` and `--exec-at`, by the socket, and by a replay's command records. A verb written once answers all four, which is what makes a recording able to stand in for a harness fixture.[^console-doc]
+- **Scripts are one queue at one point.** `exec`, `autoexec.cfg`, `--exec-file`, `--exec` and `--exec-at` all start runs that execute at once until a `wait`, and the rest drains once a game tick where the replay's commands run. autoexec.cfg starts its run at startup, before the logos, and its waits hold through the attract reel. `exec` and `wait` steer and are not recorded; the commands they run are, autoexec's as `runonly <command>`, and what it set before a recording began rides in the header's settings. Every limit is named and refused with a line, never cut.[^console-doc]
+- **autoexec.cfg's settings last for the run.** `lba2.cfg` is the game's to write and `autoexec.cfg` the player's, so a setting from autoexec applies and is held back from the file at the key write, where every writer passes (`CONFIG_OVERLAY.H`).[^console-doc]
 - **A cvar belongs to the module that owns the setting.** It is registered from that module's settings table so an assignment routes through the owner's own rule, and the console cannot set a value the config file would reject. The raw registration writes unchecked and is for a global with no owner.[^console-doc]
 
 # Contracts
 
 | Contract | Statement |
 |---|---|
+| Script output | `exec: <path>` when a file runs; `autoexec.cfg: <key> <value> is for this run only; lba2.cfg keeps <old>` for each setting held back; the refusals start `exec:`, `wait:` or `script:`. |
 | Tokenizer | Splits on bytes at or below a space. No quoting, no escaping: `load Desert Island` works and `load "Desert Island"` does not. A verb's keywords share the namespace with its arguments, so every keyword a verb gains permanently steals a filename.[^console-cpp] |
 | A bool cvar with no argument toggles | The rule is "no value: for bools toggle, otherwise show current value", so a bare bool name is a write that prints the new value. In an A/B the arm that fired prints 0 and the arm that did not prints 1, which reads as the fix having broken what it fixed. Read state with something that only reads: `vargame`, `status`, `dumpstate`, `flags`.[^console-cpp] |
 | Scene-needing verbs refuse with a reason | `give` and `savebug` say why when no scene exists, a video is playing, or the cube is the phantom one. |
@@ -61,7 +64,7 @@ The principles are structural. The contracts and the seams are read at `as_of`.
 - What a bare bool name did. It toggled.
 - Whether a success line was true. `screenshot` prints its path the moment the capture is requested, and the capture runs at the end of a frame, so an engine inside a loop that never completes one answers three requests with three paths and writes nothing. Filed as #669, open. A caller cannot tell it from a capture without checking the path.
 - Whether a setting persisted, unless the verb says so.
-- That it can run without a key. There is no autoexec and no script file, so nothing runs a command without a keypress or a harness flag; on Android only a hardware keyboard opens it.
+- Where a waiting script stands while a menu is open. Ticks stand still there, so a `wait` stands still too; a script cannot yet step through a menu by itself, only through `key` holds, which count input polls.
 
 [^console-doc]: [docs/CONSOLE.md](../../CONSOLE.md), "Toggle and input", "Commands", "Implementation notes" and "Extending commands and cheats".
 [^console-cpp]: [SOURCES/CONSOLE/CONSOLE.CPP](../../../SOURCES/CONSOLE/CONSOLE.CPP), the tokenizer and the cvar branch in `Console_Execute`.

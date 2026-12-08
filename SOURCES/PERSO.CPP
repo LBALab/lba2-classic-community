@@ -2886,6 +2886,11 @@ int Lba2Main(int argc, char *argv[]) {
 
     InitAcf();
 
+    /* The player's autoexec.cfg, as Quake runs its own: once the engine is up, before
+       the logos and the title menu, so its settings hold from the first screen. */
+    if (!SaveLoadTestMode)
+        Control_RunAutoexec();
+
 #ifndef DEBUG_TOOLS
     //-------------------   logo adeline (affiche)
 
@@ -3206,7 +3211,7 @@ int Lba2Main(int argc, char *argv[]) {
             return 1;
         }
         if (Control_UnfiredExecAt() > 0) {
-            TheEnd(PROGRAM_FAIL, "control: --exec-at never ran");
+            TheEnd(PROGRAM_FAIL, "control: a command from the command line never ran");
             return 1;
         }
         TheEnd(PROGRAM_OK, "");
