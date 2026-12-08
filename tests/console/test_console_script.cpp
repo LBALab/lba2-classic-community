@@ -10,6 +10,12 @@
 #include <string>
 #include <sys/stat.h>
 #include <unistd.h>
+#ifdef _WIN32
+#include <direct.h>
+#define make_dir(p) _mkdir(p)
+#else
+#define make_dir(p) mkdir((p), 0700)
+#endif
 #include <vector>
 
 /* Not assert: the presets build Release, where NDEBUG empties it, side effects and all. */
@@ -99,7 +105,16 @@ static void expect_ran(const char *want) {
 }
 
 int main(void) {
-    char tmpl[] = "/tmp/lba2cc_script_XXXXXX";
+    /* The temp folder from the environment: a native Windows build has no /tmp. */
+    const char *base = getenv("TMPDIR");
+    if (!base || !*base)
+        base = getenv("TEMP");
+    if (!base || !*base)
+        base = getenv("TMP");
+    if (!base || !*base)
+        base = "/tmp";
+    char tmpl[1024];
+    snprintf(tmpl, sizeof tmpl, "%s/lba2cc_script_XXXXXX", base);
     CHECK(mkdtemp(tmpl));
     g_dir = tmpl;
 
@@ -303,7 +318,7 @@ int main(void) {
     expect_ran("//host/share|f|x //y");
 
     /* A file that opens but cannot be read is not called too long. */
-    mkdir((g_dir + "/folder.cfg").c_str(), 0700);
+    CHECK(make_dir((g_dir + "/folder.cfg").c_str()) == 0);
     reset();
     Console_Execute("exec folder");
     CHECK(said("cannot read"));

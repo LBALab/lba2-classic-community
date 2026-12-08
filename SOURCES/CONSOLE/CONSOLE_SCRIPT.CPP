@@ -67,22 +67,28 @@ int Console_ScriptReadFile(const char *path, char *buf, size_t cap, long *len) {
     f = fopen(path, "rb");
     if (f == NULL)
         return 0;
-    if (fseek(f, 0, SEEK_END) != 0 || (n = ftell(f)) < 0 || fseek(f, 0, SEEK_SET) != 0) {
-        fclose(f);
+    /* Read, don't ask the size first: glibc opens a folder and seeks its end to a
+       huge offset, which would read as too long. Up to one byte past the limit. */
+    n = CONSOLE_SCRIPT_MAX_BYTES - 1;
+    if ((size_t)n >= cap)
+        n = (long)cap - 1;
+    got = fread(buf, 1, (size_t)n + 1, f);
+    if (ferror(f)) {
+        fclose(f); /* opened but not read: a folder, or an I/O error, not a size */
         return 0;
     }
-    *len = n;
-    if (n >= CONSOLE_SCRIPT_MAX_BYTES || (size_t)n >= cap) {
+    if (got > (size_t)n) {
+        /* Too long: its size for the message, at least what was read. */
+        long size = (long)got;
+        if (fseek(f, 0, SEEK_END) == 0 && ftell(f) > size)
+            size = ftell(f);
         fclose(f);
+        *len = size;
         return 0;
     }
-    got = fread(buf, 1, (size_t)n, f);
     fclose(f);
-    if (got != (size_t)n) {
-        *len = -1; /* opened but not read: a folder, or an I/O error, not a size */
-        return 0;
-    }
-    buf[n] = '\0';
+    *len = (long)got;
+    buf[got] = '\0';
     return 1;
 }
 
