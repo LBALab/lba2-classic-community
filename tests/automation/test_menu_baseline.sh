@@ -6,7 +6,8 @@
 #   1. The hub and each page (Language and interface, Display and graphics, Sound, Controls and
 #      camera, Advanced and reset, More options) is captured at 640x480 in English over black and
 #      compared with its golden. The cursor row's plasma is left out of the compare, as in the
-#      other ui goldens; its colours are counted instead.
+#      other ui goldens; its colours are counted instead. So is Advanced and reset's Console row,
+#      which shows the build's version and commit and so differs on every build but one.
 #   2. On each page, Right once on every row, Down to the next, and lba2.cfg is compared with a
 #      run that only walked the page; then the same with Left, which reaches the volumes that
 #      start at the top. The rows, the menu's set lines and the keys that changed
@@ -57,6 +58,8 @@ play() {
 # Each page: its name, the cursor row's plasma at 640x480 (x,y,w,h), and the keys from the hub,
 # which opens on Language and interface.
 HUB_PLASMA=46,91,549,49
+# The Console row on Advanced and reset: "Console: <version> <commit>", centred.
+VERSION_ROW=46,240,549,37
 PAGES=(
     "Language and interface|46,119,549,49|key enter 2 0"
     "Display and graphics|46,91,549,49|key down 2 0; key enter 2 4"
@@ -101,8 +104,10 @@ capture() { # capture <name> <plasma> <keys> <golden>
     colours=$(python3 "$REPO/scripts/dev/png_hash.py" "$out" --count-colours "$mask") || fail "could not read $name's plasma"
     [ "$colours" -ge 8 ] && [ "$colours" -le 64 ] \
         || fail "$name: the cursor row at $mask holds $colours colours, outside 8..64: not a drawn plasma (capture at $out)"
-    a=$(python3 "$REPO/scripts/dev/png_hash.py" "$out" --exclude "$mask")
-    b=$(python3 "$REPO/scripts/dev/png_hash.py" "$golden" --exclude "$mask")
+    local also=()
+    [ "$name" = "Advanced and reset" ] && also=(--exclude "$VERSION_ROW")
+    a=$(python3 "$REPO/scripts/dev/png_hash.py" "$out" --exclude "$mask" "${also[@]}")
+    b=$(python3 "$REPO/scripts/dev/png_hash.py" "$golden" --exclude "$mask" "${also[@]}")
     [ "$a" = "$b" ] || fail "$name differs from $(basename "$golden") (capture at $out)"
     rm -f "$out"
 }

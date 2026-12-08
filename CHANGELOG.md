@@ -83,6 +83,10 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Developer tools
 
+- The new menu's baseline check no longer fails on every build but the one
+  its pictures came from: the Console row on Advanced and reset shows the
+  version and commit, and is left out of the comparison.
+
 - The console's `cube` command refuses a cube the game data does not have, and
   says which ones it has, instead of crashing. `cube 222` read past the end of
   the scene file and stopped the engine; a negative number, a huge one or text
