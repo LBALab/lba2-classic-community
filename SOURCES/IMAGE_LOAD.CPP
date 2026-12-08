@@ -1,4 +1,5 @@
 #include "IMAGE_LOAD.H"
+#include "VIDEO_FIT.H" /* Video_ComputePictureRect: where a fitted picture goes */
 
 #include <SVGA/SCREEN.H>
 #include <SYSTEM/HQRLOAD.H>
@@ -50,6 +51,37 @@ U32 Image_LoadCentered(const char *file, void *dest, S32 index) {
     if (size == 0)
         return 0;
     Image_CopyCenteredFromStaging(dest);
+    return size;
+}
+
+static void Image_FitFromStaging(void *destVoid, S32 fitToFrame) {
+    /* Nearest-neighbour scale of the 640x480 staging into the rectangle
+       Video_ComputePictureRect gives, stride-aware like the two above. When
+       the rectangle is the picture's own size (original size, or fit at
+       640x480) it is the centred row-copy, byte for byte. */
+    U8 *dest = (U8 *)destVoid;
+    const S32 destStride = (S32)ModeDesiredX;
+    const U8 *src = ImageStaging;
+    int w, h, x0, y0;
+
+    Video_ComputePictureRect((int)ModeDesiredX, (int)ModeDesiredY, (int)fitToFrame, &w, &h, &x0, &y0);
+    if (w == IMAGE_AUTHORED_WIDTH && h == IMAGE_AUTHORED_HEIGHT) {
+        Image_CopyCenteredFromStaging(destVoid);
+        return;
+    }
+    for (S32 y = 0; y < h; y++) {
+        const U8 *srcRow = src + ((y * IMAGE_AUTHORED_HEIGHT) / h) * IMAGE_AUTHORED_WIDTH;
+        U8 *destRow = dest + (y0 + y) * destStride + x0;
+        for (S32 x = 0; x < w; x++)
+            destRow[x] = srcRow[(x * IMAGE_AUTHORED_WIDTH) / w];
+    }
+}
+
+U32 Image_LoadFitted(const char *file, void *dest, S32 index, S32 fitToFrame) {
+    U32 size = Load_HQR(file, ImageStaging, index);
+    if (size == 0)
+        return 0;
+    Image_FitFromStaging(dest, fitToFrame);
     return size;
 }
 

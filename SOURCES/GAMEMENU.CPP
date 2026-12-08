@@ -37,6 +37,7 @@
 #include "CONFIG_FILE.H"         /* ConfigFile_MarkVSyncSetThisRun, ConfigFile_Setting (Display's rendering rows) */
 #include "RENDER_SWITCH.H"       /* Renderer_OweRedraw: the scene drawn whole after a full-screen picture */
 #include "UI_LAYOUT.H"           /* UI_CENTER_X, UI_VCENTER_OFS */
+#include "VIDEO_FIT.H"           /* Video_ComputePictureRect: where EffectPcx's picture goes */
 #include "OPTIONS/OPTIONS_RUN.H" /* the new menu: Options_Run, Options_RunMore */
 
 #include <dirent.h>
@@ -5229,8 +5230,9 @@ S32 SlideShow(void) {
 
         // charge image — clear to black first so widescreen sidebars don't keep
         // stale pixels (FadeToBlack only fades the palette). No-op at 640x480.
+        // Fitted to the frame or at its own size, as the movies (#429).
         memset(Log, 0, (size_t)ModeDesiredX * (size_t)ModeDesiredY);
-        Image_LoadCentered(tmpScrshotFilePath, Log, (n * 2));
+        Image_LoadFitted(tmpScrshotFilePath, Log, (n * 2), VideoFullScreen);
 
         // on peut pas afficher le logo LBA2 car il est dans la palette
         // du jeu
@@ -5726,12 +5728,14 @@ void EffectPcx(U8 numpcx, U8 *screen, U8 effect, U8 flagbcl) {
 
     switch (effect) {
     case PCX_FADE:
-        /* Clear the whole framebuffer to black first: Image_LoadCentered only
-           writes the centred 640x480 region, so at widescreen the sidebars
-           keep stale pixels that FadeToPal then re-indexes under the PCX
-           palette (garbage margins). No-op at 640x480 — the image fills it. */
+        /* Clear the whole framebuffer to black first: Image_LoadFitted only
+           writes the picture's rectangle, so at widescreen the bars keep
+           stale pixels that FadeToPal then re-indexes under the PCX palette
+           (garbage margins). No-op at 640x480 — the image fills it. The
+           picture is fitted to the frame, or left at its own size, as the
+           movies are (VideoFullScreen, #429). */
         memset(Log, 0, (size_t)ModeDesiredX * (size_t)ModeDesiredY);
-        if (!Image_LoadCentered(tmpFilePath, Log, numpcx))
+        if (!Image_LoadFitted(tmpFilePath, Log, numpcx, VideoFullScreen))
             TheEndCheckFile(tmpFilePath);
 
         BoxStaticFullflip();
@@ -5739,45 +5743,55 @@ void EffectPcx(U8 numpcx, U8 *screen, U8 effect, U8 flagbcl) {
         break;
 
     case PCX_V_SHADE: {
-        /* Venetian-blind reveal: load the PCX into <screen> with centering +
-           proper stride, then copy bands of rows from <screen> to Log row by
-           row to animate the reveal. CopyBlock src/dst coords are shifted by
-           the centering offsets so the reveal lines up with the centred PCX
-           content; the sidebars stay whatever was already in Log. */
-        S32 x, y;
-        const S32 xOff = ((S32)ModeDesiredX - IMAGE_AUTHORED_WIDTH) / 2;
-        const S32 yOff = ((S32)ModeDesiredY - IMAGE_AUTHORED_HEIGHT) / 2;
+        /* Venetian-blind reveal: load the PCX into <screen> where the picture
+           goes (Image_LoadFitted: fitted to the frame or at its own size, as
+           in PCX_FADE), then copy bands of rows from <screen> to Log row by
+           row to animate the reveal. CopyBlock src/dst coords are the
+           picture's rectangle, so the reveal lines up with it; the bars stay
+           whatever was already in Log. */
+        S32 sy, r, top, next;
+        int picW, picH, xOff, yOff;
 
-        if (!Image_LoadCentered(tmpFilePath, screen, numpcx))
+        Video_ComputePictureRect((int)ModeDesiredX, (int)ModeDesiredY, (int)VideoFullScreen, &picW, &picH, &xOff,
+                                 &yOff);
+        if (!Image_LoadFitted(tmpFilePath, screen, numpcx, VideoFullScreen))
             TheEndCheckFile(tmpFilePath);
 
         PaletteSync(PalettePcx);
 
-        /* The reveal below only copies the centred PCX region from <screen>
-           into Log, so clear Log to black first or the widescreen sidebars
-           show stale pixels under the new palette. At 640x480 the final frame
+        /* The reveal below only copies the picture's region from <screen>
+           into Log, so clear Log to black first or the widescreen bars show
+           stale pixels under the new palette. At 640x480 the final frame
            is unchanged (the reveal fills the whole frame); the un-revealed
            bands now wipe in from black instead of the previous frame. */
         memset(Log, 0, (size_t)ModeDesiredX * (size_t)ModeDesiredY);
 
         /* Each step below marks from its band down to the bottom of the
-           frame, so on frames taller than 480 lines the rows above the image
+           frame, so on frames taller than the picture the rows above it
            would never reach the screen and keep the previous scene. Mark
            them once; the first BoxUpdate presents them black. */
         if (yOff > 0)
             BoxStaticAdd(0, 0, (S32)ModeDesiredX - 1, yOff - 1);
 
-        for (y = 0; y <= IMAGE_AUTHORED_HEIGHT - 1; y++) {
-            CopyBlock(xOff, yOff + y, xOff + IMAGE_AUTHORED_WIDTH - 1, yOff + y + 4,
-                      screen, xOff, yOff + y, Log);
-            y += 5;
+        /* The original's 80 steps, one per 6 rows of the 640x480 picture,
+           whatever its size on screen, so the reveal takes as long: each
+           step copies its band's rows [top, next) and smears the band's last
+           row down the rest of the picture. At the picture's own size that is
+           the original's copy of rows y..y+4 and smear of row y+5 from itself
+           down, frame for frame. */
+        for (sy = 0; sy < IMAGE_AUTHORED_HEIGHT; sy += 6) {
+            top = sy * picH / IMAGE_AUTHORED_HEIGHT;
+            next = (sy + 6) * picH / IMAGE_AUTHORED_HEIGHT;
+            if (next > picH)
+                next = picH;
 
-            for (x = y; x <= IMAGE_AUTHORED_HEIGHT - 1; x++) {
-                CopyBlock(xOff, yOff + y, xOff + IMAGE_AUTHORED_WIDTH - 1, yOff + y,
-                          screen, xOff, yOff + x, Log);
+            if (next > top) {
+                CopyBlock(xOff, yOff + top, xOff + picW - 1, yOff + next - 1, screen, xOff, yOff + top, Log);
+                for (r = next; r < picH; r++)
+                    CopyBlock(xOff, yOff + next - 1, xOff + picW - 1, yOff + next - 1, screen, xOff, yOff + r, Log);
             }
 
-            BoxStaticAdd(0, yOff + y - 5, (S32)ModeDesiredX - 1, (S32)ModeDesiredY - 1);
+            BoxStaticAdd(0, yOff + top, (S32)ModeDesiredX - 1, (S32)ModeDesiredY - 1);
             WaitVideoSync();
             BoxUpdate();
         }

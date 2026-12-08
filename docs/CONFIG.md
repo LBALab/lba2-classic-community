@@ -52,7 +52,7 @@ lba2.cfg stores user preferences and last-save info. Read at startup, written at
 | FollowCamera | int | 0, 1 | 0 | Auto camera (user-facing name; Enhanced Edition–style third-person follow in exterior). Config key stays `FollowCamera` for stability. 0=classic (default), 1=auto. Also reads legacy key `AutoCameraCenter` |
 | ReverseStereo | int | 0, 1 | 0 | 0=OFF, 1=ON |
 | DetailLevel | int | 0–3 | 3 | 0=min (no rain, no sea, no horizon), 1=486, 2=base Pentium, 3=max. Drives Shadow, RainEnable, MaxPolySea, FlagDrawHorizon |
-| FullScreen | int | 0, 1 | 1 | 0=small videos, 1=fullscreen videos. Invalid values → 1 |
+| FullScreen | int | 0, 1 | 1 | Movie size, and the size of the pictures shown with dialogue (#429): 0=original size (videos 2x, pictures 640x480, centred), 1=fit to screen. Invalid values → 1 |
 | DisplayFullScreen | int | 0, 1 | 1 | 0=windowed display, 1=fullscreen display. Invalid values → 0 |
 | Renderer | int | 0–2 | 0 | Render backend: 0=software, 1=OpenGL/ES, 2=SDL3 GPU. Invalid values → 0. Honoured at boot (the window is created to match the choice); `LBA2_GPU_RENDERER=opengl\|sdl3gpu` overrides for one run without persisting. A boot that cannot start the choice draws in software for that run and keeps the choice, so the next start tries it again (a driver update may have fixed it); a runtime switch that cannot start falls back to software and stores software. A host with no surface for the choice (the null and SDL2 platforms) boots software. The `renderer` console command stores its choice at once. Cvar `gfx_renderer` (0, 1, 2), the first row of More options' Graphics group (Options → Advanced options → More options): a write switches the live renderer as the command does, and one that cannot start is stepped past on the page, so the row ends on a renderer that runs. See [RENDERER.md](RENDERER.md) |
 | GpuTexFilter | int | 0, 1 | 1 | Bilinear CLUT/overlay sampling on the GPU renderers: 0=nearest, 1=bilinear (cvar `gpu_texfilter`); the software rasterizer's smoothing is the separate `TextureFilter` key |
@@ -92,7 +92,7 @@ lba2.cfg stores user preferences and last-save info. Read at startup, written at
 | AllCameras | Scenario cameras ON/OFF | ReadConfigFile / WriteConfigFile | Options |
 | ReverseStereo | Stereo invert | ReadVolumeSettings / WriteVolumeSettings | Options, cvar `snd_reverse_stereo` |
 | DetailLevel | Graphics detail (0–3) | ReadConfigFile / WriteConfigFile | Options |
-| FullScreen | Video playback size | ReadConfigFile / WriteConfigFile | Options → Advanced options |
+| FullScreen | Video playback size, and dialogue pictures' | ReadConfigFile / WriteConfigFile | Options → Advanced options |
 | DisplayFullScreen | Window/display fullscreen toggle | ReadConfigFile / WriteConfigFile | Options → Advanced options |
 | FlagDisplayText | Show subtitles during voice | ReadConfigFile / WriteConfigFile | Options → Advanced options |
 | WaveVolume, VoiceVolume, MusicVolume, MasterVolume | Volume sliders | ReadVolumeSettings / WriteVolumeSettings | Options → Sound volume, cvars `snd_wave` `snd_voice` `snd_music` `snd_master` |
