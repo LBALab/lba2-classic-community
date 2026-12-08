@@ -834,7 +834,7 @@ static void ApplyReverseStereo(S32 value) { InverseStereoSample(value); }
    all is the header's `mode.audio`. */
 static const T_SETTING AudioSettings[] = {
     {"WaveVolume", NULL, "snd_wave", &SampleVolume, SETTING_CLAMP, DEF_SAMPLE_VOLUME, 0, 127, NULL, NULL, NULL, NULL,
-     "Sound-effect volume (0-127)", SETTING_NOT_RECORDED},
+     "Sound-effect and movie volume (0-127)", SETTING_NOT_RECORDED},
     {"VoiceVolume", NULL, "snd_voice", &VoiceVolume, SETTING_CLAMP, DEF_VOICE_VOLUME, 0, 127, NULL, NULL, NULL, NULL,
      "Speech volume (0-127)", SETTING_NOT_RECORDED},
     {"MusicVolume", NULL, "snd_music", &JingleVolume, SETTING_CLAMP, DEF_JINGLE_VOLUME, 0, 127, NULL, NULL,

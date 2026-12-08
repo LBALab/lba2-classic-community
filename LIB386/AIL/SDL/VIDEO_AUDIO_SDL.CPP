@@ -1,9 +1,16 @@
 #include <AIL/VIDEO_AUDIO.H>
 #include "AUDIO_DEVICE.H"
+#include "STREAM_SDL.H"
 #include <stdlib.h>
 #include <string.h>
 
 static AILAudioStream *videoStream = NULL;
+static S32 videoVolume = 127;
+
+static void ApplyVideoVolume(void) {
+    if (videoStream)
+        AILAudio_Gain(videoStream, (float)videoVolume / 127.0f);
+}
 
 S32 StartVideoAudio(S32 freq, S32 channels, S32 is16bit) {
     StopVideoAudio();
@@ -19,6 +26,7 @@ S32 StartVideoAudio(S32 freq, S32 channels, S32 is16bit) {
         AIL_Log("SDL AIL: Could not open video audio stream: %s", AIL_GetError());
         return 0;
     }
+    ApplyVideoVolume();
     /* Leave paused until ResumeVideoAudio() after pre-fill (avoids stutter like lba2-classic-ida's SoLoud buffer) */
     return 1;
 }
@@ -39,6 +47,25 @@ void PushVideoAudio(const void *data, U32 sizeBytes) {
     /* If stream is 16-bit we push as-is; if 8-bit we push as-is (AIL_AUDIO_U8). */
     AILAudio_Put(videoStream, data, (int)sizeBytes);
 }
+
+void ChangeVolumeVideoAudio(S32 volume) {
+    if (volume < 0)
+        volume = 0;
+    if (volume > 127)
+        volume = 127;
+    videoVolume = volume;
+    ApplyVideoVolume();
+}
+
+#ifdef LBA2_MUSIC_TESTS
+float VideoAudio_TestGain(void) {
+#if defined(LBA2_USE_SDL2) || defined(LBA2_AIL_XAUDIO2)
+    return -1.0f;
+#else
+    return videoStream ? SDL_GetAudioStreamGain(videoStream) : -1.0f;
+#endif
+}
+#endif
 
 void StopVideoAudio(void) {
     if (videoStream) {

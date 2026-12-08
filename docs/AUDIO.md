@@ -173,7 +173,10 @@ Each sound backend implements this contract. SDL provides real audio; NULL and M
 | `ResumeVideoAudio` | `void ResumeVideoAudio(void)` |
 | `PauseVideoAudio` | `void PauseVideoAudio(void)` |
 | `PushVideoAudio` | `void PushVideoAudio(const void *data, U32 sizeBytes)` |
+| `ChangeVolumeVideoAudio` | `void ChangeVolumeVideoAudio(S32 volume)` |
 | `StopVideoAudio` | `void StopVideoAudio(void)` |
+
+`ChangeVolumeVideoAudio` takes 0 (silent) to 127 (as recorded) and clamps the rest; SDL sets the stream's gain to `volume / 127`, linear like the sample mix. The value outlives the stream, so one set before `StartVideoAudio` applies to the stream it opens. `PlayAcf` ([PLAYACF.CPP](../SOURCES/PLAYACF.CPP)) gives it the sound-effect volume scaled by the master volume, `BoundRegleTrois(0, MasterVolume, 127, SampleVolume)`, as the 1997 code gave Smacker's `SmackVolumePan`: a movie's track mixes music, effects and speech, and it follows the effects row. It does so when the stream opens and again when a movie frozen by the console resumes, so a volume written in the console while frozen is heard.
 
 ---
 
@@ -294,7 +297,7 @@ The original tested `TEMPETE_ACTIVE` (chapter < 2 OR `FlagRain`), which has no i
 
 ### Master volume and stream coupling
 
-In the original Miles wrapper (`LIB386/AIL/MILES/SAMPLE.CPP`), `SetMasterVolumeSample` called `ChangeVolumeStream(GetVolumeStream())` to re-apply stream volume whenever master changed. The SDL backend does NOT do this -- master volume for streams is applied at the engine level via the `SetVolumeJingle` macro (which embeds `MasterVolume` scaling). This means any call to `SetMasterVolumeSample` must be paired with `SetVolumeJingle(JingleVolume)` at the call site, or the stream volume won't update. All current call sites are covered (`ApplyMasterVolume`, which the settings table fires on a master write and `ReadVolumeSettings` calls at boot, and the master slider in `GAMEMENU.CPP`). Adding the coupling inside the backend would require including engine headers, violating the architecture.
+In the original Miles wrapper (`LIB386/AIL/MILES/SAMPLE.CPP`), `SetMasterVolumeSample` called `ChangeVolumeStream(GetVolumeStream())` to re-apply stream volume whenever master changed. The SDL backend does NOT do this -- master volume for streams is applied at the engine level via the `SetVolumeJingle` macro (which embeds `MasterVolume` scaling). This means any call to `SetMasterVolumeSample` must be paired with `SetVolumeJingle(JingleVolume)` at the call site, or the stream volume won't update. All current call sites are covered (`ApplyMasterVolume`, which the settings table fires on a master write and `ReadVolumeSettings` calls at boot, and the master slider in `GAMEMENU.CPP`). Adding the coupling inside the backend would require including engine headers, violating the architecture. The movies' stream is told the same way, from `PlayAcf` (see [VIDEO_AUDIO.H](#video_audioh----video-soundtrack-smacker)).
 
 ### Music pause and resume are a reversible pair
 
