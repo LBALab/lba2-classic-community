@@ -23,7 +23,9 @@ extern "C" {
  * starts a run of its own.
  *
  * Ticks stand still while a menu or a dialogue has the frame, so a waiting run waits
- * through it. Counting input polls inside menus is a later step.
+ * through it. Counting input polls inside menus is a later step. autoexec.cfg runs at
+ * startup, before the logos and the title menu, where no tick passes: a `wait` there
+ * holds the rest of it until a game is under way.
  *
  * Neither `exec` nor `wait` is recorded by a session recording; the commands a
  * script runs are, at the tick they ran. A replay therefore needs neither the file
@@ -46,10 +48,14 @@ extern "C" {
    for the run to pass (Console_ScriptPending's mask).
    NO_INLINE_COMMENTS: the run's own text is a command line, where `//` may start an
    argument (a UNC path); only a command that begins with `//` is a comment. A file
-   it execs still takes comments after its commands. */
+   it execs still takes comments after its commands.
+   AUTOEXEC: the player's autoexec.cfg. Its waits count the player's game ticks, so
+   the engine holds it while the title screen's attract reel plays
+   (Console_ScriptTick's `hold`). */
 #define CONSOLE_SCRIPT_OVERLAY 1
 #define CONSOLE_SCRIPT_COMMAND_LINE 2
 #define CONSOLE_SCRIPT_NO_INLINE_COMMENTS 4
+#define CONSOLE_SCRIPT_AUTOEXEC 8
 
 /* How a recording stores a command from an OVERLAY run. The console keeps 255
    characters of a line, so such a command is refused from 255 less this prefix:
@@ -75,8 +81,9 @@ int Console_ScriptRunFile(const char *path, const char *label, int flags);
    (*len = its size). For a caller that has to refuse before the engine boots. */
 int Console_ScriptReadFile(const char *path, char *buf, size_t cap, long *len);
 
-/* One game tick: each waiting run counts down, and a run whose wait ends drains. */
-void Console_ScriptTick(void);
+/* One game tick: each waiting run counts down, and a run whose wait ends drains.
+   Runs whose flags include any of `hold` neither count down nor drain this tick. */
+void Console_ScriptTick(int hold);
 
 /* Runs still holding commands whose flags include all of `mask` (0 for every run).
    When `label` is not NULL it gets the oldest one's label, and `*wait` its remaining

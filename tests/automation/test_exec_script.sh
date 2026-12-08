@@ -11,9 +11,13 @@
 #      An `exit` from autoexec.cfg still saves what the player changed before it.
 #   3. A script still waiting when the run ends fails it, and so does one the console refused;
 #      a missing --exec-file refuses the run.
-#   4. A replay does not run autoexec.cfg: the recording already holds the lines it ran, as
-#      `runonly`, so replaying it into a folder with no autoexec.cfg saves none of them.
-#   5. The attract reel (--demo, DemoSlide) does not spend autoexec.cfg.
+#   4. A replay does not run autoexec.cfg. A recording started after it carries its settings in
+#      the header, which the replay borrows; a line autoexec runs during the recording is held as
+#      `runonly`. Replayed into a folder with no autoexec.cfg, neither saves anything.
+#   5. A wait in autoexec.cfg counts the player's ticks: the attract reel (--demo) does not run
+#      the rest of it.
+#   6. autoexec.cfg runs at startup, before the game: an `exit` in it ends the run before a
+#      recording asked for on the command line has begun.
 # Tier: medium
 TESTNAME=exec_script
 . "$(dirname "$0")/lib.sh"
@@ -104,6 +108,8 @@ rec="$tmp/auto.rec"
 run recorded "$SET" --load "$(engine_path "$LBA2_TEST_SAVE")" --record "$(engine_path "$rec")" --tick 40 --exit \
     || fail "the recording run failed"
 grep -q 'exec: .*autoexec.cfg' "$tmp/recorded.out" || fail "autoexec.cfg did not run in the recorded session"
+# autoexec ran at startup, before the recording began: its setting is in the header.
+LC_ALL=C grep -aq 'settings.FollowCamEaseMs=450' "$rec" || fail "the recording's header does not carry autoexec.cfg's setting"
 d="$tmp/recorded"
 ctl --user-dir "$(engine_path "$d")" --language English --no-audio --fixed-dt 16 \
     --load "$(engine_path "$LBA2_TEST_SAVE")" --replay "$(engine_path "$rec")" --tick 60 --exit \
@@ -111,20 +117,46 @@ ctl --user-dir "$(engine_path "$d")" --language English --no-audio --fixed-dt 16
 ! grep -q 'exec: .*autoexec.cfg' "$tmp/replay.out" || fail "the replay ran autoexec.cfg a second time"
 grep -q 'replay ended' "$tmp/replay.out" || fail "the replay printed no summary"
 grep -q 'first hash mismatch -1,' "$tmp/replay.out" || fail "the replay diverged: $(grep -m1 'replay ended' "$tmp/replay.out")"
-# The recorder held autoexec's line as run-only, so the replay ran it from the recording.
-LC_ALL=C grep -aq 'runonly cam_ease_ms 450' "$rec" || fail "the recording did not carry autoexec.cfg's line as runonly"
-# Replayed into a folder with no autoexec.cfg, the recorded lines still last only for the run.
+# Replayed into a folder with no autoexec.cfg, the header's setting is borrowed and given back.
 d="$tmp/replayfresh"
 mkdir -p "$d"
 ctl --user-dir "$(engine_path "$d")" --language English --no-audio --fixed-dt 16 \
     --load "$(engine_path "$LBA2_TEST_SAVE")" --replay "$(engine_path "$rec")" --tick 60 --exit \
     >"$tmp/replayfresh.out" 2>&1 </dev/null || fail "the replay into a fresh folder failed"
 grep -q 'first hash mismatch -1,' "$tmp/replayfresh.out" || fail "the fresh replay diverged: $(grep -m1 'replay ended' "$tmp/replayfresh.out")"
+grep -q 'borrowed for this replay: settings.FollowCamEaseMs=450' "$tmp/replayfresh.out" \
+    || fail "the fresh replay did not run at autoexec.cfg's setting"
 cfg replayfresh | grep -qx 'FollowCamEaseMs: 300' || fail "a replay saved autoexec.cfg's ease setting"
 cfg replayfresh | grep -qx 'VSync: 1' || fail "a replay saved autoexec.cfg's vsync"
 
-# --- 5. the attract reel leaves autoexec.cfg for the game -------------------------------------
-run demo 'help cube\n' --demo --exec "cube 193" --tick 5 --exit || fail "the --demo run failed"
-! grep -q 'exec: .*autoexec.cfg' "$tmp/demo.out" || fail "the attract reel spent autoexec.cfg"
+# A line autoexec runs after a wait, during the recording, is recorded as run-only, and its
+# replay into a fresh folder saves nothing.
+rec="$tmp/late.rec"
+run late 'wait 3\ncam_ease_ms 450\n' --load "$(engine_path "$LBA2_TEST_SAVE")" --record "$(engine_path "$rec")" \
+    --tick 40 --exit || fail "the late recording run failed"
+LC_ALL=C grep -aq 'runonly cam_ease_ms 450' "$rec" || fail "the recording did not carry autoexec.cfg's late line as runonly"
+d="$tmp/latefresh"
+mkdir -p "$d"
+ctl --user-dir "$(engine_path "$d")" --language English --no-audio --fixed-dt 16 \
+    --load "$(engine_path "$LBA2_TEST_SAVE")" --replay "$(engine_path "$rec")" --exec-at 50 "cam_ease_ms" \
+    --tick 60 --exit >"$tmp/latefresh.out" 2>&1 </dev/null || fail "the late replay failed"
+grep -q 'first hash mismatch -1,' "$tmp/latefresh.out" || fail "the late replay diverged: $(grep -m1 'replay ended' "$tmp/latefresh.out")"
+# Asked after the replay ends (tick 50, the recording is 40): the recorded line ran.
+grep -q '^\[control\] cam_ease_ms = 450' "$tmp/latefresh.out" || fail "the late replay did not run the recorded line"
+cfg latefresh | grep -qx 'FollowCamEaseMs: 300' || fail "the late replay saved autoexec.cfg's ease setting"
 
-pass "autoexec, --exec-file, --exec and --exec-at ran in order with exec and wait; autoexec's settings stayed out of lba2.cfg while --exec's were saved; an exit from autoexec kept the player's change; an unfinished, a refused and a missing script failed; a replay left autoexec alone and saved none of its settings; the attract reel left it for the game"
+# --- 5. the attract reel does not count as autoexec's ticks -------------------------------------
+run demo 'wait 1\nhelp cube\n' --demo --exec "cube 193" --tick 5 --exit || fail "the --demo run failed"
+grep -q 'exec: .*autoexec.cfg' "$tmp/demo.out" || fail "autoexec.cfg did not run at startup under --demo"
+! grep -q '^\[control\] cube - ' "$tmp/demo.out" || fail "the attract reel ran what autoexec.cfg left waiting"
+# Control: the same file in a game runs the rest within those ticks.
+run democtl 'wait 1\nhelp cube\n' --load "$(engine_path "$LBA2_TEST_SAVE")" --tick 5 --exit || fail "the game run failed"
+grep -q '^\[control\] cube - ' "$tmp/democtl.out" || fail "control: autoexec.cfg's rest did not run in a game"
+
+# --- 6. at startup --------------------------------------------------------------------------------
+run early 'help cube\nexit\n' --load "$(engine_path "$LBA2_TEST_SAVE")" --record "$(engine_path "$tmp/early.rec")" \
+    --tick 20 --exit || fail "the early exit run failed: $(tail -2 "$tmp/early.err")"
+grep -q '^\[control\] cube - ' "$tmp/early.out" || fail "autoexec.cfg did not run before its exit"
+[ ! -e "$tmp/early.rec" ] || fail "autoexec.cfg ran after the game began: the recording had started"
+
+pass "autoexec, --exec-file, --exec and --exec-at ran in order with exec and wait; autoexec's settings stayed out of lba2.cfg while --exec's were saved; an exit from autoexec kept the player's change; an unfinished, a refused and a missing script failed; a replay left autoexec alone, borrowed its settings from the header and saved none of them; the attract reel did not count as its ticks; it ran at startup, before the game"

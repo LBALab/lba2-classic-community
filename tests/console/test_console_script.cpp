@@ -149,11 +149,11 @@ int main(void) {
         CHECK(Console_ScriptPending(0, label, sizeof label, &w) == 1);
         CHECK(!strcmp(label, "t") && w == 2);
     }
-    Console_ScriptTick();
+    Console_ScriptTick(0);
     expect_ran("a");
-    Console_ScriptTick();
+    Console_ScriptTick(0);
     expect_ran("a|b");
-    Console_ScriptTick();
+    Console_ScriptTick(0);
     expect_ran("a|b|c");
     CHECK(Console_ScriptPending(0, NULL, 0, NULL) == 0);
 
@@ -161,11 +161,11 @@ int main(void) {
     reset();
     Console_ScriptRunText("wait; p 1a; wait 2; p 1b", "one", 0);
     Console_ScriptRunText("wait; p 2a; wait; p 2b", "two", 0);
-    Console_ScriptTick();
+    Console_ScriptTick(0);
     expect_ran("1a|2a");
-    Console_ScriptTick();
+    Console_ScriptTick(0);
     expect_ran("1a|2a|2b");
-    Console_ScriptTick();
+    Console_ScriptTick(0);
     expect_ran("1a|2a|2b|1b");
 
     /* wait's refusals. */
@@ -186,7 +186,7 @@ int main(void) {
     reset();
     Console_ScriptRunText("p o1; exec inner; p o2; exec two words", "t", 0);
     expect_ran("o1|i1");
-    Console_ScriptTick();
+    Console_ScriptTick(0);
     expect_ran("o1|i1|i2|o2|spaced");
 
     /* exec typed outside any run starts one of its own. */
@@ -194,7 +194,7 @@ int main(void) {
     Console_Execute("exec inner");
     expect_ran("i1");
     CHECK(Console_ScriptPending(0, NULL, 0, NULL) == 1);
-    Console_ScriptTick();
+    Console_ScriptTick(0);
     expect_ran("i1|i2");
 
     /* Refused names, a missing file. */
@@ -278,8 +278,8 @@ int main(void) {
     /* The recorder sees what ran, never exec or wait. */
     reset();
     Console_ScriptRunText("p a; exec inner; wait; p b", "t", 0);
-    Console_ScriptTick();
-    Console_ScriptTick();
+    Console_ScriptTick(0);
+    Console_ScriptTick(0);
     for (size_t i = 0; i < g_rec.size(); i++)
         CHECK(g_rec[i].compare(0, 4, "exec") != 0 && g_rec[i].compare(0, 4, "wait") != 0);
     CHECK(g_rec.size() == 4); /* p a, p i1, p i2, p b */
@@ -363,6 +363,20 @@ int main(void) {
         Console_ScriptRunText(over.c_str(), "--exec", 0);
         CHECK(g_ran.size() == 1);
     }
+
+    /* A held run neither counts down nor drains; once let go it resumes where it
+       stood, and a run without the flag goes on meanwhile. */
+    reset();
+    Console_ScriptRunText("wait 2; p held", "autoexec.cfg", CONSOLE_SCRIPT_OVERLAY | CONSOLE_SCRIPT_AUTOEXEC);
+    Console_ScriptRunText("wait 2; p free", "--exec", 0);
+    Console_ScriptTick(CONSOLE_SCRIPT_AUTOEXEC);
+    Console_ScriptTick(CONSOLE_SCRIPT_AUTOEXEC);
+    Console_ScriptTick(CONSOLE_SCRIPT_AUTOEXEC);
+    expect_ran("free");
+    Console_ScriptTick(0);
+    expect_ran("free");
+    Console_ScriptTick(0);
+    expect_ran("free|held");
 
     unlink((g_dir + "/commented.cfg").c_str());
     unlink((g_dir + "/inner.cfg").c_str());

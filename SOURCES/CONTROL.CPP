@@ -79,9 +79,10 @@ static int s_have_exec_file = 0;
 static char s_exec_file_label[CONTROL_EXEC_MAX];
 static char s_exec_file[CONSOLE_SCRIPT_MAX_BYTES];
 
-/* autoexec.cfg in the user folder runs once, at the first game tick, ahead of the
-   command line's own commands so they win. --no-autoexec skips it, and a replay
-   never runs it: the recording already holds the lines it ran. */
+/* autoexec.cfg in the user folder runs once, at startup (Control_RunAutoexec), so
+   the command line's own commands, which run at the first game tick, win.
+   --no-autoexec skips it, and so does a --replay: the recording's header carries the
+   settings it was made under, and its commands the lines that ran during it. */
 #define CONTROL_AUTOEXEC_NAME "autoexec.cfg"
 static int s_no_autoexec = 0;
 static int s_autoexec_done = 0;
@@ -1033,20 +1034,18 @@ static void control_run_exec(void) {
         control_run_commands(s_exec, "--exec", CONSOLE_SCRIPT_NO_INLINE_COMMENTS);
 }
 
-/* Once, at the first game tick of a game, armed or not. A missing file is the usual
-   case and says nothing. The title screen's attract reel ticks MainLoop too, with
-   DemoSlide set until a game is started or loaded; autoexec waits for that game
-   rather than spending itself on the reel. */
-static void control_run_autoexec(void) {
+/* Once, at startup, before the logos and the title menu, armed or not, as Quake
+   runs its autoexec. A missing file is the usual case and says nothing. What
+   follows a `wait` runs on game ticks; the title screen's attract reel ticks
+   MainLoop too, with DemoSlide set, and the tick hook holds autoexec through it. */
+void Control_RunAutoexec(void) {
     char path[ADELINE_MAX_PATH];
     char dir[ADELINE_MAX_PATH];
     FILE *f;
 
-    if (s_autoexec_done || DemoSlide)
+    if (s_autoexec_done || s_no_autoexec || s_replay_path)
         return;
     s_autoexec_done = 1;
-    if (s_no_autoexec || Record_IsReplaying())
-        return;
     GetDefaultUserDir(dir);
     snprintf(path, sizeof path, "%s%s%s", dir,
              (dir[0] && dir[strlen(dir) - 1] != '/' && dir[strlen(dir) - 1] != '\\') ? "/" : "",
@@ -1057,11 +1056,12 @@ static void control_run_autoexec(void) {
     fclose(f);
     /* In the log as well, where a player who never opens the console can see it ran. */
     Log_Info("Autoexec   %s", path);
-    /* A harness run mirrors it like its own commands, so a fixture sees what ran. */
-    if (s_armed)
+    /* A harness run mirrors it like its own commands, so a fixture sees what ran. At
+       startup the harness is asked for (s_active) but not armed yet. */
+    if (s_active)
         Console_SetLineSinkForTests(control_console_echo);
     Console_EnsureRegistered();
-    Console_ScriptRunFile(path, CONTROL_AUTOEXEC_NAME, CONSOLE_SCRIPT_OVERLAY);
+    Console_ScriptRunFile(path, CONTROL_AUTOEXEC_NAME, CONSOLE_SCRIPT_OVERLAY | CONSOLE_SCRIPT_AUTOEXEC);
 }
 
 /* Fire any --exec-at whose tick has come. `tick` is 0-based, matching --verbose and
@@ -1578,8 +1578,7 @@ void Control_TickHook(void) {
            all. The step above is minted either way, so this is the same point in the
            frame as the drain below. */
         Record_ExecHook();
-        Console_ScriptTick();
-        control_run_autoexec();
+        Console_ScriptTick(DemoSlide ? CONSOLE_SCRIPT_AUTOEXEC : 0);
         return;
     }
     s_hook_calls++;
@@ -1620,9 +1619,9 @@ void Control_TickHook(void) {
        clock inline, because a modal's inner loop presents and every present is a step. */
     Record_ExecHook();
     /* Waiting scripts first: one started below has already run as far as it can this
-       tick. Then autoexec, then the command line, which therefore wins. */
-    Console_ScriptTick();
-    control_run_autoexec();
+       tick. autoexec.cfg ran at startup, so the command line wins over it, but for
+       what autoexec left waiting past this tick. */
+    Console_ScriptTick(DemoSlide ? CONSOLE_SCRIPT_AUTOEXEC : 0);
     if (s_hook_calls == 1)
         control_run_exec();
     control_run_exec_at(s_hook_calls - 1);

@@ -140,8 +140,8 @@ distributor/Adeline logos. Flags that only describe the environment (`--headless
 `--no-autosave`, `--resolution`, `--language`, `--no-audio`, `--vsync`) do not, so
 `lba2cc --headless` on its own is still just the game, with no window.
 
-Order of operations: `--load` (or a fresh start) → first tick runs `autoexec.cfg`, then
-`--exec-file`, then `--exec` → advance to N ticks → `--dump-state` + `--screenshot` →
+Order of operations: `autoexec.cfg` at startup → `--load` (or a fresh start) → first tick
+runs `--exec-file`, then `--exec` → advance to N ticks → `--dump-state` + `--screenshot` →
 `--exit`. A script still waiting when the run ends fails it, as an `--exec-at` the run
 never reached does.
 

@@ -85,7 +85,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - The console runs scripts. `exec <file>` runs a file of console commands
   from the user folder, and `wait <ticks>` inside one runs the rest later.
-  An `autoexec.cfg` there runs when a game first starts; the settings it
+  An `autoexec.cfg` there runs at startup, as Quake's does; the settings it
   changes last for that run and `lba2.cfg` keeps its own, so deleting the file
   undoes them. `--exec-file <file>` runs a script from the command line, and
   `--exec` and `--exec-at` take `wait` too; `--no-autoexec` skips the file.

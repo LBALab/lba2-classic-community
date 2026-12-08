@@ -2886,6 +2886,11 @@ int Lba2Main(int argc, char *argv[]) {
 
     InitAcf();
 
+    /* The player's autoexec.cfg, as Quake runs its own: once the engine is up, before
+       the logos and the title menu, so its settings hold from the first screen. */
+    if (!SaveLoadTestMode)
+        Control_RunAutoexec();
+
 #ifndef DEBUG_TOOLS
     //-------------------   logo adeline (affiche)
 

@@ -280,7 +280,7 @@ int Console_ScriptRunFile(const char *path, const char *label, int flags) {
     return Console_ScriptRunText(buf, label ? label : path, flags);
 }
 
-void Console_ScriptTick(void) {
+void Console_ScriptTick(int hold) {
     unsigned long upto = s_seq;
     unsigned long done = 0;
 
@@ -297,6 +297,8 @@ void Console_ScriptTick(void) {
         if (next == NULL)
             break;
         done = next->seq;
+        if (next->flags & hold)
+            continue;
         if (next->wait > 0 && --next->wait > 0)
             continue;
         run_drain(next);
@@ -492,7 +494,7 @@ void Console_ScriptRegister(void) {
                               "Reads <file> from the user folder (.cfg is added when the name has no "
                               "extension): one command per line or separated by ;, // starts a "
                               "comment. Inside a script its lines run before the rest. autoexec.cfg "
-                              "there runs when a game first starts.");
+                              "there runs at startup.");
     Console_RegisterCommandEx("wait", cmd_wait, "Pause a script for game ticks",
                               "wait [ticks]",
                               "Only inside a script. The rest of the script runs that many game ticks "
