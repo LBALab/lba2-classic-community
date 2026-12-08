@@ -580,7 +580,7 @@ under a software backend; under a GPU backend, the frame the window showed (the 
 present drawn again and read back), or Log composed over a colour readback of the offscreen
 target, with a warning, when something changed the target since — the same write
 `--screenshot` uses, so the capture shows the frame the player sees rather than the overlay
-alone. Two write their own buffer instead: `ui inventory` reads `Screen`, and `ui video`
+alone. The menu verbs write `Phys` on software, and the window under a GPU backend. `ui video`
 writes, once the movie frame is presented, the window under a GPU backend and otherwise Log
 with the cinematic's own palette. The
 world-space `--dump-state` is the guardrail for *simulation* state; these are the guardrail
@@ -598,6 +598,7 @@ disturb.
 | `ui menu-camera <path>` | The Camera page opened from Advanced options (Outdoors, Indoors) |
 | `ui menu-main <path>` | The boot-time main menu (Resume / New Game / Load / Options / Quit) |
 | `ui menu-main-options <path>` | Options entered from the boot main menu |
+| `ui menu-pause <path>` | The main game menu as Esc opens it in play, over the dimmed scene; the game resumes after |
 | `ui display <path>` | The Display submenu (resolution, vsync, renderer, filter rows) |
 | `ui resolution <path>` | The resolution catalog submenu |
 | `ui config <path>` | The controls-remapping screen over the boot-menu backdrop |
@@ -765,7 +766,7 @@ following:
   normal call site and replicate everything it does, gated on capture-armed so
   non-harness callers see no behaviour change.
 
-- **Distinguish the composed page from the visible frame.** `Log` is the render buffer, `Screen` is the clean backdrop, and `BoxUpdate` copies dirty rectangles to persistent `Phys` for presentation. Most modal captures read `Log`; inventory's render path leaves `Screen` valid. Menu captures read `Phys` so missing backdrop updates cannot hide behind a correct offscreen image. They hide the menu pointer and present once more first, so a host pointer crossing the window does not end up in the capture. Every menu verb (`menu-options`, `menu-advanced`, `menu-camera`, `menu-main`, `menu-main-options`, `display`, `resolution`) also compares the entire indexed `Phys` and `Log` buffers at capture time and reports `presented_matches_rendered=1` only if every visible pixel matches the composed page.
+- **Distinguish the composed page from the visible frame.** `Log` is the render buffer, `Screen` is the clean backdrop, and `BoxUpdate` copies dirty rectangles to persistent `Phys` for presentation. Most modal captures read `Log`, the inventory's included: `Screen` holds only the plate under the wheel, without the selected item's name. Menu captures read `Phys` so missing backdrop updates cannot hide behind a correct offscreen image. They hide the menu pointer and present once more first, so a host pointer crossing the window does not end up in the capture. Every menu verb (`menu-options`, `menu-advanced`, `menu-camera`, `menu-main`, `menu-main-options`, `menu-pause`, `display`, `resolution`) also compares the entire indexed `Phys` and `Log` buffers at capture time and reports `presented_matches_rendered=1` only if every visible pixel matches the composed page. Under a GPU backend every one of these captures takes the frame the window showed, so a hole the present opens through index 0 is in the picture.
 
 - **Pre-arm `PtrMap`/`ObjPtrMap`** for any modal that renders 3D bodies via
   `BodyDisplay`. Without it the texture filler dereferences a null/stale pointer and

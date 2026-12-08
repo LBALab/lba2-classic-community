@@ -4974,6 +4974,13 @@ void FixeCinemaMode(S32 flagflip) {
             LastYCinema = ClipWindowYMin;
         }
     }
+
+    /* The bars are index 0, which a GPU present shows the scene through: it
+       keeps those rows black. A clip top above 0 is the bars (see above). */
+    if (ClipWindowYMin > 0)
+        GpuRenderer_SetPresentLetterbox(ClipWindowYMin, ClipWindowYMax + 1);
+    else
+        GpuRenderer_SetPresentLetterbox(0, 0);
 }
 
 /*──────────────────────────────────────────────────────────────────────────*/
@@ -5657,11 +5664,14 @@ startaffscene:
        room lives in the FBO, so Log's dirty regions must clear to 0 for the
        present to show the room through — and Screen may hold the plate a 2D
        modal rebuilt on demand, which the default restore would paste over
-       the FBO bodies. Set every AffScene so mid-dialog BoxClean callers
-       inherit the rule; flag off / exterior restore the default and stay
-       byte-identical. */
+       the FBO bodies. While a 2D modal holds a copy of the scene in Log
+       and Screen (GpuRenderer_FlattenScene), index 0 would show black: the
+       default restore applies, Screen giving back the copy, through which
+       the present shows the room live, and whatever the modal drew there.
+       Set every AffScene so mid-dialog BoxClean callers inherit the rule;
+       flag off / exterior restore the default and stay byte-identical. */
     if (GpuRenderer_IsSceneInterior())
-        SetBoxOneClean(DefaultBoxOneClear);
+        SetBoxOneClean(GpuRenderer_IsFlattened() ? NULL : DefaultBoxOneClear);
     else
         SetBoxOneClean(NULL);
 

@@ -361,14 +361,16 @@ path untouched and the ASM equivalence tests free of GPU dependencies:
   [`AffGrille_BuildScreenPlate`](../SOURCES/GRILLE.CPP) — one forced
   `AffGraph` pass under `GpuRenderer_IsSceneInterior()` — instead of the
   `CopyScreen(Log, Screen)` mirror the exterior path runs, and the two 2D
-  modals that shade through `Screen` rebuild a plate on demand
-  (`AffGrille_BuildScreenPlate` from the inventory wheel and the behaviour
-  modal, each gated on the same interior rule). And `BoxClean` /
+  modals that shade through `Screen` rebuild a plate on demand when they
+  cannot take a copy of the scene (`AffGrille_BuildScreenPlate` from the
+  inventory wheel and the behaviour modal, each gated on the same interior
+  rule; see the composite rules under Status). And `BoxClean` /
   `DefaultBoxOneClean` restores `Screen`→`Log` by default, which would
   paint that plate over FBO bodies in the dirty regions — `AffScene` sets
   `BoxOneClean` to `DefaultBoxOneClear` (clear to 0) under the same
-  interior rule, back to the default otherwise, so mid-dialog `BoxClean`
-  callers inherit it. The clear costs `OBJ_BACKGROUND` objects their
+  interior rule (to the copy of the scene while a 2D modal holds one),
+  back to the default otherwise, so mid-dialog `BoxClean` callers inherit
+  it. The clear costs `OBJ_BACKGROUND` objects their
   baked copy — `AFF_OBJETS` skips them in software because `BoxClean`
   restores what `AFF_ALL` baked — so under the same interior rule
   `AffScene` draws them like any other object. All of it is dead with the
@@ -645,17 +647,58 @@ only overlay mapping is `palette index 0 = opaque black`:
   is therefore culled where terrain is nearer than it instead of overpainted
   over walls; heavier occlusion still writes depth, and coplanar NZW polys
   cannot fight one another because the batch never writes depth.
-- **Opaque overlay regions.** A modal UI that paints index-0 black (the
-  inventory slots; the behaviour modal's cadre strokes and empty life/magic
-  bars) pins its rectangle with `GpuRenderer_SetOverlayOpaqueRect`
-  (`../SOURCES/INVENT.CPP` at `MenuInventory` entry, `../SOURCES/COMPORTE.CPP`
-  at `MenuComportement` entry; each clears at exit); inside it the present
-  shader maps index 0 to opaque black (`indexedTexel` in
-  `present.frag.glsl`; on the ARGB present, any texel short of opaque, the
-  console's shade included, goes over black), outside it the frozen 3D scene
-  still shows through the overlay's holes. The inventory wheel and name box, and the behaviour box plus
-  its info bar, are inside those rects; the plate above keeps the shaded
-  content non-zero so the shade maps real scene indices through the CLUT.
+- **2D modals over a copy of the scene.** Index 0 in `Log` is both "show the
+  target" and the black the UI draws (text shadows, empty slots, plasma bar
+  gaps), and a shaded box needs scene indices under it to shade. So the
+  dialogue (`Dial`, `../SOURCES/MESSAGE.CPP`), the options menu, both the
+  original and the new one (`OptionsMenu`, `../SOURCES/GAMEMENU.CPP`, again
+  after a resolution switch from it), the main menu Esc opens in play
+  (`MainGameMenu`, ended before a resume, a load or the attract reel), the
+  inventory and the
+  behaviour modal call `GpuRenderer_FlattenScene` on opening and
+  `GpuRenderer_FlattenEnd` on closing. It reads the target back (the readback keeps the palette index
+  each pixel was drawn with in the alpha channel; where the colour has moved
+  from that index's own, by blending or filtering, the nearest non-zero
+  palette colour) and writes that copy into `Log` and `Screen` where they hold
+  0. While the copy is the target's view (no clear since; bodies drawn again
+  over the same terrain, as the speaker under a dialogue, keep it) and the
+  palette is the one it was taken under, the present (`PresentFrameGpu`,
+  `../LIB386/SVGA/SDL.CPP`) goes ARGB: a pixel still equal to the copy shows
+  the target live (the speaker under a dialogue moves), any other `Log` pixel
+  its own colour, index 0 opaque black.
+  After a palette change (a fade) every pixel is `Log`'s. Indoors under
+  `GpuScene`, the dirty boxes clean from `Screen`, which holds the copy,
+  rather than to 0 (`AffScene`, and the copy itself for a modal that does not
+  draw the scene), so the speaker shows through it. `FlattenEnd` puts 0 back
+  where the copy is untouched. The calls nest: a modal opened inside another
+  (an item's description, a `Dial` inside the inventory) shares the copy, and
+  only the outermost `FlattenEnd` ends it. The cutscene bars' rows stay out of
+  the copy, so a dialogue in a cutscene keeps them black.
+  `tests/automation/test_gpu_ui_parity.sh` compares these surfaces with
+  software.
+- **Menu plate after the attract reel.** Esc from the reel puts the menu's
+  PCX plate into `Log`, but the target still holds the reel's last scene,
+  which the plate's black (the plasma bar's dark spots) would show. The reel's
+  exit in `DoGameMenu` clears the target black first, as the credits and the
+  slideshow do.
+- **Cutscene bars.** The letterbox is index 0 rows outside the clip window
+  (`FixeCinemaMode`, `../SOURCES/OBJECT.CPP`), and the target there still
+  holds the scene (the terrain snapshot an objects-only frame restores is
+  whole). `FixeCinemaMode` hands the rows to
+  `GpuRenderer_SetPresentLetterbox`, and the present shader takes index 0
+  opaque in them by the same rule as the opaque overlay region below, on the
+  indexed upload as on ARGB. The console's `cinema 1` brings the bars in over
+  any scene for the fixture.
+- **Opaque overlay regions.** Where the copy cannot be taken (a target the
+  window size does not divide, or the inventory's cleanroom `--black-bg`
+  golden), the inventory and the behaviour modal fall back to pinning their
+  rectangle with `GpuRenderer_SetOverlayOpaqueRect` (each clears at exit);
+  inside it the present shader maps index 0 to opaque black (`indexedTexel`
+  in `present.frag.glsl`; on the ARGB present, any texel short of opaque,
+  the console's shade included, goes over black), outside it the frozen 3D
+  scene still shows through the overlay's holes, and the plate above keeps
+  the shaded content non-zero so the shade maps real scene indices through
+  the CLUT.
 
 Remaining work, in order:
 

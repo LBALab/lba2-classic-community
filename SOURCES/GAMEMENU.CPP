@@ -31,7 +31,7 @@
 #include <SYSTEM/MOUSE.H>
 #include <PLATFORM/PLATFORM.H> /* PLATFORM_FILTER_* (Scaling row) */
 #include <POLYGON/POLYFILT.H>  /* POLY_TEX_FILTER_* (Texture filter row) */
-#include <GPU/GPURENDERER.H>   /* GpuRenderer_ActiveBackend (the menu capture) */
+#include <GPU/GPURENDERER.H>   /* GpuRenderer_ActiveBackend (the menu capture), FlattenScene */
 
 #include "GAMEMENU_MOUSE.H"
 #include "CONFIG_FILE.H"         /* ConfigFile_MarkVSyncSetThisRun, ConfigFile_Setting (Display's rendering rows) */
@@ -677,6 +677,13 @@ static S32 SwitchResolution(U32 w, U32 h) {
         CopyScreen(Screen, Log);
     }
     BackupScreen(TRUE);
+    /* The repaint started a new view of the scene: the menu goes over a copy
+       of it, as on opening (OptionsMenu). It replaces the menu's copy of the
+       old view: the menu ends one copy on leaving, not two. */
+    if (FlagShadeMenu) {
+        GpuRenderer_FlattenEnd(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
+        GpuRenderer_FlattenScene(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
+    }
     InitPlasmaMenu();
     return TRUE;
 }
@@ -2762,6 +2769,62 @@ static void GameMenuApplyMouseWheelDoGameMenu(U16 *ptrmenu, S16 selected, S32 wy
 void BuildGameMainMenu(S32 firstloop);
 static void DrawScreenSaveNoFlip(U8 *ptr, S32 x, S32 y);
 
+/* Out of the game into the menu: the scene, as MainLoop left it in Log, becomes the
+   menu's dimmed backdrop. */
+static void ShadeSceneUnderMenu(S32 overScene) {
+    CopyScreen(Log, Screen);
+    BoxReset();
+
+    /* Under a GPU renderer: the scene's own pixels into Log and Screen for the shade
+       and the plasma bars, as on software (OptionsMenu does the same). Before the
+       menu's palette goes in. */
+    if (overScene)
+        GpuRenderer_FlattenScene(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
+
+    MemoClipWindow();
+    UnsetClipWindow();
+
+    ShadeBoxBlk(0, 0, (S32)ModeDesiredX - 1, (S32)ModeDesiredY - 1, SCREEN_SHADE_LVL);
+    // Kept as a flip, unlike the page transitions below: the menu the
+    // player just asked for is assembled behind a save-directory scan, a
+    // text-bank load and a CD track start, and dimming the scene now is
+    // the only sign the key registered while that runs.
+    BoxStaticFullflip();
+}
+
+/* Harness hook: the main game menu as Esc opens it in play (GAMEMENU.H). */
+void GameMenu_PauseCapture(const char *path) {
+    /* MainGameMenu after MainLoop returns on Esc, minus the save and the music. */
+    StopSpeak();
+    SaveTimer();
+    AffScene(AFF_ALL_NO_FLIP);
+    BackupScreen(FALSE);
+    ShadeSceneUnderMenu(TRUE);
+    if (!FadeMenu)
+        PaletteSync(PtrPalNormal);
+    /* What the window shows: a software capture converts through PtrPal, which the
+       menu leaves on the scene's palette (ChoicePalette below puts it back). */
+    PtrPal = PtrPalNormal;
+    FlagShadeMenu = TRUE;
+    InitPlasmaMenu();
+    BuildGameMainMenu(FALSE);
+    InitDial(0);
+
+    GameMenu_RequestCapture(path);
+    DoGameMenu(GameMainMenu);
+    GameMenu_RequestCapture(NULL);
+
+    /* Back to the game as Resume does. */
+    ClearPlasmaMenu();
+    ChoicePalette();
+    FlagPal = TRUE;
+    InitDial(START_FILE_ISLAND + Island);
+    RestoreClipWindow();
+    GpuRenderer_FlattenEnd(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
+    FirstTime = AFF_ALL_FLIP;
+    RestoreTimer();
+}
+
 /* Harness one-shot capture of the boot-time main game menu -- the screen a
    player sees at launch with Resume / New Game / Load / Options / Quit.
    The normal entry point MainGameMenu() runs a while-loop with case-driven
@@ -2842,11 +2905,16 @@ S32 GameMenu_TakeArmedCapture(void) {
         ModeResX == ModeDesiredX && ModeResY == ModeDesiredY &&
         memcmp(Phys, Log, (size_t)ModeDesiredX * (size_t)ModeDesiredY) == 0;
     /* Under a GPU backend the scene behind the menu is in the
-       offscreen target, so the capture composes Phys over it: Phys,
-       as on software, since BoxClean may already have reset Log. */
-    if (GpuRenderer_ActiveBackend() != GPU_RENDERER_BACKEND_NONE)
-        Control_ScreenshotFrom(s_menu_capture_path, (const U8 *)Phys, (U32)ModeResX, (U32)ModeResY);
-    else
+       offscreen target: take the frame the window showed (the BoxUpdate
+       above presented it). Failing that, compose Phys over the target:
+       Phys, as on software, since BoxClean may already have reset Log. */
+    if (GpuRenderer_ActiveBackend() != GPU_RENDERER_BACKEND_NONE) {
+        if (!Control_ScreenshotWindow(s_menu_capture_path)) {
+            Log_Warn("[control] %s: no window capture, composing Log over the target instead",
+                     s_menu_capture_path);
+            Control_ScreenshotFrom(s_menu_capture_path, (const U8 *)Phys, (U32)ModeResX, (U32)ModeResY);
+        }
+    } else
         SavePNG(s_menu_capture_path, Phys, (S32)ModeResX, (S32)ModeResY, PtrPal);
     s_menu_capture_path[0] = '\0';
     return TRUE;
@@ -2924,6 +2992,8 @@ S32 DoGameMenu(U16 *ptrmenu) {
 #else
                 BeginDemoSlide();
 
+                /* From the menu over a game's scene: its copy goes, as before any InitGame. */
+                GpuRenderer_FlattenEnd(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
                 InitGame(1);
                 NewCube = 193;
 
@@ -2949,6 +3019,11 @@ S32 DoGameMenu(U16 *ptrmenu) {
                     GetResPath(tmpFilePathScreen, ADELINE_MAX_PATH, SCREEN_HQR_NAME);
                     Image_LoadStretched(tmpFilePathScreen, Log, PCR_MENU);
                 }
+                /* (under a GPU renderer the present shows the target through Log's index 0, and the
+                   plate's black, the plasma bar's dark spots, would show the reel's last 3D frame:
+                   the target is cleared black under it, as under the slideshow's stills) */
+                GpuRenderer_SetSceneClearIndex(0);
+                GpuRenderer_ClearFBO();
 
                 CopyScreen(Log, Screen);
                 BoxReset();
@@ -3818,6 +3893,10 @@ S32 OptionsMenu(S32 flagflip) {
     }
 
     BackupScreen(TRUE);
+    /* From the game, under a GPU renderer: the scene's own pixels into Log and
+       Screen for the shade and the plasma bars, as on software. */
+    if (!flagflip)
+        GpuRenderer_FlattenScene(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
 
     /*        CopyScreen( Log, Screen ) ;
 
@@ -3892,6 +3971,7 @@ S32 OptionsMenu(S32 flagflip) {
     } else {
         // on vient du jeu
         RestoreClipWindow();
+        GpuRenderer_FlattenEnd(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
         RestoreScreen();
     }
 
@@ -4368,18 +4448,8 @@ S32 MainGameMenu(S32 load, S32 resumeInGame) {
                 break;
             }
 
-            CopyScreen(Log, Screen);
-            BoxReset();
-
-            MemoClipWindow();
-            UnsetClipWindow();
-
-            ShadeBoxBlk(0, 0, (S32)ModeDesiredX - 1, (S32)ModeDesiredY - 1, SCREEN_SHADE_LVL);
-            // Kept as a flip, unlike the page transitions below: the menu the
-            // player just asked for is assembled behind a save-directory scan, a
-            // text-bank load and a CD track start, and dimming the scene now is
-            // the only sign the key registered while that runs.
-            BoxStaticFullflip();
+            /* Not over the win screen: no scene under it. */
+            ShadeSceneUnderMenu(ret != 1);
 
             if (!FadeMenu)
                 PaletteSync(PtrPalNormal);
@@ -4425,6 +4495,7 @@ S32 MainGameMenu(S32 load, S32 resumeInGame) {
 #endif
 
                 RestoreClipWindow();
+                GpuRenderer_FlattenEnd(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
                 FlagFade = FALSE;
                 gogame = TRUE;
                 RestoreTimer();
@@ -4444,6 +4515,7 @@ S32 MainGameMenu(S32 load, S32 resumeInGame) {
                     firstloop = FALSE;
                     strcpy(PlayerName, CURRENTSAVE_NAME);
                     strcpy(GamePathname, tmpFilePathSave);
+                    GpuRenderer_FlattenEnd(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
                     InitGame(-1);
                     ChangeCube();
 
@@ -4511,6 +4583,7 @@ S32 MainGameMenu(S32 load, S32 resumeInGame) {
             strcpy(PlayerName, "");
             PtrPal = PtrPalNormal;
             StopMusic();
+            GpuRenderer_FlattenEnd(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
             InitGame(1);
             Introduction();
             HQ_StopSample();
@@ -4535,6 +4608,7 @@ S32 MainGameMenu(S32 load, S32 resumeInGame) {
                 firstloop = FALSE;
                 DemoSlide = FALSE;
                 StopMusic();
+                GpuRenderer_FlattenEnd(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
                 InitGame(-1);
                 ChangeCube();
 
@@ -4623,6 +4697,7 @@ S32 MainGameMenu(S32 load, S32 resumeInGame) {
                 firstloop = FALSE;
                 DemoSlide = FALSE;
                 StopMusic();
+                GpuRenderer_FlattenEnd(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
                 InitGame(-1);
                 ChangeCube();
 

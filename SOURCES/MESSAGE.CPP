@@ -19,6 +19,7 @@
 #include "INPUT.H"
 
 #include <FILEIO/SAVEPNG.H>
+#include <GPU/GPURENDERER.H> /* GpuRenderer_FlattenScene: the dialogue over a GPU scene */
 #include <SYSTEM/LE.H>
 #include <SVGA/SCREEN.H>
 #include <SVGA/VIDEO.H>
@@ -2318,6 +2319,11 @@ void Dial(S32 text, S32 drawscene) {
 
     InitWhoSpeak(NumObjDial);
 
+    /* Under a GPU renderer the box shades and the text's shadow strokes need
+       the scene's own pixels in Log, as on software (after the backup, which
+       keeps the window onto the target for the restore below). */
+    GpuRenderer_FlattenScene(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
+
     OpenDial(text);
 
     while (TRUE) {
@@ -2410,6 +2416,8 @@ void Dial(S32 text, S32 drawscene) {
     ClearWhoSpeak();
 
     FlagAnimWhoSpeak = FALSE; // Cela pose-t-il un probleme ??
+
+    GpuRenderer_FlattenEnd(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
 
     //----- remplace le RestoreScreen pour le CinemaMode (c crade !)
     if (drawscene) {

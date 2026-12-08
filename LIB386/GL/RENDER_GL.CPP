@@ -157,10 +157,11 @@ static const char *s_vertSrc =
 
 /* Present composite: samples the FBO colour (ARGB path) or the Log overlay
    (either format) and, on the R8 path, resolves colour through the palette
-   LUT. uIndexed/uLinear/uOpaqueRect/uSize mirror present.frag.glsl so both
-   backends implement the same modal-rect and bilinear rules. Inside the modal
-   rect an ARGB texel that is not opaque (see-through, or the console's shade)
-   presents over black, as the software present shows it. */
+   LUT. uIndexed/uLinear/uOpaqueRect/uBars/uSize mirror present.frag.glsl so
+   both backends implement the same opaque-region and bilinear rules. Inside
+   the modal rect, and in the cutscene bars' rows, an ARGB texel that is not
+   opaque (see-through, or the console's shade) presents over black, as the
+   software present shows it. */
 static const char *s_fragSrc =
     GLSL_FRAG_HEADER
     "uniform sampler2D uTex;\n"
@@ -168,10 +169,17 @@ static const char *s_fragSrc =
     "uniform int uIndexed;\n"
     "uniform int uLinear;\n"
     "uniform vec4 uOpaqueRect;\n" /* x0, y0, x1, y1 — x1<=x0 inactive */
+    "uniform vec2 uBars;\n"       /* rows above x and from y on are bars */
     "uniform vec2 uSize;\n"
     "varying vec2 vTexCoord;\n"
     "vec4 paletteLookup(float idx) {\n"
     "    return texture2D(uPalette, vec2((idx + 0.5) / 256.0, 0.5));\n"
+    "}\n"
+    "bool opaqueAt(vec2 p) {\n"
+    "    return (uOpaqueRect.z > uOpaqueRect.x && uOpaqueRect.w > uOpaqueRect.y &&\n"
+    "            p.x >= uOpaqueRect.x && p.x < uOpaqueRect.z &&\n"
+    "            p.y >= uOpaqueRect.y && p.y < uOpaqueRect.w) ||\n"
+    "           p.y < uBars.x || p.y >= uBars.y;\n"
     "}\n"
     /* One texel of the R8 index page, resolved through the LUT, then the
        modal full-2D UI rule (patch-then-filter: each source texel is fixed
@@ -181,9 +189,7 @@ static const char *s_fragSrc =
     "    p = clamp(p, vec2(0.0), uSize - 1.0);\n"
     "    float idx = texture2D(uTex, (p + 0.5) / uSize).r * 255.0;\n"
     "    vec4 color = paletteLookup(idx);\n"
-    "    if (uOpaqueRect.z > uOpaqueRect.x && uOpaqueRect.w > uOpaqueRect.y &&\n"
-    "        p.x >= uOpaqueRect.x && p.x < uOpaqueRect.z &&\n"
-    "        p.y >= uOpaqueRect.y && p.y < uOpaqueRect.w && color.a == 0.0)\n"
+    "    if (color.a == 0.0 && opaqueAt(p))\n"
     "        return vec4(0.0, 0.0, 0.0, 1.0);\n"
     "    return color;\n"
     "}\n"
@@ -192,9 +198,7 @@ static const char *s_fragSrc =
     "    if (uIndexed == 0) {\n"
     "        color = texture2D(uTex, vTexCoord);\n"
     "        vec2 pixel = vTexCoord * uSize;\n"
-    "        if (uOpaqueRect.z > uOpaqueRect.x && uOpaqueRect.w > uOpaqueRect.y &&\n"
-    "            pixel.x >= uOpaqueRect.x && pixel.x < uOpaqueRect.z &&\n"
-    "            pixel.y >= uOpaqueRect.y && pixel.y < uOpaqueRect.w && color.a < 1.0)\n"
+    "        if (color.a < 1.0 && opaqueAt(pixel))\n"
     "            color = vec4(color.rgb * color.a, 1.0);\n"
     "    } else if (uLinear != 0) {\n"
     "        vec2 texel = vTexCoord * uSize - 0.5;\n"
@@ -557,6 +561,9 @@ static GLint s_uPaletteLoc = -1;
 static GLint s_uIndexedLoc = -1;
 static GLint s_uLinearLoc = -1;
 static GLint s_uOpaqueRectLoc = -1;
+static GLint s_uBarsLoc = -1;
+/* uBars when there are none: no row is above 0 or past this one. */
+#define GL_NO_BARS_BOTTOM 65536.0f
 static GLint s_uSizeLoc = -1;
 static GLint s_aPosLoc = -1;
 static GLint s_aTexCoordLoc = -1;
@@ -930,6 +937,7 @@ static S32 GL_CreateContext(U32 resX, U32 resY) {
     s_uIndexedLoc = glGetUniformLocation(s_program, "uIndexed");
     s_uLinearLoc = glGetUniformLocation(s_program, "uLinear");
     s_uOpaqueRectLoc = glGetUniformLocation(s_program, "uOpaqueRect");
+    s_uBarsLoc = glGetUniformLocation(s_program, "uBars");
     s_uSizeLoc = glGetUniformLocation(s_program, "uSize");
     s_aPosLoc = glGetAttribLocation(s_program, "aPos");
     s_aTexCoordLoc = glGetAttribLocation(s_program, "aTexCoord");
@@ -1280,8 +1288,9 @@ static S32 GL_TargetReadColor(void *colorDst, U32 width, U32 height) {
         return FALSE;
     }
     glBindFramebuffer(GL_FRAMEBUFFER, s_fbo);
-    /* GL_RGBA bytes are R,G,B,A; swizzle into 0x00RRGGBB per pixel. GL
-       bottom-up rows already match the TargetReadColor contract. */
+    /* GL_RGBA bytes are R,G,B,A; swizzle into 0xIIRRGGBB per pixel, the
+       alpha being the palette index the pixel was drawn with. GL bottom-up
+       rows already match the TargetReadColor contract. */
     static U8 *s_rgbaScratch = NULL;
     static U32 s_rgbaScratchBytes = 0;
     const U32 need = width * height * 4;
@@ -1299,7 +1308,7 @@ static S32 GL_TargetReadColor(void *colorDst, U32 width, U32 height) {
     U32 *dst = (U32 *)colorDst;
     for (U32 i = 0; i < count; i++) {
         const U8 *p = s_rgbaScratch + i * 4;
-        dst[i] = ((U32)p[0] << 16) | ((U32)p[1] << 8) | (U32)p[2];
+        dst[i] = ((U32)p[3] << 24) | ((U32)p[0] << 16) | ((U32)p[1] << 8) | (U32)p[2];
     }
     return TRUE;
 }
@@ -1367,6 +1376,7 @@ static void GL_TargetRestoreTerrain(void) {
        would rewrite the stored colour and its index alpha inside it. */
     glUniform1i(s_uLinearLoc, 0);
     glUniform4f(s_uOpaqueRectLoc, 0.0f, 0.0f, 0.0f, 0.0f);
+    glUniform2f(s_uBarsLoc, 0.0f, GL_NO_BARS_BOTTOM);
     glUniform2f(s_uSizeLoc, (float)s_fboWidth, (float)s_fboHeight);
 
     glBindBuffer(GL_ARRAY_BUFFER, s_fboVbo);
@@ -2127,7 +2137,7 @@ static void GL_ClearBackbuffer(void) {
 /* One present quad into whatever framebuffer and viewport are bound: the
    window's (GL_DrawPresentQuad) or the capture's (GL_ReadPresented). */
 static void GL_PresentQuad(S32 which, S32 linear, S32 opaqueX0, S32 opaqueY0,
-                           S32 opaqueX1, S32 opaqueY1) {
+                           S32 opaqueX1, S32 opaqueY1, S32 barsTop, S32 barsBottom) {
     /* The FBO source is always LINEAR, matching the reference driver. The
        overlay's effective filter was applied at TexUpdatePresent (ARGB) or
        is selected by uLinear (R8 four-tap path). */
@@ -2152,6 +2162,7 @@ static void GL_PresentQuad(S32 which, S32 linear, S32 opaqueX0, S32 opaqueY0,
         glUniform1i(s_uIndexedLoc, 0);
         glUniform1i(s_uLinearLoc, 0);
         glUniform4f(s_uOpaqueRectLoc, 0.0f, 0.0f, 0.0f, 0.0f);
+        glUniform2f(s_uBarsLoc, 0.0f, GL_NO_BARS_BOTTOM);
         glUniform2f(s_uSizeLoc, (float)s_texWidth, (float)s_texHeight);
 
         glBindBuffer(GL_ARRAY_BUFFER, s_fboVbo);
@@ -2173,7 +2184,8 @@ static void GL_PresentQuad(S32 which, S32 linear, S32 opaqueX0, S32 opaqueY0,
         /* 2D overlay (Log as ARGB staging, or raw indices on R8 resolved
            through uPalette). Alpha blending lets palette index 0 (alpha=0)
            be transparent so the 3D scene shows through underneath; inside
-           uOpaqueRect it presents opaque black like the software present.
+           uOpaqueRect and the bars' rows it presents opaque black like the
+           software present.
            Swap inside this call. */
         glEnable(GL_BLEND);
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
@@ -2189,6 +2201,7 @@ static void GL_PresentQuad(S32 which, S32 linear, S32 opaqueX0, S32 opaqueY0,
         glUniform1i(s_uLinearLoc, linear);
         glUniform4f(s_uOpaqueRectLoc, (float)opaqueX0, (float)opaqueY0,
                     (float)opaqueX1, (float)opaqueY1);
+        glUniform2f(s_uBarsLoc, (float)barsTop, (float)barsBottom);
         glUniform2f(s_uSizeLoc, (float)s_texWidth, (float)s_texHeight);
 
         glBindBuffer(GL_ARRAY_BUFFER, s_vbo);
@@ -2212,14 +2225,15 @@ static void GL_PresentQuad(S32 which, S32 linear, S32 opaqueX0, S32 opaqueY0,
 }
 
 static void GL_DrawPresentQuad(S32 which, S32 linear, S32 opaqueX0,
-                               S32 opaqueY0, S32 opaqueX1, S32 opaqueY1) {
+                               S32 opaqueY0, S32 opaqueX1, S32 opaqueY1,
+                               S32 barsTop, S32 barsBottom) {
     if (!s_initialized) {
         return;
     }
     if (!Window_GLMakeCurrent()) {
         return;
     }
-    GL_PresentQuad(which, linear, opaqueX0, opaqueY0, opaqueX1, opaqueY1);
+    GL_PresentQuad(which, linear, opaqueX0, opaqueY0, opaqueX1, opaqueY1, barsTop, barsBottom);
     if (which != 0) {
         Window_GL_SwapWindow();
     }
@@ -2276,7 +2290,7 @@ static S32 GL_EnsureCapture(U32 width, U32 height) {
    bottom-up and leave top-down. */
 static S32 GL_ReadPresented(void *dst, U32 width, U32 height, S32 linear,
                             S32 opaqueX0, S32 opaqueY0, S32 opaqueX1,
-                            S32 opaqueY1) {
+                            S32 opaqueY1, S32 barsTop, S32 barsBottom) {
     if (!s_initialized || dst == NULL || s_overlayTex == 0 ||
         width != s_texWidth || height != s_texHeight) {
         return FALSE;
@@ -2295,8 +2309,8 @@ static S32 GL_ReadPresented(void *dst, U32 width, U32 height, S32 linear,
     glViewport(0, 0, (GLsizei)width, (GLsizei)height);
     glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT);
-    GL_PresentQuad(0, linear, 0, 0, 0, 0);
-    GL_PresentQuad(1, linear, opaqueX0, opaqueY0, opaqueX1, opaqueY1);
+    GL_PresentQuad(0, linear, 0, 0, 0, 0, 0, 0);
+    GL_PresentQuad(1, linear, opaqueX0, opaqueY0, opaqueX1, opaqueY1, barsTop, barsBottom);
     glReadPixels(0, 0, (GLsizei)width, (GLsizei)height, GL_RGBA,
                  GL_UNSIGNED_BYTE, rgba);
     glBindFramebuffer(GL_FRAMEBUFFER, 0);

@@ -21,6 +21,15 @@ typedef void (*GpuPresentFn)(const void *pixels, U32 pitch, U32 width,
 typedef S32 (*GpuIsActiveFn)(void);
 void SetGpuPresentHooks(GpuPresentFn present, GpuIsActiveFn isActive);
 
+// While 2D UI is up over a copy of the scene (GpuRenderer_FlattenScene), the
+// frame goes as ARGB: the hook returns that copy (width x height palette
+// indices, 0 only in the cutscene bars). A pixel still equal to a non-zero
+// index of the copy is see-through; every other one is opaque, index 0 as
+// black. *logOnly set: the palette has changed since the copy, every pixel
+// is opaque. NULL: no copy, the usual present.
+typedef const U8 *(*GpuFlattenFn)(const U8 *palette, U32 width, U32 height, S32 *logOnly);
+void SetGpuFlattenHook(GpuFlattenFn fn);
+
 // TRUE while a GPU renderer owns the present path (either OpenGL or SDL3 GPU).
 // The window layer asks this, not the GL backend's global, so both GPU
 // backends get the same letterbox-aware mouse mapping and sys keeps no link
