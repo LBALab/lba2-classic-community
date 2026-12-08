@@ -3,7 +3,7 @@
 #
 # The original starts every scene afresh (ChangeCube: ClearScene, then LoadScene from the scene
 # file), so a scene walked back into puts its people back at their authored start. With
-# scene_keep on, the scene left through a change-of-scene zone is kept (SCENEKEEP.CPP) and
+# scene_keep on, the scene left through a change-of-scene zone is kept (ChangeCube, OBJECT.CPP) and
 # resumes on the way back in, unless a game variable its scripts read changed while it was away.
 #
 # Test: the issue's crossing, Citadel Island's scenes 42 and 49. From a save in 42, Twinsen walks

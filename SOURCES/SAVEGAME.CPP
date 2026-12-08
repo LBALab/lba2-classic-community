@@ -1156,8 +1156,8 @@ S32 LoadGameOldVersion(void) {
 // Sauvegarde de l'etat du jeu dans PtrSave
 /* The scene's own state as a save carries it: its objects, the patches its
  * scripts made, its extras, zones, incrusts and flows. SaveContexte writes it
- * between the darts and the camera; SCENEKEEP.CPP writes it alone, to keep a
- * scene that was left (#538). */
+ * between the darts and the camera; scene_keep writes it alone, to keep a
+ * scene that was left (#538: SceneKeep_Leave, OBJECT.CPP). */
 void SaveContexteScene(void) {
     T_OBJET *ptrobj;
     S_PART_FLOW *ptrf;
@@ -1675,8 +1675,8 @@ static S32 LoadContexteReadObjectsAtStride(S32 use_wire32) {
 #endif
 
 /* What SaveContexteScene wrote, read back into a scene LoadScene has just
- * loaded: LoadContexte's middle, and SCENEKEEP.CPP's whole read. 0, or
- * SAVELOAD_CTX_ERR from the bounded reads above. */
+ * loaded: LoadContexte's middle, and the whole of what SceneKeep_Resume
+ * (OBJECT.CPP) reads. 0, or SAVELOAD_CTX_ERR from the bounded reads above. */
 S32 LoadContexteScene(void) {
 #ifdef EDITLBA2
     T_OBJET *ptrobj;
@@ -1843,7 +1843,8 @@ S32 LoadContexteScene(void) {
     if (NbPatches < 0 || NbPatches > MAX_PATCHES)
         return SAVELOAD_CTX_ERR;
 
-    LbaReadLong(wlong);
+    LbaReadLong(wlong); /* the patches' size in bytes: NbPatches counts them */
+    (void)wlong;
 
     ptrpatch = ListPatches;
 

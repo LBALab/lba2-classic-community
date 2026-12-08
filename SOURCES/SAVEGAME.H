@@ -61,8 +61,8 @@ extern void SaveContexte(S32 savetimerrefhr);
 /*--------------------------------------------------------------------------*/
 extern S32 LoadContexte(S32 *savetimerrefhr);
 /*--------------------------------------------------------------------------*/
-/* The scene's part of the two above, on its own: SCENEKEEP.CPP keeps a scene
-   that was left with them (#538). LoadContexteScene returns 0 or
+/* The scene's part of the two above, on its own: scene_keep keeps a scene
+   that was left with them (#538; ChangeCube, OBJECT.CPP). LoadContexteScene returns 0 or
    SAVELOAD_CTX_ERR. */
 extern void SaveContexteScene(void);
 extern S32 LoadContexteScene(void);

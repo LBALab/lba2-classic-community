@@ -262,9 +262,10 @@ large new one. Buckets, decided 2026-10-19:
   master row, even though the new crossing is a large separate path.
 - #538 is an **enhancement**: respawning on a crossing is how the engine was built to work.
   Its own setting, off by default, outside the master row. Built as `scene_keep`
-  (`SCENEKEEP.CPP`): a scene left through a zone is kept with the save's own scene code
-  (`SaveContexteScene`) and resumed with the load's, unless a game variable its scripts read
-  changed while it was away. Off, `ChangeCube` runs as it did.
+  (the setting in `SCENEKEEP.CPP`, the scenes kept by `ChangeCube` in `OBJECT.CPP`): a scene
+  left through a zone is kept with the save's own scene code (`SaveContexteScene`) and resumed
+  with the load's, unless a game variable its scripts read changed while it was away. Off,
+  `ChangeCube` runs as it did.
 - If it gets a setting, the original path keeps its own fixture. #707 notes that moving the
   arrival point makes every later position differ in a recording that crosses a boundary, so
   the setting off has to replay the committed recordings unchanged.

@@ -38,17 +38,6 @@ struct T_SETTING; /* SETTINGS.H; a pointer to a table needs no more */
 /* How many scenes are kept (0 = off). */
 extern S32 SceneKeep;
 
-/* ChangeCube, before ClearScene: the scene being entered (NumCube) leaves the
-   kept ones, and the scene left (oldcube), when left through a zone, is kept. */
-extern void SceneKeep_Leave(S32 oldcube);
-
-/* ChangeCube, once LoadScene has read the scene being entered: TRUE when it is
-   to be resumed, in place of StartInitAllObjs. */
-extern S32 SceneKeep_Arrive(void);
-
-/* ChangeCube, near its end: puts back the scene SceneKeep_Arrive said TRUE to. */
-extern void SceneKeep_Resume(void);
-
 /* The cfg key, the console cvar and the table, for the surfaces that serve every
    setting (CONFIG_FILE.CPP, CONSOLE_CMD.CPP), as RETAILFIX.H's are. */
 extern void SceneKeep_ReadConfig(void);
