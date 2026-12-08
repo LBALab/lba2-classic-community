@@ -753,7 +753,7 @@ static void complete_consider(const char *name, const char *prefix, size_t plen,
  * match); `matches` receives up to `max` name pointers. Returns the match count.
  * Non-static so host tests can exercise it against a registered table. */
 int Console_CompletePrefix(const char *prefix, char *out, size_t outsz, const char **matches, int max) {
-    static const char *const builtins[] = {"help", "cmdlist", "varlist"};
+    static const char *const builtins[] = {"help", "cmdlist", "varlist", "get"};
     size_t plen = prefix ? strlen(prefix) : 0;
     int count = 0;
     int have_first = 0;
@@ -1703,6 +1703,16 @@ void Console_Execute(const char *line) {
     s_executing--;
 }
 
+/* "name = value", as every cvar reply prints it, read through the cvar's own type. */
+static void cvar_print(const struct cvar_entry *cv) {
+    if (cv->type == CONSOLE_CVAR_INT)
+        Console_Print("%s = %d", cv->name, *(int *)cv->ptr);
+    else if (cv->type == CONSOLE_CVAR_BOOL_U8)
+        Console_Print("%s = %s", cv->name, *(unsigned char *)cv->ptr ? "1" : "0");
+    else
+        Console_Print("%s = %s", cv->name, *(int *)cv->ptr ? "1" : "0");
+}
+
 static void console_execute_body(const char *line) {
     static char buf[CONSOLE_LINE_MAX];
     static const char *argv[CONSOLE_MAX_ARGV];
@@ -1724,6 +1734,8 @@ static void console_execute_body(const char *line) {
         if (*p)
             *p++ = '\0';
     }
+    while (*p && (unsigned char)*p <= ' ')
+        p++;
 
     if (argc == 0)
         return;
@@ -1750,10 +1762,9 @@ static void console_execute_body(const char *line) {
                     Console_Print("cvar %s - %s", s_cvars[i].name, s_cvars[i].help ? s_cvars[i].help : "");
                     if (s_cvars[i].type == CONSOLE_CVAR_INT)
                         Console_Print("  Usage: %s <integer>", s_cvars[i].name);
-                    else if (s_cvars[i].type == CONSOLE_CVAR_BOOL_U8)
-                        Console_Print("  Usage: %s  (0|1)", s_cvars[i].name);
                     else
-                        Console_Print("  Usage: %s  (no arg toggles; or %s 0|1)", s_cvars[i].name, s_cvars[i].name);
+                        Console_Print("  Usage: %s 0|1  (no value toggles it; get %s reads it)", s_cvars[i].name,
+                                      s_cvars[i].name);
                     return;
                 }
             }
@@ -1798,6 +1809,28 @@ static void console_execute_body(const char *line) {
             const struct cvar_entry *cv = &s_cvars[idx[i]];
             Console_Print("  %s - %s", cv->name, cv->help ? cv->help : "");
         }
+        return;
+    }
+
+    /* get: read a cvar without changing it. A bare name toggles a bool, and the
+       toggle persists like any other write. */
+    if (strcmp(argv[0], "get") == 0) {
+        int a;
+        if (argc < 2) {
+            Console_Print("Usage: get <cvar> [cvar...]  (prints each value, changes nothing)");
+            return;
+        }
+        for (a = 1; a < argc; a++) {
+            for (i = 0; i < s_cvar_count; i++)
+                if (strcmp(s_cvars[i].name, argv[a]) == 0)
+                    break;
+            if (i < s_cvar_count)
+                cvar_print(&s_cvars[i]);
+            else
+                Console_Print("get: no cvar named %s (try: varlist)", argv[a]);
+        }
+        if (*p)
+            Console_Print("get: read the first %d names only; the rest were not read", CONSOLE_MAX_ARGV - 1);
         return;
     }
 
