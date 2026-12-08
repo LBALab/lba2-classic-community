@@ -82,6 +82,40 @@ static bool said(const char *needle) {
     return false;
 }
 
+/* The engine's side of waitfor: a condition word and whether it holds, a clock, and
+   what a failed run reported. */
+static std::string g_cond_true;   /* the condition that holds; "" for none */
+static std::string g_failed;      /* the last failure's text */
+static unsigned long g_clock = 0; /* ms */
+static int g_polls_in_cmd = 0;    /* the `poll` probe: polls taken inside a command */
+
+static int condition(const char *cond, char *why, size_t cap) {
+    if (!strncmp(cond, "bogus", 5)) {
+        snprintf(why, cap, "not one of mine");
+        return -1;
+    }
+    if (g_cond_true == cond)
+        return 1;
+    snprintf(why, cap, "something else");
+    return 0;
+}
+
+static void failed(int flags, const char *label, const char *why) {
+    (void)flags;
+    g_failed = std::string(label) + ": " + why;
+}
+
+static unsigned long clock_ms(void) { return g_clock; }
+
+/* A command that polls the keyboard itself, as a `ui` capture opening a menu does. */
+static void cmd_poll(int argc, const char *argv[]) {
+    (void)argc;
+    (void)argv;
+    for (int i = 0; i < 3; i++)
+        Console_ScriptPoll(1, 0);
+    g_polls_in_cmd++;
+}
+
 static void write_file(const char *name, const std::string &text) {
     std::string path = g_dir + "/" + name;
     FILE *f = fopen(path.c_str(), "wb");
@@ -377,6 +411,126 @@ int main(void) {
     expect_ran("free");
     Console_ScriptTick(0);
     expect_ran("free|held");
+
+    /* wait <n> polls: polls count it down and ticks do not. While a menu has the frame
+       (drain), the run goes on at the poll that ends the wait; in play (no drain) it
+       goes on at the next tick. */
+    Console_ScriptSetConditionHook(condition);
+    Console_ScriptSetFailHook(failed);
+    Console_ScriptSetClock(clock_ms);
+    Console_RegisterCommand("poll", cmd_poll, "polls inside a command");
+    reset();
+    Console_ScriptRunText("p a; wait 2 polls; p b; wait 2 polls; p c", "t", 0);
+    expect_ran("a");
+    Console_ScriptTick(0);
+    expect_ran("a");
+    Console_ScriptPoll(1, 0);
+    expect_ran("a");
+    Console_ScriptPoll(1, 0);
+    expect_ran("a|b");
+    Console_ScriptPoll(0, 0);
+    Console_ScriptPoll(0, 0);
+    expect_ran("a|b");
+    Console_ScriptPoll(1, 0); /* already ended; still waits for the tick */
+    expect_ran("a|b");
+    Console_ScriptTick(0);
+    expect_ran("a|b|c");
+    CHECK(Console_ScriptPending(0, NULL, 0, NULL) == 0);
+
+    /* `wait 2 ticks` is `wait 2`; a third word that is neither is refused. */
+    reset();
+    Console_ScriptRunText("wait 2 ticks; p a; wait 2 frames; p b", "t", 0);
+    Console_ScriptPoll(1, 0);
+    Console_ScriptTick(0);
+    expect_ran("");
+    Console_ScriptTick(0);
+    expect_ran("a|b");
+    CHECK(said("wait: frames: ticks or polls"));
+
+    /* waitfor: asked at each draining poll and each tick; one that holds already lets
+       the run go on at once; held polls leave it alone. */
+    reset();
+    g_cond_true = "menu Sound";
+    Console_ScriptRunText("waitfor menu Sound; p a; waitfor cursor Back; p b", "t", 0);
+    expect_ran("a");
+    Console_ScriptPoll(0, 0);
+    g_cond_true = "cursor Back";
+    Console_ScriptPoll(1, CONSOLE_SCRIPT_COMMAND_LINE); /* a hold for another kind of run */
+    expect_ran("a|b");
+    CHECK(Console_ScriptPending(0, NULL, 0, NULL) == 0);
+
+    reset();
+    g_cond_true = "";
+    Console_ScriptRunText("waitfor play; p a", "ae", CONSOLE_SCRIPT_AUTOEXEC);
+    g_cond_true = "play";
+    Console_ScriptPoll(1, CONSOLE_SCRIPT_AUTOEXEC);
+    Console_ScriptTick(CONSOLE_SCRIPT_AUTOEXEC);
+    expect_ran("");
+    Console_ScriptTick(0);
+    expect_ran("a");
+
+    /* A run whose last command is a waitfor still has to see it met: it stays pending,
+       and ends when the condition holds. */
+    reset();
+    g_cond_true = "";
+    Console_ScriptRunText("p a; waitfor title", "t", CONSOLE_SCRIPT_COMMAND_LINE);
+    CHECK(Console_ScriptPending(CONSOLE_SCRIPT_COMMAND_LINE, NULL, 0, NULL) == 1);
+    {
+        char what[64];
+        Console_ScriptPendingWhat(CONSOLE_SCRIPT_COMMAND_LINE, what, sizeof what);
+        CHECK(!strcmp(what, "for title"));
+    }
+    g_cond_true = "title";
+    Console_ScriptPoll(1, 0);
+    CHECK(Console_ScriptPending(0, NULL, 0, NULL) == 0);
+    CHECK(g_failed.empty());
+
+    /* A condition the engine does not know stops the run at once and says why. */
+    reset();
+    g_failed.clear();
+    Console_ScriptRunText("p a; waitfor bogus thing; p b", "t", CONSOLE_SCRIPT_COMMAND_LINE);
+    expect_ran("a");
+    CHECK(Console_ScriptPending(0, NULL, 0, NULL) == 0);
+    CHECK(g_failed == "t: waitfor bogus thing: not one of mine");
+
+    /* The limit is real time, from the engine's clock, whatever the polls did; the
+       message says what was on screen instead. */
+    reset();
+    g_failed.clear();
+    g_cond_true = "";
+    g_clock = 1000;
+    Console_ScriptRunText("waitfor menu Sound; p never", "t", 0);
+    for (int i = 0; i < 1000; i++)
+        Console_ScriptPoll(1, 0);
+    CHECK(Console_ScriptPending(0, NULL, 0, NULL) == 1);
+    g_clock = 1000 + CONSOLE_SCRIPT_WAITFOR_MS;
+    Console_ScriptPoll(1, 0);
+    CHECK(Console_ScriptPending(0, NULL, 0, NULL) == 1);
+    g_clock++;
+    Console_ScriptPoll(1, 0);
+    CHECK(Console_ScriptPending(0, NULL, 0, NULL) == 0);
+    expect_ran("");
+    CHECK(g_failed.find("waitfor menu Sound: not met in 30 seconds; on screen: something else") != std::string::npos);
+
+    /* A command that polls inside a poll's drain runs no script from those polls: the
+       other run waiting on polls neither counts them nor drains inside the command. */
+    reset();
+    g_cond_true = "";
+    Console_ScriptRunText("wait 1 polls; poll; p a", "one", 0);
+    Console_ScriptRunText("wait 2 polls; p b", "two", 0);
+    Console_ScriptPoll(1, 0);
+    CHECK(g_polls_in_cmd == 1);
+    expect_ran("a");
+    Console_ScriptPoll(1, 0);
+    expect_ran("a|b");
+
+    /* waitfor and wait outside a run are refused. */
+    reset();
+    Console_Execute("waitfor title");
+    CHECK(said("waitfor: only inside a script"));
+    Console_ScriptSetConditionHook(NULL);
+    Console_ScriptSetFailHook(NULL);
+    Console_ScriptSetClock(NULL);
 
     unlink((g_dir + "/commented.cfg").c_str());
     unlink((g_dir + "/inner.cfg").c_str());

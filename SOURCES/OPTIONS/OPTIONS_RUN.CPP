@@ -105,6 +105,21 @@ static void ConsoleFrame(bool &up) {
     Options_HostReset();
 }
 
+static int s_running = 0; // RunOn's loop has the frame
+
+int Options_ScriptState(char *page, size_t pageCap, char *cursor, size_t cursorCap) {
+    if (!s_running || !g_menuDepth)
+        return 0;
+    if (page && pageCap) {
+        snprintf(page, pageCap, "%s", MenuText_En(g_menuPages[Menu_TopPage()].name));
+    }
+    if (cursor && cursorCap) {
+        const Row *r = Menu_CursorRow();
+        snprintf(cursor, cursorCap, "%s", r ? (r->type == R_PRESET_ROW ? "preset row" : Menu_RowLabel(*r, 0)) : "-");
+    }
+    return 1;
+}
+
 // Until the player leaves the page (Esc at the bottom of the stack plays: Game_Play), or an
 // armed `ui` capture has taken its frame.
 static void RunOn(int page) {
@@ -115,6 +130,7 @@ static void RunOn(int page) {
     Options_HostReset();
     SoundPage sound = {false, 0};
     bool console = false;
+    s_running = 1;
     for (;;) {
         Options_HostFrame();
         ConsoleFrame(console);
@@ -132,6 +148,7 @@ static void RunOn(int page) {
         if (Options_TakeCapture())
             break;
     }
+    s_running = 0;
     if (sound.up)
         Options_GameSoundPageClose(sound.wasPaused);
 }
