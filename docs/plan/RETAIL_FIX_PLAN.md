@@ -83,6 +83,7 @@ booting anything.
 | `RetailFixWanniesClover` | `fix_wannies_clover` | TRUTHY | 1 | 0..1 | 0 | yes | retail fix: permanent (#750, added later) |
 | `RetailFixSharedClover` | `fix_shared_clover` | TRUTHY | 1 | 0..1 | 0 | yes | retail fix: permanent (#751, added later) |
 | `RetailFixJetpackTurn` | `fix_jetpack_turn` | TRUTHY | 1 | 0..1 | 0 | yes | retail fix: permanent (#748, added later) |
+| `RetailFixBazaarHolomap` | `fix_bazaar_holomap` | TRUTHY | 1 | 0..1 | 0 | yes | retail fix: permanent (the Desert bazaar's holomap, added later) |
 | `RetailFixes` | `fix_retail` | OR_DEFAULT | 1 | 0..2 | 0 | yes | master: permanent |
 
 - cfg keys follow the cfg's CamelCase and cvars the console's prefix_snake, as every other row
@@ -208,6 +209,7 @@ alone does not decide it.
 | #749 | some penguin pickups set the count to 1 | fix | game-data fix, below: an override at the opcode (RETAILSCRIPT.CPP) |
 | #750 | Wannie mines clover box respawns | fix | game-data fix, below: an override at the opcode (RETAILSCRIPT.CPP) |
 | #751 | two clover boxes share one quest flag | fix | game-data fix, below: an override at the opcode (RETAILSCRIPT.CPP) |
+| - | the Desert bazaar's holomap is sold without its flag | fix | game-data fix, below: an override at the opcode (RETAILSCRIPT.CPP) |
 | #600 | Distance2D/3D overflow | port bug | not retail: restore the original, no setting (below) |
 | #707 | one-brick skip at an outdoor scene boundary | fix (decided 2026-10-19) | two code paths, below |
 | #538 | NPCs respawn on every outdoor crossing | enhancement (decided 2026-10-19) | two code paths, below |
@@ -219,7 +221,7 @@ EPmager's checks of #746-#751 compared the DOS CD release and the 2022 release, 
 one that counts. The rows marked "once the cause is known" still need the cause found in the
 1997 source before calling them retail.
 
-### Game-data fixes (#749, #750, #751)
+### Game-data fixes (#749, #750, #751, the Desert bazaar's holomap)
 
 The bug is in the original life scripts, not in engine code, so the fix overrides game data.
 
