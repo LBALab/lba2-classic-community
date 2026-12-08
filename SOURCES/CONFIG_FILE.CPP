@@ -19,7 +19,7 @@
 #include <PLATFORM/PLATFORM.H> /* PLATFORM_FILTER_*, and why a mode was refused */
 #include <POLYGON/POLYFILT.H>  /* PolyTexFilter / EnvTexFilter */
 #include "RENDER_SWITCH.H"
-#include <GL/RENDER_GL.H> /* DisplayTexFilter / RenderQuality (GPU renderer flags) */
+#include <GPU/RENDER_GL.H> /* DisplayTexFilter / RenderQuality (GPU renderer flags) */
 #include <SVGA/SCREEN.H>
 #include <SYSTEM/KEYBOARD_KEYS.H> /* K_F12, the console toggle default */
 #include <SYSTEM/LOG.H>

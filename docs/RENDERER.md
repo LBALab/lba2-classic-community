@@ -8,7 +8,7 @@ lba2.cfg key, the `renderer` console command, or More options' Graphics row
 
 ## Where the behavior lives
 
-`../LIB386/COMMON/GPURENDERER_COMMON.CPP` is the renderer's engine: it owns
+`../LIB386/GPU/GPURENDERER.CPP` is the renderer's engine: it owns
 every decision that is not drawing. It resolves each polygon type into a
 `GpuDrawParams`, batches the packed 14-byte vertices, decides when to flush
 (z-buffer fill surfaces, CLUT/fog steps, offscreen-copy and high-Z passes,
@@ -31,12 +31,12 @@ The shaders live at the backend that needs them. The SDL3 GPU backend
 compiles and cross-compiles its GLSL 450 sources in
 `../LIB386/PLATFORM/SDL3/GPU/SHADERS/*.glsl`.
 
-- **OpenGL / GLES 2.0** (`../LIB386/GL/RENDER_GL.CPP`) is functional. It
+- **OpenGL / GLES 2.0** (`../LIB386/GPU/GL/RENDER_GL.CPP`) is functional. It
   carries its shaders inline and picks the dialect at build time: `USE_GLES2`
   (defined by CMake for Android) selects the `#version 100` GLES header set,
   desktop keeps the `#version 110` GL 2.1 one. The source itself names no
   platform, so desktop and Android share the draw code. It includes no system
-  GL header and links no GL library: `../LIB386/GL/GL_API.H` declares the
+  GL header and links no GL library: `../LIB386/GPU/GL/GL_API.H` declares the
   GL 2.1 / GLES 2.0 subset it uses, and every entry point, GL 1.1's included,
   is loaded from the context through the platform's `gl` group (see Platform
   layer below), which also serves Windows, whose system GL library exports
@@ -465,7 +465,7 @@ path untouched and the ASM equivalence tests free of GPU dependencies:
   shadow + colour, `INCRUST_SYS_TEXT`, `INCRUST_CMPT` in
   `../SOURCES/OBJECT.CPP`) and `DrawBulle` (`../SOURCES/INCRUST.CPP`) try
   `TryGpuIncrustText` first and fall back to `Font` when it returns 0;
-  `GpuRenderer_DrawHudText` (`../LIB386/COMMON/GPURENDERER_COMMON.CPP`)
+  `GpuRenderer_DrawHudText` (`../LIB386/GPU/GPURENDERER.CPP`)
   mirrors `Font` / `AffMask` / `ClippingMask` — a cursor walk for ink
   bounds and the `Screen*` publication a visible glyph leaves behind (a
   fully outside glyph leaves the previous publication, spaces advance by
@@ -515,9 +515,9 @@ that drew it. The switch can run inside a present, in the middle of
 
 The GPU path draws each polygon the way the software filler for its type
 does, so a frame shows the same palette indices on either renderer.
-`Common_BuildDrawParams` (`../LIB386/COMMON/GPURENDERER_COMMON.CPP`) resolves
+`Common_BuildDrawParams` (`../LIB386/GPU/GPURENDERER.CPP`) resolves
 these per batch into `GpuDrawParams`, and the CLUT fragment shader (inline in
-`../LIB386/GL/RENDER_GL.CPP`, `../LIB386/PLATFORM/SDL3/GPU/SHADERS/clut.frag.glsl` for SDL3 GPU)
+`../LIB386/GPU/GL/RENDER_GL.CPP`, `../LIB386/PLATFORM/SDL3/GPU/SHADERS/clut.frag.glsl` for SDL3 GPU)
 applies them:
 
 - **Winding.** The textured fillers (types 8-24) draw nothing for a polygon
@@ -615,7 +615,7 @@ Two options belong to the GPU renderers. `GpuTexFilter` (cvar
 present filter for the Log layer — bodies, sprites and HUD — wherever the
 present scales it. `RenderQuality` (cvar `quality`) sets the render scale 1x,
 2x or 4x:
-`GpuRenderer_SetRenderQuality` (`../LIB386/COMMON/GPURENDERER_COMMON.CPP`)
+`GpuRenderer_SetRenderQuality` (`../LIB386/GPU/GPURENDERER.CPP`)
 rebuilds the offscreen target at the new size. The tier scales only what the
 GPU draws: body polygons decline the intake (`GpuRenderer_RenderTriangleList`
 returns 0 while `Fill_Flag_ZBuffer` is clear) and rasterize into the software

@@ -2,7 +2,7 @@
 // GPU renderer: backend vtable
 //──────────────────────────────────────────────────────────────────────────
 // A backend implements the raw API calls of one GPU API (OpenGL/GLES 2.0 or
-// SDL3 GPU). The common layer (LIB386/COMMON) owns all behaviour that does
+// SDL3 GPU). The common layer (LIB386/GPU/GPURENDERER.CPP) owns all behaviour that does
 // not need a specific API: polygon-type dispatch, vertex packing, batch
 // flushes, frame composition and the readback post-process (Y-flip, SSAA
 // downscale, aZ inverse). A backend is pure drawing: bind, set state, call.

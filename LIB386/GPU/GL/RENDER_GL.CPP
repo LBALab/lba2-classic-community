@@ -6,11 +6,11 @@
 // sets shader state and draws, plus the window composite. Every behavioural
 // decision — polygon-type dispatch, GpuDrawParams resolution, batch flush
 // triggers, texture-upload timing, the frame sequence and the readback
-// post-process — lives in the common layer (LIB386/COMMON) and arrives here
+// post-process — lives in the common layer (LIB386/GPU/GPURENDERER.CPP) and arrives here
 // precomputed. That layer also owns the SW fallbacks; a triangle reaching
 // DrawTriangles is by definition taking the GL path.
 //──────────────────────────────────────────────────────────────────────────
-#include <GL/RENDER_GL.H>
+#include <GPU/RENDER_GL.H>
 
 #include <SYSTEM/LOG.H>
 #include <SYSTEM/WINDOW.H>

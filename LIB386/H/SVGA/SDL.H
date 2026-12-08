@@ -6,7 +6,7 @@
 extern "C" {
 #endif
 
-// GPU present seam. The GPU renderer (GpuRenderer_Init in LIB386/COMMON)
+// GPU present seam. The GPU renderer (GpuRenderer_Init in LIB386/GPU/GPURENDERER.CPP)
 // registers itself here on init; the present path in SDL.CPP then hands the
 // presented frame (Phys) to the renderer instead of the software streaming
 // texture. indexed selects the pixel format: FALSE is 0xAARRGGBB staging,

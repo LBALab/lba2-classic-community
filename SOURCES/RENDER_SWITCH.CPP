@@ -14,7 +14,7 @@
 #include <SYSTEM/FILES.H>    /* ExistsFileOrDir */
 #include <SYSTEM/LOG.H>
 #include <SYSTEM/WINDOW.H> /* Window_SetSurface */
-#include <GL/RENDER_GL.H>  /* RenderQuality (the GPU scale to replay) */
+#include <GPU/RENDER_GL.H> /* RenderQuality (the GPU scale to replay) */
 #include <SVGA/SCREEN.H>   /* ModeDesiredX/Y — the framebuffer the engine runs at */
 
 /* The renderer the player chose (0 = software). Values match GpuRendererBackendId

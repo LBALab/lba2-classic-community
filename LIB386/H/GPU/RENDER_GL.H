@@ -5,7 +5,7 @@
 // TU is pure drawing — bind, set state, draw, composite — and every behaviour
 // (polygon dispatch, GpuDrawParams resolution, batch flushes, texture-upload
 // timing, the frame sequence and readback post-process) is owned by the
-// common layer (LIB386/COMMON). The vtable lives in RENDER_GL.CPP; the
+// common layer (LIB386/GPU/GPURENDERER.CPP). The vtable lives in RENDER_GL.CPP; the
 // shared renderer-state globals below are defined there as well and read by
 // ANIMTEX and the common layer. gly is always built (stubs when GPURENDERER
 // is off) so those consumers link a single definition; the vtable symbol is

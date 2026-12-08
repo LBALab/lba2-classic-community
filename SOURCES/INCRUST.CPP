@@ -1,6 +1,6 @@
 #include "C_EXTERN.H"
 
-#include <GL/RENDER_GL.H> /* GpuScene: the HUD quad gates below */
+#include <GPU/RENDER_GL.H> /* GpuScene: the HUD quad gates below */
 #include <GPU/GPURENDERER.H>
 #include <SYSTEM/HQFILE.H> /* HQR_Get: sprite banks behind TryGpuIncrustSprite */
 
