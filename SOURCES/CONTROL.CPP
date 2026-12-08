@@ -18,7 +18,8 @@
 #include "RES_SWITCH.H"  /* Res_Switch for --res-switch-test */
 #include "SAVEGAME.H"    /* Save_SetAutoDisabled for --no-autosave */
 #include "CONSOLE/CONSOLE.H"
-#include "CONTROL_SERVER.H" /* --listen: interactive command socket */
+#include "CONSOLE/CONSOLE_SCRIPT.H" /* --exec-file, autoexec.cfg, the runs --exec feeds */
+#include "CONTROL_SERVER.H"         /* --listen: interactive command socket */
 
 #include <3D/PROJREC.H> /* Projrec_BeginCapture / Projrec_EndCapture */
 #include <AIL/SAMPLE.H> /* Sample_DriverPlaysSound: whether audio actually came up */
@@ -71,6 +72,24 @@ typedef struct {
 } T_CONTROL_EXEC_AT;
 static T_CONTROL_EXEC_AT s_exec_at[CONTROL_EXEC_AT_MAX];
 static int s_exec_at_count = 0;
+
+/* --exec-file <path>: read when the flag is parsed, so a missing or oversized file
+   refuses the run before boot rather than at the first tick. */
+static int s_have_exec_file = 0;
+static char s_exec_file_label[CONTROL_EXEC_MAX];
+static char s_exec_file[CONSOLE_SCRIPT_MAX_BYTES];
+
+/* autoexec.cfg in the user folder runs once, at startup (Control_RunAutoexec), so
+   the command line's own commands, which run at the first game tick, win.
+   --no-autoexec skips it, and so does a --replay: the recording's header carries the
+   settings it was made under, and its commands the lines that ran during it. */
+#define CONTROL_AUTOEXEC_NAME "autoexec.cfg"
+static int s_no_autoexec = 0;
+static int s_autoexec_done = 0;
+
+/* Command-line scripts the console refused (no free run, a control byte): they
+   never ran, so the run must not pass. */
+static int s_scripts_refused = 0;
 
 /* The attract/demo reel: the menu enters it at cube 193 (GAMEMENU.CPP) and the authored
    demo copies run to 221 (docs/SCENES.md). Used only to warn that --demo is a no-op
@@ -214,6 +233,34 @@ void Control_ParseArgs(int *argc, char *argv[]) {
             s_have_exec = 1;
             s_active = 1;
             read += 2;
+            continue;
+        }
+        if (!strcmp(a, "--exec-file") && has_val) {
+            long len = 0;
+            if (s_have_exec_file) {
+                fprintf(stderr, "[control] --exec-file: given twice; put the commands in one file, "
+                                "or exec one file from the other\n");
+                exit(2);
+            }
+            if (!Console_ScriptReadFile(argv[read + 1], s_exec_file, sizeof s_exec_file, &len)) {
+                if (len < 0)
+                    fprintf(stderr, "[control] --exec-file: cannot read %s\n", argv[read + 1]);
+                else
+                    fprintf(stderr, "[control] --exec-file: %s is %ld bytes, at most %d\n", argv[read + 1],
+                            len, CONSOLE_SCRIPT_MAX_BYTES - 1);
+                exit(2);
+            }
+            copy_arg(s_exec_file_label, sizeof s_exec_file_label, argv[read + 1]);
+            s_have_exec_file = 1;
+            s_active = 1;
+            read += 2;
+            continue;
+        }
+        if (!strcmp(a, "--no-autoexec")) {
+            /* Describes the run rather than asking for the automated boot path, like
+               --no-autosave, so it does not set s_active. */
+            s_no_autoexec = 1;
+            read += 1;
             continue;
         }
         if (!strcmp(a, "--exec-at")) {
@@ -964,41 +1011,57 @@ static long control_effective_ticks(void) {
     return n;
 }
 
-static void control_run_commands(const char *cmds) {
-    char buf[CONTROL_EXEC_MAX];
-    char *p, *seg;
-
+/* The command line's commands run as a console script, so `wait` and `exec` work in
+   them: `--exec "cube 154; wait 10; teleport actor 3"` is one flag. `flags` adds to
+   COMMAND_LINE: --exec and --exec-at text keeps a `//` inside an argument. */
+static void control_run_commands(const char *cmds, const char *label, int flags) {
     if (!cmds || !cmds[0])
         return;
 
     /* Mirror console output to stdout so --exec results are observable / testable. */
     Console_SetLineSinkForTests(control_console_echo);
     Console_EnsureRegistered();
-
-    copy_arg(buf, sizeof(buf), cmds);
-    p = buf;
-    while (p && *p) {
-        seg = p;
-        p = strchr(p, ';');
-        if (p)
-            *p++ = '\0';
-        /* trim */
-        while (*seg == ' ' || *seg == '\t')
-            seg++;
-        {
-            size_t len = strlen(seg);
-            while (len > 0 && (seg[len - 1] == ' ' || seg[len - 1] == '\t'))
-                seg[--len] = '\0';
-        }
-        if (*seg)
-            Console_Execute(seg);
+    if (!Console_ScriptRunText(cmds, label, CONSOLE_SCRIPT_COMMAND_LINE | flags)) {
+        fprintf(stderr, "[control] %s was refused, so it never ran (the reason is on stdout)\n", label);
+        s_scripts_refused++;
     }
 }
 
 static void control_run_exec(void) {
-    if (!s_have_exec)
+    if (s_have_exec_file)
+        control_run_commands(s_exec_file, s_exec_file_label, 0);
+    if (s_have_exec)
+        control_run_commands(s_exec, "--exec", CONSOLE_SCRIPT_NO_INLINE_COMMENTS);
+}
+
+/* Once, at startup, before the logos and the title menu, armed or not, as Quake
+   runs its autoexec. A missing file is the usual case and says nothing. What
+   follows a `wait` runs on game ticks; the title screen's attract reel ticks
+   MainLoop too, with DemoSlide set, and the tick hook holds autoexec through it. */
+void Control_RunAutoexec(void) {
+    char path[ADELINE_MAX_PATH];
+    char dir[ADELINE_MAX_PATH];
+    FILE *f;
+
+    if (s_autoexec_done || s_no_autoexec || s_replay_path)
         return;
-    control_run_commands(s_exec);
+    s_autoexec_done = 1;
+    GetDefaultUserDir(dir);
+    snprintf(path, sizeof path, "%s%s%s", dir,
+             (dir[0] && dir[strlen(dir) - 1] != '/' && dir[strlen(dir) - 1] != '\\') ? "/" : "",
+             CONTROL_AUTOEXEC_NAME);
+    f = fopen(path, "rb");
+    if (f == NULL)
+        return;
+    fclose(f);
+    /* In the log as well, where a player who never opens the console can see it ran. */
+    Log_Info("Autoexec   %s", path);
+    /* A harness run mirrors it like its own commands, so a fixture sees what ran. At
+       startup the harness is asked for (s_active) but not armed yet. */
+    if (s_active)
+        Console_SetLineSinkForTests(control_console_echo);
+    Console_EnsureRegistered();
+    Console_ScriptRunFile(path, CONTROL_AUTOEXEC_NAME, CONSOLE_SCRIPT_OVERLAY | CONSOLE_SCRIPT_AUTOEXEC);
 }
 
 /* Fire any --exec-at whose tick has come. `tick` is 0-based, matching --verbose and
@@ -1008,8 +1071,10 @@ static void control_run_exec_at(long tick) {
     int i;
     for (i = 0; i < s_exec_at_count; i++) {
         if (!s_exec_at[i].fired && tick >= s_exec_at[i].tick) {
+            char label[32];
             s_exec_at[i].fired = 1;
-            control_run_commands(s_exec_at[i].cmds);
+            snprintf(label, sizeof label, "--exec-at %ld", s_exec_at[i].tick);
+            control_run_commands(s_exec_at[i].cmds, label, CONSOLE_SCRIPT_NO_INLINE_COMMENTS);
         }
     }
 }
@@ -1314,7 +1379,7 @@ static void control_finalize(void) {
 
         fflush(stdout);
         TheEnd(unfired > 0 ? PROGRAM_FAIL : PROGRAM_OK,
-               unfired > 0 ? "control: --exec-at never ran" : "");
+               unfired > 0 ? "control: a command from the command line never ran" : "");
     }
     /* Not exiting: stop mirroring console output (the game keeps running and would
        otherwise echo every later console line), disarm, and hand control back. */
@@ -1463,6 +1528,22 @@ int Control_UnfiredExecAt(void) {
             n++;
         }
     }
+    /* Likewise a script from the command line still waiting when the run ended, or one
+       the console refused: its commands never ran. Only the command line's: a script
+       the player typed, or autoexec.cfg, is not what this run was asked to do. */
+    n += s_scripts_refused;
+    {
+        char label[64];
+        long wait = 0;
+        int pending = Console_ScriptPending(CONSOLE_SCRIPT_COMMAND_LINE, label, sizeof label, &wait);
+        if (pending > 0) {
+            fprintf(stderr,
+                    "[control] %s never finished: still waiting %ld tick(s) when the run ended at "
+                    "tick %ld. Raise --tick, or wait less.\n",
+                    label, wait, s_hook_calls > 0 ? s_hook_calls - 1 : 0);
+            n += pending;
+        }
+    }
     fflush(stderr);
     return n;
 }
@@ -1497,6 +1578,7 @@ void Control_TickHook(void) {
            all. The step above is minted either way, so this is the same point in the
            frame as the drain below. */
         Record_ExecHook();
+        Console_ScriptTick(DemoSlide ? CONSOLE_SCRIPT_AUTOEXEC : 0);
         return;
     }
     s_hook_calls++;
@@ -1536,6 +1618,10 @@ void Control_TickHook(void) {
        from there is one minted step early -- which nothing shows until a verb spends
        clock inline, because a modal's inner loop presents and every present is a step. */
     Record_ExecHook();
+    /* Waiting scripts first: one started below has already run as far as it can this
+       tick. autoexec.cfg ran at startup, so the command line wins over it, but for
+       what autoexec left waiting past this tick. */
+    Console_ScriptTick(DemoSlide ? CONSOLE_SCRIPT_AUTOEXEC : 0);
     if (s_hook_calls == 1)
         control_run_exec();
     control_run_exec_at(s_hook_calls - 1);

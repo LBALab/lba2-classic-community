@@ -223,6 +223,9 @@ int Control_Begin(void);
    TheEnd(). */
 void Control_TickHook(void);
 void Control_ArmRecording(void); /* prototype: --record / --replay */
+/* autoexec.cfg from the user folder, once, at startup: after the engine is up and
+   before the logos and the title menu. Skipped under --no-autoexec and --replay. */
+void Control_RunAutoexec(void);
 
 /* Capture final --dump-state / --screenshot when MainLoop returns naturally (e.g. the
    demo script reaches LM_THE_END before the --tick budget). Call once between MainLoop()

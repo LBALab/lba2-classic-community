@@ -406,9 +406,12 @@ static char s_headerBuf[REC_HEADER_MAX];
    cannot reproduce a harness-driven fixture: the walkthrough drives with `teleport`,
    which is a command, not a key. */
 #define REC_CMD_MAX 512
+/* A whole console line (CONSOLE.CPP keeps 255 characters), so no command is
+   recorded cut. The file stores each command's length, so a reader with a smaller
+   buffer still steps over a longer one. */
 typedef struct {
     U32 tick;
-    char line[96];
+    char line[256];
 } T_RecCmd;
 static T_RecCmd s_cmds[REC_CMD_MAX];
 static int s_nCmds = 0;

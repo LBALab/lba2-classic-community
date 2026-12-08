@@ -6,7 +6,8 @@
 #   1. The hub and each page (Language and interface, Display and graphics, Sound, Controls and
 #      camera, Advanced and reset, More options) is captured at 640x480 in English over black and
 #      compared with its golden. The cursor row's plasma is left out of the compare, as in the
-#      other ui goldens; its colours are counted instead.
+#      other ui goldens; its colours are counted instead. So is Advanced and reset's Console row,
+#      which shows the build's version and commit and so differs on every build but one.
 #   2. On each page, Right once on every row, Down to the next, and lba2.cfg is compared with a
 #      run that only walked the page; then the same with Left, which reaches the volumes that
 #      start at the top. The rows, the menu's set lines and the keys that changed
@@ -36,18 +37,18 @@ CFG="$(user_dir)/lba2.cfg"
 OUT="$(mktemp_ext .txt)"
 GOT="$(mktemp_ext .txt)"
 WALKCFG="$(mktemp_ext .cfg)"
-trap 'rm -f "$OUT" "$GOT" "$WALKCFG"; _lib_cleanup' EXIT # and lib.sh's, which this one replaces
+trap 'rm -f "$OUT" "$GOT" "$WALKCFG" "$SCRIPT"; _lib_cleanup' EXIT # and lib.sh's, which this one replaces
 
-# play <ticks> <console commands>: the commands run once the save has settled, split over as many
-# --exec-at as they need (each holds at most 1023 characters; a walk round More options is more).
+# play <ticks> <console commands>: the commands run once the save has settled, from a script of
+# one per line behind a `wait 60`, since a walk round More options runs to thousands of characters
+# and one --exec-at holds at most 1023.
+SCRIPT="$(mktemp_ext .cfg)"
 play() {
-    local chunks=() line
-    while IFS= read -r line; do chunks+=(--exec-at 60 "$line"); done < <(printf '%s' "renderer; menutrace 1; menu_system 1; $2" |
-        awk 'BEGIN { RS = "; *" } NF { if (length(cur) + length($0) > 900) { print cur; cur = "" } cur = cur (cur == "" ? "" : "; ") $0 } END { if (cur != "") print cur }')
+    { printf 'wait 60\n'; printf '%s' "renderer; menutrace 1; menu_system 1; $2" | awk 'BEGIN { RS = "; *" } NF'; } >"$SCRIPT"
     rm -f "$LOG" "$CFG"
     timeout "$LBA2_TEST_TIMEOUT" "$LBA2_BIN" --headless --no-autosave --language English \
         --resolution 640x480 --vsync on ${NO_PACE[@]+"${NO_PACE[@]}"} --load "$(engine_path "$SAVE")" \
-        "${chunks[@]}" --fixed-dt 16 --tick "$1" --exit >"$OUT" 2>&1 \
+        --exec-file "$(engine_path "$SCRIPT")" --fixed-dt 16 --tick "$1" --exit >"$OUT" 2>&1 \
         || fail "run '$2' returned non-zero"
     ! grep -m1 'could not schedule' "$OUT" || fail "a key was refused, so the run did not do what it says"
     is_software "$OUT" || fail "the run did not draw in software: $(grep -m1 'Renderer:' "$OUT")"
@@ -57,6 +58,8 @@ play() {
 # Each page: its name, the cursor row's plasma at 640x480 (x,y,w,h), and the keys from the hub,
 # which opens on Language and interface.
 HUB_PLASMA=46,91,549,49
+# The Console row on Advanced and reset: "Console: <version> <commit>", centred.
+VERSION_ROW=46,240,549,37
 PAGES=(
     "Language and interface|46,119,549,49|key enter 2 0"
     "Display and graphics|46,91,549,49|key down 2 0; key enter 2 4"
@@ -101,8 +104,10 @@ capture() { # capture <name> <plasma> <keys> <golden>
     colours=$(python3 "$REPO/scripts/dev/png_hash.py" "$out" --count-colours "$mask") || fail "could not read $name's plasma"
     [ "$colours" -ge 8 ] && [ "$colours" -le 64 ] \
         || fail "$name: the cursor row at $mask holds $colours colours, outside 8..64: not a drawn plasma (capture at $out)"
-    a=$(python3 "$REPO/scripts/dev/png_hash.py" "$out" --exclude "$mask")
-    b=$(python3 "$REPO/scripts/dev/png_hash.py" "$golden" --exclude "$mask")
+    local also=()
+    [ "$name" = "Advanced and reset" ] && also=(--exclude "$VERSION_ROW")
+    a=$(python3 "$REPO/scripts/dev/png_hash.py" "$out" --exclude "$mask" ${also[@]+"${also[@]}"})
+    b=$(python3 "$REPO/scripts/dev/png_hash.py" "$golden" --exclude "$mask" ${also[@]+"${also[@]}"})
     [ "$a" = "$b" ] || fail "$name differs from $(basename "$golden") (capture at $out)"
     rm -f "$out"
 }
