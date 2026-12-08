@@ -205,6 +205,21 @@ int main() {
     CHECK(g_reports.size() == (size_t)CONFIG_OVERLAY_MAX_KEYS + 1);
     CHECK(g_reports.back().find("(full)") != std::string::npos);
 
+    // DefFile finds a key whatever its case, so a writer spelling a held key another
+    // way is held back too: the file keeps its value.
+    ConfigOverlay_ResetForTests();
+    g_reports.clear();
+    WriteFile(original);
+    g_live.clear();
+    g_live["VSync"] = "1";
+    g_live["Ease"] = "300";
+    g_live["Keep"] = "me";
+    AutoexecLine([] { g_live["VSync"] = "0"; });
+    CHECK(DefFileBufferInit((char *)kCfg, &g_buffer[0], (S32)g_buffer.size()) == TRUE);
+    CHECK(DefFileBufferWriteValue("vsync", 0) == TRUE);
+    CHECK(Holds("VSync: 1") || Holds("vsync: 1"));
+    CHECK(!Holds("VSync: 0") && !Holds("vsync: 0"));
+
     // Without the filter a write goes through.
     DefFileBufferSetWriteFilter(NULL);
     ConfigOverlay_ResetForTests();

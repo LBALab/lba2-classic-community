@@ -51,6 +51,11 @@ extern "C" {
 #define CONSOLE_SCRIPT_COMMAND_LINE 2
 #define CONSOLE_SCRIPT_NO_INLINE_COMMENTS 4
 
+/* How a recording stores a command from an OVERLAY run. The console keeps 255
+   characters of a line, so such a command is refused from 255 less this prefix:
+   cut, its replay would run another command. */
+#define CONSOLE_SCRIPT_RUNONLY_PREFIX "runonly "
+
 /* Where `exec <name>` looks. The engine sets the user dir; NULL or "" refuses every
    exec by name. The string is copied. */
 void Console_ScriptSetDirectory(const char *dir);
@@ -79,8 +84,8 @@ void Console_ScriptTick(void);
 int Console_ScriptPending(int mask, char *label, size_t cap, long *wait);
 
 /* Called around each command a run executes: phase 0 before, 1 after, with the
-   run's flags. NULL to remove. */
-typedef void (*Console_ScriptLineHook)(int flags, int phase);
+   run's flags and label. NULL to remove. */
+typedef void (*Console_ScriptLineHook)(int flags, int phase, const char *label);
 void Console_ScriptSetLineHook(Console_ScriptLineHook hook);
 
 /* Non-zero while a command from a run is executing; the run's flags in *flags. */

@@ -106,8 +106,8 @@ capture() { # capture <name> <plasma> <keys> <golden>
         || fail "$name: the cursor row at $mask holds $colours colours, outside 8..64: not a drawn plasma (capture at $out)"
     local also=()
     [ "$name" = "Advanced and reset" ] && also=(--exclude "$VERSION_ROW")
-    a=$(python3 "$REPO/scripts/dev/png_hash.py" "$out" --exclude "$mask" "${also[@]}")
-    b=$(python3 "$REPO/scripts/dev/png_hash.py" "$golden" --exclude "$mask" "${also[@]}")
+    a=$(python3 "$REPO/scripts/dev/png_hash.py" "$out" --exclude "$mask" ${also[@]+"${also[@]}"})
+    b=$(python3 "$REPO/scripts/dev/png_hash.py" "$golden" --exclude "$mask" ${also[@]+"${also[@]}"})
     [ "$a" = "$b" ] || fail "$name differs from $(basename "$golden") (capture at $out)"
     rm -f "$out"
 }

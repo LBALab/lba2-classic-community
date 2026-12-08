@@ -2,6 +2,7 @@
 
 #include "CONFIG_OVERLAY.H"
 
+#include <ctype.h>
 #include <string.h>
 
 typedef struct {
@@ -29,6 +30,16 @@ static void copy_str(char *dst, size_t cap, const char *src) {
     dst[cap - 1] = '\0';
 }
 
+/* DefFile finds a key whatever its case (DEFFILE.CPP), so the overlay matches the
+   same way, or a writer spelling a key differently would get past it. */
+static int key_eq(const char *a, const char *b) {
+    while (*a && *b && tolower((unsigned char)*a) == tolower((unsigned char)*b)) {
+        a++;
+        b++;
+    }
+    return tolower((unsigned char)*a) == tolower((unsigned char)*b);
+}
+
 static int fits(const char *key, const char *value) {
     return strlen(key) < CONFIG_OVERLAY_KEY_MAX && strlen(value) < CONFIG_OVERLAY_VALUE_MAX;
 }
@@ -36,7 +47,7 @@ static int fits(const char *key, const char *value) {
 static const T_OVERLAY_PAIR *capture_find(int which, const char *key) {
     int i;
     for (i = 0; i < s_captured[which]; i++) {
-        if (strcmp(s_capture[which][i].key, key) == 0)
+        if (key_eq(s_capture[which][i].key, key))
             return &s_capture[which][i];
     }
     return NULL;
@@ -45,7 +56,7 @@ static const T_OVERLAY_PAIR *capture_find(int which, const char *key) {
 static T_OVERLAY_ENTRY *entry_find(const char *key) {
     int i;
     for (i = 0; i < s_entry_count; i++) {
-        if (strcmp(s_entries[i].key, key) == 0)
+        if (key_eq(s_entries[i].key, key))
             return &s_entries[i];
     }
     return NULL;

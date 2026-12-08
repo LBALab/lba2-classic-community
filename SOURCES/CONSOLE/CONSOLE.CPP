@@ -1692,7 +1692,7 @@ void Console_Execute(const char *line) {
         int flags = 0;
         if (Console_ScriptExecuting(&flags) && (flags & CONSOLE_SCRIPT_OVERLAY)) {
             char wrapped[CONSOLE_LINE_MAX + 16];
-            snprintf(wrapped, sizeof wrapped, "runonly %s", line);
+            snprintf(wrapped, sizeof wrapped, "%s%s", CONSOLE_SCRIPT_RUNONLY_PREFIX, line);
             Record_CommandHook(wrapped);
         } else {
             Record_CommandHook(line);

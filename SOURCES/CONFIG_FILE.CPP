@@ -606,20 +606,27 @@ static S32 CaptureConfig(S32 which) {
     return TRUE;
 }
 
+/* The run whose command is being folded, for the messages: autoexec.cfg, or a
+   `runonly` typed or replayed. */
+static char OverlayLabel[64] = "autoexec.cfg";
+
 static void ReportOverlay(const char *key, const char *kept, const char *now) {
     if (now == NULL)
-        Console_Print("autoexec.cfg: %s does not fit among the %d settings held back; lba2.cfg will save it",
+        Console_Print("%s: %s does not fit among the %d settings held back; lba2.cfg will save it", OverlayLabel,
                       key, CONFIG_OVERLAY_MAX_KEYS);
     else if (kept == NULL)
-        Console_Print("autoexec.cfg: %s %s is for this run only; not saved to lba2.cfg", key, now);
+        Console_Print("%s: %s %s is for this run only; not saved to lba2.cfg", OverlayLabel, key, now);
     else
-        Console_Print("autoexec.cfg: %s %s is for this run only; lba2.cfg keeps %s", key, now, kept);
+        Console_Print("%s: %s %s is for this run only; lba2.cfg keeps %s", OverlayLabel, key, now, kept);
 }
 
 /* Set between the two halves of a command from a run-only script: its writes are
    being dropped and its changes are not folded yet. */
 static S32 OverlayLineOpen = FALSE;
 static S32 OverlayLineCaptured = FALSE;
+/* What overflows once (a key or value past the limits) overflows on every line
+   after it, so it is said once a run. */
+static S32 OverlayOverflowSaid = FALSE;
 
 static void OverlayLineBegin(void) {
     OverlayLineCaptured = CaptureConfig(0);
@@ -631,22 +638,24 @@ static void OverlayLineEnd(void) {
     ConfigOverlay_Suppress(0);
     OverlayLineOpen = FALSE;
     if (!OverlayLineCaptured OR !CaptureConfig(1)) {
-        Console_Print("autoexec.cfg: no memory to hold its settings back; lba2.cfg may save them");
+        Console_Print("%s: no memory to hold its settings back; lba2.cfg may save them", OverlayLabel);
         return;
     }
     ConfigOverlay_Fold(ReportOverlay);
-    if (ConfigOverlay_CaptureOverflowed())
-        Console_Print("autoexec.cfg: lba2.cfg holds more than %d keys or one too long; a setting past them "
-                      "may be saved",
-                      CONFIG_OVERLAY_MAX_CAPTURE);
+    if (ConfigOverlay_CaptureOverflowed() && !OverlayOverflowSaid) {
+        OverlayOverflowSaid = TRUE;
+        Console_Print("%s: lba2.cfg holds more than %d keys or one too long; a setting past them may be saved",
+                      OverlayLabel, CONFIG_OVERLAY_MAX_CAPTURE);
+    }
 }
 
-static void ScriptLineHook(int flags, int phase) {
+static void ScriptLineHook(int flags, int phase, const char *label) {
     if (!(flags & CONSOLE_SCRIPT_OVERLAY))
         return;
-    if (phase == 0)
+    if (phase == 0) {
+        snprintf(OverlayLabel, sizeof OverlayLabel, "%s", label ? label : "runonly");
         OverlayLineBegin();
-    else if (OverlayLineOpen)
+    } else if (OverlayLineOpen)
         OverlayLineEnd();
 }
 

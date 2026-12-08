@@ -204,6 +204,12 @@ static void run_drain(T_SCRIPT_RUN *r) {
         }
         if (!line[0])
             continue;
+        if ((r->flags & CONSOLE_SCRIPT_OVERLAY) &&
+            strlen(line) + sizeof CONSOLE_SCRIPT_RUNONLY_PREFIX - 1 >= SCRIPT_LINE_MAX) {
+            Console_Print("script: %s: a run-only command is %lu characters or longer; skipped", r->label,
+                          (unsigned long)(SCRIPT_LINE_MAX - (sizeof CONSOLE_SCRIPT_RUNONLY_PREFIX - 1)));
+            continue;
+        }
         if (++r->lines > CONSOLE_SCRIPT_MAX_LINES) {
             Console_Print("script: %s: stopped after %d commands", r->label, CONSOLE_SCRIPT_MAX_LINES);
             r->len = 0;
@@ -213,10 +219,10 @@ static void run_drain(T_SCRIPT_RUN *r) {
             T_SCRIPT_RUN *outer = s_current;
             s_current = r;
             if (s_hook != NULL)
-                s_hook(r->flags, 0);
+                s_hook(r->flags, 0, r->label);
             Console_Execute(line);
             if (s_hook != NULL)
-                s_hook(r->flags, 1);
+                s_hook(r->flags, 1, r->label);
             s_current = outer;
         }
     }

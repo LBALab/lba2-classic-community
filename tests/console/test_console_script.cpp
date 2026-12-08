@@ -58,10 +58,13 @@ static void cmd_p(int argc, const char *argv[]) {
     g_ran.push_back(s);
 }
 
-static void hook(int flags, int phase) {
+static std::string g_hook_label; /* the label the line hook last saw */
+
+static void hook(int flags, int phase, const char *label) {
     char b[32];
     snprintf(b, sizeof b, "%d:%d", flags, phase);
     g_hook.push_back(b);
+    g_hook_label = label ? label : "";
 }
 
 static void reset() {
@@ -336,7 +339,30 @@ int main(void) {
     reset();
     Console_ScriptRunText("p a; exec one", "autoexec.cfg", CONSOLE_SCRIPT_OVERLAY);
     CHECK(g_rec.size() == 2 && g_rec[0] == "runonly p a" && g_rec[1] == "runonly p n");
+    /* The hook hears the run's label, so a message names what set the value. */
+    CHECK(g_hook_label == "autoexec.cfg");
     Console_ScriptSetLineHook(NULL);
+
+    /* A run-only command too long to record whole behind its prefix is refused, and
+       one character shorter runs: the console keeps 255 characters of a line. */
+    {
+        const size_t room = 255 - strlen(CONSOLE_SCRIPT_RUNONLY_PREFIX); /* 247 */
+        std::string fits = "p " + std::string(room - 2, 'f');
+        std::string over = "p " + std::string(room - 1, 'o');
+        reset();
+        Console_ScriptRunText(over.c_str(), "autoexec.cfg", CONSOLE_SCRIPT_OVERLAY);
+        expect_ran("");
+        CHECK(said("run-only command is 248 characters or longer"));
+        CHECK(g_rec.empty());
+        reset();
+        Console_ScriptRunText(fits.c_str(), "autoexec.cfg", CONSOLE_SCRIPT_OVERLAY);
+        CHECK(g_ran.size() == 1);
+        CHECK(g_rec.size() == 1 && g_rec[0].size() == 255);
+        /* The same long command from a run that is not run-only is not refused. */
+        reset();
+        Console_ScriptRunText(over.c_str(), "--exec", 0);
+        CHECK(g_ran.size() == 1);
+    }
 
     unlink((g_dir + "/commented.cfg").c_str());
     unlink((g_dir + "/inner.cfg").c_str());

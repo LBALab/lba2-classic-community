@@ -414,6 +414,18 @@ S32 DefFileBufferWriteString(const char *ident, const char *string) {
         return FALSE;
     }
 
+    /* The buffer holds lower-priority layers the file does not, and a write
+       rewrites the whole buffer, so persisting it would fold the game data's
+       config into the player's. Callers that write re-load the file they own
+       first (WriteConfigFile does), which clears the layers; reaching here with
+       them attached is a bug, not a state to paper over. */
+    if (LayersAttached) {
+        Log_Error("DefFileBufferWriteString('%s'): buffer has read-only layers attached", ident);
+        return FALSE;
+    }
+
+    /* After the guard above, so a write the filter would drop still reports the
+       layering bug it would have been. */
     if (WriteFilter != NULL) {
         const char *replacement = NULL;
         switch (WriteFilter(ident, string, &replacement)) {
@@ -426,16 +438,6 @@ S32 DefFileBufferWriteString(const char *ident, const char *string) {
         default:
             break;
         }
-    }
-
-    /* The buffer holds lower-priority layers the file does not, and a write
-       rewrites the whole buffer, so persisting it would fold the game data's
-       config into the player's. Callers that write re-load the file they own
-       first (WriteConfigFile does), which clears the layers; reaching here with
-       them attached is a bug, not a state to paper over. */
-    if (LayersAttached) {
-        Log_Error("DefFileBufferWriteString('%s'): buffer has read-only layers attached", ident);
-        return FALSE;
     }
 
     result = DefFileBufferReadString(ident);
