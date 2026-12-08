@@ -5968,6 +5968,96 @@ void AffNbFps(void) {
 
 //▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
 /*──────────────────────────────────────────────────────────────────────────*/
+/* Scene knockout and the scene list (OBJECT.H). */
+
+static U8 s_hideObj[MAX_OBJETS];
+static U8 s_hideExtra[MAX_EXTRAS];
+static U8 s_hideFlow[MAX_FLOWS];
+static U8 s_hideAll[SCENE_HIDE_KINDS]; /* a whole kind, or shadows / rain */
+
+static T_SCENE_ITEM s_sceneList[SCENE_LIST_MAX];
+static S32 s_sceneListCount = 0;
+
+static U8 *SceneHide_Slot(S32 kind, S32 n) {
+    if (kind == SCENE_HIDE_OBJ AND n >= 0 AND n < MAX_OBJETS)
+        return &s_hideObj[n];
+    if (kind == SCENE_HIDE_EXTRA AND n >= 0 AND n < MAX_EXTRAS)
+        return &s_hideExtra[n];
+    if (kind == SCENE_HIDE_FLOW AND n >= 0 AND n < MAX_FLOWS)
+        return &s_hideFlow[n];
+    return NULL;
+}
+
+void SceneHide_Set(S32 kind, S32 n, S32 on) {
+    U8 *slot;
+
+    if (kind < 0 OR kind >= SCENE_HIDE_KINDS)
+        return;
+    slot = SceneHide_Slot(kind, n);
+    if (slot)
+        *slot = on ? 1 : 0;
+    else
+        s_hideAll[kind] = on ? 1 : 0;
+}
+
+S32 SceneHide_Is(S32 kind, S32 n) {
+    const U8 *slot;
+
+    if (kind < 0 OR kind >= SCENE_HIDE_KINDS)
+        return FALSE;
+    if (s_hideAll[kind])
+        return TRUE;
+    slot = SceneHide_Slot(kind, n);
+    return slot ? *slot : FALSE;
+}
+
+void SceneHide_Clear(void) {
+    memset(s_hideObj, 0, sizeof(s_hideObj));
+    memset(s_hideExtra, 0, sizeof(s_hideExtra));
+    memset(s_hideFlow, 0, sizeof(s_hideFlow));
+    memset(s_hideAll, 0, sizeof(s_hideAll));
+}
+
+static void SceneList_Note(S32 kind, S32 n) {
+    if (s_sceneListCount < SCENE_LIST_MAX) {
+        s_sceneList[s_sceneListCount].Kind = (U8)kind;
+        s_sceneList[s_sceneListCount].Num = (S16)n;
+        s_sceneListCount++;
+    }
+}
+
+const T_SCENE_ITEM *SceneList_Get(S32 *count) {
+    *count = s_sceneListCount;
+    return s_sceneList;
+}
+
+void SceneList_Describe(S32 i, char *buf, S32 size) {
+    S32 n;
+
+    if (size <= 0)
+        return;
+    buf[0] = '\0';
+    if (i < 0 OR i >= s_sceneListCount)
+        return;
+    n = s_sceneList[i].Num;
+    if (s_sceneList[i].Kind == SCENE_HIDE_OBJ) {
+        const T_OBJET *o = &ListObjet[n];
+        snprintf(buf, (size_t)size, "obj %d body=%d pos=(%d,%d,%d)%s%s", (int)n,
+                 (int)o->Obj.Body.Num, (int)o->Obj.X, (int)o->Obj.Y, (int)o->Obj.Z,
+                 (o->Flags & OBJ_IN_WATER) ? " in-water" : "",
+                 (o->Flags & SPRITE_3D) ? " sprite" : "");
+    } else if (s_sceneList[i].Kind == SCENE_HIDE_EXTRA) {
+        const T_EXTRA *e = &ListExtra[n];
+        snprintf(buf, (size_t)size, "extra %d sprite=%d pos=(%d,%d,%d)", (int)n, (int)e->Sprite,
+                 (int)e->PosX, (int)e->PosY, (int)e->PosZ);
+    } else {
+        const S_PART_FLOW *f = &ListPartFlow[n];
+        snprintf(buf, (size_t)size, "flow %d dots=%d owner=%d org=(%d,%d,%d)", (int)n,
+                 (int)f->NbDot, (int)f->Owner, (int)f->OrgX, (int)f->OrgY, (int)f->OrgZ);
+    }
+}
+
+/*──────────────────────────────────────────────────────────────────────────*/
 
 void AffScene(S32 flagflip) {
     /* Before anything rasterizes: the blend tables have to match the palette
@@ -6171,6 +6261,7 @@ startaffscene:
     /*------------------------------------------------------------------------*/
 
     ptrobj = ListObjet;
+    s_sceneListCount = 0;
 
     /*------------------------------------------------------------------------*/
     for (n = 0; n < NbObjets; n++, ptrobj++) {
@@ -6207,6 +6298,9 @@ startaffscene:
         if ((ptrobj->Obj.Body.Num == -1)
                 OR(ptrobj->Flags & INVISIBLE))
             continue;
+
+        if (SceneHide_Is(SCENE_HIDE_OBJ, n))
+            continue; /* `hide obj`: the object and its shadow */
 
         x = ptrobj->Obj.X;
         y = ptrobj->Obj.Y;
@@ -6270,8 +6364,9 @@ startaffscene:
 
         TreeInsert((S16)(n | typeobj), x, y, z,
                    txmin, tymin, tzmin, txmax, tymax, tzmax);
+        SceneList_Note(SCENE_HIDE_OBJ, n);
 
-        if (Shadow) {
+        if (Shadow AND !SceneHide_Is(SCENE_HIDE_SHADOW, 0)) {
             if (!(ptrobj->Flags & NO_SHADOW)) {
                 if ((ptrobj->CarryBy != -1)
                         OR((ptrobj->CodeJeu >> 4) == CJ_FOOT_WATER)) {
@@ -6394,6 +6489,9 @@ startaffscene:
         if (!PtrProjectPoint(x, y, z))
             continue;
 
+        if (SceneHide_Is(SCENE_HIDE_EXTRA, n))
+            continue; /* `hide extra`: the extra and its shadow */
+
         if ((U16)ptrextra->Sprite == 0x8004u) // Dalle labyrinthe
         {
             TreeInsert((S16)(n | TYPE_LABY),
@@ -6415,10 +6513,11 @@ startaffscene:
                        x, y, z,
                        txmin, tymin, tzmin,
                        txmax, tymax, tzmax);
+            SceneList_Note(SCENE_HIDE_EXTRA, n);
         }
 
         /* les effets n'ont pas d'ombres */
-        if ((Shadow >= 2) AND(!(ptrextra->Sprite & 32768) OR((ptrextra->Sprite & 32767) == 3))
+        if ((Shadow >= 2) AND !SceneHide_Is(SCENE_HIDE_SHADOW, 0) AND(!(ptrextra->Sprite & 32768) OR((ptrextra->Sprite & 32767) == 3))
                 AND !(ptrextra->Flags & EXTRA_WAIT_NO_COL)
                     AND(ptrextra->Flags & EXTRA_FLY)
                         AND !(ptrextra->Flags & EXTRA_NO_SHADOW)) {
@@ -6472,6 +6571,9 @@ startaffscene:
         if (!ptrflow->NbDot)
             continue;
 
+        if (SceneHide_Is(SCENE_HIDE_FLOW, n))
+            continue; /* `hide flow` */
+
         x = ptrflow->OrgX;
         y = ptrflow->OrgY;
         z = ptrflow->OrgZ;
@@ -6484,6 +6586,7 @@ startaffscene:
                    x, y, z,
                    x + ptrflow->XMin, y + ptrflow->YMin, z + ptrflow->ZMin,
                    x + ptrflow->XMax, y + ptrflow->YMax / 2, z + ptrflow->ZMax);
+        SceneList_Note(SCENE_HIDE_FLOW, n);
     }
     /*------------------------------------------------------------------------*/
     //				 boucle aff all objs
@@ -6507,7 +6610,7 @@ startaffscene:
 
     /*------------------------------------------------------------------------*/
     if (CubeMode == CUBE_EXTERIEUR) {
-        if (RAIN_FALLS AND RainEnable) {
+        if (RAIN_FALLS AND RainEnable AND !SceneHide_Is(SCENE_HIDE_RAIN, 0)) {
             AffRain();
         }
 

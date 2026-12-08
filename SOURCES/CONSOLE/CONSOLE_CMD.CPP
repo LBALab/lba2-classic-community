@@ -317,6 +317,83 @@ static void cmd_freeze(int argc, const char *argv[]) {
     Console_Print("freeze: %s", SceneFreeze_IsOn() ? "ON" : "OFF");
 }
 
+static const char *const s_hideKindNames[SCENE_HIDE_KINDS] = {"obj", "extra", "flow", "shadow", "rain"};
+
+static void cmd_hide(int argc, const char *argv[]) {
+    S32 kind = -1;
+    S32 k;
+
+    if (argc >= 2 && !strcmp(argv[1], "none")) {
+        SceneHide_Clear();
+        Console_Print("hide: nothing hidden");
+        return;
+    }
+    if (argc >= 2) {
+        for (k = 0; k < SCENE_HIDE_KINDS; k++) {
+            if (!strcmp(argv[1], s_hideKindNames[k]))
+                kind = k;
+        }
+        if (kind < 0) {
+            Console_Print("hide: unknown kind '%s' (obj, extra, flow, shadow, rain, none)", argv[1]);
+            return;
+        }
+    }
+    if (kind == SCENE_HIDE_SHADOW || kind == SCENE_HIDE_RAIN) {
+        S32 on = (argc >= 3) ? (strtol(argv[2], NULL, 0) != 0) : TRUE;
+        SceneHide_Set(kind, -1, on);
+        Console_Print("hide %s: %s", s_hideKindNames[kind], on ? "ON" : "OFF");
+        return;
+    }
+    if (kind >= 0) {
+        S32 n;
+        S32 on;
+        if (argc < 3) {
+            Console_Print("hide %s <n|all> [0|1]", s_hideKindNames[kind]);
+            return;
+        }
+        n = !strcmp(argv[2], "all") ? -1 : (S32)strtol(argv[2], NULL, 0);
+        on = (argc >= 4) ? (strtol(argv[3], NULL, 0) != 0) : TRUE;
+        SceneHide_Set(kind, n, on);
+        Console_Print("hide %s %s: %s", s_hideKindNames[kind], argv[2], on ? "ON" : "OFF");
+        return;
+    }
+    /* No argument: what is hidden now. */
+    {
+        char line[160];
+        S32 len = 0;
+        S32 n;
+        line[0] = '\0';
+        for (k = 0; k < SCENE_HIDE_KINDS; k++) {
+            S32 max = (k == SCENE_HIDE_OBJ) ? MAX_OBJETS : (k == SCENE_HIDE_EXTRA) ? MAX_EXTRAS
+                                                       : (k == SCENE_HIDE_FLOW)    ? MAX_FLOWS
+                                                                                   : 0;
+            if (SceneHide_Is(k, -1)) { /* n = -1 asks for the whole kind */
+                len += snprintf(line + len, sizeof(line) - (size_t)len, " %s:all", s_hideKindNames[k]);
+                continue;
+            }
+            for (n = 0; n < max && len < (S32)sizeof(line) - 16; n++) {
+                if (SceneHide_Is(k, n))
+                    len += snprintf(line + len, sizeof(line) - (size_t)len, " %s:%d", s_hideKindNames[k], (int)n);
+            }
+        }
+        Console_Print("hidden:%s", len ? line : " nothing");
+    }
+}
+
+static void cmd_scenelist(int argc, const char *argv[]) {
+    S32 count;
+    S32 i;
+    char line[160];
+    (void)argc;
+    (void)argv;
+    SceneList_Get(&count);
+    Console_Print("scene: %d item(s) in the last frame's sort", (int)count);
+    for (i = 0; i < count; i++) {
+        SceneList_Describe(i, line, (S32)sizeof(line));
+        Console_Print("  %s", line);
+    }
+}
+
 static void cmd_status(int argc, const char *argv[]) {
     char linebuf[128];
     (void)argc;
@@ -2684,6 +2761,15 @@ void Console_RegisterAll(void) {
                               "whole every frame, the same each time, so captures under each "
                               "renderer show one moment. 0 carries on from it. No argument shows "
                               "the state. Not saved.");
+    Console_RegisterCommandEx("hide", cmd_hide, "Leave part of the scene out of the frame",
+                              "hide obj|extra|flow <n|all> [0|1] | hide shadow|rain [0|1] | hide none",
+                              "With freeze, compare a frame with and without one part to see the "
+                              "pixels it owns. A hidden object or extra loses its shadow too. "
+                              "scenelist names the numbers. No argument lists what is hidden. Not saved.");
+    Console_RegisterCommandEx("scenelist", cmd_scenelist, "What the last frame drew, in sort order",
+                              "(no args)",
+                              "Objects, extras and particle flows the last frame put in its sort, "
+                              "with body and position, so `hide` can name them.");
     Console_RegisterCommandEx("status", cmd_status, "Print island, cube, chapter, objs, FPS, pos", "(no args)",
                               "Snapshot of current game state.");
     Console_RegisterCommandEx("screenshot", cmd_screenshot, "Save next frame as PNG (no console)", "(no args)",

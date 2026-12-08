@@ -110,6 +110,32 @@ extern S32 AffOneObject(T_SORT *pt);
 /*--------------------------------------------------------------------------*/
 extern void AffScene(S32 flagflip);
 /*--------------------------------------------------------------------------*/
+/* Scene knockout, the `hide` console verb: what AffScene leaves out of the
+   frame, for comparing a frame with and without one part of it (the parts a
+   draw owns). Objects, extras and flows by number, or all of a kind with
+   n = -1; shadows and rain as a whole (n ignored). Not saved. */
+enum {
+    SCENE_HIDE_OBJ,
+    SCENE_HIDE_EXTRA,
+    SCENE_HIDE_FLOW,
+    SCENE_HIDE_SHADOW,
+    SCENE_HIDE_RAIN,
+    SCENE_HIDE_KINDS
+};
+extern void SceneHide_Set(S32 kind, S32 n, S32 on);
+extern S32 SceneHide_Is(S32 kind, S32 n);
+extern void SceneHide_Clear(void);
+/* What the last AffScene put in its sort tree, kind and number in draw
+   order, for `scenelist`. */
+#define SCENE_LIST_MAX 256
+typedef struct {
+    U8 Kind; /* SCENE_HIDE_OBJ, _EXTRA or _FLOW */
+    S16 Num;
+} T_SCENE_ITEM;
+extern const T_SCENE_ITEM *SceneList_Get(S32 *count);
+/* One line for item i: kind, number and what tells it apart (body, position). */
+extern void SceneList_Describe(S32 i, char *buf, S32 size);
+/*--------------------------------------------------------------------------*/
 extern void SetZoneCamera(T_ZONE *ptrz);
 /*--------------------------------------------------------------------------*/
 extern void CheckZoneSce(T_OBJET *ptrobj, U8 numobj);
