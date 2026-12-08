@@ -27,7 +27,7 @@ times every fixture, reports the ones over their tier's budget, and keeps the ti
 Attaching the run record to a PR that touches engine behaviour is the cheapest way to show the
 suite still passes, since CI cannot say so.
 
-109 fixtures: 55 small, 41 medium, 13 big.
+110 fixtures: 55 small, 41 medium, 14 big.
 
 | Fixture | Tier | What it pins | Also needs |
 |---|---|---|---|
@@ -88,6 +88,7 @@ suite still passes, since CI cannot say so.
 | [test_load.sh](test_load.sh) | small | --load: restore a save before the loop, then advance and dump. | save fixture |
 | [test_melee_throttle.sh](test_melee_throttle.sh) | small | The fixed-timestep throttle must not drop the hero's melee press EDGE (#407 case 1). | - |
 | [test_menu_advanced.sh](test_menu_advanced.sh) | medium | The new menu's Advanced and reset page (SOURCES/OPTIONS/, docs/plan/MENU_PLAN.md M2), walked by its keys from play. | - |
+| [test_menu_baseline.sh](test_menu_baseline.sh) | big | The new menu's pages as they are, kept so a change that should leave them alone can show it did (docs/plan/MENU_PLAN.md, before S2). | - |
 | [test_menu_console.sh](test_menu_console.sh) | medium | The new menu's Console row (#679, docs/plan/MENU_PLAN.md M2), the last row of Advanced and reset. | - |
 | [test_menu_controls.sh](test_menu_controls.sh) | medium | The new menu's Controls and camera page (SOURCES/OPTIONS/, docs/plan/MENU_PLAN.md M2), walked by its keys from play. | - |
 | [test_menu_display.sh](test_menu_display.sh) | medium | The new menu's Display and graphics page (SOURCES/OPTIONS/, docs/plan/MENU_PLAN.md M2), walked by its keys from play. | - |

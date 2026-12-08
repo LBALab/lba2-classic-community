@@ -207,6 +207,13 @@ need_save() {
     [ -n "$LBA2_TEST_SAVE" ] && [ -f "$LBA2_TEST_SAVE" ] || skip "no save fixture (set LBA2_TEST_SAVE)"
 }
 
+# software_renderer -- keep the runs on the software renderer. A GPU renderer draws the 2D UI
+# its own way (#883) and hides the software renderer's rows on Display and graphics, so a
+# golden or baseline taken under one is not the software one. A run that puts `renderer` in
+# its commands prints the live renderer; is_software <console output> reads it back.
+software_renderer() { unset LBA2_GPU_RENDERER; }
+is_software() { grep -q '^\[control\] Renderer: none' "$1"; }
+
 # NO_PACE -- the flag that tells the engine not to hold a recording to real time, as an
 # array for "${NO_PACE[@]+"${NO_PACE[@]}"}" (empty when it does not apply).
 #

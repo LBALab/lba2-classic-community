@@ -186,6 +186,17 @@ static void copy_arg(char *dst, size_t cap, const char *src) {
     dst[cap - 1] = '\0';
 }
 
+/* A command line cut short runs its first commands and drops the rest, which reads as the
+   game not doing what the line says: a menu walk loses its last keys and waits forever. */
+static void copy_cmds(char *dst, size_t cap, const char *flag, const char *src) {
+    if (strlen(src) >= cap) {
+        fprintf(stderr, "[control] %s: commands are %lu characters, at most %lu; split them over more --exec-at\n",
+                flag, (unsigned long)strlen(src), (unsigned long)(cap - 1));
+        exit(2);
+    }
+    copy_arg(dst, cap, src);
+}
+
 void Control_ParseArgs(int *argc, char *argv[]) {
     int read = 1, write = 1;
     while (read < *argc) {
@@ -199,7 +210,7 @@ void Control_ParseArgs(int *argc, char *argv[]) {
             continue;
         }
         if (!strcmp(a, "--exec") && has_val) {
-            copy_arg(s_exec, sizeof(s_exec), argv[read + 1]);
+            copy_cmds(s_exec, sizeof(s_exec), "--exec", argv[read + 1]);
             s_have_exec = 1;
             s_active = 1;
             read += 2;
@@ -230,8 +241,8 @@ void Control_ParseArgs(int *argc, char *argv[]) {
             } else {
                 s_exec_at[s_exec_at_count].tick = t;
                 s_exec_at[s_exec_at_count].fired = 0;
-                copy_arg(s_exec_at[s_exec_at_count].cmds,
-                         sizeof(s_exec_at[s_exec_at_count].cmds), argv[read + 2]);
+                copy_cmds(s_exec_at[s_exec_at_count].cmds,
+                          sizeof(s_exec_at[s_exec_at_count].cmds), "--exec-at", argv[read + 2]);
                 s_exec_at_count++;
             }
             s_active = 1;
@@ -1711,9 +1722,10 @@ int Control_InputPending(void) {
  * is polling, a poll is a rendered frame.
  */
 
-/* Thirty-two: a walk into a menu three pages deep, a dozen rows down a long page and back
-   out, armed at once. A key past the limit is refused with a "could not schedule" line. */
-#define CONTROL_KEY_MAX_HOLDS 32
+/* Two hundred and fifty-six: a press on every row of More options and a step down after each,
+   armed at once with the walk to it, about 110. A key past the limit is refused with a
+   "could not schedule" line. */
+#define CONTROL_KEY_MAX_HOLDS 256
 
 typedef struct {
     U32 scancode;
