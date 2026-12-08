@@ -1154,13 +1154,14 @@ S32 LoadGameOldVersion(void) {
 
 /*──────────────────────────────────────────────────────────────────────────*/
 // Sauvegarde de l'etat du jeu dans PtrSave
-void SaveContexte(S32 savetimerrefhr) {
+/* The scene's own state as a save carries it: its objects, the patches its
+ * scripts made, its extras, zones, incrusts and flows. SaveContexte writes it
+ * between the darts and the camera; SCENEKEEP.CPP writes it alone, to keep a
+ * scene that was left (#538). */
+void SaveContexteScene(void) {
     T_OBJET *ptrobj;
     S_PART_FLOW *ptrf;
-    T_INV_OBJ *ptri;
-    T_DART *ptrd;
     T_ZONE *ptrz;
-    T_ARROW *ptra;
     S32 n;
 #ifndef EDITLBA2
     U8 wbyte;
@@ -1173,93 +1174,6 @@ void SaveContexte(S32 savetimerrefhr) {
     S_ONE_DOT *ptrpt;
     S32 i;
 #endif
-
-    // list vars game et cube
-#ifdef EDITLBA2
-    LbaWriteLE(SaveListVarGame, MAX_VARS_GAME * sizeof(SaveListVarGame[0]), "2", MAX_VARS_GAME);
-    LbaWrite(SaveListVarCube, MAX_VARS_CUBE * sizeof(SaveListVarCube[0]));
-#else
-    LbaWriteLE(ListVarGame, MAX_VARS_GAME * sizeof(ListVarGame[0]), "2", MAX_VARS_GAME);
-    LbaWrite(ListVarCube, MAX_VARS_CUBE * sizeof(ListVarCube[0]));
-#endif
-
-    // Globales
-    LbaWriteByte(Comportement);
-
-    LbaWriteLong(((NbZlitosPieces << 16) + (NbGoldPieces & 0xFFFF)));
-    LbaWriteByte(MagicLevel);
-    LbaWriteByte(MagicPoint);
-    LbaWriteByte(NbLittleKeys);
-    LbaWriteWord(NbCloverBox);
-
-    LbaWriteLong(SceneStartX);
-    LbaWriteLong(SceneStartY);
-    LbaWriteLong(SceneStartZ);
-
-    LbaWriteLong(StartXCube);
-    LbaWriteLong(StartYCube);
-    LbaWriteLong(StartZCube);
-
-    LbaWriteByte(Weapon);
-
-    LbaWriteLong(savetimerrefhr);
-    LbaWriteByte(NumObjFollow);
-
-    LbaWriteByte(SaveComportementHero);
-    LbaWriteByte(SaveBodyHero);
-
-    ptra = TabArrow;
-
-    for (n = 0; n < (MAX_OBJECTIF + MAX_CUBE); n++, ptra++) {
-        LbaWriteByte(ptra->FlagHolo);
-    }
-
-    // used inventory
-    ptri = TabInv;
-
-    for (n = 0; n < MAX_INVENTORY; n++, ptri++) {
-        LbaWriteLong(ptri->PtMagie);
-        LbaWriteLong(ptri->FlagInv);
-        LbaWriteWord(ptri->IdObj3D);
-    }
-
-    LbaWriteLong(Checksum);
-
-    // Debut d'incompatibilité des sauvegardes
-
-    LbaWriteLong(LastMyFire);
-    LbaWriteLong(LastMyJoy);
-    LbaWriteLong(LastInput);
-    LbaWriteLong(LastJoyFlag);
-    LbaWriteByte(Bulle);
-    LbaWriteByte(ActionNormal);
-    LbaWriteLong(InventoryAction);
-    LbaWriteLong(MagicBall);
-    LbaWriteByte(MagicBallType);
-    LbaWriteByte(MagicBallCount);
-    LbaWriteLong(MagicBallFlags);
-    LbaWriteByte(FlagClimbing);
-    LbaWriteLong(StartYFalling);
-    LbaWriteByte(CameraZone);
-    LbaWriteLong(InvSelect);
-    LbaWriteLong(ExtraConque);
-    LbaWriteByte(PingouinActif);
-
-    LbaWriteLong((U64)PtrZoneClimb);
-
-    // Flechettes
-    ptrd = ListDart;
-
-    for (n = 0; n < MAX_DARTS; n++, ptrd++) {
-        LbaWriteLong(ptrd->PosX);
-        LbaWriteLong(ptrd->PosY);
-        LbaWriteLong(ptrd->PosZ);
-        LbaWriteLong(ptrd->Alpha);
-        LbaWriteLong(ptrd->Beta);
-        LbaWriteLong(ptrd->NumCube);
-        LbaWriteLong(ptrd->Flags);
-    }
-    //		LbaWrite( ptrd, sizeof( T_DART ) ) ;
 
     // Objets
     LbaWriteLong(NbObjets); // nb d'objets pour EditLba2
@@ -1476,6 +1390,104 @@ void SaveContexte(S32 savetimerrefhr) {
         LbaWrite(ListPtrListDot[n], sizeof(S_ONE_DOT) * NbDots[n]);
     }
 #endif
+}
+
+/*──────────────────────────────────────────────────────────────────────────*/
+
+void SaveContexte(S32 savetimerrefhr) {
+    T_INV_OBJ *ptri;
+    T_DART *ptrd;
+    T_ARROW *ptra;
+    S32 n;
+
+    // list vars game et cube
+#ifdef EDITLBA2
+    LbaWriteLE(SaveListVarGame, MAX_VARS_GAME * sizeof(SaveListVarGame[0]), "2", MAX_VARS_GAME);
+    LbaWrite(SaveListVarCube, MAX_VARS_CUBE * sizeof(SaveListVarCube[0]));
+#else
+    LbaWriteLE(ListVarGame, MAX_VARS_GAME * sizeof(ListVarGame[0]), "2", MAX_VARS_GAME);
+    LbaWrite(ListVarCube, MAX_VARS_CUBE * sizeof(ListVarCube[0]));
+#endif
+
+    // Globales
+    LbaWriteByte(Comportement);
+
+    LbaWriteLong(((NbZlitosPieces << 16) + (NbGoldPieces & 0xFFFF)));
+    LbaWriteByte(MagicLevel);
+    LbaWriteByte(MagicPoint);
+    LbaWriteByte(NbLittleKeys);
+    LbaWriteWord(NbCloverBox);
+
+    LbaWriteLong(SceneStartX);
+    LbaWriteLong(SceneStartY);
+    LbaWriteLong(SceneStartZ);
+
+    LbaWriteLong(StartXCube);
+    LbaWriteLong(StartYCube);
+    LbaWriteLong(StartZCube);
+
+    LbaWriteByte(Weapon);
+
+    LbaWriteLong(savetimerrefhr);
+    LbaWriteByte(NumObjFollow);
+
+    LbaWriteByte(SaveComportementHero);
+    LbaWriteByte(SaveBodyHero);
+
+    ptra = TabArrow;
+
+    for (n = 0; n < (MAX_OBJECTIF + MAX_CUBE); n++, ptra++) {
+        LbaWriteByte(ptra->FlagHolo);
+    }
+
+    // used inventory
+    ptri = TabInv;
+
+    for (n = 0; n < MAX_INVENTORY; n++, ptri++) {
+        LbaWriteLong(ptri->PtMagie);
+        LbaWriteLong(ptri->FlagInv);
+        LbaWriteWord(ptri->IdObj3D);
+    }
+
+    LbaWriteLong(Checksum);
+
+    // Debut d'incompatibilité des sauvegardes
+
+    LbaWriteLong(LastMyFire);
+    LbaWriteLong(LastMyJoy);
+    LbaWriteLong(LastInput);
+    LbaWriteLong(LastJoyFlag);
+    LbaWriteByte(Bulle);
+    LbaWriteByte(ActionNormal);
+    LbaWriteLong(InventoryAction);
+    LbaWriteLong(MagicBall);
+    LbaWriteByte(MagicBallType);
+    LbaWriteByte(MagicBallCount);
+    LbaWriteLong(MagicBallFlags);
+    LbaWriteByte(FlagClimbing);
+    LbaWriteLong(StartYFalling);
+    LbaWriteByte(CameraZone);
+    LbaWriteLong(InvSelect);
+    LbaWriteLong(ExtraConque);
+    LbaWriteByte(PingouinActif);
+
+    LbaWriteLong((U64)PtrZoneClimb);
+
+    // Flechettes
+    ptrd = ListDart;
+
+    for (n = 0; n < MAX_DARTS; n++, ptrd++) {
+        LbaWriteLong(ptrd->PosX);
+        LbaWriteLong(ptrd->PosY);
+        LbaWriteLong(ptrd->PosZ);
+        LbaWriteLong(ptrd->Alpha);
+        LbaWriteLong(ptrd->Beta);
+        LbaWriteLong(ptrd->NumCube);
+        LbaWriteLong(ptrd->Flags);
+    }
+    //		LbaWrite( ptrd, sizeof( T_DART ) ) ;
+
+    SaveContexteScene();
 
     // Infos camera
     LbaWriteLong(VueDistance);
@@ -1662,27 +1674,357 @@ static S32 LoadContexteReadObjectsAtStride(S32 use_wire32) {
 }
 #endif
 
-S32 LoadContexte(S32 *savetimerrefhr) {
+/* What SaveContexteScene wrote, read back into a scene LoadScene has just
+ * loaded: LoadContexte's middle, and SCENEKEEP.CPP's whole read. 0, or
+ * SAVELOAD_CTX_ERR from the bounded reads above. */
+S32 LoadContexteScene(void) {
+#ifdef EDITLBA2
     T_OBJET *ptrobj;
+#endif
     S_PART_FLOW *ptrf;
-    T_INV_OBJ *ptri;
-    T_DART *ptrd;
     T_ZONE *ptrz;
-    T_ARROW *ptra;
     S32 n;
     S32 wlong;
 #ifndef EDITLBA2
-    S32 wlong2;
     T_EXTRA *ptrextra;
     T_PATCH *ptrpatch;
     S_ONE_DOT *ptrdot;
-    S32 flaginit = FALSE;
     U8 wbyte2;
     /* Set after the object loop's stride retry resolves; ListExtra and
      * ListPartFlow reads then use the same ABI.  Single-writer assumption:
      * a save is written by one program, so all writeable structs share the
      * same pointer ABI throughout the file. */
     S32 wire32_abi = 0;
+#endif
+    U8 wbyte;
+
+    // Objets
+    LbaReadLong(NbObjets); // nb d'objets pour EditLba2
+#ifdef EDITLBA2
+    ptrobj = ListObjet;
+    for (n = 0; n < NbObjets; n++, ptrobj++) {
+        LbaReadByte(ptrobj->GenBody);
+        LbaReadByte(ptrobj->Col);
+        LbaReadWord(ptrobj->GenAnim);
+        LbaReadWord(ptrobj->NextGenAnim);
+        LbaReadLong(ptrobj->OldPosX);
+        LbaReadLong(ptrobj->OldPosY);
+        LbaReadLong(ptrobj->OldPosZ);
+        LbaReadLong(ptrobj->Info);
+        LbaReadLong(ptrobj->Info1);
+        LbaReadLong(ptrobj->Info2);
+        LbaReadLong(ptrobj->Info3);
+        LbaReadLE(&(ptrobj->Coord), sizeof(ptrobj->Coord), SAVE_LAYOUT_COORD, 1);
+        LbaReadWord(ptrobj->SizeSHit);
+        LbaReadByte(ptrobj->HitBy);
+        LbaReadByte(ptrobj->HitForce);
+        LbaReadWord(ptrobj->LifePoint);
+        LbaReadWord(ptrobj->OptionFlags);
+        LbaReadWord(ptrobj->Sprite);
+        LbaReadWord(ptrobj->OffsetLabelTrack);
+        LbaReadLong(ptrobj->IndexFile3D);
+        LbaReadByte(ptrobj->Armure);
+        LbaReadWord(ptrobj->XMin);
+        LbaReadWord(ptrobj->XMax);
+        LbaReadWord(ptrobj->YMin);
+        LbaReadWord(ptrobj->YMax);
+        LbaReadWord(ptrobj->ZMin);
+        LbaReadWord(ptrobj->ZMax);
+        LbaReadLong(ptrobj->OldBeta);
+        if (NumVersion < 34) {
+            LbaRead(&TempoRealAngle, sizeof(TempoRealAngle));
+        } else
+            LbaReadLE(&(ptrobj->BoundAngle), sizeof(ptrobj->BoundAngle), SAVE_LAYOUT_BOUND_MOVE, 1);
+        LbaReadWord(ptrobj->OffsetTrack);
+        LbaReadWord(ptrobj->SRot);
+        LbaReadWord(ptrobj->OffsetLife);
+        LbaReadWord(ptrobj->AnimDial);
+        LbaReadWord(ptrobj->CarryBy);
+        LbaReadByte(ptrobj->Move);
+        LbaReadByte(ptrobj->ObjCol);
+        LbaReadWord(ptrobj->ZoneSce);
+        LbaReadWord(ptrobj->LabelTrack);
+        LbaReadWord(ptrobj->MemoLabelTrack);
+        LbaReadWord(ptrobj->MemoComportement);
+        LbaReadLong(ptrobj->Flags);
+        LbaReadLong(ptrobj->WorkFlags);
+        LbaReadWord(ptrobj->DoorWidth);
+        LbaReadByte(ptrobj->FlagAnim);
+        LbaReadByte(ptrobj->CodeJeu);
+        LbaReadLE(&(ptrobj->ExeSwitch), sizeof(ptrobj->ExeSwitch), SAVE_LAYOUT_EXE_SWITCH, 1);
+        if (NumVersion >= 35)
+            LbaReadLong(ptrobj->SampleAlways);
+        if (NumVersion >= 36)
+            LbaReadByte(ptrobj->SampleVolume);
+        LbaRead(&(ptrobj->Obj), sizeof(ptrobj->Obj) - sizeof(ptrobj->Obj.CurrentFrame));
+    }
+#else
+    if (NbObjets < 0 || NbObjets > MAX_OBJETS)
+        return SAVELOAD_CTX_ERR;
+    {
+        /* SaveContexte emits the 32-bit wire layout on every host, so almost
+         * every save (retail, and everything this port writes) is wire. A save
+         * this port wrote *before* the wire writer landed used the wider
+         * host-native 64-bit struct stride. The two are not distinguishable by
+         * a version byte, so the reader picks the stride by trying one and
+         * validating per-object IndexFile3D.
+         *
+         * Try the NATIVE (wider) stride first, not wire. Reading the wider
+         * record from shorter wire data over-runs into the next record, so a
+         * genuine wire save reliably fails native validation and is retried as
+         * wire; a legacy native save reads correctly here. The reverse order
+         * is unsafe: reading the shorter wire record from wider native data
+         * stops early inside still-valid bytes, so a native save can spuriously
+         * pass the wire read, commit the wrong layout, and SIGSEGV in
+         * InitLoadedGame -- including ambiguous multi-object saves the offline
+         * probe confirms pass under both hypotheses. Reading the larger record
+         * first is the robust discriminator. Verified: 237 retail-wire saves
+         * load with zero misreads, and legacy native saves (incl. 1-object)
+         * load correctly. LBA2_SAVE_LOAD_ABI forces one path for tests:
+         * "32" = wire only, "64" = native only (audit). */
+        S32 wire_stride = SAVEGAME_OBJ_SCALAR_PREFIX + (S32)sizeof(T_OBJ_3D_WIRE32);
+        S32 native_stride =
+            SAVEGAME_OBJ_SCALAR_PREFIX +
+            (S32)(sizeof(T_OBJ_3D) - sizeof(((T_OBJ_3D *)0)->CurrentFrame));
+        S32 max_stride = (native_stride > wire_stride) ? native_stride : wire_stride;
+        const char *abi_env = getenv("LBA2_SAVE_LOAD_ABI");
+        S32 force_wire = (abi_env AND !strcmp(abi_env, "32")) ? 1 : 0;
+        S32 force_native = (abi_env AND !strcmp(abi_env, "64")) ? 1 : 0;
+        /* A caller that knows the layout overrides the guess and the
+         * environment. The valid-position snapshot needs it: SaveContexte
+         * writes it as wire, and a scene with one or two objects can pass
+         * the native check by chance (#772). */
+        if (g_save_load_abi == SAVELOAD_ABI_WIRE32) {
+            force_wire = 1;
+            force_native = 0;
+        } else if (g_save_load_abi == SAVELOAD_ABI_NATIVE) {
+            force_wire = 0;
+            force_native = 1;
+        }
+        U8 *obj_checkpoint;
+        S32 r;
+
+        if (!SaveLoadRoom((size_t)NbObjets * (size_t)max_stride))
+            return SAVELOAD_CTX_ERR;
+
+        obj_checkpoint = PtrSave;
+        if (force_wire) {
+            r = LoadContexteReadObjectsAtStride(1 /* wire */);
+            wire32_abi = 1;
+        } else {
+            r = LoadContexteReadObjectsAtStride(0 /* native first */);
+            if (r == 1) {
+                /* Native validated: a legacy pre-portable-writer save (or a
+                 * forced-native audit). It migrates to the wire layout on the
+                 * next save. */
+                wire32_abi = 0;
+                if (!force_native)
+                    Log_Warn("Loaded a legacy 64-bit save; it will be migrated "
+                             "to the portable format the next time you save.");
+            } else if (!force_native) {
+                PtrSave = obj_checkpoint;
+                r = LoadContexteReadObjectsAtStride(1 /* wire */);
+                wire32_abi = 1;
+            }
+        }
+        if (r != 1)
+            return SAVELOAD_CTX_ERR;
+        g_save_load_last_abi = wire32_abi ? SAVELOAD_ABI_WIRE32 : SAVELOAD_ABI_NATIVE;
+    }
+#endif
+
+    //------------- PATCHES -------------
+    LbaReadLong(NbPatches);
+
+#ifdef EDITLBA2
+    LbaReadLong(SizePatches);
+    LbaRead(BufferPatches, SizePatches);
+#else
+    if (NbPatches < 0 || NbPatches > MAX_PATCHES)
+        return SAVELOAD_CTX_ERR;
+
+    LbaReadLong(wlong);
+
+    ptrpatch = ListPatches;
+
+    for (n = 0; n < NbPatches; n++, ptrpatch++) {
+        // clang-format off
+        /* Reject patches whose target falls outside the loaded scene buffer.
+         * Each disjunct catches a different way an attacker / corrupt save
+         * could push PtrScene+Offset out of bounds. */
+        if (ptrpatch->Offset < 0
+            || ptrpatch->Size < 0
+            || ptrpatch->Offset > PtrSceneMem
+            || ptrpatch->Size > PtrSceneMem
+            || (S32)((S64)ptrpatch->Offset + (S64)ptrpatch->Size) > PtrSceneMem)
+            return SAVELOAD_CTX_ERR;
+        // clang-format on
+
+        switch (ptrpatch->Size) {
+        case 1:
+            LbaReadByte(*(PtrScene + ptrpatch->Offset));
+            break;
+
+        // The scripts stay little-endian in memory (GERELIFE, GERETRAK)
+        case 2: {
+            S16 word;
+            LbaReadWord(word);
+            WriteLE_S16(PtrScene + ptrpatch->Offset, word);
+            break;
+        }
+
+        case 4: {
+            S32 dword;
+            LbaReadLong(dword);
+            WriteLE_S32(PtrScene + ptrpatch->Offset, dword);
+            break;
+        }
+
+        default:
+            LbaRead(PtrScene + ptrpatch->Offset, ptrpatch->Size);
+        }
+    }
+#endif
+    //-----------------------------------
+
+    // Extras
+
+    LbaReadByte(wbyte);
+
+#ifdef EDITLBA2
+    NbExtras = wbyte;
+#else
+    if (wbyte > MAX_EXTRAS)
+        return SAVELOAD_CTX_ERR;
+#endif
+
+#ifndef EDITLBA2
+    if (wire32_abi) {
+        if (!SaveLoadRoom((size_t)wbyte * sizeof(T_EXTRA_WIRE32)))
+            return SAVELOAD_CTX_ERR;
+        for (n = 0; n < wbyte; n++) {
+            T_EXTRA_WIRE32 w32;
+            LbaReadLE(&w32, sizeof(w32), SAVE_LAYOUT_EXTRA_WIRE32, 1);
+            SavegameExtraFromWire32(&w32, &ListExtra[n]);
+        }
+    } else
+#endif
+    {
+        LbaRead(ListExtra, sizeof(T_EXTRA) * wbyte);
+    }
+
+#ifndef EDITLBA2
+    // Magouille pour éviter de changer le format des sauvegardes
+    // Pourrait etre changé en version finale en sauvant ProtectActif
+    ProtectActif = 0;
+    ptrextra = ListExtra;
+
+    for (n = 0; n < wbyte; n++, ptrextra++) {
+        if (ptrextra->Flags & EXTRA_PROTECT) {
+            ProtectActif = 1;
+            break; // 1 seul suffit pour qu'il soit actif
+        }
+    }
+#endif
+
+    // Zones
+    LbaReadLong(NbZones); // pour EditLba2
+
+#ifndef EDITLBA2
+    if (NbZones < 0 || NbZones > MAX_ZONES)
+        return SAVELOAD_CTX_ERR;
+#endif
+
+    ptrz = ListZone;
+
+    for (n = 0; n < NbZones; n++, ptrz++) {
+        LbaReadLong(ptrz->Info1);
+        LbaReadLong(ptrz->Info2);
+        LbaReadLong(ptrz->Info3);
+        LbaReadLong(ptrz->Info7);
+
+#ifndef EDITLBA2
+        switch (ptrz->Type) {
+        case 3: // GRM
+            if (ptrz->Info2) {
+                IncrustGrm(ptrz);
+            }
+            break;
+        }
+#endif
+    }
+
+    // Incrust
+    LbaReadByte(wbyte);
+
+#ifdef EDITLBA2
+    NbIncrust = wbyte;
+#else
+    if (wbyte > MAX_INCRUST_DISP)
+        return SAVELOAD_CTX_ERR;
+#endif
+
+    LbaReadLE(ListIncrustDisp, sizeof(T_INCRUST_DISP) * wbyte, SAVE_LAYOUT_INCRUST, wbyte);
+
+#ifndef EDITLBA2
+    for (n = 0; n < wbyte; n++) {
+        if ((ListIncrustDisp[n].Type & 0xFF) == INCRUST_PLUIE) {
+            FlagRain = TRUE;
+            RestartRainSample = TRUE;
+        }
+    }
+#endif
+
+    // Flows
+    ptrf = ListPartFlow;
+
+    LbaReadByte(wbyte);
+
+#ifdef EDITLBA2
+    NbFlows = wbyte;
+#else
+    if (wbyte > MAX_FLOWS)
+        return SAVELOAD_CTX_ERR;
+#endif
+
+    for (n = 0; n < wbyte; n++, ptrf++) {
+#ifdef EDITLBA2
+        LbaRead(ptrf, sizeof(S_PART_FLOW));
+        LbaReadByte(NbDots[n]);
+        LbaRead(ListPtrListDot[n], sizeof(S_ONE_DOT) * NbDots[n]);
+#else
+        ptrdot = ptrf->PtrListDot;
+        if (wire32_abi) {
+            S_PART_FLOW_WIRE32 fw32;
+            if (!SaveLoadRoom(sizeof(fw32)))
+                return SAVELOAD_CTX_ERR;
+            LbaReadLE(&fw32, sizeof(fw32), SAVE_LAYOUT_FLOW_WIRE32, 1);
+            SavegameFlowFromWire32(&fw32, ptrf);
+        } else {
+            LbaRead(ptrf, sizeof(S_PART_FLOW));
+        }
+        ptrf->PtrListDot = ptrdot;
+        LbaReadByte(wbyte2);
+        if (wbyte2 > MAX_FLOW_DOTS)
+            return SAVELOAD_CTX_ERR;
+        LbaReadLE(ptrf->PtrListDot, sizeof(S_ONE_DOT) * wbyte2, SAVE_LAYOUT_ONE_DOT, wbyte2);
+#endif
+    }
+
+    return 0;
+}
+
+/*──────────────────────────────────────────────────────────────────────────*/
+
+S32 LoadContexte(S32 *savetimerrefhr) {
+    T_INV_OBJ *ptri;
+    T_DART *ptrd;
+    T_ARROW *ptra;
+    S32 n;
+    S32 wlong;
+#ifndef EDITLBA2
+    S32 wlong2;
+    S32 flaginit = FALSE;
 #endif
     U8 wbyte;
 
@@ -1848,318 +2190,8 @@ S32 LoadContexte(S32 *savetimerrefhr) {
             LbaReadLong(ptrd->Flags);
         }
 
-        // Objets
-        LbaReadLong(NbObjets); // nb d'objets pour EditLba2
-#ifdef EDITLBA2
-        ptrobj = ListObjet;
-        for (n = 0; n < NbObjets; n++, ptrobj++) {
-            LbaReadByte(ptrobj->GenBody);
-            LbaReadByte(ptrobj->Col);
-            LbaReadWord(ptrobj->GenAnim);
-            LbaReadWord(ptrobj->NextGenAnim);
-            LbaReadLong(ptrobj->OldPosX);
-            LbaReadLong(ptrobj->OldPosY);
-            LbaReadLong(ptrobj->OldPosZ);
-            LbaReadLong(ptrobj->Info);
-            LbaReadLong(ptrobj->Info1);
-            LbaReadLong(ptrobj->Info2);
-            LbaReadLong(ptrobj->Info3);
-            LbaReadLE(&(ptrobj->Coord), sizeof(ptrobj->Coord), SAVE_LAYOUT_COORD, 1);
-            LbaReadWord(ptrobj->SizeSHit);
-            LbaReadByte(ptrobj->HitBy);
-            LbaReadByte(ptrobj->HitForce);
-            LbaReadWord(ptrobj->LifePoint);
-            LbaReadWord(ptrobj->OptionFlags);
-            LbaReadWord(ptrobj->Sprite);
-            LbaReadWord(ptrobj->OffsetLabelTrack);
-            LbaReadLong(ptrobj->IndexFile3D);
-            LbaReadByte(ptrobj->Armure);
-            LbaReadWord(ptrobj->XMin);
-            LbaReadWord(ptrobj->XMax);
-            LbaReadWord(ptrobj->YMin);
-            LbaReadWord(ptrobj->YMax);
-            LbaReadWord(ptrobj->ZMin);
-            LbaReadWord(ptrobj->ZMax);
-            LbaReadLong(ptrobj->OldBeta);
-            if (NumVersion < 34) {
-                LbaRead(&TempoRealAngle, sizeof(TempoRealAngle));
-            } else
-                LbaReadLE(&(ptrobj->BoundAngle), sizeof(ptrobj->BoundAngle), SAVE_LAYOUT_BOUND_MOVE, 1);
-            LbaReadWord(ptrobj->OffsetTrack);
-            LbaReadWord(ptrobj->SRot);
-            LbaReadWord(ptrobj->OffsetLife);
-            LbaReadWord(ptrobj->AnimDial);
-            LbaReadWord(ptrobj->CarryBy);
-            LbaReadByte(ptrobj->Move);
-            LbaReadByte(ptrobj->ObjCol);
-            LbaReadWord(ptrobj->ZoneSce);
-            LbaReadWord(ptrobj->LabelTrack);
-            LbaReadWord(ptrobj->MemoLabelTrack);
-            LbaReadWord(ptrobj->MemoComportement);
-            LbaReadLong(ptrobj->Flags);
-            LbaReadLong(ptrobj->WorkFlags);
-            LbaReadWord(ptrobj->DoorWidth);
-            LbaReadByte(ptrobj->FlagAnim);
-            LbaReadByte(ptrobj->CodeJeu);
-            LbaReadLE(&(ptrobj->ExeSwitch), sizeof(ptrobj->ExeSwitch), SAVE_LAYOUT_EXE_SWITCH, 1);
-            if (NumVersion >= 35)
-                LbaReadLong(ptrobj->SampleAlways);
-            if (NumVersion >= 36)
-                LbaReadByte(ptrobj->SampleVolume);
-            LbaRead(&(ptrobj->Obj), sizeof(ptrobj->Obj) - sizeof(ptrobj->Obj.CurrentFrame));
-        }
-#else
-        if (NbObjets < 0 || NbObjets > MAX_OBJETS)
+        if (LoadContexteScene() == SAVELOAD_CTX_ERR)
             return SAVELOAD_CTX_ERR;
-        {
-            /* SaveContexte emits the 32-bit wire layout on every host, so almost
-             * every save (retail, and everything this port writes) is wire. A save
-             * this port wrote *before* the wire writer landed used the wider
-             * host-native 64-bit struct stride. The two are not distinguishable by
-             * a version byte, so the reader picks the stride by trying one and
-             * validating per-object IndexFile3D.
-             *
-             * Try the NATIVE (wider) stride first, not wire. Reading the wider
-             * record from shorter wire data over-runs into the next record, so a
-             * genuine wire save reliably fails native validation and is retried as
-             * wire; a legacy native save reads correctly here. The reverse order
-             * is unsafe: reading the shorter wire record from wider native data
-             * stops early inside still-valid bytes, so a native save can spuriously
-             * pass the wire read, commit the wrong layout, and SIGSEGV in
-             * InitLoadedGame -- including ambiguous multi-object saves the offline
-             * probe confirms pass under both hypotheses. Reading the larger record
-             * first is the robust discriminator. Verified: 237 retail-wire saves
-             * load with zero misreads, and legacy native saves (incl. 1-object)
-             * load correctly. LBA2_SAVE_LOAD_ABI forces one path for tests:
-             * "32" = wire only, "64" = native only (audit). */
-            S32 wire_stride = SAVEGAME_OBJ_SCALAR_PREFIX + (S32)sizeof(T_OBJ_3D_WIRE32);
-            S32 native_stride =
-                SAVEGAME_OBJ_SCALAR_PREFIX +
-                (S32)(sizeof(T_OBJ_3D) - sizeof(((T_OBJ_3D *)0)->CurrentFrame));
-            S32 max_stride = (native_stride > wire_stride) ? native_stride : wire_stride;
-            const char *abi_env = getenv("LBA2_SAVE_LOAD_ABI");
-            S32 force_wire = (abi_env AND !strcmp(abi_env, "32")) ? 1 : 0;
-            S32 force_native = (abi_env AND !strcmp(abi_env, "64")) ? 1 : 0;
-            /* A caller that knows the layout overrides the guess and the
-             * environment. The valid-position snapshot needs it: SaveContexte
-             * writes it as wire, and a scene with one or two objects can pass
-             * the native check by chance (#772). */
-            if (g_save_load_abi == SAVELOAD_ABI_WIRE32) {
-                force_wire = 1;
-                force_native = 0;
-            } else if (g_save_load_abi == SAVELOAD_ABI_NATIVE) {
-                force_wire = 0;
-                force_native = 1;
-            }
-            U8 *obj_checkpoint;
-            S32 r;
-
-            if (!SaveLoadRoom((size_t)NbObjets * (size_t)max_stride))
-                return SAVELOAD_CTX_ERR;
-
-            obj_checkpoint = PtrSave;
-            if (force_wire) {
-                r = LoadContexteReadObjectsAtStride(1 /* wire */);
-                wire32_abi = 1;
-            } else {
-                r = LoadContexteReadObjectsAtStride(0 /* native first */);
-                if (r == 1) {
-                    /* Native validated: a legacy pre-portable-writer save (or a
-                     * forced-native audit). It migrates to the wire layout on the
-                     * next save. */
-                    wire32_abi = 0;
-                    if (!force_native)
-                        Log_Warn("Loaded a legacy 64-bit save; it will be migrated "
-                                 "to the portable format the next time you save.");
-                } else if (!force_native) {
-                    PtrSave = obj_checkpoint;
-                    r = LoadContexteReadObjectsAtStride(1 /* wire */);
-                    wire32_abi = 1;
-                }
-            }
-            if (r != 1)
-                return SAVELOAD_CTX_ERR;
-            g_save_load_last_abi = wire32_abi ? SAVELOAD_ABI_WIRE32 : SAVELOAD_ABI_NATIVE;
-        }
-#endif
-
-        //------------- PATCHES -------------
-        LbaReadLong(NbPatches);
-
-#ifdef EDITLBA2
-        LbaReadLong(SizePatches);
-        LbaRead(BufferPatches, SizePatches);
-#else
-        if (NbPatches < 0 || NbPatches > MAX_PATCHES)
-            return SAVELOAD_CTX_ERR;
-
-        LbaReadLong(wlong);
-
-        ptrpatch = ListPatches;
-
-        for (n = 0; n < NbPatches; n++, ptrpatch++) {
-            // clang-format off
-            /* Reject patches whose target falls outside the loaded scene buffer.
-             * Each disjunct catches a different way an attacker / corrupt save
-             * could push PtrScene+Offset out of bounds. */
-            if (ptrpatch->Offset < 0
-                || ptrpatch->Size < 0
-                || ptrpatch->Offset > PtrSceneMem
-                || ptrpatch->Size > PtrSceneMem
-                || (S32)((S64)ptrpatch->Offset + (S64)ptrpatch->Size) > PtrSceneMem)
-                return SAVELOAD_CTX_ERR;
-            // clang-format on
-
-            switch (ptrpatch->Size) {
-            case 1:
-                LbaReadByte(*(PtrScene + ptrpatch->Offset));
-                break;
-
-            // The scripts stay little-endian in memory (GERELIFE, GERETRAK)
-            case 2: {
-                S16 word;
-                LbaReadWord(word);
-                WriteLE_S16(PtrScene + ptrpatch->Offset, word);
-                break;
-            }
-
-            case 4: {
-                S32 dword;
-                LbaReadLong(dword);
-                WriteLE_S32(PtrScene + ptrpatch->Offset, dword);
-                break;
-            }
-
-            default:
-                LbaRead(PtrScene + ptrpatch->Offset, ptrpatch->Size);
-            }
-        }
-#endif
-        //-----------------------------------
-
-        // Extras
-
-        LbaReadByte(wbyte);
-
-#ifdef EDITLBA2
-        NbExtras = wbyte;
-#else
-        if (wbyte > MAX_EXTRAS)
-            return SAVELOAD_CTX_ERR;
-#endif
-
-#ifndef EDITLBA2
-        if (wire32_abi) {
-            if (!SaveLoadRoom((size_t)wbyte * sizeof(T_EXTRA_WIRE32)))
-                return SAVELOAD_CTX_ERR;
-            for (n = 0; n < wbyte; n++) {
-                T_EXTRA_WIRE32 w32;
-                LbaReadLE(&w32, sizeof(w32), SAVE_LAYOUT_EXTRA_WIRE32, 1);
-                SavegameExtraFromWire32(&w32, &ListExtra[n]);
-            }
-        } else
-#endif
-        {
-            LbaRead(ListExtra, sizeof(T_EXTRA) * wbyte);
-        }
-
-#ifndef EDITLBA2
-        // Magouille pour éviter de changer le format des sauvegardes
-        // Pourrait etre changé en version finale en sauvant ProtectActif
-        ProtectActif = 0;
-        ptrextra = ListExtra;
-
-        for (n = 0; n < wbyte; n++, ptrextra++) {
-            if (ptrextra->Flags & EXTRA_PROTECT) {
-                ProtectActif = 1;
-                break; // 1 seul suffit pour qu'il soit actif
-            }
-        }
-#endif
-
-        // Zones
-        LbaReadLong(NbZones); // pour EditLba2
-
-#ifndef EDITLBA2
-        if (NbZones < 0 || NbZones > MAX_ZONES)
-            return SAVELOAD_CTX_ERR;
-#endif
-
-        ptrz = ListZone;
-
-        for (n = 0; n < NbZones; n++, ptrz++) {
-            LbaReadLong(ptrz->Info1);
-            LbaReadLong(ptrz->Info2);
-            LbaReadLong(ptrz->Info3);
-            LbaReadLong(ptrz->Info7);
-
-#ifndef EDITLBA2
-            switch (ptrz->Type) {
-            case 3: // GRM
-                if (ptrz->Info2) {
-                    IncrustGrm(ptrz);
-                }
-                break;
-            }
-#endif
-        }
-
-        // Incrust
-        LbaReadByte(wbyte);
-
-#ifdef EDITLBA2
-        NbIncrust = wbyte;
-#else
-        if (wbyte > MAX_INCRUST_DISP)
-            return SAVELOAD_CTX_ERR;
-#endif
-
-        LbaReadLE(ListIncrustDisp, sizeof(T_INCRUST_DISP) * wbyte, SAVE_LAYOUT_INCRUST, wbyte);
-
-#ifndef EDITLBA2
-        for (n = 0; n < wbyte; n++) {
-            if ((ListIncrustDisp[n].Type & 0xFF) == INCRUST_PLUIE) {
-                FlagRain = TRUE;
-                RestartRainSample = TRUE;
-            }
-        }
-#endif
-
-        // Flows
-        ptrf = ListPartFlow;
-
-        LbaReadByte(wbyte);
-
-#ifdef EDITLBA2
-        NbFlows = wbyte;
-#else
-        if (wbyte > MAX_FLOWS)
-            return SAVELOAD_CTX_ERR;
-#endif
-
-        for (n = 0; n < wbyte; n++, ptrf++) {
-#ifdef EDITLBA2
-            LbaRead(ptrf, sizeof(S_PART_FLOW));
-            LbaReadByte(NbDots[n]);
-            LbaRead(ListPtrListDot[n], sizeof(S_ONE_DOT) * NbDots[n]);
-#else
-            ptrdot = ptrf->PtrListDot;
-            if (wire32_abi) {
-                S_PART_FLOW_WIRE32 fw32;
-                if (!SaveLoadRoom(sizeof(fw32)))
-                    return SAVELOAD_CTX_ERR;
-                LbaReadLE(&fw32, sizeof(fw32), SAVE_LAYOUT_FLOW_WIRE32, 1);
-                SavegameFlowFromWire32(&fw32, ptrf);
-            } else {
-                LbaRead(ptrf, sizeof(S_PART_FLOW));
-            }
-            ptrf->PtrListDot = ptrdot;
-            LbaReadByte(wbyte2);
-            if (wbyte2 > MAX_FLOW_DOTS)
-                return SAVELOAD_CTX_ERR;
-            LbaReadLE(ptrf->PtrListDot, sizeof(S_ONE_DOT) * wbyte2, SAVE_LAYOUT_ONE_DOT, wbyte2);
-#endif
-        }
 
         // Infos camera
         LbaReadLong(VueDistance);

@@ -641,9 +641,9 @@ void StartInitObj(U8 numobj) {
 //▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
 /*──────────────────────────────────────────────────────────────────────────*/
 
-void StartInitAllObjs() {
-    U8 n;
-
+/* The Meca-Penguin's countdown, which belongs to Twinsen: a scene that starts
+   or is kept (SCENEKEEP.CPP) does not carry it. */
+void ForgetMecaPingouinCounter(void) {
     // Faut-il le laisser ?
     // Cela sert a virer le compteur du pingouin si on meurt
     // pendant qu'il est actif
@@ -652,6 +652,12 @@ void StartInitAllObjs() {
         ListIncrustDisp[ListObjet[NUM_PINGOUIN].Info1].Num = -1;
         ListObjet[NUM_PINGOUIN].Info1 = -1;
     }
+}
+
+void StartInitAllObjs() {
+    U8 n;
+
+    ForgetMecaPingouinCounter();
 
     for (n = 1; n < NbObjets; n++) {
         StartInitObj(n);
@@ -1165,9 +1171,7 @@ void ClearHQRs(void) {
 //▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
 /*══════════════════════════════════════════════════════════════════════════*/
 void InitLoadedGame() {
-    S32 x, y, z;
-    U8 n, nu;
-    T_OBJ_3D *ptr3d;
+    U8 nu;
     T_OBJET *ptrobj = ListObjet;
 
     if (ptrobj->GenBody == 255) {
@@ -1193,7 +1197,24 @@ void InitLoadedGame() {
                                                                    ptrobj->Obj.X, ptrobj->Obj.Z);
     }
 
-    ptrobj++;
+    InitLoadedObjs();
+
+    switch (ListObjet[NUM_PERSO].Move) {
+    case MOVE_BUGGY:
+    case MOVE_BUGGY_MANUAL:
+        PtrDoAnim(NUM_PERSO);
+        break;
+    }
+}
+
+/* Every object but the hero, as LoadContexte left them: their 3D files, bodies
+   and animations found again, and what carries them. After a load
+   (InitLoadedGame), and after a scene kept as it was left (SCENEKEEP.CPP). */
+void InitLoadedObjs(void) {
+    S32 x, y, z;
+    U8 n, nu;
+    T_OBJ_3D *ptr3d;
+    T_OBJET *ptrobj = &ListObjet[1];
 
     for (n = 1; n < NbObjets; n++, ptrobj++) {
         // ajuste CarryBy
@@ -1247,13 +1268,6 @@ void InitLoadedGame() {
                 InitSprite(ptrobj->Sprite, ptrobj);
             }
         }
-    }
-
-    switch (ListObjet[NUM_PERSO].Move) {
-    case MOVE_BUGGY:
-    case MOVE_BUGGY_MANUAL:
-        PtrDoAnim(NUM_PERSO);
-        break;
     }
 }
 
