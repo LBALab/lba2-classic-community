@@ -139,6 +139,7 @@ Get/set with `varname` (print value) or `varname value` (set).
 | **fix_shared_clover** | bool | Retail fix: Celebration's and Island CX's clover boxes share a flag (in an old save, a taken one counts as Celebration's). Setting it switches `fix_retail` to 2. |
 | **fix_terrain_seams** | bool | Retail fix: hairline seams show between the cubes of the outdoor ground. On, the terrain, sea and sky draw on the 1997 integer path. Setting it switches `fix_retail` to 2. |
 | **fix_jetpack_turn** | bool | Retail fix: the Super Jetpack can't turn while it comes down from a height to its float level. Setting it switches `fix_retail` to 2. |
+| **fix_protect_drain** | bool | Retail fix: the Protective spell can run past your last magic point and go on, with your magic far over full. Setting it switches `fix_retail` to 2. |
 
 ## Layout
 
