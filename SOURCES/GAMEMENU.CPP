@@ -2930,6 +2930,47 @@ S32 GameMenu_MainOptionsCapture(const char *path) {
     return s_menu_capture_matches_presented;
 }
 
+/* The 1997 menu that has the frame, for a script's `waitfor` (GameMenu_ScriptState).
+   DoGameMenu publishes its menu and its cursor for as long as it runs, and a menu it
+   opens (Options from the title) publishes its own until it returns. */
+struct T_GAMEMENU_SHOWN {
+    U16 *menu;
+    const S16 *selected;
+    S32 ready; /* past the menu's first input poll */
+    T_GAMEMENU_SHOWN *under;
+};
+static T_GAMEMENU_SHOWN *s_menuShown = NULL;
+
+struct GameMenuShownScope {
+    T_GAMEMENU_SHOWN shown;
+    GameMenuShownScope(U16 *menu, const S16 *selected) {
+        shown.menu = menu;
+        shown.selected = selected;
+        shown.ready = FALSE;
+        shown.under = s_menuShown;
+        s_menuShown = &shown;
+    }
+    ~GameMenuShownScope() { s_menuShown = shown.under; }
+};
+
+S32 GameMenu_ScriptState(S32 *isMain, char *choice, U32 cap) {
+    /* The title's attract reel runs inside the title menu's loop, but the menu is not
+       on screen while it plays. */
+    if (s_menuShown == NULL || !s_menuShown->ready || DemoSlide)
+        return 0;
+    if (isMain)
+        *isMain = s_menuShown->menu == GameMainMenu;
+    if (choice && cap) {
+        char text[256];
+        const S16 sel = *s_menuShown->selected;
+        text[0] = 0;
+        if (sel >= 0 && sel < (S16)s_menuShown->menu[1])
+            BuildCustomMenuText(s_menuShown->menu[4 + 1 + sel * 2], text);
+        snprintf(choice, cap, "%s", text);
+    }
+    return 1;
+}
+
 S32 DoGameMenu(U16 *ptrmenu) {
     S32 flag = 1;
     U32 chrono;
@@ -2945,6 +2986,8 @@ S32 DoGameMenu(U16 *ptrmenu) {
     InitWaitNoKey();
     InitWaitNoInput(I_JOY | I_FIRE | I_MENUS | I_ACTION);
     MenuInput_Suppress(MENU_INPUT_ALL);
+    /* Shown to a script only once the latches above have passed (see `ready`). */
+    GameMenuShownScope shownScope(ptrmenu, &selected);
 
     MenuIncrustText = NULL;
     MenuIncrustSprite = -1;
@@ -2958,6 +3001,10 @@ S32 DoGameMenu(U16 *ptrmenu) {
     while (TRUE) {
         ManageTime();
         MyGetInput();
+        /* The suppress above lifts a direction only on a poll where it is not held, so a
+           press that lands on this first poll is ignored until released. From here a
+           press counts, which is what `waitfor title` promises a script. */
+        shownScope.shown.ready = TRUE;
 
         if (FlagMenuMouse && MenuMouse_GetRefCount() > 0) {
             S32 mret = GameMenuMouseProcessDoGameMenu(ptrmenu, &selected, &flag);
