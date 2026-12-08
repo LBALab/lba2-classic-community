@@ -1668,11 +1668,11 @@ static void console_execute_body(const char *line);
 extern "C" void Record_CommandHook(const char *line);
 extern "C" __attribute__((weak)) void Record_CommandHook(const char *line) { (void)line; }
 
-/* `exec` and `wait` steer a script and are not recorded: the commands the script
-   runs are, at the tick they run, so a replay needs neither the file, which may have
+/* `exec`, `wait` and `waitfor` steer a script and are not recorded: the commands the
+   script runs are, where they run, so a replay needs neither the file, which may have
    changed, nor the waits, and does not run the file's lines a second time. */
 static int console_verb_is_script_control(const char *line) {
-    static const char *const verbs[] = {"exec", "wait", "runonly"};
+    static const char *const verbs[] = {"exec", "wait", "waitfor", "runonly"};
     size_t i;
     while (*line && (unsigned char)*line <= ' ')
         line++;

@@ -227,6 +227,15 @@ void Control_ArmRecording(void); /* prototype: --record / --replay */
    before the logos and the title menu. Skipped under --no-autoexec and --replay. */
 void Control_RunAutoexec(void);
 
+/* --boot title|logos: the run takes the start-up a player gets instead of the harness's
+   straight path into a game. Control_BootLogos asks for the logos as well; and in both,
+   PERSO.CPP enters the title menu (MainGameMenu without a resume) rather than a loaded or
+   new game. Control_BootScripts starts --exec-file and --exec right after autoexec.cfg,
+   before the logos, because no tick passes until a game is under way. */
+int Control_BootTitle(void);
+int Control_BootLogos(void);
+void Control_BootScripts(void);
+
 /* Capture final --dump-state / --screenshot when MainLoop returns naturally (e.g. the
    demo script reaches LM_THE_END before the --tick budget). Call once between MainLoop()
    and TheEnd() on the harness boot path. No-op if the tick-budget finalize already ran,

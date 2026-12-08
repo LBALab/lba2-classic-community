@@ -27,7 +27,7 @@ times every fixture, reports the ones over their tier's budget, and keeps the ti
 Attaching the run record to a PR that touches engine behaviour is the cheapest way to show the
 suite still passes, since CI cannot say so.
 
-113 fixtures: 55 small, 43 medium, 15 big.
+115 fixtures: 55 small, 45 medium, 15 big.
 
 | Fixture | Tier | What it pins | Also needs |
 |---|---|---|---|
@@ -38,6 +38,7 @@ suite still passes, since CI cannot say so.
 | [test_autocam_orbit_snap.sh](test_autocam_orbit_snap.sh) | small | Auto camera: touching the stick must not snap the view through rotation the hero accumulated while turning in place (#450). | - |
 | [test_behaviour_cancels_jump.sh](test_behaviour_cancels_jump.sh) | medium | A behaviour press cancels the animation in progress, on the frame it arrives. | - |
 | [test_blowgun_release_throttle.sh](test_blowgun_release_throttle.sh) | medium | #407 regression: the fixed-timestep throttle must not drop a hero input EDGE. | - |
+| [test_boot_title.sh](test_boot_title.sh) | medium | --boot: a harness run that starts as a player does, at the title menu, driven by a script. | save fixture |
 | [test_camera_axes.sh](test_camera_axes.sh) | medium | Elevation and zoom: the two Auto-camera axes that are not orbit. | - |
 | [test_camera_interior.sh](test_camera_interior.sh) | small | The Auto camera must stay out of interiors, whatever the player has it set to. | - |
 | [test_camera_interior_follow.sh](test_camera_interior_follow.sh) | medium | The interior follow keeps the hero in the middle of the isometric view, the switch is what does it, and a camera zone still owns the view. | - |
@@ -123,6 +124,7 @@ suite still passes, since CI cannot say so.
 | [test_ring_watch_not_play.sh](test_ring_watch_not_play.sh) | big | With the Auto camera on, flipping any of its settings changes how a run is seen, never what happens in it. | - |
 | [test_save_auto_name_refresh.sh](test_save_auto_name_refresh.sh) | big | Overwriting a save with an automatic name gives it a fresh one. | save fixture |
 | [test_screenshot.sh](test_screenshot.sh) | small | --screenshot: writes a real PNG of the rendered frame. | save fixture |
+| [test_script_waitfor.sh](test_script_waitfor.sh) | medium | A script steps through a menu with waitfor and `wait <n> polls`, from inside it. | save fixture |
 | [test_skip_modals.sh](test_skip_modals.sh) | small | `skipmodals` console command: a headless run gets past a give/talk dialog instead of hanging. | - |
 | [test_spell_keys_bypass.sh](test_spell_keys_bypass.sh) | small | The spell keys reach the game without reaching Input, and this is what that costs. | - |
 | [test_tick.sh](test_tick.sh) | small | --tick: the keystone differential test. | save fixture |
