@@ -37,18 +37,18 @@ CFG="$(user_dir)/lba2.cfg"
 OUT="$(mktemp_ext .txt)"
 GOT="$(mktemp_ext .txt)"
 WALKCFG="$(mktemp_ext .cfg)"
-trap 'rm -f "$OUT" "$GOT" "$WALKCFG"; _lib_cleanup' EXIT # and lib.sh's, which this one replaces
+trap 'rm -f "$OUT" "$GOT" "$WALKCFG" "$SCRIPT"; _lib_cleanup' EXIT # and lib.sh's, which this one replaces
 
-# play <ticks> <console commands>: the commands run once the save has settled, split over as many
-# --exec-at as they need (each holds at most 1023 characters; a walk round More options is more).
+# play <ticks> <console commands>: the commands run once the save has settled, from a script of
+# one per line behind a `wait 60`, since a walk round More options runs to thousands of characters
+# and one --exec-at holds at most 1023.
+SCRIPT="$(mktemp_ext .cfg)"
 play() {
-    local chunks=() line
-    while IFS= read -r line; do chunks+=(--exec-at 60 "$line"); done < <(printf '%s' "renderer; menutrace 1; menu_system 1; $2" |
-        awk 'BEGIN { RS = "; *" } NF { if (length(cur) + length($0) > 900) { print cur; cur = "" } cur = cur (cur == "" ? "" : "; ") $0 } END { if (cur != "") print cur }')
+    { printf 'wait 60\n'; printf '%s' "renderer; menutrace 1; menu_system 1; $2" | awk 'BEGIN { RS = "; *" } NF'; } >"$SCRIPT"
     rm -f "$LOG" "$CFG"
     timeout "$LBA2_TEST_TIMEOUT" "$LBA2_BIN" --headless --no-autosave --language English \
         --resolution 640x480 --vsync on ${NO_PACE[@]+"${NO_PACE[@]}"} --load "$(engine_path "$SAVE")" \
-        "${chunks[@]}" --fixed-dt 16 --tick "$1" --exit >"$OUT" 2>&1 \
+        --exec-file "$(engine_path "$SCRIPT")" --fixed-dt 16 --tick "$1" --exit >"$OUT" 2>&1 \
         || fail "run '$2' returned non-zero"
     ! grep -m1 'could not schedule' "$OUT" || fail "a key was refused, so the run did not do what it says"
     is_software "$OUT" || fail "the run did not draw in software: $(grep -m1 'Renderer:' "$OUT")"
