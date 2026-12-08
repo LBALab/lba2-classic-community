@@ -27,6 +27,16 @@ and composites the two framebuffers onto the window. It decides nothing.
 
 ## Backends
 
+Where a backend lives depends on what it needs from the host. One that runs
+on any host able to give it a surface sits beside the core in
+`../LIB386/GPU/<NAME>/`, and the core names it in `Common_TableLookup`: the
+GL backend, which loads every entry point through the platform's `gl` group.
+One that exists on a single host is that platform backend's own, under
+`../LIB386/PLATFORM/<host>/GPU/`, and the core asks the host for it through
+`window.gpu_renderer`, which returns NULL where there is none: the SDL3 GPU
+backend, which needs SDL's GPU device and window. That keeps SDL inside the
+platform backends, as CODESTYLE.md's Layers section requires.
+
 The shaders live at the backend that needs them. The SDL3 GPU backend
 compiles and cross-compiles its GLSL 450 sources in
 `../LIB386/PLATFORM/SDL3/GPU/SHADERS/*.glsl`.
@@ -716,3 +726,18 @@ Remaining work, in order:
    under each pixel (see Matching the software fillers); SDL3 GPU still blends
    it half over the target until it copies the target under the batch the
    same way.
+4. **Shaders written twice** — the GL backend's inline GLSL 100/110 strings
+   (`s_fragSrc`, `s_clutFragSrc` and their vertex pairs in RENDER_GL.CPP) and
+   the SDL3 GPU backend's GLSL 450 sources implement the same CLUT, dither,
+   stipple and alpha-mode logic by hand, so every fix has to land in both
+   alike. Generating the GL dialects from the 450 sources (spirv-cross writes
+   GLSL 100 ES and 110) would leave one copy; it changes what GL compiles, so
+   it needs both backends compared against software.
+5. **The platform knows the renderer's contract** — the SDL3 platform
+   implements `GpuRendererBackend` from `GPU/GPURENDERER_BACKEND.H` to hand
+   it out through `window.gpu_renderer`. It is the one engine header the
+   platform library includes beyond the stated exceptions, and
+   `make arch-check` passes it only because `GPU` is not in its list of
+   engine header folders. Either the header becomes part of the platform
+   contract, beside `PLATFORM/PLATFORM.H`, or the platform hands out the
+   device and the backend moves beside the core.
