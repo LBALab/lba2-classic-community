@@ -53,6 +53,13 @@ static void set_truthy_for_test(void *ctx, int value) {
     *(int *)ctx = value ? 1 : 0;
 }
 
+static int g_set_calls = 0;
+
+static void set_counting_for_test(void *ctx, int value) {
+    g_set_calls++;
+    *(int *)ctx = value ? 1 : 0;
+}
+
 static void cmd_status_for_test(int argc, const char *argv[]) {
     (void)argc;
     (void)argv;
@@ -109,6 +116,48 @@ int main(void) {
     Console_Execute("toggle");
     assert(toggle == 1);
     assert(has_line_containing("toggle = 1"));
+
+    /* get reads without writing: a bare name would toggle the bool, and the owner's
+     * setter (which persists in the engine) must not run at all. */
+    g_set_calls = 0;
+    int counted = 1;
+    unsigned char small = 1;
+    Console_RegisterCvarCoerced("counted", &counted, CONSOLE_CVAR_BOOL, set_counting_for_test, &counted, "Test counted");
+    Console_RegisterCvar("small", &small, CONSOLE_CVAR_BOOL_U8, "Test u8 bool");
+    clear_lines();
+    Console_Execute("get counted");
+    Console_Execute("get counted");
+    assert(counted == 1);
+    assert(g_set_calls == 0);
+    assert(g_lines.size() == 2 && g_lines[0] == "counted = 1" && g_lines[1] == "counted = 1");
+    clear_lines();
+    Console_Execute("get small fps toggle");
+    assert(small == 1 && fps == 1 && toggle == 1);
+    assert(g_lines.size() == 3);
+    assert(g_lines[0] == "small = 1" && g_lines[1] == "fps = 1" && g_lines[2] == "toggle = 1");
+    clear_lines();
+    Console_Execute("get nosuch fps");
+    assert(has_line_containing("get: no cvar named nosuch"));
+    assert(has_line_containing("fps = 1"));
+    clear_lines();
+    Console_Execute("get");
+    assert(has_line_containing("Usage: get <cvar>"));
+    /* More names than the parser keeps: say so, rather than drop the tail unseen. */
+    clear_lines();
+    Console_Execute("get fps fps fps fps fps fps fps fps fps fps fps fps fps fps fps fps");
+    assert(has_line_containing("read the first 15 names only"));
+    clear_lines();
+    Console_Execute("get fps fps fps fps fps fps fps fps fps fps fps fps fps fps fps   ");
+    assert(!has_line_containing("read the first"));
+    /* A line past the buffer is cut; here inside "fpsabc", leaving "fps". Read
+       nothing rather than print a setting nobody asked for. */
+    clear_lines();
+    Console_Execute(("get " + std::string(248, ' ') + "fpsabc").c_str());
+    assert(has_line_containing("nothing read"));
+    assert(!has_line_containing("fps = "));
+    clear_lines();
+    Console_Execute("help get");
+    assert(has_line_containing("Usage: get <cvar>"));
 
     clear_lines();
     Console_Execute("unknown_thing");

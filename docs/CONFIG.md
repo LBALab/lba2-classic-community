@@ -59,11 +59,11 @@ lba2.cfg stores user preferences and last-save info. Read at startup, written at
 | GpuScene | int | 0, 1 | 0 | Move scene layers onto the GPU renderers (cvar `gpuscene`): 0 keeps the hybrid, where the interior room, the sprites and the HUD draw through the software path and composite as the Log overlay; 1 draws a room whose bricks fit the brick page, and its sprites and bodies, into the target (a room that doesn't fit keeps the Log path). Changing it draws the next frame whole. See [plan/GPU_SCENE_PLAN.md](plan/GPU_SCENE_PLAN.md) |
 | RenderQuality | int | 1–4 | 1 | GPU render scale (SSAA): 1=native, 2=2×, 4=4×; a 3, stored or typed, is the 4× tier wherever it is applied, and the `quality` cvar stores it as 4 (cvar `quality`). Read before `InitGraphics` by `Renderer_LoadBootQuality` and again by the settings pass; a runtime change reaches the backend immediately. See [RENDERER.md](RENDERER.md) |
 | FlagDisplayText | string | ON, OFF | ON | Case-insensitive. Any other value → ON |
-| WaveVolume | int | 0–127 | 97 | Sample/SFX volume |
+| WaveVolume | int | 0–127 | 97 | Sample/SFX volume, and the movies' sound (as the 1997 game set it: a movie's track mixes music, effects and speech) |
 | VoiceVolume | int | 0–127 | 112 | Voice volume |
 | MusicVolume | int | 0–127 | 127 | Music/jingle volume (stored as JingleVolume in code) |
 | CDVolume | int | 0–127 | 66 | CD audio volume (no-op when no CD); still supported in config but no longer shown in the in-game volume submenu |
-| MasterVolume | int | 0–127 | 127 | Master volume, scales samples and music |
+| MasterVolume | int | 0–127 | 127 | Master volume, scales samples, music and the movies' sound |
 | Input0_1..Input35_2 | int | Key scancodes | DefKeysDefault95 | 36 inputs × 2 keys each (`MAX_INPUT_SLOTS` in INPUT_BINDINGS.H). Only read when WinMode=1 |
 | WinMode | int | 0, 1 | 0 | 0=ignore Input* keys, use defaults; 1=read Input* keys. WriteInputConfig always writes WinMode=1 |
 | Gamepad0..Gamepad35, Gamepad0_2..Gamepad35_2 | int | Virtual scancodes; 0=unbound | GamepadKeysDefault in [INPUT_BINDINGS.CPP](../SOURCES/INPUT_BINDINGS.CPP) | The embedded seed leaves forward/backward, Return and dodge bindings unset so fresh profiles inherit the compiled layout. Explicit user or game-data values still override it; existing configurations are not migrated |
@@ -124,6 +124,7 @@ lba2.cfg stores user preferences and last-save info. Read at startup, written at
 | RetailFixSharedClover | The clover boxes in the hideout under Celebration and in Island CX's secret passage share one flag, so taking either loses the other. 1 (default) gives the passage's box a flag of its own, kept once set even if the fix is switched off. A save that took one of the two boxes before the fix can't tell which: the fix counts it as the hideout's, so if it was the passage's, the passage gives its box once more. Console cvar `fix_shared_clover`. Applies only while `RetailFixes` is 2 | RetailFix_ReadConfig / RetailFix_WriteConfig | Options → Advanced options → More options |
 | RetailFixTerrainSeams | Hairline seams show between the cubes of the outdoor ground. 1 (default) draws the terrain, sea and sky on the 1997 integer path, with no seams and the same on every platform; 0 keeps the float path the rest of the game uses, as lba2cc drew it before. Console cvar `fix_terrain_seams`. Applies only while `RetailFixes` is 2 | RetailFix_ReadConfig / RetailFix_WriteConfig | Options → Advanced options → More options |
 | RetailFixJetpackTurn | Coming down from a height to its float level (off a cliff or a rooftop), the Super Jetpack can't turn until it is level again. 1 (default) turns as it does flying level. Console cvar `fix_jetpack_turn`. Applies only while `RetailFixes` is 2 | RetailFix_ReadConfig / RetailFix_WriteConfig | Options → Advanced options → More options |
+| RetailFixBazaarHolomap | The holomap bought at the White Leaf Desert bazaar can't be opened, and the stall has it for sale again on the next visit. 1 (default) makes the bought holomap work, as the one in Twinsen's house and the Citadel shop's do. Kept once bought, even if the fix is switched off. Console cvar `fix_bazaar_holomap`. Applies only while `RetailFixes` is 2 | RetailFix_ReadConfig / RetailFix_WriteConfig | Options → Advanced options → More options |
 
 ### Retail fixes
 

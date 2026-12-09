@@ -36,6 +36,7 @@ The console is supported with the SDL backend (default in this project).
 - **help** – list all commands with short descriptions. With an argument, **help &lt;name&gt;** prints usage and context for that command or cvar (e.g. `help cube`, `help fps`, `help status`).
 - **cmdlist** – list command names only.
 - **varlist** – list cvars (variables) with descriptions.
+- **get** &lt;cvar&gt; [cvar...] – print each cvar's value, `name = value`, and change nothing. Naming a bool cvar bare toggles it, and a setting's toggle is saved to `lba2.cfg`; `get` reads one without that.
 - **buildinfo** – print build timestamp and CMake options (SOUND_BACKEND, MVIDEO_BACKEND, ENABLE_ASM). The same string is written to the log at startup.
 
 Unknown commands print a hint to use **cmdlist**. Commands that need an in-game scene (**give**, **savebug**) print a short reason if used while a video is playing, before a scene exists, or in the phantom-cube state.
@@ -45,14 +46,27 @@ Unknown commands print a hint to use **cmdlist**. Commands that need an in-game 
 A script is a file of console commands: one per line or separated by `;`, with `//` starting a comment that runs to the end of the line, at the start of a command or after a blank.
 
 - **exec** &lt;file&gt; runs a file from the user folder (the one with `lba2.cfg`); `.cfg` is added when the name has no extension, and a name may hold a space. Not a full path and not `..`: a file anywhere else goes through `--exec-file`. Inside a script, the file's commands run before the rest of it.
-- **wait** [ticks] pauses the script for that many game ticks, 1 without a number. Only inside a script. Ticks stand still while a menu or a dialogue is open, so a waiting script waits through it.
-- **autoexec.cfg** in the user folder runs once, at startup: once the game is up, before the logos and the title menu, as Quake runs its own. No game tick passes there, so a `wait` holds the rest of the file until a game is under way; the title screen's attract demo does not count. The command line's `--exec-file` and `--exec` run at the first game tick, after autoexec, and win over everything before its first `wait`; what it holds past that tick runs after them. `--no-autoexec` skips it, and so does a replay: the recording carries the settings it was made under and the commands that ran during it.
+- **wait** [n] [ticks|polls] pauses the script for n game ticks, 1 without a number. Only inside a script. Ticks stand still while a menu or a dialogue is open, so a script waiting for ticks waits through it. `wait 6 polls` counts keyboard polls instead, which a menu keeps taking. A `wait` it refuses (a bad number or unit) stops the script, as the rest would otherwise run early.
+- **waitfor** &lt;condition&gt; pauses the script until the condition holds, and goes on at once if it already does. Only inside a script. The conditions: `menu` (the new menu is open), `menu <page>` (on that page), `cursor <row>` (the cursor on that row, in the new menu or a 1997 one), `title` (the title menu), `gamemenu` (any 1997 menu), `play` (the game is running). Names are as the English menu shows them, in any case; `onscreen` prints what is on screen in these words. A menu condition holds only once the keys a script pressed are up again and the menu takes keys, so the next `key` always counts. A `waitfor` not met in 30 seconds of real time stops the script (time the attract demo holds it does not count), and so does a condition the build does not know; a script from the command line then fails the run, saying what was on screen.
+- **While a menu or a dialogue has the frame**, a script that a poll wait or a `waitfor` lets go runs right there, inside it, so its next `key` reaches that menu. In play it runs at the next tick, where `--exec-at` runs. So a script can walk a menu one key at a time:
+
+  ```
+  key 61 3                        // Options, from play
+  waitfor menu Options
+  key down 2
+  waitfor cursor Display and graphics
+  key enter 2
+  waitfor menu Display and graphics
+  ```
+
+  A second press of a key that is still held starts one poll after it lifts, so two `key down 2` in a row are two presses. A `ui` capture holds the script that typed it until its menu closes; a walk through that menu goes in a second script (`--exec` beside `--exec-file`).
+- **autoexec.cfg** in the user folder runs once, at startup: once the game is up, before the logos and the title menu, as Quake runs its own. No game tick passes there, so a tick `wait` holds the rest of the file until a game is under way; the title screen's attract demo does not count. A `waitfor title` or a poll wait does not hold it. The command line's `--exec-file` and `--exec` run at the first game tick, after autoexec, and win over everything before its first `wait`; what it holds past that tick runs after them. `--no-autoexec` skips it, and so does a replay: the recording carries the settings it was made under and the commands that ran during it.
 - **autoexec.cfg's settings last for the run.** A setting it changes applies, and `lba2.cfg` keeps what it held, so deleting `autoexec.cfg` undoes it. Each one says so as it is set (`autoexec.cfg: VSync 0 is for this run only; lba2.cfg keeps 1`; a `runonly` says `runonly:`). Changing the setting during the run, in the menu or at the prompt, saves it as usual. Setting it back to exactly autoexec's value cannot be told from never touching it, and keeps the old one. **runonly** &lt;command&gt; runs one command the same way.
-- The command line runs scripts too: `--exec` and `--exec-at` take `wait`, and `--exec-file <file>` runs a file from anywhere ([CONTROL.md](CONTROL.md)). In `--exec` and `--exec-at` text, `//` is a comment only where a command starts, so an argument may begin with it.
+- The command line runs scripts too: `--exec` and `--exec-at` take `wait` and `waitfor`, and `--exec-file <file>` runs a file from anywhere ([CONTROL.md](CONTROL.md)). `--boot title` starts a run at the title menu instead of in a game, with `--exec-file` and `--exec` already running. In `--exec` and `--exec-at` text, `//` is a comment only where a command starts, so an argument may begin with it.
 
-The limits, each refused with a line that names it: a script holds at most 16383 bytes unread, an `exec` nests at most 8 deep, one script runs at most 65536 commands, a command is under 256 characters (under 248 in autoexec.cfg and `runonly`, which a recording stores behind `runonly `), 8 scripts run at once, and a wait is at most 1000000 ticks.
+The limits, each refused with a line that names it: a script holds at most 16383 bytes unread, an `exec` nests at most 8 deep, one script runs at most 65536 commands, a command is under 256 characters (under 248 in autoexec.cfg and `runonly`, which a recording stores behind `runonly `), 8 scripts run at once, a wait is at most 1000000 ticks or polls, and a `waitfor` gives up after 30 seconds.
 
-A session recording holds the commands a script ran, at the tick they ran, and never `exec` or `wait` themselves, so a replay needs neither the file nor its timing. What autoexec.cfg set before the recording began is in the recording's header with the other settings, which a replay borrows and gives back; a command it runs during the recording is held as `runonly <command>`, so a replay keeps its settings out of `lba2.cfg` too.
+A session recording holds the commands a script ran, where they ran, and never `exec`, `wait` or `waitfor` themselves, so a replay needs neither the file nor its timing. What autoexec.cfg set before the recording began is in the recording's header with the other settings, which a replay borrows and gives back; a command it runs during the recording is held as `runonly <command>`, so a replay keeps its settings out of `lba2.cfg` too.
 
 ## Cheats (by name)
 
@@ -117,13 +131,15 @@ These mirror the classic key-sequence cheats; you can type their name directly a
 | **rec** start [path] [verbose] \| stop \| play [path] \| info [path] | Record the session's input, the console commands driving it, the binding tables and a per-tick digest of simulation state, then replay it and report the first tick where the two stop matching. `start` snapshots and reloads first, so the recording begins from a state a replay can reach the same way; `info` with no path reports the running session, and with one compares that file's mode lines against this run. Without a path, `start` names the session after the time of day and `play` takes the last one recorded. `verbose` stores every value the digest mixes, every tick, so a divergence names the field and not only the tick, at a few kilobytes a tick. A mid-session `start` pins the simulation step itself; from boot, use `--fixed-dt`, because on the host-sampled clock a replay is not exact. See [RECORDING.md](RECORDING.md). |
 | **settings_before** [prefix] | Set every setting whose cvar name starts with `prefix` (all of them without one) to its value from before it existed, the one that switches its behaviour off, and print each. A setting declares that value on its row (`SETTING_BEFORE` in `SETTINGS.H`); one that only tunes another has none (`SETTING_BEFORE_NONE`) and is left alone. `settings_before cam_` is the Auto camera without its later behaviours, which the camera fixtures measure from (`CAM_PLAIN` in `tests/automation/camlib.sh`). `settings_before fix_` is the original's rules: every retail fix off, then `fix_retail` on 0. |
 | **exec** &lt;file&gt; | Run a file of console commands from the user folder. See [Scripts](#scripts). |
-| **wait** [ticks] | Inside a script, run the rest that many game ticks later. See [Scripts](#scripts). |
+| **wait** [n] [ticks\|polls] | Inside a script, run the rest n game ticks (or keyboard polls) later. See [Scripts](#scripts). |
+| **waitfor** &lt;condition&gt; | Inside a script, run the rest once a menu, a row, the title or play is on screen. See [Scripts](#scripts). |
+| **onscreen** | Print what `waitfor` sees now: the menu and the row under the cursor, the title menu, or play. |
 | **runonly** &lt;command&gt; | Run a command whose settings last for this run only, as autoexec.cfg's do. See [Scripts](#scripts). |
 | **exit**      | Exit the game immediately (clean shutdown). |
 
 ## CVars
 
-Get/set with `varname` (print value) or `varname value` (set).
+Set with `varname value`, read with `get varname`. A bare `varname` prints a number but toggles a bool, and a setting's toggle is saved like any other write.
 
 | Cvar | Type | Description |
 |------|------|-------------|
@@ -140,6 +156,7 @@ Get/set with `varname` (print value) or `varname value` (set).
 | **fix_shared_clover** | bool | Retail fix: Celebration's and Island CX's clover boxes share a flag (in an old save, a taken one counts as Celebration's). Setting it switches `fix_retail` to 2. |
 | **fix_terrain_seams** | bool | Retail fix: hairline seams show between the cubes of the outdoor ground. On, the terrain, sea and sky draw on the 1997 integer path. Setting it switches `fix_retail` to 2. |
 | **fix_jetpack_turn** | bool | Retail fix: the Super Jetpack can't turn while it comes down from a height to its float level. Setting it switches `fix_retail` to 2. |
+| **fix_bazaar_holomap** | bool | Retail fix: the holomap bought at the Desert bazaar can't be used, and is for sale again on the next visit. Setting it switches `fix_retail` to 2. |
 
 ## Layout
 
@@ -152,7 +169,7 @@ Get/set with `varname` (print value) or `varname value` (set).
 - **Independent of game buffer**: The console uses its own 8-bit overlay buffer. It is drawn via `AffStringToBuffer` (LIB386/SVGA) and composited in the video layer’s pre-present callback (`Console_PrePresent`), so it never touches the game’s `Log` or dirty-box pipeline.
 - **Event-driven input**: Keys are fed from the event loop via `Console_FeedEvent` (registered with `SetEventFilter`). When the console is open, key events are queued and processed each frame by `Console_Update()` (no arguments). The configured toggle key is reserved from gameplay input to avoid double-handling. Character entry uses SDL text input (enabled on open, disabled on close) so casing, shifted symbols and non-US layouts resolve through the OS keyboard layout; physical keys (Enter, arrows, Backspace/Delete, Tab, Esc, Home/End, Page Up/Down, the Ctrl combos) are handled by scancode. The mouse wheel scrolls the scrollback.
 - **Hooks**: `SetEventFilter(Console_FeedEvent)` and `SetPrePresentCallback(Console_PrePresent)` are registered in `main()` after `InitAdeline()`. `MyGetInput()` reserves the configured toggle key, and when the console is open calls `Console_Update()` and returns.
-- **Module**: `SOURCES/CONSOLE/` – `CONSOLE.H`, `CONSOLE.CPP` (core), `CONSOLE_CMD.CPP` (commands/cvars), `CONSOLE_SCRIPT.CPP` (scripts: `exec`, `wait`, and the runs `--exec` feeds, drained once a tick from `Control_TickHook`). autoexec.cfg's run-only settings are a write filter on `lba2.cfg` (`CONFIG_OVERLAY.H`). Core links only LIB386 (AFFSTR for text) and SDL for events; no dependency on game `Log` or dirty-box.
+- **Module**: `SOURCES/CONSOLE/` – `CONSOLE.H`, `CONSOLE.CPP` (core), `CONSOLE_CMD.CPP` (commands/cvars), `CONSOLE_SCRIPT.CPP` (scripts: `exec`, `wait`, `waitfor`, and the runs `--exec` feeds, drained once a tick from `Control_TickHook` and, while a menu or a dialogue has the frame, at each keyboard poll from `ApplyHarnessKeys`; the conditions are the engine's, `control_script_condition` in `CONTROL.CPP`). autoexec.cfg's run-only settings are a write filter on `lba2.cfg` (`CONFIG_OVERLAY.H`). Core links only LIB386 (AFFSTR for text) and SDL for events; no dependency on game `Log` or dirty-box.
 - **Gameplay integration**: Commands call existing engine functions (`LoadGameNumCube`, `PlayAcf`, `DoFoundObj`, etc.) rather than introducing console-only code paths. Cube changes no longer trigger autosave to keep debug teleports tidy; other save behavior is unchanged.
 - **External call sites** (outside `SOURCES/CONSOLE/`): `INPUT.CPP` (input path when open), `PLAYACF.CPP` (stall ACF while open), `PERSO.CPP` (event filter, pre-present, screenshot handoff), `GAMEMENU.CPP` (slide-show gate). Cheat names live in `CHEATCOD.CPP`. Build wiring: `SOURCES/CMakeLists.txt`, `SOURCES/CONSOLE/CMakeLists.txt`, `tests/console/`. A one-line map also lives in `CONSOLE.H` above the public API.
 - **Second front-end**: `Console_Execute` is also what the `--listen` command socket feeds, so every verb here answers a driver outside the process on a debug build (see [CONTROL.md](CONTROL.md#driving-a-running-engine---listen)). The socket installs the line sink around one command to capture its output, which is why `Console_SetLineSinkForTests` returns the sink it displaced instead of overwriting it.

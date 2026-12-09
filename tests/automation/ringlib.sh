@@ -138,8 +138,8 @@ RING_SCENES="latch90 latch90s forced97 orbit97 orbit97r hd97 seam42 door131"
 # ring_engine <user-dir> <follow> <res> <cfg> <args...>: one engine run in a folder of its
 # own, with the Auto camera switch and the scene's base written to its lba2.cfg.
 #
-# Each run gets a fresh folder because a console write persists to its lba2.cfg, and a
-# bare bool name toggles: a shared folder would carry one run's flip into the next.
+# Each run gets a fresh folder because a console write persists to its lba2.cfg: a shared
+# folder would carry one run's flip into the next.
 #
 # The base is written to the file, not set on the console: a console write lands after
 # the first tick, so a replay that set cam_follow the same way as its recording still
@@ -165,27 +165,16 @@ ring_record() {
 }
 
 # ring_defaults <work> <scene> <follow>: what each camera setting holds at the start of the
-# scene's runs, into RING_DEFAULTS as name=value lines.
-#
-# Each name is run bare twice. A number prints its value both times; a bool toggles and
-# prints the opposite, then toggles back and prints its value. So the second line is the
-# value either way, in a run of its own that nothing else reads.
+# scene's runs, into RING_DEFAULTS as name=value lines. Read with `get`, which changes
+# nothing; a bare name would toggle a bool and save it.
 ring_defaults() {
-    local work="$1" scene="$2" follow="$3" flip line="" tick=1 n=0 execs=()
+    local work="$1" scene="$2" follow="$3" flip
     ring_scene "$scene"
-    # In chunks on ticks of their own: a console line is cut off at its buffer, about a
-    # kilobyte, and a second --exec in a run is refused.
-    for flip in "${RING_FLIPS[@]}"; do
-        line="$line${flip%%=*}; ${flip%%=*}; "
-        n=$((n + 1))
-        if [ $((n % 8)) = 0 ]; then execs+=(--exec-at "$tick" "$line"); line=""; tick=$((tick + 1)); fi
-    done
-    [ -z "$line" ] || execs+=(--exec-at "$tick" "$line")
+    for flip in "${RING_FLIPS[@]}"; do printf 'get %s\n' "${flip%%=*}"; done >"$work/$scene.defaults.cfg"
     ring_engine "$work/$scene.defaults-ud" "$follow" "$SCENE_RES" "$SCENE_CFG" \
-        "${execs[@]}" --tick $((tick + 2)) --exit >"$work/$scene.defaults.out" 2>&1 ||
+        --exec-file "$work/$scene.defaults.cfg" --tick 2 --exit >"$work/$scene.defaults.out" 2>&1 ||
         fail "$scene: the defaults probe exited non-zero ($?)"
-    RING_DEFAULTS="$(sed -n 's/^\[control\] *\(cam_[a-z_]*\) = \(-*[0-9]*\)$/\1=\2/p' "$work/$scene.defaults.out" |
-        awk -F= '{ n[$1]++; if (n[$1] == 2) print }')"
+    RING_DEFAULTS="$(sed -n 's/^\[control\] *\(cam_[a-z_]*\) = \(-*[0-9]*\)$/\1=\2/p' "$work/$scene.defaults.out")"
     printf '%s\n' "$RING_DEFAULTS" >"$work/$scene.defaults"
     [ "$(printf '%s\n' "$RING_DEFAULTS" | grep -c =)" = "${#RING_FLIPS[@]}" ] ||
         fail "$scene: the defaults probe read $(printf '%s\n' "$RING_DEFAULTS" | grep -c =) of ${#RING_FLIPS[@]} settings"

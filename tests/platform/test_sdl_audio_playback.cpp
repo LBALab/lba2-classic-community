@@ -31,6 +31,9 @@ static void test_disabled_audio_skips_playback() {
     PauseStream();
     ResumeStream();
     ASSERT_EQ_INT(0, StartVideoAudio(22050, 1, 0));
+    ChangeVolumeVideoAudio(64);
+    ASSERT_TRUE(VideoAudio_TestGain() == -1.0f);
+    ChangeVolumeVideoAudio(127);
     const unsigned char pcm[] = {0, 64, 128, 255};
     PushVideoAudio(pcm, sizeof(pcm));
     ResumeVideoAudio();
@@ -93,8 +96,24 @@ static void test_enabled_audio_and_real_errors() {
     while (IsStreamPlaying() && (Uint32)SDL_GetTicks() - playing < 2000)
         SDL_Delay(2);
     ASSERT_EQ_INT(0, IsStreamPlaying());
+    /* The video stream plays at the volume it is given: one set before it opens
+       reaches it, a change reaches it while open, and out-of-range values clamp. */
+    ChangeVolumeVideoAudio(0);
     ASSERT_EQ_INT(1, StartVideoAudio(22050, 1, 0));
+#if !defined(LBA2_USE_SDL2) && !defined(LBA2_AIL_XAUDIO2)
+    ASSERT_TRUE(VideoAudio_TestGain() == 0.0f);
+    ChangeVolumeVideoAudio(64);
+    float off = VideoAudio_TestGain() - 64.0f / 127.0f;
+    ASSERT_TRUE(off > -1e-6f && off < 1e-6f);
+    ChangeVolumeVideoAudio(500);
+    ASSERT_TRUE(VideoAudio_TestGain() == 1.0f);
+    ChangeVolumeVideoAudio(-5);
+    ASSERT_TRUE(VideoAudio_TestGain() == 0.0f);
+#else
+    ChangeVolumeVideoAudio(64);
+#endif
     StopVideoAudio();
+    ChangeVolumeVideoAudio(127);
     ASSERT_EQ_INT(0, logCalls);
     SDL_ClearError();
     ASSERT_EQ_INT(0, StartVideoAudio(-1, 1, 0));

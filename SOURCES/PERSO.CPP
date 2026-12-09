@@ -2888,13 +2888,15 @@ int Lba2Main(int argc, char *argv[]) {
 
     /* The player's autoexec.cfg, as Quake runs its own: once the engine is up, before
        the logos and the title menu, so its settings hold from the first screen. */
-    if (!SaveLoadTestMode)
+    if (!SaveLoadTestMode) {
         Control_RunAutoexec();
+        Control_BootScripts(); /* --boot: the command line's scripts start here too */
+    }
 
 #ifndef DEBUG_TOOLS
     //-------------------   logo adeline (affiche)
 
-    if (!SaveLoadTestMode && !Control_IsActive()) {
+    if (!SaveLoadTestMode && (!Control_IsActive() || Control_BootLogos())) {
         DistribLogo();
 
         Cls();
@@ -3201,7 +3203,9 @@ int Lba2Main(int argc, char *argv[]) {
            press with most of the stream unread. MainGameMenu's loop already does the
            right thing, re-entering MainLoop when the session resumes, so route through it
            instead of reimplementing it here. The load is already done, hence resumeInGame. */
-        MainGameMenu(0, TRUE);
+        /* --boot: the title menu, as a player starts, rather than the game the harness
+           already set up. */
+        MainGameMenu(0, Control_BootTitle() ? FALSE : TRUE);
         Control_End();
         /* Beside the --exec-at check and for the same reason: a run that did not do what
            the command line asked must not exit 0. Control_End has already said which of
