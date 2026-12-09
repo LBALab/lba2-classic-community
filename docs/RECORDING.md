@@ -830,8 +830,9 @@ It records whether a sample driver actually came up rather than which flag was p
 and the last of those is nobody's choice. A recording written before that line existed carries no
 answer, and a replay compares only the lines the file has.
 
-**Recording from boot headlessly needs `--exec "skipmodals 1"`.** The opening dialogue waits for a
-keypress that a headless run never sends.
+**Recording from boot headlessly needs `--exec "skipmodals 1"`, or a script that turns the
+dialogue's pages.** The opening dialogue waits for a keypress that a headless run never sends on
+its own; `waitfor dialog` followed by a `key` sends one per page.
 
 **A harness-driven recording carries its own commands, so the sample stream is not its only
 carrier.** A replay re-executes every console command the session was driven with, which for a

@@ -93,6 +93,11 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The console's `get <cvar>` prints a setting's value and changes nothing.
   Typing a yes/no setting's name on its own switches it, and saves that, so
   there was no way to read one without changing it.
+- A script's `waitfor dialog` waits until a dialogue box has written its page
+  and waits for a key, so a headless run can read through a dialogue as a
+  player does, such as New Game's opening one. A `waitfor` for a menu or a
+  dialogue right after a `key` now also waits for that key to go down and up
+  again, where it could go on before the key was pressed.
 
 - The new menu's baseline check no longer fails on every build but the one
   its pictures came from: the Console row on Advanced and reset shows the

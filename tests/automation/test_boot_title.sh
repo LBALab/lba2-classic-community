@@ -6,7 +6,10 @@
 #      once the menu takes keys), wrapping from Quit to Resume Game.
 #   2. Resume Game from the title loads the current save and plays: the tick budget counts
 #      from there, and the run ends on it at exit 0 in the save's cube.
-#   3. New Game from the title starts a new game, through the intro, with nothing in hand.
+#   3. New Game from the title starts a new game, through the intro, with nothing in hand, and
+#      the script turns the opening scene's two dialogue pages with `waitfor dialog` and a key
+#      each, so play goes on past the dialogue to the end of the budget. A key armed for a
+#      much later poll holds none of the conditions up.
 #   4. --boot logos shows both logos first and still reaches the title.
 #   5. --boot with --load is refused: the title is where the game gets picked; so is --demo,
 #      whose ticks are all the attract reel's.
@@ -55,11 +58,20 @@ grep -q '^\[control\] Island: 0  Cube: 42 ' "$tmp/resume.out" || fail "Resume Ga
 [ -f "$tmp/resume.json" ] || fail "Resume Game: the tick budget did not end the run with its dump"
 
 # --- 3. New Game -------------------------------------------------------------------------------
-# Short of the opening scene's dialogue, which a headless run cannot dismiss on its own.
-boot new 'waitfor title\nkey down 2\nwaitfor cursor New Game\nkey enter 2\nwaitfor play\n' \
-    --boot title --verbose --tick 20 --dump-state "$(engine_path "$tmp/new.json")" --exit \
+# The opening scene's dialogue opens about 4 seconds in (tick ~245 at 16 ms) and waits for a key.
+page='waitfor dialog\nonscreen\nkey space 2\n'
+# An F13 armed for far later must not hold up the conditions: only a key asked for now does.
+boot new "key 104 1 1000000\nwaitfor title\nkey down 2\nwaitfor cursor New Game\nkey enter 2\n$page${page}waitfor play\nonscreen\n" \
+    --boot title --verbose --tick 300 --dump-state "$(engine_path "$tmp/new.json")" --exit \
     || fail "New Game failed: $(tail -2 "$tmp/new.err")"
 grep -q "modal: PlayAcf 'INTRO'" "$tmp/new.err" || fail "New Game did not play the intro"
+grep -q "modal: Dial(text=0," "$tmp/new.err" || fail "New Game: the opening dialogue never opened"
+[ "$(onscreen new)" = "dialog|dialog|play" ] || fail "New Game: onscreen said '$(onscreen new)', want 'dialog|dialog|play'"
+# The second Space is armed once page two is written, not straight after the first: a key
+# armed but not down yet keeps a condition from holding.
+polls=$(sed -n 's/^\[control\] key: scancode 44 for 2 poll(s) after 0 (now \([0-9]*\))$/\1/p' "$tmp/new.out" | paste -sd' ' -)
+read -r first second more <<<"$polls"
+[ -n "$second" ] && [ -z "$more" ] && [ $((second - first)) -gt 10 ] || fail "New Game: Space armed at polls '$polls', want two, page two well after page one"
 [ "$(jget "$tmp/new.json" "d['inventory']['magic_level']")" = 0 ] || fail "New Game: not a new game"
 
 # --- 4. the logos ------------------------------------------------------------------------------
