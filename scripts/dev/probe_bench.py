@@ -27,7 +27,7 @@ def bench_socket():
     with Control(PORT) as c:
         t0 = time.time()
         for v in VALUES:
-            c.send(f"cam_hd_pitch {v}")
+            c.send(f"cam_ground_clear {v}")
             c.send("status")
         return time.time() - t0
 
@@ -39,7 +39,7 @@ def bench_process():
             subprocess.run(
                 [BIN, "--headless", "--no-audio", "--game-dir", GAME_DIR,
                  "--user-dir", tmp, "--no-autosave", "--load", SAVE,
-                 "--fixed-dt", "16", "--exec", f"cam_hd_pitch {v}; status",
+                 "--fixed-dt", "16", "--exec", f"cam_ground_clear {v}; status",
                  "--tick", "5", "--exit"],
                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
     return time.time() - t0

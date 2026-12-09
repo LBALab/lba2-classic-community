@@ -701,13 +701,25 @@ absent. Neither is a divergence; both say which settings the replay could not ch
 
 The exception is a setting added after the header carried every setting: a recording without it was
 made before it existed, so it ran on the setting's value from before, and the replay borrows that
-and says so (`SETTING_ABSENT_BEFORE` in `SETTINGS.H`). The terrain-seams retail fix,
-`RetailFixTerrainSeams`, is the one that does, because its depths reach rain splashes and the
-random stream: an older recording replays with the outdoor ground on the float path it was made
-on, whatever **Fix retail bugs** says, and the console reads
+and says so (`SETTING_ABSENT_BEFORE` in `SETTINGS.H`). Two rows do. The terrain-seams retail fix,
+`RetailFixTerrainSeams`, because its depths reach rain splashes and the random stream: an older
+recording replays with the outdoor ground on the float path it was made on, whatever **Fix retail
+bugs** says. The exterior view's lock, `ExteriorFov`, because the original reads what is on
+screen: an older recording replays with the fixed focal, whatever `gfx_fov` says. For the first,
+the console reads
 
 ```
 [rec] this recording predates RetailFixTerrainSeams: replaying at its value from before, 0 (yours: 1, given back when it ends)
+```
+
+A setting the build no longer has cannot be borrowed, so a recording made with it on can replay
+differently. The one so far is the Auto camera's HD recompose, `cam_hd`, retired when the exterior
+view lock became the default: a recording made above 480 lines with the Auto camera and `cam_hd` on
+replays its camera without the recompose, and the console says so
+(`Control_WarnRetiredSettings` in [SOURCES/CONTROL.CPP](../SOURCES/CONTROL.CPP)):
+
+```
+[rec] this recording was made at 960x720 with the Auto camera's HD recompose (cam_hd), which this build no longer has; its camera will not replay as recorded
 ```
 
 **The console is not recorded, and used to take the clock with it.** Its toggle arrives as an

@@ -33,11 +33,6 @@ RING_FLIPS=(
     cam_glide=0
     cam_ground=0
     cam_ground_clear=2000
-    cam_hd=0
-    cam_hd_cap=70
-    cam_hd_dist=60
-    cam_hd_lean=0
-    cam_hd_pitch=400
     cam_hold_angle=1
     cam_manual_hold=0
     cam_mouse=0
@@ -90,7 +85,7 @@ ring_check_rows() {
 #   forced97  a shot that is forced (cube 97), walked through
 #   orbit97   the camera turned by the console, a stick and a mouse (cube 97), sideways
 #             and up and down, then a walk long enough for a recentre to start
-#   hd97      orbit97 at 1920x1080, where the HD recompose acts
+#   hd97      orbit97 at 1920x1080
 #   seam42    a walk over the seam into the next outdoor scene (cube 42 into 43)
 #   door131   a door into an interior and out (cube 131)
 #

@@ -40,6 +40,7 @@ extern S32 GfxDitherShading;
 #include "FOLLOWCAM.H"
 #include "FOLLOWCAM_CFG.H"  /* the *_DEFAULT tunables, read and written by the cfg below */
 #include "FOLLOWCAM_MATH.H" /* FollowCamIsoStep: one frame of the interior follow */
+#include "EXTFOV.H"         /* ExtFov_Margin: the off-screen snap's margins under the view lock */
 #include "BOOT_EXIT.H"
 #include "UI_LAYOUT.H" /* UI_VCENTER_OFS */
 #include "MOUSE_CAPTURE.H"
@@ -665,6 +666,10 @@ restartloop:
             Input |= Control_InputCurrentMask();
             Control_InputFrameTick();
         }
+
+        /* A change to the exterior view's lock made from the console or the
+           menu sets the projection here, outside any modal (EXTFOV.CPP). */
+        ExtFov_ApplyPending();
 
         ManageTime();
 
@@ -2023,7 +2028,12 @@ restartloop:
                  * (80/539 preserved); at wider widths it stops firing while
                  * the hero is still well inside the right half of the screen,
                  * which is most visible in iso scenes (iso centre shifts with
-                 * ModeDesiredX, so hero screen-X tracked the static 539). */
+                 * ModeDesiredX, so hero screen-X tracked the static 539).
+                 *
+                 * The margins are 1997 pixels. Under the exterior view lock a
+                 * world distance is more of this frame's pixels, so they follow
+                 * the focal and the snap fires at the original distance from
+                 * the edge (EXTFOV.H); an interior keeps them as they are. */
                 /* THE INTERIOR FOLLOW (FollowCamInterior, community): an isometric view IS the tile it
                  * is centred on (`Start*Cube`, INTEXT.CPP's CameraCenter), so following the player
                  * there means keeping his tile the centre one instead of waiting for him to reach the
@@ -2040,7 +2050,10 @@ restartloop:
                     isoFollow = (xm != StartXCube OR zm != StartZCube) ? 1 : 0;
                 }
 
-                if ((isoFollow OR(Xp<(ClipWindowXMin + 80) OR Xp>(ClipWindowXMax - 100) OR Yp<(80 + ClipWindowYMin) OR Yp>(ClipWindowYMax - 50)))
+                S32 ext = (CubeMode == CUBE_EXTERIEUR);
+                S32 mx0 = ExtFov_Margin(80, ext), mx1 = ExtFov_Margin(100, ext);
+                S32 my0 = ExtFov_Margin(80, ext), my1 = ExtFov_Margin(50, ext);
+                if ((isoFollow OR(Xp<(ClipWindowXMin + mx0) OR Xp>(ClipWindowXMax - mx1) OR Yp<(my0 + ClipWindowYMin) OR Yp>(ClipWindowYMax - my1)))
                         AND !(FollowCamera AND CubeMode == CUBE_EXTERIEUR)) {
                     SaveTimer();
 

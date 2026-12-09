@@ -2938,6 +2938,29 @@ void Control_RestoreUncarried(void) {
 
 /* ---- the settings a recording was made under -------------------------------- */
 
+/* A recorded setting this build no longer has is not borrowed: no table holds its row, so
+   the loop below never asks for its line. Where the build now does what the setting did
+   when it was off, nothing changes; where the recording had it on, its replay can differ,
+   and this says so instead of leaving the replay to diverge without a word.
+
+   cam_hd, the Auto camera's HD recompose, pulled the boom in and shortened its lead above
+   480 lines; the exterior view lock (EXTFOV.H) answers the taller view instead. */
+static void Control_WarnRetiredSettings(const char *hdr) {
+    S32 recompose = 0, follow = 0;
+    unsigned w = 0, h = 0;
+    char res[32];
+
+    if (!RecFmt_ReadInt(hdr, "settings.FollowCamHDRecompose=", &recompose) || !recompose)
+        return;
+    if (!RecFmt_ReadInt(hdr, "settings.FollowCamera=", &follow) || !follow)
+        return;
+    if (!RecFmt_ReadStr(hdr, "mode.resolution=", res, sizeof res) || sscanf(res, "%ux%u", &w, &h) != 2 || h <= 480)
+        return;
+    fprintf(stderr, "[rec] this recording was made at %ux%u with the Auto camera's HD recompose (cam_hd), "
+                    "which this build no longer has; its camera will not replay as recorded\n",
+            w, h);
+}
+
 /* A replay reads the live config, so a setting the player has changed since the
    recording was made reads as the simulation diverging: the camera is in the digest,
    and rain draws from the shared random stream. The header carries every recorded
@@ -2999,6 +3022,7 @@ S32 Control_InstallSettings(const char *hdr) {
             borrowed++;
         }
     }
+    Control_WarnRetiredSettings(hdr);
     return borrowed;
 }
 

@@ -40,7 +40,7 @@ Every exterior frame that draws the terrain. Interiors set their camera from the
 
 # Why it is load bearing
 
-- **A camera change has to be in the globals, or in the view the render sets.** The Auto camera's update ends with `CameraCenter(3)`, which positions the camera; anything applied to the camera around that call and put back afterwards is overwritten here. The HD recompose's pitch steepen is applied that way and never reaches the frame; the ground clearance's lift, a `SetPosCamera` around the same call, is overwritten by the same mechanism (read, not measured).[^internals]
+- **A camera change has to be in the globals, or in the view the render sets.** The Auto camera's update ends with `CameraCenter(3)`, which positions the camera; anything applied to the camera around that call and put back afterwards is overwritten here. The HD recompose's pitch steepen (`cam_hd`, since retired) was applied that way and never reached the frame; the ground clearance's lift, a `SetPosCamera` around the same call, is overwritten by the same mechanism (read, not measured).[^internals]
 - **That is why the blend and the obstruction tilt are written where they are.** Both are drawn, not simulated, and both enter through the view the render sets rather than through `AlphaCam` or the camera position.[^followcam]
 - **Making the two dead adjustments live changes what every player sees at a tall resolution**, so it is a decision of its own, not a fix to slip into another change.
 
@@ -52,5 +52,5 @@ Every exterior frame that draws the terrain. Interiors set their camera from the
 [^extfunc]: [SOURCES/EXTFUNC.CPP](../../../SOURCES/EXTFUNC.CPP), `AffGrilleExt` and its call to `FollowCamSetView`.
 [^followcam]: [SOURCES/FOLLOWCAM.CPP](../../../SOURCES/FOLLOWCAM.CPP), `FollowCamSetView` and `FollowCamRenderExtraPitch`.
 [^original]: Commit 333929ab, the initial import, [SOURCES/EXTFUNC.CPP](../../../SOURCES/EXTFUNC.CPP), the first statement of `AffGrilleExt`.
-[^internals]: [docs/CAMERA_INTERNALS.md](../../CAMERA_INTERNALS.md), "HD recompose", "Obstruction clearance" and "Open work".
+[^internals]: [docs/CAMERA_INTERNALS.md](../../CAMERA_INTERNALS.md), "Obstruction clearance" and "Open work".
 [^measured]: docs/CAMERA.md at 372f920f, "Obstruction clearance", the paragraph on `FollowCamRenderExtraPitch`.

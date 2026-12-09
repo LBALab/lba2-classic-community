@@ -269,11 +269,25 @@ seam (original, currently hidden by 4:3 framing).
 4. **Constrain offered resolutions.** Derive height from width at a fixed aspect so
    HD means "wider, not taller." Sidesteps the issue with almost no rendering work,
    but isn't true native tall-HD.
+5. **Scale the focal with the height.** `ChampX`/`ChampZ` become `600 × h / 480`,
+   so the vertical FOV is the original's at any height and only the horizontal grows
+   with the aspect; detail grows with the resolution instead of the view. **Shipped,
+   on by default**, `ExteriorFov` / `gfx_fov`, listed in More options (Graphics)
+   ([GFX_OPTIONS.md](GFX_OPTIONS.md), `SOURCES/EXTFOV.H`), after #734. With it
+   on, the near clip returns to its original value and the classic camera's
+   off-screen margins follow the focal. The Auto camera's HD recompose (option 2's
+   shipped half, `cam_hd`) was retired in its favour. It never reveals the sky
+   edge, and it keeps the full frame for 3D, at the cost of the extra vertical
+   world a taller frame could show.
+   Sprites follow the focal (`CalculeScaleFactorSprite`); particle dots, text and
+   the HUD, drawn in pixels, do not.
 
 **Leaning:** recompose rather than crop or reveal — keep the widescreen horizontal
 FOV, and treat the extra vertical with a modest aspect-proportional `VueDistance`
 adjustment (option 2) where it's safe, falling back to the letterbox cap (option 1)
 where per-scene clipping/readability makes zooming in untenable. The two blend.
+Option 5 is the third answer, and the default since December 2026 (`gfx_fov 0`
+turns it off).
 Decide the actual HD target first (specifically 16:9 1080p vs arbitrary tall
 windows) — it bounds how much vertical reveal we ever have to handle. Cheap to
 evaluate empirically: A/B Desert Island at 1920×1024 across a few `VueDistance`
@@ -422,6 +436,6 @@ LBA2_BIN=build-wide/SOURCES/lba2cc \
 | 4 – fullscreen + runtime resolution | Done. Explicit player choice (`--resolution` / `lba2.cfg` / Display submenu / `resolution` verb) plus first-launch widescreen auto-detect; precedence CLI > cfg > auto > 640×480. Fullscreen defaults on via the cfg template. See [Phase 4](#phase-4-fullscreen-and-runtime-resolution). |
 | 5 – UI (C2) | Done for the menu/UI surfaces (#213–#228 re-anchor campaign, plus #260, #289, #291, #310). HD-only concerns split out to Phase 7. |
 | 6 – regression | Ongoing per-PR (projrec corpus, `host_quick`, and `ui_*` capture tests gate the 640×480 contract). No final lock-in pass yet. |
-| 7 – native HD | In progress. HD-height render *correctness* is done: Y-clamps (#262), exterior near-clip scaling (#342), and actor shadows (#443) all route through `ModeDesiredY`, and auto-camera HD recompose landed (#343). Remaining is legibility and sharpness: bitmap fonts blit 1:1, iso interior sharpness (experiment branches), holomap tall-res verification, and the vertical-framing decision. See [Phase 7](#phase-7-native-hd). |
+| 7 – native HD | In progress. HD-height render *correctness* is done: Y-clamps (#262), exterior near-clip scaling (#342), and actor shadows (#443) all route through `ModeDesiredY`, and the exterior view lock (`gfx_fov`, #734) keeps the 1997 vertical view at any height; the auto-camera HD recompose (#343) it replaced is retired. Remaining is legibility and sharpness: bitmap fonts blit 1:1, iso interior sharpness (experiment branches), holomap tall-res verification, and the vertical-framing decision. See [Phase 7](#phase-7-native-hd). |
 
 Foundation already in place: PR #134 (`RESOLUTION_X` / `RESOLUTION_Y` constants, and most render-space literals routed through them).

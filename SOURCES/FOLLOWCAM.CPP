@@ -29,11 +29,6 @@ S32 FollowCamSceneCarry = FOLLOW_CAM_SCENE_CARRY_DEFAULT;
 S32 FollowCamZoneSkip = FOLLOW_CAM_ZONE_SKIP_DEFAULT;
 S32 FollowCamObstruct = FOLLOW_CAM_OBSTRUCT_DEFAULT;
 S32 FollowCamObstructHurryDivisor = FOLLOW_CAM_OBSTRUCT_HURRY_DEFAULT;
-S32 FollowCamHDRecompose = FOLLOW_CAM_HD_RECOMPOSE_DEFAULT;
-S32 FollowCamHDExcessCap = FOLLOW_CAM_HD_EXCESS_CAP_DEFAULT;
-S32 FollowCamHDPitchGain = FOLLOW_CAM_HD_PITCH_GAIN_DEFAULT;
-S32 FollowCamHDDistGain = FOLLOW_CAM_HD_DIST_GAIN_DEFAULT;
-S32 FollowCamHDLeanGain = FOLLOW_CAM_HD_LEAN_GAIN_DEFAULT;
 S32 FollowCamGround = FOLLOW_CAM_GROUND_DEFAULT;
 S32 FollowCamGroundClearance = FOLLOW_CAM_GROUND_CLEARANCE_DEFAULT;
 S32 FollowCamManualHoldFrames = FOLLOW_CAM_MANUAL_HOLD_DEFAULT;
@@ -182,13 +177,6 @@ static S32 FollowCamOwnAlpha = -1;
 /* cam_world_anchor: the hero's facing AddBetaCam was last measured from. */
 static S32 FollowCamAnchorHeroBeta = 0;
 static S32 FollowCamWorldReturnCarry = 0; /* thousandths of a unit the return has earned and not yet moved */
-
-/* This file's live settings, applied to the rule in FOLLOWCAM_MATH.H (which the
- * host test covers). Callers pass 0 instead inside a camera zone, so an authored
- * shot is never recomposed. Tuning in FOLLOWCAM_CFG.H. */
-static S32 FollowCamHDExcess(void) {
-    return FollowCamHDExcessFor(FollowCamHDRecompose, (S32)ModeDesiredY, FollowCamHDExcessCap);
-}
 
 /* cam_shot_blend_ms. Whether a blend may be shown at all: the Auto camera has
  * the view outdoors. A cutscene sets the camera it means, and so does the
@@ -733,7 +721,7 @@ static void FollowCamWorldReturnStep(T_OBJ_3D *ptr3d, S32 consecutive) {
 }
 
 /* Per-frame Auto-camera update (exterior). Extracted from the main loop:
- * spring-arm zoom, lazy orbit + pan drift, HD recompose, terrain occlusion
+ * spring-arm zoom, lazy orbit + pan drift, terrain occlusion
  * clearance, and the manual-override fade. Reads/writes the FollowCam* globals
  * and ListObjet[NumObjFollow]. */
 void UpdateFollowCameraExt(void) {
@@ -896,16 +884,6 @@ void UpdateFollowCameraExt(void) {
     S32 catchupDiff = FollowCamAngleDiff(FollowCamTargetBeta, BetaCam);
 
     if (FollowCamNeedsUpdate(ptr3d, catchupDiff)) {
-        /* HD recompose strength (kExcess): 0 at 480 or when disabled. Shared by
-                         * the forward-lean cut here and the boom pull-in + pitch steepen at
-                         * the apply below, so the whole recompose is a no-op at 480.
-                         *
-                         * Not gated on CameraZone. This function has one caller and it sits
-                         * inside `if (!CameraZone)`, so a camera zone never reaches here to
-                         * be tested for: it keeps the follow camera from running at all,
-                         * rather than running it with the correction switched off. */
-        S32 hdExcess = FollowCamHDExcess();
-
         /* Manual-override fade: a manual nudge set FollowCamManualHold
                          * (EXTFUNC), driving the auto-assist strength to 0 so the
                          * player's tilt/orbit wins; it eases back to full as the hold
@@ -940,14 +918,7 @@ void UpdateFollowCameraExt(void) {
                          * drifts smoothly as BetaCam lerps toward the target,
                          * instead of snapping with the hero's Beta. */
         S32 leanBeta = (2048 - BetaCam) & 4095;
-        S32 leanDist = DISTANCE_VISEE;
-        if (hdExcess) {
-            /* Shorten the forward lean so the hero is not pushed
-                             * toward the bottom edge of the taller frame. */
-            leanDist = FollowCamHDShrink(DISTANCE_VISEE, hdExcess,
-                                         FollowCamHDLeanGain, FOLLOW_CAM_HD_LEAN_MAX_CUT);
-        }
-        Rotate(0, leanDist, leanBeta);
+        Rotate(0, DISTANCE_VISEE, leanBeta);
 
         VueOffsetX = ptr3d->X + X0;
         VueOffsetY = ptr3d->Y;
@@ -1021,28 +992,8 @@ void UpdateFollowCameraExt(void) {
                     FollowCamEffectiveDist = FollowCamBaseDist;
             }
 
-            /* HD recompose (render-time only; logical AlphaCam and
-                             * FollowCamBaseDist are left untouched and restored
-                             * below). Pull the boom in so the subject fills the
-                             * taller frame instead of dead sky, and steepen the
-                             * pitch to trade sky for ground. No-op when hdExcess
-                             * is 0 (480 / disabled / camera zone). */
-            S32 renderDist = FollowCamEffectiveDist;
             S32 saveAlphaCam = AlphaCam;
-            if (hdExcess) {
-                renderDist = FollowCamHDShrink(FollowCamEffectiveDist, hdExcess,
-                                               FollowCamHDDistGain, FOLLOW_CAM_HD_DIST_MAX_PULL);
-
-                /* Only the pitch steepen fades under manual control
-                                 * (autoFactor): it is what fights the player's tilt.
-                                 * The boom pull-in and lean do not fight tilt/orbit,
-                                 * so they stay put and the camera does not pop out
-                                 * when the player grabs the stick. */
-                AlphaCam += hdExcess * FollowCamHDPitchGain / 100 * autoFactor / 100;
-                if (AlphaCam > FOLLOW_CAM_ALPHA_MAX)
-                    AlphaCam = FOLLOW_CAM_ALPHA_MAX;
-            }
-            VueDistance = renderDist;
+            VueDistance = FollowCamEffectiveDist;
 
             /* Obstruction clearance (cam_obstruct). The search says how steep
              * the view would have to be to clear what stands between the eye
@@ -2055,21 +2006,6 @@ static const T_SETTING FollowCamSettings[] = {
     {"FollowCamObstructHurryDivisor", NULL, "cam_obstruct_hurry", &FollowCamObstructHurryDivisor, SETTING_CLAMP,
      FOLLOW_CAM_OBSTRUCT_HURRY_DEFAULT, 1, FOLLOW_CAM_OBSTRUCT_EASE, NULL, NULL, NULL, NULL,
      "cam_obstruct: ease divisor while the hero is hidden (1 = cut, 10 = no hurry)", SETTING_RECORDED, SETTING_BEFORE_NONE},
-    {"FollowCamHDRecompose", NULL, "cam_hd", &FollowCamHDRecompose, SETTING_TRUTHY,
-     FOLLOW_CAM_HD_RECOMPOSE_DEFAULT, 0, 1, NULL, NULL, NULL, NULL,
-     "Auto cam HD recompose: pull in + steepen at tall render heights", SETTING_RECORDED, SETTING_BEFORE_NONE},
-    {"FollowCamHDExcessCap", NULL, "cam_hd_cap", &FollowCamHDExcessCap, SETTING_CLAMP,
-     FOLLOW_CAM_HD_EXCESS_CAP_DEFAULT, 0, SETTING_MAX_NONE, NULL, NULL, NULL, NULL,
-     "Cap on recompose strength so tall res converges (0 = pure linear; 70 ~= 816p)", SETTING_RECORDED, SETTING_BEFORE_NONE},
-    {"FollowCamHDPitchGain", NULL, "cam_hd_pitch", &FollowCamHDPitchGain, SETTING_CLAMP,
-     FOLLOW_CAM_HD_PITCH_GAIN_DEFAULT, SETTING_MIN_NONE, SETTING_MAX_NONE, NULL, NULL, NULL, NULL,
-     "HD recompose pitch gain (AlphaCam units per 1.0 of k-1)", SETTING_RECORDED, SETTING_BEFORE_NONE},
-    {"FollowCamHDDistGain", NULL, "cam_hd_dist", &FollowCamHDDistGain, SETTING_CLAMP,
-     FOLLOW_CAM_HD_DIST_GAIN_DEFAULT, SETTING_MIN_NONE, SETTING_MAX_NONE, NULL, NULL, NULL, NULL,
-     "HD recompose distance pull (% of boom per 1.0 of k-1)", SETTING_RECORDED, SETTING_BEFORE_NONE},
-    {"FollowCamHDLeanGain", NULL, "cam_hd_lean", &FollowCamHDLeanGain, SETTING_CLAMP,
-     FOLLOW_CAM_HD_LEAN_GAIN_DEFAULT, SETTING_MIN_NONE, SETTING_MAX_NONE, NULL, NULL, NULL, NULL,
-     "HD recompose forward-lean cut (% per 1.0 of k-1)", SETTING_RECORDED, SETTING_BEFORE_NONE},
     {"FollowCamGround", NULL, "cam_ground", &FollowCamGround, SETTING_TRUTHY,
      FOLLOW_CAM_GROUND_DEFAULT, 0, 1, NULL, NULL, NULL, NULL,
      "Auto cam: smooth terrain ground-clearance lift", SETTING_RECORDED, SETTING_BEFORE_NONE},

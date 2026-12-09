@@ -17,6 +17,7 @@
 #include "RES_SWITCH.H"
 #include "RETAILFIX.H"         /* the retail fixes' settings */
 #include "SCENEKEEP.H"         /* scene_keep (#538) */
+#include "EXTFOV.H"            /* ExteriorFov and ExtFov_Changed, the exterior view's row */
 #include <PLATFORM/PLATFORM.H> /* PLATFORM_FILTER_*, and why a mode was refused */
 #include <POLYGON/POLYFILT.H>  /* PolyTexFilter / EnvTexFilter */
 #include "RENDER_SWITCH.H"
@@ -266,6 +267,15 @@ static const T_SETTING BootSettings[] = {
      PLATFORM_FILTER_NEAREST, PLATFORM_FILTER_PIXELART, &StoredPresentFilter, ForcedPresentFilter, ApplyPresentFilter,
      &SourcePresentFilter, "Filter stretching the frame to the window: 0 nearest, 1 linear, 2 pixelart",
      SETTING_NOT_RECORDED},
+    /* The exterior view (EXTFOV.H). Recorded: the original reads what is on
+       screen, so the view decides game state at any height but 480. Added after
+       the header carried every row, so a recording without it predates the
+       setting and replays on the fixed focal. On by default: off, a frame
+       taller than 480 lines shows more world than the original's view. */
+    {"ExteriorFov", NULL, "gfx_fov", &ExteriorFov, SETTING_TRUTHY, 1, 0, 1, NULL, NULL, ExtFov_Changed, NULL,
+     "Exterior view: 0 the fixed focal (a taller frame shows more world), 1 keep the 1997 vertical view (detail "
+     "grows with the height)",
+     SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
     {"FixedTimestep", NULL, NULL, &FixedTimestep, SETTING_OR_DEFAULT, 16, 0, 100,
      &StoredFixedTimestep, ForcedFixedTimestep, NULL, &SourceFixedTimestep, NULL, SETTING_NOT_RECORDED},
     /* Which menu Options opens (GAMEMENU.H). Experimental, and no preset

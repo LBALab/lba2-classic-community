@@ -47,7 +47,7 @@ NOT_SYMBOLS = {
 # unambiguously: the symbol, then "in" or a bare parenthesis, then the link.
 #
 #   `ReadConfigFile()` in [SOURCES/CONFIG_FILE.CPP](../SOURCES/CONFIG_FILE.CPP)
-#   `FollowCamHDExcess()` ([FOLLOWCAM.CPP](../SOURCES/FOLLOWCAM.CPP))
+#   `FollowCamAdoptAngle()` ([FOLLOWCAM.CPP](../SOURCES/FOLLOWCAM.CPP))
 #
 # Anything looser was measured and rejected. Treating every symbol on a line with a link as attributed
 # reported 38 references, most of them context rather than error ("`Version` is not in AMBIANCE.CPP"
