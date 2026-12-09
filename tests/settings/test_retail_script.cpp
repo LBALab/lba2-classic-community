@@ -74,12 +74,28 @@ static void test_the_cx_clover_box_has_a_flag_of_its_own(void) {
     ASSERT_TRUE(RetailScript_Find(129, 6, 27, set244) == NULL);
 }
 
+/* The Desert bazaar's holomap sets FLAG_HOLOMAP (0) as it is found. The same script's
+   other purchases, which set their own variables, are left alone. */
+static void test_the_bazaar_holomap_sets_its_flag(void) {
+    static const U8 found0[4] = {46, 0, 15, 0xF1};
+    static const S16 others[3] = {169, 293, 357};
+    const T_RETAIL_SCRIPT *s = RetailScript_Find(36, 0, 233, found0);
+    S32 i;
+    ASSERT_TRUE(s != NULL);
+    ASSERT_EQ_INT(RETAIL_FIX_BAZAAR_HOLOMAP, s->Fix);
+    ASSERT_EQ_INT(RETAIL_SCRIPT_SET_TOO, s->Action);
+    ASSERT_EQ_INT(0, s->Var);
+    for (i = 0; i < 3; i++)
+        ASSERT_TRUE(RetailScript_Find(36, 0, others[i], found0) == NULL);
+}
+
 int main(void) {
     RUN_TEST(test_every_row_finds_itself);
     RUN_TEST(test_anything_else_is_left_alone);
     RUN_TEST(test_the_penguin_pickups_add);
     RUN_TEST(test_the_wannies_clover_box_sets_its_flag);
     RUN_TEST(test_the_cx_clover_box_has_a_flag_of_its_own);
+    RUN_TEST(test_the_bazaar_holomap_sets_its_flag);
     TEST_SUMMARY();
     return test_failures != 0;
 }

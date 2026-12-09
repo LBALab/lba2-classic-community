@@ -1590,13 +1590,20 @@ void DoLife(U8 numobj) {
             break;
 
             //---------------------------------------------------------------------------
-        case LM_FOUND_OBJECT:
+        case LM_FOUND_OBJECT: {
+            /* (a holomap sold without the flag that makes it work) */
+            const T_RETAIL_SCRIPT *slip = RetailScriptAt(ptrobj, PtrPrg - 1);
             LIFETRACE_ACT("FOUND_OBJECT item=%d", (int)*PtrPrg);
             SaveTimer();
             DoFoundObj(*PtrPrg++);
             RestoreTimer();
             //				AffScene( AFF_ALL_FLIP ) ;
+            if (slip != NULL && slip->Action == RETAIL_SCRIPT_SET_TOO) {
+                ListVarGame[slip->Var] = 1;
+                LIFETRACE_ACT("SET game_var[%d] = 1 (retail fix)", (int)slip->Var);
+            }
             break;
+        }
 
             //---------------------------------------------------------------------------
         case LM_SET_DOOR_LEFT:

@@ -9,7 +9,8 @@
 /* Slips in the 1997 data's life scripts, overridden at their instructions under
  * retail fixes (RETAILFIX.H). The bug is in the game data, not the engine: a
  * pickup that sets a count where it should add to it, a clover box that never
- * sets the flag it tests, two clover boxes that share one flag.
+ * sets the flag it tests, two clover boxes that share one flag, a holomap sold
+ * without the flag that makes it work.
  *
  * Each override names the scene, the object whose life script it is, the
  * instruction's offset in that script and the instruction's bytes as the data
@@ -25,7 +26,7 @@
 typedef enum {
     RETAIL_SCRIPT_ADD,    /* SET_VAR_GAME adds its value instead of setting it */
     RETAIL_SCRIPT_VAR,    /* the game variable read or written is Var instead */
-    RETAIL_SCRIPT_SET_TOO /* INC_CLOVER_BOX also sets game variable Var to 1 */
+    RETAIL_SCRIPT_SET_TOO /* INC_CLOVER_BOX or FOUND_OBJECT also sets game variable Var to 1 */
 } T_RETAIL_SCRIPT_ACTION;
 
 #define RETAIL_SCRIPT_BYTES 4
