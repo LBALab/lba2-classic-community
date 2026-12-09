@@ -16,4 +16,6 @@ void PushVideoAudio(const void *data, U32 sizeBytes) {
     (void)sizeBytes;
 }
 
+void ChangeVolumeVideoAudio(S32 volume) { (void)volume; }
+
 void StopVideoAudio(void) {}
