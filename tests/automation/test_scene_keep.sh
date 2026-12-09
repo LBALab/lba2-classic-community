@@ -22,6 +22,9 @@
 # Test 3, a door: 42 into the house at (17852, 7900), interior 3, and back out.
 #   scene_keep_indoors 0: neither scene resumes, as in the original.
 #   scene_keep_indoors 1: 42 resumes on the way out.
+# Test 4, scene_keep 1 without scene_keep_indoors: 42 into 49 across the edge, into the house off
+#   49 (interior 9) and out, back into 42. 49 left by the house's door must not take 42's slot, so
+#   42 resumes.
 #
 # Local-only: needs retail data + a build + the tracked steam_classic_2023 corpus; skips cleanly
 # otherwise. Each run works on a temp copy of the save.
@@ -110,7 +113,7 @@ for ind in 0 1; do
         --tick 60 --exit
     trace="$(grep '^\[INFO\] \[cube\]' "$tmp/door$ind.txt" | sed 's/^\[INFO\] //' | tr '\n' ' ')"
     case "$trace" in
-    *"42 -> 3"*"3 -> 42"*) ;;
+    *": 42 -> 3 "*": 3 -> 42 "*) ;;
     *)
         fails="$fails
   door, scene_keep_indoors $ind: wanted 42 into 3 and back out, got: $trace"
@@ -125,7 +128,22 @@ for ind in 0 1; do
   door, scene_keep_indoors 1: wanted 42 resumed on the way out, got: $trace" ;; esac
     fi
 done
+# Test 4: 42 -> 49 -> house 9 -> 49 -> 42, one scene kept
+run "$tmp/route.txt" --exec "scene_keep 1; scene_keep_indoors 0; skipmodals 1; godmode 1; cubetrace 1" \
+    --exec-at 5 "teleport 9844 1500 31700 0" --exec-at 12 "key up 30 0" \
+    --exec-at 50 "teleport 27900 400 2700 3072" --exec-at 52 "input up 40" \
+    --exec-at 100 "teleport 6300 768 4600 1024" --exec-at 102 "input up 40" \
+    --exec-at 150 "teleport 9844 1500 700 2048" --exec-at 152 "key up 30 0" \
+    --tick 190 --exit
+trace="$(grep '^\[INFO\] \[cube\]' "$tmp/route.txt" | sed 's/^\[INFO\] //' | tr '\n' ' ')"
+case "$trace" in
+*": 42 -> 49 "*": 49 -> 9 "*": 9 -> 49 "*": 49 -> 42 "*"scene 42 resumed"*) ;;
+*": 42 -> 49 "*": 49 -> 9 "*": 9 -> 49 "*": 49 -> 42 "*) fails="$fails
+  42, 49, house 9, 49, 42 with one scene kept: wanted 42 resumed, got: $trace" ;;
+*) fails="$fails
+  42, 49, house 9, 49, 42: wanted that route, got: $trace" ;;
+esac
 rm -rf "$tmp"
 
 [ -z "$fails" ] || fail "a scene walked back into:$fails"
-pass "42 resumes across its edge with scene_keep and starts afresh without it or once a variable it reads changed; 46 reads back; a door resumes only with scene_keep_indoors"
+pass "42 resumes across its edge with scene_keep and starts afresh without it or once a variable it reads changed; 46 reads back; a door resumes only with scene_keep_indoors and takes no outdoor scene's slot"

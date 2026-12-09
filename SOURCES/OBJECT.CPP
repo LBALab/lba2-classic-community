@@ -1318,6 +1318,7 @@ typedef struct {
     S32 Island;
     U32 Checksum;
     U32 Left; /* when it was left, counted in scenes kept */
+    U8 Door;  /* left or entered through a door: kept by scene_keep_indoors */
 
     U8 *Buf; /* SaveContexteScene's bytes */
     S32 Size;
@@ -1339,6 +1340,11 @@ typedef struct {
 static T_KEPT_SCENE Kept[SCENE_KEEP_MAX];
 static T_KEPT_SCENE Entering; /* the one ChangeCube is entering, out of Kept */
 static S32 EnteringKept = FALSE;
+/* The one ChangeCube is leaving, written before the scene is cleared and given
+   a slot by SceneKeep_Arrive, once the scene entered says whether the crossing
+   was a door. */
+static T_KEPT_SCENE Leaving;
+static S32 LeavingKept = FALSE;
 static S32 Resuming = FALSE;
 static U32 KeptCount = 0;
 static U8 Scratch[SCENE_KEEP_SCRATCH];
@@ -1359,6 +1365,9 @@ static void ForgetAll(void) {
     if (EnteringKept)
         Forget(&Entering);
     EnteringKept = FALSE;
+    if (LeavingKept)
+        Forget(&Leaving);
+    LeavingKept = FALSE;
     Resuming = FALSE;
 }
 
@@ -1437,12 +1446,12 @@ static T_KEPT_SCENE *FreeSlot(void) {
     T_KEPT_SCENE *oldest = NULL;
 
     for (i = 0; i < SCENE_KEEP_MAX; i++) {
-        if (Kept[i].Buf != NULL AND i < SceneKeep) {
+        if (Kept[i].Buf != NULL AND i < SceneKeep AND(SceneKeepIndoors OR !Kept[i].Door)) {
             used++;
             if (oldest == NULL OR Kept[i].Left < oldest->Left)
                 oldest = &Kept[i];
         } else if (Kept[i].Buf != NULL) {
-            Forget(&Kept[i]); /* scene_keep was lowered */
+            Forget(&Kept[i]); /* scene_keep was lowered, or scene_keep_indoors turned off */
         }
     }
     if (used >= SceneKeep)
@@ -1455,7 +1464,7 @@ static T_KEPT_SCENE *FreeSlot(void) {
 }
 
 static void SceneKeep_Leave(S32 oldcube) {
-    T_KEPT_SCENE *k;
+    T_KEPT_SCENE *k = &Leaving;
     T_EXTRA *ptre;
     U8 *memo;
     S32 size;
@@ -1464,6 +1473,9 @@ static void SceneKeep_Leave(S32 oldcube) {
     if (EnteringKept) /* an entry that never reached SceneKeep_Arrive */
         Forget(&Entering);
     EnteringKept = FALSE;
+    if (LeavingKept) /* likewise */
+        Forget(&Leaving);
+    LeavingKept = FALSE;
     Resuming = FALSE;
 
     if (SceneKeep <= 0 OR FlagLoadGame OR oldcube < 0) {
@@ -1527,18 +1539,15 @@ static void SceneKeep_Leave(S32 oldcube) {
         return;
     }
 
-    k = FreeSlot();
-    if (k == NULL)
-        return;
     k->Buf = (U8 *)malloc((size_t)size);
     if (k->Buf == NULL)
         return;
+    LeavingKept = TRUE;
     memcpy(k->Buf, Scratch, (size_t)size);
     k->Size = size;
     k->Cube = oldcube;
     k->Island = Island;
     k->Checksum = Checksum;
-    k->Left = ++KeptCount;
     memcpy(k->VarCube, ListVarCube, sizeof(k->VarCube));
     k->LittleKeys = NbLittleKeys;
     k->AnimateTexture = AnimateTexture;
@@ -1550,13 +1559,32 @@ static void SceneKeep_Leave(S32 oldcube) {
 }
 
 static S32 SceneKeep_Arrive(void) {
+    /* A door: an interior on either side. LastCubeMode is the scene left's,
+       CubeMode the one LoadScene has just read. */
+    S32 doorway = LastCubeMode != CUBE_EXTERIEUR OR CubeMode != CUBE_EXTERIEUR;
+    /* Without scene_keep_indoors, a door on either side starts it afresh: an
+       outdoor scene kept from its edge and entered again from a house. */
+    S32 door = !SceneKeepIndoors AND doorway;
+
+    /* The scene left takes a slot only if it can resume the way it was left:
+       an outdoor scene left by a door would push out one that can. */
+    if (LeavingKept) {
+        T_KEPT_SCENE *k = door ? NULL : FreeSlot();
+
+        if (k != NULL) {
+            *k = Leaving;
+            k->Door = (U8)doorway;
+            k->Left = ++KeptCount;
+        } else {
+            Forget(&Leaving);
+        }
+        Leaving.Buf = NULL;
+        LeavingKept = FALSE;
+    }
+
     Resuming = FALSE;
     if (!EnteringKept)
         return FALSE;
-
-    /* Without scene_keep_indoors, a door on either side starts it afresh: an
-       outdoor scene kept from its edge and entered again from a house. */
-    S32 door = !SceneKeepIndoors AND(LastCubeMode != CUBE_EXTERIEUR OR CubeMode != CUBE_EXTERIEUR);
 
     /* Scene numbers are the game's, so another island's is another scene */
     if (Entering.Island != Island OR Entering.Checksum != Checksum OR door) {
