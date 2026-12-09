@@ -2,6 +2,7 @@
 #include "DIRECTORIES.H"
 
 #include <SYSTEM/LE.H>
+#include <3D/CAMERA.H>       // IsoScale, ISO_PX: the interior view's scale (ISOVIEW.H)
 #include <GPU/GPURENDERER.H> // GpuRenderer_DrawFlowDot
 #include <GPU/RENDER_GL.H>   // GpuScene
 #include <POLYGON/POLY.H>    // GET_ZO
@@ -471,6 +472,37 @@ typedef struct {
 static T_FLOW_GPUDOT *ListFlowGpuDots = NULL;
 static S32 NbFlowGpuDotsCap = 0;
 
+/* A particle dot at the interior view's scale (ISOVIEW.H). BoxFlow, which the
+   ASM equivalence tests pin, draws the 1997 2x2 block, top-left at (x, y); at
+   a scale the block is ISO_PX(2) square and moved up-left by half its growth,
+   so the dot stays centred where the 1997 one was and the cloud does not creep
+   down-right. */
+static S32 FlowDotGrow(void) {
+    return (ISO_PX(2) - 2) / 2;
+}
+
+static void BoxFlowIso(S32 x, S32 y, S32 coul) {
+    S32 n, px, py;
+    U8 *log;
+
+    if (IsoScale == ISO_SCALE_ONE) {
+        BoxFlow(x, y, coul);
+        return;
+    }
+    n = ISO_PX(2);
+    x -= FlowDotGrow();
+    y -= FlowDotGrow();
+    log = (U8 *)Log;
+    for (py = y; py < y + n; py++) {
+        if (py < ClipYMin || py > ClipYMax)
+            continue;
+        for (px = x; px < x + n; px++) {
+            if (px >= ClipXMin && px <= ClipXMax)
+                log[TabOffLine[py] + px] = (U8)coul;
+        }
+    }
+}
+
 S32 AffParticleFlow(S_PART_FLOW *ptrf) {
     S32 n;
     S32 flag = FALSE;
@@ -521,18 +553,22 @@ S32 AffParticleFlow(S_PART_FLOW *ptrf) {
                         if (!GpuRenderer_DrawFlowDot(Xp, Yp,
                                                      (U8)ptrd->Couleur, 0,
                                                      0)) {
-                        BoxFlow(Xp, Yp, ptrd->Couleur);
+                        BoxFlowIso(Xp, Yp, ptrd->Couleur);
                     }
                 }
 
-                if (Xp < ScreenXMin)
-                    ScreenXMin = Xp;
-                if (Xp + 1 > ScreenXMax)
-                    ScreenXMax = Xp + 1;
-                if (Yp < ScreenYMin)
-                    ScreenYMin = Yp;
-                if (Yp + 1 > ScreenYMax)
-                    ScreenYMax = Yp + 1;
+                /* The dot's box, grown with it at the interior view's scale
+                   (BoxFlowIso): the 1997 (Xp, Yp)..(Xp + 1, Yp + 1) at ISO_SCALE_ONE. */
+                S32 d0 = Xp - FlowDotGrow(), d1 = Xp - FlowDotGrow() + ISO_PX(2) - 1;
+                S32 e0 = Yp - FlowDotGrow(), e1 = Yp - FlowDotGrow() + ISO_PX(2) - 1;
+                if (d0 < ScreenXMin)
+                    ScreenXMin = d0;
+                if (d1 > ScreenXMax)
+                    ScreenXMax = d1;
+                if (e0 < ScreenYMin)
+                    ScreenYMin = e0;
+                if (e1 > ScreenYMax)
+                    ScreenYMax = e1;
                 flag = TRUE;
             }
         }

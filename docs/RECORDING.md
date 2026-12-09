@@ -701,11 +701,12 @@ absent. Neither is a divergence; both say which settings the replay could not ch
 
 The exception is a setting added after the header carried every setting: a recording without it was
 made before it existed, so it ran on the setting's value from before, and the replay borrows that
-and says so (`SETTING_ABSENT_BEFORE` in `SETTINGS.H`). Two rows do. The terrain-seams retail fix,
+and says so (`SETTING_ABSENT_BEFORE` in `SETTINGS.H`). Three rows do. The terrain-seams retail fix,
 `RetailFixTerrainSeams`, because its depths reach rain splashes and the random stream: an older
 recording replays with the outdoor ground on the float path it was made on, whatever **Fix retail
 bugs** says. The exterior view's lock, `ExteriorFov`, because the original reads what is on
-screen: an older recording replays with the fixed focal, whatever `gfx_fov` says. For the first,
+screen: an older recording replays with the fixed focal, whatever `gfx_fov` says. The interior
+view, `InteriorView`, for the same reason: an older recording replays at the 1997 pixel scale. For the first,
 the console reads
 
 ```
