@@ -58,6 +58,15 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   save made on that frame kept the menu as its thumbnail
   ([#832](https://github.com/LBALab/lba2-classic-community/issues/832)).
 
+- An option to keep the original view outdoors at high resolutions, off by
+  default: `gfx_fov 1` in the console (`ExteriorFov: 1` in `lba2.cfg`, or
+  Options → Advanced options → More options, Graphics). Above 480 lines a
+  taller window used to show more of the world around the same picture, with
+  more sky and a smaller Twinsen; with the option on it shows the 1997 height
+  of world, wider on a wide screen, in more detail. With it on the Auto camera
+  keeps its full distance at high resolutions
+  ([#734](https://github.com/LBALab/lba2-classic-community/issues/734)).
+
 ### Game data, config, and UX
 
 - Advanced options ends on a More options row, in place of Fix retail bugs.
@@ -142,6 +151,15 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   ([#765](https://github.com/LBALab/lba2-classic-community/issues/765)).
 
 ### Contributors
+
+Thanks to mrouvier for the option to keep the original view outdoors: they
+wrote it, with its host tests and its documentation, and worked out what
+had to stand down with it
+([#734](https://github.com/LBALab/lba2-classic-community/issues/734)).
+
+Thanks to EPmager for suggesting it, from the zoomed-out look of outdoor
+scenes at high resolutions
+([#734](https://github.com/LBALab/lba2-classic-community/issues/734)).
 
 Thanks to SIN for the interior follow camera: they designed and wrote it, with
 the math that keeps the bricks and the hero in step, its host tests and its

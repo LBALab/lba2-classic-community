@@ -4,7 +4,7 @@ Variables and locations that can be changed or exposed as options to improve gra
 
 ## Shipped options
 
-All four are off by default, so a stock run renders exactly as before. Three of them have a row in the Options → Display submenu (see [MENU.md](MENU.md)); interior render scaling is read once at startup and stays environment-only. All of them can also be set from the console or the config file.
+All five are off by default, so a stock run renders exactly as before. Three of them have a row in the Options → Display submenu (see [MENU.md](MENU.md)); the exterior view is listed in More options (Graphics); interior render scaling is read once at startup and stays environment-only. All of them can also be set from the console or the config file.
 
 | Option | Menu row | Console | lba2.cfg | Environment | Values |
 |--------|----------|---------|----------|-------------|--------|
@@ -12,6 +12,7 @@ All four are off by default, so a stock run renders exactly as before. Three of 
 | Dithered shading | Dithered shading | `gfx_dither` | `DitherShading` | (none) | 0 off, 1 on |
 | Interior render scaling | (none) | (none) | (none) | `LBA2_ISO_DIV` | 1 off, 2 to 4 |
 | Present filter | Scaling | `gfx_presentfilter` | `PresentFilter` | `LBA2_PRESENT_FILTER` | 0 nearest, 1 linear, 2 pixelart |
+| Exterior view | (More options) | `gfx_fov` | `ExteriorFov` | (none) | 0 the fixed focal, 1 keep the 1997 vertical view |
 
 The GPU renderers ([RENDERER.md](RENDERER.md)) have two options of their own, at the GL backend's original defaults (bilinear on; native 1×, the no-op tier). The GPU has no horizontal-only filter, so its texture filtering is a key of its own.
 
@@ -46,6 +47,14 @@ gfx_presentfilter 2
 
 ```
 LBA2_PRESENT_FILTER=pixelart ./lba2cc
+```
+
+**Exterior view** keeps the original's vertical field of view at any resolution. The exterior projection has one focal, `ChampX` / `ChampZ` = 600 ([SOURCES/3DEXT/VAR_EXT.CPP](../SOURCES/3DEXT/VAR_EXT.CPP)), at every resolution, so a pixel covers the same piece of the world at 1080 lines as at 480 and a taller frame shows more world rather than more detail: at 1920x1080 the view is about 116 by 84 degrees against the original's 56 by 44, with the extra height spent on sky and distant cube edges, and the hero a smaller part of the frame. With the setting on, the focal follows the height, `600 x h / 480` (`ExtFov_Focal` in [SOURCES/EXTFOV.H](../SOURCES/EXTFOV.H), set by `Init3DExtView` in [SOURCES/EXTFUNC.CPP](../SOURCES/EXTFUNC.CPP)): the frame shows the 1997 height of world, only the width grows with the aspect ratio (about 71 degrees at 16:9), and detail grows with the resolution, 2.25 times at 1080 lines. At 480 lines it changes nothing. Three things that compensated the taller view stand down with it: the near clip, which moves in with the height so the ground a taller frustum reaches is not culled, is back at its original value (`ExtFov_NearClip`); the Auto camera's HD recompose (`cam_hd`, [CAMERA_INTERNALS.md](CAMERA_INTERNALS.md)) reads the view's height rather than the frame's and does nothing; and the classic camera's off-screen margins, in pixels, follow the focal so the snap fires at the original distance from the edge (`ExtFov_Margin`). Covered by `tests/extfov`.
+
+The setting is recorded: the original reads what is on screen (the lightning spell strikes the enemies drawn, a life script can test a drawn actor, the classic camera snaps on the hero's projected position), so the view decides game state at any height but 480. Sprites follow the focal like the geometry around them (`CalculeScaleFactorSprite` in [SOURCES/EXTFUNC.CPP](../SOURCES/EXTFUNC.CPP)); particle dots, text and the HUD, drawn in pixels, stay as they are. A change from the console or the menu sets the projection again in an exterior and redraws the frame. The four framing levers [WIDESCREEN.md](WIDESCREEN.md) weighs are unchanged by it, this is the fifth.
+
+```
+gfx_fov 1
 ```
 
 ## Ideas not yet wired up

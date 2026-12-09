@@ -158,6 +158,7 @@ Set with `varname value`, read with `get varname`. A bare `varname` prints a num
 | **fix_terrain_seams** | bool | Retail fix: hairline seams show between the cubes of the outdoor ground. On, the terrain, sea and sky draw on the 1997 integer path. Setting it switches `fix_retail` to 2. |
 | **fix_jetpack_turn** | bool | Retail fix: the Super Jetpack can't turn while it comes down from a height to its float level. Setting it switches `fix_retail` to 2. |
 | **fix_bazaar_holomap** | bool | Retail fix: the holomap bought at the Desert bazaar can't be used, and is for sale again on the next visit. Setting it switches `fix_retail` to 2. |
+| **gfx_fov** | bool | Exterior view: 0 the fixed focal (a taller frame shows more world), 1 keep the 1997 vertical view (detail grows with the height). Sets the projection again in an exterior. Listed in More options (Graphics). See [GFX_OPTIONS.md](GFX_OPTIONS.md). |
 
 ## Layout
 
