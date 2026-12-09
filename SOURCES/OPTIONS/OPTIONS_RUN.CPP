@@ -80,11 +80,15 @@ static void SoundFrame(SoundPage &sp) {
 
 // Keys and buttons has no page of its own yet (the plan's M6): opening it runs today's Controller
 // page, drawn and run as today's Options menu runs it, and leaving that comes back to the row.
+// While it runs, a script's `waitfor` sees today's page, not the new menu under it.
+static int s_gamePage = 0;
 static void KeysFrame() {
     if (Menu_Closed() || Menu_TopPage() != P_KEYS)
         return;
     Menu_Trace("controller page");
+    s_gamePage = 1;
     Options_GameControllerPage();
+    s_gamePage = 0;
     Menu_Back();
     Options_HostReset(); // what closed it is held, not pressed again
 }
@@ -108,7 +112,7 @@ static void ConsoleFrame(bool &up) {
 static int s_running = 0; // RunOn's loop has the frame
 
 int Options_ScriptState(char *page, size_t pageCap, char *cursor, size_t cursorCap) {
-    if (!s_running || !g_menuDepth)
+    if (!s_running || !g_menuDepth || s_gamePage)
         return 0;
     if (page && pageCap) {
         snprintf(page, pageCap, "%s", MenuText_En(g_menuPages[Menu_TopPage()].name));

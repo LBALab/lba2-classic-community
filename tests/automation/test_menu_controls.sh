@@ -59,9 +59,9 @@ step() { printf 'key %s 2; waitfor menu %s; ' "$1" "$PAGE"; }
 HUB="waitfor menu Options; $(to down "Display and graphics")$(to down Sound)$(to down "$PAGE")$(into "$PAGE")"
 OPEN="key 61 3; $HUB"                                       # from play
 BACK="key esc 2; waitfor menu Options; key esc 2; waitfor play" # out to the hub, then play
-# Today's Controller page, opened from Keys and buttons, is a 1997 menu: `gamemenu` holds once it
-# takes keys. `menu` and `cursor` still read the new menu under it (page Keys and buttons).
-KEYS="key enter 2; waitfor gamemenu"
+# Today's Controller page, opened from Keys and buttons, is a 1997 menu to the conditions: on its
+# first row, Return to previous menu.
+KEYS="key enter 2; waitfor cursor Return to previous menu"
 # The rows the cursor came to on the page, in order, up to the first one named a second time.
 walk() {
     awk -v page="$PAGE" '!open { if ($0 == "[INFO] menu: open page=" page) open = 1; next }
@@ -110,7 +110,7 @@ done
 #    Controller page takes the capture and closes, as Esc would. Then Down on Controls and
 #    camera, Esc to the hub and Esc out.
 shot="$(mktemp_ext .png)"
-play 640x480 English "ui menu-options $(engine_path "$shot")" "$HUB; $KEYS; key down 2; waitfor gamemenu; \
+play 640x480 English "ui menu-options $(engine_path "$shot")" "$HUB; $KEYS; $(to down "Configure keyboard")\
 waitfor menu $PAGE; $(to down "Outdoors camera")$BACK"
 got=$(events | paste -sd, -)
 want="open page=Keys and buttons,controller page,close page=Keys and buttons,close page=Controls and camera,close options"
