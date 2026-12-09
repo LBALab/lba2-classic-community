@@ -1768,6 +1768,11 @@ static void console_execute_body(const char *line) {
                     return;
                 }
             }
+            if (strcmp(topic, "get") == 0) {
+                Console_Print("get - print a cvar's value without changing it");
+                Console_Print("  Usage: get <cvar> [cvar...]");
+                return;
+            }
             Console_Print("Unknown help topic: %s (try: cmdlist, varlist)", topic);
             return;
         }
@@ -1782,7 +1787,7 @@ static void console_execute_body(const char *line) {
             const struct cmd_entry *ce = &s_cmds[idx[i]];
             Console_Print("  %s - %s", ce->name, ce->help ? ce->help : "");
         }
-        Console_Print("Use: help <name> for usage and context. Try: cmdlist, varlist");
+        Console_Print("Use: help <name> for usage and context. Try: cmdlist, varlist, get <cvar>");
         return;
     }
     if (strcmp(argv[0], "cmdlist") == 0) {
@@ -1818,6 +1823,12 @@ static void console_execute_body(const char *line) {
         int a;
         if (argc < 2) {
             Console_Print("Usage: get <cvar> [cvar...]  (prints each value, changes nothing)");
+            return;
+        }
+        /* A line past the buffer was cut, maybe inside a name, and a cut name can
+           match a shorter cvar. Read nothing rather than the wrong setting. */
+        if (strlen(line) > CONSOLE_LINE_MAX - 1) {
+            Console_Print("get: line longer than %d characters; nothing read, split it", CONSOLE_LINE_MAX - 1);
             return;
         }
         for (a = 1; a < argc; a++) {

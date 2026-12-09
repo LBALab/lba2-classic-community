@@ -149,6 +149,15 @@ int main(void) {
     clear_lines();
     Console_Execute("get fps fps fps fps fps fps fps fps fps fps fps fps fps fps fps   ");
     assert(!has_line_containing("read the first"));
+    /* A line past the buffer is cut; here inside "fpsabc", leaving "fps". Read
+       nothing rather than print a setting nobody asked for. */
+    clear_lines();
+    Console_Execute(("get " + std::string(248, ' ') + "fpsabc").c_str());
+    assert(has_line_containing("nothing read"));
+    assert(!has_line_containing("fps = "));
+    clear_lines();
+    Console_Execute("help get");
+    assert(has_line_containing("Usage: get <cvar>"));
 
     clear_lines();
     Console_Execute("unknown_thing");
