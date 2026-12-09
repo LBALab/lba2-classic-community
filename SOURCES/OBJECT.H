@@ -135,6 +135,15 @@ typedef struct {
 extern const T_SCENE_ITEM *SceneList_Get(S32 *count);
 /* One line for item i: kind, number and what tells it apart (body, position). */
 extern void SceneList_Describe(S32 i, char *buf, S32 size);
+/* Scene staging, the `spawn` console verb: a flow (particles, by its number
+   in the game data) started `age` ms ago, so a frozen frame shows it in
+   flight, or an extra holding one sprite. Return the flow's or extra's
+   number, or -1 when the number is not in the data or no slot is free. */
+extern S32 SceneStage_Flow(S32 num, S32 x, S32 y, S32 z, S32 beta, S32 owner, S32 age);
+extern S32 SceneStage_Extra(S32 sprite, S32 x, S32 y, S32 z);
+/* Move (x, z) along the ground: behind further from the camera, aside
+   square to that (to the right on screen). */
+extern void SceneStage_FromCamera(S32 *x, S32 *z, S32 behind, S32 aside);
 /*--------------------------------------------------------------------------*/
 extern void SetZoneCamera(T_ZONE *ptrz);
 /*--------------------------------------------------------------------------*/

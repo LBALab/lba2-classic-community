@@ -6057,6 +6057,47 @@ void SceneList_Describe(S32 i, char *buf, S32 size) {
     }
 }
 
+S32 SceneStage_Flow(S32 num, S32 x, S32 y, S32 z, S32 beta, S32 owner, S32 age) {
+    S_PART_FLOW *ptrf;
+
+    if (num < 0 OR num >= FlowCount() OR TabPartFlow[num].NbDot <= 0)
+        return -1;
+    ptrf = GetFirstFlowDispo();
+    if (!ptrf OR !CreateParticleFlow(0, owner, 0, x, y, z, beta, num))
+        return -1;
+    /* CreateParticleFlow leaves Owner alone unless the flow waits for
+       coordinates; the listing shows the object it was put on. */
+    ptrf->Owner = owner;
+    /* Dots move by TimerRefHR - FlowTimerStart, and only the simulation steps
+       them: start the flow `age` ms ago and step it once, so a frozen frame
+       shows it in flight. */
+    ptrf->FlowTimerStart = TimerRefHR - (U32)(age > 0 ? age : 0);
+    AnimParticleFlow(ptrf);
+    return (S32)(ptrf - ListPartFlow);
+}
+
+void SceneStage_FromCamera(S32 *x, S32 *z, S32 behind, S32 aside) {
+    /* Along the ground, from where the camera stands: behind a body from this
+       view whatever way the camera faces. Aside is square to that, to the
+       right on screen. */
+    S32 dx = *x - CameraX;
+    S32 dz = *z - CameraZ;
+    S32 d = (S32)Distance2D(CameraX, CameraZ, *x, *z);
+
+    if (d <= 0)
+        return;
+    *x += (S32)(((S64)dx * behind - (S64)dz * aside) / d);
+    *z += (S32)(((S64)dz * behind + (S64)dx * aside) / d);
+}
+
+S32 SceneStage_Extra(S32 sprite, S32 x, S32 y, S32 z) {
+    /* An animated sprite from `sprite` to itself, which holds the one sprite
+       until its time runs out; no hit force, so it touches nothing. */
+    if (sprite < 0 OR !GetPtrSprite(sprite))
+        return -1;
+    return InitExtraAnimSprite(0, x, y, z, (S16)sprite, (S16)sprite, 30000, -1, FALSE, 0);
+}
+
 /*──────────────────────────────────────────────────────────────────────────*/
 
 void AffScene(S32 flagflip) {

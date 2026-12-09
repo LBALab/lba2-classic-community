@@ -380,6 +380,74 @@ static void cmd_hide(int argc, const char *argv[]) {
     }
 }
 
+/* spawn flow|extra <n> on <obj> | at <x> <y> <z>, then any of behind <d>,
+   aside <d>, up <d>, age <ms>: stage a part next to any object, so a case
+   needs a scene with the body and not the moment the game puts the effect
+   there. behind and aside are from the camera, so the same line stages the
+   same case under any view. */
+static void cmd_spawn(int argc, const char *argv[]) {
+    const char *usage = "usage: spawn flow|extra <n> on <obj> | at <x> <y> <z>"
+                        " [behind <d>] [aside <d>] [up <d>] [age <ms>]";
+    S32 isFlow, num, x, y, z, beta = 0, owner = -1, age = 500, slot;
+    S32 behind = 0, aside = 0;
+    int i;
+
+    if (argc < 5 || (strcmp(argv[1], "flow") && strcmp(argv[1], "extra"))) {
+        Console_Print("%s", usage);
+        return;
+    }
+    isFlow = !strcmp(argv[1], "flow");
+    num = atoi(argv[2]);
+    if (!strcmp(argv[3], "on")) {
+        S32 o = atoi(argv[4]);
+        if (o < 0 || o >= NbObjets) {
+            Console_Print("spawn: object %d out of range (0..%d)", (int)o, (int)NbObjets - 1);
+            return;
+        }
+        x = ListObjet[o].Obj.X;
+        y = ListObjet[o].Obj.Y;
+        z = ListObjet[o].Obj.Z;
+        beta = ListObjet[o].Obj.Beta;
+        owner = o;
+        i = 5;
+    } else if (!strcmp(argv[3], "at") && argc >= 7) {
+        x = atoi(argv[4]);
+        y = atoi(argv[5]);
+        z = atoi(argv[6]);
+        i = 7;
+    } else {
+        Console_Print("%s", usage);
+        return;
+    }
+    for (; i + 1 < argc; i += 2) {
+        S32 v = atoi(argv[i + 1]);
+        if (!strcmp(argv[i], "behind"))
+            behind = v;
+        else if (!strcmp(argv[i], "aside"))
+            aside = v;
+        else if (!strcmp(argv[i], "up"))
+            y += v;
+        else if (!strcmp(argv[i], "age"))
+            age = v;
+        else
+            break;
+    }
+    if (i < argc) {
+        Console_Print("%s", usage);
+        return;
+    }
+    SceneStage_FromCamera(&x, &z, behind, aside);
+    if (isFlow)
+        slot = SceneStage_Flow(num, x, y, z, beta, owner, age);
+    else
+        slot = SceneStage_Extra(num, x, y, z);
+    if (slot < 0) {
+        Console_Print("spawn: no %s %d in the game data, or no free slot", argv[1], (int)num);
+        return;
+    }
+    Console_Print("spawn: %s %d at (%d,%d,%d)", argv[1], (int)slot, (int)x, (int)y, (int)z);
+}
+
 static void cmd_scenelist(int argc, const char *argv[]) {
     S32 count;
     S32 i;
@@ -451,13 +519,16 @@ static void unique_shoot_path(const char *prefix, const char *ext, T_CAPTURE_SEQ
     st->seq += spare;
 }
 
+/* screenshot [path]: a script that compares captures names them, rather than
+   reading them back in the order shoot/ got them. */
 static void cmd_screenshot(int argc, const char *argv[]) {
-    (void)argc;
-    (void)argv;
     static T_CAPTURE_SEQ seq = {0, 0};
     char path[ADELINE_MAX_PATH];
 
-    unique_shoot_path("shot", "png", &seq, path, ADELINE_MAX_PATH);
+    if (argc >= 2 && argv[1][0])
+        snprintf(path, sizeof(path), "%s", argv[1]);
+    else
+        unique_shoot_path("shot", "png", &seq, path, ADELINE_MAX_PATH);
     Console_RequestScreenshot(path, 1); /* 1 = PNG, composed by Control_ScreenshotTo in game */
     Console_Print("Screenshot (no console): %s", path);
 }
@@ -2770,10 +2841,15 @@ void Console_RegisterAll(void) {
                               "(no args)",
                               "Objects, extras and particle flows the last frame put in its sort, "
                               "with body and position, so `hide` can name them.");
+    Console_RegisterCommandEx("spawn", cmd_spawn, "Put a particle flow or a sprite next to an object",
+                              "flow|extra <n> on <obj> | at <x> <y> <z> [behind <d>] [aside <d>] [up <d>] [age <ms>]",
+                              "behind and aside are from the camera; a flow starts age ms ago "
+                              "(default 500), so a frozen frame shows it in flight; an extra holds "
+                              "one sprite.");
     Console_RegisterCommandEx("status", cmd_status, "Print island, cube, chapter, objs, FPS, pos", "(no args)",
                               "Snapshot of current game state.");
-    Console_RegisterCommandEx("screenshot", cmd_screenshot, "Save next frame as PNG (no console)", "(no args)",
-                              "PNG under shoot/; console closes first.");
+    Console_RegisterCommandEx("screenshot", cmd_screenshot, "Save next frame as PNG (no console)", "[path]",
+                              "PNG under shoot/, or at path; console closes first.");
 #ifdef ENABLE_POLY_RECORDING
     Console_RegisterCommandEx("polyrec", cmd_polyrec, "Record the next frame's polygon draw calls",
                               "polyrec [path]",
