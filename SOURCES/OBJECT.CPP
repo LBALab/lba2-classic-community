@@ -5665,8 +5665,9 @@ S32 AffOneObject(T_SORT *pt) {
 
         if (ptrobj->Flags & SPRITE_CLIP) {
             /* 1997 pixels from the room's origin: at the interior view's scale. */
+            /* The max edges are inclusive: the last screen pixel of that 1997 one. */
             SetClip(ISO_PX(ptrobj->Info) + XpOrgw, ISO_PX(ptrobj->Info1) + YpOrgw,
-                    ISO_PX(ptrobj->Info2) + XpOrgw, ISO_PX(ptrobj->Info3) + YpOrgw);
+                    ISO_PX(ptrobj->Info2 + 1) - 1 + XpOrgw, ISO_PX(ptrobj->Info3 + 1) - 1 + YpOrgw);
 
             // A remplacer par une fonction de preClipping des
             // sprites
@@ -5769,8 +5770,9 @@ S32 AffOneObject(T_SORT *pt) {
 
         if (ptrobj->Flags & SPRITE_CLIP) {
             /* 1997 pixels from the room's origin: at the interior view's scale. */
+            /* The max edges are inclusive: the last screen pixel of that 1997 one. */
             SetClip(ISO_PX(ptrobj->Info) + XpOrgw, ISO_PX(ptrobj->Info1) + YpOrgw,
-                    ISO_PX(ptrobj->Info2) + XpOrgw, ISO_PX(ptrobj->Info3) + YpOrgw);
+                    ISO_PX(ptrobj->Info2 + 1) - 1 + XpOrgw, ISO_PX(ptrobj->Info3 + 1) - 1 + YpOrgw);
 
             // A remplacer par une fonction de preClipping des
             // sprites

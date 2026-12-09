@@ -78,7 +78,7 @@ They assume native brick size and must scale with the iso scale.
 | `SOURCES/GRILLE.CPP` `AffBrickBlock` | `YScreen >= -38` | top clip = brick height | Yes, `ISO_PX(38)` |
 | `SOURCES/GRILLE.CPP` `AffBrickBlock` | `XScreen < -24` | column-storage guard = half brick | Yes, `ISO_PX(24)` |
 | `SOURCES/GRILLE.CPP` `AffBrickBlock` | `col = (XScreen + 24) / 24` | column bucket = half-brick granularity | Yes, divisor `ISO_PX(24)` |
-| `SOURCES/GRILLE.CPP` bucketing | `(ModeDesiredX/2 - 32) % 24 == 0` | iso-origin alignment constraint vs the 24 grid | n/a (the -2 back-scan covers any alignment) |
+| `SOURCES/GRILLE.CPP` bucketing | `(ModeDesiredX/2 - 32) % 24 == 0` | iso-origin alignment constraint vs the 24 grid | n/a (the -2 back-scan covers any alignment; one column more at a scale, for the rounding) |
 | `SOURCES/GRILLE.CPP` `DrawOverBrick*` | `Ys + 38` | re-blit vertical overlap = brick height | Yes, the brick's own rows, scaled |
 | `SOURCES/GRILLE.CPP` `DrawOverBrick` | `startcol ... - 2` | back-scan = one full brick of columns | Yes, in scaled columns |
 | `SOURCES/GRILLE.CPP` `DrawOverBrick3/Cage` | `startcol ... - 1` | back-scan = half brick of columns | Yes, in scaled columns |

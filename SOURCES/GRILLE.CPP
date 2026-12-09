@@ -888,6 +888,14 @@ static S32 BrickOverlapsClipY(const T_COLONB *b) {
     return bot > ClipYMin AND top <= ClipYMax;
 }
 
+/* Rows and columns a brick can reach past its rounded extent at a scale:
+   IsoBlitImageAt places pixels by rounding up from the lattice origin while
+   the culls and column buckets take the lengths rounded down. None at
+   ISO_SCALE_ONE. */
+static S32 IsoSlack(void) {
+    return IsoScale == ISO_SCALE_ONE ? 0 : 2;
+}
+
 /* A brick of the room at the interior view's scale; (x, y, z) from the cube's
    start, as Map2Screen takes them. */
 static void AffBrickIso(S32 brick, S32 x, S32 y, S32 z) {
@@ -938,8 +946,8 @@ void DrawOverBrick(S32 xm, S32 ym, S32 zm) {
     // overlap the actor, CopyMask paints offscreen of the actor (same
     // wasted-CPU pattern the 640 build was already doing). See
     // WIDESCREEN_HARDCODED_DIMS_AUDIT.md.
-    S32 isoCol = ISO_PX(24); /* a half brick's columns at the interior view's scale */
-    startcol = (ClipXMin + isoCol) / isoCol - 2;
+    S32 isoCol = ISO_PX(24);                                            /* a half brick's columns at the interior view's scale */
+    startcol = (ClipXMin + isoCol) / isoCol - 2 - (IsoSlack() ? 1 : 0); /* one more at a scale: IsoSlack */
     if (startcol < 0)
         startcol = 0;
     endcol = (ClipXMax + isoCol) / isoCol;
@@ -1000,8 +1008,8 @@ void DrawOverBrick3(S32 xm, S32 ym, S32 zm, S32 ymax) {
     // (ModeDesiredX/2 - 32) % 24 != 0 a brick bucketed in column c (x from
     // 24c - 24 to 24c + 46) reaches up to 23 px into column c + 2, so it can
     // cover ClipXMin from two columns back, which -1 skips.
-    S32 isoCol = ISO_PX(24); /* a half brick's columns at the interior view's scale */
-    startcol = (ClipXMin + isoCol) / isoCol - 2;
+    S32 isoCol = ISO_PX(24);                                            /* a half brick's columns at the interior view's scale */
+    startcol = (ClipXMin + isoCol) / isoCol - 2 - (IsoSlack() ? 1 : 0); /* one more at a scale: IsoSlack */
     if (startcol < 0)
         startcol = 0;
     endcol = (ClipXMax + isoCol) / isoCol;
@@ -1047,8 +1055,8 @@ void DrawOverBrickCage(S32 xm, S32 ym, S32 zm) {
     // (ModeDesiredX/2 - 32) % 24 != 0 a brick bucketed in column c (x from
     // 24c - 24 to 24c + 46) reaches up to 23 px into column c + 2, so it can
     // cover ClipXMin from two columns back, which -1 skips.
-    S32 isoCol = ISO_PX(24); /* a half brick's columns at the interior view's scale */
-    startcol = (ClipXMin + isoCol) / isoCol - 2;
+    S32 isoCol = ISO_PX(24);                                            /* a half brick's columns at the interior view's scale */
+    startcol = (ClipXMin + isoCol) / isoCol - 2 - (IsoSlack() ? 1 : 0); /* one more at a scale: IsoSlack */
     if (startcol < 0)
         startcol = 0;
     endcol = (ClipXMax + isoCol) / isoCol;
@@ -1146,7 +1154,7 @@ void AffBrickBlock(S32 block, S32 brick, S16 x, S16 y, S16 z) {
         // (ModeDesiredX/2 - 32) % 24 == 0 (4:3 / 640: 288 = 12*24). At wider widths
         // the iso origin offset slides off that multiple and the rejected bricks
         // start having visible content. See WIDESCREEN_HARDCODED_DIMS_AUDIT.md.
-        if (XScreen >= -ISO_PX(47) AND XScreen < (S32)ModeDesiredX AND YScreen >= -ISO_PX(38) AND YScreen < (S32)ModeDesiredY) {
+        if (XScreen >= -ISO_PX(47) - IsoSlack() AND XScreen < (S32)ModeDesiredX AND YScreen >= -ISO_PX(38) - IsoSlack() AND YScreen < (S32)ModeDesiredY) {
             if (IsoScale != ISO_SCALE_ONE)
                 AffBrickIso(numbrick - 1, x - StartXCube, y - StartYCube, z - StartZCube);
             /* GpuScene: submit as a batched FBO quad; FALSE keeps AffGraph.
@@ -1163,6 +1171,9 @@ void AffBrickBlock(S32 block, S32 brick, S16 x, S16 y, S16 z) {
             // interior view's scale, in its half bricks.
             S32 isoCol = ISO_PX(24);
             col = (XScreen + isoCol) / isoCol; /* 48 / 2 colonne intercalée */
+            /* At a scale the cull's rounding can reach one column further left. */
+            if (col < 0)
+                col = 0;
 
             nb = NbBrickColon[col];
 
@@ -1247,9 +1258,12 @@ void AffBrickBlockColon(S32 block, S32 brick, S16 x, S16 y, S16 z) {
 
         // Same left cull as AffBrickBlock: a brick at -47..-25 still has
         // pixels on screen when the width is off the 24-px grid.
-        if (XScreen >= -ISO_PX(47) AND XScreen < (S32)ModeDesiredX AND YScreen >= -ISO_PX(38) AND YScreen < (S32)ModeDesiredY) {
+        if (XScreen >= -ISO_PX(47) - IsoSlack() AND XScreen < (S32)ModeDesiredX AND YScreen >= -ISO_PX(38) - IsoSlack() AND YScreen < (S32)ModeDesiredY) {
             S32 isoCol = ISO_PX(24);
             col = (XScreen + isoCol) / isoCol; /* 48 / 2 colonne intercalée */
+            /* At a scale the cull's rounding can reach one column further left. */
+            if (col < 0)
+                col = 0;
 
             nb = NbBrickColon[col];
 
@@ -1336,7 +1350,7 @@ void AffBrickBlockOnly(S32 block, S32 brick, S16 x, S16 y, S16 z) {
 
         // Same left cull as AffBrickBlock: a brick at -47..-25 still has
         // pixels on screen when the width is off the 24-px grid.
-        if (XScreen >= -ISO_PX(47) AND XScreen < (S32)ModeDesiredX AND YScreen >= -ISO_PX(38) AND YScreen < (S32)ModeDesiredY) {
+        if (XScreen >= -ISO_PX(47) - IsoSlack() AND XScreen < (S32)ModeDesiredX AND YScreen >= -ISO_PX(38) - IsoSlack() AND YScreen < (S32)ModeDesiredY) {
             if (IsoScale != ISO_SCALE_ONE)
                 AffBrickIso(numbrick - 1, x - StartXCube, y - StartYCube, z - StartZCube);
             /* GpuScene: submit as a batched FBO quad; FALSE keeps AffGraph.

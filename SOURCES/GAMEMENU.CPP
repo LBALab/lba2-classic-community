@@ -790,15 +790,22 @@ void Init3DView(void) {
 
 /*──────────────────────────────────────────────────────────────────────────*/
 /* ISOVIEW.H. A gfx_iso_view change sets the interior view again here, from
-   MainLoop, and redraws the room on it. An exterior reads it on the next
+   MainLoop, and redraws the room on it; so does anything else that changes the
+   scale the view should have, such as GpuScene or the renderer switched on or
+   off, which IsoView_ScaleNow answers. An exterior reads it on the next
    interior. */
 void IsoView_ApplyPending(void) {
-    if (!IsoView_TakePending())
+    S32 pending = IsoView_TakePending();
+
+    if (CubeMode != CUBE_INTERIEUR OR PtrInit3DView == NULL)
         return;
-    if (CubeMode == CUBE_INTERIEUR AND PtrInit3DView != NULL) {
-        PtrInit3DView();
-        FirstTime = AFF_ALL_FLIP;
-    }
+    if (!pending AND IsoView_ScaleNow() == IsoScale)
+        return;
+    PtrInit3DView();
+    /* Init3DView puts the iso camera at the origin: put it back on the
+       hero, as RES_SWITCH.CPP does after the same call. */
+    CameraCenter(0);
+    FirstTime = AFF_ALL_FLIP;
 }
 
 /*──────────────────────────────────────────────────────────────────────────*/
