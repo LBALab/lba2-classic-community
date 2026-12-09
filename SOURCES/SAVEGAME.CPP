@@ -1804,7 +1804,10 @@ S32 LoadContexteScene(void) {
         U8 *obj_checkpoint;
         S32 r;
 
-        if (!SaveLoadRoom((size_t)NbObjets * (size_t)max_stride))
+        /* Room for the records at the stride that will be read. A forced wire
+         * read needs only the wire stride: a buffer cut to what SaveContexteScene
+         * wrote (a kept scene, #538) has no room for the wider one. */
+        if (!SaveLoadRoom((size_t)NbObjets * (size_t)(force_wire ? wire_stride : max_stride)))
             return SAVELOAD_CTX_ERR;
 
         obj_checkpoint = PtrSave;
