@@ -23,7 +23,7 @@ help:
 	@echo "  make test-docker    - ./run_tests_docker.sh (ASM suite; requires Docker)"
 	@echo "  make format-check   - scripts/ci/check-format.sh"
 	@echo "  make arch-check     - scripts/ci/check-arch.py (the boundaries CODESTYLE and AGENTS state)"
-	@echo "  make settings-before-check - scripts/ci/check-settings-before.py (each row the camera fixtures reset says its value from before)"
+	@echo "  make settings-before-check - scripts/ci/check-settings-before.py (every settings row says its value from before)"
 	@echo "  make settings-before-selftest - self-test for the above"
 	@echo "  make docs-links     - scripts/ci/check-docs-links.sh (needs lychee for the link half)"
 	@echo "  make docs-symbols   - scripts/ci/check-docs-symbols.py (a doc names a symbol; is it in that file?)"

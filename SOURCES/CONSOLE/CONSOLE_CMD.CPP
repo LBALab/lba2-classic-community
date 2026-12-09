@@ -1914,8 +1914,10 @@ static void cmd_resolution(int argc, const char *argv[]) {
 
 /* settings_before [prefix]: set every setting whose console name starts with
    prefix to its value from before it existed (SETTINGS.H), and print each one.
-   No prefix sets them all. The camera fixtures run `settings_before cam_` to
-   measure from the Auto camera without its later behaviours. */
+   No prefix sets them all, rows with no console name included: the Auto camera
+   (FollowCamera) and the fixed timestep are lba2.cfg keys only, and with them it
+   is the original game. The camera fixtures run `settings_before cam_` to
+   measure from the Auto camera without its later behaviours, which leaves it on. */
 static void cmd_settings_before(int argc, const char *argv[]) {
     const char *prefix = (argc >= 2) ? argv[1] : "";
     const size_t len = strlen(prefix);
@@ -1925,10 +1927,15 @@ static void cmd_settings_before(int argc, const char *argv[]) {
     for (t = 0; (table = ConfigFile_SettingTable(t, &count)) != NULL; t++) {
         for (i = 0; i < count; i++) {
             const T_SETTING *s = &table[i];
-            if (s->cvar == NULL || strncmp(s->cvar, prefix, len) != 0)
+            if (len > 0 && (s->cvar == NULL || strncmp(s->cvar, prefix, len) != 0))
                 continue;
             if (Settings_ApplyBefore(s)) {
-                Console_Print("%s = %d", s->cvar, (int)*s->value);
+                /* A row with no console name is said by its lba2.cfg key, marked so:
+                   typed, the key is not a command. */
+                if (s->cvar)
+                    Console_Print("%s = %d", s->cvar, (int)*s->value);
+                else
+                    Console_Print("%s = %d (lba2.cfg)", s->key, (int)*s->value);
                 set++;
             }
         }
@@ -2915,9 +2922,10 @@ void Console_RegisterAll(void) {
     Console_RegisterCommandEx("settings_before", cmd_settings_before,
                               "Set settings to their value from before they existed",
                               "settings_before [prefix]",
-                              "Sets each setting named prefix* (all without one) to the value that "
-                              "switches its behaviour off. `settings_before cam_` is the Auto camera "
-                              "the camera fixtures measure from.");
+                              "Sets each setting named prefix* to the value that switches its "
+                              "behaviour off. Without a prefix it sets every setting, and the game is "
+                              "the original's. `settings_before cam_` is the Auto camera the camera "
+                              "fixtures measure from.");
 
     Console_RegisterCommandEx("vsync", cmd_vsync,
                               "Toggle vertical sync (no args = show state)",
