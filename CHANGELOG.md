@@ -90,6 +90,10 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   undoes them. `--exec-file <file>` runs a script from the command line, and
   `--exec` and `--exec-at` take `wait` too; `--no-autoexec` skips the file.
 
+- The console's `get <cvar>` prints a setting's value and changes nothing.
+  Typing a yes/no setting's name on its own switches it, and saves that, so
+  there was no way to read one without changing it.
+
 - The new menu's baseline check no longer fails on every build but the one
   its pictures came from: the Console row on Advanced and reset shows the
   version and commit, and is left out of the comparison.

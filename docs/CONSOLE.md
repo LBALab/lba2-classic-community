@@ -36,6 +36,7 @@ The console is supported with the SDL backend (default in this project).
 - **help** – list all commands with short descriptions. With an argument, **help &lt;name&gt;** prints usage and context for that command or cvar (e.g. `help cube`, `help fps`, `help status`).
 - **cmdlist** – list command names only.
 - **varlist** – list cvars (variables) with descriptions.
+- **get** &lt;cvar&gt; [cvar...] – print each cvar's value, `name = value`, and change nothing. Naming a bool cvar bare toggles it, and a setting's toggle is saved to `lba2.cfg`; `get` reads one without that.
 - **buildinfo** – print build timestamp and CMake options (SOUND_BACKEND, MVIDEO_BACKEND, ENABLE_ASM). The same string is written to the log at startup.
 
 Unknown commands print a hint to use **cmdlist**. Commands that need an in-game scene (**give**, **savebug**) print a short reason if used while a video is playing, before a scene exists, or in the phantom-cube state.
@@ -138,7 +139,7 @@ These mirror the classic key-sequence cheats; you can type their name directly a
 
 ## CVars
 
-Get/set with `varname` (print value) or `varname value` (set).
+Set with `varname value`, read with `get varname`. A bare `varname` prints a number but toggles a bool, and a setting's toggle is saved like any other write.
 
 | Cvar | Type | Description |
 |------|------|-------------|
