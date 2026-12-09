@@ -6,7 +6,7 @@
 
 /* See ISOVIEW.H. */
 
-S32 InteriorView = 0;
+S32 InteriorView = 1;
 
 static S32 s_applied = 0;
 static S32 s_pending = 0;

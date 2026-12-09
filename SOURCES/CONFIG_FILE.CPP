@@ -278,9 +278,10 @@ static const T_SETTING BootSettings[] = {
      "grows with the height)",
      SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
     /* The interior view (ISOVIEW.H). Recorded for the exterior view's reason:
-       the classic camera recentres on where the hero is drawn. Off by default
-       while it is tried. */
-    {"InteriorView", NULL, "gfx_iso_view", &InteriorView, SETTING_OR_DEFAULT, 0, 0, 2, NULL, NULL, IsoView_Changed,
+       the classic camera recentres on where the hero is drawn. A recording
+       without it predates the setting and replays at the 1997 pixel scale. At
+       1 by default, as the exterior view is on. */
+    {"InteriorView", NULL, "gfx_iso_view", &InteriorView, SETTING_OR_DEFAULT, 1, 0, 2, NULL, NULL, IsoView_Changed,
      NULL,
      "Interior view: 0 the 1997 pixel scale (a taller frame shows more room), 1 keep the 1997 view (the room grows "
      "with the height), 2 the same in whole steps",

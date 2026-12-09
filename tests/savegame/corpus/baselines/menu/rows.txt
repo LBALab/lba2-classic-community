@@ -120,7 +120,7 @@ set gpu_texfilter=Off
 set quality=2
 set gpuscene=On
 set gfx_fov=Off
-set gfx_iso_view=1
+set gfx_iso_view=2
 set snd_cd=74
 set scene_keep=1
 set scene_keep_indoors=On
@@ -161,7 +161,7 @@ cfg GamepadCameraSensY: 5 -> 6
 cfg GamepadDeadzone: 8000 -> 8500
 cfg GpuScene: 0 -> 1
 cfg GpuTexFilter: 1 -> 0
-cfg InteriorView: 0 -> 1
+cfg InteriorView: 1 -> 2
 cfg ManualCameraSmoothing: 2 -> 3
 cfg MouseCamera: 1 -> 0
 cfg MouseCameraDivisor: 4 -> 5
@@ -223,6 +223,7 @@ refused gfx_renderer=OpenGL/ES
 set gpu_texfilter=Off
 set gpuscene=On
 set gfx_fov=Off
+set gfx_iso_view=0
 set snd_cd=58
 set scene_keep_indoors=On
 set fix_retail=No
@@ -263,6 +264,7 @@ cfg GamepadCameraSensY: 5 -> 4
 cfg GamepadDeadzone: 8000 -> 7500
 cfg GpuScene: 0 -> 1
 cfg GpuTexFilter: 1 -> 0
+cfg InteriorView: 1 -> 0
 cfg ManualCameraSmoothing: 2 -> 1
 cfg MouseCamera: 1 -> 0
 cfg MouseCameraDivisor: 4 -> 3
