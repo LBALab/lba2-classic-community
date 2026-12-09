@@ -124,7 +124,7 @@ suite still passes, since CI cannot say so.
 | [test_ring_off_is_gone.sh](test_ring_off_is_gone.sh) | big | With the Auto camera off, none of its settings changes anything: the game, the camera or the picture. | - |
 | [test_ring_watch_not_play.sh](test_ring_watch_not_play.sh) | big | With the Auto camera on, flipping any of its settings changes how a run is seen, never what happens in it. | - |
 | [test_save_auto_name_refresh.sh](test_save_auto_name_refresh.sh) | big | Overwriting a save with an automatic name gives it a fresh one. | save fixture |
-| [test_scene_keep.sh](test_scene_keep.sh) | medium | scene_keep: a scene walked back into through a zone resumes as it was left (#538). | - |
+| [test_scene_keep.sh](test_scene_keep.sh) | medium | scene_keep: an outdoor scene walked back into resumes as it was left; doors only with scene_keep_indoors (#538). | - |
 | [test_screenshot.sh](test_screenshot.sh) | small | --screenshot: writes a real PNG of the rendered frame. | save fixture |
 | [test_script_waitfor.sh](test_script_waitfor.sh) | medium | A script steps through a menu with waitfor and `wait <n> polls`, from inside it. | save fixture |
 | [test_skip_modals.sh](test_skip_modals.sh) | small | `skipmodals` console command: a headless run gets past a give/talk dialog instead of hanging. | - |
