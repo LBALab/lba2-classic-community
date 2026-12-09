@@ -351,9 +351,21 @@ static void cmd_hide(int argc, const char *argv[]) {
             Console_Print("hide %s <n|all> [0|1]", s_hideKindNames[kind]);
             return;
         }
-        n = !strcmp(argv[2], "all") ? -1 : (S32)strtol(argv[2], NULL, 0);
+        if (!strcmp(argv[2], "all")) {
+            n = -1;
+        } else {
+            char *end;
+            n = (S32)strtol(argv[2], &end, 0);
+            if (end == argv[2] || *end || n < 0) {
+                Console_Print("hide %s: '%s' is not a number or all", s_hideKindNames[kind], argv[2]);
+                return;
+            }
+        }
         on = (argc >= 4) ? (strtol(argv[3], NULL, 0) != 0) : TRUE;
-        SceneHide_Set(kind, n, on);
+        if (!SceneHide_Set(kind, n, on)) {
+            Console_Print("hide %s: no %s %s", s_hideKindNames[kind], s_hideKindNames[kind], argv[2]);
+            return;
+        }
         Console_Print("hide %s %s: %s", s_hideKindNames[kind], argv[2], on ? "ON" : "OFF");
         return;
     }
@@ -369,13 +381,19 @@ static void cmd_hide(int argc, const char *argv[]) {
                                                                                    : 0;
             if (SceneHide_Is(k, -1)) { /* n = -1 asks for the whole kind */
                 len += snprintf(line + len, sizeof(line) - (size_t)len, " %s:all", s_hideKindNames[k]);
-                continue;
+            } else {
+                for (n = 0; n < max && len < (S32)sizeof(line) - 1; n++) {
+                    if (SceneHide_Is(k, n))
+                        len += snprintf(line + len, sizeof(line) - (size_t)len, " %s:%d", s_hideKindNames[k], (int)n);
+                }
             }
-            for (n = 0; n < max && len < (S32)sizeof(line) - 16; n++) {
-                if (SceneHide_Is(k, n))
-                    len += snprintf(line + len, sizeof(line) - (size_t)len, " %s:%d", s_hideKindNames[k], (int)n);
+            if (len >= (S32)sizeof(line) - 1) { /* snprintf returns what it would have written */
+                len = (S32)sizeof(line) - 1;
+                break;
             }
         }
+        if (len >= (S32)sizeof(line) - 1)
+            snprintf(line + sizeof(line) - 5, 5, " ...");
         Console_Print("hidden:%s", len ? line : " nothing");
     }
 }
@@ -384,7 +402,7 @@ static void cmd_hide(int argc, const char *argv[]) {
    aside <d>, up <d>, age <ms>: stage a part next to any object, so a case
    needs a scene with the body and not the moment the game puts the effect
    there. behind and aside are from the camera, so the same line stages the
-   same case under any view. */
+   same case under any view; outdoors only. */
 static void cmd_spawn(int argc, const char *argv[]) {
     const char *usage = "usage: spawn flow|extra <n> on <obj> | at <x> <y> <z>"
                         " [behind <d>] [aside <d>] [up <d>] [age <ms>]";
@@ -436,11 +454,20 @@ static void cmd_spawn(int argc, const char *argv[]) {
         Console_Print("%s", usage);
         return;
     }
+    if ((behind || aside) && CubeMode == CUBE_INTERIEUR) {
+        /* Indoors CameraX/Z is the point the iso view looks at, not an eye. */
+        Console_Print("spawn: behind and aside work outdoors only; indoors use at <x> <y> <z>");
+        return;
+    }
     SceneStage_FromCamera(&x, &z, behind, aside);
     if (isFlow)
         slot = SceneStage_Flow(num, x, y, z, beta, owner, age);
     else
         slot = SceneStage_Extra(num, x, y, z);
+    if (slot == -2) {
+        Console_Print("spawn: flow %d has landed by age %d ms; try a smaller age", (int)num, (int)age);
+        return;
+    }
     if (slot < 0) {
         Console_Print("spawn: no %s %d in the game data, or no free slot", argv[1], (int)num);
         return;
@@ -2843,7 +2870,7 @@ void Console_RegisterAll(void) {
                               "with body and position, so `hide` can name them.");
     Console_RegisterCommandEx("spawn", cmd_spawn, "Put a particle flow or a sprite next to an object",
                               "flow|extra <n> on <obj> | at <x> <y> <z> [behind <d>] [aside <d>] [up <d>] [age <ms>]",
-                              "behind and aside are from the camera; a flow starts age ms ago "
+                              "behind and aside are from the camera, outdoors; a flow starts age ms ago "
                               "(default 500), so a frozen frame shows it in flight; an extra holds "
                               "one sprite.");
     Console_RegisterCommandEx("status", cmd_status, "Print island, cube, chapter, objs, FPS, pos", "(no args)",

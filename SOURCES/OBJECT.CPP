@@ -1961,6 +1961,8 @@ void ChangeCube() {
 
     LastValidePos = ValidePos = FALSE;
     ptrobj->CarryBy = -1;
+
+    SceneFreeze_NewScene();
 }
 
 /*══════════════════════════════════════════════════════════════════════════*
@@ -5988,16 +5990,27 @@ static U8 *SceneHide_Slot(S32 kind, S32 n) {
     return NULL;
 }
 
-void SceneHide_Set(S32 kind, S32 n, S32 on) {
+S32 SceneHide_Set(S32 kind, S32 n, S32 on) {
     U8 *slot;
 
     if (kind < 0 OR kind >= SCENE_HIDE_KINDS)
-        return;
-    slot = SceneHide_Slot(kind, n);
-    if (slot)
-        *slot = on ? 1 : 0;
-    else
+        return FALSE;
+    if (n == -1) {
         s_hideAll[kind] = on ? 1 : 0;
+        return TRUE;
+    }
+    slot = SceneHide_Slot(kind, n);
+    if (!slot)
+        return FALSE;
+    if (!on AND s_hideAll[kind]) {
+        /* One part shown again out of a hidden kind: the rest stay hidden. */
+        S32 i;
+        for (i = 0; SceneHide_Slot(kind, i); i++)
+            *SceneHide_Slot(kind, i) = 1;
+        s_hideAll[kind] = 0;
+    }
+    *slot = on ? 1 : 0;
+    return TRUE;
 }
 
 S32 SceneHide_Is(S32 kind, S32 n) {
@@ -6072,7 +6085,8 @@ S32 SceneStage_Flow(S32 num, S32 x, S32 y, S32 z, S32 beta, S32 owner, S32 age) 
        them: start the flow `age` ms ago and step it once, so a frozen frame
        shows it in flight. */
     ptrf->FlowTimerStart = TimerRefHR - (U32)(age > 0 ? age : 0);
-    AnimParticleFlow(ptrf);
+    if (!AnimParticleFlow(ptrf))
+        return -2; /* every dot already landed: the step freed the slot */
     return (S32)(ptrf - ListPartFlow);
 }
 
@@ -6093,7 +6107,18 @@ void SceneStage_FromCamera(S32 *x, S32 *z, S32 behind, S32 aside) {
 S32 SceneStage_Extra(S32 sprite, S32 x, S32 y, S32 z) {
     /* An animated sprite from `sprite` to itself, which holds the one sprite
        until its time runs out; no hit force, so it touches nothing. */
-    if (sprite < 0 OR !GetPtrSprite(sprite))
+    HQR_GET_CALLBACK *memoerrorfunc;
+    U8 *ptr;
+
+    if (sprite < 0 OR sprite > 32767) /* bit 15 marks a special extra */
+        return -1;
+    /* A number past the bank's end would make HQR_Get's error call end the
+       game (ErrorHQRGet); ask with it off, as HQ_MixSample does. */
+    memoerrorfunc = HQRGetErrorFunc;
+    HQRGetErrorFunc = NULL;
+    ptr = GetPtrSprite(sprite);
+    HQRGetErrorFunc = memoerrorfunc;
+    if (!ptr)
         return -1;
     return InitExtraAnimSprite(0, x, y, z, (S16)sprite, (S16)sprite, 30000, -1, FALSE, 0);
 }
@@ -6554,8 +6579,8 @@ startaffscene:
                        x, y, z,
                        txmin, tymin, tzmin,
                        txmax, tymax, tzmax);
-            SceneList_Note(SCENE_HIDE_EXTRA, n);
         }
+        SceneList_Note(SCENE_HIDE_EXTRA, n);
 
         /* les effets n'ont pas d'ombres */
         if ((Shadow >= 2) AND !SceneHide_Is(SCENE_HIDE_SHADOW, 0) AND(!(ptrextra->Sprite & 32768) OR((ptrextra->Sprite & 32767) == 3))

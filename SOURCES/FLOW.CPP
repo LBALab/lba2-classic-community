@@ -110,6 +110,7 @@ U32 InitPartFlow() {
     if (n >= MAX_PART_FLOW) {
         Message("Warning: Tableau de flows trop petit !", TRUE);
     }
+    NbPartFlow = n;
 
     Cls(); // Efface message
     BoxUpdate();

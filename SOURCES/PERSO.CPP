@@ -102,6 +102,13 @@ S32 SceneFreeze_IsOn(void) {
     return s_freeze;
 }
 
+void SceneFreeze_NewScene(void) {
+    /* A cube change or a load runs while frozen and sets the clock its new
+       timers count from; hold that clock, not the old scene's. */
+    if (s_freeze)
+        s_freezeRef = TimerRefHR;
+}
+
 /*══════════════════════════════════════════════════════════════════════════*/
 char NamePcxSave[ADELINE_MAX_PATH];
 S32 NumPcxSave = 0;

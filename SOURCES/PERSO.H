@@ -44,6 +44,9 @@ extern S32 MainLoop(void);
    parts of the scene hidden, show one and the same moment. */
 extern void SceneFreeze_Set(S32 on);
 extern S32 SceneFreeze_IsOn(void);
+/* Called at the end of a cube change: a frozen game holds the new scene's
+   clock from there. */
+extern void SceneFreeze_NewScene(void);
 /*--------------------------------------------------------------------------*/
 extern void InitProgram();
 /*--------------------------------------------------------------------------*/
