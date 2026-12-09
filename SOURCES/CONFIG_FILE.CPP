@@ -16,6 +16,7 @@
 #include "MOUSE_CAPTURE.H"   /* MouseConfine */
 #include "RES_SWITCH.H"
 #include "RETAILFIX.H"         /* the retail fixes' settings */
+#include "SCENEKEEP.H"         /* scene_keep (#538) */
 #include <PLATFORM/PLATFORM.H> /* PLATFORM_FILTER_*, and why a mode was refused */
 #include <POLYGON/POLYFILT.H>  /* PolyTexFilter / EnvTexFilter */
 #include "RENDER_SWITCH.H"
@@ -348,6 +349,8 @@ const T_SETTING *ConfigFile_SettingTable(S32 i, S32 *count) {
         return Audio_Settings(count);
     case 5:
         return RetailFix_Settings(count);
+    case 6:
+        return SceneKeep_Settings(count);
     default:
         *count = 0;
         return NULL;
@@ -490,6 +493,7 @@ void ReadConfigFile(void) {
     Settings_ReadConfig(MouseSettings, MOUSE_SETTING_COUNT);
     FollowCam_ReadConfig();
     RetailFix_ReadConfig();
+    SceneKeep_ReadConfig();
 }
 
 /*──────────────────────────────────────────────────────────────────────────*/
@@ -574,6 +578,7 @@ static void WriteOwnedConfigBody(S32 batch) {
     Settings_WriteConfig(MouseSettings, MOUSE_SETTING_COUNT);
     FollowCam_WriteConfig();
     RetailFix_WriteConfig();
+    SceneKeep_WriteConfig();
 
     if (batched) {
         DefFileBufferEndBatch();

@@ -10,6 +10,7 @@
 #include "RECORD.H"    /* Record_SeedHook: the boot scene load's seed on a replay */
 #include "RETAILFIX.H" /* RetailFix_On (DoDir: the Super Jetpack's turn coming down) */
 #include "SAVEGAME.H"
+#include "SCENEKEEP.H" /* SceneKeep, SCENE_KEEP_MAX: scenes kept as they were left (#538) */
 #include "ZONE_GEOM.H" // ZonePointInBox -- single source of truth for the zone box test
 
 #include <SYSTEM/LOG.H> // cubetrace
@@ -641,9 +642,9 @@ void StartInitObj(U8 numobj) {
 //▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
 /*──────────────────────────────────────────────────────────────────────────*/
 
-void StartInitAllObjs() {
-    U8 n;
-
+/* The Meca-Penguin's countdown, which belongs to Twinsen: a scene that starts
+   or is kept (SceneKeep_Leave) does not carry it. */
+void ForgetMecaPingouinCounter(void) {
     // Faut-il le laisser ?
     // Cela sert a virer le compteur du pingouin si on meurt
     // pendant qu'il est actif
@@ -652,6 +653,12 @@ void StartInitAllObjs() {
         ListIncrustDisp[ListObjet[NUM_PINGOUIN].Info1].Num = -1;
         ListObjet[NUM_PINGOUIN].Info1 = -1;
     }
+}
+
+void StartInitAllObjs() {
+    U8 n;
+
+    ForgetMecaPingouinCounter();
 
     for (n = 1; n < NbObjets; n++) {
         StartInitObj(n);
@@ -1165,9 +1172,7 @@ void ClearHQRs(void) {
 //▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
 /*══════════════════════════════════════════════════════════════════════════*/
 void InitLoadedGame() {
-    S32 x, y, z;
-    U8 n, nu;
-    T_OBJ_3D *ptr3d;
+    U8 nu;
     T_OBJET *ptrobj = ListObjet;
 
     if (ptrobj->GenBody == 255) {
@@ -1193,7 +1198,24 @@ void InitLoadedGame() {
                                                                    ptrobj->Obj.X, ptrobj->Obj.Z);
     }
 
-    ptrobj++;
+    InitLoadedObjs();
+
+    switch (ListObjet[NUM_PERSO].Move) {
+    case MOVE_BUGGY:
+    case MOVE_BUGGY_MANUAL:
+        PtrDoAnim(NUM_PERSO);
+        break;
+    }
+}
+
+/* Every object but the hero, as LoadContexte left them: their 3D files, bodies
+   and animations found again, and what carries them. After a load
+   (InitLoadedGame), and after a scene kept as it was left (SceneKeep_Resume). */
+void InitLoadedObjs(void) {
+    S32 x, y, z;
+    U8 n, nu;
+    T_OBJ_3D *ptr3d;
+    T_OBJET *ptrobj = &ListObjet[1];
 
     for (n = 1; n < NbObjets; n++, ptrobj++) {
         // ajuste CarryBy
@@ -1248,13 +1270,6 @@ void InitLoadedGame() {
             }
         }
     }
-
-    switch (ListObjet[NUM_PERSO].Move) {
-    case MOVE_BUGGY:
-    case MOVE_BUGGY_MANUAL:
-        PtrDoAnim(NUM_PERSO);
-        break;
-    }
 }
 
 //▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
@@ -1281,6 +1296,356 @@ void LoadFile3dObjects() {
     }
 }
 
+/*══════════════════════════════════════════════════════════════════════════*/
+/* Scenes kept as they were left (#538; the setting, scene_keep, and what it
+   does: SCENEKEEP.H). ChangeCube calls the three at the end: SceneKeep_Leave
+   before it clears the scene left, SceneKeep_Arrive once LoadScene has read the
+   next, SceneKeep_Resume where a load would put a save's scene back. */
+
+/* Room to write one scene's part of a save. A whole save's context, of which it
+   is a part, fits a valid-position snapshot (VALIDPOS.H), so twice that is not
+   reached; a scene that did would be logged and not kept. */
+#define SCENE_KEEP_SCRATCH (2 * SIZE_BUFFER_VALIDE_POS)
+
+/* What Twinsen takes with him out of a scene, as on any change of scene: his
+   magic ball and its trail, darts, the Protective spell and lightning. */
+#define SCENE_KEEP_HERO_EXTRAS                                                                     \
+    (EXTRA_MASK_WEAPON | EXTRA_TRAINEE | EXTRA_PROTECT | EXTRA_FOUDRE_STEP1 | EXTRA_FOUDRE_STEP2 | \
+     EXTRA_FOUDRE_STEP3)
+
+typedef struct {
+    S32 Cube; /* -1: free */
+    S32 Island;
+    U32 Checksum;
+    U32 Left; /* when it was left, counted in scenes kept */
+    U8 Door;  /* left or entered through a door: kept by scene_keep_indoors */
+
+    U8 *Buf; /* SaveContexteScene's bytes */
+    S32 Size;
+
+    /* What the scene keeps that the save keeps elsewhere */
+    U8 VarCube[MAX_VARS_CUBE];
+    U8 LittleKeys;
+    U8 AnimateTexture;
+    U8 BuggyPresent;
+
+    /* What its objects started from, to know whether it still holds: the game
+       variables its scripts can read, and their values */
+    U8 Reads[MAX_VARS_GAME / 8];
+    S16 VarGame[MAX_VARS_GAME];
+    U8 NumBuggy;
+    S32 BuggyPlace[MAX_BUGGYS][5];
+} T_KEPT_SCENE;
+
+static T_KEPT_SCENE Kept[SCENE_KEEP_MAX];
+static T_KEPT_SCENE Entering; /* the one ChangeCube is entering, out of Kept */
+static S32 EnteringKept = FALSE;
+/* The one ChangeCube is leaving, written before the scene is cleared and given
+   a slot by SceneKeep_Arrive, once the scene entered says whether the crossing
+   was a door. */
+static T_KEPT_SCENE Leaving;
+static S32 LeavingKept = FALSE;
+static S32 Resuming = FALSE;
+static U32 KeptCount = 0;
+static U8 Scratch[SCENE_KEEP_SCRATCH];
+
+static void Forget(T_KEPT_SCENE *k) {
+    free(k->Buf);
+    k->Buf = NULL;
+    k->Cube = -1;
+}
+
+static void ForgetAll(void) {
+    S32 i;
+
+    for (i = 0; i < SCENE_KEEP_MAX; i++) {
+        if (Kept[i].Buf != NULL)
+            Forget(&Kept[i]);
+    }
+    if (EnteringKept)
+        Forget(&Entering);
+    EnteringKept = FALSE;
+    if (LeavingKept)
+        Forget(&Leaving);
+    LeavingKept = FALSE;
+    Resuming = FALSE;
+}
+
+static void BuggyPlace(S32 place[MAX_BUGGYS][5]) {
+    S32 i;
+
+    for (i = 0; i < MAX_BUGGYS; i++) {
+        place[i][0] = ListBuggy[i].X;
+        place[i][1] = ListBuggy[i].Y;
+        place[i][2] = ListBuggy[i].Z;
+        place[i][3] = ListBuggy[i].Cube;
+        place[i][4] = ListBuggy[i].Beta;
+    }
+}
+
+static void MarkRead(U8 *reads, S32 var) {
+    reads[var >> 3] |= (U8)(1 << (var & 7));
+}
+
+/* The game variables the scene's life scripts can read. A script names one as
+   the byte after the function that reads it (GERELIFE.CPP: LF_VAR_GAME and
+   LF_USE_INVENTORY), or reads one function's own (LF_CHAPTER, and the holomap's
+   flag at LM_SET_HOLO_POS); so marking every such byte pair in the scripts'
+   bytes finds them all, with some that are only operands besides, which can
+   only make a scene start afresh more often. LoadScene reads each script after
+   its S16 size (DISKFUNC.CPP). */
+static void ScriptsRead(U8 *reads) {
+    S32 n, i, size;
+    U8 *life;
+
+    memset(reads, 0, MAX_VARS_GAME / 8);
+    for (n = 0; n < NbObjets; n++) {
+        life = ListObjet[n].PtrLife;
+        if (life == NULL)
+            continue;
+        size = ReadLE_S16(life - 2);
+        for (i = 0; i < size; i++) {
+            switch (life[i]) {
+            case LF_VAR_GAME:
+            case LF_USE_INVENTORY:
+                if (i + 1 < size)
+                    MarkRead(reads, life[i + 1]);
+                break;
+            case LF_CHAPTER:
+                MarkRead(reads, FLAG_CHAPTER);
+                break;
+            case LM_SET_HOLO_POS:
+                MarkRead(reads, FLAG_HOLOMAP);
+                break;
+            }
+        }
+    }
+}
+
+/* Whether the world a kept scene's objects started from is still the one they
+   would start from now: the game variables its scripts read, and the buggy's
+   place. -1 if so; else the variable that changed, or MAX_VARS_GAME for the
+   buggy. */
+static S32 WhatMoved(const T_KEPT_SCENE *k) {
+    S32 place[MAX_BUGGYS][5];
+    S32 v;
+
+    for (v = 0; v < MAX_VARS_GAME; v++) {
+        if ((k->Reads[v >> 3] & (1 << (v & 7))) AND k->VarGame[v] != ListVarGame[v])
+            return v;
+    }
+    BuggyPlace(place);
+    if ((k->NumBuggy & ~BUGGY_PRESENT) != (NumBuggy & ~BUGGY_PRESENT) OR memcmp(k->BuggyPlace, place, sizeof(place)))
+        return MAX_VARS_GAME;
+    return -1;
+}
+
+static T_KEPT_SCENE *FreeSlot(void) {
+    S32 i;
+    S32 used = 0;
+    T_KEPT_SCENE *oldest = NULL;
+
+    for (i = 0; i < SCENE_KEEP_MAX; i++) {
+        if (Kept[i].Buf != NULL AND i < SceneKeep AND(SceneKeepIndoors OR !Kept[i].Door)) {
+            used++;
+            if (oldest == NULL OR Kept[i].Left < oldest->Left)
+                oldest = &Kept[i];
+        } else if (Kept[i].Buf != NULL) {
+            Forget(&Kept[i]); /* scene_keep was lowered, or scene_keep_indoors turned off */
+        }
+    }
+    if (used >= SceneKeep)
+        Forget(oldest);
+    for (i = 0; i < SceneKeep; i++) {
+        if (Kept[i].Buf == NULL)
+            return &Kept[i];
+    }
+    return NULL;
+}
+
+static void SceneKeep_Leave(S32 oldcube) {
+    T_KEPT_SCENE *k = &Leaving;
+    T_EXTRA *ptre;
+    U8 *memo;
+    S32 size;
+    S32 i;
+
+    if (EnteringKept) /* an entry that never reached SceneKeep_Arrive */
+        Forget(&Entering);
+    EnteringKept = FALSE;
+    if (LeavingKept) /* likewise */
+        Forget(&Leaving);
+    LeavingKept = FALSE;
+    Resuming = FALSE;
+
+    if (SceneKeep <= 0 OR FlagLoadGame OR oldcube < 0) {
+        ForgetAll();
+        return;
+    }
+
+    /* The scene being entered is live from here on, so its kept copy goes
+       whichever way it is entered. It resumes only through a zone, and only if
+       the world it was left in still holds. */
+    for (i = 0; i < SCENE_KEEP_MAX; i++) {
+        if (Kept[i].Buf == NULL OR Kept[i].Cube != NumCube)
+            continue;
+        if (FlagChgCube == 1) {
+            S32 moved = WhatMoved(&Kept[i]);
+
+            if (moved < 0) {
+                Entering = Kept[i];
+                EnteringKept = TRUE;
+                Kept[i].Buf = NULL;
+                Kept[i].Cube = -1;
+                break;
+            }
+            if (DbgCubeTrace AND moved == MAX_VARS_GAME)
+                Log_Info("[cube] scene %d starts afresh: the buggy moved since it was left", (int)NumCube);
+            else if (DbgCubeTrace)
+                Log_Info("[cube] scene %d starts afresh: game variable %d, which its scripts read, changed since "
+                         "it was left",
+                         (int)NumCube, (int)moved);
+        }
+        Forget(&Kept[i]);
+    }
+
+    /* Only a scene left through a zone is kept: one left by a script may be in
+       the middle of what the script was doing. */
+    if (FlagChgCube != 1 OR oldcube == NumCube)
+        return;
+
+    /* An interior only with scene_keep_indoors: CubeMode is still the scene
+       left's here, LoadScene has not read the next. */
+    if (!SceneKeepIndoors AND CubeMode != CUBE_EXTERIEUR)
+        return;
+
+    /* What is Twinsen's leaves with him, as it does when the scene is cleared. */
+    ForgetMecaPingouinCounter();
+    ptre = ListExtra;
+    for (i = 0; i < MAX_EXTRAS; i++, ptre++) {
+        if (ptre->Sprite != -1 AND(ptre->Owner == NUM_PERSO OR(ptre->Flags & SCENE_KEEP_HERO_EXTRAS)))
+            ptre->Sprite = -1;
+    }
+
+    memo = PtrSave;
+    PtrSave = Scratch;
+    SaveContexteScene();
+    size = (S32)(PtrSave - Scratch);
+    PtrSave = memo;
+
+    if (size > SCENE_KEEP_SCRATCH) {
+        Log_Error("scene_keep: scene %d needs %d bytes, more than %d; not kept", (int)oldcube, (int)size,
+                  (int)SCENE_KEEP_SCRATCH);
+        return;
+    }
+
+    k->Buf = (U8 *)malloc((size_t)size);
+    if (k->Buf == NULL)
+        return;
+    LeavingKept = TRUE;
+    memcpy(k->Buf, Scratch, (size_t)size);
+    k->Size = size;
+    k->Cube = oldcube;
+    k->Island = Island;
+    k->Checksum = Checksum;
+    memcpy(k->VarCube, ListVarCube, sizeof(k->VarCube));
+    k->LittleKeys = NbLittleKeys;
+    k->AnimateTexture = AnimateTexture;
+    k->BuggyPresent = (U8)(NumBuggy & BUGGY_PRESENT);
+    ScriptsRead(k->Reads);
+    memcpy(k->VarGame, ListVarGame, sizeof(k->VarGame));
+    k->NumBuggy = NumBuggy;
+    BuggyPlace(k->BuggyPlace);
+}
+
+static S32 SceneKeep_Arrive(void) {
+    /* A door: an interior on either side. LastCubeMode is the scene left's,
+       CubeMode the one LoadScene has just read. */
+    S32 doorway = LastCubeMode != CUBE_EXTERIEUR OR CubeMode != CUBE_EXTERIEUR;
+    /* Without scene_keep_indoors, a door on either side starts it afresh: an
+       outdoor scene kept from its edge and entered again from a house. */
+    S32 door = !SceneKeepIndoors AND doorway;
+
+    /* The scene left takes a slot only if it can resume the way it was left:
+       an outdoor scene left by a door would push out one that can. */
+    if (LeavingKept) {
+        T_KEPT_SCENE *k = door ? NULL : FreeSlot();
+
+        if (k != NULL) {
+            *k = Leaving;
+            k->Door = (U8)doorway;
+            k->Left = ++KeptCount;
+        } else {
+            Forget(&Leaving);
+        }
+        Leaving.Buf = NULL;
+        LeavingKept = FALSE;
+    }
+
+    Resuming = FALSE;
+    if (!EnteringKept)
+        return FALSE;
+
+    /* Scene numbers are the game's, so another island's is another scene */
+    if (Entering.Island != Island OR Entering.Checksum != Checksum OR door) {
+        Forget(&Entering);
+        EnteringKept = FALSE;
+        return FALSE;
+    }
+    Resuming = TRUE;
+    return TRUE;
+}
+
+static void SceneKeep_Resume(void) {
+    T_OBJET hero;
+    S32 protect;
+    U8 *memo;
+    S32 r;
+
+    if (!Resuming OR !EnteringKept)
+        return;
+    Resuming = FALSE;
+
+    /* LoadContexteScene reads the hero's record with the others', and the
+       extras' read works out the Protective spell from what it finds: both are
+       Twinsen's, who is not part of a kept scene. */
+    memcpy(&hero, &ListObjet[NUM_PERSO], sizeof(hero));
+    protect = ProtectActif;
+
+    memo = PtrSave;
+    PtrSave = Entering.Buf;
+    SaveLoadSetReadLimit(Entering.Buf + Entering.Size);
+    SaveLoadSetAbi(SAVELOAD_ABI_WIRE32); /* SaveContexteScene writes wire on every host */
+    r = LoadContexteScene();
+    SaveLoadSetAbi(SAVELOAD_ABI_AUTO);
+    SaveLoadClearReadLimit();
+    PtrSave = memo;
+
+    memcpy(&ListObjet[NUM_PERSO], &hero, sizeof(hero));
+    ProtectActif = protect;
+
+    if (r == SAVELOAD_CTX_ERR) {
+        Log_Error("scene_keep: scene %d could not be read back; it starts afresh", (int)NumCube);
+        StartInitAllObjs();
+    } else {
+        memcpy(ListVarCube, Entering.VarCube, sizeof(Entering.VarCube));
+        NbLittleKeys = Entering.LittleKeys;
+        AnimateTexture = Entering.AnimateTexture;
+        NumBuggy = (U8)((NumBuggy & ~BUGGY_PRESENT) | Entering.BuggyPresent);
+
+        InitLoadedObjs();
+        RestartMecaPingouin();
+        if (FlagRain) /* as a load does (LoadContexte) */
+            InitRain();
+
+        if (DbgCubeTrace)
+            Log_Info("[cube] scene %d resumed as it was left", (int)NumCube);
+    }
+
+    Forget(&Entering);
+    EnteringKept = FALSE;
+}
+
 //▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
 /*══════════════════════════════════════════════════════════════════════════*/
 // need: NewCube
@@ -1292,6 +1657,7 @@ void ChangeCube() {
     T_OBJET *ptrobj = &ListObjet[NUM_PERSO];
     S32 oldcube;
     S32 flagload;
+    S32 resume;
 
     APtObj = ptrobj;
 
@@ -1358,6 +1724,11 @@ void ChangeCube() {
     //	HQ_StopSample() ;
 
     //	FreeGrille() ;
+
+    /* scene_keep (#538): the scene left through a zone is kept, before it
+       is cleared; off, this does nothing. */
+    SceneKeep_Leave(oldcube);
+
     ClearScene();
 
     // perso reinit
@@ -1391,6 +1762,11 @@ void ChangeCube() {
     // load gri
 
     PtrInitGrille(NewCube); /*	HQR	*/
+
+    /* A scene kept as it was left comes back instead of starting afresh:
+       its objects are not initialised here, SceneKeep_Resume below puts
+       them back. Always FALSE with scene_keep off. */
+    resume = SceneKeep_Arrive();
 
     ManageSystem(); // for streaming
 
@@ -1452,7 +1828,8 @@ void ChangeCube() {
     RestartPerso();
 
     if (!FlagLoadGame) {
-        StartInitAllObjs();
+        if (!resume)
+            StartInitAllObjs();
 
         if (!FlagDrawHorizon
                     OR CubeMode +
@@ -1553,6 +1930,12 @@ void ChangeCube() {
 
         NewCube = -1;
     } else {
+        /* After RazListPartFlow and the buggy's flag above, which would
+           undo what it puts back, and before the Protective spell is cast
+           again below. */
+        if (resume)
+            SceneKeep_Resume();
+
         RestoreTimer();
 
         // Si le Sort de protection était actif, on le réactive

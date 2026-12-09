@@ -55,6 +55,7 @@ static const GroupDef kGroups[] = {
     {"pad_deadzone", {LABEL(MENU_LABEL_MORE_GROUP_GAMEPAD), HELP(MENU_HELP_MORE_GROUP_GAMEPAD), true}},
     {"quality", {LABEL(MENU_LABEL_MORE_GROUP_GRAPHICS), HELP(MENU_HELP_MORE_GROUP_GRAPHICS), true}},
     {"snd_cd", {LABEL(MENU_LABEL_MORE_GROUP_SOUND), HELP(MENU_HELP_MORE_GROUP_SOUND), true}},
+    {"scene_keep", {LABEL(MENU_LABEL_MORE_GROUP_SCENES), HELP(MENU_HELP_MORE_GROUP_SCENES), true}},
     {"fix_retail", {LABEL(MENU_LABEL_MORE_GROUP_FIX_RETAIL), HELP(MENU_HELP_MORE_GROUP_FIX_RETAIL), true}},
 };
 enum { GROUP_COUNT = sizeof kGroups / sizeof kGroups[0] };
