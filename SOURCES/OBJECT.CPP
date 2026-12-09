@@ -1961,6 +1961,8 @@ void ChangeCube() {
 
     LastValidePos = ValidePos = FALSE;
     ptrobj->CarryBy = -1;
+
+    SceneFreeze_NewScene();
 }
 
 /*══════════════════════════════════════════════════════════════════════════*
@@ -5968,6 +5970,160 @@ void AffNbFps(void) {
 
 //▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
 /*──────────────────────────────────────────────────────────────────────────*/
+/* Scene knockout and the scene list (OBJECT.H). */
+
+static U8 s_hideObj[MAX_OBJETS];
+static U8 s_hideExtra[MAX_EXTRAS];
+static U8 s_hideFlow[MAX_FLOWS];
+static U8 s_hideAll[SCENE_HIDE_KINDS]; /* a whole kind, or shadows / rain */
+
+static T_SCENE_ITEM s_sceneList[SCENE_LIST_MAX];
+static S32 s_sceneListCount = 0;
+
+static U8 *SceneHide_Slot(S32 kind, S32 n) {
+    if (kind == SCENE_HIDE_OBJ AND n >= 0 AND n < MAX_OBJETS)
+        return &s_hideObj[n];
+    if (kind == SCENE_HIDE_EXTRA AND n >= 0 AND n < MAX_EXTRAS)
+        return &s_hideExtra[n];
+    if (kind == SCENE_HIDE_FLOW AND n >= 0 AND n < MAX_FLOWS)
+        return &s_hideFlow[n];
+    return NULL;
+}
+
+S32 SceneHide_Set(S32 kind, S32 n, S32 on) {
+    U8 *slot;
+
+    if (kind < 0 OR kind >= SCENE_HIDE_KINDS)
+        return FALSE;
+    if (n == -1) {
+        s_hideAll[kind] = on ? 1 : 0;
+        return TRUE;
+    }
+    slot = SceneHide_Slot(kind, n);
+    if (!slot)
+        return FALSE;
+    if (!on AND s_hideAll[kind]) {
+        /* One part shown again out of a hidden kind: the rest stay hidden. */
+        S32 i;
+        for (i = 0; SceneHide_Slot(kind, i); i++)
+            *SceneHide_Slot(kind, i) = 1;
+        s_hideAll[kind] = 0;
+    }
+    *slot = on ? 1 : 0;
+    return TRUE;
+}
+
+S32 SceneHide_Is(S32 kind, S32 n) {
+    const U8 *slot;
+
+    if (kind < 0 OR kind >= SCENE_HIDE_KINDS)
+        return FALSE;
+    if (s_hideAll[kind])
+        return TRUE;
+    slot = SceneHide_Slot(kind, n);
+    return slot ? *slot : FALSE;
+}
+
+void SceneHide_Clear(void) {
+    memset(s_hideObj, 0, sizeof(s_hideObj));
+    memset(s_hideExtra, 0, sizeof(s_hideExtra));
+    memset(s_hideFlow, 0, sizeof(s_hideFlow));
+    memset(s_hideAll, 0, sizeof(s_hideAll));
+}
+
+static void SceneList_Note(S32 kind, S32 n) {
+    if (s_sceneListCount < SCENE_LIST_MAX) {
+        s_sceneList[s_sceneListCount].Kind = (U8)kind;
+        s_sceneList[s_sceneListCount].Num = (S16)n;
+        s_sceneListCount++;
+    }
+}
+
+const T_SCENE_ITEM *SceneList_Get(S32 *count) {
+    *count = s_sceneListCount;
+    return s_sceneList;
+}
+
+void SceneList_Describe(S32 i, char *buf, S32 size) {
+    S32 n;
+
+    if (size <= 0)
+        return;
+    buf[0] = '\0';
+    if (i < 0 OR i >= s_sceneListCount)
+        return;
+    n = s_sceneList[i].Num;
+    if (s_sceneList[i].Kind == SCENE_HIDE_OBJ) {
+        const T_OBJET *o = &ListObjet[n];
+        snprintf(buf, (size_t)size, "obj %d body=%d pos=(%d,%d,%d)%s%s", (int)n,
+                 (int)o->Obj.Body.Num, (int)o->Obj.X, (int)o->Obj.Y, (int)o->Obj.Z,
+                 (o->Flags & OBJ_IN_WATER) ? " in-water" : "",
+                 (o->Flags & SPRITE_3D) ? " sprite" : "");
+    } else if (s_sceneList[i].Kind == SCENE_HIDE_EXTRA) {
+        const T_EXTRA *e = &ListExtra[n];
+        snprintf(buf, (size_t)size, "extra %d sprite=%d pos=(%d,%d,%d)", (int)n, (int)e->Sprite,
+                 (int)e->PosX, (int)e->PosY, (int)e->PosZ);
+    } else {
+        const S_PART_FLOW *f = &ListPartFlow[n];
+        snprintf(buf, (size_t)size, "flow %d dots=%d owner=%d org=(%d,%d,%d)", (int)n,
+                 (int)f->NbDot, (int)f->Owner, (int)f->OrgX, (int)f->OrgY, (int)f->OrgZ);
+    }
+}
+
+S32 SceneStage_Flow(S32 num, S32 x, S32 y, S32 z, S32 beta, S32 owner, S32 age) {
+    S_PART_FLOW *ptrf;
+
+    if (num < 0 OR num >= FlowCount() OR TabPartFlow[num].NbDot <= 0)
+        return -1;
+    ptrf = GetFirstFlowDispo();
+    if (!ptrf OR !CreateParticleFlow(0, owner, 0, x, y, z, beta, num))
+        return -1;
+    /* CreateParticleFlow leaves Owner alone unless the flow waits for
+       coordinates; the listing shows the object it was put on. */
+    ptrf->Owner = owner;
+    /* Dots move by TimerRefHR - FlowTimerStart, and only the simulation steps
+       them: start the flow `age` ms ago and step it once, so a frozen frame
+       shows it in flight. */
+    ptrf->FlowTimerStart = TimerRefHR - (U32)(age > 0 ? age : 0);
+    if (!AnimParticleFlow(ptrf))
+        return -2; /* every dot already landed: the step freed the slot */
+    return (S32)(ptrf - ListPartFlow);
+}
+
+void SceneStage_FromCamera(S32 *x, S32 *z, S32 behind, S32 aside) {
+    /* Along the ground, from where the camera stands: behind a body from this
+       view whatever way the camera faces. Aside is square to that, to the
+       right on screen. */
+    S32 dx = *x - CameraX;
+    S32 dz = *z - CameraZ;
+    S32 d = (S32)Distance2D(CameraX, CameraZ, *x, *z);
+
+    if (d <= 0)
+        return;
+    *x += (S32)(((S64)dx * behind - (S64)dz * aside) / d);
+    *z += (S32)(((S64)dz * behind + (S64)dx * aside) / d);
+}
+
+S32 SceneStage_Extra(S32 sprite, S32 x, S32 y, S32 z) {
+    /* An animated sprite from `sprite` to itself, which holds the one sprite
+       until its time runs out; no hit force, so it touches nothing. */
+    HQR_GET_CALLBACK *memoerrorfunc;
+    U8 *ptr;
+
+    if (sprite < 0 OR sprite > 32767) /* bit 15 marks a special extra */
+        return -1;
+    /* A number past the bank's end would make HQR_Get's error call end the
+       game (ErrorHQRGet); ask with it off, as HQ_MixSample does. */
+    memoerrorfunc = HQRGetErrorFunc;
+    HQRGetErrorFunc = NULL;
+    ptr = GetPtrSprite(sprite);
+    HQRGetErrorFunc = memoerrorfunc;
+    if (!ptr)
+        return -1;
+    return InitExtraAnimSprite(0, x, y, z, (S16)sprite, (S16)sprite, 30000, -1, FALSE, 0);
+}
+
+/*──────────────────────────────────────────────────────────────────────────*/
 
 void AffScene(S32 flagflip) {
     /* Before anything rasterizes: the blend tables have to match the palette
@@ -6171,6 +6327,7 @@ startaffscene:
     /*------------------------------------------------------------------------*/
 
     ptrobj = ListObjet;
+    s_sceneListCount = 0;
 
     /*------------------------------------------------------------------------*/
     for (n = 0; n < NbObjets; n++, ptrobj++) {
@@ -6207,6 +6364,9 @@ startaffscene:
         if ((ptrobj->Obj.Body.Num == -1)
                 OR(ptrobj->Flags & INVISIBLE))
             continue;
+
+        if (SceneHide_Is(SCENE_HIDE_OBJ, n))
+            continue; /* `hide obj`: the object and its shadow */
 
         x = ptrobj->Obj.X;
         y = ptrobj->Obj.Y;
@@ -6270,8 +6430,9 @@ startaffscene:
 
         TreeInsert((S16)(n | typeobj), x, y, z,
                    txmin, tymin, tzmin, txmax, tymax, tzmax);
+        SceneList_Note(SCENE_HIDE_OBJ, n);
 
-        if (Shadow) {
+        if (Shadow AND !SceneHide_Is(SCENE_HIDE_SHADOW, 0)) {
             if (!(ptrobj->Flags & NO_SHADOW)) {
                 if ((ptrobj->CarryBy != -1)
                         OR((ptrobj->CodeJeu >> 4) == CJ_FOOT_WATER)) {
@@ -6394,6 +6555,9 @@ startaffscene:
         if (!PtrProjectPoint(x, y, z))
             continue;
 
+        if (SceneHide_Is(SCENE_HIDE_EXTRA, n))
+            continue; /* `hide extra`: the extra and its shadow */
+
         if ((U16)ptrextra->Sprite == 0x8004u) // Dalle labyrinthe
         {
             TreeInsert((S16)(n | TYPE_LABY),
@@ -6416,9 +6580,10 @@ startaffscene:
                        txmin, tymin, tzmin,
                        txmax, tymax, tzmax);
         }
+        SceneList_Note(SCENE_HIDE_EXTRA, n);
 
         /* les effets n'ont pas d'ombres */
-        if ((Shadow >= 2) AND(!(ptrextra->Sprite & 32768) OR((ptrextra->Sprite & 32767) == 3))
+        if ((Shadow >= 2) AND !SceneHide_Is(SCENE_HIDE_SHADOW, 0) AND(!(ptrextra->Sprite & 32768) OR((ptrextra->Sprite & 32767) == 3))
                 AND !(ptrextra->Flags & EXTRA_WAIT_NO_COL)
                     AND(ptrextra->Flags & EXTRA_FLY)
                         AND !(ptrextra->Flags & EXTRA_NO_SHADOW)) {
@@ -6472,6 +6637,9 @@ startaffscene:
         if (!ptrflow->NbDot)
             continue;
 
+        if (SceneHide_Is(SCENE_HIDE_FLOW, n))
+            continue; /* `hide flow` */
+
         x = ptrflow->OrgX;
         y = ptrflow->OrgY;
         z = ptrflow->OrgZ;
@@ -6484,6 +6652,7 @@ startaffscene:
                    x, y, z,
                    x + ptrflow->XMin, y + ptrflow->YMin, z + ptrflow->ZMin,
                    x + ptrflow->XMax, y + ptrflow->YMax / 2, z + ptrflow->ZMax);
+        SceneList_Note(SCENE_HIDE_FLOW, n);
     }
     /*------------------------------------------------------------------------*/
     //				 boucle aff all objs
@@ -6507,7 +6676,7 @@ startaffscene:
 
     /*------------------------------------------------------------------------*/
     if (CubeMode == CUBE_EXTERIEUR) {
-        if (RAIN_FALLS AND RainEnable) {
+        if (RAIN_FALLS AND RainEnable AND !SceneHide_Is(SCENE_HIDE_RAIN, 0)) {
             AffRain();
         }
 

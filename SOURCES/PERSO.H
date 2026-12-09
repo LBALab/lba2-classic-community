@@ -38,6 +38,16 @@ extern S32 TotalNbf;
 #endif
 extern S32 MainLoop(void);
 /*--------------------------------------------------------------------------*/
+/* Scene freeze, the `freeze` console verb: while on, the main loop runs no
+   simulation, holds the game clock where it was frozen and redraws the whole
+   scene every frame, so captures taken under different renderers, or with
+   parts of the scene hidden, show one and the same moment. */
+extern void SceneFreeze_Set(S32 on);
+extern S32 SceneFreeze_IsOn(void);
+/* Called at the end of a cube change: a frozen game holds the new scene's
+   clock from there. */
+extern void SceneFreeze_NewScene(void);
+/*--------------------------------------------------------------------------*/
 extern void InitProgram();
 /*--------------------------------------------------------------------------*/
 extern void Message(const char *mess, S32 flag);

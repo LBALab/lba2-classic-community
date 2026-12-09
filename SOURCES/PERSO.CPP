@@ -80,6 +80,36 @@ extern S32 PersoFlashTimer; // pour quand le perso eh ben y meurt !!!
 S32 EscTimer;
 
 /*══════════════════════════════════════════════════════════════════════════*/
+/* Scene freeze (PERSO.H). The clock is put back to s_freezeRef on every frozen
+   frame, so nothing drawn from TimerRefHR moves either. */
+static S32 s_freeze = FALSE;
+static U32 s_freezeRef = 0;
+
+void SceneFreeze_Set(S32 on) {
+    if (on && !s_freeze) {
+        s_freezeRef = TimerRefHR;
+    }
+    if (!on && s_freeze) {
+        /* Carry on from the frozen moment rather than jumping by the time
+           spent frozen. */
+        TimerRefHR = s_freezeRef;
+        LastSimRefHR = s_freezeRef;
+    }
+    s_freeze = on ? TRUE : FALSE;
+}
+
+S32 SceneFreeze_IsOn(void) {
+    return s_freeze;
+}
+
+void SceneFreeze_NewScene(void) {
+    /* A cube change or a load runs while frozen and sets the clock its new
+       timers count from; hold that clock, not the old scene's. */
+    if (s_freeze)
+        s_freezeRef = TimerRefHR;
+}
+
+/*══════════════════════════════════════════════════════════════════════════*/
 char NamePcxSave[ADELINE_MAX_PATH];
 S32 NumPcxSave = 0;
 
@@ -1614,6 +1644,14 @@ restartloop:
         U32 simFinalRef = TimerRefHR;
         U32 simSavedInput = Input;
         U32 simSavedLastInput = LastInput; // restored after the sub-step loop (see below)
+        if (SceneFreeze_IsOn()) {
+            /* The `freeze` verb (PERSO.H): no simulation, the clock held, and the
+               whole scene drawn again, so every frame is the same picture. */
+            TimerRefHR = s_freezeRef;
+            LastSimRefHR = s_freezeRef;
+            FirstTime = AFF_ALL_FLIP;
+            goto skip_simulation;
+        }
         if (FixedTimestep > 0) {
             // Plan this frame's sub-steps (count + sub-step clock anchor + the next-frame carry).
             // Timer_PlanSimSteps is the pure, unit-tested core (LIB386/SYSTEM/TIMER.CPP): it

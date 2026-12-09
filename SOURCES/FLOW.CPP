@@ -27,6 +27,7 @@ extern S32 FlagInfos;
 #endif
 
 T_FLOW *TabPartFlow;
+static S32 NbPartFlow = 0; /* records RESS_FLOW loaded, for FlowCount */
 
 S_PART_FLOW ListPartFlow[MAX_FLOWS];
 S_ONE_DOT *ListFlowDots;
@@ -109,6 +110,7 @@ U32 InitPartFlow() {
     if (n >= MAX_PART_FLOW) {
         Message("Warning: Tableau de flows trop petit !", TRUE);
     }
+    NbPartFlow = n;
 
     Cls(); // Efface message
     BoxUpdate();
@@ -121,6 +123,7 @@ U32 InitPartFlow() {
             FromLE16InPlace(&TabPartFlow[f], 15);
             FromLE32InPlace(&TabPartFlow[f].Flags, 1);
         }
+        NbPartFlow = (S32)(size / sizeof(T_FLOW));
     }
 #endif
 
@@ -157,6 +160,11 @@ void FreePartFlow() {
 //▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
 
 #define LoadPartFlow(num_flow) (TabPartFlow + num_flow)
+
+//▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+S32 FlowCount(void) {
+    return NbPartFlow;
+}
 
 //▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
 S_PART_FLOW *GetFirstFlowDispo(void) {
