@@ -37,7 +37,7 @@ The opcode hands the text to `Dial`, which spins in its own loops, pumping the c
 # Why it is load bearing
 
 - The script and the release-wait are the original game's, and both are correct for a player: a held key does not skip a line of dialogue the player has not read. The harness cannot change them without changing the game.
-- Every from-boot headless recipe routes around it, by `--load`, by `--demo`, by `skipmodals 1`, or by a press armed to land inside the modal. A recipe that does none of these spins at a full core until the timeout, and the timeout reads as a hang in the engine.
+- Every from-boot headless recipe routes around it, by `--load`, by `--demo`, by `skipmodals 1`, by a press armed to land inside the modal, or by a script that turns each page after `waitfor dialog` (two pages, in `test_boot_title.sh`). A recipe that does none of these spins at a full core until the timeout, and the timeout reads as a hang in the engine.
 - The same release-wait is why the `key` verb's delay argument is usually necessary rather than optional at every menu: whatever is held when a modal opens is masked.
 
 # What it does not tell you

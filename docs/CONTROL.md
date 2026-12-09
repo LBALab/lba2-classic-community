@@ -284,7 +284,7 @@ Console output is mirrored to stdout, so any command's output is readable from a
   headroom: the wall is ~3.9s of simulated time either way (244 ticks at `--fixed-dt 16`
   survive, 248 do not; 480 at dt 8 survive, 520 do not).
 
-  Three ways past it:
+  Four ways past it:
 
   ```bash
   # Start somewhere else: --load lands in another cube and never meets the script.
@@ -295,6 +295,10 @@ Console output is mirrored to stdout, so any command's output is readable from a
 
   # Or dismiss it: arm esc just before the dialogue opens.
   lba2cc --headless --fixed-dt 16 --exec-at 240 "key esc 40" --tick 300 --exit
+
+  # Or read it as a player does: turn each page once it is written.
+  lba2cc --headless --fixed-dt 16 \
+      --exec "waitfor dialog; key space 2; waitfor dialog; key space 2" --tick 300 --exit
   ```
 
   Arming the key early does **not** work. `--exec "key esc 400"` from tick 1 still hangs:
@@ -711,7 +715,7 @@ play it runs at the next tick, where `--exec-at` does. The conditions are in
 rules keep a walk honest:
 
 - **A menu condition means the menu takes the next key.** It holds only once every key the
-  harness holds is up, so an Enter after `waitfor cursor` is never swallowed by the Down still
+  harness holds or has armed is up, so an Enter after `waitfor cursor` is never swallowed by the Down still
   held; and a 1997 menu counts as up only after its first poll, past the latch that drops a key
   pressed as it opens.
 - **Two presses of one key stay two.** A `key` for a key still held or armed starts one poll

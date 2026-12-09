@@ -1069,7 +1069,7 @@ static long control_effective_ticks(void) {
 static U32 s_polls_since_tick = 0;
 /* A game tick has run (not the attract reel's): before one there is no play to be in. */
 static int s_game_ticked = 0;
-static int control_key_any_down(void); /* with the key holds, below */
+static int control_key_any_pressing(void); /* with the key holds, below */
 
 /* The game's own loop is ticking: at most the one poll MainLoop takes each tick, and not
    the attract reel, which ticks MainLoop with DemoSlide set. */
@@ -1114,14 +1114,17 @@ static int control_cond_word(const char *cond, const char *word, const char **re
 static void control_cond_describe(char *why, size_t cap) {
     char page[128], cursor[256];
     S32 isMain = 0;
-    if (Options_ScriptState(page, sizeof page, cursor, sizeof cursor))
+    S32 dial = Dial_ScriptState();
+    if (dial)
+        snprintf(why, cap, "%s", dial == 2 ? "dialog" : "dialog, still writing");
+    else if (Options_ScriptState(page, sizeof page, cursor, sizeof cursor))
         snprintf(why, cap, "menu %s, cursor %s", page, cursor);
     else if (GameMenu_ScriptState(&isMain, cursor, sizeof cursor))
         snprintf(why, cap, "%s, cursor %s", isMain ? "title" : "gamemenu", cursor);
     else if (control_in_play())
         snprintf(why, cap, "play");
     else
-        snprintf(why, cap, "none of the conditions (a dialogue, a cutscene, a fade?)");
+        snprintf(why, cap, "none of the conditions (a cutscene, a video, a fade?)");
 }
 
 /* The conditions themselves; control_script_condition adds what is on screen. */
@@ -1151,7 +1154,10 @@ static int control_script_condition_1(const char *cond, char *why, size_t cap) {
         return GameMenu_ScriptState(NULL, NULL, 0);
     if (control_cond_word(cond, "play", &arg) && !arg[0])
         return control_in_play();
-    snprintf(why, cap, "conditions are menu [page], cursor <row>, title, gamemenu, play");
+    /* A dialogue box with its page written, waiting for a key; the next one turns it. */
+    if (control_cond_word(cond, "dialog", &arg) && !arg[0])
+        return Dial_ScriptState() == 2;
+    snprintf(why, cap, "conditions are menu [page], cursor <row>, title, gamemenu, play, dialog");
     return -1;
 }
 
@@ -1159,9 +1165,11 @@ static int control_script_condition(const char *cond, char *why, size_t cap) {
     const char *arg;
     int got = control_script_condition_1(cond, why, cap);
     /* A menu is ready for the next key once the last one is up: the 1997 menus take no
-       Enter while the Down that moved the cursor is still held. Not for play, where a
-       script may be holding a walk while it waits. */
-    if (got > 0 && !control_cond_word(cond, "play", &arg) && control_key_any_down())
+       Enter while the Down that moved the cursor is still held. A key armed but not down
+       yet counts too, or a condition that holds before the key lands, as a dialogue's
+       page wait does, would let the script arm every press at once. Not for play, where
+       a script may be holding a walk while it waits. */
+    if (got > 0 && !control_cond_word(cond, "play", &arg) && control_key_any_pressing())
         got = 0;
     if (got == 0)
         control_cond_describe(why, cap);
@@ -1198,8 +1206,8 @@ static void control_script_hooks(void) {
         Console_EnsureRegistered();
         Console_RegisterCommandEx("onscreen", cmd_onscreen, "Say what a script's waitfor sees now",
                                   "onscreen",
-                                  "Prints the menu and the row under the cursor, the title menu, or "
-                                  "play, in the words waitfor takes.");
+                                  "Prints the menu and the row under the cursor, the title menu, a "
+                                  "dialogue, or play, in the words waitfor takes.");
     }
     Console_ScriptSetConditionHook(control_script_condition);
     Console_ScriptSetClock(control_script_clock);
@@ -2072,11 +2080,11 @@ void Control_KeyClear(void) {
     s_key_hold_count = 0;
 }
 
-/* A key the harness holds is down on this poll. */
-static int control_key_any_down(void) {
+/* A key the harness holds is down on this poll, or armed to go down later. */
+static int control_key_any_pressing(void) {
     int i;
     for (i = 0; i < s_key_hold_count; i++)
-        if (s_key_poll >= s_key_holds[i].start && s_key_poll < s_key_holds[i].end)
+        if (s_key_poll < s_key_holds[i].end)
             return 1;
     return 0;
 }

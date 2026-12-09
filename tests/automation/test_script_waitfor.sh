@@ -52,7 +52,7 @@ said=$(sed -n 's/^\[control\] onscreen: //p' "$tmp/walk.out" | paste -sd'|' -)
 
 # --- 4. failures -------------------------------------------------------------------------------
 run bogus 'wait 2\nwaitfor menuu\nhelp cube\n' --tick 40 --exit && fail "an unknown condition passed"
-grep -q 'waitfor menuu: conditions are menu \[page\], cursor <row>, title, gamemenu, play' "$tmp/bogus.err" \
+grep -q 'waitfor menuu: conditions are menu \[page\], cursor <row>, title, gamemenu, play, dialog' "$tmp/bogus.err" \
     || fail "an unknown condition did not say why: $(tail -2 "$tmp/bogus.err")"
 ! grep -q '^\[control\] cube - ' "$tmp/bogus.out" || fail "the line after a failed waitfor ran"
 
