@@ -115,6 +115,17 @@ void Init3DExtView(void) {
     SetLightVector(AlphaLight, BetaLight, 0);
 }
 
+/* EXTFOV.H. A gfx_fov change sets the projection again here, from MainLoop, and
+   redraws the whole frame on it. */
+void ExtFov_ApplyPending(void) {
+    if (!ExtFov_TakePending())
+        return;
+    if (CubeMode == CUBE_EXTERIEUR && PtrInit3DView != NULL) {
+        PtrInit3DView();
+        FirstTime = AFF_ALL_FLIP;
+    }
+}
+
 /*──────────────────────────────────────────────────────────────────────────*/
 // a appeler a chaque fois que l'on change de cube en 3d exterieur
 // pour réinitialiser la caméra et les pointeurs de fonctions

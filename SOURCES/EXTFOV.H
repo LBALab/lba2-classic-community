@@ -65,8 +65,13 @@ extern S32 ExtFov_NearClipNow(S32 clipNear);
 
 /* The projection set again for a change the console or the menu made, once per
  * MainLoop frame after its input poll, outside any modal that owns the
- * projection for its own 3D. */
+ * projection for its own 3D, and the frame redrawn on it. In an interior the
+ * change waits for the next exterior, which reads the setting on entry.
+ * Defined in EXTFUNC.CPP, which has the engine state it needs. */
 extern void ExtFov_ApplyPending(void);
+
+/* Whether a change is waiting for ExtFov_ApplyPending; asking clears it. */
+extern S32 ExtFov_TakePending(void);
 
 /* A pixel margin of the classic camera's off-screen snap: px scaled for an
  * exterior frame under the lock, px as it is otherwise (an interior's camera is
@@ -74,8 +79,8 @@ extern void ExtFov_ApplyPending(void);
 extern S32 ExtFov_Margin(S32 px, S32 exterior);
 
 /* The ExteriorFov row's hook (the boot table in CONFIG_FILE.CPP, which also
- * gives it its cvar and its More options row): a change asks for the full
- * redraw and leaves the projection to ExtFov_ApplyPending. */
+ * gives it its cvar and its More options row): a change leaves the projection
+ * and the redraw to ExtFov_ApplyPending. */
 extern void ExtFov_Changed(S32 value);
 
 #endif /* EXTFOV_H */
