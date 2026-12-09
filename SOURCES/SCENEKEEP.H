@@ -12,8 +12,13 @@ struct T_SETTING; /* SETTINGS.H; a pointer to a table needs no more */
  * put back at its authored start. Across an outdoor seam a couple of steps
  * either way are enough to see its people pop back to where they began.
  *
- * With scene_keep at N, the last N scenes left through a change-of-scene zone
- * are kept, and walking back into one through a zone resumes it instead. What
+ * With scene_keep at N, the last N outdoor scenes left across an outdoor
+ * scene's edge are kept, and walking back into one the same way resumes it
+ * instead. With scene_keep_indoors on as well, a scene left or entered through
+ * a door (an interior on either side of a change-of-scene zone) is kept and
+ * resumed too. Off, a door works as in the original: the street outside a house
+ * starts afresh when Twinsen comes back out, and a room when he comes back in,
+ * which is how a room a player has got stuck in is put back. What
  * is kept is what a save keeps of a scene (SaveContexteScene: its objects, the
  * patches its scripts made, its extras, zones, incrusts and flows), with its
  * cube variables, its little keys and its animated textures; it comes back the
@@ -37,6 +42,8 @@ struct T_SETTING; /* SETTINGS.H; a pointer to a table needs no more */
 
 /* How many scenes are kept (0 = off). */
 extern S32 SceneKeep;
+/* Whether scenes crossed into or out of through a door are kept too. */
+extern S32 SceneKeepIndoors;
 
 /* The cfg key, the console cvar and the table, for the surfaces that serve every
    setting (CONFIG_FILE.CPP, CONSOLE_CMD.CPP), as RETAILFIX.H's are. */

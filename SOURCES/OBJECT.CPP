@@ -1502,6 +1502,11 @@ static void SceneKeep_Leave(S32 oldcube) {
     if (FlagChgCube != 1 OR oldcube == NumCube)
         return;
 
+    /* An interior only with scene_keep_indoors: CubeMode is still the scene
+       left's here, LoadScene has not read the next. */
+    if (!SceneKeepIndoors AND CubeMode != CUBE_EXTERIEUR)
+        return;
+
     /* What is Twinsen's leaves with him, as it does when the scene is cleared. */
     ForgetMecaPingouinCounter();
     ptre = ListExtra;
@@ -1549,8 +1554,12 @@ static S32 SceneKeep_Arrive(void) {
     if (!EnteringKept)
         return FALSE;
 
+    /* Without scene_keep_indoors, a door on either side starts it afresh: an
+       outdoor scene kept from its edge and entered again from a house. */
+    S32 door = !SceneKeepIndoors AND(LastCubeMode != CUBE_EXTERIEUR OR CubeMode != CUBE_EXTERIEUR);
+
     /* Scene numbers are the game's, so another island's is another scene */
-    if (Entering.Island != Island OR Entering.Checksum != Checksum) {
+    if (Entering.Island != Island OR Entering.Checksum != Checksum OR door) {
         Forget(&Entering);
         EnteringKept = FALSE;
         return FALSE;

@@ -266,8 +266,9 @@ large new one. Buckets, decided 2026-10-19:
   Its own setting, off by default, outside the master row. Built as `scene_keep`
   (the setting in `SCENEKEEP.CPP`, the scenes kept by `ChangeCube` in `OBJECT.CPP`): a scene
   left through a zone is kept with the save's own scene code (`SaveContexteScene`) and resumed
-  with the load's, unless a game variable its scripts read changed while it was away. Off,
-  `ChangeCube` runs as it did.
+  with the load's, unless a game variable its scripts read changed while it was away. Outdoor
+  edges only; `scene_keep_indoors` adds doors, which change play (a room no longer resets on
+  the way back in). Off, `ChangeCube` runs as it did.
 - If it gets a setting, the original path keeps its own fixture. #707 notes that moving the
   arrival point makes every later position differ in a recording that crosses a boundary, so
   the setting off has to replay the committed recordings unchanged.
