@@ -53,17 +53,6 @@ static inline S32 ExtFov_NearClip(S32 lock, S32 clipNear, S32 h) {
     return clipNear * EXTFOV_BASE_H / h;
 }
 
-/* The frame measured in the view's pixels, 480 lines tall under the lock, for
- * whatever reasons about how much world is in view rather than how many pixels
- * show it. */
-static inline S32 ExtFov_ViewHeight(S32 lock, S32 h) {
-    return lock ? EXTFOV_BASE_H : h;
-}
-
-static inline S32 ExtFov_ViewWidth(S32 lock, S32 w, S32 h) {
-    return (lock && h > 0) ? w * EXTFOV_BASE_H / h : w;
-}
-
 /* px, a distance in 1997 pixels, in this frame's pixels: under the lock a world
  * distance spans h / 480 times as many of them. */
 static inline S32 ExtFov_Pixels(S32 lock, S32 px, S32 h) {

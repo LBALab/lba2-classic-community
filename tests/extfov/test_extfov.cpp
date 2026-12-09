@@ -1,6 +1,5 @@
 /* Host test for the exterior view lock's arithmetic (SOURCES/EXTFOV.H): the
- * focal and near clip Init3DExtView sets for a frame height, the view's size in
- * 480-line pixels the Auto camera and the storm reason with, and the classic
+ * focal and near clip Init3DExtView sets for a frame height, and the classic
  * camera's off-screen margins. All inline over plain values, so nothing here
  * boots the engine. */
 #include "EXTFOV.H"
@@ -16,8 +15,6 @@ static void test_off_is_the_fixed_focal(void) {
     ASSERT_EQ_INT(2000, ExtFov_NearClip(0, 3000, 720));
     ASSERT_EQ_INT(1333, ExtFov_NearClip(0, 3000, 1080));
     ASSERT_EQ_INT(3000, ExtFov_NearClip(0, 3000, 200));
-    ASSERT_EQ_INT(1080, ExtFov_ViewHeight(0, 1080));
-    ASSERT_EQ_INT(1920, ExtFov_ViewWidth(0, 1920, 1080));
     ASSERT_EQ_INT(80, ExtFov_Pixels(0, 80, 1080));
 }
 
@@ -25,9 +22,6 @@ static void test_off_is_the_fixed_focal(void) {
 static void test_on_at_the_base_height_is_the_original(void) {
     ASSERT_EQ_INT(600, ExtFov_Focal(1, 600, 480));
     ASSERT_EQ_INT(3000, ExtFov_NearClip(1, 3000, 480));
-    ASSERT_EQ_INT(480, ExtFov_ViewHeight(1, 480));
-    ASSERT_EQ_INT(640, ExtFov_ViewWidth(1, 640, 480));
-    ASSERT_EQ_INT(848, ExtFov_ViewWidth(1, 848, 480));
     ASSERT_EQ_INT(80, ExtFov_Pixels(1, 80, 480));
 }
 
@@ -46,16 +40,6 @@ static void test_the_near_clip_stays_put_under_the_lock(void) {
     ASSERT_EQ_INT(3000, ExtFov_NearClip(1, 3000, 200));
 }
 
-/* The view in 480-line pixels: 480 tall, as wide as the aspect makes it. */
-static void test_the_view_is_measured_in_480_line_pixels(void) {
-    ASSERT_EQ_INT(480, ExtFov_ViewHeight(1, 1080));
-    ASSERT_EQ_INT(853, ExtFov_ViewWidth(1, 1920, 1080)); /* 16:9 */
-    ASSERT_EQ_INT(853, ExtFov_ViewWidth(1, 1280, 720));  /* 16:9 */
-    ASSERT_EQ_INT(768, ExtFov_ViewWidth(1, 1280, 800));  /* 16:10, the Steam Deck */
-    ASSERT_EQ_INT(640, ExtFov_ViewWidth(1, 1024, 768));  /* 4:3 */
-    ASSERT_EQ_INT(1920, ExtFov_ViewWidth(1, 1920, 0));   /* no height yet: the frame as it is */
-}
-
 /* The classic camera's margins, 1997 pixels, in this frame's pixels. */
 static void test_the_margins_follow_the_focal(void) {
     ASSERT_EQ_INT(180, ExtFov_Pixels(1, 80, 1080));
@@ -69,7 +53,6 @@ int main(void) {
     RUN_TEST(test_on_at_the_base_height_is_the_original);
     RUN_TEST(test_the_focal_follows_the_height);
     RUN_TEST(test_the_near_clip_stays_put_under_the_lock);
-    RUN_TEST(test_the_view_is_measured_in_480_line_pixels);
     RUN_TEST(test_the_margins_follow_the_focal);
     TEST_SUMMARY();
     return test_failures != 0;

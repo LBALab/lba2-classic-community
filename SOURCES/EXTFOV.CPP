@@ -35,8 +35,13 @@ void ExtFov_ApplyPending(void) {
     if (!s_pending)
         return;
     s_pending = 0;
-    if (CubeMode == CUBE_EXTERIEUR && PtrInit3DView != NULL)
+    if (CubeMode == CUBE_EXTERIEUR && PtrInit3DView != NULL) {
         PtrInit3DView();
+        /* Again here: the redraw ExtFov_Changed asked for may already have been
+           drawn, by a modal's exit or the rest of the frame, on the projection
+           this replaces. */
+        FirstTime = AFF_ALL_FLIP;
+    }
 }
 
 S32 ExtFov_FocalNow(S32 focal) {

@@ -712,6 +712,16 @@ the console reads
 [rec] this recording predates RetailFixTerrainSeams: replaying at its value from before, 0 (yours: 1, given back when it ends)
 ```
 
+A setting the build no longer has cannot be borrowed, so a recording made with it on can replay
+differently. The one so far is the Auto camera's HD recompose, `cam_hd`, retired when the exterior
+view lock became the default: a recording made above 480 lines with the Auto camera and `cam_hd` on
+replays its camera without the recompose, and the console says so
+(`Control_WarnRetiredSettings` in [SOURCES/CONTROL.CPP](../SOURCES/CONTROL.CPP)):
+
+```
+[rec] this recording was made at 960x720 with the Auto camera's HD recompose (cam_hd), which this build no longer has; its camera will not replay as recorded
+```
+
 **The console is not recorded, and used to take the clock with it.** Its toggle arrives as an
 SDL key event rather than through the polled key table the recorder samples, so a replay never
 opens it. Two consequences, both found by replaying a real session and both now fixed:
