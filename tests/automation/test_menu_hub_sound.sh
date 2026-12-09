@@ -31,17 +31,28 @@ cfg_has() { tr -d '\r' <"$CFG" | grep -qx "$1"; } # lba2.cfg is written with CRL
 OUT="$(mktemp_ext .txt)"
 trap 'rm -f "$OUT"; _lib_cleanup' EXIT # and lib.sh's, which this one replaces
 
-# play <resolution> <language> <console commands>: the commands run once the save has settled.
+# play <resolution> <language> <console commands> [walk]: the commands run once the save has
+# settled. A walk is a script of its own, for a menu one of the commands opens (`ui`): that
+# command holds the commands' script until the menu closes, and the walk steps through it.
 play() {
+    local walkargs=()
+    [ -n "${4:-}" ] && walkargs=(--exec "$4")
     rm -f "$LOG" "$CFG"
     timeout "$LBA2_TEST_TIMEOUT" "$LBA2_BIN" --headless --no-autosave --language "$2" \
         --resolution "$1" --vsync on ${NO_PACE[@]+"${NO_PACE[@]}"} --load "$(engine_path "$SAVE")" \
-        --exec-at 60 "menutrace 1; menu_system 1; $3" --fixed-dt 16 --tick 300 --exit >"$OUT" 2>&1 \
+        --exec-at 60 "menutrace 1; menu_system 1; $3" ${walkargs[@]+"${walkargs[@]}"} --fixed-dt 16 --tick 300 --exit >"$OUT" 2>&1 \
         || fail "run '$3' at $1 in $2 returned non-zero"
     ! grep -q -- '--language: invalid' "$OUT" || fail "--language $2 was refused, so the run was in English"
     ! grep '^\[INFO\] menu: problem' "$LOG" || fail "the menu traced a problem"
     grep -q '\[INFO\] menu: open page=Options' "$LOG" || fail "F4 did not open the hub at $1 in $2"
 }
+# Each key waits for the menu to get where it leads: to <key> <row>; into <page>; step <key> <page>,
+# on the row.
+to() { printf 'key %s 2; waitfor cursor %s; ' "$1" "$2"; }
+into() { printf 'key enter 2; waitfor menu %s' "$1"; }
+step() { printf 'key %s 2; waitfor menu %s; ' "$1" "$2"; }
+HUB="waitfor menu Options; $(to down "Display and graphics")$(to down Sound)$(into Sound)" # its third row
+BACK="key esc 2; waitfor menu Options; key esc 2; waitfor play" # out to the hub, then play
 # The rows the cursor came to, in order, up to the first one named a second time; with a page,
 # from when that page opened.
 walk() {
@@ -64,7 +75,8 @@ says() { # says <row> <MENU_HELP id>
 }
 
 # 1. The hub. It opens on Language and interface and says so; Down five times comes round.
-play 640x480 English "key 61 3; key down 2 30; key down 2 40; key down 2 50; key down 2 60; key down 2 70; key esc 2 100"
+down=$(step down Options)
+play 640x480 English "key 61 3; waitfor menu Options; $down$down$down$down${down}key esc 2; waitfor play"
 hub=$(walk | paste -sd, -)
 want="Display and graphics,Sound,Controls and camera,Advanced and reset,Language and interface"
 [ "$hub" = "$want" ] || fail "Down on the hub came to '$hub', want '$want'"
@@ -77,7 +89,7 @@ says "Advanced and reset" MENU_HELP_ADVANCED_RESET
 grep -q '\[INFO\] menu: close options' "$LOG" || fail "Esc on the hub did not close the menu"
 
 # 2. Sound's rows, Down held until it comes round.
-play 640x480 English "key 61 3; key down 2 20; key down 2 25; key enter 2 30; key down 60 40; key esc 2 140; key esc 2 170"
+play 640x480 English "key 61 3; $HUB; key down 60; waitfor menu Sound; $BACK"
 grep -q '\[INFO\] menu: open page=Sound' "$LOG" || fail "Enter on the hub's third row did not open Sound"
 rows=$(walk Sound | paste -sd, -)
 want="Sound effects volume,Music volume,Reverse stereo,General volume"
@@ -88,24 +100,24 @@ says "Reverse stereo" MENU_HELP_REVERSE_STEREO
 says "General volume" MENU_HELP_MASTER
 
 # 3. Steps, and what lba2.cfg keeps of them.
-play 640x480 English "key 61 3; key down 2 20; key down 2 25; key enter 2 30; key left 2 40; key left 2 50; key up 2 60; \
-key right 2 70; key enter 2 80; key enter 2 90; key esc 2 120; key esc 2 150"
+play 640x480 English "key 61 3; $HUB; $(step left Sound)$(step left Sound)$(to up "Reverse stereo")\
+$(step right Sound)$(step enter Sound)$(step enter Sound)$BACK"
 sets=$(sed -n 's/^\[INFO\] menu: set //p' "$LOG" | paste -sd, -)
 want="master=119,master=111,reverse_stereo=On,reverse_stereo=Off,reverse_stereo=On"
 [ "$sets" = "$want" ] || fail "the steps set '$sets', want '$want'"
 cfg_has 'MasterVolume: 111' || fail "lba2.cfg does not hold the General volume set (111)"
 cfg_has 'ReverseStereo: 1' || fail "lba2.cfg does not hold Reverse stereo on"
 
-# 4. The hub, and Sound reached from it before the capture's frame, in every Text language.
+# 4. The hub, and Sound reached from it before the capture is taken, in every Text language.
 # The short codes: --language takes "Français" with its cedilla, not "Francais".
 captures=0
 for spot in 640x480:EN 1920x1080:EN 1920x1080:FR 1920x1080:DE 1920x1080:SP 1920x1080:IT 1920x1080:PO; do
     res=${spot%%:*} lang=${spot#*:}
     for page in Options Sound; do
         out="$(mktemp_ext .png)"
-        keys=""
-        [ "$page" = Sound ] && keys="key down 2 4; key down 2 8; key enter 2 12;"
-        play "$res" "$lang" "$keys ui menu-options $(engine_path "$out")"
+        walk=""
+        [ "$page" = Sound ] && walk=$HUB
+        play "$res" "$lang" "ui menu-options $(engine_path "$out")" "$walk"
         grep -q "\[INFO\] menu: open page=$page" "$LOG" || { rm -f "$out"; fail "$page did not open at $res in $lang"; }
         grep -q 'presented_matches_rendered=1' "$OUT" \
             || { rm -f "$out"; fail "$page at $res in $lang: the frame shown is not the frame drawn"; }
