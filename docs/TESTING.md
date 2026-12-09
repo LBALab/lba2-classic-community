@@ -227,7 +227,7 @@ Things that have caught camera work out:
 - **Run a new fixture against a build without the thing it guards** and confirm it fails there. Several passed at first because their setup never happened.
 - **Assert the cause when the symptom is unobservable.** The orbit realign runs in the input pass, before the camera update logs anything, so on a working engine the divergence it corrects leaves no trace.
 - **A `camtrace` row is a simulation step, not a rendered frame.** Under `--fixed-dt` above 16 one tick is several rows, so a motion's time is its rows times the step.
-- **Check at 480 and at a tall height.** The HD recompose is a no-op at 480, so a change measured at one height has not met the other's framing.
+- **Check at 480 and at a tall height.** With `gfx_fov` off a tall frame shows more world than at 480, so a change measured at one height has not met the other's framing.
 - **A render-only change can still reach state**: the hidden-hero recovery reads what was drawn. Compare every trace field the change does not show against the run with it off, as `test_camzone_blend.sh` does.
 - **Count steps from `$LBA2_USER_DIR/adeline.log`**, not the stdout capture, where lines collide with the console echo.
 

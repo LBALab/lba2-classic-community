@@ -270,8 +270,9 @@ static const T_SETTING BootSettings[] = {
     /* The exterior view (EXTFOV.H). Recorded: the original reads what is on
        screen, so the view decides game state at any height but 480. Added after
        the header carried every row, so a recording without it predates the
-       setting and replays on the fixed focal. */
-    {"ExteriorFov", NULL, "gfx_fov", &ExteriorFov, SETTING_TRUTHY, 0, 0, 1, NULL, NULL, ExtFov_Changed, NULL,
+       setting and replays on the fixed focal. On by default: off, a frame
+       taller than 480 lines shows more world than the original's view. */
+    {"ExteriorFov", NULL, "gfx_fov", &ExteriorFov, SETTING_TRUTHY, 1, 0, 1, NULL, NULL, ExtFov_Changed, NULL,
      "Exterior view: 0 the fixed focal (a taller frame shows more world), 1 keep the 1997 vertical view (detail "
      "grows with the height)",
      SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},

@@ -58,14 +58,19 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   save made on that frame kept the menu as its thumbnail
   ([#832](https://github.com/LBALab/lba2-classic-community/issues/832)).
 
-- An option to keep the original view outdoors at high resolutions, off by
-  default: `gfx_fov 1` in the console (`ExteriorFov: 1` in `lba2.cfg`, or
-  Options → Advanced options → More options, Graphics). Above 480 lines a
+- Outdoors, high resolutions keep the original view. Above 480 lines a
   taller window used to show more of the world around the same picture, with
-  more sky and a smaller Twinsen; with the option on it shows the 1997 height
-  of world, wider on a wide screen, in more detail. With it on the Auto camera
-  keeps its full distance at high resolutions
+  more sky and a smaller Twinsen; it now shows the 1997 height of world, wider
+  on a wide screen, in more detail. At 640x480 nothing changes. `gfx_fov 0` in
+  the console (`ExteriorFov: 0` in `lba2.cfg`, or Options → Advanced options →
+  More options, Graphics) gives the earlier view
   ([#734](https://github.com/LBALab/lba2-classic-community/issues/734)).
+
+- The Auto camera keeps the same distance and angle at every resolution. At
+  high resolutions it used to move in closer and look down more steeply, to
+  make up for the taller view, which the original view above now answers. The
+  `cam_hd`, `cam_hd_cap`, `cam_hd_pitch`, `cam_hd_dist` and `cam_hd_lean`
+  settings are gone, and their lines in an `lba2.cfg` are ignored.
 
 ### Game data, config, and UX
 

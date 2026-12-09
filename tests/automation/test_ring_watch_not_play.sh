@@ -29,16 +29,15 @@ esac
 ring_check_rows
 
 # Settings no scene here moves, and why. Each passes the world check vacuously, so the list is
-# the honest edge of what this fixture shows. The first four act on the two adjustments the Quirk
-# docs/knowledge/quirks/affgrilleext-sets-the-camera-from-the-globals.md shows never reach the
-# frame: the HD recompose's pitch steepen and the ground lift, both applied around
-# CameraCenter(3) and overwritten when the terrain is drawn. Should either become live, its
-# rows move the camera here and the pass line names them, so the list can shrink.
+# the honest edge of what this fixture shows. The first three act on the adjustment the Quirk
+# docs/knowledge/quirks/affgrilleext-sets-the-camera-from-the-globals.md shows never reaches the
+# frame: the ground lift, applied around CameraCenter(3) and overwritten when the terrain is
+# drawn. Should it become live, its rows move the camera here and the pass line names them, so
+# the list can shrink.
 RING_UNEXERCISED="
-cam_hd_pitch      the recompose's pitch steepen, overwritten before the frame is drawn
-cam_ground        the ground lift, overwritten the same way
+cam_ground        the ground lift, overwritten before the frame is drawn
 cam_ground_clear  the ground lift's height
-cam_manual_hold   how long a manual nudge holds off those two
+cam_manual_hold   how long a manual nudge holds it off
 cam_zone_height   acts only while a flat shot, or one with a hill behind it, has the camera; no scene here has one
 cam_zone_anchor   holds a latching shot's world yaw, which cam_world_anchor (on by default) already holds
 "

@@ -104,7 +104,7 @@ The dispatch fires when the hero is `NumObjFollow` and `ZONE_ON` is set, and the
 `CameraZone` gates three behaviours besides the angle, and anything that suppresses or bypasses zones inherits all of them:
 
 - **The hidden-hero recovery.** When the hero is fully masked, the engine recentres, unless `CameraZone` is set ([OBJECT.CPP](../SOURCES/OBJECT.CPP)): an authored shot is assumed deliberate.
-- **The follow update, for that frame.** `UpdateFollowCameraExt` runs inside `if (!CameraZone)` ([PERSO.CPP](../SOURCES/PERSO.CPP)), so on the frame a zone claims the view its writes reach the screen untouched. The HD recompose still applies on every later frame the shot holds.
+- **The follow update, for that frame.** `UpdateFollowCameraExt` runs inside `if (!CameraZone)` ([PERSO.CPP](../SOURCES/PERSO.CPP)), so on the frame a zone claims the view its writes reach the screen untouched.
 - **The recentre input.** `I_RETURN` does nothing inside a zone.
 
 `FlagCameraForcee` outlives the zone: the off-screen path clears it and restores `AlphaCam` / `GammaCam` / `VueDistance` to the `VueCamera` presets, which is how the classic camera gives a forced shot's parameters back.
@@ -232,15 +232,9 @@ The Auto camera applies its view with `CameraCenter(3)`: current globals only, w
 - **Tilt:** the Camera-level inputs (`I_CAMERA_LEVEL_PLUS` / `I_CAMERA_LEVEL_MOINS`, numpad `+` / `-` and Page Up / Page Down by default) move `AlphaCam` freely in 150–600 instead of switching between the two `VueCamera` presets, every frame while held. Being an input action, it follows rebinding.
 - **Zoom and pan** read raw scancodes through `CheckKey` in `GereExtKeys`, so they cannot be rebound.
 
-### HD recompose (tall render heights)
+### Tall render heights
 
-The exterior projection has a fixed focal (`ChampX`/`ChampZ` = 600), so a taller framebuffer shows more vertical field of view instead of zooming: the frame fills with sky and the hero shrinks ([WIDESCREEN.md](WIDESCREEN.md), "Vertical framing at HD"). With `k = view height / 480`, each apply pulls the boom in, steepens the pitch and shortens the forward lean in proportion to `k - 1`, so every term is a no-op at 480. The view height is the frame's, or 480 under the exterior view lock (`ExteriorFov`, `ExtFov_ViewHeightNow` in [SOURCES/EXTFOV.CPP](../SOURCES/EXTFOV.CPP)), which scales the focal with the height instead and so removes the extra vertical view the recompose exists to correct: under it the recompose stands down at every resolution.
-
-- **Render-time only.** The player's `AlphaCam` and `FollowCamBaseDist` are adjusted for the `CameraCenter(3)` call and restored.
-- **Auto path only**, never in a camera zone, the classic camera or an interior.
-- **Tunable live:** `cam_hd` (master), `cam_hd_pitch`, `cam_hd_dist`, `cam_hd_lean`, and `cam_hd_cap`, which caps the strength so tall resolutions converge. `FollowCamHDExcess()` ([FOLLOWCAM.CPP](../SOURCES/FOLLOWCAM.CPP)) returns the excess the apply path scales by.
-
-Pitch saturates at the `AlphaCam` clamp (600), leaving a widescreen horizon band on open vistas. Tuned for about 720p; at 1080p the strength over-reaches and terrain near-clipping shows (a per-cell near-plane clip of the terrain grid is the real fix). The pitch steepen does not reach the frame today; see [Open work](#open-work).
+The exterior projection has a fixed focal (`ChampX`/`ChampZ` = 600), so with `gfx_fov` off a taller framebuffer shows more vertical field of view instead of zooming: the frame fills with sky and the hero shrinks ([WIDESCREEN.md](WIDESCREEN.md), "Vertical framing at HD"). The Auto camera keeps its distance and pitch at every height. `gfx_fov 1` (`ExteriorFov`, [GFX_OPTIONS.md](GFX_OPTIONS.md)) scales the focal with the height instead, so the frame shows the 1997 view at any resolution. An HD recompose (`cam_hd`) that pulled the boom in and steepened the pitch at tall heights was retired with it.
 
 ### Ground clearance
 
@@ -263,7 +257,7 @@ Only the pitch is taken from the search: the classic search also moves the targe
 
 ### Manual-override fade
 
-The HD recompose's pitch and the ground clearance's re-aim would fight a manual tilt. Any manual nudge arms `FollowCamManualHold` (in `ApplyManualCameraNudge`), which drives an `autoFactor` to 0 so the pitch assist yields while the player drives, then eases back over `FollowCamManualHoldFrames` (`cam_manual_hold`, default 45 frames, bounded to 600 because the fade multiplies the counter by 100). The boom pull-in and lean are not faded, so grabbing the stick does not pop the camera out.
+The ground clearance's re-aim would fight a manual tilt. Any manual nudge arms `FollowCamManualHold` (in `ApplyManualCameraNudge`), which drives an `autoFactor` to 0 so the pitch assist yields while the player drives, then eases back over `FollowCamManualHoldFrames` (`cam_manual_hold`, default 45 frames, bounded to 600 because the fade multiplies the counter by 100).
 
 ### Performance
 
@@ -296,10 +290,6 @@ Changing a default that a release has shipped means a move: the cfg writer persi
 | `cam_recenter_drift` | `FollowCamDriftDivisor` | 24 | pan drift divisor (higher is gentler); also paces `cam_zone_return` |
 | `cam_world_return` | `FollowCamWorldReturn` | 700 | `cam_world_anchor` with `cam_hold_angle 0`: units walked that pace the return |
 | `cam_obstruct_hurry` | `FollowCamObstructHurryDivisor` | 10 | `cam_obstruct`: ease divisor while the hero is hidden (1 = cut) |
-| `cam_hd_cap` | `FollowCamHDExcessCap` | 0 | cap on the recompose's strength (0 = none) |
-| `cam_hd_pitch` | `FollowCamHDPitchGain` | 180 | recompose pitch, `AlphaCam` units per 1.0 of `k - 1` |
-| `cam_hd_dist` | `FollowCamHDDistGain` | 27 | recompose boom pull, % per 1.0 of `k - 1` |
-| `cam_hd_lean` | `FollowCamHDLeanGain` | 45 | recompose forward-lean cut, % per 1.0 of `k - 1` |
 | `cam_ground_clear` | `FollowCamGroundClearance` | 600 | keep the sight line this far above terrain |
 | `cam_manual_hold` | `FollowCamManualHoldFrames` | 45 | frames the pitch assist yields after a manual nudge |
 
@@ -311,12 +301,12 @@ The mouse and stick settings (`cam_mouse*`, `cam_stick*`, `cam_smooth`, `cam_gli
 - **Drop what latches, leave what eases.** At a discontinuity (a scene change, a camera zone, a recentre), state that converges by itself (`FollowCamEyeLift`, the spring arm) is left alone: carrying a stale value costs a short glide, zeroing it costs a jump. State that does not converge (`FollowCamTargetBeta`, the re-engage and manual-hold counters, the orbit follow-through) must be reset, or it discharges against a situation it was never measured in.
 - **Render-time pitch goes through `FollowCamRenderExtraPitch()`.** `AffGrilleExt` ([EXTFUNC.CPP](../SOURCES/EXTFUNC.CPP)) sets the camera again from the globals before it draws, so a change applied around the update's `CameraCenter(3)` and put back never reaches the frame.
 - **A new `cam_` setting says what it was before it.** Its row ends `SETTING_BEFORE(v)` when it switches a behaviour on (`v` switches it off), or `SETTING_BEFORE_NONE` when it only tunes another; `make settings-before-check` refuses a row that says neither. With every new behaviour off, the camera's state matches the build without it frame for frame, and the fixtures check that.
-- **Check at 480 and at a tall height.** Every recompose term is a no-op at 480, so a change measured at only one height is half measured.
+- **Check at 480 and at a tall height, with `gfx_fov` off and on.** Off, a tall frame shows more world around the camera than at 480, so a change measured at only one height is half measured.
 
 ## Open work
 
-- **Render-time adjustments that do not reach the frame:** the recompose's pitch steepen and the ground lift are applied around the update's `CameraCenter(3)` and overwritten when `AffGrilleExt` sets the camera from the globals. Making them live changes what every player at a tall resolution sees, so it is a decision of its own.
-- **1080p framing and terrain near-clipping**, and widening the manual `AlphaCam` / `FollowCamBaseDist` clamps with `k` for fine control at tall heights.
+- **A render-time adjustment that does not reach the frame:** the ground lift is applied around the update's `CameraCenter(3)` and overwritten when `AffGrilleExt` sets the camera from the globals. Making it live changes what every player sees, so it is a decision of its own.
+- **Widening the manual `AlphaCam` / `FollowCamBaseDist` clamps with `k` for fine control at tall heights.
 - **Scenery occlusion and clipping:** #363.
 - **Mouse follow-through:** #514.
 - **Rebinding zoom and pan**, which read raw scancodes.
@@ -337,7 +327,6 @@ The mouse and stick settings (`cam_mouse*`, `cam_stick*`, `cam_smooth`, `cam_gli
 | Auto camera update      | SOURCES/FOLLOWCAM.CPP      | `UpdateFollowCameraExt`, `FollowCamResetToView`, `FollowCamSyncTarget`; interface in `FOLLOWCAM.H` |
 | FollowCamera state      | SOURCES/FOLLOWCAM.CPP      | `FollowCamera`, `FollowCamBaseDist`; `FollowCamEffectiveDist` (spring arm, private to the file) |
 | Follow cam tuning       | SOURCES/FOLLOWCAM_CFG.H    | All `FOLLOW_CAM_*` build-time constants                                             |
-| Auto cam HD recompose   | SOURCES/FOLLOWCAM.CPP, FOLLOWCAM_CFG.H | `FollowCamHDExcess`, `FollowCamHD{Recompose,PitchGain,DistGain,LeanGain}`, `cam_hd*` cvars |
 | Ground clearance        | SOURCES/FOLLOWCAM.CPP, FOLLOWCAM_CFG.H | `FollowCamEyeLift`, `FollowCamGroundSettling`, `FollowCamGround`, `FollowCamGroundClearance`, `cam_ground*` cvars |
 | Orbit gesture state     | SOURCES/EXTFUNC.CPP        | `FollowCamAdoptAngle`, `FollowCamForgetManualGesture`, `ApplyManualCameraNudge`, `cam_glide` |
 | Camera zone dispatch    | SOURCES/OBJECT.CPP         | `SetZoneCamera`, `ZONE_ON` / `ZONE_ACTIVE` / `ZONE_OBLIGATOIRE` (COMMON.H), `AllCameras` |

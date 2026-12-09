@@ -15,14 +15,12 @@
  * ExteriorFov keeps the original's vertical view instead. On, the focal follows
  * the height, 600 * h / 480, so the frame shows the 1997 height of world and
  * only the width grows with the aspect ratio; detail grows with the resolution,
- * 2.25 times at 1080 lines. Three things that compensated the taller view stand
- * down with it. The near clip, moved in with the height so the ground a taller
- * frustum reached was not culled, is back at CLIP_NEAR. The Auto camera's HD
- * recompose (cam_hd), which pulled the boom in to fill the frame, reads the
- * view's height rather than the frame's and does nothing. The classic camera's
- * off-screen margins, in pixels, follow the focal so the snap fires at the 1997
- * distance from the edge. Off, the default, is byte-identical to the engine
- * without the setting; at 480 lines the setting changes nothing either way.
+ * 2.25 times at 1080 lines. The near clip, moved in with the height so the
+ * ground a taller frustum reached was not culled, is back at CLIP_NEAR with it,
+ * and the classic camera's off-screen margins, in pixels, follow the focal so
+ * the snap fires at the 1997 distance from the edge. On by default; off is
+ * byte-identical to the engine without the setting; at 480 lines the setting
+ * changes nothing either way.
  *
  * Recorded: the original reads what is on screen (the lightning spell strikes
  * the enemies drawn, a life script tests a drawn actor, the classic camera
@@ -75,7 +73,6 @@ static inline S32 ExtFov_Pixels(S32 lock, S32 px, S32 h) {
 /* The same for the live framebuffer. */
 extern S32 ExtFov_FocalNow(S32 focal);
 extern S32 ExtFov_NearClipNow(S32 clipNear);
-extern S32 ExtFov_ViewHeightNow(void);
 
 /* The projection set again for a change the console or the menu made, once per
  * MainLoop frame after its input poll, outside any modal that owns the

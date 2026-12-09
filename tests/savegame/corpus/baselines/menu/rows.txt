@@ -77,18 +77,13 @@ cfg RetailFixes: 1 -> 0
 set fix_bugs=No
 cfg RetailFixes: 1 -> 0
 # More options
-rows cam_recenter_delay,cam_recenter_drift,cam_scene_carry,cam_zone_skip,cam_obstruct,cam_obstruct_hurry,cam_hd,cam_hd_cap,cam_hd_pitch,cam_hd_dist,cam_hd_lean,cam_ground,cam_ground_clear,cam_manual_hold,cam_hold_angle,cam_zone_return,cam_zone_anchor,cam_zone_height,cam_world_anchor,cam_world_return,cam_ease_ms,cam_target_ms,cam_shot_blend_ms,mouse_confine,cam_mouse,cam_mouse_drag,cam_mouse_x,cam_mouse_y,cam_mouse_invert,cam_mouse_div,cam_smooth,cam_glide,pad_deadzone,cam_stick_analog,cam_stick_x,cam_stick_y,cam_stick_invert,cam_stick_max_x,cam_stick_max_y,gfx_renderer,gpu_texfilter,quality,gpuscene,snd_cd,scene_keep,scene_keep_indoors,fix_retail,fix_found_obj_walk,fix_terrain_seams,fix_penguin_pickups,fix_wannies_clover,fix_shared_clover,fix_jetpack_turn,fix_bazaar_holomap
+rows cam_recenter_delay,cam_recenter_drift,cam_scene_carry,cam_zone_skip,cam_obstruct,cam_obstruct_hurry,cam_ground,cam_ground_clear,cam_manual_hold,cam_hold_angle,cam_zone_return,cam_zone_anchor,cam_zone_height,cam_world_anchor,cam_world_return,cam_ease_ms,cam_target_ms,cam_shot_blend_ms,mouse_confine,cam_mouse,cam_mouse_drag,cam_mouse_x,cam_mouse_y,cam_mouse_invert,cam_mouse_div,cam_smooth,cam_glide,pad_deadzone,cam_stick_analog,cam_stick_x,cam_stick_y,cam_stick_invert,cam_stick_max_x,cam_stick_max_y,gfx_renderer,gpu_texfilter,quality,gpuscene,gfx_fov,snd_cd,scene_keep,scene_keep_indoors,fix_retail,fix_found_obj_walk,fix_terrain_seams,fix_penguin_pickups,fix_wannies_clover,fix_shared_clover,fix_jetpack_turn,fix_bazaar_holomap
 ## right
 set cam_recenter_delay=65
 set cam_recenter_drift=25
 set cam_scene_carry=Off
 set cam_zone_skip=Off
 set cam_obstruct=Off
-set cam_hd=Off
-set cam_hd_cap=5
-set cam_hd_pitch=185
-set cam_hd_dist=28
-set cam_hd_lean=46
 set cam_ground=Off
 set cam_ground_clear=650
 set cam_manual_hold=50
@@ -124,6 +119,7 @@ refused gfx_renderer=SDL3 GPU
 set gpu_texfilter=Off
 set quality=2
 set gpuscene=On
+set gfx_fov=Off
 set snd_cd=74
 set scene_keep=1
 set scene_keep_indoors=On
@@ -136,15 +132,11 @@ set fix_shared_clover=Off
 set fix_jetpack_turn=Off
 set fix_bazaar_holomap=Off
 cfg CDVolume: 66 -> 74
+cfg ExteriorFov: 1 -> 0
 cfg FollowCamDriftDivisor: 24 -> 25
 cfg FollowCamEaseMs: 300 -> 350
 cfg FollowCamGround: 1 -> 0
 cfg FollowCamGroundClearance: 600 -> 650
-cfg FollowCamHDDistGain: 27 -> 28
-cfg FollowCamHDExcessCap: 0 -> 5
-cfg FollowCamHDLeanGain: 45 -> 46
-cfg FollowCamHDPitchGain: 180 -> 185
-cfg FollowCamHDRecompose: 1 -> 0
 cfg FollowCamHoldAngle: 0 -> 1
 cfg FollowCamManualHoldFrames: 45 -> 50
 cfg FollowCamObstruct: 1 -> 0
@@ -194,10 +186,6 @@ set cam_scene_carry=Off
 set cam_zone_skip=Off
 set cam_obstruct=Off
 set cam_obstruct_hurry=9
-set cam_hd=Off
-set cam_hd_pitch=175
-set cam_hd_dist=26
-set cam_hd_lean=44
 set cam_ground=Off
 set cam_ground_clear=550
 set cam_manual_hold=40
@@ -232,6 +220,7 @@ set gfx_renderer=Software
 refused gfx_renderer=OpenGL/ES
 set gpu_texfilter=Off
 set gpuscene=On
+set gfx_fov=Off
 set snd_cd=58
 set scene_keep_indoors=On
 set fix_retail=No
@@ -243,14 +232,11 @@ set fix_shared_clover=Off
 set fix_jetpack_turn=Off
 set fix_bazaar_holomap=Off
 cfg CDVolume: 66 -> 58
+cfg ExteriorFov: 1 -> 0
 cfg FollowCamDriftDivisor: 24 -> 23
 cfg FollowCamEaseMs: 300 -> 250
 cfg FollowCamGround: 1 -> 0
 cfg FollowCamGroundClearance: 600 -> 550
-cfg FollowCamHDDistGain: 27 -> 26
-cfg FollowCamHDLeanGain: 45 -> 44
-cfg FollowCamHDPitchGain: 180 -> 175
-cfg FollowCamHDRecompose: 1 -> 0
 cfg FollowCamHoldAngle: 0 -> 1
 cfg FollowCamManualHoldFrames: 45 -> 40
 cfg FollowCamObstruct: 1 -> 0

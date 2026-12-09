@@ -127,8 +127,6 @@ struct RowDef {
 };
 static const RowDef kRowDefs[] = {
     {"cam_recenter_delay", TUNING_NUMBER, 5, {NULL}, false, false, NULL},
-    {"cam_hd_cap", TUNING_NUMBER, 5, {NULL}, false, false, NULL},
-    {"cam_hd_pitch", TUNING_NUMBER, 5, {NULL}, false, false, NULL},
     {"cam_ground_clear", TUNING_NUMBER, 50, {NULL}, false, false, NULL},
     {"cam_manual_hold", TUNING_NUMBER, 5, {NULL}, false, false, NULL},
     {"cam_zone_anchor", TUNING_TOGGLE, 1, {NULL}, true, false, NULL},

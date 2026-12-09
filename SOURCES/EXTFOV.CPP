@@ -5,7 +5,7 @@
 
 /* See EXTFOV.H. */
 
-S32 ExteriorFov = 0;
+S32 ExteriorFov = 1;
 
 /* The value the live exterior projection was last set from, so a write of the
    same value (a replay's borrow of 0 over the player's 0 and its return, or the
@@ -46,10 +46,6 @@ S32 ExtFov_FocalNow(S32 focal) {
 
 S32 ExtFov_NearClipNow(S32 clipNear) {
     return ExtFov_NearClip(ExteriorFov, clipNear, (S32)ModeDesiredY);
-}
-
-S32 ExtFov_ViewHeightNow(void) {
-    return ExtFov_ViewHeight(ExteriorFov, (S32)ModeDesiredY);
 }
 
 S32 ExtFov_Margin(S32 px, S32 exterior) {
