@@ -1132,8 +1132,12 @@ static int control_script_condition_1(const char *cond, char *why, size_t cap) {
     char page[128], cursor[256];
     const char *arg;
     S32 isMain = 0;
+    /* A dialogue opened over a menu has the frame and takes the keys. */
+    const int dialog = Dial_ScriptState() != 0;
 
     if (control_cond_word(cond, "menu", &arg)) {
+        if (dialog)
+            return 0;
         if (!Options_ScriptState(page, sizeof page, NULL, 0))
             return 0;
         return !arg[0] || control_cond_equal(page, arg);
@@ -1143,15 +1147,17 @@ static int control_script_condition_1(const char *cond, char *why, size_t cap) {
             snprintf(why, cap, "name the row: waitfor cursor <row>");
             return -1;
         }
+        if (dialog)
+            return 0;
         if (Options_ScriptState(NULL, 0, cursor, sizeof cursor) ||
             GameMenu_ScriptState(&isMain, cursor, sizeof cursor))
             return control_cond_equal(cursor, arg);
         return 0;
     }
     if (control_cond_word(cond, "title", &arg) && !arg[0])
-        return GameMenu_ScriptState(&isMain, NULL, 0) && isMain;
+        return !dialog && GameMenu_ScriptState(&isMain, NULL, 0) && isMain;
     if (control_cond_word(cond, "gamemenu", &arg) && !arg[0])
-        return GameMenu_ScriptState(NULL, NULL, 0);
+        return !dialog && GameMenu_ScriptState(NULL, NULL, 0);
     if (control_cond_word(cond, "play", &arg) && !arg[0])
         return control_in_play();
     /* A dialogue box with its page written, waiting for a key; the next one turns it. */
@@ -1164,15 +1170,23 @@ static int control_script_condition_1(const char *cond, char *why, size_t cap) {
 static int control_script_condition(const char *cond, char *why, size_t cap) {
     const char *arg;
     int got = control_script_condition_1(cond, why, cap);
+    int pressing = 0;
     /* A menu is ready for the next key once the last one is up: the 1997 menus take no
-       Enter while the Down that moved the cursor is still held. A key armed but not down
-       yet counts too, or a condition that holds before the key lands, as a dialogue's
-       page wait does, would let the script arm every press at once. Not for play, where
-       a script may be holding a walk while it waits. */
-    if (got > 0 && !control_cond_word(cond, "play", &arg) && control_key_any_pressing())
+       Enter while the Down that moved the cursor is still held. A key asked for at once
+       but not down yet counts too, or a condition that holds before the key lands, as a
+       dialogue's page wait does, would let the script arm every press at once. Not for
+       play, where a script may be holding a walk while it waits. */
+    if (got > 0 && !control_cond_word(cond, "play", &arg) && control_key_any_pressing()) {
         got = 0;
-    if (got == 0)
+        pressing = 1;
+    }
+    if (got == 0) {
         control_cond_describe(why, cap);
+        if (pressing) {
+            size_t n = strlen(why);
+            snprintf(why + n, cap - n, "; a key the script pressed is not up yet");
+        }
+    }
     return got;
 }
 
@@ -2047,6 +2061,7 @@ typedef struct {
     U32 scancode;
     U32 start; /* first poll the key is down (inclusive) */
     U32 end;   /* first poll it is up (exclusive)        */
+    U8 now;    /* asked for at once, not for a later poll */
 } T_ControlKeyHold;
 
 static T_ControlKeyHold s_key_holds[CONTROL_KEY_MAX_HOLDS];
@@ -2080,12 +2095,17 @@ void Control_KeyClear(void) {
     s_key_hold_count = 0;
 }
 
-/* A key the harness holds is down on this poll, or armed to go down later. */
+/* A key the harness holds is down on this poll, or was asked for at once and has not
+   gone down and up yet (it lands on the next poll, or after a press of the same key).
+   A key armed for a later poll counts only once it is down. */
 static int control_key_any_pressing(void) {
     int i;
-    for (i = 0; i < s_key_hold_count; i++)
-        if (s_key_poll < s_key_holds[i].end)
+    for (i = 0; i < s_key_hold_count; i++) {
+        if (s_key_poll >= s_key_holds[i].end)
+            continue;
+        if (s_key_holds[i].now || s_key_poll >= s_key_holds[i].start)
             return 1;
+    }
     return 0;
 }
 
@@ -2095,6 +2115,7 @@ U32 Control_KeyPollCount(void) {
 
 int Control_KeyHold(U32 scancode, U32 delayPolls, U32 durPolls) {
     int r, w = 0;
+    const U8 now = delayPolls == 0;
 
     /* Scancode 0 is SDL_SCANCODE_UNKNOWN, and it is also the filler in every unset
        DefKeys/GamepadKeys Key2 slot, so holding it would light up most of the input
@@ -2144,6 +2165,7 @@ int Control_KeyHold(U32 scancode, U32 delayPolls, U32 durPolls) {
        one-poll hold never fires at all. */
     s_key_holds[s_key_hold_count].start = s_key_poll + delayPolls + 1;
     s_key_holds[s_key_hold_count].end = s_key_poll + delayPolls + 1 + durPolls;
+    s_key_holds[s_key_hold_count].now = now;
     s_key_hold_count++;
     return 1;
 }

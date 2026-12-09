@@ -95,9 +95,9 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   there was no way to read one without changing it.
 - A script's `waitfor dialog` waits until a dialogue box has written its page
   and waits for a key, so a headless run can read through a dialogue as a
-  player does, such as New Game's opening one. A `waitfor` right after a
-  `key` now also waits for that key to go down and up again, where it could
-  go on before the key was pressed.
+  player does, such as New Game's opening one. A `waitfor` for a menu or a
+  dialogue right after a `key` now also waits for that key to go down and up
+  again, where it could go on before the key was pressed.
 
 - The new menu's baseline check no longer fails on every build but the one
   its pictures came from: the Console row on Advanced and reset shows the

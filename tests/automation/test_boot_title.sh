@@ -8,7 +8,8 @@
 #      from there, and the run ends on it at exit 0 in the save's cube.
 #   3. New Game from the title starts a new game, through the intro, with nothing in hand, and
 #      the script turns the opening scene's two dialogue pages with `waitfor dialog` and a key
-#      each, so play goes on past the dialogue to the end of the budget.
+#      each, so play goes on past the dialogue to the end of the budget. A key armed for a
+#      much later poll holds none of the conditions up.
 #   4. --boot logos shows both logos first and still reaches the title.
 #   5. --boot with --load is refused: the title is where the game gets picked; so is --demo,
 #      whose ticks are all the attract reel's.
@@ -59,7 +60,8 @@ grep -q '^\[control\] Island: 0  Cube: 42 ' "$tmp/resume.out" || fail "Resume Ga
 # --- 3. New Game -------------------------------------------------------------------------------
 # The opening scene's dialogue opens about 4 seconds in (tick ~245 at 16 ms) and waits for a key.
 page='waitfor dialog\nonscreen\nkey space 2\n'
-boot new "waitfor title\nkey down 2\nwaitfor cursor New Game\nkey enter 2\n$page${page}waitfor play\nonscreen\n" \
+# An F13 armed for far later must not hold up the conditions: only a key asked for now does.
+boot new "key 104 1 1000000\nwaitfor title\nkey down 2\nwaitfor cursor New Game\nkey enter 2\n$page${page}waitfor play\nonscreen\n" \
     --boot title --verbose --tick 300 --dump-state "$(engine_path "$tmp/new.json")" --exit \
     || fail "New Game failed: $(tail -2 "$tmp/new.err")"
 grep -q "modal: PlayAcf 'INTRO'" "$tmp/new.err" || fail "New Game did not play the intro"

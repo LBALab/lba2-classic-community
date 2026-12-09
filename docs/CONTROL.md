@@ -714,8 +714,9 @@ play it runs at the next tick, where `--exec-at` does. The conditions are in
 [CONSOLE.md](CONSOLE.md#scripts); `onscreen` prints what is on screen in their words. Three
 rules keep a walk honest:
 
-- **A menu condition means the menu takes the next key.** It holds only once every key the
-  harness holds or has armed is up, so an Enter after `waitfor cursor` is never swallowed by the Down still
+- **A menu condition means the menu takes the next key.** It, and `dialog`, hold only once
+  every key the harness holds is up, and every key asked for now has gone down and up (one
+  armed for a later poll counts once it is down; `play` ignores keys), so an Enter after `waitfor cursor` is never swallowed by the Down still
   held; and a 1997 menu counts as up only after its first poll, past the latch that drops a key
   pressed as it opens.
 - **Two presses of one key stay two.** A `key` for a key still held or armed starts one poll
