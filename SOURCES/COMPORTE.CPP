@@ -7,6 +7,7 @@
  *══════════════════════════════════════════════════════════════════════════*/
 
 #include "C_EXTERN.H"
+#include <3D/CAMERA.H> /* IsoScale: thumbnails at the 1997 scale */
 
 #include "INPUT.H"
 #include "MENU_INPUT.H"
@@ -194,7 +195,12 @@ void DrawObjComportement(S32 x0, S32 y0, S32 x1, S32 y1,
     ptrobj3d->Z = 0;
     ptrobj3d->Beta = beta;
 
+    /* A menu thumbnail, not the room: drawn at the 1997 scale whatever the
+       interior view's (ISOVIEW.H), which is put back for the scene. */
+    S32 isoScale = IsoScale;
+    SetIsoScale(ISO_SCALE_ONE);
     ObjectDisplay(ptrobj3d); //	Animated
+    SetIsoScale(isoScale);
 }
 
 /*──────────────────────────────────────────────────────────────────────────*/

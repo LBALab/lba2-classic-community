@@ -5,6 +5,8 @@
 #include "DISTRIB.H"
 #include "FOLLOWCAM.H" /* FollowCamera, FollowCamInterior (Camera page) */
 #include "INPUT.H"
+#include "ISOVIEW.H"   /* the interior view's scale, set by Init3DView */
+#include <3D/CAMERA.H> /* SetIsoScale, ISO_PX */
 #include "JOYSTICK.H"
 
 #include <SYSTEM/LE.H>
@@ -772,10 +774,31 @@ void Init3DView(void) {
     // original (311, 240). See docs/WIDESCREEN.md Phase 2.
     // Plus the interior follow's whole-pixel pan (zero with it off), so a menu
     // that restores the view through here does not drop it.
-    FollowCamIsoCentre((S32)ModeDesiredX / 2 - 9, (S32)ModeDesiredY / 2);
+    //
+    // THE INTERIOR VIEW'S SCALE (ISOVIEW.H). Bricks and objects are placed by two
+    // projectors that pivot at different points: the brick lattice at Map2Screen's
+    // (-32, -14), the objects at this centre, (-9, 0) plus LongProjectPointIso's +1,
+    // 23 pixels right of and 15 below the brick pivot. A scale grows every offset
+    // from a pivot, so that gap has to grow with it, or the hero stands off his
+    // tile by 23 pixels per step of scale. At ISO_SCALE_ONE this is (-9, 0).
+    SetIsoScale(IsoView_ScaleNow());
+    FollowCamIsoCentre((S32)ModeDesiredX / 2 - 32 + ISO_PX(23), (S32)ModeDesiredY / 2 - 15 + ISO_PX(15));
     SetPosCamera(0, 0, 0);
     SetAngleCamera(0, 0, 0);
     SetLightVector(AlphaLight, BetaLight, 0);
+}
+
+/*──────────────────────────────────────────────────────────────────────────*/
+/* ISOVIEW.H. A gfx_iso_view change sets the interior view again here, from
+   MainLoop, and redraws the room on it. An exterior reads it on the next
+   interior. */
+void IsoView_ApplyPending(void) {
+    if (!IsoView_TakePending())
+        return;
+    if (CubeMode == CUBE_INTERIEUR AND PtrInit3DView != NULL) {
+        PtrInit3DView();
+        FirstTime = AFF_ALL_FLIP;
+    }
 }
 
 /*──────────────────────────────────────────────────────────────────────────*/

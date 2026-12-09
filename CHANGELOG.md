@@ -66,6 +66,15 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   More options, Graphics) gives the earlier view
   ([#734](https://github.com/LBALab/lba2-classic-community/issues/734)).
 
+- Indoors, high resolutions can keep the original view too, as a trial, off
+  by default. `gfx_iso_view 1` in the console (`InteriorView: 1` in
+  `lba2.cfg`, or More options, Graphics) draws the room larger with the
+  window's height, so at 1080 lines it fills the frame as it did at 480
+  instead of sitting small in the middle of black. Characters and other 3D
+  models gain the detail; walls, floors and sprites are the original pixel art
+  enlarged. `gfx_iso_view 2` enlarges in whole steps only (2 at 1080 lines),
+  which keeps every original pixel square. Software renderer only for now.
+
 - The Auto camera keeps the same distance and angle at every resolution. At
   high resolutions it used to move in closer and look down more steeply, to
   make up for the taller view, which the original view above now answers. The

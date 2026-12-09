@@ -14,11 +14,11 @@ are orthogonal: widescreen decides where the projection is centred and how big
 the buffer is; this audit decides how many pixels a brick, model, sprite, or
 sphere occupies.
 
-An in-flight branch (PR #311) adds an `IsoScale` parameter that multiplies the
-group-A constants below (and a follow-up scales the brick draw). Where this doc
-notes a constant as "scaled", it means that in-flight work; on `main` every
-constant here is still the fixed native value. The point of the audit is the
-full inventory, independent of that branch.
+The interior view (`gfx_iso_view`, [GFX_OPTIONS.md](GFX_OPTIONS.md), ported
+from PR #314) makes the scale a parameter: one `IsoScale` global
+(`LIB386/H/3D/CAMERA.H`), 1.0 being the native scale, and `ISO_PX(n)` for a
+native pixel length at it. The "scaled?" columns below say how each constant
+takes it on `main`. Every one is the native value at 1.0.
 
 ## The iso coordinate model
 
@@ -50,8 +50,8 @@ world-unit constants (512, 256) stay.
 ## A. Projection scale (the core scale)
 
 These encode the world to screen pixel scale. To zoom or render at HD they must
-all be multiplied by one scale factor. The in-flight `IsoScale` work (PR #311)
-does exactly that for this group, bit-exact at the identity factor.
+all be multiplied by one scale factor. `IsoScale` does exactly that for this
+group, bit-exact at the identity factor.
 
 | Site | Literal | Meaning |
 |------|---------|---------|
@@ -65,25 +65,23 @@ does exactly that for this group, bit-exact at the identity factor.
 Note the sphere uses `34/512` (~0.066), not the horizontal `24/512` (~0.047):
 a sphere looks the same from every angle, so its radius uses an averaged iso
 foreshortening, not the X scale. It is a distinct constant and must be scaled
-on its own (PR #311 does this separately from the X/Y scale).
+on its own (`Sphere` / `Sphere_Transp` multiply the radius by `IsoScale`).
 
 ## B. Brick pixel dimensions in clip + bucketing
 
 These are the 48 / 24 / 38 tile dimensions used as screen-space thresholds.
 They assume native brick size and must scale with the iso scale.
 
-("scaled in PR #311?" tracks the in-flight brick-scaling branch, not `main`.)
-
-| Site | Literal | Meaning | Scaled in PR #311? |
+| Site | Literal | Meaning | Scaled? |
 |------|---------|---------|--------------------|
-| `SOURCES/GRILLE.CPP` `AffBrickBlock` | `XScreen >= -47` | left clip = full brick width - 1 | No |
-| `SOURCES/GRILLE.CPP` `AffBrickBlock` | `YScreen >= -38` | top clip = brick height | No |
-| `SOURCES/GRILLE.CPP` `AffBrickBlock` | `XScreen < -24` | column-storage guard = half brick | No |
-| `SOURCES/GRILLE.CPP` `AffBrickBlock` | `col = (XScreen + 24) / 24` | column bucket = half-brick granularity | Partially (see note) |
-| `SOURCES/GRILLE.CPP` bucketing | `(ModeDesiredX/2 - 32) % 24 == 0` | iso-origin alignment constraint vs the 24 grid | No |
-| `SOURCES/GRILLE.CPP` `DrawOverBrick*` | `Ys + 38` | re-blit vertical overlap = brick height | Yes |
-| `SOURCES/GRILLE.CPP` `DrawOverBrick` | `startcol ... - 2` | back-scan = one full brick of columns | Yes (`* isoCols`) |
-| `SOURCES/GRILLE.CPP` `DrawOverBrick3/Cage` | `startcol ... - 1` | back-scan = half brick of columns | Yes (`* isoCols`) |
+| `SOURCES/GRILLE.CPP` `AffBrickBlock` | `XScreen >= -47` | left clip = full brick width - 1 | Yes, `ISO_PX(47)` |
+| `SOURCES/GRILLE.CPP` `AffBrickBlock` | `YScreen >= -38` | top clip = brick height | Yes, `ISO_PX(38)` |
+| `SOURCES/GRILLE.CPP` `AffBrickBlock` | `XScreen < -24` | column-storage guard = half brick | Yes, `ISO_PX(24)` |
+| `SOURCES/GRILLE.CPP` `AffBrickBlock` | `col = (XScreen + 24) / 24` | column bucket = half-brick granularity | Yes, divisor `ISO_PX(24)` |
+| `SOURCES/GRILLE.CPP` bucketing | `(ModeDesiredX/2 - 32) % 24 == 0` | iso-origin alignment constraint vs the 24 grid | n/a (the -2 back-scan covers any alignment) |
+| `SOURCES/GRILLE.CPP` `DrawOverBrick*` | `Ys + 38` | re-blit vertical overlap = brick height | Yes, the brick's own rows, scaled |
+| `SOURCES/GRILLE.CPP` `DrawOverBrick` | `startcol ... - 2` | back-scan = one full brick of columns | Yes, in scaled columns |
+| `SOURCES/GRILLE.CPP` `DrawOverBrick3/Cage` | `startcol ... - 1` | back-scan = half brick of columns | Yes, in scaled columns |
 
 Note on the `24` bucket divisor: the column **index** stays bounded because
 `XScreen` is screen-clamped, so storage does not overflow at zoom. But the
@@ -117,8 +115,8 @@ Iso 2D sprites (extras, particles, ground items, bonuses) are sized by
 
 - **Projection-derived** (`scaleorg > 0`): projects two points 1000 world-Y
   apart and measures the screen delta via `LongProjectPoint` (= the iso
-  projector). Once that projector carries an `IsoScale` (PR #311), these sprites
-  **scale with the zoom** automatically.
+  projector). That projector carries `IsoScale`, so these sprites **scale with
+  the zoom** automatically.
 - **Fixed native** (interior, `scaleorg == -1`): `ScaleFactorSprite =
   DEF_SCALE_FACTOR` (`65536` = 1.0, `SOURCES/COMMON.H:405`). These are pinned
   to native size and **do NOT scale** with `IsoScale`. At zoom they stay small.
@@ -126,11 +124,11 @@ Iso 2D sprites (extras, particles, ground items, bonuses) are sized by
 Plus the per-sprite hotspot/position offset is native-pixel data, added in
 screen space after projection:
 
-| Site | Literal | Meaning | Scaled in PR #311? |
+| Site | Literal | Meaning | Scaled? |
 |------|---------|---------|--------------------|
-| `SOURCES/OBJECT.CPP:5119-5120` | `ZV[num*8 + 0/1]` | sprite hotspot X/Y added to projected `Xp/Yp` | No |
-| `SOURCES/OBJECT.CPP:5191-5192` | `ZV[num*8 + 0/1]` | extra/particle hotspot X/Y | No |
-| `SOURCES/INTEXT.CPP:277-278` | `ZV[sprite*8 + 2/3]` | sprite width/height (native px) | No |
+| `SOURCES/OBJECT.CPP:5119-5120` | `ZV[num*8 + 0/1]` | sprite hotspot X/Y added to projected `Xp/Yp` | Yes, `ISO_PX` |
+| `SOURCES/OBJECT.CPP:5191-5192` | `ZV[num*8 + 0/1]` | extra/particle hotspot X/Y | Yes, `ISO_PX` |
+| `SOURCES/INTEXT.CPP:277-278` | `ZV[sprite*8 + 2/3]` | sprite width/height (native px) | No (`PtrGetDxDyGraph` has no caller) |
 | `SOURCES/COMMON.H:405` | `65536` | `DEF_SCALE_FACTOR` native sprite scale | n/a |
 
 So two gaps for zoom: (1) interior `scaleorg == -1` sprites stay native size,
@@ -155,25 +153,17 @@ the sphere only on the perspective (`TYPE_3D`) branch, not the iso branch. No
 iso z constant needs scaling; flagged only so a future change does not assume
 otherwise.
 
-## Status in the in-flight scaling work (PR #311)
+## Status on main
 
-Scaled and verified bit-exact at `ISO_SCALE_ONE`:
-
-- All four projection-scale families (A): `LongProjectPointIso`,
-  `ProjectListIso`, `Map2Screen`, sphere radius.
-- Brick draw via `BlitBrickIso` (decode RLE to raw, `ScaleSprite`).
-- Brick re-blit via `ReBlitBrickIso` (re-draw scaled tile instead of
-  `CopyMask`), plus the `Ys + 38` overlap and the `startcol` back-scan.
-
-Not yet scaled (the remaining base assumptions):
-
-1. `AffBrickBlock` clip thresholds `-47`, `-38`, `-24` (B): partially-visible
-   scaled bricks at the screen edges may be wrongly rejected.
-2. The `24` column-bucket divisor and its `% 24` alignment constraint (B): the
-   bucket granularity is native half-brick; widened back-scans are a workaround,
-   not a derivation from the scaled width.
-3. Interior `scaleorg == -1` sprites pinned to `DEF_SCALE_FACTOR` (D).
-4. ZV sprite hotspot offsets added unscaled to scaled `Xp/Yp` (D).
+On `main` (the interior view), every constant in groups A, B and D takes the
+scale, and each is the original arithmetic at `ISO_SCALE_ONE`, which the ASM
+equivalence tests pin for the projectors and `Map2Screen`. Bricks are not
+stretched sprite by sprite: each screen pixel takes the one native pixel it
+falls on, counted from the lattice origin, so neighbouring bricks meet exactly
+at a fractional scale (`IsoBlitImageAt` in `SOURCES/GRILLE.CPP`). Interior
+`scaleorg == -1` extras multiply `DEF_SCALE_FACTOR` by the scale; particle dots
+grow to `ISO_PX(2)` about their native centre. Not covered: the GPU room under
+`GpuScene`, which keeps the native scale.
 
 ## Recommendation: one scale, one source
 
@@ -190,8 +180,11 @@ must account for groups A, B, and D, not just the projection.
 
 ## Cross-references
 
-- `docs/ISO_SCALE.md` (PR #311, not yet on `main`) - the `IsoScale` parameter
-  and its LBA1 lineage.
+- [GFX_OPTIONS.md](GFX_OPTIONS.md) - the interior view, the setting that sets
+  `IsoScale`. LBA1's `SetIsoProjection` took the scale as a third argument
+  (`IsoScale`, divided by); LBA2 dropped it and baked `/512` in, which is why
+  the scale is a separate global here rather than an argument the ASM twin
+  lacks.
 - [WIDESCREEN_HARDCODED_DIMS_AUDIT.md](WIDESCREEN_HARDCODED_DIMS_AUDIT.md) - the
   resolution/origin axis; rows A7 (brick left clip) and A8 (DrawOverBrick
   col-scan) overlap with group B here but from the width angle.

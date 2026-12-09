@@ -18,6 +18,7 @@
 #include "RETAILFIX.H"         /* the retail fixes' settings */
 #include "SCENEKEEP.H"         /* scene_keep (#538) */
 #include "EXTFOV.H"            /* ExteriorFov and ExtFov_Changed, the exterior view's row */
+#include "ISOVIEW.H"           /* InteriorView and IsoView_Changed, the interior view's row */
 #include <PLATFORM/PLATFORM.H> /* PLATFORM_FILTER_*, and why a mode was refused */
 #include <POLYGON/POLYFILT.H>  /* PolyTexFilter / EnvTexFilter */
 #include "RENDER_SWITCH.H"
@@ -275,6 +276,14 @@ static const T_SETTING BootSettings[] = {
     {"ExteriorFov", NULL, "gfx_fov", &ExteriorFov, SETTING_TRUTHY, 1, 0, 1, NULL, NULL, ExtFov_Changed, NULL,
      "Exterior view: 0 the fixed focal (a taller frame shows more world), 1 keep the 1997 vertical view (detail "
      "grows with the height)",
+     SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
+    /* The interior view (ISOVIEW.H). Recorded for the exterior view's reason:
+       the classic camera recentres on where the hero is drawn. Off by default
+       while it is tried. */
+    {"InteriorView", NULL, "gfx_iso_view", &InteriorView, SETTING_OR_DEFAULT, 0, 0, 2, NULL, NULL, IsoView_Changed,
+     NULL,
+     "Interior view: 0 the 1997 pixel scale (a taller frame shows more room), 1 keep the 1997 view (the room grows "
+     "with the height), 2 the same in whole steps",
      SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
     {"FixedTimestep", NULL, NULL, &FixedTimestep, SETTING_OR_DEFAULT, 16, 0, 100,
      &StoredFixedTimestep, ForcedFixedTimestep, NULL, &SourceFixedTimestep, NULL, SETTING_NOT_RECORDED},

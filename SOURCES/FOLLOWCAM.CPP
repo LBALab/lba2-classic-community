@@ -1628,8 +1628,9 @@ static void iso_view_pan_wanted(S32 *x, S32 *y, S32 *sx, S32 *sy, S32 *sz) {
         return;
     }
 
-    *x = FollowCamIsoPanX(*sx - tx, *sz - tz);
-    *y = FollowCamIsoPanY(*sx - tx, *sy - ty, *sz - tz);
+    /* At the interior view's scale (ISOVIEW.H): the projectors scale every offset. */
+    *x = ISO_PX(FollowCamIsoPanX(*sx - tx, *sz - tz));
+    *y = ISO_PX(FollowCamIsoPanY(*sx - tx, *sy - ty, *sz - tz));
 }
 
 /* Move the projection centre to the pan the view wants now. Only a frame that redraws the bricks does

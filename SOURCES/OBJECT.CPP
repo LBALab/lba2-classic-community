@@ -5417,6 +5417,20 @@ void AfficheShadow(T_SORT *pt, S32 beta) {
 
 //▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
 /*──────────────────────────────────────────────────────────────────────────*/
+/* A room's sprite (a door, a goodie) at the interior view's scale (ISOVIEW.H).
+   PtrAffGraph at ISO_SCALE_ONE; it is not scaled itself because the HUD, the
+   inventory and the menus draw through it too. */
+static void AffSpriteIso(S32 xp, S32 yp, S32 sprite) {
+    if (IsoScale == ISO_SCALE_ONE) {
+        PtrAffGraph(xp, yp, sprite);
+    } else if (sprite >= 100) {
+        AffGraphIso(0, xp, yp, HQR_Get(HQRPtrSprite, sprite));
+    } else {
+        S32 f = ISO_PX(ScaleFactorSprite);
+        ScaleSprite(0, xp, yp, f, f, HQR_Get(HQRPtrSpriteRaw, sprite));
+    }
+}
+
 S32 AffOneObject(T_SORT *pt) {
     T_OBJET *ptrobj;
     T_EXTRA *ptrextra;
@@ -5650,8 +5664,9 @@ S32 AffOneObject(T_SORT *pt) {
                          ptrobj->Obj.Z, num);
 
         if (ptrobj->Flags & SPRITE_CLIP) {
-            SetClip(ptrobj->Info + XpOrgw, ptrobj->Info1 + YpOrgw,
-                    ptrobj->Info2 + XpOrgw, ptrobj->Info3 + YpOrgw);
+            /* 1997 pixels from the room's origin: at the interior view's scale. */
+            SetClip(ISO_PX(ptrobj->Info) + XpOrgw, ISO_PX(ptrobj->Info1) + YpOrgw,
+                    ISO_PX(ptrobj->Info2) + XpOrgw, ISO_PX(ptrobj->Info3) + YpOrgw);
 
             // A remplacer par une fonction de preClipping des
             // sprites
@@ -5659,7 +5674,7 @@ S32 AffOneObject(T_SORT *pt) {
                                 AND ClipYMin <= ClipYMax) {
                 if (!TryGpuWorldSprite(SpriteX, SpriteY, num, ptrobj->Obj.X,
                                        ptrobj->Obj.Y, ptrobj->Obj.Z)) {
-                    PtrAffGraph(SpriteX, SpriteY, num);
+                    AffSpriteIso(SpriteX, SpriteY, num);
                 }
                 UnsetClip();
                 SetClip(ScreenXMin, ScreenYMin, ScreenXMax, ScreenYMax);
@@ -5667,7 +5682,7 @@ S32 AffOneObject(T_SORT *pt) {
         } else {
             if (!TryGpuWorldSprite(SpriteX, SpriteY, num, ptrobj->Obj.X,
                                    ptrobj->Obj.Y, ptrobj->Obj.Z)) {
-                PtrAffGraph(SpriteX, SpriteY, num);
+                AffSpriteIso(SpriteX, SpriteY, num);
             }
             SetClip(ScreenXMin, ScreenYMin, ScreenXMax, ScreenYMax);
         }
@@ -5749,12 +5764,13 @@ S32 AffOneObject(T_SORT *pt) {
 
         ScaleFactorSprite = DEF_SCALE_FACTOR;
 
-        SpriteX = Xp + PtrZvAnim3DS[num * 8 + 0];
-        SpriteY = Yp + PtrZvAnim3DS[num * 8 + 1];
+        SpriteX = Xp + ISO_PX(PtrZvAnim3DS[num * 8 + 0]); /* at the interior view's scale */
+        SpriteY = Yp + ISO_PX(PtrZvAnim3DS[num * 8 + 1]);
 
         if (ptrobj->Flags & SPRITE_CLIP) {
-            SetClip(ptrobj->Info + XpOrgw, ptrobj->Info1 + YpOrgw,
-                    ptrobj->Info2 + XpOrgw, ptrobj->Info3 + YpOrgw);
+            /* 1997 pixels from the room's origin: at the interior view's scale. */
+            SetClip(ISO_PX(ptrobj->Info) + XpOrgw, ISO_PX(ptrobj->Info1) + YpOrgw,
+                    ISO_PX(ptrobj->Info2) + XpOrgw, ISO_PX(ptrobj->Info3) + YpOrgw);
 
             // A remplacer par une fonction de preClipping des
             // sprites
@@ -5762,13 +5778,13 @@ S32 AffOneObject(T_SORT *pt) {
                                 AND ClipYMin <= ClipYMax) {
                 if (!TryGpuAnim3DSprite(SpriteX, SpriteY, num, ptrobj->Obj.X,
                                         ptrobj->Obj.Y, ptrobj->Obj.Z)) {
-                    AffGraph(0, SpriteX, SpriteY, GetPtrAnim3DS(num));
+                    AffGraphIso(0, SpriteX, SpriteY, GetPtrAnim3DS(num));
                 }
             }
         } else {
             if (!TryGpuAnim3DSprite(SpriteX, SpriteY, num, ptrobj->Obj.X,
                                     ptrobj->Obj.Y, ptrobj->Obj.Z)) {
-                AffGraph(0, SpriteX, SpriteY, GetPtrAnim3DS(num));
+                AffGraphIso(0, SpriteX, SpriteY, GetPtrAnim3DS(num));
             }
             SetClip(ScreenXMin, ScreenYMin, ScreenXMax, ScreenYMax);
         }
@@ -5827,11 +5843,19 @@ S32 AffOneObject(T_SORT *pt) {
             AffSpecial(numobj);
         } else // sprite
         {
-            SpriteX = Xp + PtrZvExtraRaw[num * 8 + 0]; // Add Hot Spot
-            SpriteY = Yp + PtrZvExtraRaw[num * 8 + 1];
+            SpriteX = Xp + ISO_PX(PtrZvExtraRaw[num * 8 + 0]); // Add Hot Spot
+            SpriteY = Yp + ISO_PX(PtrZvExtraRaw[num * 8 + 1]);
 
             // Toujours des sprites Raw
             CalculeScaleFactorSprite(ptrextra->PosX, ptrextra->PosY, ptrextra->PosZ, ptrextra->Scale);
+
+            /* An interior's fixed-size extras (Scale -1: the magic ball, items
+               dropped) get the 1997 size from CalculeScaleFactorSprite: grow them
+               with the interior view (ISOVIEW.H). The others are sized by
+               projecting two points, through the scaled projector, so they have
+               grown already. */
+            if (CubeMode == CUBE_INTERIEUR AND ptrextra->Scale == -1)
+                ScaleFactorSprite = ISO_PX(ScaleFactorSprite);
 
             if (ptrextra->Flags & EXTRA_TRANSPARENT) {
                 if (!TryGpuBlendSprite(SpriteX, SpriteY, num,

@@ -280,8 +280,9 @@ void PtrProjectSprite(S32 xw, S32 yw, S32 zw, S32 sprite) {
     mindx = zvptr[sprite * 8 + 0];
     mindy = zvptr[sprite * 8 + 1];
 
-    SpriteX = Xp + mindx;
-    SpriteY = Yp + mindy;
+    /* The hot spot is 1997 pixels: at the interior view's scale (ISOVIEW.H). */
+    SpriteX = Xp + ISO_PX(mindx);
+    SpriteY = Yp + ISO_PX(mindy);
 }
 
 /*──────────────────────────────────────────────────────────────────────────*/

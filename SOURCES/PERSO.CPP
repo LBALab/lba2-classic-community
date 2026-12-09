@@ -40,6 +40,7 @@ extern S32 GfxDitherShading;
 #include "FOLLOWCAM.H"
 #include "FOLLOWCAM_CFG.H"  /* the *_DEFAULT tunables, read and written by the cfg below */
 #include "FOLLOWCAM_MATH.H" /* FollowCamIsoStep: one frame of the interior follow */
+#include "ISOVIEW.H"        /* IsoView_ApplyPending */
 #include "EXTFOV.H"         /* ExtFov_Margin: the off-screen snap's margins under the view lock */
 #include "BOOT_EXIT.H"
 #include "UI_LAYOUT.H" /* UI_VCENTER_OFS */
@@ -670,6 +671,7 @@ restartloop:
         /* A change to the exterior view's lock made from the console or the
            menu sets the projection here, outside any modal (EXTFOV.CPP). */
         ExtFov_ApplyPending();
+        IsoView_ApplyPending(); /* the same for the interior view (ISOVIEW.H) */
 
         ManageTime();
 
@@ -2053,6 +2055,12 @@ restartloop:
                 S32 ext = (CubeMode == CUBE_EXTERIEUR);
                 S32 mx0 = ExtFov_Margin(80, ext), mx1 = ExtFov_Margin(100, ext);
                 S32 my0 = ExtFov_Margin(80, ext), my1 = ExtFov_Margin(50, ext);
+                if (!ext) { /* an interior: the margins follow its view's scale (ISOVIEW.H) */
+                    mx0 = ISO_PX(mx0);
+                    mx1 = ISO_PX(mx1);
+                    my0 = ISO_PX(my0);
+                    my1 = ISO_PX(my1);
+                }
                 if ((isoFollow OR(Xp<(ClipWindowXMin + mx0) OR Xp>(ClipWindowXMax - mx1) OR Yp<(my0 + ClipWindowYMin) OR Yp>(ClipWindowYMax - my1)))
                         AND !(FollowCamera AND CubeMode == CUBE_EXTERIEUR)) {
                     SaveTimer();

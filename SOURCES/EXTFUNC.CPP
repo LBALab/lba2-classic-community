@@ -111,6 +111,7 @@ void Init3DExtView(void) {
     SetProjection((S32)(ModeDesiredX / 2), (S32)(ModeDesiredY / 2), ExtFov_NearClipNow(CLIP_NEAR),
                   ExtFov_FocalNow(ChampX), ExtFov_FocalNow(ChampZ));
     FollowCamApplyShownView();
+    SetIsoScale(ISO_SCALE_ONE); /* the interior view's scale is an interior's (ISOVIEW.H) */
 
     SetLightVector(AlphaLight, BetaLight, 0);
 }

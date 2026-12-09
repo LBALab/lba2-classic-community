@@ -45,6 +45,23 @@ extern float FRatioY;
 extern U64 MMX_DEMI;
 extern U64 MMX_DEMI2;
 
+/* The isometric view's scale, fixed point, ISO_SCALE_ONE being 1997's. The two iso
+   projectors (LPROJISO.CPP, PRLIISO.CPP), the sphere radius (AFF_OBJ.CPP) and the
+   brick lattice (GRILLE.CPP's Map2Screen) multiply their screen offsets by it, so
+   an interior can be drawn larger without touching the world. At ISO_SCALE_ONE
+   every one of them is bit-for-bit the original, which the ASM equivalence tests
+   pin. The game sets it per frame size (ISOVIEW.H); nothing here decides it. */
+#define ISO_SCALE_SHIFT 8
+#define ISO_SCALE_ONE (1 << ISO_SCALE_SHIFT)
+extern S32 IsoScale;
+
+/* n, a length in 1997 iso pixels, at the view's scale: the identity at
+   ISO_SCALE_ONE for any n. */
+#define ISO_PX(n) ((S32)(((S64)(n) * IsoScale) >> ISO_SCALE_SHIFT))
+
+/* Sets IsoScale, held to 1/16 .. 16. */
+void SetIsoScale(S32 scale);
+
 // The same camera on the 1997 integer path (IMATSTDI, LROT3DI, LIROT3DI), kept
 // beside the float one by the calls below: MatriceWorldI (DATAMAT.H) and these.
 // A 486 drew everything this way, because the 1997 Chooser (CHOOSER.ASM, at

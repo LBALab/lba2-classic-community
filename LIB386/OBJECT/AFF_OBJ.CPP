@@ -1178,6 +1178,8 @@ S32 Sphere(U32 typePoly, void *poly) {
     if (TypeProj != TYPE_3D) {
         radius += radius + (radius << 5);
         radius >>= 9;
+        // Times the iso view's scale (CAMERA.H): the original at ISO_SCALE_ONE.
+        radius = (S32)(((S64)radius * IsoScale) >> ISO_SCALE_SHIFT);
         radius = -radius; // ASM `neg eax`: two's-complement, not bitwise ~ (#357)
     } else {
         // @@Radius_Proj:
@@ -1247,6 +1249,8 @@ S32 Sphere_Transp(U32 typePoly, void *poly) {
     if (TypeProj != TYPE_3D) {
         radius += radius + (radius << 5);
         radius >>= 9;
+        // Times the iso view's scale (CAMERA.H): the original at ISO_SCALE_ONE.
+        radius = (S32)(((S64)radius * IsoScale) >> ISO_SCALE_SHIFT);
         radius = -radius; // ASM `neg eax`: two's-complement, not bitwise ~ (#357)
     } else {
         S16 z = Obj_ListRotatedPoints[sphere->P1].Z;

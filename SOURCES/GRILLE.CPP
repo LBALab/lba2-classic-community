@@ -2,6 +2,7 @@
 #include "DIRECTORIES.H"
 #include "FOLLOWCAM.H" /* FollowCamIsoPan: the brick lattice's sub-tile shift (Map2Screen below) */
 
+#include <3D/CAMERA.H> /* IsoScale, ISO_PX: the interior view's scale (ISOVIEW.H) */
 #include <3D/PROJREC.H>
 #include <GPU/GPURENDERER.H> // GpuRenderer_SetBrickBank / DrawBrick / IsoWorldZO
 #include <SVGA/SCREEN.H>
@@ -704,6 +705,198 @@ void InitBufferCube() {
  *══════════════════════════════════════════════════════════════════════════*/
 /*──────────────────────────────────────────────────────────────────────────*/
 
+/*──────────────────────────────────────────────────────────────────────────*/
+/* THE ROOM AT THE INTERIOR VIEW'S SCALE (ISOVIEW.H).
+ *
+ * A brick is pre-rendered pixel art, blitted (AffGraph) rather than projected,
+ * so a scale other than ISO_SCALE_ONE draws it here instead: each screen pixel
+ * takes the one 1997 pixel it falls on. The mapping is global, from the lattice
+ * origin rather than from each brick's rounded corner, so neighbouring bricks
+ * meet exactly as they do at 480 lines and the room is the 1997 room enlarged,
+ * with no seam or doubled column at a fractional scale such as 2.25. A brick's
+ * place in that 1997 room is its lattice position (Map2Screen's 24/12/15 steps,
+ * before the scale) plus its hot spot. */
+
+/* The lattice origin on screen: Map2Screen's shim plus the interior follow's
+   pan, which the scale does not move. */
+static void IsoLatticeOrigin(S32 *ox, S32 *oy) {
+    S32 panX, panY;
+
+    FollowCamIsoPan(&panX, &panY);
+    *ox = ((S32)ModeDesiredX / 2 - 32) + panX;
+    *oy = ((S32)ModeDesiredY / 2 - 14) + panY;
+}
+
+/* A brick's lattice position in 1997 pixels from the origin. */
+static void IsoLatticeNative(S32 x, S32 y, S32 z, S32 *nx, S32 *ny) {
+    *nx = 24 * (x - z);
+    *ny = 12 * (z + x) - 15 * y;
+}
+
+/* floor(a / b) for b > 0, a of either sign. */
+static S32 IsoFloorDiv(S64 a, S64 b) {
+    return (S32)(a >= 0 ? a / b : -((-a + b - 1) / b));
+}
+
+/* The first screen offset from the origin whose 1997 pixel is at or past n. */
+static S32 IsoFirstPixel(S32 n) {
+    return -IsoFloorDiv(-(S64)n * IsoScale, ISO_SCALE_ONE);
+}
+
+/* One image of an AffGraph bank decoded to raw pixels, 0 transparent: deltas
+   are U8, so it fits 255 x 255. */
+static U8 s_isoRaw[256 * 256];
+
+static void IsoDecodeImage(const U8 *bank, S32 index, U8 *dx, U8 *dy, S8 *hx, S8 *hy) {
+    const U8 *data = bank + ReadLE_U32(bank + index * 4);
+    const U8 *g = data + 4;
+    S32 line, b;
+
+    *dx = data[0];
+    *dy = data[1];
+    *hx = (S8)data[2];
+    *hy = (S8)data[3];
+    memset(s_isoRaw, 0, (size_t)*dx * *dy);
+
+    for (line = 0; line < *dy; line++) {
+        U8 nbBlock = *g++;
+        U8 *row = s_isoRaw + line * *dx;
+        S32 xpix = 0;
+
+        for (b = 0; b < nbBlock; b++) {
+            U8 control = *g;
+            S32 counter = (control & 0x3F) + 1;
+
+            switch (control >> 6) {
+            case 0: /* skip */
+                g++;
+                xpix += counter;
+                break;
+            case 1: /* literal pixels */
+                g++;
+                while (counter-- > 0) {
+                    U8 c = *g++;
+                    if (xpix < *dx) /* a run past the row's width is dropped, not written past it */
+                        row[xpix] = c;
+                    xpix++;
+                }
+                break;
+            default: /* one colour repeated */
+                for (; counter > 0; counter--, xpix++) {
+                    if (xpix < *dx)
+                        row[xpix] = g[1];
+                }
+                g += 2;
+                break;
+            }
+        }
+    }
+}
+
+/* Draw image `index` of `bank` at the view's scale into Log, inside the clip
+   window: its 1997 pixel (nx, ny) from the screen point (ox, oy), plus its hot
+   spot, is where the scale grows it from. With `from` set, the image is only the
+   mask: its pixels copy `from` (the Screen plate) into Log, as CopyMask does at
+   ISO_SCALE_ONE for a wall in front of an actor. Leaves ScreenXMin..ScreenYMax
+   on the image's whole box, as AffGraph does. */
+static void IsoBlitImageAt(const U8 *bank, S32 index, S32 ox, S32 oy, S32 nx, S32 ny, const U8 *from) {
+    U8 dx, dy;
+    S8 hx, hy;
+    S32 x0, x1, y0, y1, px, py;
+    U8 *log = (U8 *)Log;
+
+    IsoDecodeImage(bank, index, &dx, &dy, &hx, &hy);
+
+    nx += hx;
+    ny += hy;
+    x0 = ox + IsoFirstPixel(nx);
+    x1 = ox + IsoFirstPixel(nx + dx); /* exclusive */
+    y0 = oy + IsoFirstPixel(ny);
+    y1 = oy + IsoFirstPixel(ny + dy);
+    ScreenXMin = x0;
+    ScreenYMin = y0;
+    ScreenXMax = x1 - 1;
+    ScreenYMax = y1 - 1;
+    if (x0 < ClipXMin)
+        x0 = ClipXMin;
+    if (x1 > ClipXMax + 1)
+        x1 = ClipXMax + 1;
+    if (y0 < ClipYMin)
+        y0 = ClipYMin;
+    if (y1 > ClipYMax + 1)
+        y1 = ClipYMax + 1;
+
+    if (x0 >= x1)
+        return;
+
+    /* The 1997 column of the first pixel, then stepped: each screen pixel is
+       ISO_SCALE_ONE / IsoScale of a 1997 one, carried in `rem`. */
+    S64 n0 = (S64)(x0 - ox) * ISO_SCALE_ONE;
+    S32 u0 = IsoFloorDiv(n0, IsoScale);
+    S32 rem0 = (S32)(n0 - (S64)u0 * IsoScale);
+
+    for (py = y0; py < y1; py++) {
+        S32 v = IsoFloorDiv((S64)(py - oy) * ISO_SCALE_ONE, IsoScale) - ny;
+        const U8 *src = s_isoRaw + v * dx;
+        U8 *dst = log + TabOffLine[py];
+        const U8 *plate = from ? from + TabOffLine[py] : NULL;
+        S32 u = u0 - nx, rem = rem0;
+
+        for (px = x0; px < x1; px++) {
+            U8 c = src[u];
+
+            if (c)
+                dst[px] = plate ? plate[px] : c;
+            rem += ISO_SCALE_ONE;
+            while (rem >= IsoScale) {
+                rem -= IsoScale;
+                u++;
+            }
+        }
+    }
+}
+
+/* A brick or its mask, from the lattice origin: (nx, ny) is its lattice position. */
+static void IsoBlitImage(const U8 *bank, S32 index, S32 nx, S32 ny, const U8 *from) {
+    S32 ox, oy;
+
+    IsoLatticeOrigin(&ox, &oy);
+    IsoBlitImageAt(bank, index, ox, oy, nx, ny, from);
+}
+
+/* GRILLE.H. */
+void AffGraphIso(S32 index, S32 xs, S32 ys, const void *bank) {
+    if (IsoScale == ISO_SCALE_ONE) {
+        AffGraph(index, xs, ys, bank);
+        return;
+    }
+    IsoBlitImageAt((const U8 *)bank, index, xs, ys, 0, 0, NULL);
+}
+
+/* Does a bucketed brick reach the clip window's rows? The 1997 test, at
+   ISO_SCALE_ONE, takes every brick as 38 rows from its Ys; at a scale the
+   brick's own rows, scaled, with a row to spare either side for the rounding. */
+static S32 BrickOverlapsClipY(const T_COLONB *b) {
+    S32 top, bot;
+
+    if (IsoScale == ISO_SCALE_ONE)
+        return b->Ys + 38 > ClipYMin AND b->Ys <= ClipYMax;
+
+    const U8 *data = BufferBrick + ReadLE_U32(BufferBrick + b->Brick * 4);
+    top = b->Ys + ISO_PX((S8)data[3]) - 1;
+    bot = top + ISO_PX(data[1]) + 2;
+    return bot > ClipYMin AND top <= ClipYMax;
+}
+
+/* A brick of the room at the interior view's scale; (x, y, z) from the cube's
+   start, as Map2Screen takes them. */
+static void AffBrickIso(S32 brick, S32 x, S32 y, S32 z) {
+    S32 nx, ny;
+
+    IsoLatticeNative(x, y, z, &nx, &ny);
+    IsoBlitImage(BufferBrick, brick, nx, ny, NULL);
+}
+
 /* Recouvrement: paste one front-wall brick over the actor. The source is the
    software room plate in Screen — the composited room, which is the pixel the
    wall must show: where two bricks overlap on screen the plate holds the
@@ -714,6 +907,13 @@ void InitBufferCube() {
    GpuRenderer_IsSceneInterior (Cls leaves Log empty there, and mirroring an
    empty Log would paste zeros over the actor). */
 static void ReBlitOverActorBrick(const T_COLONB *ptrlbc) {
+    if (IsoScale != ISO_SCALE_ONE) { /* the same paste at the interior view's scale */
+        S32 nx, ny;
+
+        IsoLatticeNative(ptrlbc->Xm - StartXCube, ptrlbc->Ym - StartYCube, ptrlbc->Zm - StartZCube, &nx, &ny);
+        IsoBlitImage(BufferBrick, ptrlbc->Brick, nx, ny, (const U8 *)Screen);
+        return;
+    }
     CopyMask(ptrlbc->Brick, ptrlbc->Xs, ptrlbc->Ys, BufferMaskBrick, Screen);
 }
 
@@ -738,18 +938,18 @@ void DrawOverBrick(S32 xm, S32 ym, S32 zm) {
     // overlap the actor, CopyMask paints offscreen of the actor (same
     // wasted-CPU pattern the 640 build was already doing). See
     // WIDESCREEN_HARDCODED_DIMS_AUDIT.md.
-    startcol = (ClipXMin + 24) / 24 - 2;
+    S32 isoCol = ISO_PX(24); /* a half brick's columns at the interior view's scale */
+    startcol = (ClipXMin + isoCol) / isoCol - 2;
     if (startcol < 0)
         startcol = 0;
-    endcol = (ClipXMax + 24) / 24;
+    endcol = (ClipXMax + isoCol) / isoCol;
 
     for (col = startcol; col <= endcol; col++) {
         ptrlbc = &ListBrickColon[col][0];
 
         for (i = 0; i < NbBrickColon[col]; i++) {
             /* bricks devant */
-            if (ptrlbc->Ys + 38 > ClipYMin
-                                      AND ptrlbc->Ys <= ClipYMax) {
+            if (BrickOverlapsClipY(ptrlbc)) {
                 recouvre = FALSE;
 
                 // essai correction bugs escaliers
@@ -800,18 +1000,18 @@ void DrawOverBrick3(S32 xm, S32 ym, S32 zm, S32 ymax) {
     // (ModeDesiredX/2 - 32) % 24 != 0 a brick bucketed in column c (x from
     // 24c - 24 to 24c + 46) reaches up to 23 px into column c + 2, so it can
     // cover ClipXMin from two columns back, which -1 skips.
-    startcol = (ClipXMin + 24) / 24 - 2;
+    S32 isoCol = ISO_PX(24); /* a half brick's columns at the interior view's scale */
+    startcol = (ClipXMin + isoCol) / isoCol - 2;
     if (startcol < 0)
         startcol = 0;
-    endcol = (ClipXMax + 24) / 24;
+    endcol = (ClipXMax + isoCol) / isoCol;
 
     for (col = startcol; col <= endcol; col++) {
         ptrlbc = &ListBrickColon[col][0];
 
         for (i = 0; i < NbBrickColon[col]; i++, ptrlbc++) {
             /* bricks devant */
-            if (ptrlbc->Ys + 38 > ClipYMin
-                                      AND ptrlbc->Ys <= ClipYMax) {
+            if (BrickOverlapsClipY(ptrlbc)) {
                 if (ptrlbc->Ym > ymax) {
                     if ((ptrlbc->Zm >= zm)
                             OR(ptrlbc->Xm >= xm)) {
@@ -847,18 +1047,18 @@ void DrawOverBrickCage(S32 xm, S32 ym, S32 zm) {
     // (ModeDesiredX/2 - 32) % 24 != 0 a brick bucketed in column c (x from
     // 24c - 24 to 24c + 46) reaches up to 23 px into column c + 2, so it can
     // cover ClipXMin from two columns back, which -1 skips.
-    startcol = (ClipXMin + 24) / 24 - 2;
+    S32 isoCol = ISO_PX(24); /* a half brick's columns at the interior view's scale */
+    startcol = (ClipXMin + isoCol) / isoCol - 2;
     if (startcol < 0)
         startcol = 0;
-    endcol = (ClipXMax + 24) / 24;
+    endcol = (ClipXMax + isoCol) / isoCol;
 
     for (col = startcol; col <= endcol; col++) {
         ptrlbc = &ListBrickColon[col][0];
 
         for (i = 0; i < NbBrickColon[col]; i++, ptrlbc++) {
             /* bricks devant */
-            if (ptrlbc->Ys + 38 > ClipYMin
-                                      AND ptrlbc->Ys <= ClipYMax) {
+            if (BrickOverlapsClipY(ptrlbc)) {
                 if (ptrlbc->Ym > 0 // diff ici avec DrawOverBrick3
                                  AND ptrlbc->Ym >= ym) {
                     if ((ptrlbc->Zm == zm)
@@ -946,19 +1146,23 @@ void AffBrickBlock(S32 block, S32 brick, S16 x, S16 y, S16 z) {
         // (ModeDesiredX/2 - 32) % 24 == 0 (4:3 / 640: 288 = 12*24). At wider widths
         // the iso origin offset slides off that multiple and the rejected bricks
         // start having visible content. See WIDESCREEN_HARDCODED_DIMS_AUDIT.md.
-        if (XScreen >= -47 AND XScreen < (S32)ModeDesiredX AND YScreen >= -38 AND YScreen < (S32)ModeDesiredY) {
+        if (XScreen >= -ISO_PX(47) AND XScreen < (S32)ModeDesiredX AND YScreen >= -ISO_PX(38) AND YScreen < (S32)ModeDesiredY) {
+            if (IsoScale != ISO_SCALE_ONE)
+                AffBrickIso(numbrick - 1, x - StartXCube, y - StartYCube, z - StartZCube);
             /* GpuScene: submit as a batched FBO quad; FALSE keeps AffGraph.
                s_swPlateBricks forces AffGraph for the Screen plate pass. */
-            if (s_swPlateBricks
-                    OR !GpuRenderer_DrawBrick(numbrick - 1, XScreen, YScreen,
-                                              GpuRenderer_IsoWorldZO(x, y, z))) {
+            else if (s_swPlateBricks
+                         OR !GpuRenderer_DrawBrick(numbrick - 1, XScreen, YScreen,
+                                                   GpuRenderer_IsoWorldZO(x, y, z))) {
                 AffGraph(numbrick - 1, XScreen, YScreen, BufferBrick);
             }
 
             // For XScreen in [-47,-25], (XScreen+24)/24 truncates to 0, so
             // those bricks share column 0 and DrawOverBrick* can re-mask their
-            // on-screen strip over an actor at the left edge.
-            col = (XScreen + 24) / 24; /* 48 / 2 colonne intercalée */
+            // on-screen strip over an actor at the left edge. The same at the
+            // interior view's scale, in its half bricks.
+            S32 isoCol = ISO_PX(24);
+            col = (XScreen + isoCol) / isoCol; /* 48 / 2 colonne intercalée */
 
             nb = NbBrickColon[col];
 
@@ -1043,8 +1247,9 @@ void AffBrickBlockColon(S32 block, S32 brick, S16 x, S16 y, S16 z) {
 
         // Same left cull as AffBrickBlock: a brick at -47..-25 still has
         // pixels on screen when the width is off the 24-px grid.
-        if (XScreen >= -47 AND XScreen < (S32)ModeDesiredX AND YScreen >= -38 AND YScreen < (S32)ModeDesiredY) {
-            col = (XScreen + 24) / 24; /* 48 / 2 colonne intercalée */
+        if (XScreen >= -ISO_PX(47) AND XScreen < (S32)ModeDesiredX AND YScreen >= -ISO_PX(38) AND YScreen < (S32)ModeDesiredY) {
+            S32 isoCol = ISO_PX(24);
+            col = (XScreen + isoCol) / isoCol; /* 48 / 2 colonne intercalée */
 
             nb = NbBrickColon[col];
 
@@ -1131,12 +1336,14 @@ void AffBrickBlockOnly(S32 block, S32 brick, S16 x, S16 y, S16 z) {
 
         // Same left cull as AffBrickBlock: a brick at -47..-25 still has
         // pixels on screen when the width is off the 24-px grid.
-        if (XScreen >= -47 AND XScreen < (S32)ModeDesiredX AND YScreen >= -38 AND YScreen < (S32)ModeDesiredY) {
+        if (XScreen >= -ISO_PX(47) AND XScreen < (S32)ModeDesiredX AND YScreen >= -ISO_PX(38) AND YScreen < (S32)ModeDesiredY) {
+            if (IsoScale != ISO_SCALE_ONE)
+                AffBrickIso(numbrick - 1, x - StartXCube, y - StartYCube, z - StartZCube);
             /* GpuScene: submit as a batched FBO quad; FALSE keeps AffGraph.
                s_swPlateBricks forces AffGraph for the Screen plate pass. */
-            if (s_swPlateBricks
-                    OR !GpuRenderer_DrawBrick(numbrick - 1, XScreen, YScreen,
-                                              GpuRenderer_IsoWorldZO(x, y, z))) {
+            else if (s_swPlateBricks
+                         OR !GpuRenderer_DrawBrick(numbrick - 1, XScreen, YScreen,
+                                                   GpuRenderer_IsoWorldZO(x, y, z))) {
                 AffGraph(numbrick - 1, XScreen, YScreen, BufferBrick);
             }
         }
@@ -1653,8 +1860,11 @@ void Map2Screen(S32 x, S32 y, S32 z) {
 
     FollowCamIsoPan(&panX, &panY);
 
-    XScreen = 24 * (x - z) + ((S32)ModeDesiredX / 2 - 32) + panX;
-    YScreen = 12 * (z + x) - 15 * y + ((S32)ModeDesiredY / 2 - 14) + panY;
+    /* Times the interior view's scale (ISOVIEW.H), about the shim: the original
+       at ISO_SCALE_ONE. AffBrickIso places the brick's pixels from the same
+       origin, so a scaled brick lands on this corner. */
+    XScreen = ISO_PX(24 * (x - z)) + ((S32)ModeDesiredX / 2 - 32) + panX;
+    YScreen = ISO_PX(12 * (z + x) - 15 * y) + ((S32)ModeDesiredY / 2 - 14) + panY;
     Projrec_Map2Screen(x, y, z, XScreen, YScreen);
 }
 
