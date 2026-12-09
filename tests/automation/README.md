@@ -27,7 +27,7 @@ times every fixture, reports the ones over their tier's budget, and keeps the ti
 Attaching the run record to a PR that touches engine behaviour is the cheapest way to show the
 suite still passes, since CI cannot say so.
 
-117 fixtures: 55 small, 47 medium, 15 big.
+119 fixtures: 55 small, 48 medium, 16 big.
 
 | Fixture | Tier | What it pins | Also needs |
 |---|---|---|---|
@@ -125,6 +125,8 @@ suite still passes, since CI cannot say so.
 | [test_ring_watch_not_play.sh](test_ring_watch_not_play.sh) | big | With the Auto camera on, flipping any of its settings changes how a run is seen, never what happens in it. | - |
 | [test_save_auto_name_refresh.sh](test_save_auto_name_refresh.sh) | big | Overwriting a save with an automatic name gives it a fresh one. | save fixture |
 | [test_scene_keep.sh](test_scene_keep.sh) | medium | scene_keep: an outdoor scene walked back into resumes as it was left; doors only with scene_keep_indoors (#538). | - |
+| [test_scene_ownership.sh](test_scene_ownership.sh) | medium | A particle flow staged behind Twinsen stays behind him under every renderer that draws the scene itself: the class of the ferry's wake showing through its hull, without the reel. | - |
+| [test_scene_ownership_ferry.sh](test_scene_ownership_ferry.sh) | big | The ferry's wake stays behind the ferry under every renderer that draws the scene itself. | - |
 | [test_screenshot.sh](test_screenshot.sh) | small | --screenshot: writes a real PNG of the rendered frame. | save fixture |
 | [test_script_waitfor.sh](test_script_waitfor.sh) | medium | A script steps through a menu with waitfor and `wait <n> polls`, from inside it. | save fixture |
 | [test_skip_modals.sh](test_skip_modals.sh) | small | `skipmodals` console command: a headless run gets past a give/talk dialog instead of hanging. | - |
