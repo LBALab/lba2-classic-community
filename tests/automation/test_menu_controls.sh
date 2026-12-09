@@ -31,13 +31,17 @@ cfg_has() { tr -d '\r' <"$CFG" | grep -qx "$1"; } # lba2.cfg is written with CRL
 OUT="$(mktemp_ext .txt)"
 trap 'rm -f "$OUT" "${shot:-}" "${today:-}" "${out:-}"; _lib_cleanup' EXIT # and lib.sh's, which this one replaces
 
-# play <resolution> <language> <console commands>: the commands run once the save has settled.
+# play <resolution> <language> <console commands> [walk]: the commands run once the save has
+# settled. A walk is a script of its own, for a menu one of the commands opens (`ui`): that
+# command holds the commands' script until the menu closes, and the walk steps through it.
 # MENU=0 runs today's menu instead.
 play() {
+    local walkargs=()
+    [ -n "${4:-}" ] && walkargs=(--exec "$4")
     rm -f "$LOG" "$CFG"
     timeout "$LBA2_TEST_TIMEOUT" "$LBA2_BIN" --headless --no-autosave --language "$2" \
         --resolution "$1" --vsync on ${NO_PACE[@]+"${NO_PACE[@]}"} --load "$(engine_path "$SAVE")" \
-        --exec-at 60 "menutrace 1; menu_system ${MENU:-1}; $3" --fixed-dt 16 --tick 400 --exit >"$OUT" 2>&1 \
+        --exec-at 60 "menutrace 1; menu_system ${MENU:-1}; $3" ${walkargs[@]+"${walkargs[@]}"} --fixed-dt 16 --tick 400 --exit >"$OUT" 2>&1 \
         || fail "run '$3' at $1 in $2 returned non-zero"
     ! grep -q -- '--language: invalid' "$OUT" || fail "--language $2 was refused"
     [ "${MENU:-1}" = 1 ] || return 0
@@ -46,8 +50,18 @@ play() {
         || fail "Down and Enter on the hub did not open Controls and camera at $1"
 }
 PAGE="Controls and camera"
-# Options, then the hub's fourth row, all before frame 20: a capture armed with them is due later.
-OPEN="key 61 3; key down 2 6; key down 2 10; key down 2 14; key enter 2 18"
+# Each key waits for the menu to get where it leads: to <key> <row>; into <page>; step <key>, on
+# the row.
+to() { printf 'key %s 2; waitfor cursor %s; ' "$1" "$2"; }
+into() { printf 'key enter 2; waitfor menu %s' "$1"; }
+step() { printf 'key %s 2; waitfor menu %s; ' "$1" "$PAGE"; }
+# The hub's fourth row.
+HUB="waitfor menu Options; $(to down "Display and graphics")$(to down Sound)$(to down "$PAGE")$(into "$PAGE")"
+OPEN="key 61 3; $HUB"                                       # from play
+BACK="key esc 2; waitfor menu Options; key esc 2; waitfor play" # out to the hub, then play
+# Today's Controller page, opened from Keys and buttons, is a 1997 menu: `gamemenu` holds once it
+# takes keys. `menu` and `cursor` still read the new menu under it (page Keys and buttons).
+KEYS="key enter 2; waitfor gamemenu"
 # The rows the cursor came to on the page, in order, up to the first one named a second time.
 walk() {
     awk -v page="$PAGE" '!open { if ($0 == "[INFO] menu: open page=" page) open = 1; next }
@@ -73,7 +87,7 @@ events() {
 }
 
 # 1. The page's rows, Down held until it comes round, and the hub's help for the page.
-play 640x480 English "$OPEN; key down 60 30; key esc 2 120; key esc 2 150"
+play 640x480 English "$OPEN; key down 60; waitfor menu $PAGE; $BACK"
 rows=$(walk | paste -sd, -)
 want="Outdoors camera,Indoors camera,Movie camera,Keys and buttons"
 [ "$rows" = "$want" ] || fail "the page's rows came '$rows', want '$want'"
@@ -84,8 +98,8 @@ says "Indoors camera" MENU_HELP_CAM_IN
 says "Movie camera" MENU_HELP_MOVIE_CAM
 
 # 2. Right, Left, Right on Outdoors camera, Right on Indoors camera, Enter on Movie camera.
-play 640x480 English "$OPEN; key down 2 30; key right 2 40; key left 2 50; key right 2 60; key down 2 70; \
-key right 2 80; key down 2 90; key enter 2 100; key esc 2 130; key esc 2 160"
+play 640x480 English "$OPEN; $(to down "Outdoors camera")$(step right)$(step left)$(step right)\
+$(to down "Indoors camera")$(step right)$(to down "Movie camera")$(step enter)$BACK"
 want="cam_out=Auto,cam_out=Classic,cam_out=Auto,cam_in=Follow,movie_cam=Off"
 [ "$(sets)" = "$want" ] || fail "the camera rows set '$(sets)', want '$want'"
 for kv in "FollowCamera: 1" "FollowCameraInterior: 1" "AllCameras: 0"; do
@@ -96,8 +110,8 @@ done
 #    Controller page takes the capture and closes, as Esc would. Then Down on Controls and
 #    camera, Esc to the hub and Esc out.
 shot="$(mktemp_ext .png)"
-play 640x480 English "$OPEN; key enter 2 22; key down 2 30; key down 2 200; key esc 2 230; key esc 2 260; \
-ui menu-options $(engine_path "$shot")"
+play 640x480 English "ui menu-options $(engine_path "$shot")" "$HUB; $KEYS; key down 2; waitfor gamemenu; \
+waitfor menu $PAGE; $(to down "Outdoors camera")$BACK"
 got=$(events | paste -sd, -)
 want="open page=Keys and buttons,controller page,close page=Keys and buttons,close page=Controls and camera,close options"
 [ "$got" = "$want" ] || { rm -f "$shot"; fail "Enter on Keys and buttons traced '$got', want '$want'"; }
@@ -113,8 +127,8 @@ grep -q 'presented_matches_rendered=1' "$OUT" \
 [ -s "$shot" ] || fail "no capture of the Controller page"
 # Today's Controller page: Options opens on its first row, and Up comes round to Controller.
 today="$(mktemp_ext .png)"
-MENU=0 play 640x480 English "key 61 3; key up 2 10; key enter 2 18; key down 2 30; key esc 2 200; key esc 2 230; \
-ui menu-options $(engine_path "$today")"
+MENU=0 play 640x480 English "ui menu-options $(engine_path "$today")" "waitfor gamemenu; $(to up Controls)\
+$(to enter "Return to previous menu")$(to down "Configure keyboard")waitfor cursor Controls; key esc 2; waitfor play"
 [ -s "$today" ] || { rm -f "$shot"; fail "no capture of today's Controller page"; }
 band=46,211,550,50 # Configure keyboard's row, where the plasma's phase differs
 a=$(python3 "$REPO/scripts/dev/png_hash.py" "$shot" --exclude "$band")
@@ -122,16 +136,16 @@ b=$(python3 "$REPO/scripts/dev/png_hash.py" "$today" --exclude "$band")
 rm -f "$shot" "$today"
 [ -n "$a" ] && [ "$a" = "$b" ] || fail "Keys and buttons did not show today's Controller page ($a, today's $b)"
 # Esc leaves it as well, and only it.
-play 640x480 English "$OPEN; key enter 2 22; key esc 2 40; key esc 2 70; key esc 2 100"
+play 640x480 English "$OPEN; $KEYS; key esc 2; waitfor menu $PAGE; $BACK"
 got=$(events | paste -sd, -)
 [ "$got" = "$want" ] || fail "Esc on the Controller page traced '$got', want '$want'"
 
-# 4. The page reached from the hub before the capture's frame, in every Text language.
+# 4. The page reached from the hub before the capture is taken, in every Text language.
 captures=0
 for spot in 640x480:EN 1920x1080:EN 1920x1080:FR 1920x1080:DE 1920x1080:SP 1920x1080:IT 1920x1080:PO; do
     res=${spot%%:*} lang=${spot#*:}
     out="$(mktemp_ext .png)"
-    play "$res" "$lang" "$OPEN; ui menu-options $(engine_path "$out")"
+    play "$res" "$lang" "ui menu-options $(engine_path "$out")" "$HUB"
     grep -q 'presented_matches_rendered=1' "$OUT" \
         || { rm -f "$out"; fail "the page at $res in $lang: the frame shown is not the frame drawn"; }
     [ -s "$out" ] || fail "no capture of the page at $res in $lang"

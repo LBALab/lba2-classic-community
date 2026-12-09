@@ -28,15 +28,19 @@ cfg_has() { tr -d '\r' <"$CFG" | grep -qx "$1"; } # lba2.cfg is written with CRL
 OUT="$(mktemp_ext .txt)"
 trap 'rm -f "$OUT"; _lib_cleanup' EXIT # and lib.sh's, which this one replaces
 
-# play <resolution> <language or ""> <console commands>: the commands run once the save has
-# settled. With no language the cfg's is used, so lba2.cfg keeps what the menu chose.
+# play <resolution> <language or ""> <console commands> [walk]: the commands run once the save
+# has settled. With no language the cfg's is used, so lba2.cfg keeps what the menu chose. A walk
+# is a script of its own, for a menu one of the commands opens (`ui`): that command holds the
+# commands' script until the menu closes, and the walk steps through it.
 play() {
+    local walkargs=()
+    [ -n "${4:-}" ] && walkargs=(--exec "$4")
     rm -f "$LOG" "$CFG"
     local langarg=()
     [ -n "$2" ] && langarg=(--language "$2")
     timeout "$LBA2_TEST_TIMEOUT" "$LBA2_BIN" --headless --no-autosave ${langarg[@]+"${langarg[@]}"} \
         --resolution "$1" --vsync on ${NO_PACE[@]+"${NO_PACE[@]}"} --load "$(engine_path "$SAVE")" \
-        --exec-at 60 "menutrace 1; menu_system 1; $3" --fixed-dt 16 --tick 300 --exit >"$OUT" 2>&1 \
+        --exec-at 60 "menutrace 1; menu_system 1; $3" ${walkargs[@]+"${walkargs[@]}"} --fixed-dt 16 --tick 300 --exit >"$OUT" 2>&1 \
         || fail "run '$3' at $1 in ${2:-the cfg language} returned non-zero"
     ! grep -q -- '--language: invalid' "$OUT" || fail "--language $2 was refused"
     ! grep '^\[INFO\] menu: problem' "$LOG" || fail "the menu traced a problem"
@@ -44,6 +48,12 @@ play() {
         || fail "Enter on the hub did not open Language and interface at $1"
 }
 PAGE="Language and interface"
+# Each key waits for the menu to get where it leads: to <key> <row>; step <key>, on the row.
+to() { printf 'key %s 2; waitfor cursor %s; ' "$1" "$2"; }
+step() { printf 'key %s 2; waitfor menu %s; ' "$1" "$PAGE"; }
+HUB="waitfor menu Options; key enter 2; waitfor menu $PAGE" # the hub opens on this page's row
+OPEN="key 61 3; $HUB"                                      # from play
+BACK="key esc 2; waitfor menu Options; key esc 2; waitfor play" # out to the hub, then play
 # The rows the cursor came to on the page, in order, up to the first one named a second time.
 walk() {
     awk -v page="$PAGE" '!open { if ($0 == "[INFO] menu: open page=" page) open = 1; next }
@@ -64,7 +74,7 @@ says() { # says <row> <MENU_HELP id>
 sets() { sed -n 's/^\[INFO\] menu: set //p' "$LOG" | paste -sd, -; }
 
 # 1. The page's rows, Down held until it comes round.
-play 640x480 English "key 61 3; key enter 2 20; key down 40 30; key esc 2 100; key esc 2 130"
+play 640x480 English "$OPEN; key down 40; waitfor menu $PAGE; $BACK"
 voices=$(sed -n 's/^\[INFO\] Voices in this copy: *//p' "$LOG" | head -1 | sed 's/ *$//')
 [ -n "$voices" ] || fail "the log does not say which voices the copy has"
 rows=$(walk | paste -sd, -)
@@ -80,24 +90,23 @@ if [ "$voices" != none ]; then
     for v in $voices; do
         case $v in EN) names+=(English) ;; FR) names+=("Français") ;; DE) names+=(Deutsch) ;; esac
     done
-    keys="" t=40
-    for _ in "${names[@]}" None; do keys="${keys}key right 2 $t; " t=$((t + 10)); done
-    play 640x480 "" "key 61 3; key enter 2 20; key down 2 30; $keys key esc 2 $((t + 20)); key esc 2 $((t + 50))"
+    keys=""
+    for _ in "${names[@]}" None; do keys="$keys$(step right)"; done
+    play 640x480 "" "$OPEN; $(to down Voices)$keys$BACK"
     want=""
     for n in "${names[@]:1}" None "${names[0]}"; do want="${want:+$want,}voice_lang=$n"; done
     [ "$(sets)" = "$want" ] || fail "Right on Voices set '$(sets)', want '$want'"
     cfg_has "LanguageCD: ${names[0]}" || fail "lba2.cfg does not hold LanguageCD: ${names[0]} after coming round"
 
     # Left on the first language is None; Subtitles, Enter on it, stays on with no voices.
-    play 640x480 "" "key 61 3; key enter 2 20; key down 2 30; key left 2 40; key down 2 50; \
-key enter 2 60; key esc 2 90; key esc 2 120"
+    play 640x480 "" "$OPEN; $(to down Voices)$(step left)$(to down Subtitles)$(step enter)$BACK"
     [ "$(sets)" = "voice_lang=None" ] || fail "Left on Voices then Enter on Subtitles set '$(sets)', want 'voice_lang=None' alone"
     cfg_has "LanguageCD: None" || fail "lba2.cfg does not hold LanguageCD: None"
     cfg_has "FlagDisplayText: ON" || fail "Subtitles went off with no voices to hear"
 fi
 
 # 3. Text: Right is Français, the voice speaks French on the next row, lba2.cfg keeps it.
-play 640x480 "" "key 61 3; key enter 2 20; key right 2 30; key down 2 40; key esc 2 80; key esc 2 110"
+play 640x480 "" "$OPEN; $(step right)key down 2; waitfor menu $PAGE; $BACK"
 [ "$(sets)" = "text_lang=Français" ] || fail "Right on Text set '$(sets)', want 'text_lang=Français'"
 help_fr=$(awk -F'\t' '$1 == "MENU_HELP_SUBTITLES" || ($1 == "MENU_HELP_VOICE_LANG" && v != "none") {print $3; exit}' \
     v="$voices" "$REPO/SOURCES/MENU_HELP.TSV")
@@ -106,12 +115,12 @@ tr -d '\r' <"$CFG" | iconv -f CP850 -t UTF-8 2>/dev/null | grep -qx 'Language: F
     || tr -d '\r' <"$CFG" | grep -qx 'Language: Français' \
     || fail "lba2.cfg does not hold Language: Français"
 
-# 4. The page reached from the hub before the capture's frame, in every Text language.
+# 4. The page reached from the hub before the capture is taken, in every Text language.
 captures=0
 for spot in 640x480:EN 1920x1080:EN 1920x1080:FR 1920x1080:DE 1920x1080:SP 1920x1080:IT 1920x1080:PO; do
     res=${spot%%:*} lang=${spot#*:}
     out="$(mktemp_ext .png)"
-    play "$res" "$lang" "key enter 2 10; ui menu-options $(engine_path "$out")"
+    play "$res" "$lang" "ui menu-options $(engine_path "$out")" "$HUB"
     grep -q 'presented_matches_rendered=1' "$OUT" \
         || { rm -f "$out"; fail "the page at $res in $lang: the frame shown is not the frame drawn"; }
     [ -s "$out" ] || fail "no capture of the page at $res in $lang"
