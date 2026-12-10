@@ -71,14 +71,25 @@ jobs:
       - name: Check architecture boundaries
         run: python3 ./scripts/ci/check-arch.py
 
-      # The camera fixtures reset every cam_ setting to its value from before, and a row
-      # that forgot to say one would stay switched on in all of them with nothing failing.
-      # The fixtures cannot run here, so the rows are read from the source instead.
+      # `settings_before` sets each settings row to its value from before: the camera
+      # fixtures for every cam_ row, the original's settings for every row. A row that
+      # forgot to say one would stay switched on with nothing failing. The fixtures cannot
+      # run here, so the rows are read from the source instead.
       - name: Self-test the settings-before check
         run: python3 ./scripts/ci/check-settings-before-selftest.py
 
-      - name: Check each camera setting says its value from before
+      - name: Check each setting says its value from before
         run: python3 ./scripts/ci/check-settings-before.py
+
+      # The menu keeps each setting's ring, role, feature, page and release in a table of
+      # its own (kFields in SOURCES/OPTIONS/OPTIONS_SETTINGS.CPP). A setting added without
+      # an entry would reach no page and no preset, so the table is held to the settings
+      # rows here, read from the source as above.
+      - name: Self-test the settings-fields check
+        run: python3 ./scripts/ci/check-settings-fields-selftest.py
+
+      - name: Check each setting has the menu's fields
+        run: python3 ./scripts/ci/check-settings-fields.py
 
       # The control-harness fixtures cannot run here: they need retail game data, and
       # run.sh reports a missing prerequisite as SKIP and exits 0, so a job that ran

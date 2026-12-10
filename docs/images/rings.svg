@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 750" width="900" height="750" role="img" aria-labelledby="t d" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
 <title id="t">The rings and the core</title>
-<desc id="d">Four nested rings. At the centre the inner core, the game: rules, saves, formats. Around it the outer core, the platform. Then Modern, then Experimental. Auto camera, HD and LBA1 move inward. Platforms are a separate axis: every platform runs the same core.</desc>
+<desc id="d">Four nested rings. At the centre the inner core, the game: rules, saves, formats. Around it the outer core, the platform. Then Shell, then Experimental. Auto camera, HD and LBA1 move inward. Platforms are a separate axis: every platform runs the same core.</desc>
 <style>
 .bg{fill:#ffffff}.exp{fill:#f1f4f9}.mod{fill:#dfe7f3}.out{fill:#bccde6}.inn{fill:#2f5597}
 .ring{stroke:#8a9bb5;stroke-width:1}
@@ -21,8 +21,8 @@
 <circle class="inn ring" cx="450" cy="360" r="80"/>
 <rect class="exp" x="392" y="77" width="117" height="22" rx="4"/>
 <text class="t" x="450" y="91" text-anchor="middle" font-size="14" font-weight="700">Experimental</text>
-<rect class="mod" x="417" y="147" width="66" height="22" rx="4"/>
-<text class="t" x="450" y="161" text-anchor="middle" font-size="14" font-weight="700">Modern</text>
+<rect class="mod" x="423" y="147" width="54" height="22" rx="4"/>
+<text class="t" x="450" y="161" text-anchor="middle" font-size="14" font-weight="700">Shell</text>
 <text class="t" x="450" y="229" text-anchor="middle" font-size="14" font-weight="700">Outer core: the platform</text>
 <text class="s" x="450" y="247" text-anchor="middle" font-size="12">PAL · console · recording</text>
 <text class="s" x="450" y="262" text-anchor="middle" font-size="12">settings · test harness</text>

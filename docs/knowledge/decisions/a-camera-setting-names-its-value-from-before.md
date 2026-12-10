@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: Every camera setting names its value from before it
-description: Each cam_ row in a settings table says either SETTING_BEFORE(v), the value that switches its behaviour off, or SETTING_BEFORE_NONE for a setting that only tunes another, and a CI source check refuses a row that says neither, because the camera fixtures start from those values and a new behaviour that forgot its value would stay on in every fixture with nothing failing.
+description: Each cam_ row in a settings table says either SETTING_BEFORE(v), the value that switches its behaviour off, or SETTING_BEFORE_NONE for a setting that only tunes another, and a CI source check refuses a row that says neither, because the camera fixtures start from those values and a new behaviour that forgot its value would stay on in every fixture with nothing failing. Since #846 every settings row is held to it, since `settings_before` with no prefix is the original's settings.
 status: draft
 generated: { by: claude-code/claude-opus-5-5, at: 2026-10-14T14:00:00Z }
 owner: /subsystems/camera.md
@@ -26,6 +26,9 @@ sources:
   - id: pr-check
     resource: https://github.com/LBALab/lba2-classic-community/pull/706
     title: The source check for camera rows
+  - id: issue-846
+    resource: https://github.com/LBALab/lba2-classic-community/issues/846
+    title: Every setting the port added says its value from before
 ---
 
 # Context
@@ -38,10 +41,12 @@ The value lives on the setting's own row. `SETTING_BEFORE(v)` says that `v` swit
 
 A row that left the field out read the same as `SETTING_BEFORE_NONE`, so a forgotten value failed silently: the new behaviour stayed on in every fixture. `scripts/ci/check-settings-before.py` reads the tables from the source and refuses a `cam_` row that says neither, and it fails rather than reporting clean when it finds no row or a table it cannot read. It is a source check because no host test can reach these tables without most of the engine, and the fixtures need game data, so neither runs in CI.[^check][^pr-check]
 
+The check now holds every row, not only `cam_` ones. `settings_before` with no prefix sets every row, those with no console name included, and is the original's settings, which presets reuse; a row that forgot its value would stay on there too. The Auto camera's own value from before sits on the `FollowCamera` key's row, which has no console name, so `settings_before cam_` leaves the Auto camera on, as the fixtures need.[^issue-846]
+
 # Non-goals
 
 - **Checking the value.** The check sees that a row says something, not that `v` really switches the behaviour off. That is the fixture's job, run against a build without the behaviour.
-- **Rows outside the `cam_` prefix.** The prefix is read from `CAM_PLAIN`; other tables may carry the field and are not held to it.
+- **Which value a row gives.** A 1997 setting, a tuning value and one with nothing to switch off (the window, vsync) say `SETTING_BEFORE_NONE`; the check cannot tell them from a forgotten value of their own kind, only from a missing field.
 - **A runtime default.** `SETTING_BEFORE` is never what a player gets; the row's default is.
 
 [^settings]: [SOURCES/SETTINGS.H](../../../SOURCES/SETTINGS.H), `SETTING_BEFORE` and `SETTING_BEFORE_NONE`.
@@ -50,3 +55,4 @@ A row that left the field out read the same as `SETTING_BEFORE_NONE`, so a forgo
 [^camlib]: [tests/automation/camlib.sh](../../../tests/automation/camlib.sh), `CAM_PLAIN`.
 [^pr-before]: Pull request 705 on origin.
 [^pr-check]: Pull request 706 on origin.
+[^issue-846]: Issue 846 on origin.

@@ -1,24 +1,25 @@
 #!/usr/bin/env python3
 
-"""Check that every setting the camera fixtures reset says its value from before.
+"""Check that every settings row says its value from before.
 
 `settings_before <prefix>` sets each row whose console name starts with the prefix to
 the value the row declares as its value from before (SOURCES/SETTINGS.H), and leaves a
-row that has none alone. The camera fixtures run it (CAM_PLAIN in
+row that has none alone; with no prefix it sets every row, console name or not, and the
+game is the original's. The camera fixtures run it (CAM_PLAIN in
 tests/automation/camlib.sh) to measure from the Auto camera without its later
 behaviours, so that a test does not move when one of them ships on by default.
 
 A row that leaves the field out reads the same as one that has none. A new setting that
-switched a later behaviour on and forgot it would stay on in every camera fixture, and
-nothing would fail: the fixtures would go on passing while measuring something else.
-So each row the prefix names says which it is, SETTING_BEFORE(v) or SETTING_BEFORE_NONE,
-and this check holds it to that. The prefix is read from CAM_PLAIN, not kept here.
+switched a behaviour on and forgot it would stay on in every camera fixture and in the
+original's settings, and nothing would fail. So every row says which it is,
+SETTING_BEFORE(v) or SETTING_BEFORE_NONE, and this check holds it to that (#846).
 
 The fixtures cannot run in CI (they need retail game data), and a host test cannot reach
 the tables without most of the engine, so this reads them from the source: C initializers
 taken apart by brace and parenthesis depth, with comments blanked first. A parser that
 drifts fails in the worst direction, finding no rows and reporting clean, so the check
-also fails when it finds no row the prefix names, or a table it could not read.
+also fails when it finds no row the CAM_PLAIN prefix names, or a table it could not read.
+The prefix is read from CAM_PLAIN, not kept here.
 
 A second prefix is held to more. `settings_before fix_` is the original's rules from the
 console (SOURCES/RETAILFIX.H): every retail fix off, then the master row on No. A fix_ row
@@ -177,7 +178,7 @@ def main(argv: list[str]) -> int:
         return 1
     prefix = prefixes[0]
 
-    errors, tables, named, fixes = [], 0, 0, 0
+    errors, tables, rows_read, named, fixes = [], 0, 0, 0, 0
     for path in source_files(root):
         rel = os.path.relpath(path, root)
         with open(path, encoding="utf-8", errors="replace") as fh:
@@ -206,24 +207,25 @@ def main(argv: list[str]) -> int:
                                   f"`{fields[CVAR_FIELD]}`, not a string or NULL; cannot tell "
                                   f"whether `settings_before {prefix}` names it")
                     continue
-                if cvar is None:
-                    continue
+                name = cvar or cvar_of(fields[0]) or f"a row of {m.group(1)}"
+                rows_read += 1
                 before = fields[BEFORE_FIELD] if len(fields) > BEFORE_FIELD else None
-                if cvar.startswith(FIX_PREFIX):
-                    fixes += 1
-                    if before is None or not BEFORE_VALUE_RE.match(before):
-                        said = "leaves it out" if before is None else f"gives `{before}`"
-                        errors.append(f"{rel}:{line}: {cvar} {said}. A retail fix must give "
-                                      "SETTING_BEFORE(v), the value that switches it off: "
-                                      f"`settings_before {FIX_PREFIX}` is the original's rules")
-                if not cvar.startswith(prefix):
-                    continue
-                named += 1
                 if before is None or not BEFORE_OK_RE.match(before):
                     said = "leaves it out" if before is None else f"gives `{before}`"
-                    errors.append(f"{rel}:{line}: {cvar} {said}. Say its value from before: "
+                    errors.append(f"{rel}:{line}: {name} {said}. Say its value from before: "
                                   "SETTING_BEFORE(v) for the value that switches its behaviour "
                                   "off, or SETTING_BEFORE_NONE (SOURCES/SETTINGS.H)")
+                    continue
+                if cvar is None:
+                    continue
+                if cvar.startswith(FIX_PREFIX):
+                    fixes += 1
+                    if not BEFORE_VALUE_RE.match(before):
+                        errors.append(f"{rel}:{line}: {cvar} gives `{before}`. A retail fix must give "
+                                      "SETTING_BEFORE(v), the value that switches it off: "
+                                      f"`settings_before {FIX_PREFIX}` is the original's rules")
+                if cvar.startswith(prefix):
+                    named += 1
 
     if not errors and named == 0:
         errors.append(f"no T_SETTING row has a console name starting `{prefix}` "
@@ -233,12 +235,12 @@ def main(argv: list[str]) -> int:
     for e in errors:
         print(e)
     if errors:
-        print(f"\nsettings-before: {len(errors)} problem(s). The camera fixtures run "
-              f"`settings_before {prefix}`; a row it names that does not say its value from "
-              "before stays at its default in every one of them.")
+        print(f"\nsettings-before: {len(errors)} problem(s). A row that does not say its value "
+              "from before stays at its default under `settings_before`, in the camera "
+              f"fixtures (`settings_before {prefix}`) and in the original's settings.")
         return 1
-    print(f"settings-before: clean ({named} row(s) named `{prefix}*` and {fixes} named "
-          f"`{FIX_PREFIX}*` in {tables} table(s), each says its value from before)")
+    print(f"settings-before: clean ({rows_read} row(s) in {tables} table(s) each say their value "
+          f"from before; {named} named `{prefix}*`, {fixes} named `{FIX_PREFIX}*`)")
     return 0
 
 

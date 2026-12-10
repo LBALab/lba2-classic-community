@@ -100,17 +100,19 @@ typedef enum {
  * behaviours switches the others to this value, so it says what it measures and
  * does not move when one of them ships on by default; `settings_before cam_`
  * does that from the rows rather than from a list each new setting has to be
- * added to by hand.
+ * added to by hand. With no prefix, `settings_before` sets every row and the
+ * game is the original's.
  *
  * Left out of a row, it is zero: the row has none. That is right for a setting
- * that only tunes another one, and for one whose value is the thing a fixture
- * sets itself. There is no value that would be safe to assume instead.
+ * the 1997 game already had, for one that only tunes another, and for one with
+ * nothing to switch off (the window, vsync). There is no value that would be
+ * safe to assume instead.
  *
- * Leaving it out and deciding there is none read the same here, so a row the
- * fixtures reset says which it is: SETTING_BEFORE(v) or SETTING_BEFORE_NONE.
- * A new setting that switched a later behaviour on and forgot would stay on in
- * every fixture, and nothing would fail. scripts/ci/check-settings-before.py
- * holds every row named by the fixtures' prefix (CAM_PLAIN in camlib.sh) to it. */
+ * Leaving it out and deciding there is none read the same here, so every row
+ * says which it is: SETTING_BEFORE(v) or SETTING_BEFORE_NONE. A new setting that
+ * switched a behaviour on and forgot would stay on in every fixture and in the
+ * original's settings, and nothing would fail. scripts/ci/check-settings-before.py
+ * holds every row to it. */
 typedef struct {
     S32 has; /* 0: no value from before the setting */
     S32 value;
