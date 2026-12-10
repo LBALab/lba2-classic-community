@@ -2490,8 +2490,6 @@ static void cmd_inputflow(int argc, const char *argv[]) {
                   (unsigned)InputFlow.ActionEdgesSkipped);
 }
 
-/* skipmodals <0|1>: abort dialogue modals immediately so a headless run does not hang on a
-   give/talk dialog (a modal spins waiting for a keypress while the main tick loop is stalled). */
 /* lightning [tenths]: the flash a script's LM_ECLAIR starts (GERELIFE.CPP), so the palette
    strobe can be watched anywhere, at any frame rate, without a storm or the spell. */
 static void cmd_lightning(int argc, const char *argv[]) {
@@ -2500,11 +2498,20 @@ static void cmd_lightning(int argc, const char *argv[]) {
         Console_Print("%s", why);
         return;
     }
-    S32 tenths = (argc >= 2) ? atoi(argv[1]) : 10;
+    long tenths = 10;
+    if (argc >= 2) {
+        char *end = NULL;
+        tenths = strtol(argv[1], &end, 10);
+        if (end == argv[1] || *end != '\0')
+            tenths = 0;
+    }
     if (tenths < 1 || tenths > 255) {
         Console_Print("Usage: lightning [tenths], 1 to 255 (a script's range)");
         return;
     }
+    /* Reusing a running flash's slot zeroes its Info while the flash palette may be up,
+       and a short flash can then end without restoring the palette: end it first. */
+    ClearFoudre();
     const S32 n = InitIncrustDisp(INCRUST_ECLAIR, 0, 0, 0, 0, 0, 1);
     if (n == -1) {
         Console_Print("No free overlay slot for the flash.");
@@ -2514,6 +2521,8 @@ static void cmd_lightning(int argc, const char *argv[]) {
     Console_Print("lightning: %d.%d s", (int)(tenths / 10), (int)(tenths % 10));
 }
 
+/* skipmodals <0|1>: abort dialogue modals immediately so a headless run does not hang on a
+   give/talk dialog (a modal spins waiting for a keypress while the main tick loop is stalled). */
 static void cmd_skipmodals(int argc, const char *argv[]) {
     if (argc >= 2)
         DbgSkipModals = atoi(argv[1]) ? 1 : 0;

@@ -7001,12 +7001,14 @@ startaffscene:
                    ran at the frame rate: 120 a second on a 120 Hz display,
                    faster still with vsync off. With a fixed step it flips at
                    most once per step, which is what a 60 fps frame showed and
-                   leaves one present per step unchanged. */
-                static U32 eclairStep = 0xFFFFFFFFu;
-                const U32 step = (FixedTimestep > 0) ? TimerRefHR / (U32)FixedTimestep : 0;
+                   leaves one present per step unchanged. Kept per slot, as two
+                   flashes can run at once (a script's and the spell's). Stored
+                   as step + 1, so the zeroed array means no flip yet. */
+                static U32 eclairStep[MAX_INCRUST_DISP];
+                const U32 step = (FixedTimestep > 0) ? TimerRefHR / (U32)FixedTimestep + 1 : 0;
 
-                if ((TimerRefHR & 0xFF) > 100 AND(FixedTimestep <= 0 OR step != eclairStep)) {
-                    eclairStep = step;
+                if ((TimerRefHR & 0xFF) > 100 AND(FixedTimestep <= 0 OR step != eclairStep[n])) {
+                    eclairStep[n] = step;
 
                     if (ptrdisp->Info) {
                         changepal = PtrPal;
