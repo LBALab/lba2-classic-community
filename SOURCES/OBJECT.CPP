@@ -6997,7 +6997,17 @@ startaffscene:
         case INCRUST_ECLAIR:
             // pas de gestion pendant un message
             if (!FlagAnimWhoSpeak) {
-                if ((TimerRefHR & 0xFF) > 100) {
+                /* The original flips the palette on every call, so the strobe
+                   ran at the frame rate: 120 a second on a 120 Hz display,
+                   faster still with vsync off. With a fixed step it flips at
+                   most once per step, which is what a 60 fps frame showed and
+                   leaves one present per step unchanged. */
+                static U32 eclairStep = 0xFFFFFFFFu;
+                const U32 step = (FixedTimestep > 0) ? TimerRefHR / (U32)FixedTimestep : 0;
+
+                if ((TimerRefHR & 0xFF) > 100 AND(FixedTimestep <= 0 OR step != eclairStep)) {
+                    eclairStep = step;
+
                     if (ptrdisp->Info) {
                         changepal = PtrPal;
                     } else {
