@@ -17,6 +17,7 @@
 #include "../PLAYACF.H"
 #include "../RETAILFIX.H" // fix_* cvars
 #include "../SCENEKEEP.H" // scene_keep
+#include "../INCRUST.H"   // InitIncrustDisp (lightning)
 #include <POLYGON/POLYFILT.H>
 
 extern S32 GfxDitherShading;
@@ -2491,6 +2492,28 @@ static void cmd_inputflow(int argc, const char *argv[]) {
 
 /* skipmodals <0|1>: abort dialogue modals immediately so a headless run does not hang on a
    give/talk dialog (a modal spins waiting for a keypress while the main tick loop is stalled). */
+/* lightning [tenths]: the flash a script's LM_ECLAIR starts (GERELIFE.CPP), so the palette
+   strobe can be watched anywhere, at any frame rate, without a storm or the spell. */
+static void cmd_lightning(int argc, const char *argv[]) {
+    const char *why = console_avail_in_game_scene();
+    if (why) {
+        Console_Print("%s", why);
+        return;
+    }
+    S32 tenths = (argc >= 2) ? atoi(argv[1]) : 10;
+    if (tenths < 1 || tenths > 255) {
+        Console_Print("Usage: lightning [tenths], 1 to 255 (a script's range)");
+        return;
+    }
+    const S32 n = InitIncrustDisp(INCRUST_ECLAIR, 0, 0, 0, 0, 0, 1);
+    if (n == -1) {
+        Console_Print("No free overlay slot for the flash.");
+        return;
+    }
+    ListIncrustDisp[n].TimerEnd = TimerRefHR + tenths * 100;
+    Console_Print("lightning: %d.%d s", (int)(tenths / 10), (int)(tenths % 10));
+}
+
 static void cmd_skipmodals(int argc, const char *argv[]) {
     if (argc >= 2)
         DbgSkipModals = atoi(argv[1]) ? 1 : 0;
@@ -3015,6 +3038,10 @@ void Console_RegisterAll(void) {
                               "skipmodals <0|1>",
                               "Aborts dialogue modals immediately so a headless run does not hang on a "
                               "give/talk dialog; the script continues past it.");
+    Console_RegisterCommandEx("lightning", cmd_lightning, "Flash the screen as a storm does",
+                              "lightning [tenths]",
+                              "Starts the lightning flash a scene script starts, for the given "
+                              "tenths of a second (default 10). The flash only, no sound.");
     Console_RegisterCommandEx("input", cmd_input, "Inject hero input (drive movement/actions)",
                               "input <flags> [ticks] | input seq <t:flags:dur/...> | input fseq <f:flags:dur/...> | input trace <0|1> | input off",
                               "Holds input bits (up/down/left/right/action/search/throw/esquive/inventory/"
