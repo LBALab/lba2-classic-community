@@ -15,11 +15,23 @@ which show while no controller is connected.
 ## Install the published build
 
 The [rolling pre-release](https://github.com/LBALab/lba2-classic-community/releases/tag/latest)
-has `lba2cc-<version>-ios.ipa`, built from `main` and unsigned. Open it with a
-sideloading tool that signs with your Apple ID, such as SideStore, AltStore or
-Sideloadly, and follow that tool's instructions. Signing an app with your own
-Apple ID also needs **Developer Mode** on the device (step 4 below). The
-published IPA has not been tried with these tools yet.
+has `lba2cc-<version>-ios.ipa`, built from `main` and unsigned. Sign and install
+it with a tool that uses your Apple ID, and follow that tool's instructions.
+Signing an app with your own Apple ID also needs **Developer Mode** on the
+device (step 4 below).
+
+- **AltStore** (the classic one): AltServer on a Mac or PC signs the app and
+  refreshes it while the device is on the same Wi-Fi. The IPA has been
+  installed this way, with AltServer's **Sideload .ipa…** (hold Option, or
+  Shift on Windows, when clicking its menu bar icon).
+- **SideStore** refreshes on the device itself, through the LocalDevVPN app.
+  LocalDevVPN is not in the App Store in every country; where it is missing,
+  use AltStore.
+- **Sideloadly** installs from a Mac or PC each time.
+
+The tool gives the app its own bundle ID, so it starts with an empty folder of
+its own: add the game data to it as below, and copy `user/` across to bring
+saves from another copy.
 
 ## Build and install from a Mac
 
@@ -84,8 +96,10 @@ under *Developer App*, then **Trust**.
 ## Game data
 
 The game looks for its data in the app's **Documents** folder, which the Files
-app shows as **On My iPad → LBA2 CC** (On My iPhone on a phone). Put either of
-these there:
+app shows as **On My iPad → LBA2 CC** (On My iPhone on a phone). If the folder
+shows for a moment and disappears, a Mac may be syncing with the device:
+eject the device in the Finder sidebar, then close and reopen Files. Put either
+of these there:
 
 - a disc image: a `.cue` with its `.bin`, or an `.iso`
 - the extracted game files, loose or in a `Common` folder
