@@ -61,7 +61,8 @@ done
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 OUT="$REPO_DIR/out/ios"
 # SDL3's source, build and install; LBA2_IOS_DEPS_DIR moves them (CI keeps
-# them where its cache restores them).
+# them where its cache restores them). LBA2_IOS_BUILD_NUMBER, a whole number,
+# becomes the app's CFBundleVersion (CI passes the run number).
 DEPS="${LBA2_IOS_DEPS_DIR:-$OUT}"
 SDL_TAG="$(tr -d '[:space:]' <"$REPO_DIR/.github/sdl3-version.txt")"
 # The device and simulator builds of SDL3 are different libraries.
@@ -91,7 +92,7 @@ cmake -S "$REPO_DIR" -B "$BUILD" -G Xcode \
     -DCMAKE_OSX_DEPLOYMENT_TARGET="$MIN_IOS" \
     -DSDL3_DIR="$SDL_PREFIX/lib/cmake/SDL3" -DCMAKE_FIND_ROOT_PATH="$SDL_PREFIX" \
     -DLBA2_LINK_STATIC=ON -DCMAKE_XCODE_GENERATE_SCHEME=ON \
-    -DLBA2_IOS_TEAM="$TEAM" >/dev/null
+    -DLBA2_IOS_TEAM="$TEAM" -DLBA2_IOS_BUILD_NUMBER="${LBA2_IOS_BUILD_NUMBER:-}" >/dev/null
 
 echo "Building lba2cc"
 LOG="$OUT/xcodebuild-$SDK.log"

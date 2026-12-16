@@ -68,9 +68,13 @@ jobs:
       # ships CMake and Ninja.
       - name: Install shader toolchain
         run: brew install glslang spirv-cross
+      # The run number is the app's build number, so AltStore and SideStore see
+      # each rolling build as an update. When called, it is the caller's run
+      # number, which rises with every rolling release.
       - name: Build and check
         env:
           LBA2_IOS_DEPS_DIR: ${{ steps.plan.outputs.deps }}
+          LBA2_IOS_BUILD_NUMBER: ${{ github.run_number }}
         run: bash scripts/dev/build-ios.sh
       - name: Name the .ipa
         run: |

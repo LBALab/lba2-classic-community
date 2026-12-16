@@ -313,6 +313,20 @@ configure_file(${CMAKE_SOURCE_DIR}/packaging/lba2cc.rc.in
 # iOS and iPadOS .app metadata. The bundle is flat, with no icns: the icon is a
 # PNG named in the Info.plist.
 if(IOS)
+    # CFBundleVersion is the build number, which AltStore and SideStore compare
+    # to tell an update from the build already installed. Rolling builds share
+    # one version until the next release, so CI sets the run number; Apple
+    # allows at most three numbers there, so it cannot be appended to the
+    # version as the Xbox package's fourth part is.
+    set(LBA2_IOS_BUILD_NUMBER "" CACHE STRING "iOS CFBundleVersion, the CI run number (empty: the version)")
+    if(LBA2_IOS_BUILD_NUMBER)
+        if(NOT LBA2_IOS_BUILD_NUMBER MATCHES "^[0-9]+$")
+            message(FATAL_ERROR "LBA2_IOS_BUILD_NUMBER must be a whole number, got '${LBA2_IOS_BUILD_NUMBER}'")
+        endif()
+        set(LBA2_IOS_BUNDLE_VERSION "${LBA2_IOS_BUILD_NUMBER}")
+    else()
+        set(LBA2_IOS_BUNDLE_VERSION "${LBA2_VERSION_NUMBER}")
+    endif()
     configure_file(${CMAKE_SOURCE_DIR}/packaging/ios/Info.plist.in
                    ${CMAKE_BINARY_DIR}/packaging/Info.plist @ONLY)
     # 180 px is the largest size the Home Screen asks for; it scales down.

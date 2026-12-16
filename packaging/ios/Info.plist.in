@@ -38,7 +38,7 @@
     <string>@LBA2_VERSION_NUMBER@</string>
 
     <key>CFBundleVersion</key>
-    <string>@LBA2_VERSION_NUMBER@</string>
+    <string>@LBA2_IOS_BUNDLE_VERSION@</string>
 
     <key>CFBundleIcons</key>
     <dict>
