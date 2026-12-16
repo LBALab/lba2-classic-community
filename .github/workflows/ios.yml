@@ -1,0 +1,84 @@
+name: iOS (experimental)
+
+# Builds the iOS and iPadOS app unsigned with scripts/dev/build-ios.sh, which
+# also checks the bundle for what a device would refuse (a non-numeric
+# version) or the player would miss (the Files-app keys), and packs it as an
+# .ipa for a sideloading tool to sign. No secrets: nothing here signs.
+# Running it needs a device and an Apple ID (docs/IOS.md).
+# release-latest.yml calls it for the rolling release.
+on:
+  push:
+    paths-ignore: &doc-paths
+      - '**.md'
+      - 'docs/**'
+      - 'LICENSE'
+      - '.gitignore'
+      - '.github/ISSUE_TEMPLATE/**'
+      - '.vscode/**'
+      - '.editorconfig'
+      - '.git-blame-ignore-revs'
+      - 'cliff.toml'
+  pull_request:
+    paths-ignore: *doc-paths
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      artifact-name:
+        description: Name of the .ipa artifact for the caller to download.
+        type: string
+        required: false
+        default: lba2cc-ios
+
+permissions:
+  contents: read
+
+concurrency:
+  # Prefixed: when called, github.workflow is the caller's name.
+  group: ios-${{ github.workflow }}-${{ github.ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  build-ios:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Full history, so cmake/git_version.cmake gives the version that
+          # names the .ipa, as in reusable-build-macos.yml.
+          fetch-depth: 0
+      # The script builds SDL3 at the pinned tag only when its install is
+      # missing. RUNNER_TEMP rather than the workspace, as in setup-sdl3: the
+      # install bakes in absolute paths, and RUNNER_TEMP is the path that stays
+      # fixed. Keyed on the pin, the script that builds it, and the runner
+      # image, whose Xcode it was built with; ImageOS is the runner's own
+      # variable, which an expression cannot read, so a step resolves it.
+      - name: Plan the SDL3 cache
+        id: plan
+        run: |
+          echo "deps=$RUNNER_TEMP/ios-deps" >> "$GITHUB_OUTPUT"
+          echo "image=${ImageOS:-self-hosted}" >> "$GITHUB_OUTPUT"
+      - name: Cache SDL3 for iOS
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.plan.outputs.deps }}/sdl3-iphoneos-*
+          key: sdl3-ios-${{ steps.plan.outputs.image }}-${{ runner.arch }}-${{ hashFiles('.github/sdl3-version.txt', 'scripts/dev/build-ios.sh') }}
+      # glslang and spirv-cross make the SDL3 GPU renderer's Metal shaders; the
+      # configure fails without them on Apple (see macos.yml). The runner image
+      # ships CMake and Ninja.
+      - name: Install shader toolchain
+        run: brew install glslang spirv-cross
+      - name: Build and check
+        env:
+          LBA2_IOS_DEPS_DIR: ${{ steps.plan.outputs.deps }}
+        run: bash scripts/dev/build-ios.sh
+      - name: Name the .ipa
+        run: |
+          version="$(cat out/ios/build-iphoneos/VERSION.txt)"
+          mv out/ios/lba2cc.ipa "out/ios/lba2cc-${version}-ios.ipa"
+      - name: Upload ipa
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ inputs.artifact-name || 'lba2cc-ios' }}
+          path: out/ios/lba2cc-*-ios.ipa
+          if-no-files-found: error
