@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  iOS and iPadOS .app metadata, generated at configure time from the same
+  LBA2_* CMake cache variables as the macOS Info.plist. See docs/IOS.md.
+
+  UIFileSharingEnabled and LSSupportsOpeningDocumentsInPlace show the app's
+  Documents folder in the Files app: the game data goes there, and the user
+  folder (saves, lba2.cfg, logs) is made there too, where the player can copy
+  it off the device. Re-signing tools give the app a new bundle ID, which
+  starts a new, empty container; saves the player can reach survive that.
+-->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+                       "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>en</string>
+
+    <key>CFBundleName</key>
+    <string>@LBA2_PRODUCT_SHORT_NAME@</string>
+
+    <key>CFBundleDisplayName</key>
+    <string>@LBA2_PRODUCT_SHORT_NAME@</string>
+
+    <key>CFBundleExecutable</key>
+    <string>@LBA2_EXECUTABLE_NAME@</string>
+
+    <key>CFBundleIdentifier</key>
+    <string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+
+    <key>CFBundleShortVersionString</key>
+    <string>@LBA2_VERSION_NUMBER@</string>
+
+    <key>CFBundleVersion</key>
+    <string>@LBA2_VERSION_NUMBER@</string>
+
+    <key>CFBundleIcons</key>
+    <dict>
+        <key>CFBundlePrimaryIcon</key>
+        <dict>
+            <key>CFBundleIconFiles</key>
+            <array>
+                <string>AppIcon</string>
+            </array>
+        </dict>
+    </dict>
+
+    <key>CFBundleIcons~ipad</key>
+    <dict>
+        <key>CFBundlePrimaryIcon</key>
+        <dict>
+            <key>CFBundleIconFiles</key>
+            <array>
+                <string>AppIcon</string>
+            </array>
+        </dict>
+    </dict>
+
+    <key>MinimumOSVersion</key>
+    <string>@CMAKE_OSX_DEPLOYMENT_TARGET@</string>
+
+    <key>LSRequiresIPhoneOS</key>
+    <true/>
+
+    <key>UILaunchScreen</key>
+    <dict/>
+
+    <key>UIRequiresFullScreen</key>
+    <true/>
+
+    <key>UIStatusBarHidden</key>
+    <true/>
+
+    <key>UIViewControllerBasedStatusBarAppearance</key>
+    <false/>
+
+    <key>UISupportedInterfaceOrientations</key>
+    <array>
+        <string>UIInterfaceOrientationLandscapeLeft</string>
+        <string>UIInterfaceOrientationLandscapeRight</string>
+    </array>
+
+    <key>UISupportedInterfaceOrientations~ipad</key>
+    <array>
+        <string>UIInterfaceOrientationLandscapeLeft</string>
+        <string>UIInterfaceOrientationLandscapeRight</string>
+    </array>
+
+    <key>UIFileSharingEnabled</key>
+    <true/>
+
+    <key>LSSupportsOpeningDocumentsInPlace</key>
+    <true/>
+
+    <key>GCSupportsControllerUserInteraction</key>
+    <true/>
+
+    <key>NSHumanReadableCopyright</key>
+    <string>@LBA2_COPYRIGHT@</string>
+</dict>
+</plist>

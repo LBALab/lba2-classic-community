@@ -8,9 +8,15 @@ cmake_minimum_required(VERSION 3.23)
 # machine. FORCE only fills an empty value, which build folders configured
 # before this fix still hold; a -D on the command line still wins. Ignored
 # off Apple.
+# On iOS and iPadOS the same variable holds the minimum iOS version.
 if(NOT CMAKE_OSX_DEPLOYMENT_TARGET)
-    set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING
-        "Minimum macOS version the build runs on" FORCE)
+    if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
+        set(CMAKE_OSX_DEPLOYMENT_TARGET "15.0" CACHE STRING
+            "Minimum iOS version the build runs on" FORCE)
+    else()
+        set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING
+            "Minimum macOS version the build runs on" FORCE)
+    endif()
 endif()
 
 project(LBA2)
@@ -120,6 +126,12 @@ option(GPURENDERER "Build the GPU renderer backends (OpenGL + SDL3 GPU)" ON)
 # desktop host, where an EGL context (Mesa) runs the exact compile, context
 # creation, capability probes and upload paths the Android build runs.
 option(LBA2_GLES2 "Build the GL backend in the GLES 2.0 dialect" OFF)
+# iOS has no desktop GL either: OpenGL ES is the GL it has.
+if(IOS)
+    set(LBA2_GLES2 ON CACHE BOOL "Build the GL backend in the GLES 2.0 dialect" FORCE)
+    # Xcode's own default 64-to-32 warning, which no other build turns on.
+    set(CMAKE_XCODE_ATTRIBUTE_GCC_WARN_64_TO_32_BIT_CONVERSION NO)
+endif()
 
 # Release packaging — static-link the selected SDL SDK and the GCC runtime so the binary
 # has no DLL dependencies beyond OS libraries. Used by the Windows release
@@ -226,6 +238,7 @@ include(${CMAKE_SOURCE_DIR}/cmake/git_version.cmake)
 set(LBA2_EXECUTABLE_NAME    "lba2cc"                        CACHE STRING "Name of the built game executable")
 set(LBA2_PRODUCT_NAME       "LBA2 Classic Community"        CACHE STRING "Display name (window title, .desktop Name, AppImage label)")
 set(LBA2_PRODUCT_NAME_DEMO  "LBA2 Twinsen's Odyssey Demo"   CACHE STRING "Display name when the binary is built with -DDEMO")
+set(LBA2_PRODUCT_SHORT_NAME "LBA2 CC"                       CACHE STRING "Short display name, where the full one does not fit (iOS Home Screen)")
 set(LBA2_PRODUCT_DESCRIPTION "A community source port of Little Big Adventure 2"
                                                             CACHE STRING "One-line description (.desktop Comment, AppStream summary)")
 set(LBA2_DESKTOP_ID         "lba2cc"                        CACHE STRING "Desktop file basename and icon ID")
@@ -278,6 +291,8 @@ endif()
 # 4-tuple of integers for VERSIONINFO FILEVERSION / PRODUCTVERSION:
 # strip pre-release/dirty suffix, split on '.', right-pad zeros to 4 parts.
 string(REGEX MATCH "^[0-9]+(\\.[0-9]+)*" _LBA2_VER_NUM "${LBA2_VERSION_STRING_CONFIG}")
+# iOS takes only the numbers in CFBundleVersion and CFBundleShortVersionString.
+set(LBA2_VERSION_NUMBER "${_LBA2_VER_NUM}")
 string(REPLACE "." ";" _LBA2_VER_PARTS "${_LBA2_VER_NUM}")
 list(LENGTH _LBA2_VER_PARTS _LBA2_VER_N)
 while(_LBA2_VER_N LESS 4)
@@ -295,10 +310,22 @@ endif()
 configure_file(${CMAKE_SOURCE_DIR}/packaging/lba2cc.rc.in
                ${CMAKE_BINARY_DIR}/packaging/lba2cc.rc @ONLY)
 
+# iOS and iPadOS .app metadata. The bundle is flat, with no icns: the icon is a
+# PNG named in the Info.plist.
+if(IOS)
+    configure_file(${CMAKE_SOURCE_DIR}/packaging/ios/Info.plist.in
+                   ${CMAKE_BINARY_DIR}/packaging/Info.plist @ONLY)
+    # 180 px is the largest size the Home Screen asks for; it scales down.
+    execute_process(
+        COMMAND sips -z 180 180 ${CMAKE_SOURCE_DIR}/packaging/${LBA2_DESKTOP_ID}.png
+                --out ${CMAKE_BINARY_DIR}/packaging/AppIcon.png
+        OUTPUT_QUIET COMMAND_ERROR_IS_FATAL ANY)
+endif()
+
 # macOS .app bundle metadata (Info.plist) + .icns icon generation.
 # Only meaningful when building on macOS — gated to avoid generating
 # stray files on other platforms.
-if(APPLE)
+if(APPLE AND NOT IOS)
     # LSMinimumSystemVersion comes from CMAKE_OSX_DEPLOYMENT_TARGET, set at
     # the top of this file.
     configure_file(${CMAKE_SOURCE_DIR}/packaging/Info.plist.in

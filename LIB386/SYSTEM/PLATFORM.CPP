@@ -1,5 +1,8 @@
 //──────────────────────────────────────────────────────────────────────────
 #include <SYSTEM/PLATFORM.H>
+#if defined(__APPLE__)
+#include <TargetConditionals.h>
+#endif
 
 //──────────────────────────────────────────────────────────────────────────
 // Android defines __linux__ as well, and Apple's platforms define neither of
@@ -9,6 +12,8 @@ const char *Sys_PlatformName(void) {
     return "windows";
 #elif defined(__ANDROID__)
     return "android";
+#elif defined(__APPLE__) && TARGET_OS_IOS
+    return "ios";
 #elif defined(__APPLE__)
     return "macos";
 #elif defined(__linux__)

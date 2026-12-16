@@ -51,7 +51,7 @@ endif()
 # makes CMake aware of the dependency so the .app rebuilds when the icon
 # is regenerated.
 set(SOURCES_FILES_MACOS "")
-if(APPLE)
+if(APPLE AND NOT IOS)
     list(APPEND SOURCES_FILES_MACOS
          ${CMAKE_BINARY_DIR}/packaging/${LBA2_DESKTOP_ID}.icns)
 endif()
@@ -76,6 +76,35 @@ if(LBA2_GAMEPAD_STICK_LAYOUT)
     target_compile_definitions(${LBA2_EXECUTABLE_NAME} PRIVATE LBA2_GAMEPAD_STICK_LAYOUT=1)
 endif()
 
+# iOS and iPadOS: a flat .app whose executable keeps the target's name. It is
+# built unsigned unless LBA2_IOS_TEAM names a development team, for the Xcode
+# generator to sign with automatic provisioning; the unsigned .app is what a
+# player's sideloading tool re-signs. See docs/IOS.md.
+if(IOS)
+    set(LBA2_IOS_TEAM "" CACHE STRING "Apple development team ID that signs the iOS app (empty: unsigned)")
+    set(LBA2_IOS_BUNDLE_IDENTIFIER "${LBA2_BUNDLE_IDENTIFIER}" CACHE STRING
+        "iOS bundle ID; a free Apple ID team needs one no other team has registered")
+    set(_LBA2_IOS_ICON ${CMAKE_BINARY_DIR}/packaging/AppIcon.png)
+    target_sources(${LBA2_EXECUTABLE_NAME} PRIVATE ${_LBA2_IOS_ICON})
+    set_source_files_properties(${_LBA2_IOS_ICON} PROPERTIES MACOSX_PACKAGE_LOCATION "")
+    set_target_properties(${LBA2_EXECUTABLE_NAME} PROPERTIES
+        MACOSX_BUNDLE TRUE
+        MACOSX_BUNDLE_INFO_PLIST ${CMAKE_BINARY_DIR}/packaging/Info.plist
+        XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER ${LBA2_IOS_BUNDLE_IDENTIFIER}
+        XCODE_ATTRIBUTE_TARGETED_DEVICE_FAMILY "1,2"
+        XCODE_ATTRIBUTE_IPHONEOS_DEPLOYMENT_TARGET ${CMAKE_OSX_DEPLOYMENT_TARGET})
+    if(LBA2_IOS_TEAM)
+        set_target_properties(${LBA2_EXECUTABLE_NAME} PROPERTIES
+            XCODE_ATTRIBUTE_DEVELOPMENT_TEAM ${LBA2_IOS_TEAM}
+            XCODE_ATTRIBUTE_CODE_SIGN_STYLE Automatic
+            XCODE_ATTRIBUTE_CODE_SIGN_IDENTITY "Apple Development")
+    else()
+        set_target_properties(${LBA2_EXECUTABLE_NAME} PROPERTIES
+            XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED NO
+            XCODE_ATTRIBUTE_CODE_SIGN_IDENTITY "")
+    endif()
+endif()
+
 # macOS .app bundle metadata: marks the target as a bundled .app, points
 # at the configured Info.plist, and routes the .icns to Contents/Resources/.
 # Without MACOSX_BUNDLE the binary would be a bare executable in
@@ -90,7 +119,7 @@ endif()
 # OUTPUT_NAME to the product name and rename the inner binary back to
 # LBA2_EXECUTABLE_NAME with a POST_BUILD step (ordered before codesign so
 # the signature covers the final layout).
-if(APPLE)
+if(APPLE AND NOT IOS)
     set_target_properties(${LBA2_EXECUTABLE_NAME} PROPERTIES
         MACOSX_BUNDLE TRUE
         MACOSX_BUNDLE_INFO_PLIST ${CMAKE_BINARY_DIR}/packaging/Info.plist

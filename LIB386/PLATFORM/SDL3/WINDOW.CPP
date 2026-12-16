@@ -152,6 +152,12 @@ SDL_Window *CreateNativeWindow(int x, int y, int width, int height, bool fullscr
        on phones the same property can race the native window's mutex. */
     if (IsAndroidTVDevice())
         SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_FULLSCREEN_BOOLEAN, true);
+#elif defined(SDL_PLATFORM_IOS)
+    /* Fullscreen from the start, at the screen's own size in pixels: a window
+       made at the game's size and made fullscreen afterwards keeps drawing at
+       the size it was made at. */
+    SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_FULLSCREEN_BOOLEAN, true);
+    SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_HIGH_PIXEL_DENSITY_BOOLEAN, true);
 #else
     SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_RESIZABLE_BOOLEAN, true);
     SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_FULLSCREEN_BOOLEAN, fullscreen);
