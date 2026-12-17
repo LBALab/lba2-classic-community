@@ -7,6 +7,10 @@ PlatformInterface Interface() {
 #ifdef __ANDROID__
     api.capabilities.transient_window_loss = true;
     api.capabilities.touch_overlay = true;
+#elif defined(SDL_PLATFORM_IOS)
+    /* Always fullscreen, so not windowed. The touch overlay is Android's, on
+       SDL's finger events; it hides itself while a controller is connected. */
+    api.capabilities.touch_overlay = true;
 #else
     api.capabilities.windowed = true;
 #endif
@@ -73,7 +77,7 @@ PlatformInterface Interface() {
     api.input.gamepad_axis = SDL3_GamepadAxis;
     api.host.base_path = SDL_GetBasePath;
     api.host.current_directory = SDL_GetCurrentDirectory;
-    api.host.pref_path = SDL_GetPrefPath;
+    api.host.pref_path = SDL3_PrefPath;
     api.host.home_path = SDL3_HomePath;
     api.host.create_directory = SDL_CreateDirectory;
     api.host.remove_path = SDL_RemovePath;

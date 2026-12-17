@@ -48,6 +48,33 @@ void SDLCALL SDL3_FolderChosen(void *userdata, const char *const *files, int) {
 
 const char *SDL3_HomePath(void) { return SDL_GetUserFolder(SDL_FOLDER_HOME); }
 
+/* iOS keeps SDL's preference path in Library/, which the player cannot reach. The
+   user folder goes in Documents/ instead, which the Info.plist shows in the Files
+   app: saves can be copied off the device, and they survive a re-signing tool
+   giving the app another bundle ID only if the player can copy them. It is
+   user/<app>/, as Android's /sdcard/lba2cc/user/<app>/ and the portable
+   User/<app>/ are: the game data can sit loose in Documents/, and the build key
+   keeps a demo's saves apart. The org is left out; the app's own container
+   already names it. */
+char *SDL3_PrefPath(const char *org, const char *app) {
+#ifdef SDL_PLATFORM_IOS
+    (void)org;
+    const char *documents = SDL_GetUserFolder(SDL_FOLDER_DOCUMENTS);
+    if (!documents)
+        return NULL;
+    char *path = NULL;
+    if (SDL_asprintf(&path, "%suser/%s/", documents, app) < 0)
+        return NULL;
+    if (!SDL_CreateDirectory(path)) {
+        SDL_free(path);
+        return NULL;
+    }
+    return path;
+#else
+    return SDL_GetPrefPath(org, app);
+#endif
+}
+
 bool SDL3_MessageBox(PlatformMessageKind kind, const char *title, const char *message) {
     if (!SDL3_InitVideo())
         return false;

@@ -49,6 +49,7 @@ The engine mapped as a whole: layers, the engine/game membrane, and the on-disk 
 | [TOOLING.md](TOOLING.md) | Every external tool the repo expects, tiered by what breaks without it: build & run, pass review, per lane, nice to have. Version floors are cited, never restated. `scripts/dev/check-tooling.sh` probes the lot. |
 | [WINDOWS.md](WINDOWS.md) | Building on Windows with MSYS2; game files, toolchain. |
 | [ANDROID.md](ANDROID.md) | Building, packaging, and running on Android (arm64-v8a / armeabi-v7a): NDK + SDL3 cross-build, APK bundler, 16 KB pages, game-data placement, touch overlay. |
+| [IOS.md](IOS.md) | Experimental iOS and iPadOS: the unsigned rolling `.ipa` for a sideloading tool, or `scripts/dev/build-ios.sh` to build, sign with a free Apple ID and install from a Mac; game data and saves in the Files app, the 7-day limit. |
 | [SWITCH.md](SWITCH.md) | Nintendo Switch homebrew: pinned Docker SDK, SDL2 backend, NRO packaging, SD-card layout and hardware acceptance checklist. |
 | [XBOX.md](XBOX.md) | Xbox in Developer Mode: install the rolling `.appx` and copy game files from a web browser, update, back up saves, known limits. |
 | [VITA.md](VITA.md) | PlayStation Vita homebrew: pinned Docker/GXM SDK, VPK installation, handheld controls, FTP/companion deployment and hardware acceptance checklist. |
