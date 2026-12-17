@@ -17,7 +17,7 @@ they reach the menu is [plan/MENU_PLAN.md](plan/MENU_PLAN.md).
 
 | Question | Words | Who decides |
 |---|---|---|
-| How far along is this setting? (**ring**) | Modern, Experimental. A setting the 1997 game already had, or a retail fix, is in no ring. | Contributors, on evidence ([moving inward](ARCHITECTURE.md#moving-inward)) |
+| How far along is this setting? (**ring**) | Shell, Experimental. A setting the 1997 game already had, a retail fix, or the core's own (the window, the fixed timestep) is in no ring. | Contributors, on evidence ([moving inward](ARCHITECTURE.md#moving-inward)) |
 | Which values do I want? (**preset**) | Classic, Modern | The player |
 | Do my values differ from my preset? | changed when they do ("Preset: Modern, changed") | Nobody: the values arrive there |
 
@@ -38,14 +38,15 @@ it; changed is never chosen. A preset sets only the game's settings, never the p
 | The original | -- (players see **Classic**) | The game as the 1990s CD release played it: the reference every change is measured against ([principle 1](PRINCIPLES.md#1-the-original-is-the-reference)). | The 2022 release |
 | Classic | Classic | The player's word for the original's behaviour: the Classic preset, and a setting's value that gives the 1997 behaviour ("Outdoors: Classic"). | The 2022 release, which docs always call "the 2022 release" |
 | The 2022 release | -- | The official re-release of 2022 (on Steam and GOG). A second witness at most, never the reference. | The original |
-| Value from before | -- | The value of a setting the port added that gives back what the game did before it existed (`SETTING_BEFORE` in [SOURCES/SETTINGS.H](../SOURCES/SETTINGS.H)). The Classic preset applies these to switches, never to the player's settings or to tuning values. | The default |
+| Value from before | -- | The value of a setting the port added that gives back what the game did before it existed (`SETTING_BEFORE` in [SOURCES/SETTINGS.H](../SOURCES/SETTINGS.H)). The Classic preset applies these to switches, never to the player's settings or to tuning values. The core's own settings have none. | The default |
 | The default | -- | A row's compiled default: what a fresh install gets, and what the Modern preset gives. Not a preset of its own. | The value from before |
-| Modern (ring) | -- | Settings that change how the game is shown or handled, never its rules, each one tested. Offered as menu rows, on or off by default; going on by default takes its own evidence ([moving inward](ARCHITECTURE.md#moving-inward)). | Modern (preset) |
-| Modern (preset) | Modern | Every setting a preset sets at its default: what a fresh install gets, retail fixes on. It follows the defaults as they move. A `lba2.cfg` with no `Preset` key is on Modern. | Modern (ring) |
-| Experimental (ring) | experimental (a tag on a row of More options) | Anything else: features being tried and every tuning value. Off by default, comes out without ceremony. | Experimental builds (a platform tier's pre-release) |
+| Shell (ring) | -- | What the port stands behind: the switches the Modern preset turns on, each tested, and the settings that belong to them. A ring says how far along a feature is, not whether it changes play or what its default is. A setting moves in with the evidence [moving inward](ARCHITECTURE.md#moving-inward) asks for. Nothing is in Shell yet. | Modern (preset) |
+| Modern (preset) | Modern | Every setting a preset sets at its default: what a fresh install gets, retail fixes on and every Shell switch on. It follows the defaults as they move. A `lba2.cfg` with no `Preset` key is on Modern. | Shell (ring) |
+| Experimental (ring) | experimental (a tag on a row of More options) | Anything else: features being tried, and the settings that belong to them. Usually off by default, on where a feature needs it (the views HD needs); comes out without ceremony. | Experimental builds (a platform tier's pre-release) |
+| Changes play | -- | A setting that changes the game's rules, not how it is shown or handled: a retail fix, scenes kept as they were left. Recorded, so a replay plays it as it was played. A property of its own, not a ring. | Shell (ring) |
 | Changed (preset) | Preset: Modern, changed | On the preset row: the player's own values differ from the chosen preset in a setting presets set. Computed: the preset is stored, changed is not, and the help line names the settings that differ. | Custom |
 | Custom | Custom | On the Fix retail bugs row: a stored value the player cycles to, and each fix's own setting decides. The preset row never shows it. | Changed (preset) |
-| Player's setting | -- | A setting no preset changes: every setting the 1997 game had, and the port's settings for the screen, the filters, the fixed timestep, how the mouse and pad feel, and the bindings. Reset settings does change them. | Tuning value |
+| Player's setting | -- | A setting no preset changes: every setting the 1997 game had, and the port's settings for the screen, the renderer, the filters, the views HD needs, the fixed timestep, how the mouse and pad feel, and the bindings. Reset settings does change them. | Tuning value |
 | Retail fix | Fix retail bugs | A fix to a bug the original itself had; each has its own switch under the one row ([Decision](knowledge/decisions/a-retail-fix-is-a-switch-under-one-row.md)). | Enhancement |
 | Enhancement | -- | A change to the design: its own setting, off by default when it lands. | Retail fix |
 | Tuning value | -- (shown on More options) | A number that adjusts a feature rather than switching it. Stays Experimental even when its feature is Modern. Every preset leaves it at its default. Sensitivity is not one: the player sets it for comfort, so it is a player's setting with a menu row. | Player's setting |

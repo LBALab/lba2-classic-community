@@ -2056,6 +2056,9 @@ static const T_SETTING FollowCamSettings[] = {
     {"FollowCameraInterior", NULL, "cam_interior", &FollowCamInterior, SETTING_TRUTHY,
      FOLLOW_CAM_INTERIOR_DEFAULT, 0, 1, NULL, NULL, NULL, NULL,
      "Interior camera follows the player (1) or stays classic (0)", SETTING_RECORDED, SETTING_BEFORE(0)},
+    /* No value from before here: it is on FollowCamera's row, which has no console name, so
+       `settings_before cam_` keeps the Auto camera on and only `settings_before` with no
+       prefix turns it off. */
     {NULL, NULL, "cam_follow", &FollowCamera, SETTING_TRUTHY, FALSE, 0, 1, NULL, NULL, NULL, NULL,
      "Auto camera (third-person follow) enable", SETTING_RECORDED, SETTING_BEFORE_NONE},
 };

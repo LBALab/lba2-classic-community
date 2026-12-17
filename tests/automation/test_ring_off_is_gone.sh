@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # With the Auto camera off, none of its settings changes anything: the game, the camera or the picture.
 #
-# The Original ring's contract for the Auto camera, from the rings Decision
+# The Original contract for the Auto camera, from the Decision
 # (docs/knowledge/decisions/a-camera-setting-is-watched-not-played.md): a player who never
 # switches it on plays the original camera, whatever its settings hold. Each scene is
 # recorded once with the classic camera and replayed once per Auto camera setting, flipped
