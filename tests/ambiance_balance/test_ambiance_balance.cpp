@@ -1,7 +1,7 @@
 /*
  * Unit tests for SOURCES/AUDIO_BALANCE.CPP — the stereo pan + distance
  * attenuation math used by the ambient-sound mixer (HQ_3D_MixSample /
- * HQ_3D_ChangePanSample).
+ * HQ_3D_ChangePanSample), and the handle HQ_3D_MixSample gives a loop.
  *
  * Pins the contract end-to-end at multiple framebuffer widths without
  * linking the audio backend.  The math is pure: it reads (xp, yp,
@@ -21,6 +21,7 @@
    which transitively pulls in C_EXTERN.H -> OBJECT.H -> T_OBJET — none
    of which the math needs. The signature must match SOURCES/AMBIANCE.H. */
 extern S32 GiveBalance(S32 xp, S32 yp, S32 distance, U32 *pan, S32 *vol);
+extern U32 SampleAlwaysHandle(S32 numsample, S32 repeat, U32 mixed);
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -242,6 +243,47 @@ static void test_vol_interior_halfway(void) {
 }
 
 /* ------------------------------------------------------------------ */
+/* The handle a sample keeps. The main loop restarts a loop that is not
+   playing from (handle >> 8) & 0xFFFF, so every loop the mixer did not
+   start has to keep its own sample number there. */
+
+#define CHECK_HANDLE(numsample, repeat, mixed, expected, label)              \
+    do {                                                                     \
+        U32 _h = SampleAlwaysHandle((numsample), (repeat), (mixed));         \
+        if (_h != (U32)(expected)) {                                         \
+            fprintf(stderr,                                                  \
+                    "FAIL: %s: SampleAlwaysHandle(%d, %d, 0x%08X) = 0x%08X " \
+                    "(expected 0x%08X)\n",                                   \
+                    (label), (int)(numsample), (int)(repeat),                \
+                    (unsigned)(mixed), (unsigned)_h, (unsigned)(expected));  \
+            ++g_failures;                                                    \
+        }                                                                    \
+    } while (0)
+
+static void test_handle_loop_playing(void) {
+    /* A handle the mixer gave keeps its sample in bits 8-23. */
+    CHECK_HANDLE(109, 0, 0x01006D07, 0x01006D07, "loop started: the mixer's handle");
+}
+
+static void test_handle_loop_out_of_earshot(void) {
+    CHECK_HANDLE(109, 0, 0, 109 << 8, "loop too far off to hear: numsample << 8");
+}
+
+static void test_handle_loop_refused(void) {
+    /* HQ_MixSample returns 0xFFFFFFFF when it gets no memory for the sample
+       or the backend turns the sound down (the null backend always does).
+       Kept, the restart would ask for sample (0xFFFFFFFF >> 8) & 0xFFFF. */
+    CHECK_HANDLE(109, 0, 0xFFFFFFFF, 109 << 8, "loop the mixer refused: numsample << 8");
+}
+
+static void test_handle_one_shot(void) {
+    /* A one-shot is never restarted: it keeps what the mixer returned. */
+    CHECK_HANDLE(109, 1, 0x01006D07, 0x01006D07, "one-shot started");
+    CHECK_HANDLE(109, 1, 0, 0, "one-shot too far off to hear");
+    CHECK_HANDLE(109, 1, 0xFFFFFFFF, 0xFFFFFFFF, "one-shot refused");
+}
+
+/* ------------------------------------------------------------------ */
 
 int main(void) {
     test_pan_640_left_edge();
@@ -267,8 +309,13 @@ int main(void) {
     test_vol_interior_past_max();
     test_vol_interior_halfway();
 
+    test_handle_loop_playing();
+    test_handle_loop_out_of_earshot();
+    test_handle_loop_refused();
+    test_handle_one_shot();
+
     if (g_failures == 0) {
-        printf("PASS: test_ambiance_balance — all 18 cases\n");
+        printf("PASS: test_ambiance_balance — all 24 cases\n");
         return 0;
     }
     fprintf(stderr, "FAIL: test_ambiance_balance — %d failure(s)\n",

@@ -29,6 +29,15 @@ static const T_RETAIL_SCRIPT RetailScripts[] = {
        was the passage's, the passage gives its box once more. */
     {180, 16, 7, RETAIL_FIX_SHARED_CLOVER, RETAIL_SCRIPT_VAR, 247, 3, {12 /* LM_IF */, 15 /* LF_VAR_GAME */, 244, 0}},
     {180, 16, 21, RETAIL_FIX_SHARED_CLOVER, RETAIL_SCRIPT_VAR, 247, 4, {36 /* LM_SET_VAR_GAME */, 244, 1, 0}},
+    /* The holomap on the White Leaf Desert bazaar's stall (scene 36, object 4)
+       is sold by the hero's script (object 0): 10 kashes, KILL_OBJ 4, then
+       FOUND_OBJECT 0 at offset 233, and nothing more. Every other holomap in the
+       game, in Twinsen's secret room (scene 1) and the Citadel shop (14),
+       follows FOUND_OBJECT 0 with SET_VAR_GAME FLAG_HOLOMAP 1. Without it the
+       holomap can't be opened, and the stall, which suicides when FLAG_HOLOMAP
+       is 1, has it for sale again on the next visit. Matched on the
+       FOUND_OBJECT and the ELSE after it. */
+    {36, 0, 233, RETAIL_FIX_BAZAAR_HOLOMAP, RETAIL_SCRIPT_SET_TOO, 0 /* FLAG_HOLOMAP */, 4, {46 /* LM_FOUND_OBJECT */, 0, 15 /* LM_ELSE */, 0xF1}},
 };
 #define RETAIL_SCRIPT_COUNT ((S32)(sizeof(RetailScripts) / sizeof(RetailScripts[0])))
 

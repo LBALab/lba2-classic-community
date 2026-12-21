@@ -114,6 +114,10 @@ static const T_CLI_FLAG CliFlags[] = {
                                                 "between them. For a script too long for --exec"},
     /* Describes the run: it only leaves the player's autoexec.cfg unread. */
     {"--no-autoexec", 0, 0, 0, 0, NULL, "", "don't run autoexec.cfg from the user folder"},
+    {"--boot", 1, 0, 0, 0, NULL, "<title|logos>", "start as a player does instead of straight into\n"
+                                                  "a game: at the title menu, or the logos first.\n"
+                                                  "--exec and --exec-file start before it; drive\n"
+                                                  "it with waitfor and wait <n> polls"},
     {"--exec-at", 2, 0, 0, 1, NULL, "<tick> <cmds>", "run console commands at tick <tick>; repeatable.\n"
                                                      "Use this when a command depends on a scene change\n"
                                                      "having settled, which --exec cannot wait for."},

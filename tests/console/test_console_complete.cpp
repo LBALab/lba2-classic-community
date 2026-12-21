@@ -76,15 +76,17 @@ int main(void) {
     CHECK(n == 1 && strcmp(out, "cmdlist") == 0); /* built-in */
     n = Console_CompletePrefix("var", out, sizeof out, m, 64);
     CHECK(n == 1 && strcmp(out, "varlist") == 0); /* built-in */
+    n = Console_CompletePrefix("ge", out, sizeof out, m, 64);
+    CHECK(n == 1 && strcmp(out, "get") == 0); /* built-in */
 
     /* No match leaves out empty and returns 0. */
     n = Console_CompletePrefix("zzz", out, sizeof out, m, 64);
     CHECK(n == 0);
     CHECK(out[0] == '\0');
 
-    /* Empty prefix matches every candidate: 5 cmds + 1 cvar + 3 built-ins. */
+    /* Empty prefix matches every candidate: 5 cmds + 1 cvar + 4 built-ins. */
     n = Console_CompletePrefix("", out, sizeof out, m, 64);
-    CHECK(n == 5 + 1 + 3);
+    CHECK(n == 5 + 1 + 4);
 
     if (g_failures == 0)
         printf("test_console_complete: OK\n");

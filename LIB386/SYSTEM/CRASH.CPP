@@ -3,8 +3,13 @@
 
 #include <string.h>
 
+#if defined(__APPLE__)
+#include <TargetConditionals.h>
+#endif
 #if defined(_WIN32)
 #define CRASH_PLATFORM_NAME "Windows"
+#elif defined(__APPLE__) && TARGET_OS_IOS
+#define CRASH_PLATFORM_NAME "iOS"
 #elif defined(__APPLE__)
 #define CRASH_PLATFORM_NAME "macOS"
 #elif defined(__ANDROID__)

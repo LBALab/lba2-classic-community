@@ -1,4 +1,5 @@
-/* Stereo balance / distance attenuation for the ambient-sound mixer.
+/* Stereo balance / distance attenuation for the ambient-sound mixer, and the
+ * handle it gives a looping sample.
  *
  * Extracted from AMBIANCE.CPP so it can be unit-tested in isolation —
  * AMBIANCE.CPP itself pulls in HQR, SDL audio, timer, and palette code
@@ -68,4 +69,20 @@ S32 GiveBalance(S32 xp, S32 yp, S32 distance, U32 *pan, S32 *vol) {
     }
 
     return TRUE;
+}
+
+/* What HQ_3D_MixSample returns for a sample, given what the mixer returned.
+   A loop (repeat 0: an object's SampleAlways, the buggy's engine) that is not
+   playing is started again by the main loop from bits 8-23 of its handle
+   (PERSO.CPP, "Samples Always"). So a loop the mixer did not start keeps
+   numsample << 8 and is tried again: one too far off to hear (0), and one the
+   mixer refused (0xFFFFFFFF: no memory for the sample, or the sound backend
+   turned it down). Kept as 0xFFFFFFFF, the restart would read it as sample
+   0xFFFF, which never plays, and the loop would stay silent. A one-shot keeps
+   what the mixer returned. */
+U32 SampleAlwaysHandle(S32 numsample, S32 repeat, U32 mixed) {
+    if (!repeat AND(!mixed OR mixed == 0xFFFFFFFF)) {
+        return (U32)numsample << 8;
+    }
+    return mixed;
 }

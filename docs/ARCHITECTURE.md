@@ -94,20 +94,33 @@ polyrec/projrec harnesses before the next. No rewrite.
 The rings, the core and the platform tiers below follow from the principles in
 [PRINCIPLES.md](PRINCIPLES.md). When a case comes up that no rule covers, reason from those.
 
-![Four nested rings: inner core (the game) inside outer core (the platform) inside Modern inside Experimental; features such as the Auto camera, HD and LBA1 move inward](images/rings.svg)
+![Four nested rings: inner core (the game) inside outer core (the platform) inside Shell inside Experimental; features such as the Auto camera, HD and LBA1 move inward](images/rings.svg)
 
-Settings grow in two rings around the core, Modern inside Experimental. **Original**, the game
+Settings grow in two rings around the core, Shell inside Experimental. **Original**, the game
 as a 1997 player met it, is not a ring but the reference: every setting the port added at its
-value from before (`SETTING_BEFORE` in [SOURCES/SETTINGS.H](../SOURCES/SETTINGS.H)). It stays
-reachable: with the settings off the game plays as the original, and a change that breaks that
-is a regression, whichever ring it came from. **Modern** settings change how the game is shown
-or handled, never its rules; what they can change is what the original itself reads from the
-screen (below). **Experimental** is anything else, and comes out without ceremony. The replay
-digest is how the line is checked: its world hash is what the game holds, its view hash the
-camera, and the same inputs giving the same world hash is the same game.
+value from before (`SETTING_BEFORE` in [SOURCES/SETTINGS.H](../SOURCES/SETTINGS.H)). The core's
+own settings, which the port needs to run on today's machines (the window, the fixed timestep,
+the mouse confine), have none. Original stays reachable: with the settings off the game plays as
+the original, and a change that breaks that is a regression, whichever ring it came from.
 
-The Auto camera's settings are held to that by two fixtures, one per ring, and the one door
-between the rings is the original game's own reading of what is on screen: the lightning spell
+A ring says how far along a feature is, and nothing else. **Shell** is what the port stands
+behind: the switches the Modern preset turns on, each tested. **Experimental** is anything
+else, and comes out without ceremony. A ring says nothing of the default either: the exterior
+and interior views are on by default because HD needs them, and are Experimental with it.
+
+Whether a setting changes the game's rules is a property of its own, not a ring: Quake III
+marks such a variable with a flag, `CVAR_CHEAT`, wherever it sits
+([q_shared.h](https://github.com/id-Software/Quake-III-Arena/blob/master/code/game/q_shared.h)).
+Here a setting that changes play is recorded, so a replay plays it as it was played, and the
+replay digest checks the rest: its world hash is what the game holds, its view hash the camera,
+and the same inputs giving the same world hash is the same game. The menu keeps each setting's
+ring, whether it changes play and the feature it belongs to in one table (`kFields` in
+[SOURCES/OPTIONS/OPTIONS_SETTINGS.CPP](../SOURCES/OPTIONS/OPTIONS_SETTINGS.CPP)), which
+`scripts/ci/check-settings-fields.py` holds to the settings tables.
+
+The Auto camera's settings, which change how the game is seen and not what happens in it, are
+held to that by two fixtures, and the one door between seeing and playing is the original
+game's own reading of what is on screen: the lightning spell
 and a life-script condition act on the actors that were drawn, so a resolution or a camera can
 change them. The Decision
 [a-camera-setting-is-watched-not-played.md](knowledge/decisions/a-camera-setting-is-watched-not-played.md)
@@ -137,22 +150,33 @@ modes were original and were replaced. The x86 ASM is the oracle, not part of th
 ### Moving inward
 
 Dependencies point inward: an outer ring can come off without the inner ones noticing. The
-care a change takes rises toward the centre. Experimental comes out without ceremony, Modern
-needs evidence before it is on by default, and the core needs a Decision.
+care a change takes rises toward the centre. Experimental comes out without ceremony, Shell
+needs evidence, and the core needs a Decision. Before 1.0 a feature the port adds starts in
+Experimental: moving inward is one field in a PR, moving outward takes back what players were
+told is settled.
 
-Things move inward on evidence. For a setting moving from Experimental to Modern, or from off
-to on by default:
+Things move inward on evidence, and moving a switch into Shell puts it on in the Modern preset.
+The PR that moves it brings:
 
 1. Measure what it changes, on the data players have.
 2. With it off, nothing changes ([test_ring_off_is_gone.sh](../tests/automation/test_ring_off_is_gone.sh)).
-3. With it on, a Modern setting keeps the world hash, apart from what the screen door lets
-   through ([test_ring_watch_not_play.sh](../tests/automation/test_ring_watch_not_play.sh)). A
-   retail fix is meant to change play: its on arm is recorded, not held to the hash. A setting
-   that recordings do not carry needs only step 2.
+3. With it on, a setting that does not change play keeps the world hash, apart from what the
+   screen door lets through ([test_ring_watch_not_play.sh](../tests/automation/test_ring_watch_not_play.sh)).
+   One that changes play, as a retail fix does, has its on arm recorded, not held to the hash.
+   A setting that recordings do not carry needs only step 2.
 4. Anything judged by feel gets a play test, read back from its trace.
+5. The values that move in with it have kept their defaults for a release.
 
-What moves inward is a choice a player makes, not every value behind it. The Auto camera can
-become one Modern switch while the values that tune it stay Experimental.
+What moves inward is a choice a player makes, not every value behind it. A setting that belongs
+to a feature, a tuning value or a part, is never further in than that feature, but may stay
+further out: the Auto camera can become one Shell switch while the values that tune it stay
+Experimental, each moving in once it has stopped changing.
+
+A switch that a feature needs on, as HD needs the exterior and interior views, retires instead
+of moving in. It can go once its feature is in Shell and has shipped a release there, and a test
+shows that on gives the value from before under the original's conditions: for the two views,
+that at 640x480 they draw what the original drew. A recording made without its key still replays at the value
+from before, so the reader keeps the key after the menu row goes.
 
 A second game moves the same way: LBA1 work starts in Experimental, with its own inner core
 on the shared outer core.

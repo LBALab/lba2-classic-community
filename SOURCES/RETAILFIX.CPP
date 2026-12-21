@@ -4,7 +4,7 @@
 /* See RETAILFIX.H. */
 
 S32 RetailFixes = RETAIL_FIXES_YES;
-static S32 RetailFixOn[RETAIL_FIX_COUNT] = {1, 1, 1, 1, 1, 1};
+static S32 RetailFixOn[RETAIL_FIX_COUNT] = {1, 1, 1, 1, 1, 1, 1};
 
 static void RetailFix_FixChanged(S32 value);
 
@@ -61,6 +61,14 @@ static const T_SETTING RetailFixSettings[] = {
     {"RetailFixJetpackTurn", NULL, "fix_jetpack_turn", &RetailFixOn[RETAIL_FIX_JETPACK_TURN], SETTING_TRUTHY,
      1, 0, 1, NULL, NULL, RetailFix_FixChanged, NULL,
      "Retail fix: the Super Jetpack can't turn while it comes down from a height to its float level",
+     SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
+    /* The holomap sold at the White Leaf Desert bazaar (scene 36): the hero's
+       script plays FOUND_OBJECT for it and never sets FLAG_HOLOMAP, which every
+       other holomap in the game does (RETAILSCRIPT.CPP; GERELIFE.CPP's
+       FOUND_OBJECT). Added after the header carried every row. */
+    {"RetailFixBazaarHolomap", NULL, "fix_bazaar_holomap", &RetailFixOn[RETAIL_FIX_BAZAAR_HOLOMAP], SETTING_TRUTHY,
+     1, 0, 1, NULL, NULL, RetailFix_FixChanged, NULL,
+     "Retail fix: the holomap bought at the Desert bazaar can't be used, and is for sale again on the next visit",
      SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
     {"RetailFixes", NULL, "fix_retail", &RetailFixes, SETTING_OR_DEFAULT, RETAIL_FIXES_YES, RETAIL_FIXES_NO,
      RETAIL_FIXES_CUSTOM, NULL, NULL, NULL, NULL,

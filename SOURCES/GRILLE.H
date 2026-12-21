@@ -100,6 +100,13 @@ extern void DrawOverBrick3(S32 xm, S32 ym, S32 zm, S32 ymax);
 extern void DrawOverBrickCage(S32 xm, S32 ym, S32 zm);
 
 //-------------------------------------------------------------------
+/* AffGraph at the interior view's scale (ISOVIEW.H): AffGraph itself at
+   ISO_SCALE_ONE; otherwise each screen pixel takes the 1997 pixel it falls on,
+   grown from (xs, ys). For the room's own sprites only: the HUD and menus keep
+   AffGraph. */
+extern void AffGraphIso(S32 index, S32 xs, S32 ys, const void *bank);
+
+//-------------------------------------------------------------------
 extern void AffBrickBlock(S32 block, S32 brick, S16 x, S16 y, S16 z);
 
 //-------------------------------------------------------------------

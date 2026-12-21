@@ -58,6 +58,31 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   save made on that frame kept the menu as its thumbnail
   ([#832](https://github.com/LBALab/lba2-classic-community/issues/832)).
 
+- Outdoors, high resolutions keep the original view. Above 480 lines a
+  taller window used to show more of the world around the same picture, with
+  more sky and a smaller Twinsen; it now shows the 1997 height of world, wider
+  on a wide screen, in more detail. At 640x480 nothing changes. `gfx_fov 0` in
+  the console (`ExteriorFov: 0` in `lba2.cfg`, or Options → Advanced options →
+  More options, Graphics) gives the earlier view
+  ([#734](https://github.com/LBALab/lba2-classic-community/issues/734)).
+
+- Indoors, high resolutions keep the original view too. Above 480 lines the
+  room used to sit small in the middle of black; it is now drawn larger with
+  the window's height, so at 1080 lines it fills the frame as it did at 480.
+  Characters and other 3D models gain the detail; walls, floors and sprites
+  are the original pixel art enlarged. At 640x480 nothing changes.
+  `gfx_iso_view 2` in the console (`InteriorView: 2` in `lba2.cfg`, or More
+  options, Graphics) enlarges in whole steps only (2 at 1080 lines), which
+  keeps every original pixel square; `gfx_iso_view 0` gives the earlier view.
+  Not yet with the experimental GPU scene (`GpuScene`), where interiors stay
+  at the original scale.
+
+- The Auto camera keeps the same distance and angle at every resolution. At
+  high resolutions it used to move in closer and look down more steeply, to
+  make up for the taller view, which the original view above now answers. The
+  `cam_hd`, `cam_hd_cap`, `cam_hd_pitch`, `cam_hd_dist` and `cam_hd_lean`
+  settings are gone, and their lines in an `lba2.cfg` are ignored.
+
 ### Game data, config, and UX
 
 - Advanced options ends on a More options row, in place of Fix retail bugs.
@@ -89,6 +114,15 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   changes last for that run and `lba2.cfg` keeps its own, so deleting the file
   undoes them. `--exec-file <file>` runs a script from the command line, and
   `--exec` and `--exec-at` take `wait` too; `--no-autoexec` skips the file.
+
+- The console's `get <cvar>` prints a setting's value and changes nothing.
+  Typing a yes/no setting's name on its own switches it, and saves that, so
+  there was no way to read one without changing it.
+- A script's `waitfor dialog` waits until a dialogue box has written its page
+  and waits for a key, so a headless run can read through a dialogue as a
+  player does, such as New Game's opening one. A `waitfor` for a menu or a
+  dialogue right after a `key` now also waits for that key to go down and up
+  again, where it could go on before the key was pressed.
 
 - The new menu's baseline check no longer fails on every build but the one
   its pictures came from: the Console row on Advanced and reset shows the
@@ -133,6 +167,15 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   ([#765](https://github.com/LBALab/lba2-classic-community/issues/765)).
 
 ### Contributors
+
+Thanks to mrouvier for the option to keep the original view outdoors: they
+wrote it, with its host tests and its documentation, and worked out what
+had to stand down with it
+([#734](https://github.com/LBALab/lba2-classic-community/issues/734)).
+
+Thanks to EPmager for suggesting it, from the zoomed-out look of outdoor
+scenes at high resolutions
+([#734](https://github.com/LBALab/lba2-classic-community/issues/734)).
 
 Thanks to SIN for the interior follow camera: they designed and wrote it, with
 the math that keeps the bricks and the hero in step, its host tests and its

@@ -35,20 +35,29 @@ cfg_has() { tr -d '\r' <"$CFG" | grep -qx "$1"; } # lba2.cfg is written with CRL
 OUT="$(mktemp_ext .txt)"
 trap 'rm -f "$OUT"; _lib_cleanup' EXIT # and lib.sh's, which this one replaces
 
-# play <resolution> <language> <console commands>: the commands run once the save has settled.
+# play <resolution> <language> <console commands> [walk]: the commands run once the save has
+# settled. A walk is a script of its own, for a menu one of the commands opens (`ui`): that
+# command holds the commands' script until the menu closes, and the walk steps through it.
 play() {
+    local walk=()
+    [ -n "${4:-}" ] && walk=(--exec "$4")
     rm -f "$LOG" "$CFG"
     timeout "$LBA2_TEST_TIMEOUT" "$LBA2_BIN" --headless --no-autosave --language "$2" \
         --resolution "$1" --vsync on ${NO_PACE[@]+"${NO_PACE[@]}"} --load "$(engine_path "$SAVE")" \
-        --exec-at 60 "menutrace 1; menu_system 1; $3" --fixed-dt 16 --tick 400 --exit >"$OUT" 2>&1 \
-        || fail "run '$3' at $1 in $2 returned non-zero"
+        --exec-at 60 "menutrace 1; menu_system 1; $3" ${walk[@]+"${walk[@]}"} --fixed-dt 16 --tick 400 --exit \
+        >"$OUT" 2>&1 || fail "run '$3' at $1 in $2 returned non-zero: $(grep -m1 'never finished\|stopped short' "$OUT")"
     ! grep -q -- '--language: invalid' "$OUT" || fail "--language $2 was refused"
     ! grep '^\[INFO\] menu: problem' "$LOG" || fail "the menu traced a problem"
     grep -q '\[INFO\] menu: open page=Display and graphics' "$LOG" \
         || fail "Down and Enter on the hub did not open Display and graphics at $1"
 }
 PAGE="Display and graphics"
-OPEN="key 61 3; key down 2 20; key enter 2 30" # Options, then the hub's row below Language
+# Each key waits for the menu to get where it leads: to <key> <row>; into <page>.
+to() { printf 'key %s 2; waitfor cursor %s; ' "$1" "$2"; }
+into() { printf 'key enter 2; waitfor menu %s' "$1"; }
+HUB="waitfor menu Options; $(to down "$PAGE")$(into "$PAGE")" # the hub's row below Language
+OPEN="key 61 3; $HUB"                                       # from play
+BACK="key esc 2; waitfor menu Options; key esc 2; waitfor play" # out to the hub, then play
 # The rows the cursor came to on the page, in order, up to the first one named a second time.
 walk() {
     awk -v page="$PAGE" '!open { if ($0 == "[INFO] menu: open page=" page) open = 1; next }
@@ -69,7 +78,7 @@ says() { # says <row> <MENU_HELP id>
 sets() { sed -n 's/^\[INFO\] menu: set //p' "$LOG" | paste -sd, -; }
 
 # 1. The page's rows, Down held until it comes round, and the hub's help for the page.
-play 640x480 English "$OPEN; key down 80 40; key esc 2 140; key esc 2 170"
+play 640x480 English "$OPEN; key down 80; wait 100 polls; $BACK"
 rows=$(walk | paste -sd, -)
 full="Renderer,Fullscreen,Vsync,Frame rate,Texture filter,Dithered shading,Scaling,Resolution"
 case "$rows" in
@@ -88,7 +97,7 @@ says "Dithered shading" MENU_HELP_DITHERING
 says Scaling MENU_HELP_SCALING
 
 # 2. Resolution: Right switches to the next size with the page open, Left comes back.
-play 640x480 English "$OPEN; key right 2 40; key left 2 70; key right 2 100; key esc 2 130; key esc 2 160"
+play 640x480 English "$OPEN; key right 2; wait 30 polls; key left 2; wait 30 polls; key right 2; wait 30 polls; $BACK"
 switches=$(grep -c '^\[INFO\] menu: screen ' "$LOG")
 [ "$switches" -eq 3 ] || fail "Right, Left, Right on Resolution switched the screen $switches times, want 3"
 steps=$(sets)
@@ -108,9 +117,9 @@ fi
 # 2b. A size off the list, below all of it (a console or --resolution size): Right goes to the
 #     smallest size larger, 640x480, and the trace says so; Left goes round to the largest, and
 #     Right from there round to the first, 640x480 again.
-play 512x384 English "$OPEN; key right 2 40; key esc 2 70; key esc 2 100"
+play 512x384 English "$OPEN; key right 2; wait 30 polls; $BACK"
 [ "$(sets)" = "resolution=640x480 (Classic)" ] || fail "Right from 512x384 set '$(sets)', want 640x480 (Classic)"
-play 512x384 English "$OPEN; key left 2 40; key right 2 70; key esc 2 100; key esc 2 130"
+play 512x384 English "$OPEN; key left 2; wait 30 polls; key right 2; wait 30 polls; $BACK"
 steps=$(sets)
 largest=${steps%%,*}
 largest=${largest#resolution=}
@@ -126,11 +135,12 @@ esac
 #    round Texture filter and Left once, Enter on Dithered shading, Right on Scaling. Fullscreen
 #    is left alone. Frame rate's set line reads the game's own count back (the console's `fps`),
 #    and lba2.cfg is left without it.
-down=""
-[ "$window" = no ] || down="key down 2 48;"
-play 640x480 English "$OPEN; key down 2 40; key right 2 44; $down key down 2 52; key enter 2 60; \
-key down 2 64; key enter 2 68; key down 2 72; key right 2 80; key right 2 90; key right 2 100; key left 2 110; key down 2 120; \
-key enter 2 130; key down 2 140; key right 2 150; key esc 2 180; key esc 2 210"
+fs=""
+[ "$window" = no ] || fs="$(to down Fullscreen)"
+step() { printf 'key %s 2; wait 10 polls; ' "$1"; } # step <key>: on the row, and let it settle
+play 640x480 English "$OPEN; $(to down Renderer)$(step right)$fs$(to down Vsync)$(step enter)\
+$(to down "Frame rate")$(step enter)$(to down "Texture filter")$(step right)$(step right)$(step right)$(step left)\
+$(to down "Dithered shading")$(step enter)$(to down Scaling)$(step right)$BACK"
 want="vsync=Off,fps=On,texture_filter=Horizontal,texture_filter=Bilinear,texture_filter=Off,texture_filter=Bilinear"
 want="$want,dither=On,scaling=Linear"
 [ "$(sets)" = "$want" ] || fail "the rows below Resolution set '$(sets)', want '$want'"
@@ -144,7 +154,7 @@ captures=0
 for spot in 640x480:EN 1920x1080:EN 1920x1080:FR 1920x1080:DE 1920x1080:SP 1920x1080:IT 1920x1080:PO; do
     res=${spot%%:*} lang=${spot#*:}
     out="$(mktemp_ext .png)"
-    play "$res" "$lang" "key down 2 10; key enter 2 20; ui menu-options $(engine_path "$out")"
+    play "$res" "$lang" "ui menu-options $(engine_path "$out")" "$HUB"
     grep -q 'presented_matches_rendered=1' "$OUT" \
         || { rm -f "$out"; fail "the page at $res in $lang: the frame shown is not the frame drawn"; }
     [ -s "$out" ] || fail "no capture of the page at $res in $lang"

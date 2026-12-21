@@ -37,8 +37,9 @@ void ProjectListIso(TYPE_PT *Dst, TYPE_VT16 *Src, S32 NbPt, S32 OrgX,
         v->Z = (S16)(U16)((U32)sortZ & 0xFFFF);
         v->Grp = (S16)(U16)((U32)sortZ >> 16);
 
-        S32 newX = XCentre + (((x - z) * 3) >> 6);              // IsoScale
-        S32 newY = YCentre + 1 + (((x + z) * 6 - y * 15) >> 8); // IsoScale
+        /* Times the view's scale, as LongProjectPointIso: the original shifts at ISO_SCALE_ONE. */
+        S32 newX = XCentre + (S32)(((S64)((x - z) * 3) * IsoScale) >> (6 + ISO_SCALE_SHIFT));
+        S32 newY = YCentre + 1 + (S32)(((S64)((x + z) * 6 - y * 15) * IsoScale) >> (8 + ISO_SCALE_SHIFT));
 
         if (newX > 32767 || newX < -32767 || newY > 32767 || newY < -32767) {
             TYPE_PT *p = &Dst[i];

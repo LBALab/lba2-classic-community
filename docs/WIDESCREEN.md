@@ -270,11 +270,25 @@ seam (original, currently hidden by 4:3 framing).
 4. **Constrain offered resolutions.** Derive height from width at a fixed aspect so
    HD means "wider, not taller." Sidesteps the issue with almost no rendering work,
    but isn't true native tall-HD.
+5. **Scale the focal with the height.** `ChampX`/`ChampZ` become `600 × h / 480`,
+   so the vertical FOV is the original's at any height and only the horizontal grows
+   with the aspect; detail grows with the resolution instead of the view. **Shipped,
+   on by default**, `ExteriorFov` / `gfx_fov`, listed in More options (Graphics)
+   ([GFX_OPTIONS.md](GFX_OPTIONS.md), `SOURCES/EXTFOV.H`), after #734. With it
+   on, the near clip returns to its original value and the classic camera's
+   off-screen margins follow the focal. The Auto camera's HD recompose (option 2's
+   shipped half, `cam_hd`) was retired in its favour. It never reveals the sky
+   edge, and it keeps the full frame for 3D, at the cost of the extra vertical
+   world a taller frame could show.
+   Sprites follow the focal (`CalculeScaleFactorSprite`); particle dots, text and
+   the HUD, drawn in pixels, do not.
 
 **Leaning:** recompose rather than crop or reveal — keep the widescreen horizontal
 FOV, and treat the extra vertical with a modest aspect-proportional `VueDistance`
 adjustment (option 2) where it's safe, falling back to the letterbox cap (option 1)
 where per-scene clipping/readability makes zooming in untenable. The two blend.
+Option 5 is the third answer, and the default since December 2026 (`gfx_fov 0`
+turns it off).
 Decide the actual HD target first (specifically 16:9 1080p vs arbitrary tall
 windows) — it bounds how much vertical reveal we ever have to handle. Cheap to
 evaluate empirically: A/B Desert Island at 1920×1024 across a few `VueDistance`
@@ -343,7 +357,7 @@ Run the polyrec suite and the host tests. Confirm the default 640×480 build is 
 Widescreen shipped without true high resolution: the framebuffer grows horizontally, the UI is C2-correct, and fullscreen letterboxes the chosen resolution. Native HD, meaning crisp and legible rendering at 1080p-class resolutions rather than just wider, is the remaining frontier. It is its own phase because none of it blocks widescreen and each item ships independently. The detailed engineering notes are in [HD prerequisites and Still HD-only work](#hd-prerequisites--what-the-x-axis-campaign-settled) under Phase 5; this is the actionable, priority-ordered view.
 
 1. **Bitmap fonts (open, highest player impact).** `LIB386/SVGA/FONT.CPP` and `AFFSTR.CPP` blit glyphs 1:1, so HUD, dialogue, and menu text is tiny at 1080p. Pixel-scale the 8×N glyphs by an integer factor derived from `ModeDesiredY`, scaling advance widths and line spacing with them. Nothing is in flight, so it is a clean slate.
-2. **Iso interior sharpness (experimental).** The isometric brick layer is a 640-class blit; at HD it wants scaling or edge-upscaling (xBR / EPX) so interiors stay crisp. Five unmerged branches explore this: `feat/iso-xbr-optimized` (furthest along), `feat/iso-xbr-bricks`, `feat/iso-brick-scale`, `feat/iso-scale`, and `feat/iso-zoom-screenspace`. Findings live on-branch in `ISO_SCALE_FINDINGS.md`; the on-main groundwork is [`ISO_SPACE_AUDIT.md`](ISO_SPACE_AUDIT.md). Needs triage down to one mergeable approach.
+2. **Iso interior sharpness.** The interior view (`gfx_iso_view`, [GFX_OPTIONS.md](GFX_OPTIONS.md)), ported from `feat/iso-brick-scale` (#314), scales the whole interior by the height so the frame shows the 1997 room: models gain the detail, bricks and sprites are the 1997 pixel art enlarged. On by default; the software room only so far. Still open: the GPU room under `GpuScene`, and smoothing the enlarged bricks (the xBR / EPX experiment on `feat/iso-xbr-bricks` and `feat/iso-xbr-optimized`, #316). [`ISO_SPACE_AUDIT.md`](ISO_SPACE_AUDIT.md) lists the constants the scale covers.
 3. **Holomap at Y > 480 (needs re-verification).** The A4/A5 Z-buffer-bounds fix is correct and 640-identical. It was flagged unverified at tall resolution because `ui holoplan` at 1024×768 reportedly timed out on a cinema-mode rendering bug. A 2026-07 code sweep found no dimension-based timeout (the zoom loop is time-driven and image-centred), so re-test `ui holoplan` at 1024×768 before assuming it is still blocked, then add `test_ui_holoplan_768x768.sh`.
 4. **Vertical framing (decision pending).** A taller frame reveals more vertical field of view, exposing the sky edge and map seams. The levers and the current leaning are in [Vertical framing at HD](#vertical-framing-at-hd--open-question). Cheap to A/B with the polyrec harness.
 5. **Watch-items.** The 16-bit Z-buffer plus `Fill_ZBuffer_Factor` may Z-fight on distant geometry at HD aspect; filler precision is de-risked (swept at 1920, 0.006% sub-pixel edge drift, no overflow). Smacker upscale is now a player option (fit-to-screen default, aspect-preserving) and 1:1 mouse coords need no action.
@@ -423,6 +437,6 @@ LBA2_BIN=build-wide/SOURCES/lba2cc \
 | 4 – fullscreen + runtime resolution | Done. Explicit player choice (`--resolution` / `lba2.cfg` / Display submenu / `resolution` verb) plus first-launch widescreen auto-detect; precedence CLI > cfg > auto > 640×480. Fullscreen defaults on via the cfg template. See [Phase 4](#phase-4-fullscreen-and-runtime-resolution). |
 | 5 – UI (C2) | Done for the menu/UI surfaces (#213–#228 re-anchor campaign, plus #260, #289, #291, #310). HD-only concerns split out to Phase 7. |
 | 6 – regression | Ongoing per-PR (projrec corpus, `host_quick`, and `ui_*` capture tests gate the 640×480 contract). No final lock-in pass yet. |
-| 7 – native HD | In progress. HD-height render *correctness* is done: Y-clamps (#262), exterior near-clip scaling (#342), and actor shadows (#443) all route through `ModeDesiredY`, and auto-camera HD recompose landed (#343). Remaining is legibility and sharpness: bitmap fonts blit 1:1, iso interior sharpness (experiment branches), holomap tall-res verification, and the vertical-framing decision. See [Phase 7](#phase-7-native-hd). |
+| 7 – native HD | In progress. HD-height render *correctness* is done: Y-clamps (#262), exterior near-clip scaling (#342), and actor shadows (#443) all route through `ModeDesiredY`, and the exterior view lock (`gfx_fov`, #734) keeps the 1997 vertical view at any height; the auto-camera HD recompose (#343) it replaced is retired. The interior view (`gfx_iso_view`, on by default) does the same indoors, except under `GpuScene`. Remaining is legibility and sharpness: bitmap fonts blit 1:1, the interior view on the GPU and its brick smoothing, holomap tall-res verification, and the vertical-framing decision. See [Phase 7](#phase-7-native-hd). |
 
 Foundation already in place: PR #134 (`RESOLUTION_X` / `RESOLUTION_Y` constants, and most render-space literals routed through them).

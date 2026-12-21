@@ -23,7 +23,10 @@ typedef struct {
     int flags;
     int depth;
     long wait;
+    int wait_polls; /* the wait counts keyboard polls, not ticks */
     long lines;
+    unsigned long cond_since;   /* the clock when the waitfor began */
+    char cond[SCRIPT_LINE_MAX]; /* the waitfor's condition; "" when none */
     size_t len;
     char label[64];
     char text[CONSOLE_SCRIPT_MAX_BYTES];
@@ -34,6 +37,10 @@ static unsigned long s_seq = 0;
 static T_SCRIPT_RUN *s_current = NULL; /* the run whose command is executing */
 static char s_dir[512] = "";
 static Console_ScriptLineHook s_hook = NULL;
+static Console_ScriptCondition s_condition = NULL;
+static Console_ScriptFailHook s_fail = NULL;
+static Console_ScriptClock s_clock = NULL;
+static int s_in_poll = 0;
 
 void Console_ScriptSetDirectory(const char *dir) {
     if (dir == NULL) {
@@ -46,6 +53,18 @@ void Console_ScriptSetDirectory(const char *dir) {
 
 void Console_ScriptSetLineHook(Console_ScriptLineHook hook) {
     s_hook = hook;
+}
+
+void Console_ScriptSetConditionHook(Console_ScriptCondition hook) {
+    s_condition = hook;
+}
+
+void Console_ScriptSetFailHook(Console_ScriptFailHook hook) {
+    s_fail = hook;
+}
+
+void Console_ScriptSetClock(Console_ScriptClock clock) {
+    s_clock = clock;
 }
 
 int Console_ScriptExecuting(int *flags) {
@@ -182,13 +201,49 @@ static void run_free(T_SCRIPT_RUN *r) {
     r->used = 0;
     r->len = 0;
     r->wait = 0;
+    r->wait_polls = 0;
+    r->cond[0] = '\0';
+    r->cond_since = 0;
+}
+
+/* The run stops: the rest of it is dropped, then the engine hears why. */
+static void run_fail(T_SCRIPT_RUN *r, const char *why) {
+    int flags = r->flags;
+    char label[sizeof r->label];
+    memcpy(label, r->label, sizeof label);
+    Console_Print("script: %s: %s; the rest of it is not run", label, why);
+    run_free(r);
+    if (s_fail != NULL)
+        s_fail(flags, label, why);
+}
+
+/* Ask the engine about the run's waitfor. 1 met (the waitfor is cleared), 0 not yet,
+   -1 failed (the run is gone). */
+static int run_check(T_SCRIPT_RUN *r) {
+    char why[160];
+    int got;
+    if (!r->cond[0])
+        return 1;
+    why[0] = '\0';
+    got = s_condition != NULL ? s_condition(r->cond, why, sizeof why) : -1;
+    if (got > 0) {
+        r->cond[0] = '\0';
+        return 1;
+    }
+    if (got < 0) {
+        char msg[sizeof why + SCRIPT_LINE_MAX + 16];
+        snprintf(msg, sizeof msg, "waitfor %s: %s", r->cond, why[0] ? why : "not a condition this build knows");
+        run_fail(r, msg);
+        return -1;
+    }
+    return 0;
 }
 
 /* Execute commands from the front of `r` until it is empty or waits. */
 static void run_drain(T_SCRIPT_RUN *r) {
     char line[SCRIPT_LINE_MAX];
 
-    while (r->used && r->wait == 0) {
+    while (r->used && r->wait == 0 && !r->cond[0]) {
         int got = run_take(r, line);
         if (got == 0)
             break;
@@ -226,7 +281,9 @@ static void run_drain(T_SCRIPT_RUN *r) {
             s_current = outer;
         }
     }
-    if (r->used && r->len == 0)
+    /* Used up, unless its last command is a waitfor still waiting: that one has to be
+       met, or time out, like any other. */
+    if (r->used && r->len == 0 && !r->cond[0])
         run_free(r);
 }
 
@@ -299,10 +356,73 @@ void Console_ScriptTick(int hold) {
         done = next->seq;
         if (next->flags & hold)
             continue;
-        if (next->wait > 0 && --next->wait > 0)
+        if (next->cond[0]) {
+            if (run_check(next) <= 0)
+                continue;
+        } else if (next->wait_polls) {
+            if (next->wait > 0)
+                continue; /* the polls count it down */
+            next->wait_polls = 0;
+        } else if (next->wait > 0 && --next->wait > 0) {
             continue;
+        }
         run_drain(next);
     }
+}
+
+void Console_ScriptPoll(int drain, int hold) {
+    unsigned long upto = s_seq;
+    unsigned long done = 0;
+
+    /* A command a run executes here may poll the keyboard itself (a `ui` capture opens
+       a menu); that inner poll must not drain the run it is part of. */
+    if (s_in_poll)
+        return;
+    s_in_poll = 1;
+    for (;;) {
+        T_SCRIPT_RUN *next = NULL;
+        int i;
+        for (i = 0; i < CONSOLE_SCRIPT_MAX_RUNS; i++) {
+            T_SCRIPT_RUN *r = &s_runs[i];
+            if (r->used && r->seq > done && r->seq <= upto && (next == NULL || r->seq < next->seq))
+                next = r;
+        }
+        if (next == NULL)
+            break;
+        done = next->seq;
+        if (next->flags & hold) {
+            /* Time held (the attract reel) is not time the condition had to hold. */
+            if (next->cond[0] && s_clock != NULL)
+                next->cond_since = s_clock();
+            continue;
+        }
+        if (next->cond[0]) {
+            if (s_clock != NULL && s_clock() - next->cond_since > CONSOLE_SCRIPT_WAITFOR_MS) {
+                char msg[SCRIPT_LINE_MAX + 256], now[160];
+                now[0] = '\0';
+                if (s_condition != NULL)
+                    (void)s_condition(next->cond, now, sizeof now);
+                snprintf(msg, sizeof msg, "waitfor %s: not met in %d seconds%s%s", next->cond,
+                         CONSOLE_SCRIPT_WAITFOR_MS / 1000, now[0] ? "; on screen: " : "", now);
+                run_fail(next, msg);
+                continue;
+            }
+            if (!drain || run_check(next) <= 0)
+                continue;
+        } else if (next->wait_polls && next->wait > 0) {
+            if (--next->wait > 0 || !drain)
+                continue;
+            next->wait_polls = 0;
+        } else if (next->wait_polls && drain) {
+            /* Ran out on MainLoop's poll, and a menu opened before the tick came: the
+               menu holds the ticks back, so the run goes on here. */
+            next->wait_polls = 0;
+        } else {
+            continue; /* waiting for ticks, or a run of a tick still under way */
+        }
+        run_drain(next);
+    }
+    s_in_poll = 0;
 }
 
 int Console_ScriptPending(int mask, char *label, size_t cap, long *wait) {
@@ -325,11 +445,33 @@ int Console_ScriptPending(int mask, char *label, size_t cap, long *wait) {
     return n;
 }
 
+void Console_ScriptPendingWhat(int mask, char *what, size_t cap) {
+    T_SCRIPT_RUN *oldest = NULL;
+    int i;
+
+    if (what == NULL || cap == 0)
+        return;
+    what[0] = '\0';
+    for (i = 0; i < CONSOLE_SCRIPT_MAX_RUNS; i++) {
+        if (s_runs[i].used && (s_runs[i].flags & mask) == mask && (oldest == NULL || s_runs[i].seq < oldest->seq))
+            oldest = &s_runs[i];
+    }
+    if (oldest == NULL)
+        return;
+    if (oldest->cond[0])
+        snprintf(what, cap, "for %s", oldest->cond);
+    else if (oldest->wait_polls && oldest->wait == 0)
+        snprintf(what, cap, "for the next tick, its polls done");
+    else
+        snprintf(what, cap, "%ld %s(s)", oldest->wait, oldest->wait_polls ? "poll" : "tick");
+}
+
 void Console_ScriptResetForTests(void) {
     int i;
     for (i = 0; i < CONSOLE_SCRIPT_MAX_RUNS; i++)
         run_free(&s_runs[i]);
     s_current = NULL;
+    s_in_poll = 0;
 }
 
 /* ---- exec ------------------------------------------------------------------ */
@@ -438,20 +580,70 @@ static void cmd_exec(int argc, const char *argv[]) {
 
 static void cmd_wait(int argc, const char *argv[]) {
     long n = 1;
+    int polls = 0;
 
     if (s_current == NULL) {
         Console_Print("wait: only inside a script (exec, --exec, --exec-at, --exec-file)");
         return;
     }
+    if (argc >= 3) {
+        if (!strcmp(argv[2], "polls") || !strcmp(argv[2], "poll")) {
+            polls = 1;
+        } else if (strcmp(argv[2], "ticks") && strcmp(argv[2], "tick")) {
+            char msg[SCRIPT_LINE_MAX + 32];
+            snprintf(msg, sizeof msg, "wait %s: ticks or polls", argv[2]);
+            run_fail(s_current, msg); /* a wait that does not wait would run the rest early */
+            return;
+        }
+    }
     if (argc >= 2) {
         char *end = NULL;
         n = strtol(argv[1], &end, 10);
         if (end == argv[1] || *end != '\0' || n < 1 || n > CONSOLE_SCRIPT_MAX_WAIT) {
-            Console_Print("wait: %s: a whole number of ticks, 1 to %d", argv[1], CONSOLE_SCRIPT_MAX_WAIT);
+            char msg[SCRIPT_LINE_MAX + 64];
+            snprintf(msg, sizeof msg, "wait %s: a whole number of ticks or polls, 1 to %d", argv[1],
+                     CONSOLE_SCRIPT_MAX_WAIT);
+            run_fail(s_current, msg);
             return;
         }
     }
     s_current->wait = n;
+    s_current->wait_polls = polls;
+}
+
+/* ---- waitfor --------------------------------------------------------------- */
+
+/* The rest of the line is the condition, so a page name may have spaces in it. A
+   condition that already holds lets the run go on at once. */
+static void cmd_waitfor(int argc, const char *argv[]) {
+    char cond[SCRIPT_LINE_MAX];
+    size_t at = 0;
+    int i;
+
+    if (s_current == NULL) {
+        Console_Print("waitfor: only inside a script (exec, --exec, --exec-at, --exec-file)");
+        return;
+    }
+    if (argc < 2) {
+        Console_Print("Usage: waitfor <condition>");
+        return;
+    }
+    cond[0] = '\0';
+    for (i = 1; i < argc; i++) {
+        size_t l = strlen(argv[i]);
+        if (at + l + 2 > sizeof cond)
+            break; /* cannot happen: the line it came from fit */
+        if (at)
+            cond[at++] = ' ';
+        memcpy(cond + at, argv[i], l);
+        at += l;
+        cond[at] = '\0';
+    }
+    memcpy(s_current->cond, cond, at + 1);
+    s_current->cond_since = s_clock != NULL ? s_clock() : 0;
+    /* run_check frees a run whose condition the engine does not know; the drain loop
+       then stops on `used`. */
+    (void)run_check(s_current);
 }
 
 /* ---- runonly --------------------------------------------------------------- */
@@ -495,9 +687,14 @@ void Console_ScriptRegister(void) {
                               "extension): one command per line or separated by ;, // starts a "
                               "comment. Inside a script its lines run before the rest. autoexec.cfg "
                               "there runs at startup.");
-    Console_RegisterCommandEx("wait", cmd_wait, "Pause a script for game ticks",
-                              "wait [ticks]",
-                              "Only inside a script. The rest of the script runs that many game ticks "
-                              "later (1 if no number). Ticks stand still while a menu or a dialogue "
-                              "is open.");
+    Console_RegisterCommandEx("wait", cmd_wait, "Pause a script for game ticks or keyboard polls",
+                              "wait [n] [ticks|polls]",
+                              "Only inside a script. The rest of the script runs n game ticks later (1 "
+                              "if no number). Ticks stand still while a menu or a dialogue is open; "
+                              "polls do not, so `wait 4 polls` lets a script step through a menu.");
+    Console_RegisterCommandEx("waitfor", cmd_waitfor, "Pause a script until something is on screen",
+                              "waitfor <condition>",
+                              "Only inside a script. Conditions: menu [page], cursor <row>, title, "
+                              "gamemenu, play. A script that waits too long stops, and a run from the "
+                              "command line fails.");
 }

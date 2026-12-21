@@ -57,8 +57,13 @@ int WriteEmbeddedDefaultLba2Cfg(const char *destPath);
 #define BOOT_WINDOW_WAIT_MS 120000
 #define BOOT_WINDOW_POLL_MS 250
 
+#if defined(__APPLE__)
+#include <TargetConditionals.h>
+#endif
 #if defined(_WIN32)
 #define LOG_PLATFORM_NAME "Windows"
+#elif defined(__APPLE__) && TARGET_OS_IOS
+#define LOG_PLATFORM_NAME "iOS"
 #elif defined(__APPLE__)
 #define LOG_PLATFORM_NAME "macOS"
 #elif defined(__ANDROID__)

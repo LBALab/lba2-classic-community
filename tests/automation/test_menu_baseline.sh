@@ -39,46 +39,50 @@ GOT="$(mktemp_ext .txt)"
 WALKCFG="$(mktemp_ext .cfg)"
 trap 'rm -f "$OUT" "$GOT" "$WALKCFG" "$SCRIPT"; _lib_cleanup' EXIT # and lib.sh's, which this one replaces
 
-# play <ticks> <console commands>: the commands run once the save has settled, from a script of
+# play <console commands> [walk]: the commands run once the save has settled, from a script of
 # one per line behind a `wait 60`, since a walk round More options runs to thousands of characters
-# and one --exec-at holds at most 1023.
+# and one --exec-at holds at most 1023. A walk is a second script, for a menu a command of the
+# first opens: that command holds its own script until the menu closes, and the walk steps
+# through the menu meanwhile, at its polls.
 SCRIPT="$(mktemp_ext .cfg)"
 play() {
-    { printf 'wait 60\n'; printf '%s' "renderer; menutrace 1; menu_system 1; $2" | awk 'BEGIN { RS = "; *" } NF'; } >"$SCRIPT"
+    local walk=()
+    [ -n "${2:-}" ] && walk=(--exec "$2")
+    { printf 'wait 60\n'; printf '%s' "renderer; menutrace 1; menu_system 1; $1" | awk 'BEGIN { RS = "; *" } NF'; } >"$SCRIPT"
     rm -f "$LOG" "$CFG"
     timeout "$LBA2_TEST_TIMEOUT" "$LBA2_BIN" --headless --no-autosave --language English \
         --resolution 640x480 --vsync on ${NO_PACE[@]+"${NO_PACE[@]}"} --load "$(engine_path "$SAVE")" \
-        --exec-file "$(engine_path "$SCRIPT")" --fixed-dt 16 --tick "$1" --exit >"$OUT" 2>&1 \
-        || fail "run '$2' returned non-zero"
+        --exec-file "$(engine_path "$SCRIPT")" ${walk[@]+"${walk[@]}"} --fixed-dt 16 --tick 200 --exit \
+        >"$OUT" 2>&1 || fail "run '$1' returned non-zero: $(grep -m1 'never finished\|stopped short' "$OUT")"
     ! grep -m1 'could not schedule' "$OUT" || fail "a key was refused, so the run did not do what it says"
     is_software "$OUT" || fail "the run did not draw in software: $(grep -m1 'Renderer:' "$OUT")"
     ! grep '^\[INFO\] menu: problem' "$LOG" || fail "the menu traced a problem"
 }
 
 # Each page: its name, the cursor row's plasma at 640x480 (x,y,w,h), and the keys from the hub,
-# which opens on Language and interface.
+# which opens on Language and interface; each key waits for the menu to get where it leads.
 HUB_PLASMA=46,91,549,49
 # The Console row on Advanced and reset: "Console: <version> <commit>", centred.
 VERSION_ROW=46,240,549,37
+to() { printf 'key %s 2; waitfor cursor %s; ' "$1" "$2"; } # to <key> <row>
+into() { printf 'key enter 2; waitfor menu %s' "$1"; }       # into <page>: Enter on its row
 PAGES=(
-    "Language and interface|46,119,549,49|key enter 2 0"
-    "Display and graphics|46,91,549,49|key down 2 0; key enter 2 4"
-    "Sound|46,91,549,49|key down 2 0; key down 2 4; key enter 2 8"
-    "Controls and camera|46,91,549,49|key down 2 0; key down 2 4; key down 2 8; key enter 2 12"
-    "Advanced and reset|46,119,549,49|key up 2 0; key enter 2 4"
-    "More options|50,84,541,13|key up 2 0; key enter 2 4; key down 2 10; key enter 2 14"
+    "Language and interface|46,119,549,49|$(into "Language and interface")"
+    "Display and graphics|46,91,549,49|$(to down "Display and graphics")$(into "Display and graphics")"
+    "Sound|46,91,549,49|$(to down "Display and graphics")$(to down Sound)$(into Sound)"
+    "Controls and camera|46,91,549,49|$(to down "Display and graphics")$(to down Sound)$(to down "Controls and camera")$(into "Controls and camera")"
+    "Advanced and reset|46,119,549,49|$(to up "Advanced and reset")$(into "Advanced and reset")"
+    "More options|50,84,541,13|$(to up "Advanced and reset")$(into "Advanced and reset"); $(to down "More options")$(into "More options")"
 )
 page_name() { printf '%s' "${1%%|*}"; }
 page_mask() { local r=${1#*|}; printf '%s' "${r%%|*}"; }
 page_keys() { local r=${1#*|}; printf '%s' "${r#*|}"; }
-# keys_at <frame> <keys>: the keys moved to start at <frame>.
-keys_at() { printf '%s' "$2" | awk -v at="$1" -F'; ' '{for (i = 1; i <= NF; i++) {n = split($i, w, " "); w[n] += at; s = w[1]; for (j = 2; j <= n; j++) s = s " " w[j]; printf "%s%s", (i > 1 ? "; " : ""), s}}'; }
-# out_at <frame> <keys>: Esc once per page the keys opened, and once for the hub, 30 polls apart.
-out_at() {
+# out <keys>: Esc once per page the keys opened, and once for the hub, until the game plays.
+out() {
     local n i s=""
-    n=$(printf '%s' "$2" | grep -o 'key enter' | wc -l)
-    for i in $(seq 0 "$n"); do s="$s key esc 2 $(($1 + 30 * i));"; done
-    printf '%s' "$s"
+    n=$(printf '%s' "$1" | grep -o 'key enter' | wc -l)
+    for i in $(seq 0 "$n"); do s="$s key esc 2; wait 30 polls;"; done
+    printf '%s waitfor play' "$s"
 }
 slug() { printf '%s' "$1" | tr 'A-Z ' 'a-z_'; }
 # The rows the cursor came to on the open page, in order, up to the first one named a second
@@ -93,7 +97,7 @@ cfg_lines() { tr -d '\r' <"$1" | grep -v '^DisplayFullScreen:'; }
 capture() { # capture <name> <plasma> <keys> <golden>
     local name=$1 mask=$2 keys=$3 golden=$4 out colours a b
     out="$(mktemp_ext .png)"
-    play 200 "$keys${keys:+; }ui --black-bg menu-options $(engine_path "$out")"
+    play "ui --black-bg menu-options $(engine_path "$out")" "waitfor menu Options${keys:+; }$keys"
     grep -q 'presented_matches_rendered=1' "$OUT" || { rm -f "$out"; fail "$name: the frame shown is not the frame drawn"; }
     [ -s "$out" ] || fail "no capture of $name"
     if [ "${LBA2_UI_REGEN:-}" = 1 ]; then
@@ -114,18 +118,18 @@ capture() { # capture <name> <plasma> <keys> <golden>
 capture hub "$HUB_PLASMA" "" "$UI/menu_new_hub.png"
 for p in "${PAGES[@]}"; do
     name=$(page_name "$p")
-    capture "$name" "$(page_mask "$p")" "$(keys_at 6 "$(page_keys "$p")")" "$UI/menu_new_$(slug "$name").png"
+    capture "$name" "$(page_mask "$p")" "$(page_keys "$p")" "$UI/menu_new_$(slug "$name").png"
 done
 
 # 2. What each page's rows write.
 : >"$GOT"
 for p in "${PAGES[@]}"; do
     name=$(page_name "$p")
-    open="key 61 3; $(keys_at 20 "$(page_keys "$p")")"
+    open="key 61 3; waitfor menu Options; $(page_keys "$p")"
     # The walk: Down until the page comes round, then out. Its lba2.cfg is the one to compare with.
-    downs="" f=50
-    for _ in $(seq 1 70); do downs="$downs key down 2 $f;" f=$((f + 6)); done
-    play $((f + 200)) "$open; $downs $(out_at $((f + 20)) "$(page_keys "$p")")"
+    downs=""
+    for _ in $(seq 1 70); do downs="$downs key down 2; wait 6 polls;"; done
+    play "$open; $downs $(out "$(page_keys "$p")")"
     # The page opens on its first row, which the walk names last.
     rows=$(walk "$name" | awk '{ r[NR] = $0 } END { print r[NR]; for (i = 1; i < NR; i++) print r[i] }' | grep -vx Fullscreen | paste -sd, -)
     n=$(walk "$name" | wc -l)
@@ -136,9 +140,9 @@ for p in "${PAGES[@]}"; do
     # The steps: Right on each row, then Down, once round; then the same with Left, from a fresh
     # lba2.cfg. Left reaches what Right cannot: the volumes start at the top.
     for dir in right left; do
-        steps="" f=50
-        for _ in $(seq 1 "$n"); do steps="$steps key $dir 2 $f; key down 2 $((f + 6));" f=$((f + 12)); done
-        play $((f + 200)) "$open; $steps $(out_at $((f + 20)) "$(page_keys "$p")")"
+        steps=""
+        for _ in $(seq 1 "$n"); do steps="$steps key $dir 2; wait 6 polls; key down 2; wait 6 polls;"; done
+        play "$open; $steps $(out "$(page_keys "$p")")"
         {
             echo "## $dir"
             sed -E -n 's/^\[INFO\] menu: (set|refused) /\1 /p' "$LOG" | grep -v '^set fullscreen='

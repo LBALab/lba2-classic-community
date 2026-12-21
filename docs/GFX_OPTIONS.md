@@ -4,7 +4,7 @@ Variables and locations that can be changed or exposed as options to improve gra
 
 ## Shipped options
 
-All four are off by default, so a stock run renders exactly as before. Three of them have a row in the Options → Display submenu (see [MENU.md](MENU.md)); interior render scaling is read once at startup and stays environment-only. All of them can also be set from the console or the config file.
+All but the exterior and interior views are off by default, so they render exactly as before until switched on; the two views are on, and `gfx_fov 0` and `gfx_iso_view 0` give the earlier views. Three of them have a row in the Options → Display submenu (see [MENU.md](MENU.md)); the exterior and interior views are listed in More options (Graphics); interior render scaling is read once at startup and stays environment-only. All of them can also be set from the console or the config file.
 
 | Option | Menu row | Console | lba2.cfg | Environment | Values |
 |--------|----------|---------|----------|-------------|--------|
@@ -12,6 +12,8 @@ All four are off by default, so a stock run renders exactly as before. Three of 
 | Dithered shading | Dithered shading | `gfx_dither` | `DitherShading` | (none) | 0 off, 1 on |
 | Interior render scaling | (none) | (none) | (none) | `LBA2_ISO_DIV` | 1 off, 2 to 4 |
 | Present filter | Scaling | `gfx_presentfilter` | `PresentFilter` | `LBA2_PRESENT_FILTER` | 0 nearest, 1 linear, 2 pixelart |
+| Exterior view | (More options) | `gfx_fov` | `ExteriorFov` | (none) | 0 the fixed focal, 1 keep the 1997 vertical view |
+| Interior view | (More options) | `gfx_iso_view` | `InteriorView` | (none) | 0 the 1997 pixel scale, 1 keep the 1997 view, 2 the same in whole steps |
 
 The GPU renderers ([RENDERER.md](RENDERER.md)) have two options of their own, at the GL backend's original defaults (bilinear on; native 1×, the no-op tier). The GPU has no horizontal-only filter, so its texture filtering is a key of its own.
 
@@ -46,6 +48,22 @@ gfx_presentfilter 2
 
 ```
 LBA2_PRESENT_FILTER=pixelart ./lba2cc
+```
+
+**Exterior view**, on by default, keeps the original's vertical field of view at any resolution. The exterior projection has one focal, `ChampX` / `ChampZ` = 600 ([SOURCES/3DEXT/VAR_EXT.CPP](../SOURCES/3DEXT/VAR_EXT.CPP)), at every resolution, so a pixel covers the same piece of the world at 1080 lines as at 480 and a taller frame shows more world rather than more detail: at 1920x1080 the view is about 116 by 84 degrees against the original's 56 by 44, with the extra height spent on sky and distant cube edges, and the hero a smaller part of the frame. With the setting on, the focal follows the height, `600 x h / 480` (`ExtFov_Focal` in [SOURCES/EXTFOV.H](../SOURCES/EXTFOV.H), set by `Init3DExtView` in [SOURCES/EXTFUNC.CPP](../SOURCES/EXTFUNC.CPP)): the frame shows the 1997 height of world, only the width grows with the aspect ratio (about 71 degrees at 16:9), and detail grows with the resolution, 2.25 times at 1080 lines. At 480 lines it changes nothing. Two things that compensated the taller view stand down with it: the near clip, which moves in with the height so the ground a taller frustum reaches is not culled, is back at its original value (`ExtFov_NearClip`); and the classic camera's off-screen margins, in pixels, follow the focal so the snap fires at the original distance from the edge (`ExtFov_Margin`). Covered by `tests/extfov`.
+
+The setting is recorded: the original reads what is on screen (the lightning spell strikes the enemies drawn, a life script can test a drawn actor, the classic camera snaps on the hero's projected position), so the view decides game state at any height but 480. Sprites follow the focal like the geometry around them (`CalculeScaleFactorSprite` in [SOURCES/EXTFUNC.CPP](../SOURCES/EXTFUNC.CPP)); particle dots, text and the HUD, drawn in pixels, stay as they are. A change from the console or the menu sets the projection again in an exterior and redraws the frame. The four framing levers [WIDESCREEN.md](WIDESCREEN.md) weighs are unchanged by it, this is the fifth.
+
+```
+gfx_fov 1
+```
+
+**Interior view**, at 1 by default, does for interiors what the exterior view does outdoors. An interior is drawn at one pixel scale at every resolution (a brick is 48 pixels wide at 480 lines and at 1080), so a taller frame shows more of the room and more black around it. With the setting at 1 the iso view is scaled by `h / 480` (`IsoView_Scale` in [SOURCES/ISOVIEW.H](../SOURCES/ISOVIEW.H), set by `Init3DView` in [SOURCES/GAMEMENU.CPP](../SOURCES/GAMEMENU.CPP)), so the frame shows the 1997 height of room, 2.25 times larger at 1080 lines. 3D models are projected at that size and gain the detail; bricks, doors and the room's sprites are the 1997 pixel art enlarged, each screen pixel taking the one 1997 pixel it falls on, so neighbouring bricks meet exactly as they do at 480 lines. At 2 the scale is the whole number of 480-line steps, 2 at 1080, which keeps every 1997 pixel a square of whole pixels and shows a little more room than 1997. At 480 lines and below every value is the original, and off is byte-identical to the engine without the setting.
+
+The scale is one global (`IsoScale`, [LIB386/H/3D/CAMERA.H](../LIB386/H/3D/CAMERA.H)) multiplied into the two iso projectors, the sphere radius and the brick lattice (`Map2Screen`); at 1.0 each is the original arithmetic, which the ASM equivalence tests pin. The pieces an interior frame is drawn from each take it at their own call site: bricks and the wall pasted back over an actor ([SOURCES/GRILLE.CPP](../SOURCES/GRILLE.CPP)), doors and goodies, fans and other animated sprites, extras such as the magic ball, particle dots, and the classic camera's off-screen margins. The behaviour menu's thumbnails keep the 1997 scale. The software room only, on either renderer: under `GpuScene` the room is the GPU's, which does not take the scale, and the view stays at the 1997 one. With `LBA2_ISO_DIV` the scale is taken from the divided height. Recorded, for the exterior view's reason; a recording without the row replays at 0. A frame that redraws the whole room took about 10 ms at 1080 lines on an Apple Silicon Mac, the frames between about 2.5 ms. Covered by `tests/isoview`; [ISO_SPACE_AUDIT.md](ISO_SPACE_AUDIT.md) lists the constants it scales.
+
+```
+gfx_iso_view 0
 ```
 
 ## Ideas not yet wired up

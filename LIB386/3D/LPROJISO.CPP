@@ -24,11 +24,13 @@ S32 LongProjectPointIso(S32 x, S32 y, S32 z) {
     y = y - tmpy;
     z = z * 3;
 
-    x = x >> 6; // /64 IsoScale
+    // /64, times the view's scale (CAMERA.H): at ISO_SCALE_ONE (v << 8) >> 14 is
+    // v >> 6 for any v, the original shift.
+    x = (S32)(((S64)x * IsoScale) >> (6 + ISO_SCALE_SHIFT));
     x = x + XCentre;
     z = z - y;
 
-    z = z >> 8; // /256 IsoScale
+    z = (S32)(((S64)z * IsoScale) >> (8 + ISO_SCALE_SHIFT)); // /256, times the scale
     z = z + YCentre + 1;
 
     Xp = x;

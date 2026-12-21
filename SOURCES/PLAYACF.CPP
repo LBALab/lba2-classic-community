@@ -298,6 +298,16 @@ static void ReadNextVideoFrame(smk smkObject, U8 *destOrigin, U32 destStride, S3
     }
 }
 
+/* A movie's sound track mixes music, effects and speech, and plays at the
+   sound-effect volume scaled by the master volume, as the 1997 code set it for
+   Smacker: SmackVolumePan with BoundRegleTrois(0, MasterVolume, 127, SampleVolume). */
+static void ApplyVideoVolume(void) {
+    const S32 volume = BoundRegleTrois(0, MasterVolume, 127, SampleVolume);
+    ChangeVolumeVideoAudio(volume);
+    if (VideoLogIsEnabled())
+        Log_Info("[VIDEO] volume %d (effects %d, master %d)", (int)volume, (int)SampleVolume, (int)MasterVolume);
+}
+
 /* Push current frame's audio for requested tracks; mix if numTracks > 1. Resample to stream rate with duration-correct resampling. */
 static void PushCurrentFrameVideoAudio(smk smkObject, const int *tracksToPlay, int numTracks, const U8 *a_d, const unsigned long *a_r, const U8 *a_c, double usf) {
     if (numTracks <= 0)
@@ -476,6 +486,8 @@ S32 PlayAcf(const char *name) {
             if (!StartVideoAudio((S32)(U32)a_r[first], chans, is16)) {
                 /* non-fatal: continue without video audio */
                 numTracks = 0;
+            } else {
+                ApplyVideoVolume();
             }
         }
 
@@ -645,8 +657,11 @@ S32 PlayAcf(const char *name) {
                     U32 pausedMs = Timer_ClockSource() - freezeStart;
                     videoStartTicks += pausedMs; // shift the whole schedule forward
                     nextAt += pausedMs;
-                    if (numTracks > 0)
+                    if (numTracks > 0) {
+                        /* A volume written in the console while the movie was frozen. */
+                        ApplyVideoVolume();
                         ResumeVideoAudio();
+                    }
                     if (VideoLogIsEnabled())
                         Log_Info("[VIDEO] resumed (rebased +%u ms)", (unsigned)pausedMs);
                     videoFrozen = 0;

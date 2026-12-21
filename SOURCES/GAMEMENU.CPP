@@ -5,6 +5,8 @@
 #include "DISTRIB.H"
 #include "FOLLOWCAM.H" /* FollowCamera, FollowCamInterior (Camera page) */
 #include "INPUT.H"
+#include "ISOVIEW.H"   /* the interior view's scale, set by Init3DView */
+#include <3D/CAMERA.H> /* SetIsoScale, ISO_PX */
 #include "JOYSTICK.H"
 
 #include <SYSTEM/LE.H>
@@ -773,10 +775,38 @@ void Init3DView(void) {
     // original (311, 240). See docs/WIDESCREEN.md Phase 2.
     // Plus the interior follow's whole-pixel pan (zero with it off), so a menu
     // that restores the view through here does not drop it.
-    FollowCamIsoCentre((S32)ModeDesiredX / 2 - 9, (S32)ModeDesiredY / 2);
+    //
+    // THE INTERIOR VIEW'S SCALE (ISOVIEW.H). Bricks and objects are placed by two
+    // projectors that pivot at different points: the brick lattice at Map2Screen's
+    // (-32, -14), the objects at this centre, (-9, 0) plus LongProjectPointIso's +1,
+    // 23 pixels right of and 15 below the brick pivot. A scale grows every offset
+    // from a pivot, so that gap has to grow with it, or the hero stands off his
+    // tile by 23 pixels per step of scale. At ISO_SCALE_ONE this is (-9, 0).
+    SetIsoScale(IsoView_ScaleNow());
+    FollowCamIsoCentre((S32)ModeDesiredX / 2 - 32 + ISO_PX(23), (S32)ModeDesiredY / 2 - 15 + ISO_PX(15));
     SetPosCamera(0, 0, 0);
     SetAngleCamera(0, 0, 0);
     SetLightVector(AlphaLight, BetaLight, 0);
+}
+
+/*──────────────────────────────────────────────────────────────────────────*/
+/* ISOVIEW.H. A gfx_iso_view change sets the interior view again here, from
+   MainLoop, and redraws the room on it; so does anything else that changes the
+   scale the view should have, such as GpuScene or the renderer switched on or
+   off, which IsoView_ScaleNow answers. An exterior reads it on the next
+   interior. */
+void IsoView_ApplyPending(void) {
+    S32 pending = IsoView_TakePending();
+
+    if (CubeMode != CUBE_INTERIEUR OR PtrInit3DView == NULL)
+        return;
+    if (!pending AND IsoView_ScaleNow() == IsoScale)
+        return;
+    PtrInit3DView();
+    /* Init3DView puts the iso camera at the origin: put it back on the
+       hero, as RES_SWITCH.CPP does after the same call. */
+    CameraCenter(0);
+    FirstTime = AFF_ALL_FLIP;
 }
 
 /*──────────────────────────────────────────────────────────────────────────*/
@@ -2931,6 +2961,47 @@ S32 GameMenu_MainOptionsCapture(const char *path) {
     return s_menu_capture_matches_presented;
 }
 
+/* The 1997 menu that has the frame, for a script's `waitfor` (GameMenu_ScriptState).
+   DoGameMenu publishes its menu and its cursor for as long as it runs, and a menu it
+   opens (Options from the title) publishes its own until it returns. */
+struct T_GAMEMENU_SHOWN {
+    U16 *menu;
+    const S16 *selected;
+    S32 ready; /* past the menu's first input poll */
+    T_GAMEMENU_SHOWN *under;
+};
+static T_GAMEMENU_SHOWN *s_menuShown = NULL;
+
+struct GameMenuShownScope {
+    T_GAMEMENU_SHOWN shown;
+    GameMenuShownScope(U16 *menu, const S16 *selected) {
+        shown.menu = menu;
+        shown.selected = selected;
+        shown.ready = FALSE;
+        shown.under = s_menuShown;
+        s_menuShown = &shown;
+    }
+    ~GameMenuShownScope() { s_menuShown = shown.under; }
+};
+
+S32 GameMenu_ScriptState(S32 *isMain, char *choice, U32 cap) {
+    /* The title's attract reel runs inside the title menu's loop, but the menu is not
+       on screen while it plays. */
+    if (s_menuShown == NULL || !s_menuShown->ready || DemoSlide)
+        return 0;
+    if (isMain)
+        *isMain = s_menuShown->menu == GameMainMenu;
+    if (choice && cap) {
+        char text[256];
+        const S16 sel = *s_menuShown->selected;
+        text[0] = 0;
+        if (sel >= 0 && sel < (S16)s_menuShown->menu[1])
+            BuildCustomMenuText(s_menuShown->menu[4 + 1 + sel * 2], text);
+        snprintf(choice, cap, "%s", text);
+    }
+    return 1;
+}
+
 S32 DoGameMenu(U16 *ptrmenu) {
     S32 flag = 1;
     U32 chrono;
@@ -2946,6 +3017,8 @@ S32 DoGameMenu(U16 *ptrmenu) {
     InitWaitNoKey();
     InitWaitNoInput(I_JOY | I_FIRE | I_MENUS | I_ACTION);
     MenuInput_Suppress(MENU_INPUT_ALL);
+    /* Shown to a script only once the latches above have passed (see `ready`). */
+    GameMenuShownScope shownScope(ptrmenu, &selected);
 
     MenuIncrustText = NULL;
     MenuIncrustSprite = -1;
@@ -2959,6 +3032,10 @@ S32 DoGameMenu(U16 *ptrmenu) {
     while (TRUE) {
         ManageTime();
         MyGetInput();
+        /* The suppress above lifts a direction only on a poll where it is not held, so a
+           press that lands on this first poll is ignored until released. From here a
+           press counts, which is what `waitfor title` promises a script. */
+        shownScope.shown.ready = TRUE;
 
         if (FlagMenuMouse && MenuMouse_GetRefCount() > 0) {
             S32 mret = GameMenuMouseProcessDoGameMenu(ptrmenu, &selected, &flag);

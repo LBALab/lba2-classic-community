@@ -49,13 +49,17 @@ on_page() {
 views() { on_page | sed -n 's/^view first=\([0-9]*\) .*/\1/p' | paste -sd, -; }
 rows() { on_page | sed -n 's/^cursor \(.*\)/\1/p'; }
 DISPLAY="Display and graphics"
-TO_DISPLAY="key 61 3; key down 2 8; key enter 2 14"
-TO_LANG="key 61 3; key enter 2 14"
+# Each key waits for the menu to get where it leads; a wheel turn, which is no key, waits 20 polls.
+TO_DISPLAY="key 61 3; waitfor menu Options; key down 2; waitfor cursor $DISPLAY; key enter 2; waitfor menu $DISPLAY"
+TO_LANG="key 61 3; waitfor menu Options; key enter 2; waitfor menu Language and interface"
+step() { printf 'key %s 2; waitfor menu %s; ' "$1" "$2"; } # step <key> <page>
+turn() { printf 'wheel %s; wait 20 polls; ' "$1"; }
+BACK="key esc 2; waitfor menu Options; key esc 2; waitfor play" # out to the hub, then play
 
 # 1. Down until it wraps: the page's rows and the window over them.
 downs="" # more Downs than any build has rows
-for d in 30 40 50 60 70 80 90 100 110 120; do downs="$downs key down 2 $d;"; done
-play "$DISPLAY" "$TO_DISPLAY;$downs key esc 2 150; key esc 2 180"
+for _ in 1 2 3 4 5 6 7 8 9 10; do downs="$downs$(step down "$DISPLAY")"; done
+play "$DISPLAY" "$TO_DISPLAY; $downs$BACK"
 first=$(on_page | sed -n 's/^view first=0 visible=\([0-9]*\) total=\([0-9]*\)$/\1 \2/p' | head -1)
 [ -n "$first" ] || fail "$DISPLAY at 640x480 drew no scroll bar: $(on_page | grep '^view' | paste -sd, -)"
 read -r V T <<<"$first"
@@ -77,7 +81,7 @@ ROW=(Resolution)
 while IFS= read -r r; do ROW+=("$r"); done < <(rows | awk '!seen[$0]++' | grep -vx Resolution)
 
 # 2. The wheel from the top: two notches down, then five up.
-play "$DISPLAY" "$TO_DISPLAY; wheel -2 40; wheel 5 60; key esc 2 120; key esc 2 150"
+play "$DISPLAY" "$TO_DISPLAY; $(turn -2)$(turn 5)$BACK"
 down=$((T - V < 2 ? T - V : 2))
 want="scroll $down (wheel),cursor ${ROW[$down]} (pointer),view first=$down visible=$V total=$T,scroll 0 (wheel)"
 want="$want,view first=0 visible=$V total=$T"
@@ -85,7 +89,7 @@ got=$(on_page | grep '^\(scroll\|cursor\|view\)' | sed 1d | paste -sd, -) # less
 [ "$got" = "$want" ] || fail "the wheel from the top gave '$got', want '$want'"
 
 # From the last row (Up wraps to it), one notch up.
-play "$DISPLAY" "$TO_DISPLAY; key up 2 30; wheel 1 50; key esc 2 120; key esc 2 150"
+play "$DISPLAY" "$TO_DISPLAY; $(step up "$DISPLAY")$(turn 1)$BACK"
 last=$((T - 1))
 want="cursor ${ROW[$last]},view first=$((T - V)) visible=$V total=$T,scroll $((T - V - 1)) (wheel)"
 want="$want,cursor ${ROW[$((last - 1))]} (pointer),view first=$((T - V - 1)) visible=$V total=$T"
@@ -93,7 +97,7 @@ got=$(on_page | grep '^\(scroll\|cursor\|view\)' | sed 1d | paste -sd, -)
 [ "$got" = "$want" ] || fail "one notch up from the last row gave '$got', want '$want'"
 
 # 3. A page that fits: no bar, and the wheel moves nothing.
-play "Language and interface" "$TO_LANG; wheel -2 30; wheel 2 40; key esc 2 80; key esc 2 110"
+play "Language and interface" "$TO_LANG; $(turn -2)$(turn 2)$BACK"
 ! on_page | grep '^\(view\|scroll\)' || fail "Language and interface at 640x480 traced a window"
 ! on_page | grep '^cursor' || fail "the wheel moved the cursor on Language and interface, which has no window"
 
