@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # With the Auto camera on, flipping any of its settings changes how a run is seen, never what happens in it.
 #
-# The Modern ring's contract (docs/knowledge/decisions/a-camera-setting-is-watched-not-played.md).
+# The Auto camera's watched-not-played contract (docs/knowledge/decisions/a-camera-setting-is-watched-not-played.md).
 # Each scene is recorded once with the Auto camera at its defaults and replayed once per camera
 # setting, with that setting flipped on the console at the start. The replay's world hash (the
 # game) must match on every tick; its view hash (the camera) may not.

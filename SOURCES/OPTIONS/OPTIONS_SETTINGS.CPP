@@ -4,9 +4,10 @@
 // More options' rows are lba2cc's settings tables themselves: every row with a console name
 // and no row on today's Options pages, read from its live value and written through
 // Settings_Apply, so a change does what the console's `set` does and lba2.cfg is written as
-// it is today, when the game leaves. What the tables do not say (the group a table's rows
-// form, a row's kind, a number's step, a choice's names, the experimental mark) is in the
-// menu's own table below, keyed by console name: the start of the menu plan's step S2.
+// it is today, when the game leaves. What the tables do not say is in the menu's own tables
+// below: how More options shows a row (the group a table's rows form, a row's kind, a number's
+// step, a choice's names, the experimental mark), keyed by console name, and every setting's
+// fields (ring, role, feature, page, release; the menu plan's step S2), keyed by lba2.cfg key.
 //
 // The Options pages' settings (S_*) come over a page at a time (the plan's M2): Sound's and the
 // Outdoors and Indoors cameras are rows of the settings tables, as More options' are; Language
@@ -145,6 +146,140 @@ static const RowDef kRowDefs[] = {
     {"fix_retail", TUNING_CHOICE, 1, {"No", "Yes", "Custom"}, false, true, RetailNext},
 };
 
+// ───────────────────────────── Every setting's fields ─────────────────────────────
+
+// What the menu knows of each settings row that its table does not say (the menu plan's S2),
+// one entry per lba2.cfg key. A row with no key (cam_follow) is another name for a keyed
+// row's value (FollowCamera) and has that row's entry. scripts/ci/check-settings-fields.py
+// holds this table to the settings tables in CI, and CheckNames below says a key missing
+// from it at run time.
+//
+// The ring is how far a feature has come (docs/ARCHITECTURE.md): none for the 1997 game's own
+// settings, the core the port needs to run and the retail fixes; Shell for what the Modern
+// preset turns on; Experimental for the rest. A ring says nothing of the default: a feature
+// HD needs is on by default and still Experimental. A row that belongs to a feature is no
+// further in than that feature.
+enum FieldRing { RING_NONE,
+                 RING_SHELL,
+                 RING_EXPERIMENTAL };
+// What the presets do with it. A player's own setting (a volume, the screen, how the mouse
+// feels) no preset sets. A switch turns a behaviour on or off: Classic sets it to its value
+// from before and Modern to its default. A tuning value adjusts a feature: the presets put it
+// back to its default, never to its value from before, which for an Auto camera behaviour is
+// the camera before it and not anything the 1997 game did (MENU_PLAN.md, "Presets").
+enum FieldRole { ROLE_SETTING,
+                 ROLE_SWITCH,
+                 ROLE_TUNING };
+// The hub's five pages, where the row belongs.
+enum FieldCategory { CAT_LANG,
+                     CAT_DISPLAY,
+                     CAT_SOUND,
+                     CAT_CONTROLS,
+                     CAT_ADVANCED };
+struct Field {
+    const char *key;
+    FieldRing ring;
+    FieldRole role;
+    const char *feature; // the key of the feature it belongs to; NULL: its own
+    bool plays;          // changes the game's rules, not how it looks, sounds or is driven
+    FieldCategory category;
+    const char *since; // the release it came in ("1997": the original's)
+};
+// clang-format off: one row a line, as a table to read across.
+static const Field kFields[] = {
+    // The 1997 game's own settings (its LBA2.CFG).
+    {"WaveVolume",                    RING_NONE,         ROLE_SETTING, NULL,           false, CAT_SOUND,    "1997"},
+    {"VoiceVolume",                   RING_NONE,         ROLE_SETTING, NULL,           false, CAT_SOUND,    "1997"},
+    {"MusicVolume",                   RING_NONE,         ROLE_SETTING, NULL,           false, CAT_SOUND,    "1997"},
+    {"CDVolume",                      RING_NONE,         ROLE_SETTING, NULL,           false, CAT_SOUND,    "1997"},
+    {"MasterVolume",                  RING_NONE,         ROLE_SETTING, NULL,           false, CAT_SOUND,    "1997"},
+    {"ReverseStereo",                 RING_NONE,         ROLE_SETTING, NULL,           false, CAT_SOUND,    "1997"},
+    {"Shadow",                        RING_NONE,         ROLE_SETTING, NULL,           false, CAT_DISPLAY,  "1997"},
+    {"DetailLevel",                   RING_NONE,         ROLE_SETTING, NULL,           false, CAT_DISPLAY,  "1997"},
+    {"FullScreen",                    RING_NONE,         ROLE_SETTING, NULL,           false, CAT_DISPLAY,  "1997"},
+    {"AllCameras",                    RING_NONE,         ROLE_SETTING, NULL,           false, CAT_CONTROLS, "1997"},
+    // The core: what the port needs to run on today's machines.
+    {"DisplayFullScreen",             RING_NONE,         ROLE_SETTING, NULL,           false, CAT_DISPLAY,  "0.9.0"},
+    {"VSync",                         RING_NONE,         ROLE_SETTING, NULL,           false, CAT_DISPLAY,  "0.12.0"},
+    {"FixedTimestep",                 RING_NONE,         ROLE_SETTING, NULL,           false, CAT_DISPLAY,  "0.12.0"},
+    {"MenuMouse",                     RING_NONE,         ROLE_SETTING, NULL,           false, CAT_CONTROLS, "0.9.0"},
+    {"MouseConfine",                  RING_NONE,         ROLE_SETTING, NULL,           false, CAT_CONTROLS, "0.13.1"},
+    {"GamepadDeadzone",               RING_NONE,         ROLE_SETTING, NULL,           false, CAT_CONTROLS, "0.9.0"},
+    // The retail fixes, each a part of Fix retail bugs.
+    {"RetailFixes",                   RING_NONE,         ROLE_SWITCH,  NULL,           true,  CAT_ADVANCED, "0.13.1"},
+    {"RetailFixFoundObjWalk",         RING_NONE,         ROLE_SWITCH,  "RetailFixes",  true,  CAT_ADVANCED, "0.13.1"},
+    {"RetailFixTerrainSeams",         RING_NONE,         ROLE_SWITCH,  "RetailFixes",  false, CAT_ADVANCED, "0.13.2"},
+    {"RetailFixPenguinPickups",       RING_NONE,         ROLE_SWITCH,  "RetailFixes",  true,  CAT_ADVANCED, "0.14.0"},
+    {"RetailFixWanniesClover",        RING_NONE,         ROLE_SWITCH,  "RetailFixes",  true,  CAT_ADVANCED, "0.14.0"},
+    {"RetailFixSharedClover",         RING_NONE,         ROLE_SWITCH,  "RetailFixes",  true,  CAT_ADVANCED, "0.14.0"},
+    {"RetailFixJetpackTurn",          RING_NONE,         ROLE_SWITCH,  "RetailFixes",  true,  CAT_ADVANCED, "0.14.0"},
+    {"RetailFixBazaarHolomap",        RING_NONE,         ROLE_SWITCH,  "RetailFixes",  true,  CAT_ADVANCED, "0.14.0"},
+    // The renderers: software is the 1997 drawing, the GPU renderers are new.
+    {"Renderer",                      RING_EXPERIMENTAL, ROLE_SETTING, NULL,           false, CAT_DISPLAY,  "0.14.0"},
+    {"GpuTexFilter",                  RING_EXPERIMENTAL, ROLE_SETTING, "Renderer",     false, CAT_DISPLAY,  "0.14.0"},
+    {"RenderQuality",                 RING_EXPERIMENTAL, ROLE_SETTING, "Renderer",     false, CAT_DISPLAY,  "0.14.0"},
+    {"GpuScene",                      RING_EXPERIMENTAL, ROLE_SETTING, "Renderer",     false, CAT_DISPLAY,  "0.14.0"},
+    // The software renderer's filters, off by default.
+    {"TextureFilter",                 RING_EXPERIMENTAL, ROLE_SETTING, NULL,           false, CAT_DISPLAY,  "0.13.0"},
+    {"DitherShading",                 RING_EXPERIMENTAL, ROLE_SETTING, NULL,           false, CAT_DISPLAY,  "0.13.0"},
+    {"PresentFilter",                 RING_EXPERIMENTAL, ROLE_SETTING, NULL,           false, CAT_DISPLAY,  "0.13.0"},
+    // The views HD needs: on by default for HD to work, so no preset sets them. Recorded,
+    // since the original reads what is on screen, but that is the screen door every view and
+    // resolution has (docs/ARCHITECTURE.md), not a change to the rules.
+    {"ExteriorFov",                   RING_EXPERIMENTAL, ROLE_SETTING, NULL,           false, CAT_DISPLAY,  "0.14.0"},
+    {"InteriorView",                  RING_EXPERIMENTAL, ROLE_SETTING, NULL,           false, CAT_DISPLAY,  "0.14.0"},
+    {"MenuSystem",                    RING_EXPERIMENTAL, ROLE_SETTING, NULL,           false, CAT_LANG,     "0.14.0"},
+    // The cameras: the Auto camera outdoors and the interior follow.
+    {"FollowCamera",                  RING_EXPERIMENTAL, ROLE_SWITCH,  NULL,           false, CAT_CONTROLS, "0.9.0"},
+    {"FollowCameraInterior",          RING_EXPERIMENTAL, ROLE_SWITCH,  NULL,           false, CAT_CONTROLS, "0.14.0"},
+    // The Auto camera's behaviours and tuning values, which the presets put back.
+    {"FollowCamReengageFrames",       RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
+    {"FollowCamDriftDivisor",         RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
+    {"FollowCamSceneCarry",           RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.13.0"},
+    {"FollowCamZoneSkip",             RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.13.0"},
+    {"FollowCamObstruct",             RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.13.0"},
+    {"FollowCamObstructHurryDivisor", RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.13.0"},
+    {"FollowCamGround",               RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
+    {"FollowCamGroundClearance",      RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
+    {"FollowCamManualHoldFrames",     RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
+    {"FollowCamHoldAngle",            RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
+    {"FollowCamZoneReturn",           RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.13.0"},
+    {"FollowCamZoneAnchor",           RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.13.0"},
+    {"FollowCamZoneHeight",           RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.14.0"},
+    {"FollowCamWorldAnchor",          RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.13.0"},
+    {"FollowCamWorldReturn",          RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.13.0"},
+    {"FollowCamEaseMs",               RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.13.0"},
+    {"FollowCamTargetMs",             RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.13.0"},
+    {"FollowCamShotBlendMs",          RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.13.0"},
+    // How the mouse and the right stick move the Auto camera: the player's feel, which no
+    // preset sets.
+    {"MouseCamera",                   RING_EXPERIMENTAL, ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
+    {"MouseCameraDrag",               RING_EXPERIMENTAL, ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
+    {"MouseSensitivityX",             RING_EXPERIMENTAL, ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
+    {"MouseSensitivityY",             RING_EXPERIMENTAL, ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
+    {"MouseInvertY",                  RING_EXPERIMENTAL, ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
+    {"MouseCameraDivisor",            RING_EXPERIMENTAL, ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
+    {"ManualCameraSmoothing",         RING_EXPERIMENTAL, ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
+    {"FollowCamOrbitGlide",           RING_EXPERIMENTAL, ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.13.0"},
+    {"GamepadCameraAnalog",           RING_EXPERIMENTAL, ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
+    {"GamepadCameraSensX",            RING_EXPERIMENTAL, ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
+    {"GamepadCameraSensY",            RING_EXPERIMENTAL, ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
+    {"GamepadCameraInvertY",          RING_EXPERIMENTAL, ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
+    {"GamepadCamMaxBeta",             RING_EXPERIMENTAL, ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
+    {"GamepadCamMaxAlpha",            RING_EXPERIMENTAL, ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
+    // Scenes kept as they were left: a change to the game's rules.
+    {"SceneKeep",                     RING_EXPERIMENTAL, ROLE_SWITCH,  NULL,           true,  CAT_ADVANCED, "0.14.0"},
+    {"SceneKeepIndoors",              RING_EXPERIMENTAL, ROLE_SWITCH,  "SceneKeep",    true,  CAT_ADVANCED, "0.14.0"},
+};
+// clang-format on
+
+static const Field *FieldOf(const char *key) {
+    for (size_t i = 0; key && i < sizeof kFields / sizeof kFields[0]; i++)
+        if (!strcmp(kFields[i].key, key))
+            return &kFields[i];
+    return NULL;
+}
+
 static TuningRow s_rows[TUNING_MAX];
 static const T_SETTING *s_settings[TUNING_MAX];
 static const RowDef *s_defs[TUNING_MAX];
@@ -229,6 +364,11 @@ static void CheckNames() {
     for (size_t i = 0; i < sizeof kNotListed / sizeof kNotListed[0]; i++)
         if (!TableOf(kNotListed[i], &n))
             Menu_Trace("problem More options: no setting is named %s (kNotListed)", kNotListed[i]);
+    const T_SETTING *table;
+    for (S32 t = 0; (table = ConfigFile_SettingTable(t, &n)) != NULL; t++)
+        for (S32 i = 0; i < n; i++)
+            if (table[i].key && !FieldOf(table[i].key))
+                Menu_Trace("problem Options: the setting %s has no fields (kFields)", table[i].key);
 }
 
 static void Build() {

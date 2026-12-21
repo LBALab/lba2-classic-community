@@ -15,7 +15,9 @@ The original is the game as the 1990s CD release played it, not the 2022 Classic
   A change that breaks that is a regression; a change that brings it back is a fix and needs
   no switch. A setting that switches a behaviour on names, on its row, the value that switches
   it off (`SETTING_BEFORE` in [SOURCES/SETTINGS.H](../SOURCES/SETTINGS.H)). Settings the 1997
-  game already had, such as the volumes and the detail level, stay the player's choice.
+  game already had, such as the volumes and the detail level, stay the player's choice, and so
+  do the core's own, which the port needs to run on today's machines (the window, the fixed
+  timestep): they have no value from before.
 - A fix to a bug the original itself had gets its own switch, on by default, under **Fix
   retail bugs**, whose No gives back the original's rules
   ([the retail-fix Decision](knowledge/decisions/a-retail-fix-is-a-switch-under-one-row.md)).
@@ -86,8 +88,8 @@ The original is the game as the 1990s CD release played it, not the 2022 Classic
 
 *Why:* a promise we cannot check becomes a bug report we cannot reproduce.
 
-- Modern offers a few choices, each one tested, and a feature's tuning values stay
-  Experimental: nobody can test every combination of them, and every row a player is offered
+- Shell offers a few choices, each one tested, and a feature's tuning values stay
+  Experimental until each has stopped changing: nobody can test every combination of them, and every row a player is offered
   is one more to read before finding theirs.
 - A platform is an OS on a CPU architecture: an Intel Mac and an Apple Silicon Mac are two
   platforms, and so are 32-bit and 64-bit Android.
