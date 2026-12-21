@@ -253,10 +253,7 @@ U32 HQ_3D_MixSample(S32 numsample, S32 frequence, S32 decalage,
         }
     }
 
-    if (!retvalue AND !repeat) // sample Always
-    {
-        retvalue = numsample << 8;
-    }
+    retvalue = (S32)SampleAlwaysHandle(numsample, repeat, (U32)retvalue); // sample Always
 
     InitParmSample();
 
