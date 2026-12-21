@@ -194,7 +194,7 @@ This section maps how the engine uses the AIL API in gameplay. It guides targete
    - **Interior:** `distance = Distance2D(320, 240, Xp, Yp)`; volume falls off within `DISTANCE_SAMPLE_MAX` (700).
    - **Exterior:** `distance = Distance3D(x,y,z, CameraX,Y,Z)`; volume full within `DISTANCE_SAMPLE_MIN_EXT` (5000), fades to 0 by `DISTANCE_SAMPLE_MAX_EXT` (30000).
 3. Calls `HQ_MixSample` with computed pan/volume.
-4. If `GiveBalance` returns FALSE (off-screen) and `repeat==0`, returns synthetic handle `numsample<<8` for "always" samples.
+4. If `repeat==0` and the sample is not playing, because `GiveBalance` returned FALSE (off-screen) or `HQ_MixSample` refused it (`0xFFFFFFFF`), returns the synthetic handle `numsample<<8` for "always" samples, so the restart below asks for the same sample again (`SampleAlwaysHandle`, AUDIO_BALANCE.CPP).
 
 **Typical parameters:** `frequence=0x1000` (normal pitch), `decalage=0` or 300–2000 (random pitch), `repeat=0` (loop) or `1` (one-shot).
 
