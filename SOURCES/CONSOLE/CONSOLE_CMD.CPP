@@ -1914,10 +1914,11 @@ static void cmd_resolution(int argc, const char *argv[]) {
 
 /* settings_before [prefix]: set every setting whose console name starts with
    prefix to its value from before it existed (SETTINGS.H), and print each one.
-   No prefix sets them all, rows with no console name included: the Auto camera
-   (FollowCamera) and the fixed timestep are lba2.cfg keys only, and with them it
-   is the original game. The camera fixtures run `settings_before cam_` to
-   measure from the Auto camera without its later behaviours, which leaves it on. */
+   No prefix sets every row that has one, rows with no console name included: the
+   Auto camera goes off through FollowCamera, an lba2.cfg key only. The core's own
+   settings (the fixed timestep, the window) have none and keep their value. The
+   camera fixtures run `settings_before cam_` to measure from the Auto camera
+   without its later behaviours, which leaves it on. */
 static void cmd_settings_before(int argc, const char *argv[]) {
     const char *prefix = (argc >= 2) ? argv[1] : "";
     const size_t len = strlen(prefix);
