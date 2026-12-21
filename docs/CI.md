@@ -37,6 +37,7 @@ ties both tiers together — path filtering, the docs-only gate, and the
 | `release-*.yml` | Release | `v*` tags, dispatch | `build` → `release` | Per-platform tag releases |
 | `reusable-build-*.yml` | Release | `workflow_call` | `build` | Shared build+package steps, called by the release workflows. `reusable-build-android.yml` also serves the validation tier: `bundle: false` stops it after the compile |
 | `release-latest.yml` | Release | push to `main` | build legs → `release` | Rolling `latest` pre-release |
+| `retry-no-runner.yml` | — | `macos.yml`, `ios.yml` or `release-latest.yml` completing | `retry` | Reruns a run whose job never got a machine, up to twice; see [below](#jobs-that-never-get-a-runner) |
 
 Host build jobs (`linux`/`macos`/`windows`) need neither retail game
 files nor Docker. The Docker job (`test.yml`) builds a 32-bit UASM image
@@ -278,6 +279,39 @@ Two deliberate choices:
   reason is that a third-party host being down would fail a PR that never
   touched it, and people would learn to ignore a red check. A rotted URL is
   still worth knowing about, which is what the Monday run is for.
+
+## Jobs that never get a runner
+
+GitHub runs short of arm64 Macs. A job that waits about 15 minutes for one is
+cancelled without starting: no steps, no log, and the annotation "The job was
+not acquired by Runner of type hosted even after multiple attempts". Our own
+`timeout-minutes` is not involved, since it only counts once a job has started.
+In `release-latest.yml` the release job still runs, so the rolling release goes
+out without its DMG or `.ipa`, and the previous one is pruned.
+
+`retry-no-runner.yml` starts when `macos.yml`, `ios.yml` or
+`release-latest.yml` completes. If the run failed and one of its jobs carries
+that annotation, it does what `gh run rerun <id> --failed` does by hand. In a
+rolling release that covers the starved job and the `release` job after it;
+the platforms already built keep their artifacts.
+
+- **Three attempts in all**, counting reruns by hand. After that the run stays
+  red and rerunning it is up to you.
+- **A real failure is left alone.** If a run has both kinds, the real one is
+  rerun too, and fails again.
+- **Only the newest run of a branch.** `release-latest.yml` cancels the run in
+  progress, so rerunning an old commit could cancel a newer release.
+- **Not for a closed PR.** Merging does not wait for the iOS build, so its job
+  can give up after the PR is gone.
+- **Not for a tagged release.** Rerunning `release-macos.yml` writes the
+  generated notes again, over any edited by hand. Rerun that one yourself, then
+  check the notes.
+
+It watches those workflows by their `name:`. Add a new workflow with a Mac job
+to its list, and change the list when you rename one: a name that matches
+nothing is not an error.
+
+GitHub runs it from `main` only, so a change to it does nothing until merged.
 
 ## Caching and upstream dependencies
 
