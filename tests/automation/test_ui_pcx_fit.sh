@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# ui pcx-message: a dialogue picture fitted to the frame, or left at its own size,
-# as the movies are (#429).
+# ui pcx-message: a dialogue picture fitted to the frame, or left at its own size (#429).
 #
 # The scripts' pictures with text over them (LM_PCX_MESS_OBJ: EffectPcxMess) are
 # 640x480 bitmaps. They used to stay a centred 640x480 box at every resolution,
-# with the text kept inside it. Now they follow the movie size flag
-# (VideoFullScreen, cfg FullScreen): fit to screen (the default) scales the
+# with the text kept inside it. Now PictureSize
+# (cvar gfx_picture_size) chooses: fit to screen (the default) scales the
 # picture by the largest uniform factor that fits the frame, nearest-neighbour,
 # and centres it (Video_ComputePictureRect, VIDEO_FIT.H); original size keeps
 # the centred 640x480 box. The text follows the picture either way.
+# The movies' own size (FullScreen) has no say: every capture runs with it set the other way.
 #
 # Fixture: Citadel's "Cross-section of Twinsun" (pcx 18, text 226: the script's
 # pcx_mess_obj(18, 0, 0, 226)), over Anon1's Citadel text bank. Four captures:
@@ -35,19 +35,21 @@ python3 -c "from PIL import Image" 2>/dev/null || skip "Pillow not installed (pi
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
-capture() { # capture <resolution> <FullScreen 0|1> <out.png>
+capture() { # capture <resolution> <PictureSize 0|1> <out.png>
     local res="$1" fit="$2" out="$3" dir
     dir="$WORK/$(basename "$out" .png)"
     mkdir -p "$dir/user"
     cp "$SAVE" "$dir/s.LBA"
-    printf 'FullScreen: %s\n' "$fit" >"$dir/user/lba2.cfg"
+    # The HD views off: the speech bubble over the picture is placed where the speaker stands in
+    # the scene, which they move; without them it is where the golden has it.
+    printf 'PictureSize: %s\nFullScreen: %s\nInteriorView: 0\nExteriorFov: 0\n' "$fit" "$((1 - fit))" >"$dir/user/lba2.cfg"
     # At tick 30, once the save's scene and its text bank are up; the capture is
     # taken from Dial's typewriter loop, which then ends without waiting for a key.
     LBA2_USER_DIR="$dir/user" ctl_headless_at "$res" --load "$dir/s.LBA" \
         --exec-at 30 "ui pcx-message 36 226 $(engine_path "$out")" \
         --fixed-dt 16 --tick 200 --exit >"$dir/out.txt" 2>&1 ||
-        fail "ui pcx-message at $res (FullScreen $fit) returned non-zero"
-    [ -s "$out" ] || fail "no capture written at $res (FullScreen $fit): $(tail -3 "$dir/out.txt")"
+        fail "ui pcx-message at $res (PictureSize $fit) returned non-zero"
+    [ -s "$out" ] || fail "no capture written at $res (PictureSize $fit): $(tail -3 "$dir/out.txt")"
 }
 
 capture 640x480 1 "$WORK/p640.png"

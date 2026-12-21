@@ -51,8 +51,8 @@ static inline void Video_ComputeCineRect(int modeX, int modeY, int fitToFrame,
 
 /* Destination rectangle for a 640x480 picture shown with dialogue (#429): the
    scripts' PCX backdrops (LM_PCX, LM_PCX_MESS_OBJ: EffectPcx, EffectPcxMess)
-   and the slideshow's stills. The same flag as the movies, so a cinematic's
-   still and its movie are framed alike:
+   and the slideshow's stills. The PictureSize setting chooses (IMAGE_LOAD.H),
+   apart from the movies' flag, the 1997 game's own:
 
      0 - original size: the picture unscaled, centred, as Image_LoadCentered
          puts it (the offsets are its own, so the two agree at every size).

@@ -4,7 +4,7 @@ Variables and locations that can be changed or exposed as options to improve gra
 
 ## Shipped options
 
-All but the exterior and interior views are off by default, so they render exactly as before until switched on; the two views are on, and `gfx_fov 0` and `gfx_iso_view 0` give the earlier views. Three of them have a row in the Options → Display submenu (see [MENU.md](MENU.md)); the exterior and interior views are listed in More options (Graphics); interior render scaling is read once at startup and stays environment-only. All of them can also be set from the console or the config file.
+All but the exterior and interior views and the picture size are off by default, so they render exactly as before until switched on; those three are on, and `gfx_fov 0`, `gfx_iso_view 0` and `gfx_picture_size 0` give the earlier picture. Three of them have a row in the Options → Display submenu (see [MENU.md](MENU.md)); the exterior and interior views and the picture size are listed in More options (Graphics); interior render scaling is read once at startup and stays environment-only. All of them can also be set from the console or the config file.
 
 | Option | Menu row | Console | lba2.cfg | Environment | Values |
 |--------|----------|---------|----------|-------------|--------|
@@ -14,6 +14,7 @@ All but the exterior and interior views are off by default, so they render exact
 | Present filter | Scaling | `gfx_presentfilter` | `PresentFilter` | `LBA2_PRESENT_FILTER` | 0 nearest, 1 linear, 2 pixelart |
 | Exterior view | (More options) | `gfx_fov` | `ExteriorFov` | (none) | 0 the fixed focal, 1 keep the 1997 vertical view |
 | Interior view | (More options) | `gfx_iso_view` | `InteriorView` | (none) | 0 the 1997 pixel scale, 1 keep the 1997 view, 2 the same in whole steps |
+| Picture size | (More options) | `gfx_picture_size` | `PictureSize` | (none) | 0 original size, 1 fit to screen |
 
 The GPU renderers ([RENDERER.md](RENDERER.md)) have two options of their own, at the GL backend's original defaults (bilinear on; native 1×, the no-op tier). The GPU has no horizontal-only filter, so its texture filtering is a key of its own.
 
@@ -33,6 +34,8 @@ The GPU renderers ([RENDERER.md](RENDERER.md)) have two options of their own, at
 ```
 LBA2_ISO_DIV=2 ./lba2cc
 ```
+
+**Picture size** scales the 640x480 pictures shown with dialogue (the museum's cross-section of Twinsun, for one) and the slideshow's to the largest size that fits the frame, without distortion or cropping. At original size they stay a centred 640x480 box. It is apart from Movie size, which is the 1997 game's own setting and only covers movies.
 
 **Present filter** chooses the filter that stretches the finished frame to the window. Nearest is the original output, and it is uneven whenever the window is not a whole multiple of the resolution: 1728x1080 on a 3840x2400 display is 20/9, so a source pixel is two output pixels wide in one place and three in the next. Linear removes that by blurring everything, the HUD and text included. Pixelart keeps the inside of each pixel sharp and blends only the seam between two of them.
 

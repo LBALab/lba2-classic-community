@@ -38,18 +38,21 @@ LOG="$(user_dir)/adeline.log"
 CFG="$(user_dir)/lba2.cfg"
 cfg_has() { tr -d '\r' <"$CFG" | grep -qx "$1"; } # lba2.cfg is written with CRLF line ends
 OUT="$(mktemp_ext .txt)"
-trap 'rm -f "$OUT"; _lib_cleanup' EXIT # and lib.sh's, which this one replaces
+SCRIPT="$(mktemp_ext .cfg)"
+trap 'rm -f "$OUT" "$SCRIPT"; _lib_cleanup' EXIT # and lib.sh's, which this one replaces
 
 # play <resolution> <language> <console commands> [walk]: the commands run once the save has
-# settled. A walk is a script of its own, for a menu one of the commands opens (`ui`): that
+# settled, from a script of one per line behind a `wait 60`: a walk to a row far down the page
+# is longer than the 1023 characters one --exec-at holds. A walk is a script of its own, for a menu one of the commands opens (`ui`): that
 # command holds the commands' script until the menu closes, and the walk steps through it.
 play() {
     local walkargs=()
     [ -n "${4:-}" ] && walkargs=(--exec "$4")
+    { printf 'wait 60\n'; printf '%s' "menutrace 1; ${MENU_SYSTEM-menu_system 1; }$3" | awk 'BEGIN { RS = "; *" } NF'; } >"$SCRIPT"
     rm -f "$LOG" "$CFG"
     timeout "$LBA2_TEST_TIMEOUT" "$LBA2_BIN" --headless --no-autosave --language "$2" \
         --resolution "$1" --vsync on ${NO_PACE[@]+"${NO_PACE[@]}"} --load "$(engine_path "$SAVE")" \
-        --exec-at 60 "menutrace 1; ${MENU_SYSTEM-menu_system 1; }$3" ${walkargs[@]+"${walkargs[@]}"} --fixed-dt 16 --tick "${TICKS:-300}" --exit >"$OUT" 2>&1 \
+        --exec-file "$(engine_path "$SCRIPT")" ${walkargs[@]+"${walkargs[@]}"} --fixed-dt 16 --tick "${TICKS:-300}" --exit >"$OUT" 2>&1 \
         || fail "run '$3' at $1 in $2 returned non-zero"
     ! grep -q -- '--language: invalid' "$OUT" || fail "--language $2 was refused, so the run was in English"
     ! grep '^\[INFO\] menu: problem' "$LOG" || fail "More options traced a problem"

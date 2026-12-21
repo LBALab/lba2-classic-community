@@ -5307,9 +5307,9 @@ S32 SlideShow(void) {
 
         // charge image — clear to black first so widescreen sidebars don't keep
         // stale pixels (FadeToBlack only fades the palette). No-op at 640x480.
-        // Fitted to the frame or at its own size, as the movies (#429).
+        // Fitted to the frame or at its own size (PictureSize, #429).
         memset(Log, 0, (size_t)ModeDesiredX * (size_t)ModeDesiredY);
-        Image_LoadFitted(tmpScrshotFilePath, Log, (n * 2), VideoFullScreen);
+        Image_LoadFitted(tmpScrshotFilePath, Log, (n * 2), PictureSize);
 
         // on peut pas afficher le logo LBA2 car il est dans la palette
         // du jeu
@@ -5809,10 +5809,10 @@ void EffectPcx(U8 numpcx, U8 *screen, U8 effect, U8 flagbcl) {
            writes the picture's rectangle, so at widescreen the bars keep
            stale pixels that FadeToPal then re-indexes under the PCX palette
            (garbage margins). No-op at 640x480 — the image fills it. The
-           picture is fitted to the frame, or left at its own size, as the
-           movies are (VideoFullScreen, #429). */
+           picture is fitted to the frame, or left at its own size
+           (PictureSize, #429). */
         memset(Log, 0, (size_t)ModeDesiredX * (size_t)ModeDesiredY);
-        if (!Image_LoadFitted(tmpFilePath, Log, numpcx, VideoFullScreen))
+        if (!Image_LoadFitted(tmpFilePath, Log, numpcx, PictureSize))
             TheEndCheckFile(tmpFilePath);
 
         BoxStaticFullflip();
@@ -5829,9 +5829,8 @@ void EffectPcx(U8 numpcx, U8 *screen, U8 effect, U8 flagbcl) {
         S32 sy, r, top, next;
         int picW, picH, xOff, yOff;
 
-        Video_ComputePictureRect((int)ModeDesiredX, (int)ModeDesiredY, (int)VideoFullScreen, &picW, &picH, &xOff,
-                                 &yOff);
-        if (!Image_LoadFitted(tmpFilePath, screen, numpcx, VideoFullScreen))
+        Video_ComputePictureRect((int)ModeDesiredX, (int)ModeDesiredY, (int)PictureSize, &picW, &picH, &xOff, &yOff);
+        if (!Image_LoadFitted(tmpFilePath, screen, numpcx, PictureSize))
             TheEndCheckFile(tmpFilePath);
 
         PaletteSync(PalettePcx);

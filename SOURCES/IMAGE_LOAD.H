@@ -43,6 +43,11 @@ extern "C" {
    Owned by the main memory pool — see MEM.CPP's ListMem table. Don't free. */
 extern U8 *ImageStaging;
 
+/* How the 640x480 pictures shown with dialogue are framed, the <fitToFrame> of
+   Image_LoadFitted: 0 at their own size, centred, 1 fitted to the frame. A
+   setting (lba2.cfg PictureSize, CONFIG_FILE.CPP). */
+extern S32 PictureSize;
+
 /* Load <file> resource <index> as a 640x480 raw bitmap into the staging
    buffer, then row-copy each scanline into <dest> centred horizontally and
    vertically within (ModeDesiredX, ModeDesiredY). Pixels outside the 640x480

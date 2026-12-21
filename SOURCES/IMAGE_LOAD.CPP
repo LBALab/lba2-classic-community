@@ -7,6 +7,7 @@
 #include <string.h>
 
 U8 *ImageStaging = NULL;
+S32 PictureSize = 1;
 
 static void Image_CopyCenteredFromStaging(void *destVoid) {
     /* Treat staging as a tightly-packed 640x480 buffer; treat dest as a

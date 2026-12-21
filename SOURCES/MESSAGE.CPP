@@ -135,7 +135,7 @@ S32 Dial_Letterbox = 0;
 S32 Dial_ForceFlag = 0;
 
 /* Horizontal inset to apply when Dial_Letterbox is set: the left edge of the
-   picture, wherever it was put (Image_LoadFitted, by the movie size flag).
+   picture, wherever it was put (Image_LoadFitted, by PictureSize).
    At original size, half the gap between the framebuffer's width and the
    authored 640 px PCX width; fitted to the screen (#429), the fitted picture's
    pillarbox, which the frame's width or height decides. Zero at 640x480 either
@@ -145,7 +145,7 @@ static S32 DialLetterboxInset(void) {
 
     if (!Dial_Letterbox)
         return 0;
-    if (!VideoFullScreen)
+    if (!PictureSize)
         return UI_HCANVAS_OFS;
     Video_ComputePictureRect((int)ModeDesiredX, (int)ModeDesiredY, 1, &w, &h, &x0, &y0);
     return (S32)x0;
@@ -164,7 +164,7 @@ static S32 DialLetterboxInsetY(void) {
 
     if (!Dial_Letterbox)
         return 0;
-    if (!VideoFullScreen)
+    if (!PictureSize)
         return UI_VCENTER_OFS;
     Video_ComputePictureRect((int)ModeDesiredX, (int)ModeDesiredY, 1, &w, &h, &x0, &y0);
     return (S32)y0;

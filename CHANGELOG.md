@@ -77,6 +77,14 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Not yet with the experimental GPU scene (`GpuScene`), where interiors stay
   at the original scale.
 
+- The pictures shown with dialogue, such as the museum's cross-section of
+  Twinsun, fill the screen at high resolutions instead of sitting in a
+  640x480 box in the middle. They are never stretched or cropped, and the text
+  keeps inside them. At 640x480 nothing changes. `gfx_picture_size 0` in the
+  console (`PictureSize: 0` in `lba2.cfg`, or More options, Graphics) gives the
+  earlier size
+  ([#429](https://github.com/LBALab/lba2-classic-community/issues/429)).
+
 - The Auto camera keeps the same distance and angle at every resolution. At
   high resolutions it used to move in closer and look down more steeply, to
   make up for the taller view, which the original view above now answers. The
