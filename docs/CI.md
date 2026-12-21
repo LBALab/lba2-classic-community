@@ -3,7 +3,8 @@
 GitHub Actions workflows live under `.github/workflows/`. They fall into
 two tiers:
 
-- **Validation** — runs on every push and pull request. Builds the engine
+- **Validation** — runs on every pull request and on pushes to `main`; the
+  desktop builds and the ASM suite also run on `v*` tags. Builds the engine
   on all three host platforms, runs the host test suite, the Docker ASM
   equivalence suite, the formatter, and the PR-title linter.
 - **Release** — runs on `v*` tags and on pushes to `main`. Builds and
@@ -19,20 +20,20 @@ ties both tiers together — path filtering, the docs-only gate, and the
 
 | Workflow | Tier | Trigger | Job(s) | What it does |
 |---|---|---|---|---|
-| `linux.yml` | Validation | push, PR, dispatch | `build`, `build-clang`, `build-demo`, `sanitize`, `warnings` | Configure (`linux` preset), build `lba2cc` + `host_tests`, run `ctest -L host_quick`; the same through clang and for the demo SKU; the host tests once more under Address + UndefinedBehavior sanitizers; and a `-Wall -Wextra` build compared against the warning baseline |
-| `macos.yml` | Validation | push, PR, dispatch | `build` | Same, on `macos-latest` (`macos_arm64` preset) |
-| `windows.yml` | Validation | push, PR, dispatch | `build` | Same, on Windows MSYS2 UCRT64 (`windows_ucrt64` preset) |
-| `android.yml` | Validation | push, PR, dispatch | `native` | Compiles the Android native library for both ABIs through `reusable-build-android.yml` with `bundle: false`. The only leg on a different libc (Bionic) and the only 32-bit build anywhere in CI |
-| `switch.yml` | Validation | push, PR, dispatch | `build-switch` | Calls the Docker Switch builder with the pinned devkitPro SDK; uploads the SD-card NRO ZIP, matching debug ELF and build log. Hardware runtime validation remains separate |
-| `xbox.yml` | Validation | push, PR, dispatch | `build-uwp` | Builds the experimental UWP exe with a pinned llvm-mingw, checks that every import is allowed to a UWP app and that the backend's callback table is complete, then packs and signs an `.appx` (with the `UWP_SIGN_CERT`/`UWP_SIGN_KEY` secrets when set, else a throwaway cert). Uploads both. Console runs remain separate |
-| `ios.yml` | Validation | push, PR, dispatch | `build-ios` | Runs `scripts/dev/build-ios.sh` on `macos-latest`: SDL3 for iOS at the pinned tag (cached), then the app, unsigned, then checks on the bundle (arm64, a numeric version, the Files-app keys, the minimum iOS). Uploads the `.ipa`. Device runs remain separate |
-| `vita.yml` | Validation | push, PR, dispatch | `build-vita` | Builds the pinned VitaSDK/GXM environment and VPK, checks package and loopback FTP/companion deployment, uploads VPK/debug files/logs. Hardware validation remains separate |
-| `test.yml` | Validation | push, PR, dispatch | `test` | Docker: `./run_tests_docker.sh` — full ASM↔C++ equivalence suite (Linux only, slow) |
-| `format.yml` | Validation | push, PR, dispatch | `check-format`, `check-arch` | `scripts/ci/check-format.sh` (clang-format), and `scripts/ci/check-arch.py` for the architecture boundaries CODESTYLE.md and AGENTS.md state. The `check-arch` job also runs `scripts/ci/check-settings-before.py`, after its self-test: every settings row says its value from before, or says it has none; then `scripts/ci/check-settings-fields.py`, after its self-test: every settings row has one entry in the menu's table of fields (`kFields`), held to the rules the script lists. Deliberately unfiltered: see the header comment there for why the architecture check is not in `lint.yml` |
-| `lint.yml` | Validation | push, PR (shell/Python/workflow/action paths), dispatch | `shellcheck`, `actionlint`, `ruff` | Lints the non-C++ surface. Settings live in `.shellcheckrc` and `ruff.toml`; tool versions are pinned in the workflow. The `shellcheck` job covers `*.sh` and, via `scripts/ci/check-action-shell.py`, the `run:` blocks of composite actions, which neither it nor actionlint would otherwise see. That checker hand-rolls a block-scalar parser to stay stdlib-only, so `check-action-shell-selftest.py` runs first on the same runner: a drifted parser reports clean rather than failing, and the suite is what pins that direction |
+| `linux.yml` | Validation | PR, push to `main`, `v*` tags, dispatch | `build`, `build-clang`, `build-demo`, `sanitize`, `warnings` | Configure (`linux` preset), build `lba2cc` + `host_tests`, run `ctest -L host_quick`; the same through clang and for the demo SKU; the host tests once more under Address + UndefinedBehavior sanitizers; and a `-Wall -Wextra` build compared against the warning baseline |
+| `macos.yml` | Validation | PR, push to `main`, `v*` tags, dispatch | `build` | Same, on `macos-latest` (`macos_arm64` preset) |
+| `windows.yml` | Validation | PR, push to `main`, `v*` tags, dispatch | `build` | Same, on Windows MSYS2 UCRT64 (`windows_ucrt64` preset) |
+| `android.yml` | Validation | PR, push to `main`, dispatch | `native` | Compiles the Android native library for both ABIs through `reusable-build-android.yml` with `bundle: false`. The only leg on a different libc (Bionic) and the only 32-bit build anywhere in CI |
+| `switch.yml` | Validation | PR, dispatch, called by `release-latest.yml` | `build-switch` | Calls the Docker Switch builder with the pinned devkitPro SDK; uploads the SD-card NRO ZIP, matching debug ELF and build log. Hardware runtime validation remains separate |
+| `xbox.yml` | Validation | PR, dispatch, called by `release-latest.yml` | `build-uwp` | Builds the experimental UWP exe with a pinned llvm-mingw, checks that every import is allowed to a UWP app and that the backend's callback table is complete, then packs and signs an `.appx` (with the `UWP_SIGN_CERT`/`UWP_SIGN_KEY` secrets when set, else a throwaway cert). Uploads both. Console runs remain separate |
+| `ios.yml` | Validation | PR, dispatch, called by `release-latest.yml` | `build-ios` | Runs `scripts/dev/build-ios.sh` on `macos-latest`: SDL3 for iOS at the pinned tag (cached), then the app, unsigned, then checks on the bundle (arm64, a numeric version, the Files-app keys, the minimum iOS). Uploads the `.ipa`. Device runs remain separate |
+| `vita.yml` | Validation | PR, dispatch, called by `release-latest.yml` | `build-vita` | Builds the pinned VitaSDK/GXM environment and VPK, checks package and loopback FTP/companion deployment, uploads VPK/debug files/logs. Hardware validation remains separate |
+| `test.yml` | Validation | PR, push to `main`, `v*` tags, dispatch | `test` | Docker: `./run_tests_docker.sh` — full ASM↔C++ equivalence suite (Linux only, slow) |
+| `format.yml` | Validation | PR, push to `main`, dispatch | `check-format`, `check-arch` | `scripts/ci/check-format.sh` (clang-format), and `scripts/ci/check-arch.py` for the architecture boundaries CODESTYLE.md and AGENTS.md state. The `check-arch` job also runs `scripts/ci/check-settings-before.py`, after its self-test: every settings row says its value from before, or says it has none; then `scripts/ci/check-settings-fields.py`, after its self-test: every settings row has one entry in the menu's table of fields (`kFields`), held to the rules the script lists. Deliberately unfiltered: see the header comment there for why the architecture check is not in `lint.yml` |
+| `lint.yml` | Validation | PR, push to `main` (shell/Python/workflow/action paths), dispatch | `shellcheck`, `actionlint`, `ruff` | Lints the non-C++ surface. Settings live in `.shellcheckrc` and `ruff.toml`; tool versions are pinned in the workflow. The `shellcheck` job covers `*.sh` and, via `scripts/ci/check-action-shell.py`, the `run:` blocks of composite actions, which neither it nor actionlint would otherwise see. That checker hand-rolls a block-scalar parser to stay stdlib-only, so `check-action-shell-selftest.py` runs first on the same runner: a drifted parser reports clean rather than failing, and the suite is what pins that direction |
 | `pr-title.yml` | Validation | PR | `lint` | Conventional-commit lint on the PR title |
-| `docs-gate.yml` | Validation | push, PR | `build`, `test` | No-op stand-ins for the required `build`/`test` checks on docs-only changes — see [below](#docs-only-gate) |
-| `docs-links.yml` | Validation | push, PR, weekly | `links`, `external` | `scripts/ci/check-docs-links.sh` and `scripts/ci/check-docs-symbols.py`. Not path-filtered: a doc reference breaks from either side, since renaming a doc breaks source comments. `external` is weekly-only; see [below](#documentation-links) |
+| `docs-gate.yml` | Validation | PR, push to `main` | `build`, `test` | No-op stand-ins for the required `build`/`test` checks on docs-only changes — see [below](#docs-only-gate) |
+| `docs-links.yml` | Validation | PR, push to `main`, weekly, dispatch | `links`, `external` | `scripts/ci/check-docs-links.sh` and `scripts/ci/check-docs-symbols.py`. Not path-filtered: a doc reference breaks from either side, since renaming a doc breaks source comments. `external` is weekly-only; see [below](#documentation-links) |
 | `release-*.yml` | Release | `v*` tags, dispatch | `build` → `release` | Per-platform tag releases |
 | `reusable-build-*.yml` | Release | `workflow_call` | `build` | Shared build+package steps, called by the release workflows. `reusable-build-android.yml` also serves the validation tier: `bundle: false` stops it after the compile |
 | `release-latest.yml` | Release | push to `main` | build legs → `release` | Rolling `latest` pre-release |
@@ -121,26 +122,41 @@ was generated with and the script says so when the current compiler differs.
 A version mismatch shows up as a wall of `NEW` lines that look like a
 regression and are not one.
 
-## Triggers: push and pull request
+## Triggers: pull request and main
 
-The four build/test workflows use `on: push` **with no branch filter**
-plus `on: pull_request` and `workflow_dispatch`. Two consequences worth
-knowing:
+A change is checked twice: on its pull request, then on `main` once merged.
+The validation workflows run on `pull_request`, on `push` **to `main` only**,
+and on `workflow_dispatch`. Without the branch filter, every push to a PR
+branch in this repository runs everything twice.
 
-- **Every branch builds on push.** Pushing any branch — not just `main`
-  or a PR branch — fires the validation workflows. A PR branch therefore
-  gets two runs per push (one `push`, one `pull_request`); checks are
-  keyed by commit SHA so the PR shows one consolidated set.
-- **Merging `main` into a feature branch re-runs full CI.** A `push`
-  event evaluates its path filter against *all files changed by the
-  commits in the push*. When you merge `main` into a branch, the push
-  carries every commit `main` advanced by, so the path filter sees source
-  changes and the build runs — even if the PR's own diff is docs-only.
-  **Rebase instead of merge** to keep a docs-only branch docs-only; the
-  rebased push then carries only your own commits.
+`linux.yml`, `macos.yml`, `windows.yml` and `test.yml` also run on `v*` tags.
+A release commit goes straight to `main` with no PR, and the version bump
+pushed after it cancels whatever `main` was still running on it, so the tag's
+run is the one full test of that commit nothing later cancels. The release
+workflows run no tests and do not wait for it: a red tag run is a reason to
+look at the release, not something that held it back.
 
-`format.yml` has no path filter at all — it is a ~30 s check and is
-cheap enough to run on everything, including docs PRs.
+`switch.yml`, `vita.yml`, `xbox.yml` and `ios.yml` have no `push` trigger at
+all. On `main`, `release-latest.yml` calls them, so a break there shows as a
+red rolling release.
+
+What follows from that:
+
+- **A branch with no PR gets no CI.** Open a draft PR, which runs everything,
+  or start one workflow by hand: `gh workflow run linux.yml --ref <branch>`.
+  A run started by hand ignores the path filters. All of them allow it except
+  `pr-title.yml`, which needs a PR, and `docs-gate.yml`, which must not: it
+  would report `build` and `test` as passed on a commit nothing had built.
+- **A PR that conflicts with `main` gets no CI either.** The `pull_request`
+  run tests the branch merged with `main`, and GitHub starts none while that
+  merge has conflicts. If no checks appear after a push, look for a conflict
+  first; resolving it starts them.
+- **A docs-only PR stays docs-only** whether you merge `main` into it or
+  rebase. A `pull_request` path filter looks at the PR's own diff, not at the
+  commits a push happened to carry.
+
+`format.yml` and `docs-links.yml` have no path filter at all: they are cheap
+enough to run on everything, including docs PRs.
 
 ## Path filtering
 
@@ -150,7 +166,7 @@ output. `linux.yml`, `macos.yml`, and `windows.yml` share one
 
 The shared set (defined once per file via a within-file YAML anchor,
 `&doc-paths` / `*doc-paths`, applied under both `push:` and
-`pull_request:`):
+`pull_request:`; the four without `push` list it once):
 
 ```yaml
 - '**.md'
@@ -176,8 +192,7 @@ rebuild the rolling pre-release.
 
 `paths-ignore` is evaluated differently per event: for `push` it is the
 files changed by the push's commits; for `pull_request` it is the diff
-between the PR base and head. See the trigger note above for why that
-distinction matters.
+between the PR base and head.
 
 ## Docs-only gate
 
@@ -411,7 +426,7 @@ this order. Neither is urgent, and neither has been done.
 
 1. **`Validate packaging metadata` in `linux.yml`, 45s.** It apt-installs
    `desktop-file-utils` and `appstream` so two validators can spend about
-   a second checking two generated files, and it does this on every push
+   a second checking two generated files, and it does this on every run
    including the overwhelming majority that touch nothing in `packaging/`.
    Gating it on its inputs would take the Linux workflow to roughly 45s,
    at which point `build-clang` becomes the critical path and there is
@@ -502,7 +517,7 @@ is a thin caller that delegates its build to a
 the artifact to a GitHub Release; `release-latest.yml` calls the same
 reusables to maintain a rolling `latest` pre-release. Release builds
 static-link and are tag- or `main`-triggered, so they sit outside the
-per-push validation path.
+validation path of a PR.
 
 ## Branch protection
 

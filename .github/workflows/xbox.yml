@@ -4,10 +4,10 @@ name: Xbox (UWP, experimental)
 # run: that every function the exe imports is one a UWP app may call, and that
 # the backend's callback table is complete, then packs a signed .appx. Running
 # it needs a console or a Windows PC in Developer Mode (docs/plan/XBOX_PLAN.md).
-# release-latest.yml calls it for the rolling release.
+# No push trigger: on main, release-latest.yml calls it for the rolling release.
 on:
-  push:
-    paths-ignore: &doc-paths
+  pull_request:
+    paths-ignore:
       - '**.md'
       - 'docs/**'
       - 'LICENSE'
@@ -17,8 +17,6 @@ on:
       - '.editorconfig'
       - '.git-blame-ignore-revs'
       - 'cliff.toml'
-  pull_request:
-    paths-ignore: *doc-paths
   workflow_dispatch:
   workflow_call:
     inputs:

@@ -1,8 +1,9 @@
 name: Nintendo Switch
 
+# No push trigger: on main, release-latest.yml calls it for the rolling release.
 on:
-  push:
-    paths-ignore: &doc-paths
+  pull_request:
+    paths-ignore:
       - '**.md'
       - 'docs/**'
       - 'LICENSE'
@@ -12,8 +13,6 @@ on:
       - '.editorconfig'
       - '.git-blame-ignore-revs'
       - 'cliff.toml'
-  pull_request:
-    paths-ignore: *doc-paths
   workflow_dispatch:
   workflow_call:
     inputs:

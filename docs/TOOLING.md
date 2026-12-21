@@ -81,10 +81,10 @@ deliberately not path-filtered, so it gates every PR including a docs-only one.
 | Tool | Needed for | Version owner | Install |
 |------|-----------|---------------|---------|
 | clang-format | C/C++ — `format.yml`, `make format-check`, the optional pre-commit hook | [clang-format-select.sh](../scripts/ci/clang-format-select.sh#L18) (`CLANG_FORMAT_MAJOR`) | the format scripts print the exact package name for the pinned major when they refuse to run — [check-format.sh](../scripts/ci/check-format.sh#L13) |
-| lychee | any change — `docs-links.yml` checks every relative link and `#anchor` in tracked markdown, via `make docs-links` | [docs-links.yml](../.github/workflows/docs-links.yml#L25) (`LYCHEE_VERSION`) | `cargo install lychee`, or the release binary CI downloads |
-| shellcheck | shell — the `shellcheck` job over every tracked `*.sh` | [lint.yml](../.github/workflows/lint.yml#L31) (`SHELLCHECK_VERSION`) | distro package, or the release tarball CI uses |
-| ruff | Python — the `ruff` job over every tracked `*.py` | [lint.yml](../.github/workflows/lint.yml#L33) (`RUFF_VERSION`) | `pipx install ruff` |
-| actionlint | workflows — the `actionlint` job, which also shells out to shellcheck for every `run:` body | [lint.yml](../.github/workflows/lint.yml#L32) (`ACTIONLINT_VERSION`) | release binary |
+| lychee | any change — `docs-links.yml` checks every relative link and `#anchor` in tracked markdown, via `make docs-links` | [docs-links.yml](../.github/workflows/docs-links.yml#L27) (`LYCHEE_VERSION`) | `cargo install lychee`, or the release binary CI downloads |
+| shellcheck | shell — the `shellcheck` job over every tracked `*.sh` | [lint.yml](../.github/workflows/lint.yml#L34) (`SHELLCHECK_VERSION`) | distro package, or the release tarball CI uses |
+| ruff | Python — the `ruff` job over every tracked `*.py` | [lint.yml](../.github/workflows/lint.yml#L36) (`RUFF_VERSION`) | `pipx install ruff` |
+| actionlint | workflows — the `actionlint` job, which also shells out to shellcheck for every `run:` body | [lint.yml](../.github/workflows/lint.yml#L35) (`ACTIONLINT_VERSION`) | release binary |
 | Python 3 | [filter-format-files.py](../scripts/ci/filter-format-files.py) gates the format check; also the save probes and corpus harness | — | distro package |
 | Docker | `LIB386/` — [run_tests_docker.sh](../run_tests_docker.sh), the ASM equivalence suite | — | Docker Engine or Docker Desktop |
 

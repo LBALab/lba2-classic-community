@@ -261,7 +261,7 @@ translated those to C++, and some translations were wrong. The clearest is #357,
 
 So `lba2-classic` faithfully records **what 2point21 released**, not **what retail did**. Where the
 two disagree, this fork has the better oracle: 81 of the original `.ASM` files are still in the
-tree and the equivalence suite runs them in CI on every push.
+tree and the equivalence suite runs them in CI on every PR.
 
 **That makes the delta two-directional, which is the useful finding.** Changes since the import
 fall into three buckets, not two:

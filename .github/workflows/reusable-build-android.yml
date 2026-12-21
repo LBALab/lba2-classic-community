@@ -2,7 +2,7 @@ name: Build Android APK (reusable)
 
 # Reusable build steps for the Android target. Called by release-android.yml
 # (tag-triggered) and release-latest.yml (rolling pre-release), which package,
-# and by android.yml on every push and PR, which does not.
+# and by android.yml on every PR and on main, which does not.
 #
 # With bundle: true (the default) it produces a `dist/` directory with the
 # debug-signed APK and uploads it as a workflow artifact named

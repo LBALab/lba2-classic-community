@@ -24,6 +24,7 @@ name: CI gate (docs-only)
 # so a docs-only PR that never fires it is not left waiting on one.
 on:
   push:
+    branches: [main]
     paths: &doc-paths
       - '**.md'
       - 'docs/**'
