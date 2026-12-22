@@ -11,13 +11,11 @@ S32 SceneKeepIndoors = 0;
 
 static const T_SETTING SceneKeepSettings[] = {
     {"SceneKeep", NULL, "scene_keep", &SceneKeep, SETTING_OR_DEFAULT, 0, 0, SCENE_KEEP_MAX, NULL, NULL, NULL, NULL,
-     "Outdoor scenes kept as they were left, resumed on the way back in across an outdoor scene's edge: 0 off, "
-     "every scene starts afresh (the original); 1 the scene just left; up to 4",
+     "Outdoor scenes kept as they were left: 0 none (the original), 1 the scene just left, up to 4",
      SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
     {"SceneKeepIndoors", NULL, "scene_keep_indoors", &SceneKeepIndoors, SETTING_TRUTHY, 0, 0, 1, NULL, NULL, NULL,
      NULL,
-     "With scene_keep on, scenes left or entered through a door are kept and resumed too, so a room or the street "
-     "outside a house comes back as it was left",
+     "With scene_keep on, scenes left or entered through a door are kept too: rooms, and the street outside",
      SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
 };
 #define SCENE_KEEP_SETTING_COUNT ((S32)(sizeof(SceneKeepSettings) / sizeof(SceneKeepSettings[0])))

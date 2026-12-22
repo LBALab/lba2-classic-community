@@ -6,7 +6,7 @@
 // Settings_Apply, so a change does what the console's `set` does and lba2.cfg is written as
 // it is today, when the game leaves. What the tables do not say is in the menu's own tables
 // below: how More options shows a row (the group a table's rows form, a row's kind, a number's
-// step, a choice's names, the experimental mark), keyed by console name, and every setting's
+// step, a choice's names), keyed by console name, and every setting's
 // fields (ring, role, feature, page, release; the menu plan's step S2), keyed by lba2.cfg key.
 //
 // The Options pages' settings (S_*) come over a page at a time (the plan's M2): Sound's and the
@@ -93,7 +93,6 @@ static const char *const kNotListed[] = {
     "menu_mouse",                                                             // lba2.cfg only
     "snd_wave", "snd_voice", "snd_music", "snd_master", "snd_reverse_stereo", // Volume, Advanced
     "cam_follow", "cam_interior",                                             // Camera
-    "menu_system",                                                            // M3, with the tags
 };
 
 // What the settings tables do not say. A row not named here is a switch when its values are
@@ -124,29 +123,27 @@ struct RowDef {
     TuningKind kind;
     int step;
     const char *names[4];
-    bool experimental; // lba2cc's docs call it experimental (docs/CAMERA.md)
-    bool first;        // its group's first row: the master switch before its parts
+    bool first; // its group's first row: the master switch before its parts
     NextRule *next;
 };
 static const RowDef kRowDefs[] = {
-    {"cam_recenter_delay", TUNING_NUMBER, 5, {NULL}, false, false, NULL},
-    {"cam_ground_clear", TUNING_NUMBER, 50, {NULL}, false, false, NULL},
-    {"cam_manual_hold", TUNING_NUMBER, 5, {NULL}, false, false, NULL},
-    {"cam_zone_anchor", TUNING_TOGGLE, 1, {NULL}, true, false, NULL},
-    {"cam_world_return", TUNING_NUMBER, 50, {NULL}, false, false, NULL},
-    {"cam_ease_ms", TUNING_NUMBER, 50, {NULL}, false, false, NULL},
-    {"cam_target_ms", TUNING_NUMBER, 50, {NULL}, false, false, NULL},
-    {"cam_shot_blend_ms", TUNING_NUMBER, 50, {NULL}, false, false, NULL},
-    {"mouse_confine", TUNING_CHOICE, 1, {"Never", "Fullscreen", "Always"}, false, false, NULL},
-    {"cam_mouse_drag", TUNING_CHOICE, 1, {"Free orbit", "Right-drag"}, false, false, NULL},
-    {"cam_glide", TUNING_NUMBER, 5, {NULL}, false, false, NULL},
-    {"pad_deadzone", TUNING_NUMBER, 500, {NULL}, false, false, NULL},
-    {"gfx_renderer", TUNING_CHOICE, 1, {"Software", "OpenGL/ES", "SDL3 GPU"}, false, false, NULL},
-    {"quality", TUNING_NUMBER, 1, {NULL}, false, false, QualityNext},
-    {"gpuscene", TUNING_TOGGLE, 1, {NULL}, true, false, NULL}, // phased GPU scene layers
-    {"gfx_picture_size", TUNING_CHOICE, 1, {"Original size", "Fit to screen"}, false, false, NULL},
-    {"snd_cd", TUNING_NUMBER, 8, {NULL}, false, false, NULL},
-    {"fix_retail", TUNING_CHOICE, 1, {"No", "Yes", "Custom"}, false, true, RetailNext},
+    {"cam_recenter_delay", TUNING_NUMBER, 5, {NULL}, false, NULL},
+    {"cam_ground_clear", TUNING_NUMBER, 50, {NULL}, false, NULL},
+    {"cam_manual_hold", TUNING_NUMBER, 5, {NULL}, false, NULL},
+    {"cam_world_return", TUNING_NUMBER, 50, {NULL}, false, NULL},
+    {"cam_ease_ms", TUNING_NUMBER, 50, {NULL}, false, NULL},
+    {"cam_target_ms", TUNING_NUMBER, 50, {NULL}, false, NULL},
+    {"cam_shot_blend_ms", TUNING_NUMBER, 50, {NULL}, false, NULL},
+    {"mouse_confine", TUNING_CHOICE, 1, {"Never", "Fullscreen", "Always"}, false, NULL},
+    {"cam_mouse_drag", TUNING_CHOICE, 1, {"Free orbit", "Right-drag"}, false, NULL},
+    {"cam_glide", TUNING_NUMBER, 5, {NULL}, false, NULL},
+    {"pad_deadzone", TUNING_NUMBER, 500, {NULL}, false, NULL},
+    {"gfx_renderer", TUNING_CHOICE, 1, {"Software", "OpenGL/ES", "SDL3 GPU"}, false, NULL},
+    {"quality", TUNING_NUMBER, 1, {NULL}, false, QualityNext},
+    {"gfx_picture_size", TUNING_CHOICE, 1, {"Original size", "Fit to screen"}, false, NULL},
+    {"menu_system", TUNING_CHOICE, 1, {"Original", "lba2cc"}, false, NULL},
+    {"snd_cd", TUNING_NUMBER, 8, {NULL}, false, NULL},
+    {"fix_retail", TUNING_CHOICE, 1, {"No", "Yes", "Custom"}, true, RetailNext},
 };
 
 // ───────────────────────────── Every setting's fields ─────────────────────────────
@@ -161,7 +158,7 @@ static const RowDef kRowDefs[] = {
 // settings, the core the port needs to run and the retail fixes; Shell for what the Improved
 // preset turns on; Experimental for the rest. A ring says nothing of the default: a feature
 // HD needs is on by default and still Experimental. A row that belongs to a feature is no
-// further in than that feature.
+// further in than that feature. More options tags the Experimental rows (AddRow).
 enum FieldRing { RING_NONE,
                  RING_SHELL,
                  RING_EXPERIMENTAL };
@@ -335,7 +332,8 @@ static void AddRow(int group, const T_SETTING *s) {
     for (int n = 0; d && n < 4; n++)
         t.names[n] = d->names[n];
     t.help = s->help ? s->help : "";
-    t.experimental = d && d->experimental;
+    const Field *f = FieldOf(s->key);
+    t.experimental = f && f->ring == RING_EXPERIMENTAL;
     s_defs[s_count] = d;
     s_settings[s_count++] = s;
 }

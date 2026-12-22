@@ -304,8 +304,7 @@ static const T_SETTING BootSettings[] = {
        setting and replays on the fixed focal. On by default: off, a frame
        taller than 480 lines shows more world than the original's view. */
     {"ExteriorFov", NULL, "gfx_fov", &ExteriorFov, SETTING_TRUTHY, 1, 0, 1, NULL, NULL, ExtFov_Changed, NULL,
-     "Exterior view: 0 the fixed focal (a taller frame shows more world), 1 keep the 1997 vertical view (detail "
-     "grows with the height)",
+     "Exterior view: 0 the fixed focal (a taller frame shows more world), 1 the 1997 vertical view",
      SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
     /* The interior view (ISOVIEW.H). Recorded for the exterior view's reason:
        the classic camera recentres on where the hero is drawn. A recording
@@ -313,8 +312,7 @@ static const T_SETTING BootSettings[] = {
        1 by default, as the exterior view is on. */
     {"InteriorView", NULL, "gfx_iso_view", &InteriorView, SETTING_OR_DEFAULT, 1, 0, 2, NULL, NULL, IsoView_Changed,
      NULL,
-     "Interior view: 0 the 1997 pixel scale (a taller frame shows more room), 1 keep the 1997 view (the room grows "
-     "with the height), 2 the same in whole steps",
+     "Interior view: 0 the 1997 pixel scale, 1 the 1997 view (the room grows with the height), 2 in whole steps",
      SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
     /* The pictures shown with dialogue (IMAGE_LOAD.H, #429), apart from the movies'
        FullScreen above, which is the 1997 game's. Recorded: the text wraps to the
@@ -333,7 +331,7 @@ static const T_SETTING BootSettings[] = {
        sets it: switching menus changes no other value. */
     {"MenuSystem", NULL, "menu_system", &MenuSystemChoice, SETTING_OR_DEFAULT, MENU_SYSTEM_ORIGINAL,
      MENU_SYSTEM_ORIGINAL, MENU_SYSTEM_LBA2CC, NULL, NULL, NULL, NULL,
-     "Menu system: 0 original (today's menu), 1 lba2cc (the new menu, experimental)", SETTING_NOT_RECORDED, SETTING_BEFORE(MENU_SYSTEM_ORIGINAL)},
+     "Experimental: the menu Options opens, 0 original (today's), 1 lba2cc (the new one)", SETTING_NOT_RECORDED, SETTING_BEFORE(MENU_SYSTEM_ORIGINAL)},
 };
 #define BOOT_SETTING_COUNT ((S32)(sizeof(BootSettings) / sizeof(BootSettings[0])))
 

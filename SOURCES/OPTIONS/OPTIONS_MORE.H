@@ -1,6 +1,6 @@
 // The More options page: every console setting with no row of its own in
 // the Options, from lba2cc's settings tables (the menu plan's step 8). Most tune
-// finished features; the few lba2cc calls experimental carry a tag. The rows are the
+// finished features; the experimental ones carry a tag, once on the head of a group that is all so. The rows are the
 // console's English, labelled with the console name; the group heads and their help are in
 // the Text language.
 #pragma once
@@ -28,7 +28,7 @@ struct MoreOptionsLine {
     char text[40], value[24];
     bool head, cursor, changed;
     bool first;                // the first row of its group
-    bool experimental;         // tagged experimental after its name
+    bool experimental;         // drawn with the experimental tag after its name
     int x0, y0, x1, y1;        // the line's strip (the cursor's plasma when it is the cursor)
     int textLeft, textRight;   // the name
     int valueLeft, valueRight; // the value, and on the cursor line its marks with it
