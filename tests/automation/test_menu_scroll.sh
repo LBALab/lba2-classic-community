@@ -12,6 +12,8 @@
 #      the cursor to the window's new last row.
 #   3. A list that fits says nothing: Language and interface at 640x480 has no scroll bar, and the
 #      wheel moves neither a window nor the cursor there.
+#   4. With `menu_mouse 0` the wheel moves nothing, and what it turned meanwhile does not land once
+#      the mouse is on again; the next notch does.
 #
 # The row counts are read from the trace, not assumed: Renderer and Fullscreen come and go by build.
 # No run may trace a "problem" line.
@@ -100,5 +102,11 @@ got=$(on_page | grep '^\(scroll\|cursor\|view\)' | sed 1d | paste -sd, -)
 play "Language and interface" "$TO_LANG; $(turn -2)$(turn 2)$BACK"
 ! on_page | grep '^\(view\|scroll\)' || fail "Language and interface at 640x480 traced a window"
 ! on_page | grep '^cursor' || fail "the wheel moved the cursor on Language and interface, which has no window"
+
+# 4. The menu mouse off, on, and a notch after it.
+play "$DISPLAY" "$TO_DISPLAY; menu_mouse 0; $(turn -2)menu_mouse 1; wait 20 polls; $(turn -1)$BACK"
+want="scroll 1 (wheel),cursor ${ROW[1]} (pointer),view first=1 visible=$V total=$T"
+got=$(on_page | grep '^\(scroll\|cursor\|view\)' | sed 1d | paste -sd, -)
+[ "$got" = "$want" ] || fail "the wheel with the menu mouse off, then on, gave '$got', want '$want'"
 
 pass "Down moves the window over $DISPLAY's $T rows ($V shown at 640x480) and wraps it to the top, the wheel moves it and takes the cursor along, and a page that fits has none"

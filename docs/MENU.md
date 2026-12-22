@@ -204,7 +204,7 @@ When `MenuMouse` is enabled (`FlagMenuMouse`, default on), the game shows the so
 
 **Logo screens** (`AdelineLogo`, `ShowLogo`): no menu pointer; left click still skips the wait (`Click` from SDL). **Name entry / “dialog” caret:** `CursorActif` and `DrawCursor()` in [SOURCES/GAMEMENU.CPP](../SOURCES/GAMEMENU.CPP) (`DrawOneString`) draw a blinking text caret from `HQR_Get(HQRPtrSprite, 9)` — that is not the mouse pointer; it only indicates the typing position when editing the save name. While editing, a name too wide for the box is drawn with its end at the box's right edge and the caret after it; elsewhere a selected long name scrolls back and forth.
 
-Set `MenuMouse: 0` in `lba2.cfg` for keyboard/joystick-only menus.
+Set `MenuMouse: 0` in `lba2.cfg`, or `menu_mouse 0` in the console, for keyboard/joystick-only menus, today's and the new one.
 
 ### Why the menu pointer matches the game (`SPRITE_CURSOR`)
 

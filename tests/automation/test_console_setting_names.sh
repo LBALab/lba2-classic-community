@@ -67,4 +67,28 @@ said "$out" "gfx_detail = 3"
 said "$out" "gfx_shadow = 3"
 cfg_is "$u" AllCameras 1
 
+# --- menu_mouse in an open menu ---------------------------------------------------
+# Today's Sound volume page, the cursor on its first volume. Notches turned with the mouse off
+# stay unread; they must not land on the volume when it comes back on, and the next one must.
+SAVE="$REPO/tests/savegame/corpus/saves/steam_classic_2023/Anon1.LBA"
+if [ -f "$SAVE" ]; then
+    volumes() { # volumes <commands on the page>: every volume after them
+        local dir out
+        dir="$(mktemp -d "$tmp/mouse.XXXXXX")"
+        printf 'MasterVolume: 64\nWaveVolume: 64\nVoiceVolume: 64\nMusicVolume: 64\n' >"$dir/lba2.cfg"
+        out=$(timeout "$LBA2_TEST_TIMEOUT" "$LBA2_BIN" --headless --no-autosave --user-dir "$(engine_path "$dir")" \
+            --language English --resolution 640x480 --load "$(engine_path "$SAVE")" --fixed-dt 16 --tick 400 --exit \
+            --exec-at 60 "key 61 3; waitfor cursor Return to the game; key down 2; waitfor cursor Display; key down 2; wait 10 polls; key enter 2; waitfor cursor Return to previous menu; key down 2; wait 10 polls; onscreen; $1 get snd_master; get snd_wave; get snd_voice; get snd_music; exit" 2>&1)
+        grep -a 'onscreen: \|snd_[a-z]* = ' <<<"$out" | paste -sd, -
+    }
+    still=$(volumes "")
+    grep -q 'snd_master = 64' <<<"$still" || fail "the Sound volume page was not reached: $still"
+    turned=$(volumes "wheel 5; wait 20 polls;")
+    [ "$turned" != "$still" ] || fail "the wheel moves no volume on '$still', so this check sees nothing"
+    [ "$(volumes "menu_mouse 0; wheel 5; wait 20 polls; menu_mouse 1; wait 20 polls;")" = "$still" ] ||
+        fail "the wheel turned with the menu mouse off landed when it came back on: $(volumes "menu_mouse 0; wheel 5; wait 20 polls; menu_mouse 1; wait 20 polls;"), want $still"
+    [ "$(volumes "menu_mouse 0; wait 5 polls; menu_mouse 1; wheel 5; wait 20 polls;")" = "$turned" ] ||
+        fail "the wheel does not work once the menu mouse is back on"
+fi
+
 pass "the named settings read, write, clamp and apply"

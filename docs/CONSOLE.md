@@ -168,7 +168,7 @@ Set with `varname value`, read with `get varname`. A bare `varname` prints a num
 | **gfx_movie_size** | bool | Size movies play at: 0 original size, centred; 1 fit to screen (default). `FullScreen` in `lba2.cfg`. |
 | **gfx_fullscreen** | bool | The window: 0 windowed, 1 fullscreen (default). Switches at once. `DisplayFullScreen` in `lba2.cfg`. |
 | **movie_camera** | bool | Movie camera: the scripted camera shots outdoors that a scene does not force. 1 on (default). `AllCameras` in `lba2.cfg`. |
-| **menu_mouse** | bool | The mouse in today's menus, 1 on (default). `MenuMouse` in `lba2.cfg`. |
+| **menu_mouse** | bool | The mouse and touch in the menus, today's and the new one: 0 keyboard and pad only, 1 on (default). Applied at once, with a menu open too. `MenuMouse` in `lba2.cfg`. |
 | **gfx_fov** | bool | Exterior view: 0 the fixed focal (a taller frame shows more world), 1 keep the 1997 vertical view (detail grows with the height). Sets the projection again in an exterior. Listed in More options (Graphics). See [GFX_OPTIONS.md](GFX_OPTIONS.md). |
 | **gfx_iso_view** | int | Interior view: 0 the 1997 pixel scale (a taller frame shows more room), 1 keep the 1997 view (the room grows with the height), 2 the same in whole steps (default 1). Not under `GpuScene`. Redraws the room in an interior. Listed in More options (Graphics). See [GFX_OPTIONS.md](GFX_OPTIONS.md). |
 | **gfx_picture_size** | int | Size of the pictures shown with dialogue: 0 original size (640x480, centred), 1 fit to screen (default). Takes effect at the next picture. Listed in More options (Graphics). See [GFX_OPTIONS.md](GFX_OPTIONS.md). |

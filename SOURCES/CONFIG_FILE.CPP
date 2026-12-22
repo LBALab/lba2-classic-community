@@ -347,7 +347,7 @@ static const T_SETTING MouseSettings[] = {
     /* The 1997 menus took no pointer, but this only adds a way to drive them (a
        finger on a touch screen); none of the game's behaviour goes with it. */
     {"MenuMouse", NULL, "menu_mouse", &FlagMenuMouse, SETTING_TRUTHY, TRUE, 0, 1, NULL, NULL, MenuMouse_Changed, NULL,
-     "The mouse in today's menus (0 off, 1 on)", SETTING_RECORDED, SETTING_BEFORE_NONE},
+     "The mouse and touch in the menus: 0 keyboard and pad only, 1 on", SETTING_RECORDED, SETTING_BEFORE_NONE},
     /* Not recorded: it changes where the cursor may go, not what the game does with it. Part
        of the core, as the window is: the 1997 game had no window to keep the cursor in, so it
        has no value from before. */

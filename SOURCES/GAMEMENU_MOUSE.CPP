@@ -57,10 +57,16 @@ void MenuMouseRelease(void) {
 void MenuMouse_Changed(S32 on) {
     if (s_menuMouseRefCount == 0)
         return;
-    if (on)
+    if (on) {
+        /* No menu read the wheel or the motion while the mouse was off: what it did then
+           must not land on the row under the cursor now. */
+        ConsumeMouseWheelY();
+        MouseConsumeMotionFlag();
+        GameMenuMouseResetPress();
         ShowMouseAfterFirstMotion();
-    else
+    } else {
         HideMenuMouse();
+    }
 }
 
 S32 MenuMouse_GetRefCount(void) {
