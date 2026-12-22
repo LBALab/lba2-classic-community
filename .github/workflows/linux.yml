@@ -5,8 +5,13 @@ name: Linux
 # CMake, scripts, workflow YAML itself) is NOT in the ignore list and still
 # triggers the run. Mirrored in macos.yml, windows.yml, test.yml, and the
 # push: branches:[main] trigger of release-latest.yml.
+#
+# push is main and release tags only: on a branch, the pull_request run is the
+# one that counts. See docs/CI.md, "Triggers".
 on:
   push:
+    branches: [main]
+    tags: ['v*']
     paths-ignore: &doc-paths
       - '**.md'
       - 'docs/**'

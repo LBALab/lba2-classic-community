@@ -440,7 +440,7 @@ limits it in three ways:
 
 **What this adds over the macOS CI job, which is less than it first appears.**
 `macos-latest` is Apple Silicon and `.github/workflows/macos.yml` already runs
-`ctest -L host_quick` plus a verbose `test_numeric_contract` there on every push,
+`ctest -L host_quick` plus a verbose `test_numeric_contract` there on every PR,
 specifically to report the ARM rounding figures. macOS arm64 and Android arm64
 share the same 53-bit `long double`, so the headline arithmetic question is
 already answered in CI and does not need a device.

@@ -109,7 +109,7 @@ that is spelled inline at many call sites into one place, without changing behav
    backing it are worth. Find out which they are first:
 
    ```bash
-   # is any of it linked into a host test (the only thing CI runs on every push)?
+   # is any of it linked into a host test (the only thing CI runs on every PR)?
    grep -rn "SOURCES/YOUR_FILE.CPP" tests/*/CMakeLists.txt
    # is there a fixture that drives it? (local only: needs retail data and a display)
    grep -rln "your-verb\|YourFunc" tests/automation/

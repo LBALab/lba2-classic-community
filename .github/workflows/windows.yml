@@ -3,6 +3,8 @@ name: Windows
 # See linux.yml for paths-ignore rationale.
 on:
   push:
+    branches: [main]
+    tags: ['v*']
     paths-ignore: &doc-paths
       - '**.md'
       - 'docs/**'

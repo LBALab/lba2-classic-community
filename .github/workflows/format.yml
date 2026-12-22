@@ -9,7 +9,11 @@ name: Format
 # SOURCES/** would fire shellcheck, actionlint and ruff on every engine commit to
 # reach one job. This workflow is unfiltered, which also keeps it clear of the
 # skipped-workflow-reports-no-check trap that docs-gate.yml exists to work around.
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref || github.run_id }}

@@ -12,7 +12,9 @@ name: Docs links
 
 on:
   push:
+    branches: [main]
   pull_request:
+  workflow_dispatch:
   schedule:
     # Mondays 04:17 UTC. Off the hour: GitHub drops scheduled runs that pile up
     # on popular minutes.

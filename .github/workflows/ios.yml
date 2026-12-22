@@ -5,10 +5,10 @@ name: iOS (experimental)
 # version) or the player would miss (the Files-app keys), and packs it as an
 # .ipa for a sideloading tool to sign. No secrets: nothing here signs.
 # Running it needs a device and an Apple ID (docs/IOS.md).
-# release-latest.yml calls it for the rolling release.
+# No push trigger: on main, release-latest.yml calls it for the rolling release.
 on:
-  push:
-    paths-ignore: &doc-paths
+  pull_request:
+    paths-ignore:
       - '**.md'
       - 'docs/**'
       - 'LICENSE'
@@ -18,8 +18,6 @@ on:
       - '.editorconfig'
       - '.git-blame-ignore-revs'
       - 'cliff.toml'
-  pull_request:
-    paths-ignore: *doc-paths
   workflow_dispatch:
   workflow_call:
     inputs:
