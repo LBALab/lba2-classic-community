@@ -43,6 +43,11 @@ extern "C" {
    Owned by the main memory pool — see MEM.CPP's ListMem table. Don't free. */
 extern U8 *ImageStaging;
 
+/* How the 640x480 pictures shown with dialogue are framed, the <fitToFrame> of
+   Image_LoadFitted: 0 at their own size, centred, 1 fitted to the frame. A
+   setting (lba2.cfg PictureSize, CONFIG_FILE.CPP). */
+extern S32 PictureSize;
+
 /* Load <file> resource <index> as a 640x480 raw bitmap into the staging
    buffer, then row-copy each scanline into <dest> centred horizontally and
    vertically within (ModeDesiredX, ModeDesiredY). Pixels outside the 640x480
@@ -50,6 +55,14 @@ extern U8 *ImageStaging;
    black should clear <dest> first. Returns the loaded byte count (0 on
    failure). */
 U32 Image_LoadCentered(const char *file, void *dest, S32 index);
+
+/* Same as Image_LoadCentered, but the picture goes to the rectangle
+   Video_ComputePictureRect gives for <fitToFrame> (VIDEO_FIT.H): unscaled and
+   centred at 0, exactly as Image_LoadCentered; at 1, scaled nearest-neighbour
+   by the largest uniform factor that fits the frame, then centred. Pixels
+   outside that rectangle are left untouched, as Image_LoadCentered leaves
+   them. At 640x480 both are byte-identical to Image_LoadCentered. */
+U32 Image_LoadFitted(const char *file, void *dest, S32 index, S32 fitToFrame);
 
 /* Same as Image_LoadCentered but nearest-neighbour stretches the 640x480
    content to fill the entire (ModeDesiredX, ModeDesiredY) area of <dest>. */

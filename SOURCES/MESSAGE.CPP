@@ -25,6 +25,7 @@
 #include <SVGA/VIDEO.H>
 #include "DIRECTORIES.H"
 #include "UI_LAYOUT.H" /* UI_VCENTER_OFS, UI_VBOTTOM_OFS */
+#include "VIDEO_FIT.H" /* Video_ComputePictureRect: a fitted picture's box, which the text keeps to */
 #include <SYSTEM/KEYBOARD_KEYS.H>
 #include <SYSTEM/LOG.H>
 #include <SYSTEM/STRING.H>
@@ -133,21 +134,36 @@ S32 Dial_Letterbox = 0;
 /* See MESSAGE.H. Test-only override for GereFlagDial. */
 S32 Dial_ForceFlag = 0;
 
-/* Horizontal inset to apply when Dial_Letterbox is set: half the gap between
-   the framebuffer's width and the authored 640 px PCX width. Zero at 640. */
+/* Horizontal inset to apply when Dial_Letterbox is set: the left edge of the
+   picture, wherever it was put (Image_LoadFitted, by PictureSize).
+   At original size, half the gap between the framebuffer's width and the
+   authored 640 px PCX width; fitted to the screen (#429), the fitted picture's
+   pillarbox, which the frame's width or height decides. Zero at 640x480 either
+   way. */
 static S32 DialLetterboxInset(void) {
-    return Dial_Letterbox ? UI_HCANVAS_OFS : 0;
+    int w, h, x0, y0;
+
+    if (!Dial_Letterbox)
+        return 0;
+    Video_ComputePictureRect((int)ModeDesiredX, (int)ModeDesiredY, (int)PictureSize, &w, &h, &x0, &y0);
+    return (S32)x0;
 }
 
-/* Vertical twin of DialLetterboxInset (== UI_VCENTER_OFS when letterboxed):
-   half the gap between the framebuffer height and the authored 480 px PCX
-   height. Matches Image_LoadCentered's yOffset so the dialog box stays inside
-   the centred picture instead of spilling into the black letterbox bars on a
-   taller framebuffer (e.g. the end-game story text over its backdrop). Zero at
-   480 and during normal (non-letterboxed) gameplay, so the bottom-anchored
-   play dialogue is unchanged. */
+/* Vertical twin of DialLetterboxInset: the top of the picture. At original
+   size (== UI_VCENTER_OFS) half the gap between the framebuffer height and the
+   authored 480 px PCX height, Image_LoadCentered's yOffset; fitted, the fitted
+   picture's letterbox. Either way the dialog box stays inside the picture
+   instead of spilling into the black bars on a taller framebuffer (e.g. the
+   end-game story text over its backdrop). Zero at 480 and during normal
+   (non-letterboxed) gameplay, so the bottom-anchored play dialogue is
+   unchanged. */
 static S32 DialLetterboxInsetY(void) {
-    return Dial_Letterbox ? UI_VCENTER_OFS : 0;
+    int w, h, x0, y0;
+
+    if (!Dial_Letterbox)
+        return 0;
+    Video_ComputePictureRect((int)ModeDesiredX, (int)ModeDesiredY, (int)PictureSize, &w, &h, &x0, &y0);
+    return (S32)y0;
 }
 
 static char BufLine[256];
@@ -1902,8 +1918,9 @@ void GetNextLine() {
     if (NbSpace)
         NbSpace--; // Ne doit jamais arrive :-]
 
-    if ((*PtDial != 0)  // Derniere Ligne ou Ligne seule
-        AND(flag == 1)) // Pas tout le temps, c'est a c...
+    if ((*PtDial != 0) // Derniere Ligne ou Ligne seule
+        AND(flag == 1) // Pas tout le temps, c'est a c...
+        AND NbSpace)   // one word, in a narrow box: no space to widen
     {
         dx = DialMaxSize - SizeLine;
         dd = dx / NbSpace;

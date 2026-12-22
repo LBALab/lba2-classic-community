@@ -142,6 +142,7 @@ static const RowDef kRowDefs[] = {
     {"gfx_renderer", TUNING_CHOICE, 1, {"Software", "OpenGL/ES", "SDL3 GPU"}, false, false, NULL},
     {"quality", TUNING_NUMBER, 1, {NULL}, false, false, QualityNext},
     {"gpuscene", TUNING_TOGGLE, 1, {NULL}, true, false, NULL}, // phased GPU scene layers
+    {"gfx_picture_size", TUNING_CHOICE, 1, {"Original size", "Fit to screen"}, false, false, NULL},
     {"snd_cd", TUNING_NUMBER, 8, {NULL}, false, false, NULL},
     {"fix_retail", TUNING_CHOICE, 1, {"No", "Yes", "Custom"}, false, true, RetailNext},
 };
@@ -228,6 +229,7 @@ static const Field kFields[] = {
     // resolution has (docs/ARCHITECTURE.md), not a change to the rules.
     {"ExteriorFov",                   RING_EXPERIMENTAL, ROLE_SETTING, NULL,           false, CAT_DISPLAY,  "0.14.0"},
     {"InteriorView",                  RING_EXPERIMENTAL, ROLE_SETTING, NULL,           false, CAT_DISPLAY,  "0.14.0"},
+    {"PictureSize",                   RING_EXPERIMENTAL, ROLE_SETTING, NULL,           false, CAT_DISPLAY,  "0.14.0"},
     {"MenuSystem",                    RING_EXPERIMENTAL, ROLE_SETTING, NULL,           false, CAT_LANG,     "0.14.0"},
     // The cameras: the Auto camera outdoors and the interior follow.
     {"FollowCamera",                  RING_EXPERIMENTAL, ROLE_SWITCH,  NULL,           false, CAT_CONTROLS, "0.9.0"},

@@ -18,6 +18,7 @@
 #include "RETAILFIX.H"         /* the retail fixes' settings */
 #include "SCENEKEEP.H"         /* scene_keep (#538) */
 #include "EXTFOV.H"            /* ExteriorFov and ExtFov_Changed, the exterior view's row */
+#include "IMAGE_LOAD.H"        /* PictureSize, the dialogue pictures' row */
 #include "ISOVIEW.H"           /* InteriorView and IsoView_Changed, the interior view's row */
 #include <PLATFORM/PLATFORM.H> /* PLATFORM_FILTER_*, and why a mode was refused */
 #include <POLYGON/POLYFILT.H>  /* PolyTexFilter / EnvTexFilter */
@@ -301,6 +302,14 @@ static const T_SETTING BootSettings[] = {
      NULL,
      "Interior view: 0 the 1997 pixel scale (a taller frame shows more room), 1 keep the 1997 view (the room grows "
      "with the height), 2 the same in whole steps",
+     SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
+    /* The pictures shown with dialogue (IMAGE_LOAD.H, #429), apart from the movies'
+       FullScreen above, which is the 1997 game's. Recorded: the text wraps to the
+       picture, so its size decides how many pages a recording's keys turn. A
+       recording without it predates the setting and replays at the pictures' own
+       size. */
+    {"PictureSize", NULL, "gfx_picture_size", &PictureSize, SETTING_OR_DEFAULT, 1, 0, 1, NULL, NULL, NULL, NULL,
+     "Size of the pictures shown with dialogue: 0 original size (640x480, centred), 1 fit to screen",
      SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
     /* The port's own clock, part of the core: 0, the 1997 per-frame clock,
        breaks the game at high refresh rates, so it has no value from before. */
