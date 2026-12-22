@@ -62,7 +62,7 @@ int main() {
     baseW = 640;
     baseH = 480;
     Display_FormatCurrentLabel(label, sizeof label);
-    expectEqual("classic label", label, "640x480 (Classic)");
+    expectEqual("classic label", label, "640x480 (Original)");
 
     baseW = 1024;
     baseH = 576;

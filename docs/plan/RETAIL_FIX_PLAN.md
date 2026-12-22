@@ -127,7 +127,7 @@ so next to the keys.
   (the marquee in `DrawOneChoice`); unselected, it is clipped from the right, which would hide
   the value. Have the translations checked by someone who speaks each language.
 - Selecting the row sets `RetailFix_NextMenuValue(master)` **through `Settings_Apply`**, so the
-  setting is marked as set this run and persists. The Auto/Classic camera row assigns its global
+  setting is marked as set this run and persists. The Auto/Original camera row assigns its global
   directly (`FollowCamera ^= 1`); don't copy that.
 - The cycle: Yes → No → Custom → Yes, with Custom skipped unless the master is Custom or
   `RetailFix_AnyCustom()`.

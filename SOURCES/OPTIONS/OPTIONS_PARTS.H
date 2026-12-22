@@ -330,4 +330,4 @@ const char *Menu_PresetLabel();
 bool Menu_CursorEnterSteps(bool *isValue);
 const char *Menu_Legend();      // the footer's legend as the last draw had it: "[A] Open  [B] Back"
 const char *Menu_PageMark();    // "1/2" while paged help shows, else empty
-const char *Menu_ConsoleMode(); // closed, full or read-only  // the preset row as it reads ("Modern settings, changed")
+const char *Menu_ConsoleMode(); // closed, full or read-only  // the preset row as it reads ("Improved settings, changed")

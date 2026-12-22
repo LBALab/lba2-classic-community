@@ -140,7 +140,7 @@ const char *MenuText_In(MenuText t, int lang) {
     case TEXT_LABEL: {
         assert(t.id < MENU_LABEL_COUNT && "a MENU_LABEL_* id");
         // A row that means something else than another of the same English keeps a prefix
-        // before its English ("legend|Back", "camera|Classic"); English reads what follows it.
+        // before its English ("legend|Back", "camera|Original"); English reads what follows it.
         const char *s = Lang_LabelText(t.id, lang);
         if (lang == 0) {
             size_t word = strcspn(s, "| ");

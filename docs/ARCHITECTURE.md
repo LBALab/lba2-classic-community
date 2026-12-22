@@ -104,7 +104,7 @@ the mouse confine), have none. Original stays reachable: with the settings off t
 the original, and a change that breaks that is a regression, whichever ring it came from.
 
 A ring says how far along a feature is, and nothing else. **Shell** is what the port stands
-behind: the switches the Modern preset turns on, each tested. **Experimental** is anything
+behind: the switches the Improved preset turns on, each tested. **Experimental** is anything
 else, and comes out without ceremony. A ring says nothing of the default either: the exterior
 and interior views are on by default because HD needs them, and are Experimental with it.
 
@@ -155,7 +155,7 @@ needs evidence, and the core needs a Decision. Before 1.0 a feature the port add
 Experimental: moving inward is one field in a PR, moving outward takes back what players were
 told is settled.
 
-Things move inward on evidence, and moving a switch into Shell puts it on in the Modern preset.
+Things move inward on evidence, and moving a switch into Shell puts it on in the Improved preset.
 The PR that moves it brings:
 
 1. Measure what it changes, on the data players have.

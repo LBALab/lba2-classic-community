@@ -379,7 +379,7 @@ static int LegendKeyOf(const char *key, const char *word) {
     } kWordKeys[] = {
         {"Back", KEY_ESC},
         {"Cancel", KEY_ESC},
-        {"Modern", KEY_ESC},
+        {"Improved", KEY_ESC},
         {"Close", KEY_ESC},
         {"Resume", KEY_ESC},
         {"Open", KEY_ENTER},
@@ -1092,7 +1092,7 @@ static void DrawFps() {
 }
 
 // The picture at the screen's own resolution, as the Image row says (decided 2026-11-11):
-// Classic the smallest whole step that covers the screen, Smooth the exact cover factor.
+// Original the smallest whole step that covers the screen, Smooth the exact cover factor.
 static void SyncBackgroundRes() {
     const int want = 1 + MenuSettings_Value(S_IMAGE);
     if (want != Host_BackgroundRes())
