@@ -18,7 +18,7 @@ table to the settings tables (SOURCES/SETTINGS.H):
 - a row that belongs to a feature is no further in than that feature;
 - a switch says its value from before, SETTING_BEFORE(v), and a tuning value names
   its feature;
-- Shell is what a preset turns on, so a Shell row is not a player's own setting;
+- a player's own setting is in Shell only with the Shell feature it belongs to;
 - a row that changes the game's rules is recorded, or a replay would play it wrong;
 - `since` is "1997" or a release no later than VERSION;
 - a setting with a row on one of the hub's pages has that page as its category (the
@@ -258,9 +258,9 @@ def main(argv: list[str]) -> int:
         if row is not None and e["role"] == "ROLE_SWITCH" and not before.BEFORE_VALUE_RE.match(row["before"]):
             errors.append(f"{row['where']}: {key} is a switch in kFields but gives `{row['before']}`; a "
                           "switch says the value that turns it off, SETTING_BEFORE(v)")
-        if e["ring"] == "RING_SHELL" and e["role"] == "ROLE_SETTING":
-            errors.append(f"{where}: {key} is in Shell but is a player's own setting, which no preset "
-                          "sets; Shell is what a preset turns on")
+        if e["ring"] == "RING_SHELL" and e["role"] == "ROLE_SETTING" and feature is None:
+            errors.append(f"{where}: {key} is in Shell but is a player's own setting of no feature; "
+                          "one is in Shell only with the feature it belongs to")
         if row is not None and e["plays"] == "true" and not row["recorded"]:
             errors.append(f"{row['where']}: {key} changes play but is SETTING_NOT_RECORDED; a replay "
                           "would play it at the player's value")

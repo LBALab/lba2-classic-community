@@ -121,8 +121,8 @@ for p in "${PAGES[@]}"; do
     name=$(page_name "$p")
     capture "$name" "$(page_mask "$p")" "$(page_keys "$p")" "$UI/menu_new_$(slug "$name").png"
 done
-# More options again, further down (scancode 78 is Page Down): the groups that tag their rows
-# experimental, and the head that carries the tag for all of its own.
+# More options again, further down (scancode 78 is Page Down): groups with no experimental row,
+# the mouse and the gamepad, and the head that carries the tag for all of its own, Graphics.
 capture "More options, further down" 50,274,541,13 "$(page_keys "${PAGES[5]}"); key 78 2; \
 waitfor cursor cam_mouse; key 78 2; waitfor cursor gfx_fov" "$UI/menu_new_more_options_tags.png"
 
