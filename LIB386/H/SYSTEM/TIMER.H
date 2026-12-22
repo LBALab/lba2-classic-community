@@ -24,6 +24,10 @@ void EndTimer();
 // --- Interface ---------------------------------------------------------------
 void LockTimer();
 void UnlockTimer();
+// The end of a pause the player sees (the window in the background): UnlockTimer with the time
+// spent locked dropped from the game clock instead of credited, as the original's locks did.
+// A lock around work stays transparent: docs/TIMING.md "Lock vs Save".
+void UnlockTimerDropping(void);
 void SaveTimer();
 void RestoreTimer();
 void SetTimerHR(U32 time);

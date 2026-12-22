@@ -26,7 +26,7 @@ reproducible byte-for-byte.
 
 | Variable | Role |
 |---|---|
-| `LastTime` | The most recent `TimerSystemHR` an *unlocked* `ManageTime()` saw. The next unlocked call computes `TimerRefHR += TimerSystemHR - LastTime`, then updates `LastTime` to the new `TimerSystemHR`. While locked, both `TimerRefHR` and `LastTime` are held frozen. |
+| `LastTime` | The most recent `TimerSystemHR` an *unlocked* `ManageTime()` saw. The next unlocked call computes `TimerRefHR += TimerSystemHR - LastTime`, then updates `LastTime` to the new `TimerSystemHR`. While locked, both `TimerRefHR` and `LastTime` are held frozen; `UnlockTimerDropping()` moves `LastTime` to now as it releases. |
 | `MemoTimerRefHR` | Snapshot of `TimerRefHR` taken by the outermost `SaveTimer()`. The outermost `RestoreTimer()` *assigns* `TimerRefHR` back to this snapshot (see below). |
 | `TimerLock` | Lock depth counter. Incremented by `LockTimer()`, decremented by `UnlockTimer()`. `ManageTime()` skips the `TimerRefHR`/`LastTime` updates while `TimerLock > 0`. |
 | `CmptMemoTimerRef` | `SaveTimer/RestoreTimer` nesting counter. Only the outermost pair runs the snapshot/restore. |
@@ -55,6 +55,16 @@ Choose by intent:
 
 `SaveTimer/RestoreTimer` discarding time is intentional, not a bug. `LockTimer/UnlockTimer`
 *used* to discard time too — see the history section below.
+
+The pause while the window is in the background is a lock that drops its interval.
+`HandleEventsTimer` ([LIB386/SYSTEM/TIMER.CPP](../LIB386/SYSTEM/TIMER.CPP)) locks on focus loss and
+releases with `UnlockTimerDropping` on focus gain, which moves `LastTime` to now first, so the time
+away never reaches `TimerRefHR`, as with the original's pause, where every lock dropped its interval.
+A plain lock there would credit the whole absence on the next `ManageTime`: every deadline on the game
+clock (a script's wait, a door) would end at once, and whatever moves at a speed would cover the whole
+absence in one frame, a lift mid-ride (`GetDeltaMove`, [LIB386/3D/MOVE.CPP](../LIB386/3D/MOVE.CPP))
+thrown that far past its stop. It releases only the lock it took, so a focus gain never frees a lock
+held around work (`tests/timer/test_focus_pause.cpp`).
 
 ## `ManageTime` and the call-site population
 
@@ -100,9 +110,9 @@ has to account for them separately:
 | `GamePlayCredits` (`SOURCES/CREDITS.CPP`), two sites | Swaps between a simulated credits clock and the real reference. |
 | `BeginDemoSlide` (`SOURCES/GAMEMENU.CPP`) | Zeroes it, as defence-in-depth for clock-derived state on the demo path. |
 
-`LastTime` likewise has writers outside `ManageTime`: `InitTimer`, `Timer_EnableFixedDt` and
-`Timer_DisableFixedDt`, all in `LIB386/SYSTEM/TIMER.CPP`, each resyncing it so that the next
-delta is not a jump.
+`LastTime` likewise has writers outside `ManageTime`: `InitTimer`, `UnlockTimerDropping`,
+`Timer_EnableFixedDt` and `Timer_DisableFixedDt`, all in `LIB386/SYSTEM/TIMER.CPP`, each resyncing
+it so that the next delta is not a jump.
 
 There are ~100 `ManageTime()` call sites across the engine. Most are inside modal/wait
 loops that pump the clock manually because the main loop's `ManageSystem()` macro

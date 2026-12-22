@@ -44,7 +44,7 @@ Distilled from [docs/TIMING.md](../../TIMING.md), which stays the reference cont
 | A step is not a tick | A minted step of clock and a `MainLoop` iteration are different counts. A modal mints dozens of the first inside one of the second, and the recorder indexes its digest on the second. |
 | One residue class under a pinned step | Under a pinned step the game clock advances only through `ManageTime` banking multiples of the step, and changes otherwise only by the direct writers, which assign. So between two installs every delta between consecutive tick clocks is a multiple of the step, and a run holds a single residue class modulo the step whose value is whatever the last install left. Checked on the five fixture recordings in the tree: one residue each, every non-step delta a multiple of 16. It is a replay oracle that needs no second run: a tick clock off its run's residue class is wall time or an unrecorded install.[^timer-cpp] |
 | Game time is not monotonic | A load installs the save's `TimerRefHR`, and a scene change installs a clock rather than advancing one, so across a load or a scene change `TimerRefHR` can go backwards by minutes. It is not a valid rate numerator across a transition.[^review] |
-| Focus | Losing window focus locks the timer and regaining it unlocks, unless the harness asked for focus to be ignored; a batch run that paused on focus would be nondeterministic by what else the desktop was doing.[^timer-cpp] |
+| Focus | Losing window focus locks the timer, unless the harness asked for focus to be ignored; a batch run that paused on focus would be nondeterministic by what else the desktop was doing. Regaining it releases that lock alone and drops the time away (`UnlockTimerDropping`), so the clock does not catch up on the absence as a plain lock's would.[^timer-cpp] |
 | Lineage | The original is `TIMERWIN.CPP`, C++ on `timeGetTime`. The SDL port reproduces its logic with the host call swapped, plus the 2026 correction that holds `LastTime` across a lock. `tests/timer` pins the lock window and the fixed-step arithmetic on the host.[^timerwin-cpp] |
 
 # Seams
@@ -61,6 +61,6 @@ Distilled from [docs/TIMING.md](../../TIMING.md), which stays the reference cont
 - How long a session took. A recording's clock stream summed over a session with loads in it comes to a fraction of the elapsed time, because every load reinstalls the save's baseline.[^review]
 
 [^timing-doc]: [docs/TIMING.md](../../TIMING.md), "The two clocks", "Lock vs Save", "Direct writers" and "Practical guidance".
-[^timer-cpp]: [LIB386/SYSTEM/TIMER.CPP](../../../LIB386/SYSTEM/TIMER.CPP): `ManageTime`, `SaveTimer`, `RestoreTimer`, `Timer_EnableFixedDt`, the pump functions and `HandleEventsTimer`.
+[^timer-cpp]: [LIB386/SYSTEM/TIMER.CPP](../../../LIB386/SYSTEM/TIMER.CPP): `ManageTime`, `SaveTimer`, `RestoreTimer`, `UnlockTimerDropping`, `Timer_EnableFixedDt`, the pump functions and `HandleEventsTimer`.
 [^timerwin-cpp]: [LIB386/SYSTEM/TIMERWIN.CPP](../../../LIB386/SYSTEM/TIMERWIN.CPP), `SaveTimer`, `RestoreTimer` and `ManageTime`.
 [^review]: [docs/plan/RECORDER_OBSERVER_REVIEW.md](../../plan/RECORDER_OBSERVER_REVIEW.md), "Three clock facts worth keeping separate".
