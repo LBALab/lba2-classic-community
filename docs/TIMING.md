@@ -26,7 +26,7 @@ reproducible byte-for-byte.
 
 | Variable | Role |
 |---|---|
-| `LastTime` | The most recent `TimerSystemHR` an *unlocked* `ManageTime()` saw. The next unlocked call computes `TimerRefHR += TimerSystemHR - LastTime`, then updates `LastTime` to the new `TimerSystemHR`. While locked, both `TimerRefHR` and `LastTime` are held frozen. |
+| `LastTime` | The most recent `TimerSystemHR` an *unlocked* `ManageTime()` saw. The next unlocked call computes `TimerRefHR += TimerSystemHR - LastTime`, then updates `LastTime` to the new `TimerSystemHR`. While locked, both `TimerRefHR` and `LastTime` are held frozen; `UnlockTimerDropping()` moves `LastTime` to now as it releases. |
 | `MemoTimerRefHR` | Snapshot of `TimerRefHR` taken by the outermost `SaveTimer()`. The outermost `RestoreTimer()` *assigns* `TimerRefHR` back to this snapshot (see below). |
 | `TimerLock` | Lock depth counter. Incremented by `LockTimer()`, decremented by `UnlockTimer()`. `ManageTime()` skips the `TimerRefHR`/`LastTime` updates while `TimerLock > 0`. |
 | `CmptMemoTimerRef` | `SaveTimer/RestoreTimer` nesting counter. Only the outermost pair runs the snapshot/restore. |
@@ -110,9 +110,9 @@ has to account for them separately:
 | `GamePlayCredits` (`SOURCES/CREDITS.CPP`), two sites | Swaps between a simulated credits clock and the real reference. |
 | `BeginDemoSlide` (`SOURCES/GAMEMENU.CPP`) | Zeroes it, as defence-in-depth for clock-derived state on the demo path. |
 
-`LastTime` likewise has writers outside `ManageTime`: `InitTimer`, `Timer_EnableFixedDt` and
-`Timer_DisableFixedDt`, all in `LIB386/SYSTEM/TIMER.CPP`, each resyncing it so that the next
-delta is not a jump.
+`LastTime` likewise has writers outside `ManageTime`: `InitTimer`, `UnlockTimerDropping`,
+`Timer_EnableFixedDt` and `Timer_DisableFixedDt`, all in `LIB386/SYSTEM/TIMER.CPP`, each resyncing
+it so that the next delta is not a jump.
 
 There are ~100 `ManageTime()` call sites across the engine. Most are inside modal/wait
 loops that pump the clock manually because the main loop's `ManageSystem()` macro

@@ -185,6 +185,12 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   of the previous read and could stop the engine, as `cube 222` did
   ([#765](https://github.com/LBALab/lba2-classic-community/issues/765)).
 
+- Coming back to the game after it was in the background resumes it where it
+  paused, as in the original. The clock used to catch up on the whole absence
+  in one frame, which ended every timed wait at once and could throw a moving
+  lift far past its stop
+  ([#953](https://github.com/LBALab/lba2-classic-community/pull/953)).
+
 ### Contributors
 
 Thanks to mrouvier for the option to keep the original view outdoors: they
@@ -211,6 +217,10 @@ camera trace, a recording and a video
 
 Thanks to EPmager for play-testing the Auto camera and finding the 900 ms glide
 into and out of scripted shots.
+
+Thanks to P-h-r-e-a-k for finding and fixing the clock catching up on the time
+the game spent in the background, with its host test and the measurements on a
+moving lift ([#953](https://github.com/LBALab/lba2-classic-community/pull/953)).
 
 ## [0.13.2] - 2026-10-22
 
