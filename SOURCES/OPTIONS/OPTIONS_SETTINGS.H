@@ -47,7 +47,7 @@ struct TuningRow {
     int def, min, max, step;
     const char *names[4]; // a choice's value names
     const char *help;     // the console help
-    bool experimental;    // lba2cc calls it experimental
+    bool experimental;    // its ring is Experimental
 };
 
 int Tuning_GroupCount();

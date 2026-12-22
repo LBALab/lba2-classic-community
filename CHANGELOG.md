@@ -107,8 +107,10 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   settings that have no row elsewhere, each with its help, and works with the
   keyboard, a pad or the mouse: Left and Right change a value, Del puts back
   its default. Fix retail bugs and each of its fixes are there, under Fix
-  retail bugs.
-- `menu_system 1` in the console (`MenuSystem: 1` in `lba2.cfg`) is an
+  retail bugs. Experimental settings are tagged "experimental", once on the
+  group's name when the whole group is.
+- `menu_system` on More options, or `menu_system 1` in the console
+  (`MenuSystem: 1` in `lba2.cfg`), is an
   experimental switch to the new menu, in place of Options. It is off by
   default. So far the new menu has a Language and interface page (Text,
   Voices and Subtitles), a Display and graphics page (Resolution, Renderer,

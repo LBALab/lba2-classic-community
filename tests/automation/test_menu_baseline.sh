@@ -7,7 +7,8 @@
 #      camera, Advanced and reset, More options) is captured at 640x480 in English over black and
 #      compared with its golden. The cursor row's plasma is left out of the compare, as in the
 #      other ui goldens; its colours are counted instead. So is Advanced and reset's Console row,
-#      which shows the build's version and commit and so differs on every build but one.
+#      which shows the build's version and commit and so differs on every build but one. More
+#      options is captured twice, the second time further down.
 #   2. On each page, Right once on every row, Down to the next, and lba2.cfg is compared with a
 #      run that only walked the page; then the same with Left, which reaches the volumes that
 #      start at the top. The rows, the menu's set lines and the keys that changed
@@ -120,6 +121,10 @@ for p in "${PAGES[@]}"; do
     name=$(page_name "$p")
     capture "$name" "$(page_mask "$p")" "$(page_keys "$p")" "$UI/menu_new_$(slug "$name").png"
 done
+# More options again, further down (scancode 78 is Page Down): the groups that tag their rows
+# experimental, and the head that carries the tag for all of its own.
+capture "More options, further down" 50,274,541,13 "$(page_keys "${PAGES[5]}"); key 78 2; \
+waitfor cursor cam_mouse; key 78 2; waitfor cursor gfx_fov" "$UI/menu_new_more_options_tags.png"
 
 # 2. What each page's rows write.
 : >"$GOT"

@@ -44,7 +44,8 @@ set settings, and never change the game's rules.
 - Every settings-table row says its value from before, `SETTING_BEFORE(v)`, or that it has
   none, `SETTING_BEFORE_NONE` (`scripts/ci/check-settings-before.py`). The menu's `kFields`
   gives every `lba2.cfg` key its ring, role, feature, category and release
-  (`scripts/ci/check-settings-fields.py`); nothing reads it yet but the checks.
+  (`scripts/ci/check-settings-fields.py`). More options tags its rows from the ring (M3);
+  nothing reads the rest yet but the checks.
 - `lba2.cfg` is written whole at exit and when the resolution changes; the console's `vsync`,
   `fixedtimestep` and `distrib` write their own keys. A crash, or a phone or handheld that kills
   the app, loses every other change made in that session.
@@ -194,7 +195,7 @@ not a preset's). In `lba2.cfg` it is `MenuSystem`, 0 or 1.
   2026-12-02). `menu_system` on lba2cc opens the new menu's
   Options, which lists the pages that have come over (M2, a page at a time).
 - **The way in moves inward as a setting does.** First Experimental: the console, `lba2.cfg`,
-  and the Experimental group of More options, so a tester with only a pad can reach it; until
+  and its row on More options, in the Graphics group (M3), so a tester with only a pad can reach it; until
   the whole menu is across, that is enough (decided 2026-12-01). Then an option: a Menu system
   row in today's menu, on Options or Display (open question 19), and the same row in the new
   menu, once every page a player can reach has a page in the new menu; a new Options that
@@ -388,8 +389,7 @@ fresh install's start below: otherwise, with the switch on Original, today's men
 ([Testing](#testing-against-the-original), point 1). Each PR brings [Where it
 stands](#where-it-stands) up to date, and an open question is closed by the PR that decides it.
 
-**The new menu**, behind its switch (Experimental: the console, `lba2.cfg`, and from M3 More
-options):
+**The new menu**, behind its switch (Experimental: the console, `lba2.cfg` and More options):
 
 - **M1, the page model, with More options as its first page** (decided 2026-12-01): the
   stack, [the mode](#one-mode), the loop, the row kinds' handlers, the draw record and the
@@ -479,11 +479,15 @@ options):
   the hub and its six pages have goldens, and each row stepped Right and Left once has its set
   lines and changed `lba2.cfg` keys kept. S2 does not touch today's pages.
 - **M3, More options tagged** (after S2): its Experimental-ring rows carry the experimental
-  tag, on the group's head when it is every row's (see [Long lists](#long-lists)), and `menu_system` is listed with them, so a tester with only a pad can try the new menu
+  tag, on the group's head when it is every row's (see [Long lists](#long-lists)). The tag is
+  read from `kFields`' ring; no row is marked by hand. `menu_system` is listed with them, in the
+  Graphics group its settings table makes, so a tester with only a pad can try the new menu
   as its pages land (decided 2026-12-01). Until the Menu system row, this is the only way to it
-  in the game. Until then More options lists every settings row but `menu_system` and the ones
+  in the game. More options lists every settings row with a console name but the ones
   today's pages hold (the volumes, the filters, reverse stereo, the Auto camera and interior
-  camera switches).
+  camera switches) and `menu_mouse`. A row's help that does not fit its two lines is traced as a
+  problem, which fails
+  [tests/automation/test_menu_more_options.sh](../../tests/automation/test_menu_more_options.sh).
 - **The game menu, Load game and Save game as pages** (open question 14), with the door's test
   in `MainGameMenu` and the save screens.
 
@@ -1060,8 +1064,8 @@ language"). Grouped by category, most would fall under Controls and camera. A ro
 Experimental ring carries an "experimental" tag after its name, and its help starts
 "Experimental:". A group whose rows are all in that ring carries the tag once, on its head, and
 its rows go without; a mixed group tags its rows (decided 2026-12-22). The tag is the only one:
-Shell rows and rows in no ring have none (tagged today: `cam_zone_anchor` and `cam_world_anchor`,
-[CAMERA.md](../CAMERA.md)); the ring field gives the tag, so a setting that moves inward loses
+Shell rows and rows in no ring have none. Today the heads of the Auto camera, Graphics and Scenes
+carry it, and all rows but the first of the mouse and the gamepad; the ring field gives the tag, so a setting that moves inward loses
 it with no change to the page. An experiment then needs no hand-made row and no translations. It
 is a dense table in the 8x8 font, like the key binding screen.
 
@@ -1282,7 +1286,7 @@ writers persisting the player's tables while a replay has borrowed them.
 19. Where the Menu system row goes in today's menu: on Options, which has two of its 8 rows
     at 640x480 left now that More options is on Advanced options, or on Display, which has one
     (deferred 2026-12-01). The leaning (2026-12-02) is Options: it is where a player looks for
-    the menu itself, and it keeps Display's last row. Until it lands, More options' Experimental group is the way to the new menu,
+    the menu itself, and it keeps Display's last row. Until it lands, `menu_system` on More options is the way to the new menu,
     so this waits until every page a player can reach has a page in the new menu.
 20. How Display and graphics offers the GPU renderers' settings. The software renderer's Texture
     filter, Dithered shading and Scaling do nothing under a GPU renderer, which has its own:
