@@ -5,7 +5,7 @@
 #
 #   1. Enter opens the page; Keys and buttons, Outdoors camera, Indoors camera and Movie camera
 #      come round, each saying its help (MENU_HELP.TSV).
-#   2. Outdoors camera steps Classic, Auto and back, Indoors camera to Follow and Movie camera
+#   2. Outdoors camera steps Original, Auto and back, Indoors camera to Auto and Movie camera
 #      off, as today's Camera and Advanced options rows do, and lba2.cfg keeps each under
 #      today's keys (FollowCamera, FollowCameraInterior, AllCameras).
 #   3. Enter on Keys and buttons opens today's Controller page, which takes the keys until Esc
@@ -100,7 +100,7 @@ says "Movie camera" MENU_HELP_MOVIE_CAM
 # 2. Right, Left, Right on Outdoors camera, Right on Indoors camera, Enter on Movie camera.
 play 640x480 English "$OPEN; $(to down "Outdoors camera")$(step right)$(step left)$(step right)\
 $(to down "Indoors camera")$(step right)$(to down "Movie camera")$(step enter)$BACK"
-want="cam_out=Auto,cam_out=Classic,cam_out=Auto,cam_in=Follow,movie_cam=Off"
+want="cam_out=Auto,cam_out=Original,cam_out=Auto,cam_in=Auto,movie_cam=Off"
 [ "$(sets)" = "$want" ] || fail "the camera rows set '$(sets)', want '$want'"
 for kv in "FollowCamera: 1" "FollowCameraInterior: 1" "AllCameras: 0"; do
     cfg_has "$kv" || fail "lba2.cfg does not hold $kv"

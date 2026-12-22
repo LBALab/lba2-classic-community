@@ -17,9 +17,9 @@ MENU_LABEL_DISPLAY_WINDOWED	Windowed	Fenêtré	Fenster	Ventana	Finestra	Janela
 MENU_LABEL_DISPLAY_FULLSCREEN	Fullscreen	Plein écran	Vollbild	Pantalla completa	Schermo intero	Tela cheia
 MENU_LABEL_CAMERA	Camera	Caméra	Kamera	Cámara	Telecamera	Câmera
 MENU_LABEL_OUTDOORS_AUTO	Outdoors: Auto	Extérieurs : Auto	Außen: Auto	Exteriores: Auto	Esterni: Auto	Exteriores: Auto
-MENU_LABEL_OUTDOORS_CLASSIC	Outdoors: Classic	Extérieurs : Classique	Außen: Klassisch	Exteriores: Clásica	Esterni: Classica	Exteriores: Clássica
-MENU_LABEL_INDOORS_FOLLOW	Indoors: Follow	Intérieurs : Suivi	Innen: Folgen	Interiores: Seguir	Interni: Segui	Interiores: Seguir
-MENU_LABEL_INDOORS_CLASSIC	Indoors: Classic	Intérieurs : Classique	Innen: Klassisch	Interiores: Clásica	Interni: Classica	Interiores: Clássica
+MENU_LABEL_OUTDOORS_ORIGINAL	Outdoors: Original	Extérieurs : Originale	Außen: Original	Exteriores: Original	Esterni: Originale	Exteriores: Original
+MENU_LABEL_INDOORS_AUTO	Indoors: Auto	Intérieurs : Auto	Innen: Auto	Interiores: Auto	Interni: Auto	Interiores: Auto
+MENU_LABEL_INDOORS_ORIGINAL	Indoors: Original	Intérieurs : Originale	Innen: Original	Interiores: Original	Interni: Originale	Interiores: Original
 MENU_LABEL_CONTROLLER	Controls	Contrôles	Steuerung	Controles	Controlli	Controles
 MENU_LABEL_GAME_CONTROLLER	Configure gamepad	Configuration manette	Gamepad konfigurieren	Configurar mando	Configura gamepad	Configurar gamepad
 MENU_LABEL_GAME_SAVED	Game saved	Partie sauvegardée	Spiel gespeichert	Partida guardada	Partita salvata	Jogo salvo
@@ -55,10 +55,10 @@ MENU_LABEL_CANCEL	Cancel	Annuler	Abbrechen	Cancelar	Annulla	Cancelar
 MENU_LABEL_CHANGE	Change	Changer	Ändern	Cambiar	Cambia	Mudar
 MENU_LABEL_CHANGED	Changed	Modifié	Geändert	Cambiado	Modificato	Alterado
 MENU_LABEL_CHOOSE	Choose	Choisir	Wählen	Elegir	Scegli	Escolher
-MENU_LABEL_CLASSIC	Classic	Classique	Klassisch	Clásico	Classico	Clássico
-MENU_LABEL_CLASSIC_CHANGED	Classic, changed	Classique, modifié	Klassisch, geändert	Clásico, cambiado	Classico, modificato	Clássico, alterado
+MENU_LABEL_ORIGINAL	Original	Original	Original	Original	Originale	Original
+MENU_LABEL_ORIGINAL_CHANGED	Original, changed	Original, modifié	Original, geändert	Original, cambiado	Originale, modificato	Original, alterado
 MENU_LABEL_CLOSE	Close	Fermer	Schließen	Cerrar	Chiudi	Fechar
-MENU_LABEL_CONFIRM_CLASSIC_PRESET	Confirm Classic preset	Confirmer le préréglage Classique	Voreinstellung Klassisch bestätigen	Confirmar preajuste Clásico	Conferma preimpostazione Classico	Confirmar predefinição Clássico
+MENU_LABEL_CONFIRM_ORIGINAL_PRESET	Confirm Original preset	Confirmer le préréglage Original	Voreinstellung Original bestätigen	Confirmar preajuste Original	Conferma preimpostazione Originale	Confirmar predefinição Original
 MENU_LABEL_CONFIRM_DELETE	Confirm delete	Confirmer la suppression	Löschen bestätigen	Confirmar borrado	Conferma eliminazione	Confirmar eliminação
 MENU_LABEL_CONFIRM_NEW_GAME	Confirm new game	Confirmer la nouvelle partie	Neues Spiel bestätigen	Confirmar nueva partida	Conferma nuova partita	Confirmar novo jogo
 MENU_LABEL_CONFIRM_SAVE	Confirm save	Confirmer la sauvegarde	Speichern bestätigen	Confirmar guardado	Conferma salvataggio	Confirmar gravação
@@ -70,8 +70,8 @@ MENU_LABEL_LEGEND_RESUME	legend|Resume	Reprendre	Fortsetzen	Continuar	Riprendi	C
 MENU_LABEL_LOAD	Load	Charger	Laden	Cargar	Carica	Carregar
 MENU_LABEL_MARK_CHANGED	(changed)	(modifié)	(geändert)	(cambiado)	(modificato)	(alterado)
 MENU_LABEL_MARK_CURRENT	(current)	(actuel)	(aktuell)	(actual)	(attuale)	(atual)
-MENU_LABEL_MODERN	Modern	Moderne	Modern	Moderno	Moderno	Moderno
-MENU_LABEL_MODERN_CHANGED	Modern, changed	Moderne, modifié	Modern, geändert	Moderno, cambiado	Moderno, modificato	Moderno, alterado
+MENU_LABEL_IMPROVED	Improved	Amélioré	Verbessert	Mejorado	Migliorato	Melhorado
+MENU_LABEL_IMPROVED_CHANGED	Improved, changed	Amélioré, modifié	Verbessert, geändert	Mejorado, cambiado	Migliorato, modificato	Melhorado, alterado
 MENU_LABEL_MORE_OPTIONS	More options	Plus d'options	Weitere Optionen	Más opciones	Altre opzioni	Mais opções
 MENU_LABEL_CONSOLE	Console	Console	Konsole	Consola	Console	Consola
 MENU_LABEL_DEFAULT	Default	Défaut	Standard	Por defecto	Predefinito	Padrão
@@ -86,7 +86,7 @@ MENU_LABEL_RETAIL_FIXES_NO	fix_retail|No	non corrigés	nicht behoben	sin corregi
 MENU_LABEL_RETAIL_FIXES_YES	fix_retail|Yes	corrigés	behoben	corregidos	corretti	corrigidos
 MENU_LABEL_RETAIL_FIXES_CUSTOM	fix_retail|Custom	sur mesure	angepasst	a medida	su misura	sob medida
 MENU_LABEL_NO_KEEP_IT	No, keep it	Non, la garder	Nein, behalten	No, conservarla	No, tienilo	Não, manter
-MENU_LABEL_NO_KEEP_MODERN	No, keep Modern	Non, garder Moderne	Nein, Modern behalten	No, mantener Moderno	No, tieni Moderno	Não, manter Moderno
+MENU_LABEL_NO_KEEP_IMPROVED	No, keep Improved	Non, garder Amélioré	Nein, Verbessert behalten	No, mantener Mejorado	No, tieni Migliorato	Não, manter Melhorado
 MENU_LABEL_NO_KEEP_MY_GAME	No, keep my game	Non, garder ma partie	Nein, mein Spiel behalten	No, mantener mi partida	No, tieni la mia partita	Não, manter o meu jogo
 MENU_LABEL_NO_KEEP_MY_SETTINGS	No, keep my settings	Non, garder mes réglages	Nein, meine Einstellungen behalten	No, mantener mis ajustes	No, tieni le mie impostazioni	Não, manter as minhas definições
 MENU_LABEL_OPEN	Open	Ouvrir	Öffnen	Abrir	Apri	Abrir
@@ -94,7 +94,7 @@ MENU_LABEL_PRESET	Preset	Préréglage	Voreinstellung	Preajuste	Preimpostazione	P
 MENU_LABEL_RESTORE	Restore	Rétablir	Wiederherstellen	Restablecer	Ripristina	Repor
 MENU_LABEL_SAVE	Save	Sauvegarder	Speichern	Guardar	Salva	Gravar
 MENU_LABEL_YES_DELETE	Yes, delete it	Oui, la supprimer	Ja, löschen	Sí, borrarla	Sì, eliminalo	Sim, apagar
-MENU_LABEL_YES_PLAY_CLASSIC	Yes, play Classic	Oui, jouer en Classique	Ja, Klassisch spielen	Sí, jugar en Clásico	Sì, gioca in Classico	Sim, jogar em Clássico
+MENU_LABEL_YES_PLAY_ORIGINAL	Yes, play Original	Oui, jouer en Original	Ja, Original spielen	Sí, jugar en Original	Sì, gioca in Originale	Sim, jogar em Original
 MENU_LABEL_YES_RESET_SETTINGS	Yes, reset settings	Oui, réinitialiser	Ja, zurücksetzen	Sí, restablecer	Sì, ripristina	Sim, repor
 MENU_LABEL_YES_SAVE_OVER	Yes, save over it	Oui, l'écraser	Ja, überschreiben	Sí, sobrescribirla	Sì, sovrascrivilo	Sim, gravar por cima
 MENU_LABEL_YES_START_AGAIN	Yes, start again	Oui, recommencer	Ja, neu anfangen	Sí, empezar de nuevo	Sì, ricomincia	Sim, recomeçar
@@ -139,5 +139,4 @@ MENU_LABEL_OUTDOORS_CAMERA	Outdoors camera	Caméra extérieure	Kamera draußen	C
 MENU_LABEL_INDOORS_CAMERA	Indoors camera	Caméra intérieure	Kamera drinnen	Cámara interior	Telecamera interni	Câmara interior
 MENU_LABEL_MOVIE_CAMERA	Movie camera	Caméra cinéma	Filmkamera	Cámara de cine	Telecamera cinema	Câmara de cinema
 MENU_LABEL_AUTO	Auto	Auto	Auto	Auto	Auto	Auto
-MENU_LABEL_FOLLOW	Follow	Suivi	Folgen	Seguir	Segui	Seguir
-MENU_LABEL_CAMERA_CLASSIC	camera|Classic	Classique	Klassisch	Clásica	Classica	Clássica
+MENU_LABEL_CAMERA_ORIGINAL	camera|Original	Originale	Original	Original	Originale	Original

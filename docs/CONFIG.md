@@ -114,7 +114,7 @@ lba2.cfg stores user preferences and last-save info. Read at startup, written at
 | Key | Purpose | Source | Menu |
 |-----|---------|--------|------|
 | MenuMouse | Optional mouse UX in game menus (`FlagMenuMouse` in code). Default 1 (on). Set 0 to match classic keyboard/joystick-only menus. See [MENU.md](MENU.md) | ReadConfigFile / WriteConfigFile | Options → Advanced options |
-| FollowCamera | Auto camera for exterior scenes (0=classic, 1=auto). Community addition, not in original game; menu label is "Outdoors: Auto" / "Outdoors: Classic" | ReadConfigFile / WriteConfigFile | Options → Advanced options → Camera |
+| FollowCamera | Auto camera for exterior scenes (0=original, 1=auto). Community addition, not in original game; menu label is "Outdoors: Auto" / "Outdoors: Original" | ReadConfigFile / WriteConfigFile | Options → Advanced options → Camera |
 | TextureFilter, DitherShading | Software-rasterizer smoothing, both off by default. Console cvars `gfx_texfilter` / `gfx_dither` | ReadConfigFile / WriteConfigFile | Options → Display |
 | PresentFilter | Filter that stretches the frame to the window, nearest by default. Console cvar `gfx_presentfilter` | ReadConfigFile / WriteConfigFile | Options → Display ("Scaling") |
 | ExteriorFov | The exterior view at the current resolution: 0 the fixed focal, so a taller frame shows more world; 1 (default) keeps the 1997 vertical field of view, the focal following the height, so detail grows with the resolution and only the width grows with the aspect ratio. Console cvar `gfx_fov`. Recorded: the original reads what is on screen. See [GFX_OPTIONS.md](GFX_OPTIONS.md) | ReadConfigFile / WriteConfigFile | Options → Advanced options → More options (Graphics) |

@@ -158,7 +158,7 @@ static const RowDef kRowDefs[] = {
 // from it at run time.
 //
 // The ring is how far a feature has come (docs/ARCHITECTURE.md): none for the 1997 game's own
-// settings, the core the port needs to run and the retail fixes; Shell for what the Modern
+// settings, the core the port needs to run and the retail fixes; Shell for what the Improved
 // preset turns on; Experimental for the rest. A ring says nothing of the default: a feature
 // HD needs is on by default and still Experimental. A row that belongs to a feature is no
 // further in than that feature.
@@ -166,8 +166,8 @@ enum FieldRing { RING_NONE,
                  RING_SHELL,
                  RING_EXPERIMENTAL };
 // What the presets do with it. A player's own setting (a volume, the screen, how the mouse
-// feels) no preset sets. A switch turns a behaviour on or off: Classic sets it to its value
-// from before and Modern to its default. A tuning value adjusts a feature: the presets put it
+// feels) no preset sets. A switch turns a behaviour on or off: Original sets it to its value
+// from before and Improved to its default. A tuning value adjusts a feature: the presets put it
 // back to its default, never to its value from before, which for an Auto camera behaviour is
 // the camera before it and not anything the 1997 game did (MENU_PLAN.md, "Presets").
 enum FieldRole { ROLE_SETTING,
@@ -543,10 +543,10 @@ static PageSetting kPageSettings[] = {
     {S_VOICES, "snd_voice", {"voices", HQR(20), K_SLIDER, 127, {NO_TEXT}, 0, 0, false, HELP(MENU_HELP_VOICES), NO_TEXT}},
     {S_MUSIC, "snd_music", {"music", HQR(21), K_SLIDER, 127, {NO_TEXT}, 0, 0, false, HELP(MENU_HELP_MUSIC), NO_TEXT}},
     {S_REVERSE, "snd_reverse_stereo", {"reverse_stereo", LABEL(MENU_LABEL_REVERSE_STEREO), K_TOGGLE, 1, {LABEL(MENU_LABEL_OFF), LABEL(MENU_LABEL_ON)}, 0, 0, false, HELP(MENU_HELP_REVERSE_STEREO), NO_TEXT}},
-    // Today's Camera page's two switches, the Auto camera and the interior camera. Their Classic
-    // is the camera's ("camera|Classic"), as today's page has it: feminine where camera is.
-    {S_CAM_OUT, "cam_follow", {"cam_out", LABEL(MENU_LABEL_OUTDOORS_CAMERA), K_CHOICE, 1, {LABEL(MENU_LABEL_CAMERA_CLASSIC), LABEL(MENU_LABEL_AUTO)}, 0, 0, false, HELP(MENU_HELP_CAM_OUT), NO_TEXT}},
-    {S_CAM_IN, "cam_interior", {"cam_in", LABEL(MENU_LABEL_INDOORS_CAMERA), K_CHOICE, 1, {LABEL(MENU_LABEL_CAMERA_CLASSIC), LABEL(MENU_LABEL_FOLLOW)}, 0, 0, false, HELP(MENU_HELP_CAM_IN), NO_TEXT}},
+    // Today's Camera page's two switches, the Auto camera and the interior camera. Their Original
+    // is the camera's ("camera|Original"), as today's page has it: feminine where camera is.
+    {S_CAM_OUT, "cam_follow", {"cam_out", LABEL(MENU_LABEL_OUTDOORS_CAMERA), K_CHOICE, 1, {LABEL(MENU_LABEL_CAMERA_ORIGINAL), LABEL(MENU_LABEL_AUTO)}, 0, 0, false, HELP(MENU_HELP_CAM_OUT), NO_TEXT}},
+    {S_CAM_IN, "cam_interior", {"cam_in", LABEL(MENU_LABEL_INDOORS_CAMERA), K_CHOICE, 1, {LABEL(MENU_LABEL_CAMERA_ORIGINAL), LABEL(MENU_LABEL_AUTO)}, 0, 0, false, HELP(MENU_HELP_CAM_IN), NO_TEXT}},
 };
 // clang-format on
 enum { PAGE_SETTING_COUNT = sizeof kPageSettings / sizeof kPageSettings[0] };
@@ -588,7 +588,7 @@ static void SubtitlesStep(int dir) {
 }
 // The Resolution row: the screen in use, its place in the list as the value, one past the
 // last when it is off the list, so a step onto the list's first size is a change the trace
-// sees. Shown as the size, the Classic anchor named, and marked when the rung is not finished
+// sees. Shown as the size, the Original anchor named, and marked when the rung is not finished
 // (open question 9, decided 2026-12-05: in the list, marked).
 static int ScreenValue() {
     GameScreen sc;
@@ -604,7 +604,7 @@ static const char *ScreenText(char *buf, size_t n, int lang) {
     Options_GameScreen(&sc);
     int used = snprintf(buf, n, "%ux%u", sc.w, sc.h);
     if (sc.classic && used >= 0 && (size_t)used < n)
-        used += snprintf(buf + used, n - used, " (%s)", MenuText_In(LABEL(MENU_LABEL_CLASSIC), lang));
+        used += snprintf(buf + used, n - used, " (%s)", MenuText_In(LABEL(MENU_LABEL_ORIGINAL), lang));
     if (sc.unfinished && used >= 0 && (size_t)used < n)
         snprintf(buf + used, n - used, " %s", MenuText_In(LABEL(MENU_LABEL_MARK_UNFINISHED), lang));
     return buf;
@@ -702,7 +702,7 @@ static OwnSetting kOwnSettings[] = {
     {S_DITHER, DitherValue, DitherStep, NULL, NULL, false, {"dither", LABEL(MENU_LABEL_DITHERING), K_TOGGLE, 1, {LABEL(MENU_LABEL_OFF), LABEL(MENU_LABEL_ON)}, 0, 0, false, HELP(MENU_HELP_DITHERING), NO_TEXT}},
     {S_SCALING, ScalingValue, ScalingStep, NULL, NULL, false, {"scaling", LABEL(MENU_LABEL_SCALING), K_CHOICE, 2, {LABEL(MENU_LABEL_NEAREST), LABEL(MENU_LABEL_LINEAR), LABEL(MENU_LABEL_PIXEL_ART)}, 0, 0, false, HELP(MENU_HELP_SCALING), NO_TEXT}},
     {S_MOVIE_CAM, MovieCameraValue, MovieCameraStep, NULL, NULL, false, {"movie_cam", LABEL(MENU_LABEL_MOVIE_CAMERA), K_TOGGLE, 1, {LABEL(MENU_LABEL_OFF), LABEL(MENU_LABEL_ON)}, 1, 1, false, HELP(MENU_HELP_MOVIE_CAM), NO_TEXT}},
-    // Its label and value names are More options' and today's Advanced options' words; the Classic
+    // Its label and value names are More options' and today's Advanced options' words; the Original
     // preset sets it to No (M4).
     {S_FIXBUGS, RetailValue, RetailStep, NULL, NULL, false, {"fix_bugs", LABEL(MENU_LABEL_MORE_GROUP_FIX_RETAIL), K_CHOICE, 2, {LABEL(MENU_LABEL_RETAIL_FIXES_NO), LABEL(MENU_LABEL_RETAIL_FIXES_YES), LABEL(MENU_LABEL_RETAIL_FIXES_CUSTOM)}, RETAIL_FIXES_YES, RETAIL_FIXES_NO, true, HELP(MENU_HELP_FIX_BUGS), NO_TEXT}},
 };
@@ -758,7 +758,7 @@ static const T_SETTING *TableRowOf(PageSetting &p) {
     const T_SETTING *table = TableOf(p.cvar, &n);
     for (S32 i = 0; table && i < n; i++)
         if (!strcmp(table[i].cvar ? table[i].cvar : "", p.cvar)) {
-            p.def.fresh = p.def.classic = (int)table[i].def;
+            p.def.fresh = p.def.original = (int)table[i].def;
             return &table[i];
         }
     Menu_Trace("problem Options: no setting is named %s (kPageSettings)", p.cvar);

@@ -147,8 +147,8 @@ const Page kMenuGamePages[3] = {NO_ROWS("game menu"), NO_ROWS("load game"), NO_R
 
 // The preset row has no page here yet (M4); its text, should anything ask, names the preset.
 const char *Menu_FormatPresetRow(char *buf, size_t n, int preset, bool changed, int lang) {
-    static const MenuText kNames[2][2] = {{LABEL(MENU_LABEL_MODERN), LABEL(MENU_LABEL_MODERN_CHANGED)},
-                                          {LABEL(MENU_LABEL_CLASSIC), LABEL(MENU_LABEL_CLASSIC_CHANGED)}};
+    static const MenuText kNames[2][2] = {{LABEL(MENU_LABEL_IMPROVED), LABEL(MENU_LABEL_IMPROVED_CHANGED)},
+                                          {LABEL(MENU_LABEL_ORIGINAL), LABEL(MENU_LABEL_ORIGINAL_CHANGED)}};
     snprintf(buf, n, "%s: %s", MenuText_In(LABEL(MENU_LABEL_PRESET), lang),
              MenuText_In(kNames[preset ? 1 : 0][changed ? 1 : 0], lang));
     return buf;

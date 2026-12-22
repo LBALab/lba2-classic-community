@@ -5,8 +5,8 @@
 //
 // A text is asked for in a language. 0, English, is what `state`, the trace and the scripts
 // name a thing by, so they read the same whatever language is drawn; the Text language
-// (Ui_Lang) is what is drawn and measured. A text built of parts ("Modern (current)",
-// "Preset: Modern") is built from the parts in the one language, never taken apart again.
+// (Ui_Lang) is what is drawn and measured. A text built of parts ("Improved (current)",
+// "Preset: Improved") is built from the parts in the one language, never taken apart again.
 #pragma once
 
 #include "MENU_HELP.H"

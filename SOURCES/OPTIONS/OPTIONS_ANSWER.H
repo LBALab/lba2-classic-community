@@ -31,7 +31,7 @@ void Options_GameSoundPageClose(S32 wasPaused);
 // screen's size and Fullscreen go through the host door (Host_StepScreen, Host_SetFullscreen).
 // The sizes the Resolution row steps through, read in one go: how many, the place of the size
 // in use (-1 off the list, set from the console or the command line), that size, whether it is
-// the 640x480 Classic anchor, and whether it is above 480 rows, which is not finished yet.
+// the 640x480 Original anchor, and whether it is above 480 rows, which is not finished yet.
 struct GameScreen {
     int count;
     int at;
