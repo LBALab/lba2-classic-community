@@ -163,6 +163,12 @@ Set with `varname value`, read with `get varname`. A bare `varname` prints a num
 | **fix_terrain_seams** | bool | Retail fix: hairline seams show between the cubes of the outdoor ground. On, the terrain, sea and sky draw on the 1997 integer path. Setting it switches `fix_retail` to 2. |
 | **fix_jetpack_turn** | bool | Retail fix: the Super Jetpack can't turn while it comes down from a height to its float level. Setting it switches `fix_retail` to 2. |
 | **fix_bazaar_holomap** | bool | Retail fix: the holomap bought at the Desert bazaar can't be used, and is for sale again on the next visit. Setting it switches `fix_retail` to 2. |
+| **gfx_detail** | int | Detail level, 0 to 3 (default): 0 no rain, animated sea or horizon; 1 adds the horizon; 2 the rain; 3 the animated sea. Applied at once, and sets `gfx_shadow`. `DetailLevel` in `lba2.cfg`. |
+| **gfx_shadow** | int | Shadows: 0 none, 1 characters, 2 and objects thrown or dropped, 3 all. The detail level sets it again on entering play, on leaving Options and when `gfx_detail` is written, so it lasts until then. `Shadow` in `lba2.cfg`. |
+| **gfx_movie_size** | bool | Size movies play at: 0 original size, centred; 1 fit to screen (default). `FullScreen` in `lba2.cfg`. |
+| **gfx_fullscreen** | bool | The window: 0 windowed, 1 fullscreen (default). Switches at once. `DisplayFullScreen` in `lba2.cfg`. |
+| **movie_camera** | bool | Movie camera: the scripted camera shots outdoors that a scene does not force. 1 on (default). `AllCameras` in `lba2.cfg`. |
+| **menu_mouse** | bool | The mouse in today's menus, 1 on (default). `MenuMouse` in `lba2.cfg`. |
 | **gfx_fov** | bool | Exterior view: 0 the fixed focal (a taller frame shows more world), 1 keep the 1997 vertical view (detail grows with the height). Sets the projection again in an exterior. Listed in More options (Graphics). See [GFX_OPTIONS.md](GFX_OPTIONS.md). |
 | **gfx_iso_view** | int | Interior view: 0 the 1997 pixel scale (a taller frame shows more room), 1 keep the 1997 view (the room grows with the height), 2 the same in whole steps (default 1). Not under `GpuScene`. Redraws the room in an interior. Listed in More options (Graphics). See [GFX_OPTIONS.md](GFX_OPTIONS.md). |
 | **gfx_picture_size** | int | Size of the pictures shown with dialogue: 0 original size (640x480, centred), 1 fit to screen (default). Takes effect at the next picture. Listed in More options (Graphics). See [GFX_OPTIONS.md](GFX_OPTIONS.md). |

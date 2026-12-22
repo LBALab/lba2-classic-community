@@ -12,6 +12,9 @@ table to the settings tables (SOURCES/SETTINGS.H):
 
 - every row with a key has one entry, and every entry names a row;
 - a row with no key shares its value with a keyed row (cam_follow is FollowCamera);
+- every row with a key can be set from the console: it has a console name, shares its
+  value with a row that has one, or has a command named as its key is, in lower case
+  (vsync, fixedtimestep);
 - a row that belongs to a feature is no further in than that feature;
 - a switch says its value from before, SETTING_BEFORE(v), and a tuning value names
   its feature;
@@ -48,6 +51,9 @@ PAGES_FILE = os.path.join("SOURCES", "OPTIONS", "OPTIONS_PAGES.CPP")
 PAGE_TABLES = {"kLangRows": "CAT_LANG", "kDisplayRows": "CAT_DISPLAY", "kSoundRows": "CAT_SOUND",
                "kControlsRows": "CAT_CONTROLS", "kAdvancedRows": "CAT_ADVANCED"}
 PAGE_SETTING_RE = re.compile(r'\{\s*(S_\w+)\s*,\s*"(\w+)"')
+
+COMMANDS_FILE = os.path.join("SOURCES", "CONSOLE", "CONSOLE_CMD.CPP")
+COMMAND_RE = re.compile(r'\bConsole_RegisterCommand(?:Ex)?\s*\(\s*"(\w+)"')
 
 # T_SETTING's fields (SOURCES/SETTINGS.H).
 KEY_FIELD, VALUE_FIELD, RECORD_FIELD = 0, 3, 13
@@ -162,6 +168,15 @@ def page_cvars(root: str, errors: list[str]):
     return out
 
 
+def console_commands(root: str) -> set[str]:
+    """The commands CONSOLE_CMD.CPP registers by a literal name."""
+    try:
+        with open(os.path.join(root, COMMANDS_FILE), encoding="utf-8", errors="replace") as fh:
+            return set(COMMAND_RE.findall(before.blank_comments(fh.read())))
+    except OSError:
+        return set()
+
+
 def version_of(root: str):
     try:
         with open(os.path.join(root, "VERSION"), encoding="utf-8") as fh:
@@ -206,6 +221,13 @@ def main(argv: list[str]) -> int:
             errors.append(f"{r['where']}: {r['key']} has no entry in kFields ({FIELDS_FILE}); say its "
                           "ring, role, feature, whether it changes play, its page and the release it "
                           "came in")
+
+    commands = console_commands(root)
+    named = {r["value"] for r in rows if r["cvar"]}
+    for r in rows:
+        if r["key"] and r["value"] not in named and r["key"].lower() not in commands:
+            errors.append(f"{r['where']}: {r['key']} cannot be set from the console; give its row a "
+                          f"console name, or register a command named {r['key'].lower()}")
 
     for e in entries:
         key, where = e["key"], e["where"]
