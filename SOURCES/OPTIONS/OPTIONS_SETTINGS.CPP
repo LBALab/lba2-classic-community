@@ -155,10 +155,11 @@ static const RowDef kRowDefs[] = {
 // from it at run time.
 //
 // The ring is how far a feature has come (docs/ARCHITECTURE.md): none for the 1997 game's own
-// settings, the core the port needs to run and the retail fixes; Shell for what the Improved
-// preset turns on; Experimental for the rest. A ring says nothing of the default: a feature
-// HD needs is on by default and still Experimental. A row that belongs to a feature is no
-// further in than that feature. More options tags the Experimental rows (AddRow).
+// settings, the core the port needs to run and the retail fixes; Shell for what the port
+// stands behind; Experimental for the rest. A ring says nothing of the default: a feature HD
+// needs is on by default and still Experimental, and the Auto camera is in Shell and off. A
+// row that belongs to a feature is no further in than that feature. More options tags the
+// Experimental rows (AddRow).
 enum FieldRing { RING_NONE,
                  RING_SHELL,
                  RING_EXPERIMENTAL };
@@ -230,10 +231,11 @@ static const Field kFields[] = {
     {"InteriorView",                  RING_EXPERIMENTAL, ROLE_SETTING, NULL,           false, CAT_DISPLAY,  "0.14.0"},
     {"PictureSize",                   RING_EXPERIMENTAL, ROLE_SETTING, NULL,           false, CAT_DISPLAY,  "0.14.0"},
     {"MenuSystem",                    RING_EXPERIMENTAL, ROLE_SETTING, NULL,           false, CAT_LANG,     "0.14.0"},
-    // The cameras: the Auto camera outdoors and the interior follow.
-    {"FollowCamera",                  RING_EXPERIMENTAL, ROLE_SWITCH,  NULL,           false, CAT_CONTROLS, "0.9.0"},
+    // The cameras: the Auto camera outdoors, in Shell (#839), and the interior follow.
+    {"FollowCamera",                  RING_SHELL,        ROLE_SWITCH,  NULL,           false, CAT_CONTROLS, "0.9.0"},
     {"FollowCameraInterior",          RING_EXPERIMENTAL, ROLE_SWITCH,  NULL,           false, CAT_CONTROLS, "0.14.0"},
-    // The Auto camera's behaviours and tuning values, which the presets put back.
+    // The Auto camera's behaviours and tuning values, which the presets put back. They stay
+    // Experimental until each has stopped changing.
     {"FollowCamReengageFrames",       RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
     {"FollowCamDriftDivisor",         RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
     {"FollowCamSceneCarry",           RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.13.0"},
@@ -254,20 +256,20 @@ static const Field kFields[] = {
     {"FollowCamShotBlendMs",          RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.13.0"},
     // How the mouse and the right stick move the Auto camera: the player's feel, which no
     // preset sets.
-    {"MouseCamera",                   RING_EXPERIMENTAL, ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
-    {"MouseCameraDrag",               RING_EXPERIMENTAL, ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
-    {"MouseSensitivityX",             RING_EXPERIMENTAL, ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
-    {"MouseSensitivityY",             RING_EXPERIMENTAL, ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
-    {"MouseInvertY",                  RING_EXPERIMENTAL, ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
-    {"MouseCameraDivisor",            RING_EXPERIMENTAL, ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
-    {"ManualCameraSmoothing",         RING_EXPERIMENTAL, ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
-    {"FollowCamOrbitGlide",           RING_EXPERIMENTAL, ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.13.0"},
-    {"GamepadCameraAnalog",           RING_EXPERIMENTAL, ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
-    {"GamepadCameraSensX",            RING_EXPERIMENTAL, ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
-    {"GamepadCameraSensY",            RING_EXPERIMENTAL, ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
-    {"GamepadCameraInvertY",          RING_EXPERIMENTAL, ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
-    {"GamepadCamMaxBeta",             RING_EXPERIMENTAL, ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
-    {"GamepadCamMaxAlpha",            RING_EXPERIMENTAL, ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
+    {"MouseCamera",                   RING_SHELL,        ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
+    {"MouseCameraDrag",               RING_SHELL,        ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
+    {"MouseSensitivityX",             RING_SHELL,        ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
+    {"MouseSensitivityY",             RING_SHELL,        ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
+    {"MouseInvertY",                  RING_SHELL,        ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
+    {"MouseCameraDivisor",            RING_SHELL,        ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
+    {"ManualCameraSmoothing",         RING_SHELL,        ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
+    {"FollowCamOrbitGlide",           RING_SHELL,        ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.13.0"},
+    {"GamepadCameraAnalog",           RING_SHELL,        ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
+    {"GamepadCameraSensX",            RING_SHELL,        ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
+    {"GamepadCameraSensY",            RING_SHELL,        ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
+    {"GamepadCameraInvertY",          RING_SHELL,        ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
+    {"GamepadCamMaxBeta",             RING_SHELL,        ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
+    {"GamepadCamMaxAlpha",            RING_SHELL,        ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
     // Scenes kept as they were left: a change to the game's rules.
     {"SceneKeep",                     RING_EXPERIMENTAL, ROLE_SWITCH,  NULL,           true,  CAT_ADVANCED, "0.14.0"},
     {"SceneKeepIndoors",              RING_EXPERIMENTAL, ROLE_SWITCH,  "SceneKeep",    true,  CAT_ADVANCED, "0.14.0"},

@@ -139,13 +139,13 @@ engine. lba2cc does not carry these over:
    preset sets to its value from before. A row hidden from view is not a setting switched off:
    whatever reads the setting checks it. One menu for every preset also keeps a config
    reproducible without its menu state (EPmager on #838).
-2. **Shell offers choices, More options holds the tuning** (principle 7). The Auto camera, once
+2. **Shell offers choices, More options holds the tuning** (principle 7). The Auto camera,
    in Shell, is one or two rows; its tuning values are on the More options page. The same for the
    graphics filters.
 3. **Promise only what you test** (principle 7). The Improved preset is the defaults, so what it
    promises is what a fresh install plays. A setting goes on by default only with the evidence
-   [moving inward](../ARCHITECTURE.md#moving-inward) asks for, and since Improved turns every Shell
-   switch on, the Shell settings are also tested all on at once.
+   [moving inward](../ARCHITECTURE.md#moving-inward) asks for, and the Shell settings are also
+   tested all on at once.
 4. **Every row is one more to test** (principle 6). A page opens when it has rows to hold:
    Gameplay opens with its second row, and until then Fix retail bugs is listed in More options
    and, in the new menu, on Advanced and reset.
@@ -221,15 +221,15 @@ the player's own values differ from it ("Preset: Improved, changed"): computed, 
 | **Original** | Every switch the port added at its value from before, and Fix retail bugs on No: the 1997 CD release's rules. The publisher logo as the release declares it. |
 | **Improved** | Every switch at its default: what a fresh install gets. Retail fixes on, no publisher logo, and a port feature on once it has moved on by default. |
 
-The question a player answers is the original's rules or the port's. Shell is what the Improved
-preset turns on: a switch reaches Shell and the preset together, by going on by default with the
-evidence [moving inward](../ARCHITECTURE.md#moving-inward) asks for (decided 2026-12-10). So there
-is no third preset between the two; an Experimental setting a player wants is turned on by its
-row.
+The question a player answers is the original's rules or the port's. A switch reaches Shell on the
+evidence [moving inward](../ARCHITECTURE.md#moving-inward) asks for, and Improved in a later step,
+by going on by default (decided 2026-12-22; until then the two were one step). There
+is no third preset between the two; a Shell switch that is still off, or an Experimental setting,
+is turned on by its row.
 
 Today the two differ in Fix retail bugs alone: every switch the port added is off by default,
-which is its value from before, and nothing is in Shell yet (the Auto camera is Experimental
-until #839). The views HD needs are on by default but are the player's screen, which no preset
+which is its value from before. The Auto camera is in Shell and still off (#839 tracks what is
+left before it goes on). The views HD needs are on by default but are the player's screen, which no preset
 sets. The publisher logo will be the second difference.
 
 Improved is the preset a fresh install plays, and nobody is asked to choose (decided 2026-11-16).
@@ -1064,9 +1064,9 @@ language"). Grouped by category, most would fall under Controls and camera. A ro
 Experimental ring carries an "experimental" tag after its name, and its help starts
 "Experimental:". A group whose rows are all in that ring carries the tag once, on its head, and
 its rows go without; a mixed group tags its rows (decided 2026-12-22). The tag is the only one:
-Shell rows and rows in no ring have none. Today the heads of the Auto camera, Graphics and Scenes
-carry it, and all rows but the first of the mouse and the gamepad; the ring field gives the tag, so a setting that moves inward loses
-it with no change to the page. An experiment then needs no hand-made row and no translations. It
+Shell rows and rows in no ring have none. Today the heads of the Auto camera (its tuning values), Graphics and
+Scenes carry it, and no group is mixed; the ring field gives the tag, so a setting that moves
+inward loses it with no change to the page. An experiment then needs no hand-made row and no translations. It
 is a dense table in the 8x8 font, like the key binding screen.
 
 ### Controls

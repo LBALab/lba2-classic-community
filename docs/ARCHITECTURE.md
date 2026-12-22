@@ -94,7 +94,7 @@ polyrec/projrec harnesses before the next. No rewrite.
 The rings, the core and the platform tiers below follow from the principles in
 [PRINCIPLES.md](PRINCIPLES.md). When a case comes up that no rule covers, reason from those.
 
-![Four nested rings: inner core (the game) inside outer core (the platform) inside Shell inside Experimental; features such as the Auto camera, HD and LBA1 move inward](images/rings.svg)
+![Four nested rings: inner core (the game) inside outer core (the platform) inside Shell inside Experimental; the Auto camera is in Shell, and features such as HD and LBA1 move inward](images/rings.svg)
 
 Settings grow in two rings around the core, Shell inside Experimental. **Original**, the game
 as a 1997 player met it, is not a ring but the reference: every setting the port added at its
@@ -104,9 +104,10 @@ the mouse confine), have none. Original stays reachable: with the settings off t
 the original, and a change that breaks that is a regression, whichever ring it came from.
 
 A ring says how far along a feature is, and nothing else. **Shell** is what the port stands
-behind: the switches the Improved preset turns on, each tested. **Experimental** is anything
-else, and comes out without ceremony. A ring says nothing of the default either: the exterior
-and interior views are on by default because HD needs them, and are Experimental with it.
+behind: features that are tested and that we fix when they break, on by default or not.
+**Experimental** is anything else, and comes out without ceremony. A ring says nothing of the
+default: the exterior and interior views are on by default because HD needs them, and are
+Experimental with it, while the Auto camera is in Shell and off by default.
 
 Whether a setting changes the game's rules is a property of its own, not a ring: Quake III
 marks such a variable with a flag, `CVAR_CHEAT`, wherever it sits
@@ -155,8 +156,7 @@ needs evidence, and the core needs a Decision. Before 1.0 a feature the port add
 Experimental: moving inward is one field in a PR, moving outward takes back what players were
 told is settled.
 
-Things move inward on evidence, and moving a switch into Shell puts it on in the Improved preset.
-The PR that moves it brings:
+Things move inward on evidence. The PR that moves one into Shell brings:
 
 1. Measure what it changes, on the data players have.
 2. With it off, nothing changes ([test_ring_off_is_gone.sh](../tests/automation/test_ring_off_is_gone.sh)).
@@ -167,10 +167,14 @@ The PR that moves it brings:
 4. Anything judged by feel gets a play test, read back from its trace.
 5. The values that move in with it have kept their defaults for a release.
 
+Going on by default is a step of its own, after Shell: it is what puts a switch in the Improved
+preset, so what a new player gets changes. It takes a release in Shell, a play test on the
+defaults as they are then, and the known defects a new player would meet settled first.
+
 What moves inward is a choice a player makes, not every value behind it. A setting that belongs
 to a feature, a tuning value or a part, is never further in than that feature, but may stay
-further out: the Auto camera can become one Shell switch while the values that tune it stay
-Experimental, each moving in once it has stopped changing.
+further out: the Auto camera is in Shell with how the mouse and the stick drive it, while the
+values that tune it stay Experimental, each moving in once it has stopped changing.
 
 A switch that a feature needs on, as HD needs the exterior and interior views, retires instead
 of moving in. It can go once its feature is in Shell and has shipped a release there, and a test
