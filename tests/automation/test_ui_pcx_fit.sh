@@ -11,7 +11,7 @@
 # The movies' own size (FullScreen) has no say: every capture runs with it set the other way.
 #
 # Fixture: Citadel's "Cross-section of Twinsun" (pcx 18, text 226: the script's
-# pcx_mess_obj(18, 0, 0, 226)), over Anon1's Citadel text bank. Four captures:
+# pcx_mess_obj(18, 0, 0, 226)), over Anon1's Citadel text bank. The captures:
 #   1. 640x480: matches the golden. Both settings are the same layout there.
 #   2. 1280x720, original size: the centred 640x480 crop matches the golden, and
 #      everything around it is black.
@@ -20,6 +20,8 @@
 #      pixels scaled nearest-neighbour, pixel for pixel.
 #   4. 1280x1024, fit: the picture fills the width (1280x960 at y 32) with black
 #      bands above and below, checked the same way.
+#   5. 320x200, smaller than the picture: both settings scale it down to fit, the same
+#      frame. The narrow text box leaves a line of one word, which divided by zero.
 #
 # Regenerate the golden with: LBA2_UI_REGEN=1 bash tests/automation/test_ui_pcx_fit.sh
 # Tier: medium
@@ -63,6 +65,8 @@ fi
 capture 1280x720 0 "$WORK/orig720.png"
 capture 1280x720 1 "$WORK/fit720.png"
 capture 1280x1024 1 "$WORK/fit1024.png"
+capture 320x200 0 "$WORK/orig200.png"
+capture 320x200 1 "$WORK/fit200.png"
 
 problems="$(python3 - "$GOLDEN" "$WORK" <<'EOF'
 import sys
@@ -125,9 +129,14 @@ tall = load('fit1024.png')
 black_outside(tall, (0, 32, 1280, 992), '1280x1024 fit')
 scaled_matches(tall, (0, 32, 1280, 992), (640, 540, 1280, 960), '1280x1024 fit')
 
+small = load('fit200.png')
+black_outside(small, (27, 0, 293, 200), '320x200 fit')
+if load('orig200.png').tobytes() != small.tobytes():
+    out.append('320x200: original size, which does not fit the frame, differs from fit')
+
 print('\n'.join(out))
 EOF
 )"
 [ -z "$problems" ] || fail "a dialogue picture:
 $problems"
-pass "640x480 matches its golden; at 1280x720 original size is the centred 640x480, fit fills the height with the picture scaled; at 1280x1024 fit fills the width"
+pass "640x480 matches its golden; at 1280x720 original size is the centred 640x480, fit fills the height with the picture scaled; at 1280x1024 fit fills the width; at 320x200 both scale it down"

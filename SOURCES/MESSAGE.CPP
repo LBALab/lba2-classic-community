@@ -145,9 +145,7 @@ static S32 DialLetterboxInset(void) {
 
     if (!Dial_Letterbox)
         return 0;
-    if (!PictureSize)
-        return UI_HCANVAS_OFS;
-    Video_ComputePictureRect((int)ModeDesiredX, (int)ModeDesiredY, 1, &w, &h, &x0, &y0);
+    Video_ComputePictureRect((int)ModeDesiredX, (int)ModeDesiredY, (int)PictureSize, &w, &h, &x0, &y0);
     return (S32)x0;
 }
 
@@ -164,9 +162,7 @@ static S32 DialLetterboxInsetY(void) {
 
     if (!Dial_Letterbox)
         return 0;
-    if (!PictureSize)
-        return UI_VCENTER_OFS;
-    Video_ComputePictureRect((int)ModeDesiredX, (int)ModeDesiredY, 1, &w, &h, &x0, &y0);
+    Video_ComputePictureRect((int)ModeDesiredX, (int)ModeDesiredY, (int)PictureSize, &w, &h, &x0, &y0);
     return (S32)y0;
 }
 
@@ -1922,8 +1918,9 @@ void GetNextLine() {
     if (NbSpace)
         NbSpace--; // Ne doit jamais arrive :-]
 
-    if ((*PtDial != 0)  // Derniere Ligne ou Ligne seule
-        AND(flag == 1)) // Pas tout le temps, c'est a c...
+    if ((*PtDial != 0) // Derniere Ligne ou Ligne seule
+        AND(flag == 1) // Pas tout le temps, c'est a c...
+        AND NbSpace)   // one word, in a narrow box: no space to widen
     {
         dx = DialMaxSize - SizeLine;
         dd = dx / NbSpace;

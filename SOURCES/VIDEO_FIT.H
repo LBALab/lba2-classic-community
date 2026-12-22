@@ -55,7 +55,9 @@ static inline void Video_ComputeCineRect(int modeX, int modeY, int fitToFrame,
    apart from the movies' flag, the 1997 game's own:
 
      0 - original size: the picture unscaled, centred, as Image_LoadCentered
-         puts it (the offsets are its own, so the two agree at every size).
+         puts it (the offsets are its own, so the two agree at every size it
+         fits). A frame smaller than the picture gets it fitted instead: at its
+         own size it would be written past the frame.
 
      1 - fit to screen: the largest uniform scale that fits 640x480 inside
          modeX x modeY, then centred; the limiting axis is filled exactly and
@@ -69,7 +71,7 @@ static inline void Video_ComputePictureRect(int modeX, int modeY, int fitToFrame
     int w = 640;
     int h = 480;
 
-    if (fitToFrame) {
+    if (fitToFrame || modeX < w || modeY < h) {
         if (modeX * 480 <= modeY * 640) { /* width limits: letterbox */
             w = modeX;
             h = modeX * 480 / 640;

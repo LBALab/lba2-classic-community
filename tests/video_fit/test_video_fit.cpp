@@ -119,6 +119,10 @@ int main() {
         {"pic orig 640x480", 640, 480, 0, 640, 480, 0, 0},
         {"pic orig 1280x720", 1280, 720, 0, 640, 480, 320, 120},
         {"pic orig 1920x1080", 1920, 1080, 0, 640, 480, 640, 300},
+        /* original size on a frame it does not fit: scaled down, as at fit */
+        {"pic orig 320x200", 320, 200, 0, 266, 200, 27, 0},
+        {"pic orig 512x384", 512, 384, 0, 512, 384, 0, 0},
+        {"pic orig 1280x400", 1280, 400, 0, 533, 400, 373, 0},
         /* fit: the limiting axis filled, the other boxed */
         {"pic fit 640x480", 640, 480, 1, 640, 480, 0, 0},
         {"pic fit 848x480", 848, 480, 1, 640, 480, 104, 0},   /* already fills the height */
