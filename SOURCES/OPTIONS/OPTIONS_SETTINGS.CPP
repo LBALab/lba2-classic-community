@@ -88,7 +88,9 @@ static const char *InLang(const char *english, int lang) {
 // Rows with a console name that today's Options pages already show, or that come to More
 // options at a later step: they are not listed.
 static const char *const kNotListed[] = {
-    "gfx_dither", "gfx_texfilter", "gfx_presentfilter",                       // Display
+    "gfx_dither", "gfx_texfilter", "gfx_presentfilter", "gfx_fullscreen",     // Display
+    "gfx_detail", "gfx_shadow", "gfx_movie_size", "movie_camera",             // 1997's own
+    "menu_mouse",                                                             // lba2.cfg only
     "snd_wave", "snd_voice", "snd_music", "snd_master", "snd_reverse_stereo", // Volume, Advanced
     "cam_follow", "cam_interior",                                             // Camera
     "menu_system",                                                            // M3, with the tags
@@ -643,8 +645,7 @@ static void DitherStep(int dir) { Options_GameRenderStep(1, dir); }
 static int ScalingValue() { return Options_GameRenderValue(2); }
 static void ScalingStep(int dir) { Options_GameRenderStep(2, dir); }
 // Movie camera is lba2.cfg's AllCameras, today's Advanced options row, the 1997 scenario
-// cameras. Its row has no console name, so it is found by its key. It turns between 0 and 1:
-// a hand-written 2 reads On and turns to 0, where today's row makes it 3.
+// cameras (movie_camera in the console), found by its key.
 static const T_SETTING *MovieCameraRow() {
     static const T_SETTING *row = ConfigFile_Setting("AllCameras");
     static bool told;

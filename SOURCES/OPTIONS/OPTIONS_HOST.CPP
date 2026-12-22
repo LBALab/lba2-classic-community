@@ -89,7 +89,7 @@ static bool KeyDown(U32 code) { return code && CheckKey(code); }
 // as it leaves today's menu.
 static bool MenusDown(int k) { return k == KEY_ESC && (Input & I_MENUS) != 0; }
 
-static bool s_rightHeld;
+static bool s_leftHeld, s_rightHeld; // the buttons themselves, with the menu mouse off too
 
 // A window made again or resized (a renderer switched, the screen's size changed, Fullscreen
 // toggled, the player resized it) sends motion of its own with the mouse where it was, which
@@ -104,7 +104,10 @@ struct PointerWindowKey {
 static PointerWindowKey s_window;
 static int s_settle;
 
+// With the menu mouse off (MenuMouse) the pointer is read and dropped, so the menu takes the
+// keys and the pad alone, as today's does, and nothing done meanwhile lands once it is on.
 static void ReadPointer() {
+    const bool on = Options_GameMenuMouse();
     bool moved = MouseConsumeMotionFlag();
     PointerWindowKey now = {(U32)ModeDesiredX, (U32)ModeDesiredY, 0, 0, Window_Surface()};
     if (!Window_DrawableSize(&now.pw, &now.ph))
@@ -120,16 +123,21 @@ static void ReadPointer() {
     }
     moved = moved && ((S32)MouseX != s_ptr.x || (S32)MouseY != s_ptr.y);
     const bool wasHeld = s_ptr.held;
-    s_ptr.moved = moved;
+    const bool left = (Click & 1) != 0;
+    s_ptr.moved = on && moved;
     s_ptr.x = (S32)MouseX;
     s_ptr.y = (S32)MouseY;
-    s_ptr.held = (Click & 1) != 0;
+    s_ptr.held = on && left && (wasHeld || !s_leftHeld);
     s_ptr.pressed = s_ptr.held && !wasHeld;
-    s_ptr.released = !s_ptr.held && wasHeld;
+    s_ptr.released = on && !left && wasHeld;
+    s_leftHeld = left;
     const bool right = (Click & 2) != 0;
-    s_ptr.rightPressed = right && !s_rightHeld;
+    s_ptr.rightPressed = on && right && !s_rightHeld;
     s_rightHeld = right;
-    s_ptr.wheel = ConsumeMouseWheelY();
+    const S32 wheel = ConsumeMouseWheelY();
+    s_ptr.wheel = on ? wheel : 0;
+    if (!on)
+        s_lastPointer = POINTER_NONE;
     if (s_ptr.moved || s_ptr.pressed || s_ptr.rightPressed || s_ptr.wheel) {
         s_lastPad = false;
         s_lastPointer = LastInputWasTouch ? POINTER_TOUCH : POINTER_MOUSE;
@@ -176,7 +184,8 @@ void Options_HostReset() {
     s_rightHeld = (Click & 2) != 0;
     s_ptr.x = (S32)MouseX;
     s_ptr.y = (S32)MouseY;
-    s_ptr.held = (Click & 1) != 0;
+    s_leftHeld = (Click & 1) != 0;
+    s_ptr.held = s_leftHeld && Options_GameMenuMouse();
     ConsumeMouseWheelY();
     s_raw = 0;
 }

@@ -60,7 +60,8 @@ def fields(*entries):
 
 SWITCH = row("Feature", "Feature", cvar="feat")
 TUNE = row("Tune", "Tune", before="SETTING_BEFORE_NONE", cvar="feat_tune")
-OWN = row("Volume", "Volume", record="SETTING_NOT_RECORDED", before="SETTING_BEFORE_NONE")
+OWN = row("Volume", "Volume", record="SETTING_NOT_RECORDED", before="SETTING_BEFORE_NONE", cvar="vol")
+UNNAMED = row("Volume", "Volume", record="SETTING_NOT_RECORDED", before="SETTING_BEFORE_NONE")
 ALIAS = row(None, "Feature", cvar="feat_alias")
 
 E_SWITCH = entry("Feature")
@@ -75,6 +76,14 @@ CASES = [
     ("clean", CLEAN_TABLE, CLEAN_FIELDS, "0.14.0-dev", True, "clean (3 entries"),
     ("a row with no key that aliases a keyed row passes", table(SWITCH, TUNE, OWN, ALIAS), CLEAN_FIELDS,
      "0.14.0", True, "clean (3 entries for 4"),
+    ("a row the console cannot set", table(SWITCH, TUNE, UNNAMED), CLEAN_FIELDS, "0.14.0", False,
+     "Volume cannot be set from the console"),
+    ("a row named through a keyless one passes", table(SWITCH, TUNE, UNNAMED, row(None, "Volume", cvar="vol")),
+     CLEAN_FIELDS, "0.14.0", True, "clean (3 entries for 4"),
+    ("a row with a command of its own passes", table(SWITCH, TUNE, UNNAMED), CLEAN_FIELDS, "0.14.0", True,
+     "clean (3 entries", PAGES, '    Console_RegisterCommandEx("volume", cmd_volume, "help");\n'),
+    ("a commented-out command is not one", table(SWITCH, TUNE, UNNAMED), CLEAN_FIELDS, "0.14.0", False,
+     "Volume cannot be set from the console", PAGES, '    // Console_RegisterCommand("volume", cmd_volume);\n'),
     ("a row with no entry", CLEAN_TABLE, fields(E_SWITCH, E_OWN), "0.14.0", False, "Tune has no entry"),
     ("a second entry", CLEAN_TABLE, fields(E_SWITCH, E_TUNE, E_OWN, E_SWITCH), "0.14.0", False,
      "Feature has a second entry"),
@@ -131,7 +140,7 @@ CASES = [
 ]
 
 
-def run_case(name, table_src, fields_src, version, expect_pass, needle, pages_src=PAGES):
+def run_case(name, table_src, fields_src, version, expect_pass, needle, pages_src=PAGES, commands_src=""):
     with tempfile.TemporaryDirectory() as tmp:
         os.makedirs(os.path.join(tmp, "SOURCES", "OPTIONS"))
         with open(os.path.join(tmp, "SOURCES", "T.CPP"), "w") as fh:
@@ -140,6 +149,9 @@ def run_case(name, table_src, fields_src, version, expect_pass, needle, pages_sr
             fh.write(fields_src)
         with open(os.path.join(tmp, "SOURCES", "OPTIONS", "OPTIONS_PAGES.CPP"), "w") as fh:
             fh.write(pages_src)
+        os.makedirs(os.path.join(tmp, "SOURCES", "CONSOLE"))
+        with open(os.path.join(tmp, "SOURCES", "CONSOLE", "CONSOLE_CMD.CPP"), "w") as fh:
+            fh.write(commands_src)
         with open(os.path.join(tmp, "VERSION"), "w") as fh:
             fh.write(version + "\n")
         r = subprocess.run([sys.executable, CHECKER, "--root", tmp], capture_output=True, text=True)

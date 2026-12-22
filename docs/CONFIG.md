@@ -177,8 +177,8 @@ here, it does four. This is the vocabulary behind the "Clamping / notes" column 
 |------|---------|-------------|
 | `SETTING_CLAMP` | move it to the nearer bound | DetailLevel |
 | `SETTING_OR_DEFAULT` | out of range counts as unset, so the default stands | FullScreen, TextureFilter |
-| `SETTING_TRUTHY` | any non-zero is on | FollowCamGround |
-| `SETTING_RAW` | no range at all; whatever the file said stands | AllCameras, Shadow |
+| `SETTING_TRUTHY` | any non-zero is on | FollowCamGround, AllCameras |
+| `SETTING_RAW` | no range at all; whatever the file said stands | none today |
 
 Picking the wrong one is invisible to a normal config: a file the engine wrote holds only in-range
 values, so the rules can only differ on a value the engine did not write. They are covered by a host

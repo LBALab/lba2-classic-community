@@ -12,6 +12,13 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Display & render
 
+- The console can set the original game's own options and two of the port's that
+  only `lba2.cfg` or a menu could: `gfx_detail`, `gfx_shadow`,
+  `gfx_movie_size`, `movie_camera`, `gfx_fullscreen` and `menu_mouse`.
+
+- `MenuMouse: 0` turns the mouse and touch off in the new menu too, as it does in
+  today's.
+
 - The Auto camera holds its direction when Twinsen turns, and comes back
   behind him as he walks. Turning on the spot, or a boat turning at a dock,
   no longer swings the camera round; in the demo's Otringal harbour it used to

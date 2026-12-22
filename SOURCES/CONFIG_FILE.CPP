@@ -11,6 +11,7 @@
 #include "FOLLOWCAM.H"       /* the Auto camera's settings */
 #include "FOLLOWCAM_CFG.H"   /* and their defaults */
 #include "GAMEMENU.H"        /* SetDetailLevel, MenuSystemChoice */
+#include "GAMEMENU_MOUSE.H"  /* MenuMouse_Changed */
 #include "INPUT.H"           /* Read/WriteInputConfig, Read/WriteGamepadConfig */
 #include "JOYSTICK.H"        /* JoystickDeadzone */
 #include "MOUSE_CAPTURE.H"   /* MouseConfine */
@@ -126,6 +127,11 @@ S32 ConfigFile_PresentFilterInUse(void) {
     return PresentFilterInUse;
 }
 
+/* The window follows a runtime write, as it does the menus' Fullscreen row. */
+static void ApplyDisplayFullScreen(S32 on) {
+    SetWindowFullscreen(on != FALSE);
+}
+
 /* MainLoop derives Shadow, RainEnable and the sea and horizon from DetailLevel on
    entry, so a value set after that, by a replay borrowing the recording's, only
    counts once they are derived again. RainEnable matters to a replay: rain draws
@@ -218,10 +224,15 @@ static void ApplyGpuScene(S32 on) {
  * settings (its LBA2.CFG), so they have no value from before. FullScreen is the
  * size movies play at, not the window. */
 static const T_SETTING BootSettings[] = {
-    {"Shadow", NULL, NULL, &Shadow, SETTING_RAW, 3, SETTING_MIN_NONE, SETTING_MAX_NONE, NULL, NULL, NULL, NULL, NULL,
+    {"Shadow", NULL, "gfx_shadow", &Shadow, SETTING_CLAMP, 3, 0, 3, NULL, NULL, NULL, NULL,
+     "Shadows: 0 none, 1 characters, 2 and objects thrown or dropped, 3 all. gfx_detail sets it again when it is "
+     "applied: on entering play, on leaving Options",
      SETTING_NOT_RECORDED, SETTING_BEFORE_NONE},
-    {"AllCameras", NULL, NULL, &AllCameras, SETTING_RAW, TRUE, SETTING_MIN_NONE, SETTING_MAX_NONE, NULL, NULL, NULL,
-     NULL, NULL, SETTING_RECORDED, SETTING_BEFORE_NONE},
+    /* Not a cam_ name: those are the Auto camera's, which are watched and not played, and
+       this decides whether a scene's scripted shots fire. */
+    {"AllCameras", NULL, "movie_camera", &AllCameras, SETTING_TRUTHY, TRUE, 0, 1, NULL, NULL, NULL, NULL,
+     "Movie camera: the scripted camera shots outdoors that a scene does not force (0 off, 1 on)", SETTING_RECORDED,
+     SETTING_BEFORE_NONE},
     /* User-facing name: "Auto camera" (menu/docs); the legacy spelling is read
        so an existing cfg keeps working. The camera module owns its cvar.
        The value from before is on this row, not on cam_follow's: `settings_before`
@@ -230,14 +241,16 @@ static const T_SETTING BootSettings[] = {
        camera fixtures need. */
     {"FollowCamera", "AutoCameraCenter", NULL, &FollowCamera, SETTING_OR_DEFAULT, FALSE, 0, 1, NULL, NULL, NULL,
      NULL, NULL, SETTING_RECORDED, SETTING_BEFORE(FALSE)},
-    {"DetailLevel", NULL, NULL, &DetailLevel, SETTING_CLAMP, MAX_DETAIL_LEVEL, 0, MAX_DETAIL_LEVEL, NULL, NULL,
-     ApplyDetailLevel, NULL, NULL, SETTING_RECORDED, SETTING_BEFORE_NONE},
-    {"FullScreen", NULL, NULL, &VideoFullScreen, SETTING_OR_DEFAULT, TRUE, 0, 1, NULL, NULL, NULL, NULL, NULL,
-     SETTING_NOT_RECORDED, SETTING_BEFORE_NONE},
+    {"DetailLevel", NULL, "gfx_detail", &DetailLevel, SETTING_CLAMP, MAX_DETAIL_LEVEL, 0, MAX_DETAIL_LEVEL, NULL, NULL,
+     ApplyDetailLevel, NULL,
+     "Detail level: 0 no rain, animated sea or horizon, 1 horizon, 2 and rain, 3 and animated sea. Sets gfx_shadow",
+     SETTING_RECORDED, SETTING_BEFORE_NONE},
+    {"FullScreen", NULL, "gfx_movie_size", &VideoFullScreen, SETTING_OR_DEFAULT, TRUE, 0, 1, NULL, NULL, NULL, NULL,
+     "Size movies play at: 0 original size (centred), 1 fit to screen", SETTING_NOT_RECORDED, SETTING_BEFORE_NONE},
     /* A window or the whole screen: how the platform shows the game, with
        nothing to switch off. */
-    {"DisplayFullScreen", NULL, NULL, &DisplayFullScreen, SETTING_OR_DEFAULT, TRUE, 0, 1, NULL, NULL, NULL, NULL, NULL,
-     SETTING_NOT_RECORDED, SETTING_BEFORE_NONE},
+    {"DisplayFullScreen", NULL, "gfx_fullscreen", &DisplayFullScreen, SETTING_OR_DEFAULT, TRUE, 0, 1, NULL, NULL,
+     ApplyDisplayFullScreen, NULL, "The window: 0 windowed, 1 fullscreen", SETTING_NOT_RECORDED, SETTING_BEFORE_NONE},
     /* The renderer the player chose, a GpuRendererBackendId value (0 =
        software). Boot reads it before InitGraphics via Renderer_LoadBootChoice.
        A boot that cannot start it draws in software for that run and keeps the
@@ -333,8 +346,8 @@ static const T_SETTING BootSettings[] = {
 static const T_SETTING MouseSettings[] = {
     /* The 1997 menus took no pointer, but this only adds a way to drive them (a
        finger on a touch screen); none of the game's behaviour goes with it. */
-    {"MenuMouse", NULL, NULL, &FlagMenuMouse, SETTING_TRUTHY, TRUE, 0, 1, NULL, NULL, NULL, NULL, NULL,
-     SETTING_RECORDED, SETTING_BEFORE_NONE},
+    {"MenuMouse", NULL, "menu_mouse", &FlagMenuMouse, SETTING_TRUTHY, TRUE, 0, 1, NULL, NULL, MenuMouse_Changed, NULL,
+     "The mouse and touch in the menus: 0 keyboard and pad only, 1 on", SETTING_RECORDED, SETTING_BEFORE_NONE},
     /* Not recorded: it changes where the cursor may go, not what the game does with it. Part
        of the core, as the window is: the 1997 game had no window to keep the cursor in, so it
        has no value from before. */

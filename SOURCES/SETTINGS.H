@@ -35,7 +35,7 @@ typedef enum {
     SETTING_CLAMP,      /* bring it to the nearer bound (DetailLevel) */
     SETTING_OR_DEFAULT, /* out of range is treated as unset (FullScreen, TextureFilter) */
     SETTING_TRUTHY,     /* any non-zero is on (the Auto camera's toggles) */
-    SETTING_RAW         /* no range at all; whatever the cfg said stands (AllCameras) */
+    SETTING_RAW         /* no range at all; whatever the cfg said stands (no row today) */
 } T_SETTING_TYPE;
 
 /* For a setting the engine deliberately leaves unbounded. Clamping against these

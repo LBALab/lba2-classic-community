@@ -85,8 +85,9 @@ take one name for every surface.
 | Interior follow | Indoors: Follow / Classic | `FollowCameraInterior` | `cam_interior` | `FollowCamInterior` |
 | Fix retail bugs | Fix retail bugs: Yes / No / Custom | `RetailFixes` | `fix_retail` | `RetailFixes` |
 | Menu system | Menu system: Original / lba2cc | `MenuSystem` | `menu_system` | `MenuSystemChoice` (enum `MenuSystem`) |
-| Window fullscreen | Fullscreen / Windowed | `DisplayFullScreen` | -- | `DisplayFullScreen` |
-| Video size | Movies at original size / Movies fit to screen | `FullScreen` | -- | `VideoFullScreen` |
+| Window fullscreen | Fullscreen / Windowed | `DisplayFullScreen` | `gfx_fullscreen` | `DisplayFullScreen` |
+| Movie camera | Movie camera: On / Off | `AllCameras` | `movie_camera` | `AllCameras` |
+| Video size | Movies at original size / Movies fit to screen | `FullScreen` | `gfx_movie_size` | `VideoFullScreen` |
 
 ## World
 
