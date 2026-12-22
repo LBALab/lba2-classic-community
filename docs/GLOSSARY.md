@@ -83,7 +83,7 @@ take one name for every surface.
 | Concept | Menu | `lba2.cfg` | Console | Code |
 |---|---|---|---|---|
 | Auto camera | Outdoors: Auto / Original | `FollowCamera` (reads the older `AutoCameraCenter`) | `cam_follow` | `FollowCamera` |
-| Interior follow | Indoors: Follow / Original | `FollowCameraInterior` | `cam_interior` | `FollowCamInterior` |
+| Interior follow | Indoors: Auto / Original | `FollowCameraInterior` | `cam_interior` | `FollowCamInterior` |
 | Fix retail bugs | Fix retail bugs: Yes / No / Custom | `RetailFixes` | `fix_retail` | `RetailFixes` |
 | Menu system | Menu system: Original / lba2cc | `MenuSystem` | `menu_system` | `MenuSystemChoice` (enum `MenuSystem`) |
 | Window fullscreen | Fullscreen / Windowed | `DisplayFullScreen` | `gfx_fullscreen` | `DisplayFullScreen` |

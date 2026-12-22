@@ -275,8 +275,8 @@ U16 AdvancedOptionMenu[] = {
     MENU_ID_MORE_OPTIONS,
 };
 
-// Camera submenu: the outdoor camera (Auto or Original) and the indoor one
-// (Follow or Original). Two separate switches, one page. See GereCameraMenu.
+// Camera submenu: the outdoor camera and the indoor one, each
+// Auto or Original. Two separate switches, one page. See GereCameraMenu.
 U16 CameraMenu[] = {
     0,   // selected
     3,   // nb entries
@@ -596,7 +596,7 @@ static void BuildCustomMenuText(S32 num, char *string) {
         break;
 
     case MENU_ID_CAMERA_INTERIOR:
-        CopyUtf8ToCp850(string, 256, GetLocalizedMenuLabel(FollowCamInterior ? MENU_LABEL_INDOORS_FOLLOW : MENU_LABEL_INDOORS_ORIGINAL));
+        CopyUtf8ToCp850(string, 256, GetLocalizedMenuLabel(FollowCamInterior ? MENU_LABEL_INDOORS_AUTO : MENU_LABEL_INDOORS_ORIGINAL));
         break;
 
     case MENU_ID_CAMERA:

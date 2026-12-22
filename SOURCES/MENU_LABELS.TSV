@@ -18,7 +18,7 @@ MENU_LABEL_DISPLAY_FULLSCREEN	Fullscreen	Plein écran	Vollbild	Pantalla completa
 MENU_LABEL_CAMERA	Camera	Caméra	Kamera	Cámara	Telecamera	Câmera
 MENU_LABEL_OUTDOORS_AUTO	Outdoors: Auto	Extérieurs : Auto	Außen: Auto	Exteriores: Auto	Esterni: Auto	Exteriores: Auto
 MENU_LABEL_OUTDOORS_ORIGINAL	Outdoors: Original	Extérieurs : Originale	Außen: Original	Exteriores: Original	Esterni: Originale	Exteriores: Original
-MENU_LABEL_INDOORS_FOLLOW	Indoors: Follow	Intérieurs : Suivi	Innen: Folgen	Interiores: Seguir	Interni: Segui	Interiores: Seguir
+MENU_LABEL_INDOORS_AUTO	Indoors: Auto	Intérieurs : Auto	Innen: Auto	Interiores: Auto	Interni: Auto	Interiores: Auto
 MENU_LABEL_INDOORS_ORIGINAL	Indoors: Original	Intérieurs : Originale	Innen: Original	Interiores: Original	Interni: Originale	Interiores: Original
 MENU_LABEL_CONTROLLER	Controls	Contrôles	Steuerung	Controles	Controlli	Controles
 MENU_LABEL_GAME_CONTROLLER	Configure gamepad	Configuration manette	Gamepad konfigurieren	Configurar mando	Configura gamepad	Configurar gamepad
@@ -139,5 +139,4 @@ MENU_LABEL_OUTDOORS_CAMERA	Outdoors camera	Caméra extérieure	Kamera draußen	C
 MENU_LABEL_INDOORS_CAMERA	Indoors camera	Caméra intérieure	Kamera drinnen	Cámara interior	Telecamera interni	Câmara interior
 MENU_LABEL_MOVIE_CAMERA	Movie camera	Caméra cinéma	Filmkamera	Cámara de cine	Telecamera cinema	Câmara de cinema
 MENU_LABEL_AUTO	Auto	Auto	Auto	Auto	Auto	Auto
-MENU_LABEL_FOLLOW	Follow	Suivi	Folgen	Seguir	Segui	Seguir
 MENU_LABEL_CAMERA_ORIGINAL	camera|Original	Originale	Original	Original	Originale	Original

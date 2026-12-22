@@ -46,7 +46,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   (`FollowCamZoneHeight: 0` in `lba2.cfg`) gives the view as before.
 
 - An experimental interior follow camera, off by default: Options → Advanced
-  options → Camera → **Indoors: Follow** (`cam_interior 1` in the console,
+  options → Camera → **Indoors: Auto** (`cam_interior 1` in the console,
   `FollowCameraInterior: 1` in `lba2.cfg`) keeps Twinsen in the
   middle of the isometric view, the room sliding under him as he walks instead
   of jumping a brick at a time when he nears the screen edge. Camera shots
@@ -56,7 +56,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Options → Advanced options has a **Camera** page with the two camera
   switches: Outdoors (Auto or Original, the row that used to read Auto camera /
-  Classic camera) and Indoors (Follow or Original). The 640x480 resolution now
+  Classic camera) and Indoors (Auto or Original). The 640x480 resolution now
   reads "640x480 (Original)", not "(Classic)", so Classic is no longer a
   setting's name.
 
