@@ -56,6 +56,16 @@ Choose by intent:
 `SaveTimer/RestoreTimer` discarding time is intentional, not a bug. `LockTimer/UnlockTimer`
 *used* to discard time too — see the history section below.
 
+The pause while the window is in the background is a lock that drops its interval.
+`HandleEventsTimer` ([LIB386/SYSTEM/TIMER.CPP](../LIB386/SYSTEM/TIMER.CPP)) locks on focus loss and
+releases with `UnlockTimerDropping` on focus gain, which moves `LastTime` to now first, so the time
+away never reaches `TimerRefHR`, as with the original's pause, where every lock dropped its interval.
+A plain lock there would credit the whole absence on the next `ManageTime`: every deadline on the game
+clock (a script's wait, a door) would end at once, and whatever moves at a speed would cover the whole
+absence in one frame, a lift mid-ride (`GetDeltaMove`, [LIB386/3D/MOVE.CPP](../LIB386/3D/MOVE.CPP))
+thrown that far past its stop. It releases only the lock it took, so a focus gain never frees a lock
+held around work (`tests/timer/test_focus_pause.cpp`).
+
 ## `ManageTime` and the call-site population
 
 `ManageTime()` is the only function that *accumulates* into `TimerRefHR`. It is not the only
