@@ -639,12 +639,7 @@ static void CycleTextLanguage(S32 step) {
 // not yet shaded, and the plasma bar is rebuilt; the menu that asked draws the
 // rest (ApplyResolutionChoice for today's, the new menu's next frame for its).
 static S32 SwitchResolution(U32 w, U32 h) {
-    /* Compare against the chosen base, not the live framebuffer: inside an
-       interior the two differ, and picking the size the interior happens to be
-       rendering at is still a change of base. */
-    U32 baseW = 0, baseH = 0;
-    Res_BaseDimensions(&baseW, &baseH);
-    if (w == baseW && h == baseH)
+    if (w == ModeDesiredX && h == ModeDesiredY)
         return FALSE;
 
     if (!Res_Switch(w, h))
@@ -714,19 +709,17 @@ static void ApplyResolutionChoice(U32 w, U32 h) {
 S32 GameMenu_StepResolution(S32 dir) {
     DisplayEntry entries[DISPLAY_MENU_MAX_ENTRIES];
     const S32 count = Display_BuildEntries(entries);
-    U32 baseW = 0, baseH = 0;
     S32 next = -1;
 
     if (count <= 0 || dir == 0)
         return FALSE;
-    Res_BaseDimensions(&baseW, &baseH);
     const S32 at = Display_FindCurrentEntry(entries, count);
     if (at >= 0) {
         next = ((at + dir) % count + count) % count;
     } else {
         // Nearest by area, not by place: the list runs by height, and on a tall display its
         // rungs can be narrower than the 640x480 anchor before them.
-        const U32 base = baseW * baseH;
+        const U32 base = ModeDesiredX * ModeDesiredY;
         for (S32 i = 0; i < count; i++) {
             const U32 area = entries[i].w * entries[i].h;
             const U32 best = next >= 0 ? entries[next].w * entries[next].h : 0;

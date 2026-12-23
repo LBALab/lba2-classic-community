@@ -1748,11 +1748,7 @@ static void res_do_switch(U32 newW, U32 newH) {
         Console_Print("%s", why);
         return;
     }
-    /* Revert has to put back what the player had chosen. ModeDesiredX/Y is
-       whatever the current scene renders at, which in an interior is smaller
-       than the choice. */
-    U32 prevW = 0, prevH = 0;
-    Res_BaseDimensions(&prevW, &prevH);
+    const U32 prevW = ModeDesiredX, prevH = ModeDesiredY;
     if (!Res_Switch(newW, newH)) {
         Console_Print("resolution: switch to %ux%u failed (see log).", newW, newH);
         return;
@@ -2951,7 +2947,7 @@ void Console_RegisterAll(void) {
                               "Switch render resolution at runtime (no args = list)",
                               "resolution [<n> | WxH | native | --all]",
                               "No args lists recommended modes; <n> picks by index; WxH is arbitrary "
-                              "(W%8==0, range 320x200..1920x1024); native snaps to the current display; "
+                              "(W%8==0, range 640x480..1920x1080); native snaps to the current display; "
                               "--all expands the list with advanced modes. The switch applies to this "
                               "run only; lba2.cfg keeps the resolution the game boots at.");
 

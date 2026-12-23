@@ -12,6 +12,14 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Display & render
 
+- The smallest resolution is 640x480, the original's. 320x200, 320x240, 400x300
+  and 512x384, which only the console, `--resolution` and `lba2.cfg` offered,
+  are gone: menus did not fit them and the game could crash. A smaller size in
+  `lba2.cfg` is ignored for the automatic one.
+
+- `LBA2_ISO_DIV` is gone. `InteriorView`, on by default, fills a large screen
+  with the room at full resolution.
+
 - With the OpenGL or SDL3 GPU renderer, leaving a menu outdoors no longer flashes
   the old scene: New Game fades to black and stays black, and a loaded or resumed
   game zooms up from its picture as in software. The quick save and quick load

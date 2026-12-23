@@ -628,10 +628,8 @@ static void WriteOwnedConfigBody(S32 batch) {
        size re-derives from the display each launch instead of freezing into the
        cfg, and a --resolution run leaves whatever the config already held. */
     if (Res_ResolutionShouldPersist()) {
-        U32 baseW = 0, baseH = 0;
-        Res_BaseDimensions(&baseW, &baseH);
-        DefFileBufferWriteValue("ResolutionX", (S32)baseW);
-        DefFileBufferWriteValue("ResolutionY", (S32)baseH);
+        DefFileBufferWriteValue("ResolutionX", (S32)ModeDesiredX);
+        DefFileBufferWriteValue("ResolutionY", (S32)ModeDesiredY);
     }
 
     if (FlagDisplayText)

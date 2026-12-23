@@ -99,7 +99,7 @@ static void test_odd_widths_agree_as_well(void) {
  * outside the framebuffer. Pinned here because the numbers look alarming enough
  * to invite a clamp, and a clamp is the wrong answer.
  *
- * The narrow modes are 320x200, 320x240, 400x300 and 512x384 (RES_CATALOG.H). */
+ * The engine offers nothing under 640x480 now (RES_CATALOG.H); it once did. */
 static void test_a_wide_panel_hangs_off_both_edges_of_a_narrow_mode(void) {
     /* GAMEMENU's 550-wide highlight bar, centred: -115 to 435 at 320 wide */
     ASSERT_EQ_INT(-115, UiCenterX(320) - 275);
