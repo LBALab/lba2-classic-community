@@ -618,6 +618,10 @@ second run, and a movie frame equal to software's byte for byte, since it has
 no 3D in it. A renderer that does not start on the machine is skipped by name;
 `LBA2_REQUIRE_GPU=1` fails it instead.
 
+`tests/automation/test_gpu_polygon_rows.sh` compares one outdoor frame with
+software's pixel by pixel, on both backends: enough of it is the same only
+with the polygons on the software's rows, the last row of the screen included.
+
 ## Status
 
 Engine wiring is in place and both GPU backends render. The GPU draws the
