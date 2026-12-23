@@ -303,7 +303,11 @@ static void DrawProductName(S32 x0, S32 x1, S32 y) {
 void Look_ProductTitle(S32 x0, S32 x1, S32 firstRow) { DrawProductName(x0, x1, firstRow - ROW_PITCH); }
 
 static S32 s_pictureX, s_pictureY; // where the last one was drawn
-void Options_PicturePlace(S32 *x, S32 *y) { *x = s_pictureX, *y = s_pictureY; }
+static U32 s_pictureW, s_pictureH; // on a screen of this size
+void Options_PicturePlace(S32 *x, S32 *y) {
+    if (s_pictureW == ModeDesiredX && s_pictureH == ModeDesiredY)
+        *x = s_pictureX, *y = s_pictureY;
+}
 
 // The picture in 1997's frame (GAMEMENU.CPP DrawScreenSave), centred in its place; the name is
 // centred there instead with no picture, and on the game menu off Resume game, whose picture it is.
@@ -319,6 +323,7 @@ void Look_PictureBetween(const U8 *pic, S32 x, S32 above, S32 firstRow, bool bef
     }
     const S32 x1 = x + SAVE_PICTURE_W, y1 = y + SAVE_PICTURE_H;
     s_pictureX = x, s_pictureY = y;
+    s_pictureW = ModeDesiredX, s_pictureH = ModeDesiredY;
     GamePieces_BackupCorners(x - 1, y - 1, x1, y1);
     for (S32 j = 0; j < SAVE_PICTURE_H; j++)
         memcpy((U8 *)Log + TabOffLine[y + j] + x, pic + j * SAVE_PICTURE_W, SAVE_PICTURE_W);

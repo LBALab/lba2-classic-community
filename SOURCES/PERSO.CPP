@@ -1093,8 +1093,7 @@ restartloop:
                 GpuRenderer_FlattenScene(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
                 HQ_PauseSamples();
                 InitPlasmaMenu();
-                S32 zoomx, zoomy;
-                if (GameMenu_ChooseSaveToLoad(&zoomx, &zoomy)) {
+                if (GameMenu_ChooseSaveToLoad()) {
                     RestoreTimer();
 
                     StopMusic();
@@ -1117,8 +1116,7 @@ restartloop:
 
                     BoxReset(); // pas de flip
 
-                    // From where the list had its picture.
-                    ZoomSavedGame(zoomx, zoomy);
+                    GameMenu_ZoomLoaded(10 + UI_VCENTER_OFS);
 
                     FlagFade = FALSE;
                     RestartRainSample = TRUE;

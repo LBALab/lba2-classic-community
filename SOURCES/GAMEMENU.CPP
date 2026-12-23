@@ -4501,21 +4501,30 @@ static S32 ChooseInGameMenu(S32 inGame) {
     return choice;
 }
 
-S32 GameMenu_ChooseSaveToLoad(S32 *zoomx, S32 *zoomy) {
-    S32 chosen;
+/* The save to load was chosen on the new menu's Load game page, not in today's list. */
+static S32 s_loadFromPage = FALSE;
 
-    *zoomx = SAVE_THUMB_X;
-    *zoomy = 10 + UI_VCENTER_OFS;
+S32 GameMenu_ChooseSaveToLoad(void) {
     if (MenuSystemChoice != MENU_SYSTEM_LBA2CC)
         return ChoosePlayerName(41, FALSE, FALSE);
 
     if (FlagShadeMenu)
         PaletteSync(PtrPalNormal);
-    chosen = Options_RunLoadGame();
-    if (chosen)
-        Options_PicturePlace(zoomx, zoomy);
+    MenuMouseAcquire();
+    s_loadFromPage = Options_RunLoadGame();
+    MenuMouseRelease();
     WaitNoInput();
-    return chosen;
+    return s_loadFromPage;
+}
+
+/* ZoomSavedGame from where the save's picture was: on the new menu's page, or in today's list, whose
+   row is y. Asked once the game is loaded, since loading can change the screen's size. */
+void GameMenu_ZoomLoaded(S32 y) {
+    S32 x = SAVE_THUMB_X;
+    if (s_loadFromPage)
+        Options_PicturePlace(&x, &y);
+    s_loadFromPage = FALSE;
+    ZoomSavedGame(x, y);
 }
 
 /*──────────────────────────────────────────────────────────────────────────*/
@@ -4538,7 +4547,6 @@ S32 MainGameMenu(S32 load, S32 resumeInGame) {
     /* Cleared by the first pass through the gameplay branch, so it guards the entry and
        nothing after it. */
     S32 resumeFirstPass = resumeInGame;
-    S32 zoomx = SAVE_THUMB_X, zoomy = SAVE_THUMB_Y; // where the loaded save's picture grows from
     char tmpFilePathSave[ADELINE_MAX_PATH];
     char tmpFilePathScreen[ADELINE_MAX_PATH];
 
@@ -4855,7 +4863,7 @@ S32 MainGameMenu(S32 load, S32 resumeInGame) {
 #endif
 
         case GAME_CHOICE_LOAD_TAKEN: // chosen on the new menu's Load game page
-            Options_PicturePlace(&zoomx, &zoomy);
+            s_loadFromPage = TRUE;
             goto load_game;
 
         case 72: // load
@@ -4893,7 +4901,7 @@ S32 MainGameMenu(S32 load, S32 resumeInGame) {
 
                 BoxReset(); // pas de flip
 
-                ZoomSavedGame(zoomx, zoomy);
+                GameMenu_ZoomLoaded(SAVE_THUMB_Y);
 
                 HQ_ResumeSamples();
                 RestoreTimer();

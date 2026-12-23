@@ -125,9 +125,10 @@ extern S32 GameMenu_SavePicture(const char *path, U8 *out);
 extern S32 GameMenu_TakeSave(const char *path, const char *name);
 extern S32 GameMenu_PlayingSave(void);
 extern void GameMenu_ErrorSound(void);
-/* Play's Load key: the save to load, from whichever menu is up; FALSE for none. zoomx and zoomy
-   are where its picture was, for ZoomSavedGame. */
-extern S32 GameMenu_ChooseSaveToLoad(S32 *zoomx, S32 *zoomy);
+/* Play's Load key: the save to load, from whichever menu is up; FALSE for none. Once it is
+   loaded, GameMenu_ZoomLoaded grows its picture to the screen; y is the picture's in today's list. */
+extern S32 GameMenu_ChooseSaveToLoad(void);
+extern void GameMenu_ZoomLoaded(S32 y);
 extern void GameMenu_FadeIn(void);
 extern void GameMenu_OptionsLeft(void);
 extern const char *GameMenu_CheatTyped(void);

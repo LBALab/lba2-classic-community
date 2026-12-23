@@ -6,7 +6,8 @@
 #      AUTOSAVE. Page Up, Page Down, Home and End move by the screen and to the ends; the same by pad.
 #   2. A save loads the game that --load gives, and becomes the current save.
 #   3. Of two saves with the same name, each row loads its own file.
-#   4. A damaged save is refused, the page stays up and says so until the cursor moves.
+#   4. A damaged save is refused, the page stays up and says so until the cursor moves
+#      or the player goes back.
 #   5. Delete asks, on No; No and Esc delete nothing, Yes that one file. With the last save gone the
 #      page closes, and Load Game is off the menu.
 #   6. Play's Load key: Esc goes back to the same game, Enter loads, and with no save nothing opens.
@@ -87,6 +88,7 @@ run load two "$OPEN$(k up)key enter 2\nwaitfor play\nstatus\n" --boot title --ti
 run same_a same "$OPEN$(k up)key enter 2\nwaitfor play\nstatus\n" "${T[@]}"
 run same_b same "${OPEN}key enter 2\nwaitfor play\nstatus\n" "${T[@]}"
 run damaged damaged "$OPEN$(k enter)$(k up)exit\n" "${T[@]}"
+run damaged_esc damaged "${OPEN}key enter 2\nwait 6 polls\nkey esc 2\nwaitfor menu Game menu\nwait 6 polls\nonscreen\nexit\n" "${T[@]}"
 run del two "${OPEN}key delete 2\nwait 6 polls\nkey enter 2\nwait 6 polls\nkey delete 2\nwait 6 polls\nkey esc 2\nwait 6 polls\nonscreen\n\
 key delete 2\nwait 6 polls\nkey down 2\nwait 6 polls\nkey enter 2\nwait 6 polls\nonscreen\nexit\n" "${T[@]}"
 run del_last one "${OPEN}key delete 2\nwait 6 polls\nkey down 2\nwait 6 polls\nkey enter 2\nwaitfor title\nonscreen\nexit\n" "${T[@]}"
@@ -139,8 +141,10 @@ same_state load_dump flag || fail "Load game's game is not the one --load gives"
 # --- 4. a damaged save -------------------------------------------------------------------------
 traced damaged 'refuse .*Pearl.LBA' && traced damaged 'say This save is damaged' || fail "a damaged save was not refused, or nothing said so"
 [ "$(cursors damaged)" = "Pearl,Pearl,Anon1" ] || fail "after a refusal: $(screens damaged)"
-[ "$(grep '\[INFO\] menu: say' "$tmp/damaged/adeline.log" | tail -1 | tr -d '\r')" = "$(printf '[INFO] menu: say ')" ] \
-    || fail "the refusal is still said once the cursor moved"
+for n in damaged damaged_esc; do
+    [ "$(grep '\[INFO\] menu: say' "$tmp/$n/adeline.log" | tail -1 | tr -d '\r')" = '[INFO] menu: say ' ] \
+        || fail "$n: the refusal is still said"
+done
 
 # --- 5. delete ---------------------------------------------------------------------------------
 traced del 'answer no$' && traced del 'answer no (esc)' || fail "delete does not start on No, or Esc is not No"

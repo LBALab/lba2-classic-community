@@ -34,7 +34,7 @@ S32 Options_RunGameMenu(S32 inGame, S32 from);
 // Load game alone, over the game, for play's Load key: TRUE with GamePathname and PlayerName the
 // chosen save's, FALSE when the player went back or there is no save.
 S32 Options_RunLoadGame(void);
-// Where on screen the page's save picture was, for ZoomSavedGame.
+// Where on screen the page's save picture was; left as given if the screen's size changed since.
 void Options_PicturePlace(S32 *x, S32 *y);
 
 // The More options page alone, from today's Advanced options; the screen is left as a page of
