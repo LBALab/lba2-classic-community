@@ -115,6 +115,10 @@ MENU_LABEL_OFF	Off	Non	Aus	No	No	Não
 MENU_LABEL_ON	On	Oui	An	Sí	Sì	Sim
 MENU_LABEL_NONE	None	Aucune	Keine	Ninguna	Nessuna	Nenhuma
 MENU_LABEL_LANGUAGE_INTERFACE	Language and interface	Langue et interface	Sprache und Oberfläche	Idioma e interfaz	Lingua e interfaccia	Idioma e interface
+MENU_LABEL_BACKGROUND	Background	Arrière-plan	Hintergrund	Fondo	Sfondo	Fundo
+MENU_LABEL_PICTURE	Picture	Image	Bild	Imagen	Immagine	Imagem
+MENU_LABEL_BLUE	Blue	Bleu	Blau	Azul	Blu	Azul
+MENU_LABEL_TWINSUN	Twinsun	Twinsun	Twinsun	Twinsun	Twinsun	Twinsun
 MENU_LABEL_MENU_SYSTEM	Menu system	Système de menu	Menüsystem	Sistema de menús	Sistema di menu	Sistema de menus
 MENU_LABEL_MENU_SYSTEM_ROW	Menu system: %s	Système de menu : %s	Menüsystem: %s	Sistema de menús: %s	Sistema di menu: %s	Sistema de menus: %s
 MENU_LABEL_TEXT	Text	Texte	Text	Texto	Testo	Texto

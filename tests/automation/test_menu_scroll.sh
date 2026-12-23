@@ -10,7 +10,7 @@
 #      the top move it two rows and take the cursor along to the first row shown; up past the top
 #      stops at the top and leaves the cursor where it is. From the last row, one notch up takes
 #      the cursor to the window's new last row.
-#   3. A list that fits says nothing: Language and interface at 640x480 has no scroll bar, and the
+#   3. A list that fits says nothing: Sound, four rows, has no scroll bar at 640x480, and the
 #      wheel moves neither a window nor the cursor there.
 #   4. With `menu_mouse 0` the wheel moves nothing, and what it turned meanwhile does not land once
 #      the mouse is on again; the next notch does.
@@ -53,7 +53,7 @@ rows() { on_page | sed -n 's/^cursor \(.*\)/\1/p'; }
 DISPLAY="Display and graphics"
 # Each key waits for the menu to get where it leads; a wheel turn, which is no key, waits 20 polls.
 TO_DISPLAY="key 61 3; waitfor menu Options; key down 2; waitfor cursor $DISPLAY; key enter 2; waitfor menu $DISPLAY"
-TO_LANG="key 61 3; waitfor menu Options; key enter 2; waitfor menu Language and interface"
+TO_SOUND="key 61 3; waitfor menu Options; key down 2; waitfor cursor $DISPLAY; key down 2; waitfor cursor Sound; key enter 2; waitfor menu Sound"
 step() { printf 'key %s 2; waitfor menu %s; ' "$1" "$2"; } # step <key> <page>
 turn() { printf 'wheel %s; wait 20 polls; ' "$1"; }
 BACK="key esc 2; waitfor menu Options; key esc 2; waitfor play" # out to the hub, then play
@@ -99,9 +99,9 @@ got=$(on_page | grep '^\(scroll\|cursor\|view\)' | sed 1d | paste -sd, -)
 [ "$got" = "$want" ] || fail "one notch up from the last row gave '$got', want '$want'"
 
 # 3. A page that fits: no bar, and the wheel moves nothing.
-play "Language and interface" "$TO_LANG; $(turn -2)$(turn 2)$BACK"
-! on_page | grep '^\(view\|scroll\)' || fail "Language and interface at 640x480 traced a window"
-! on_page | grep '^cursor' || fail "the wheel moved the cursor on Language and interface, which has no window"
+play Sound "$TO_SOUND; $(turn -2)$(turn 2)$BACK"
+! on_page | grep '^\(view\|scroll\)' || fail "Sound at 640x480 traced a window"
+! on_page | grep '^cursor' || fail "the wheel moved the cursor on Sound, which has no window"
 
 # 4. The menu mouse off, on, and a notch after it.
 play "$DISPLAY" "$TO_DISPLAY; menu_mouse 0; $(turn -2)menu_mouse 1; wait 20 polls; $(turn -1)$BACK"

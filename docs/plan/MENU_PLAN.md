@@ -112,10 +112,8 @@ engine. lba2cc does not carry these over:
   game plays and leaves the player's screen alone ([What a preset leaves
   alone](#what-a-preset-leaves-alone)), and a fresh install keeps the Auto camera off until it moves
   on by default (#839).
-- **Background and Font rows** on Language and interface: lba2cc has neither the Twinsun
-  background nor the Zilla Slab face, so its page has the three language rows, and its hub help
-  for the page names the languages alone. The first interface row to come over brings the
-  prototype's line, "The game's language and how the interface looks."
+- **The Font row** on Language and interface: lba2cc does not have the Zilla Slab face yet. The
+  Background row is across (below).
 - **Image** on Display and graphics: lba2cc has today's three rendering rows, Texture filter,
   Dithered shading and Scaling, in its place (open question 2). The prototype's Image sets its
   own background's scale, which lba2cc does not draw.
@@ -532,6 +530,14 @@ menu at once, on the same row, so one more press goes back; leaving Options then
 chosen menu's title, or in play. It has no preset row until M4, and the row carries no What's new dot, nor reads changed for a value only the new menu shows, until M5. The
 camera presets (#733) are a PR of their own when they are ready. The new menu as the default, with Original kept as a choice (decided 2026-12-04), comes when
 its evidence is in, not as a step here.
+
+**The Background row**, done, the first of the interface rows: the 1997 picture (the default), Blue,
+Twinsun or Off, behind the new menu wherever the title's picture would be, never over a game's
+scene ([tests/automation/test_menu_background.sh](../../tests/automation/test_menu_background.sh)
+goes in every way there is). Twinsun is the prototype's, the holomap's planet from below, one turn
+in three minutes; its stars twinkle, where the prototype's were still (decided in play,
+2026-12-24). With a background other than the picture, the menu fades in on it at start-up, and
+the picture is not shown first. No preset sets it.
 
 **A fresh install opening on the game menu** (decided 2026-11-16) is done, in both menus, with the
 logo's PR. It is what lets a new player set Fix retail bugs before the first game.
