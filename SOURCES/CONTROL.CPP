@@ -952,6 +952,11 @@ int Control_Begin(void) {
             fflush(stderr);
             return 0;
         }
+        if (!LoadGameCheck()) {
+            fprintf(stderr, "[control] load: cut short or damaged, not loaded: %s\n", GamePathname);
+            fflush(stderr);
+            return 0;
+        }
         /* Restore exactly as the menu's load_game path does: ChangeCube must run
            while FlagLoadGame is still set (InitGame(-1) sets it; MainLoop clears it
            at its top), otherwise the saved hero position is not restored. */
@@ -3159,6 +3164,17 @@ S32 Control_WriteSnapshot(const char *path) {
    so the flag stays set where a fresh --load's would be clear, and several places in the
    object loop branch on it. */
 void Control_ClearLoadFlag(void) { FlagLoadGame = FALSE; }
+
+S32 Control_CheckSave(const char *path) {
+    char memo[ADELINE_MAX_PATH];
+    S32 whole;
+
+    snprintf(memo, sizeof memo, "%s", GamePathname);
+    snprintf(GamePathname, ADELINE_MAX_PATH, "%s", path);
+    whole = LoadGameCheck();
+    snprintf(GamePathname, ADELINE_MAX_PATH, "%s", memo);
+    return whole;
+}
 
 /* Ask the engine to load a save. It lands on MainLoop's own `NewCube != -1` block at
    the top of the next tick, which is why the caller needs Control_LoadSettled to know

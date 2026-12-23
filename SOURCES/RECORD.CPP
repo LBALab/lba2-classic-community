@@ -1375,6 +1375,22 @@ static void record_reload_issue(void) {
     Control_RequestLoad(s_reloadSave);
 }
 
+/* The file asked for a tick ago cannot be loaded (a full disk, say), so nothing is, and
+   the session it was for does not begin. The player's own is kept where it is. */
+static void record_reload_refused(void) {
+    Console_Print("rec: %s cannot be loaded", s_reloadSave);
+    if (s_reloadForPlay == REC_RELOAD_RESTORE) {
+        s_returnPoint[0] = 0; /* not removed: it is all there is of that game */
+        return;
+    }
+    if (s_f) {
+        fclose(s_f);
+        s_f = NULL;
+    }
+    s_recPath[0] = 0;
+    s_teleAsked = 0;
+}
+
 static void record_reload_landed(void) {
     Control_ClearLoadFlag();
 
@@ -3065,6 +3081,21 @@ int Record_Play(const char *path) {
                 return 0;
             }
 
+            /* Nor from a snapshot that cannot be loaded: its input would play into the
+               game in progress. */
+            if (from != NULL && !Control_CheckSave(from)) {
+                Console_Print("rec: the starting state of %s is damaged; not playing it", path);
+                fprintf(stderr, "[rec] the starting state of %s is damaged; not playing it\n", path);
+                if (s_inlineSnap[0]) {
+                    remove(s_inlineSnap);
+                    s_inlineSnap[0] = 0;
+                }
+                fclose(s_f);
+                s_f = NULL;
+                s_recPath[0] = 0;
+                return 0;
+            }
+
             if (from != NULL) {
                 U32 clk = 0;
                 if (RecFmt_ReadU32(s_headerBuf, "setup.reload_clock=", &clk))
@@ -3439,6 +3470,11 @@ void Record_TickHook(void) {
        first recorded or replayed frame is the first post-load one at both ends. */
     if (s_reloadState) {
         if (s_reloadState == 1) {
+            if (!Control_CheckSave(s_reloadSave)) {
+                s_reloadState = 0;
+                record_reload_refused();
+                return;
+            }
             record_reload_issue();
             s_reloadState = 2;
             return;

@@ -51,3 +51,41 @@ S32 SaveLoadValidateCompressedStaging(const U8 *screen_base, U32 screen_cap,
     }
     return TRUE;
 }
+
+/* ExpandLZ (LIB386/SYSTEM/LZ.CPP) with blocks of 2 and up, for data that may be
+ * cut short or damaged: it stops where the input ends, and at a block that
+ * points before the output. */
+S32 SaveLoadExpandLZ(U8 *dst, U32 dst_size, const U8 *src, U32 src_size) {
+    U32 in = 0;
+    U32 out = 0;
+
+    while (out < dst_size) {
+        U8 flag;
+        S32 bit;
+
+        if (in >= src_size)
+            return FALSE;
+        flag = src[in++];
+
+        for (bit = 0; bit < 8 && out < dst_size; bit++, flag >>= 1) {
+            if (flag & 1) {
+                if (in >= src_size)
+                    return FALSE;
+                dst[out++] = src[in++];
+            } else {
+                U32 length, back;
+
+                if (src_size - in < 2)
+                    return FALSE;
+                length = (U32)(src[in] & 0x0f) + 2;
+                back = (((U32)src[in + 1] << 4) | (src[in] >> 4)) + 1;
+                in += 2;
+                if (back > out)
+                    return FALSE;
+                for (; length && out < dst_size; length--, out++)
+                    dst[out] = dst[out - back];
+            }
+        }
+    }
+    return TRUE;
+}

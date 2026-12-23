@@ -1917,16 +1917,24 @@ void ChangeCube() {
         }
 
         if (flagload == LOADGAME_ERR_CONTEXT) {
-            /* LoadContexte failed mid-stream; ListObjet may be partial — InitLoadedGame would SIGSEGV. */
-        } else if (flagload < 0 OR !flagload)
+            /* The objects may be half the save's and half the scene's, with
+               neither set up: load the scene again, as if it were walked into.
+               LoadGameCheck turns nearly every such file away before this. */
+            Log_Error("save: \"%s\" could not be loaded; scene %d starts afresh", GamePathname, (int)NumCube);
+            FlagLoadGame = FALSE;
+            FlagChgCube = 0;
+            NewCube = NumCube;
+            ChangeCube();
+            return;
+        }
+
+        if (!flagload)
             InitLoadedGame();
         else {
             LoadFile3dObjects();
         }
 
-        if (flagload != LOADGAME_ERR_CONTEXT) {
-            CheckProtoPack();
-        }
+        CheckProtoPack();
 
         NewCube = -1;
     } else {

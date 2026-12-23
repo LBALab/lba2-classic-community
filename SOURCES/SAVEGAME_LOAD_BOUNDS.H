@@ -22,6 +22,10 @@ S32 SaveLoadValidateCompressedStaging(const U8 *screen_base, U32 screen_cap,
                                       const U8 *compressed_ptr, U32 compressed_size,
                                       S32 sizefile);
 
+/* Expand a save's compressed part into exactly dst_size bytes. FALSE when the
+ * input ends too soon or points outside what has been written. */
+S32 SaveLoadExpandLZ(U8 *dst, U32 dst_size, const U8 *src, U32 src_size);
+
 /* The per-object stride sniff that used to live here was retired with the
  * canonical-first reader (SAVEGAME.CPP LoadContexte): the reader reads the
  * canonical 32-bit wire first and falls back to the legacy native stride only on
