@@ -7,15 +7,21 @@
 // The game door notes what the player chose and does nothing else: the menu closes, and
 // MainGameMenu carries the choice out, as it does for today's menu (Options_RunGameMenu). So
 // playing here is going back to where the menu was called from: the run loop ends when
-// Game_Playing() or Game_QuitShown() says so. Load game and Save game have no page of their own
-// yet: their stand-ins close on today's screens, so the saves are not asked for here.
+// Game_Playing() or Game_QuitShown() says so. The saves are SAVELIST.H's, read as Load game opens.
+// Save game has no page of its own yet: its stand-in closes on today's screen.
 #include "OPTIONS_ANSWER.H"
 #include "OPTIONS_BINDINGS.H"
 #include "OPTIONS_GAME.H"
 #include "OPTIONS_HOST.H"
+#include "OPTIONS_INTERNAL.H"
+#include "OPTIONS_TRACE.H"
 #include "OPTIONS_RUN.H"
 #include "OPTIONS_UI.H"
 #include "OPTIONS_WHATSNEW.H"
+
+#include "../SAVELIST.H"
+
+#include <SYSTEM/LIMITS.H> // ADELINE_MAX_PATH
 
 #include <stdio.h>
 #include <string.h>
@@ -30,10 +36,12 @@ static bool s_onGameMenu;
 static bool s_inGame = true;
 static U8 s_picture[SAVE_PICTURE_W * SAVE_PICTURE_H];
 static bool s_havePicture;
+static bool s_savesRead; // the list says what saves there are; until then, today's menu's rows do
 
 void Options_GameMenuBegin(bool inGame) {
     s_onGameMenu = true;
     s_inGame = inGame;
+    s_savesRead = false;
     // In a game no picture is shown, and the save need not be read.
     s_havePicture = !inGame && Options_GameOffers(GAME_CHOICE_RESUME) && Options_GamePicture(s_picture);
 }
@@ -43,7 +51,36 @@ S32 Options_GameMenuEnd() {
     s_havePicture = false;
     return s_choice;
 }
-const U8 *Options_GameMenuPicture() { return s_havePicture ? s_picture : NULL; }
+static char s_pictureOf[ADELINE_MAX_PATH]; // the save whose picture is kept
+int Options_GameReadSaves() {
+    s_pictureOf[0] = 0; // the same file may hold another save now
+    s_savesRead = true;
+    return (int)SaveList_Read();
+}
+
+// A picture for GameSpot: `island` says whose it is, `scene` which save.
+enum { SPOT_CURRENT,
+       SPOT_SAVE };
+static GameSpot MakeSpot(int whose, int save) {
+    GameSpot s;
+    s.island = whose, s.scene = save, s.t = 0;
+    return s;
+}
+
+// The last save's picture asked for is kept: the page asks each frame. A save with none (an old or
+// damaged one) shows black, so the rows stay where they are.
+const U8 *Options_GameSpotPicture(const GameSpot &spot) {
+    static U8 picture[SAVE_PICTURE_W * SAVE_PICTURE_H];
+    if (spot.island == SPOT_CURRENT)
+        return s_havePicture ? s_picture : NULL;
+    const char *path = SaveList_Path(spot.scene);
+    if (strcmp(s_pictureOf, path)) {
+        snprintf(s_pictureOf, sizeof s_pictureOf, "%s", path);
+        if (!Options_GameSavePicture(path, picture))
+            memset(picture, 0, sizeof picture);
+    }
+    return picture;
+}
 
 void Game_Start() {
     s_closed = s_quit = false;
@@ -56,25 +93,40 @@ void Game_Stop() { s_closed = false; }
 bool Game_InProgress() { return s_inGame; }
 bool Game_CanResume() { return s_inGame || Options_GameOffers(GAME_CHOICE_RESUME); }
 bool Game_HaveCurrent() { return s_havePicture; }
-bool Game_HaveSaves() { return s_onGameMenu && Options_GameOffers(GAME_CHOICE_LOAD); }
-bool Game_HaveAutosave() { return false; }
-bool Game_Unsaved() { return Options_GamePlayUnsaved(s_inGame); }
-int Game_SaveCount() { return 0; }
-const char *Game_SaveName(int i) {
-    (void)i;
-    return "";
+bool Game_HaveSaves() {
+    if (s_savesRead)
+        return SaveList_Count() > 0 || SaveList_HasAutosave();
+    return s_onGameMenu && Options_GameOffers(GAME_CHOICE_LOAD);
 }
-const char *Game_AutosaveName() { return ""; }
-int Game_PlayingSave() { return -1; }
+bool Game_HaveAutosave() { return SaveList_HasAutosave() != FALSE; }
+bool Game_Unsaved() { return Options_GamePlayUnsaved(s_inGame); }
+int Game_SaveCount() { return (int)SaveList_Count(); }
+const char *Game_SaveName(int i) { return SaveList_Shown(i); }
+const char *Game_AutosaveName() { return SaveList_Shown(-1); }
+int Game_PlayingSave() { return Options_GamePlayingSave(); }
 const char *Game_PlayingWhat() { return ""; }
 void Game_New() { s_choice = GAME_CHOICE_NEW; }
-void Game_Load(int save) { (void)save; }
+bool Game_Load(int save) {
+    if (!Options_GameTakeSave(SaveList_Path(save), SaveList_Name(save))) {
+        Menu_Trace("refuse %s", SaveList_Path(save));
+        return false;
+    }
+    s_choice = GAME_CHOICE_LOAD_TAKEN;
+    Menu_Trace("load %s", SaveList_Path(save));
+    return true;
+}
 void Game_ResumeCurrent() { s_choice = GAME_CHOICE_RESUME; }
 int Game_Save(int over) {
     (void)over;
     return -1;
 }
-void Game_DeleteSave(int i) { (void)i; }
+void Game_DeleteSave(int i) {
+    Menu_Trace("delete %s", SaveList_Path(i));
+    if (!SaveList_Delete(i)) {
+        Menu_Trace("not deleted");
+        Options_GameErrorSound();
+    }
+}
 void Game_MenuKey() {}
 void Game_PageKey() {}
 void Game_NextScene() {}
@@ -86,18 +138,10 @@ bool Game_QuitShown() { return s_quit; }
 void Game_StartAgain() {}
 void Game_NoteSaved() {}
 bool Game_JustSaved() { return false; }
-static GameSpot NoSpot() {
-    GameSpot s;
-    s.island = 0, s.scene = 0, s.t = 0;
-    return s;
-}
-GameSpot Game_Spot() { return NoSpot(); }
+GameSpot Game_Spot() { return MakeSpot(SPOT_CURRENT, 0); }
 bool Game_Dimmed() { return false; }
-GameSpot Game_CurrentSpot() { return NoSpot(); }
-GameSpot Game_SaveSpot(int save) {
-    (void)save;
-    return NoSpot();
-}
+GameSpot Game_CurrentSpot() { return MakeSpot(SPOT_CURRENT, 0); }
+GameSpot Game_SaveSpot(int save) { return MakeSpot(SPOT_SAVE, save); }
 void Game_UnderMenu(bool inGame) { (void)inGame; }
 void Game_UnderOptions() {}
 

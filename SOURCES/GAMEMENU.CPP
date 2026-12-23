@@ -41,6 +41,7 @@
 #include "UI_LAYOUT.H"           /* UI_CENTER_X, UI_VCENTER_OFS */
 #include "VIDEO_FIT.H"           /* Video_ComputePictureRect: where EffectPcx's picture goes */
 #include "OPTIONS/OPTIONS_RUN.H" /* the new menu: Options_Run, Options_RunMore */
+#include "SAVELIST.H"
 
 #include <dirent.h>
 #include <stdint.h>
@@ -4343,19 +4344,19 @@ S32 GameMenu_Offers(S32 id) {
     return FALSE;
 }
 
-/* The current save's picture, 160x120 in the menu's palette. LoadGameScreen reads the save's
+/* A save's picture, 160x120 in the menu's palette. LoadGameScreen reads the save's
    header into the game's own globals, so they are put back. */
-S32 GameMenu_CurrentPicture(U8 *out) {
+S32 GameMenu_SavePicture(const char *path, U8 *out) {
     U8 memonumversion = NumVersion;
     S32 memonewcube = NewCube;
-    char memoplayername[256];
-    char memogamepathname[256];
+    char memoplayername[MAX_SIZE_PLAYER_NAME + 1];
+    char memogamepathname[ADELINE_MAX_PATH];
     U8 *ptr;
 
     strcpy(memoplayername, PlayerName);
     strcpy(memogamepathname, GamePathname);
 
-    GetSavePath(GamePathname, ADELINE_MAX_PATH, CURRENTSAVE_FILENAME);
+    snprintf(GamePathname, ADELINE_MAX_PATH, "%s", path);
     ptr = ExistsFileOrDir(GamePathname) ? LoadGameScreen() : NULL;
     if (ptr)
         memcpy(out, ptr, SCREEN_SAVE_WIDTH * SCREEN_SAVE_HEIGHT);
@@ -4366,6 +4367,33 @@ S32 GameMenu_CurrentPicture(U8 *out) {
     NewCube = memonewcube;
     return ptr != NULL;
 }
+
+S32 GameMenu_CurrentPicture(U8 *out) {
+    char path[ADELINE_MAX_PATH];
+    GetSavePath(path, ADELINE_MAX_PATH, CURRENTSAVE_FILENAME);
+    return GameMenu_SavePicture(path, out);
+}
+
+/* The save chosen on Load game, for InitGame to load. One that cannot be loaded is refused here,
+   with the error sound, while the game being played is still whole. */
+S32 GameMenu_TakeSave(const char *path, const char *name) {
+    char memogamepathname[ADELINE_MAX_PATH];
+
+    strcpy(memogamepathname, GamePathname);
+    snprintf(GamePathname, ADELINE_MAX_PATH, "%s", path);
+    if (!LoadGameCheck()) {
+        strcpy(GamePathname, memogamepathname);
+        PlayErrorSample();
+        return FALSE;
+    }
+    snprintf(PlayerName, MAX_SIZE_PLAYER_NAME + 1, "%s", name);
+    return TRUE;
+}
+
+/* The save the game came from or was last saved as, in SAVELIST.H's list; -1 for none. */
+S32 GameMenu_PlayingSave(void) { return SaveList_Find(PlayerName, GamePathname); }
+
+void GameMenu_ErrorSound(void) { PlayErrorSample(); }
 
 /* New game would lose play no save of the player's own holds. Over a game that cannot be saved
    just now (SavingEnable), always: Esc wrote no current save. Else when the current save, written
@@ -4441,8 +4469,8 @@ const char *GameMenu_CheatTyped(void) {
 
 /* The door to the new menu's game menu (docs/plan/MENU_PLAN.md): it answers as DoGameMenu
    does, by the row's text number, 1000 for Esc and 9999 for nothing to do, and MainGameMenu
-   carries the choice out whichever menu took it. Load game and Save game still open today's
-   screens, so the menu comes back on the row it was left by. */
+   carries the choice out whichever menu took it. Save game still opens today's screen, so the
+   menu comes back on the row it was left by. */
 static S32 s_gameMenuFrom = 0;
 
 static S32 ChooseInGameMenu(S32 inGame) {
@@ -4467,10 +4495,36 @@ static S32 ChooseInGameMenu(S32 inGame) {
             ShadeBoxBlk(0, 0, (S32)ModeDesiredX - 1, (S32)ModeDesiredY - 1, SCREEN_SHADE_LVL);
         BoxStaticAdd(0, 0, (S32)ModeDesiredX - 1, (S32)ModeDesiredY - 1);
     }
-    if (choice == GAME_CHOICE_LOAD OR choice == GAME_CHOICE_SAVE)
+    if (choice == GAME_CHOICE_SAVE)
         s_gameMenuFrom = choice;
     WaitNoInput();
     return choice;
+}
+
+/* The save to load was chosen on the new menu's Load game page, not in today's list. */
+static S32 s_loadFromPage = FALSE;
+
+S32 GameMenu_ChooseSaveToLoad(void) {
+    if (MenuSystemChoice != MENU_SYSTEM_LBA2CC)
+        return ChoosePlayerName(41, FALSE, FALSE);
+
+    if (FlagShadeMenu)
+        PaletteSync(PtrPalNormal);
+    MenuMouseAcquire();
+    s_loadFromPage = Options_RunLoadGame();
+    MenuMouseRelease();
+    WaitNoInput();
+    return s_loadFromPage;
+}
+
+/* ZoomSavedGame from where the save's picture was: on the new menu's page, or in today's list, whose
+   row is y. Asked once the game is loaded, since loading can change the screen's size. */
+void GameMenu_ZoomLoaded(S32 y) {
+    S32 x = SAVE_THUMB_X;
+    if (s_loadFromPage)
+        Options_PicturePlace(&x, &y);
+    s_loadFromPage = FALSE;
+    ZoomSavedGame(x, y);
 }
 
 /*──────────────────────────────────────────────────────────────────────────*/
@@ -4808,6 +4862,10 @@ S32 MainGameMenu(S32 load, S32 resumeInGame) {
             break;
 #endif
 
+        case GAME_CHOICE_LOAD_TAKEN: // chosen on the new menu's Load game page
+            s_loadFromPage = TRUE;
+            goto load_game;
+
         case 72: // load
             switch (ChoosePlayerName(41, FALSE, FALSE)) {
             case 0:
@@ -4843,7 +4901,7 @@ S32 MainGameMenu(S32 load, S32 resumeInGame) {
 
                 BoxReset(); // pas de flip
 
-                ZoomSavedGame(SAVE_THUMB_X, SAVE_THUMB_Y);
+                GameMenu_ZoomLoaded(SAVE_THUMB_Y);
 
                 HQ_ResumeSamples();
                 RestoreTimer();

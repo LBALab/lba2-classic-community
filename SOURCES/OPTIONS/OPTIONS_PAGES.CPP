@@ -136,7 +136,57 @@ static const Row kMainRows[] = {
     {R_GAME, HQR(GAME_CHOICE_OPTIONS), M_OPTIONS, NO_TEXT, NULL, NULL, NO_TEXT},
     {R_GAME, HQR(GAME_CHOICE_QUIT), M_QUIT, NO_TEXT, NULL, NULL, NO_TEXT},
 };
-// Load game and Save game have no page yet: opening one closes the menu on today's screen before
+// Load game: a row for every save in the folder, as it is when the page opens, then the autosave.
+// A deleted save's place goes from the end (the kind shows as many as there are).
+static Row *s_loadRows;
+static int s_loadRoom;
+static void LoadOpened() {
+    static const Row kAutosave = {R_AUTOSAVE, NO_TEXT, 0, NO_TEXT, Game_HaveAutosave, NULL, NO_TEXT};
+    int count = Options_GameReadSaves();
+    if (s_loadRoom < count + 1) {
+        Row *grown = (Row *)realloc(s_loadRows, (size_t)(count + 1) * sizeof(Row));
+        if (grown) {
+            s_loadRows = grown;
+            s_loadRoom = count + 1;
+        }
+    }
+    if (count > s_loadRoom - 1)
+        count = s_loadRoom - 1;
+    for (int i = 0; i < count; i++) {
+        const Row save = {R_SAVE, NO_TEXT, i, NO_TEXT, NULL, NULL, NO_TEXT};
+        s_loadRows[i] = save;
+    }
+    if (count >= 0)
+        s_loadRows[count] = kAutosave;
+    g_menuPages[P_LOAD].rows = s_loadRows;
+    g_menuPages[P_LOAD].count = count + 1;
+}
+// Page Up and Page Down go by what the screen shows, Home and End to the ends, as today's list has them.
+static void SaveListKeys() {
+    int n;
+    const int *shown = Menu_ShownRows(Menu_TopPage(), &n);
+    const int step = Menu_ScrollBar().shown ? Menu_ScrollBar().visible : n;
+    const int was = Menu_Position(Menu_TopPage(), Menu_TopRow());
+    int at = was;
+    if (Host_Pressed(KEY_PGUP))
+        at -= step;
+    if (Host_Pressed(KEY_PGDN))
+        at += step;
+    if (Host_Pressed(KEY_HOME))
+        at = 0;
+    if (Host_Pressed(KEY_END))
+        at = n - 1;
+    if (at > n - 1)
+        at = n - 1;
+    if (at < 0)
+        at = 0;
+    if (at == was || !n)
+        return;
+    Menu_TopRowTo(shown[at]);
+    Menu_Trace("cursor %s", Menu_RowLabel(*Menu_CursorRow(), 0));
+}
+static const PageHooks kLoadHooks = {LoadOpened, NULL, NULL, NULL, NULL, SaveListKeys, NULL, NULL, NULL, NULL, NULL, NULL};
+// Save game has no page yet: opening it closes the menu on today's screen before
 // it is drawn (OPTIONS_RUN.CPP), so all it needs is a row for the cursor, which says nothing.
 static const Row kSaveScreenRows[] = {RETURN_ROW};
 static void SaveScreenSay() {}
@@ -162,7 +212,7 @@ Page g_menuPages[P_COUNT] = {
 };
 const Page kMenuGamePages[3] = {
     PAGE(LABEL(MENU_LABEL_GAME_MENU), kMainRows),
-    {LABEL(MENU_LABEL_LOAD_GAME), kSaveScreenRows, 1, &kSaveScreenHooks, true},
+    {LABEL(MENU_LABEL_LOAD_GAME), NULL, 0, &kLoadHooks, false},
     {LABEL(MENU_LABEL_SAVE_GAME), kSaveScreenRows, 1, &kSaveScreenHooks, true},
 };
 #undef PAGE
@@ -241,11 +291,7 @@ void Look_GameBehind(float keep) { (void)keep; }
 bool Look_LegendCanFit() { return false; }
 void Look_OverlayBegin() {}
 void Look_OverlayEnd() {}
-// The current save's, the one picture asked for until Load game has its page.
-const U8 *Look_SavePicture(const GameSpot &spot) {
-    (void)spot;
-    return Options_GameMenuPicture();
-}
+const U8 *Look_SavePicture(const GameSpot &spot) { return Options_GameSpotPicture(spot); }
 
 // The product's name, never translated.
 static const char kProductName[] = "LBA2 Classic Community";
@@ -256,19 +302,30 @@ static void DrawProductName(S32 x0, S32 x1, S32 y) {
 }
 void Look_ProductTitle(S32 x0, S32 x1, S32 firstRow) { DrawProductName(x0, x1, firstRow - ROW_PITCH); }
 
+static S32 s_pictureX, s_pictureY; // where the last one was drawn
+static U32 s_pictureW, s_pictureH; // on a screen of this size
+void Options_PicturePlace(S32 *x, S32 *y) {
+    if (s_pictureW == ModeDesiredX && s_pictureH == ModeDesiredY)
+        *x = s_pictureX, *y = s_pictureY;
+}
+
 // The picture in 1997's frame (GAMEMENU.CPP DrawScreenSave), centred in its place; the name is
 // centred there instead with no picture, and on the game menu off Resume game, whose picture it is.
 void Look_PictureBetween(const U8 *pic, S32 x, S32 above, S32 firstRow, bool beforeGame) {
     (void)beforeGame;
     const S32 frameH = SAVE_PICTURE_H + 2;
     const S32 y = above + 1 + (firstRow - above - 1 - frameH) / 2 + 1;
+    // A small screen has no room for it, and the copy below is not clipped.
+    const bool fits = x >= 1 && y >= 1 && x + SAVE_PICTURE_W < (S32)ModeDesiredX && y + SAVE_PICTURE_H < (S32)ModeDesiredY;
     const Row *r = Menu_CursorRow();
-    if (!pic || (Menu_TopPage() == P_MAIN && !(r && r->type == R_GAME && r->arg == M_RESUME))) {
+    if (!pic || !fits || (Menu_TopPage() == P_MAIN && !(r && r->type == R_GAME && r->arg == M_RESUME))) {
         const S32 cx = x + SAVE_PICTURE_W / 2;
         DrawProductName(cx - COLUMN_HALF_W, cx + COLUMN_HALF_W, y - 1 + (frameH - TEXT_LINE_H) / 2);
         return;
     }
     const S32 x1 = x + SAVE_PICTURE_W, y1 = y + SAVE_PICTURE_H;
+    s_pictureX = x, s_pictureY = y;
+    s_pictureW = ModeDesiredX, s_pictureH = ModeDesiredY;
     GamePieces_BackupCorners(x - 1, y - 1, x1, y1);
     for (S32 j = 0; j < SAVE_PICTURE_H; j++)
         memcpy((U8 *)Log + TabOffLine[y + j] + x, pic + j * SAVE_PICTURE_W, SAVE_PICTURE_W);

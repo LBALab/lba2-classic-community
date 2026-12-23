@@ -713,8 +713,9 @@ static bool MainBeforeGame() { return !g_menuAsking && Menu_TopPage() == P_MAIN 
 
 // The picture this page shows, NULL for none.
 static const U8 *PagePicture() {
+    int save;
     if (g_menuAsking)
-        return NULL;
+        return Menu_AskingDelete(&save) ? Look_SavePicture(Game_SaveSpot(save)) : NULL;
     if (Menu_TopPage() == P_MAIN)
         return !Game_InProgress() && Game_HaveCurrent() ? Look_SavePicture(Game_CurrentSpot()) : NULL;
     if (Menu_TopPage() == P_LOAD) {
@@ -726,6 +727,20 @@ static const U8 *PagePicture() {
             return Look_SavePicture(Game_SaveSpot(show.save));
     }
     return NULL;
+}
+
+// The save a delete is about, as today's screen shows it (the maintainer, 2026-12-23): its name in a
+// title's line at y, its picture under it. Returns where the answers go.
+static S32 DrawDeletedSave(S32 x0, S32 x1, S32 y, int save, bool picture) {
+    const char *name = Game_SaveName(save);
+    Ui_Title(x0, x1, y, name, true);
+    Menu_Record("title", name, "", FILL_SHADE, x0, y, x1, y + TEXT_LINE_H).textLeft =
+        (x0 + x1 + 1) / 2 - Ui_TextWidthAsIs(name) / 2;
+    if (!picture)
+        return y + ROW_PITCH;
+    const S32 answers = y + ROW_PITCH + PICTURE_H;
+    Look_PictureBetween(PagePicture(), (x0 + x1 + 1) / 2 - SAVE_PICTURE_W / 2, y + TEXT_LINE_H, answers, false);
+    return answers;
 }
 
 static const S32 STRIP_H = 60; // the voice line at 12 in, 10 under it: six rows and a title fit 640x480
@@ -782,14 +797,27 @@ static void DrawColumn() {
     S32 W = (S32)Host_LogicalW(), H = (S32)Host_LogicalH();
     const Place &t = Menu_Top();
     const Page &p = g_menuPages[t.page];
-    int shown[PAGE_ROWS_MAX];
-    const int count = Menu_ShownRows(t.page, shown);
+    int count;
+    const int *shown = Menu_ShownRows(t.page, &count);
     int cursor = Menu_Position(t.page, t.row);
 
     if (g_menuAsking) {
         // As wide as the page's rows, so a translated answer fits ("Nein, meine Einstellungen
         // behalten"): the 360 px panel this was cut the safe answer off in five languages.
-        Menu_DrawAnswers("confirm", W / 2 - COLUMN_HALF_W, W / 2 + COLUMN_HALF_W, 120, true);
+        const S32 x0 = W / 2 - COLUMN_HALF_W, x1 = W / 2 + COLUMN_HALF_W;
+        S32 y = 120;
+        int save;
+        if (Menu_AskingDelete(&save)) { // centred above the dialogue window, as a page's rows are
+            const S32 bottom = H - 1 - DIALOGUE_RISE - ROWS_MARGIN;
+            const S32 room = bottom - ROWS_MARGIN;
+            S32 stackH = ROW_PITCH + PICTURE_H + 2 * ROW_PITCH - ROW_GAP;
+            const bool picture = stackH <= room; // a small screen keeps the name
+            if (!picture)
+                stackH -= PICTURE_H;
+            y = ROWS_MARGIN + (room - stackH) / 2;
+            y = DrawDeletedSave(x0, x1, y < 0 ? 0 : y, save, picture);
+        }
+        Menu_DrawAnswers("confirm", x0, x1, y, true);
     } else {
         // Help in the dialogue window on every one-column page (decided 2026-11-03); the game
         // menu's pages, which have none, take a strip one line tall, so its six rows fit at
@@ -808,8 +836,12 @@ static void DrawColumn() {
         // 2026-11-12). The hub too, so the corner Back has its line and nothing moves when
         // it comes (decided 2026-11-12).
         const bool titled = !place; // the picture in its place
+        if (!place && bottom - top - ROW_PITCH - PICTURE_H < ROW_H)
+            pic = NULL; // a small screen: the rows before the picture
         const S32 titleH = (titled ? ROW_PITCH : 0) + (pic || place ? PICTURE_H : 0);
         int visible = (bottom - top - titleH + ROW_GAP) / ROW_PITCH;
+        if (visible < 1)
+            visible = 1;
         if (visible > count)
             visible = count;
         if (g_menuScroll > count - visible)
@@ -868,10 +900,14 @@ static void DrawWide() {
 
     if (g_menuAsking) {
         // The question's answers in place of the rows.
-        Menu_DrawAnswers("wide", x0, x1, Ui_Title(x0, x1, top, MenuText_In(g_menuAsking->title, Ui_Lang()), true), false);
+        S32 y = Ui_Title(x0, x1, top, MenuText_In(g_menuAsking->title, Ui_Lang()), true);
+        int save;
+        if (Menu_AskingDelete(&save))
+            y = DrawDeletedSave(x0, x1, y, save, true);
+        Menu_DrawAnswers("wide", x0, x1, y, false);
     } else {
-        int shown[PAGE_ROWS_MAX];
-        const int n = Menu_ShownRows(t.page, shown);
+        int n;
+        const int *shown = Menu_ShownRows(t.page, &n);
         int cursor = Menu_Position(t.page, t.row);
         const U8 *pic = PagePicture();
         // The first game menu: the picture in the title's place and the rows under it, what

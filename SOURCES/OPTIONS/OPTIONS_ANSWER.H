@@ -59,6 +59,11 @@ void Options_GameControllerPage(void);
 bool Options_GameOffers(S32 id);
 bool Options_GamePicture(U8 *out); // the current save's, SAVE_PICTURE_W x SAVE_PICTURE_H
 bool Options_GamePlayUnsaved(bool inGame);
+// The saves of Load game (GAMEMENU.H).
+bool Options_GameSavePicture(const char *path, U8 *out);
+bool Options_GameTakeSave(const char *path, const char *name);
+int Options_GamePlayingSave(void);
+void Options_GameErrorSound(void);
 void Options_GameFadeIn(void);
 void Options_GameOptionsLeft(void);
 const char *Options_GameCheatTyped(void);
@@ -67,7 +72,10 @@ bool Options_GameNewMenu(void); // menu_system is still lba2cc: Options can turn
 // The game door's state (OPTIONS_GAME.CPP), for the run of the menu it is about.
 void Options_GameMenuBegin(bool inGame); // the game menu is about to open
 S32 Options_GameMenuEnd(void);           // it closed: the player's choice (GAME_CHOICE_*)
-const U8 *Options_GameMenuPicture(void); // the current save's picture; NULL without one, or in a game
+// The current save's picture (NULL without one, or in a game) or a save's on Load game.
+struct GameSpot;
+const U8 *Options_GameSpotPicture(const GameSpot &spot);
+int Options_GameReadSaves(void); // reads the save folder again: how many named saves
 // How long nothing has been pressed or pointed at (OPTIONS_HOST.CPP), and Shift+D, which plays
 // the reel at once.
 U32 Options_HostIdleMs(void);
