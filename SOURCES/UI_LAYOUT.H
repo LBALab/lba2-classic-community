@@ -9,7 +9,7 @@
  * The 2D UI was authored against a 640x480 4:3 canvas and still is: every menu
  * coordinate, panel width and text anchor in the game is a literal measured
  * against that canvas. The framebuffer underneath it is whatever the player
- * chose, from 320x200 to 1920x1080, and reconciling the two is this header.
+ * chose, from 640x480 to 1920x1080, and reconciling the two is this header.
  *
  * The two axes do not answer it the same way, which is the thing to understand
  * before using either:

@@ -490,7 +490,7 @@ sync_back() {
 # dir cannot write anywhere else.
 env_line="HOME='$ANDROID_DEVICE_DIR/home' LD_LIBRARY_PATH='$ANDROID_DEVICE_DIR/lib'"
 for v in LBA2_USER_DIR LBA2_GAME_DIR LBA2_LOG_LEVEL LBA2_PROFILE LBA2_REC_HASH_EVERY \
-    LBA2_REC_HASH32 LBA2_SAVE_LOAD_ABI LBA2_TEXFILTER LBA2_PRESENT_FILTER LBA2_ISO_DIV \
+    LBA2_REC_HASH32 LBA2_SAVE_LOAD_ABI LBA2_TEXFILTER LBA2_PRESENT_FILTER \
     LBA2_DBG_ISOLATE NO_COLOR; do
     [[ -n "${!v+set}" ]] || continue
     env_line+=" $v=$(printf '%q' "$(translate_arg "${!v}")")"

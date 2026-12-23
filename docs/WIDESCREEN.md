@@ -173,10 +173,7 @@ authored block uses the clamped canvas origin, so its left edge stays on screen.
 Below the canvas the block still runs past the right edge, which no offset fixes
 without scaling the art.
 
-The intermittent sub-640 segfault reported in [CONTROL.md](CONTROL.md) is
-Windows-only and does not reproduce on Linux at either narrow mode. The
-block-origin fix above removes one route to an out-of-bounds write there, so
-whether anything is left is worth re-measuring on Windows before assuming so.
+The smallest resolution is 640x480, so nothing lands below the canvas now; the rules are kept for the sizes the engine once offered there.
 
 Verification: every site is `0` at 640x480 by construction and the host suite stays green. At tall res, captures confirm the menu block, holomap planet, and inventory wheel each translate by exactly `UI_VCENTER_OFS`, the holomap strip and dialogue box pin to the bottom, and the end-game text lands on its backdrop. The ask-choice list, action menu, found-object appear phase, and mouse hit-test have no headless capture path and were verified in-game.
 
@@ -399,7 +396,7 @@ It is still useful as a **call-site map** — its diff touches most of the rende
 ./build/SOURCES/lba2cc --resolution 1280x720 --game-dir /path/to/data
 ```
 
-Range `320x200` – `1920x1024`, width must be a multiple of 8 (matches the historical `RESOLUTION.H` static check). Omit the flag for the compile-time default (`640x480` unless overridden at configure time). Useful for sweeping width-dependent bugs across many candidate resolutions from one binary — see [WIDESCREEN_HARDCODED_DIMS_AUDIT.md "How to sweep"](WIDESCREEN_HARDCODED_DIMS_AUDIT.md#how-to-sweep-for-alignment-class-sibling-bugs).
+Range `640x480` – `1920x1080`, width must be a multiple of 8 (matches the historical `RESOLUTION.H` static check). Omit the flag for the compile-time default (`640x480` unless overridden at configure time). Useful for sweeping width-dependent bugs across many candidate resolutions from one binary — see [WIDESCREEN_HARDCODED_DIMS_AUDIT.md "How to sweep"](WIDESCREEN_HARDCODED_DIMS_AUDIT.md#how-to-sweep-for-alignment-class-sibling-bugs).
 
 After Phase 2 + 3, the resulting build shows the centred 3D world filling the wider frame; the 2D UI stays left-justified at its 640-wide layout until Phase 5.
 

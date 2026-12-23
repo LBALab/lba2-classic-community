@@ -939,16 +939,14 @@ bool Host_SetFullscreen(bool on) {
 }
 void Options_GameScreen(GameScreen *out) {
     DisplayEntry entries[DISPLAY_MENU_MAX_ENTRIES];
-    U32 w = 0, h = 0;
     out->count = (int)Display_BuildEntries(entries);
     out->at = (int)Display_FindCurrentEntry(entries, out->count);
-    Res_BaseDimensions(&w, &h);
-    out->w = (unsigned)w;
-    out->h = (unsigned)h;
+    out->w = (unsigned)ModeDesiredX;
+    out->h = (unsigned)ModeDesiredY;
     out->classic = out->at >= 0 && entries[out->at].classic;
     // Native HD is not finished: above 480 rows the interface stays a 640x480 block and
     // interiors draw at 640 (WIDESCREEN.md Phase 7). A size set off the list counts too.
-    out->unfinished = h > 480;
+    out->unfinished = ModeDesiredY > 480;
 }
 bool Options_GameCanWindow(void) { return Window_SupportsWindowedMode(); }
 bool Options_GameVSync(void) { return GameMenu_VSync() != 0; }

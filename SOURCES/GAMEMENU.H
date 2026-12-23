@@ -37,8 +37,7 @@ extern void DrawFireBar(S32 xmin, S32 ymin, S32 xmax, S32 ymax, S32 coul);
    centred, LargeurMenu wide. The bar's x-range mirrors the
    DrawOneString/DrawOneChoice box (x ± LargeurMenu/2), and those callers centre
    on UI_CENTER_X, so this macro has to use the same anchor or the highlight
-   slides off the menu items. LargeurMenu is 550, so in the sub-640 modes both
-   ends of the bar hang off the screen and SetClip trims them. */
+   slides off the menu items. */
 #define DrawFire(y, coul) DrawFireBar(UI_CENTER_X - LargeurMenu / 2, \
                                       y,                             \
                                       UI_CENTER_X + LargeurMenu / 2, \

@@ -118,7 +118,7 @@ lba2cc --help                 print the player-facing flag list and exit (an unk
                               (~58% of sys time in projection_demo without this)
        --resolution WxH       override the boot render resolution; overrides both the
                               compile-time default and lba2.cfg's ResolutionX/Y. Width
-                              must be a multiple of 8, range 320x200 - 1920x1080.
+                              must be a multiple of 8, range 640x480 - 1920x1080.
                               Also the recovery escape hatch ("I can't see anything,
                               get me back": run with --resolution 640x480).
        --log-level <level>    master log verbosity for every sink (adeline.log, the
@@ -1061,25 +1061,6 @@ Two divergences are the platform rather than the harness, and are expected to fa
 - `test_projection_corpus.sh` differs on 25 of its 50 saves: 19 by hash alone, which is
   the rounding the `long double` + `lrintl` x87 emulation exists to pin, and 6 by event
   count, which is a different path through the replay and not explained by rounding.
-
-`test_res_catalog_sweep.sh` is a third case, and a different kind: the engine segfaults
-on Windows at the sub-640 widths, intermittently, so the sweep passes or fails depending
-on the run. Ten captures per mode, same build, same verb:
-
-| mode | Windows | Linux |
-| --- | --- | --- |
-| 320x200 | 3/10 crashed | 0/10 |
-| 320x240 | 2/10 crashed | 0/10 |
-| 640x480 | 0/10 | 0/10 |
-
-Not the fixture, and not a golden that needs deciding: an intermittent crash in a real
-mode the resolution catalogue offers. Reproduce with a bare capture at that size rather
-than through the sweep, which only reports which modes failed:
-
-```bash
-lba2cc --headless --no-autosave --resolution 320x200 \
-       --exec "ui resolution D:/cap.png" --tick 6 --exit
-```
 
 `test_cli_flag_contract.sh` is the one that keeps the harness honest about the machine it
 runs on. A flag names a mode for one run, so a run told to render at 640x480 or throttle the

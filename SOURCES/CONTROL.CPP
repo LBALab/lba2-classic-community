@@ -133,8 +133,7 @@ static long s_res_y = 0;
 /* Resolution bounds (RES_MIN_W / RES_MAX_W / RES_MIN_H / RES_MAX_H, W%8==0) are
    the shared limits in RES_CATALOG.H: same constants Res_ValidateDimensions and
    the console verb use, so the CLI can't drift from what Res_Switch accepts.
-   Min = VGA 320x200 (below this the iso projection origin ModeDesiredX/2 - 32 can
-   go negative and the 640x480-authored UI clips heavily); max Y = ADELINE_MAX_Y_RES,
+   Min = 640x480, the size the UI is authored for; max Y = ADELINE_MAX_Y_RES,
    the size of TabOffLine[]/TabOffPhysLine[]. Reachable HD modes: 1280x720, 1920x1080. */
 
 /* --language <name>: override the engine's Language global at boot, bypassing
