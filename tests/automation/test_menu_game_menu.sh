@@ -13,7 +13,7 @@
 #      loads the save.
 #   5. Over a game: Save Game is offered, Esc goes back to play, and the game after it is the one
 #      today's menu gives; a pad does the same. A setting stepped in Options, a page of the same menu, holds, and Esc
-#      from Options is back on Options Menu. Save Game opens today's list, and the save is written.
+#      from Options is back on Options Menu. Save Game opens its page, and the save is written.
 #   6. Left alone for a minute the title plays the attract reel, and a key brings the menu back; a
 #      minute with a key now and then does not. A cheat code typed over a game works, as on
 #      today's menu, and one typed after the reel does nothing.
@@ -110,7 +110,7 @@ up2='key up 2\nwait 4 polls\nkey up 2\nwaitfor cursor Options Menu\n'
 run options lba2cc returning "$IN${up2}key enter 2\nwaitfor menu Options\nkey down 2\nwait 6 polls\nkey down 2\nwaitfor cursor Sound\n\
 key enter 2\nwaitfor menu Sound\nkey left 2\nwait 6 polls\nkey esc 2\nwaitfor menu Options\nkey esc 2\nwaitfor title\nonscreen\nkey esc 2\nwaitfor play\n" --tick 80 --exit
 run save lba2cc returning "input_keyboard 0\n${IN}key up 2\nwait 4 polls\nkey up 2\nwait 4 polls\nkey up 2\nwaitfor cursor Save Game\n\
-key enter 2\nwait 60 polls\nkey down 2\nwait 60 polls\nkey enter 2\nwaitfor title\nonscreen\nkey esc 2\nwaitfor play\n" --tick 80 --exit
+key enter 2\nwaitfor menu Save game\nwaitfor cursor New save\nkey enter 2\nwaitfor title\nonscreen\nkey esc 2\nwaitfor play\n" --tick 80 --exit
 run reel lba2cc returning 'waitfor title\nwait 3800 polls\nkey esc 2\nwaitfor title\nkey 10 2\nwait 8 polls\nkey 18 2\nwait 8 polls\nkey 15 2\nwait 8 polls\nkey 7 2\nwait 20 polls\nonscreen\nexit\n' --tick 20 --exit
 stay=""
 for _ in 1 2 3; do stay="${stay}wait 1500 polls\nkey down 2\n"; done
@@ -194,4 +194,4 @@ same_state cheat
 # --- 8. Quit -----------------------------------------------------------------------------------
 traced quit 'cursor Quit' || fail "Quit was not reached"
 
-pass "rows as today's, the same game after Resume and Esc, New Game asks only over unsaved play, Load opens its page and Save today's list, reel, Quit"
+pass "rows as today's, the same game after Resume and Esc, New Game asks only over unsaved play, Load and Save open their pages, reel, Quit"

@@ -87,6 +87,7 @@ MENU_LABEL_MORE_GROUP_FIX_RETAIL	Fix retail bugs	Bugs d'origine	Originalfehler	F
 MENU_LABEL_RETAIL_FIXES_NO	fix_retail|No	non corrigés	nicht behoben	sin corregir	non corretti	não corrigidos
 MENU_LABEL_RETAIL_FIXES_YES	fix_retail|Yes	corrigés	behoben	corregidos	corretti	corrigidos
 MENU_LABEL_RETAIL_FIXES_CUSTOM	fix_retail|Custom	sur mesure	angepasst	a medida	su misura	sob medida
+MENU_LABEL_NEW_SAVE	New save	Nouvelle sauvegarde	Neuer Spielstand	Nueva partida guardada	Nuovo salvataggio	Nova gravação
 MENU_LABEL_NO_KEEP_IT	No, keep it	Non, la garder	Nein, behalten	No, conservarla	No, tienilo	Não, manter
 MENU_LABEL_NO_KEEP_IMPROVED	No, keep Improved	Non, garder Amélioré	Nein, Verbessert behalten	No, mantener Mejorado	No, tieni Migliorato	Não, manter Melhorado
 MENU_LABEL_NO_KEEP_MY_GAME	No, keep my game	Non, garder ma partie	Nein, mein Spiel behalten	No, mantener mi partida	No, tieni la mia partita	Não, manter o meu jogo
@@ -96,6 +97,7 @@ MENU_LABEL_PRESET	Preset	Préréglage	Voreinstellung	Preajuste	Preimpostazione	P
 MENU_LABEL_RESTORE	Restore	Rétablir	Wiederherstellen	Restablecer	Ripristina	Repor
 MENU_LABEL_SAVE	Save	Sauvegarder	Speichern	Guardar	Salva	Gravar
 MENU_LABEL_SAVE_GAME	Save game	Sauvegarder la partie	Spiel speichern	Guardar partida	Salva partita	Gravar jogo
+MENU_LABEL_TYPE_A_NAME	Type a name	Tapez un nom	Namen eingeben	Escribe un nombre	Scrivi un nome	Escreve um nome
 MENU_LABEL_YES_DELETE	Yes, delete it	Oui, la supprimer	Ja, löschen	Sí, borrarla	Sì, eliminalo	Sim, apagar
 MENU_LABEL_YES_PLAY_ORIGINAL	Yes, play Original	Oui, jouer en Original	Ja, Original spielen	Sí, jugar en Original	Sì, gioca in Originale	Sim, jogar em Original
 MENU_LABEL_YES_RESET_SETTINGS	Yes, reset settings	Oui, réinitialiser	Ja, zurücksetzen	Sí, restablecer	Sì, ripristina	Sim, repor

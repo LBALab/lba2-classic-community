@@ -42,7 +42,12 @@ const char *Game_PlayingWhat();
 void Game_New();
 bool Game_Load(int save);  // a named save, or the autosave (save < 0); false: it cannot be loaded
 void Game_ResumeCurrent(); // current.lba, at a start
-int Game_Save(int over);   // a new save, or over one (over >= 0); returns its place in the list
+// A new save, or over one (over >= 0): a new one called `name`, or named by the game with NULL.
+// Over one, a name the player typed stays and one the game gave is made afresh. False: it failed,
+// and every save is as it was.
+bool Game_Save(int over, const char *name);
+bool Game_NameFree(const char *name); // a new save can be called that
+void Game_ErrorSound();               // what was asked cannot be done
 void Game_DeleteSave(int i);
 
 // ── The screen around the menu ──

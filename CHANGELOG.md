@@ -129,9 +129,11 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   (`MenuSystem: 1` in `lba2.cfg`), is an
   experimental switch to the new menu, in place of the main menu and Options.
   It is off by default. So far the new menu has the main menu (New Game asks
-  first when the game in progress is not in a save of yours, and Save Game
-  opens today's list), a Load game page, which play's Load key opens too (each
+  first when the game in progress is not in a save of yours), a Load game page,
+  which play's Load key opens too (each
   save's picture, any number of saves, and a message when a save is damaged), a
+  Save game page, which play's Save key opens too (it asks before saving over a
+  save, showing its name and picture, and says so when a save fails), a
   Language and interface page (Text,
   Voices and Subtitles), a Display and graphics page (Resolution, Renderer,
   Fullscreen, Vsync, Frame rate and the software renderer's three rows), a
@@ -195,6 +197,8 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Stability & fixes
 
+- A save that fails, on a full disk say, no longer costs the save it was
+  written over: the old file is kept until the new one is whole.
 - A save file that is empty, cut short or damaged no longer stops the game. One
   such file in the save folder could crash the menus as they listed the saves.
   A save cut short could load with leftovers of the save before it, or crash;

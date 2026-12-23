@@ -27,7 +27,7 @@ int Game_PlayingSave() { return -1; }
 void Game_Quit() {}
 bool Game_QuitShown() { return false; }
 void Game_ResumeCurrent() {}
-int Game_Save(int) { return 0; }
+bool Game_Save(int, const char *) { return true; }
 int Game_SaveCount() { return 0; }
 const char *Game_SaveName(int) { return ""; }
 void Game_Start() {}

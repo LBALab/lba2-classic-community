@@ -110,7 +110,7 @@ static void ConsoleFrame(bool &up) {
 }
 
 // The game menu's part of a frame. True when the menu closes for something that is no row's:
-// today's Save game screen, the reel, or menu_system turned back to Original.
+// the reel, or menu_system turned back to Original.
 static const U32 REEL_AFTER_MS = 60000; // as DoGameMenu, but counted from the last key or motion
 static bool s_optionsUp;                // Options, or a page of theirs, is over the game menu
 static S32 s_instead;                   // what closed it, for Options_RunGameMenu; 0 for a row
@@ -125,12 +125,7 @@ static bool GameMenuFrame() {
     if (Menu_Closed())
         return false;
     const int page = Menu_TopPage();
-    if (page == P_SAVE) { // no page of its own yet (docs/plan/MENU_PLAN.md)
-        s_instead = GAME_CHOICE_SAVE;
-        Menu_Trace("save screen");
-        return true;
-    }
-    if (page == P_LOAD)
+    if (page == P_LOAD || page == P_SAVE)
         return false;
     if (page != P_MAIN) {
         s_optionsUp = true;
@@ -178,10 +173,8 @@ int Options_ScriptState(char *page, size_t pageCap, char *cursor, size_t cursorC
 
 // Until the player leaves the page (Esc at the bottom of the stack plays: Game_Play), or an
 // armed `ui` capture has taken its frame.
-static void RunOn(int page, S32 from = 0) {
+static void RunOn(int page) {
     Menu_OpenAlone(page);
-    if (from == GAME_CHOICE_SAVE)
-        Menu_PutCursorOn(R_GAME, M_SAVE);
     s_traced[0] = 0;
     s_viewPage = -1;
     GamePieces_InitPlasma();
@@ -217,11 +210,11 @@ static void RunOn(int page, S32 from = 0) {
 
 void Options_Run(void) { RunOn(P_HUB); }
 
-S32 Options_RunGameMenu(S32 inGame, S32 from) {
+S32 Options_RunGameMenu(S32 inGame) {
     Options_GameMenuBegin(inGame != FALSE);
     s_optionsUp = false;
     s_instead = 0;
-    RunOn(P_MAIN, from);
+    RunOn(P_MAIN);
     LeaveOptions(); // closed from under them: a capture
     const S32 choice = Options_GameMenuEnd();
     return s_instead ? s_instead : choice;
@@ -234,6 +227,13 @@ S32 Options_RunLoadGame(void) {
     s_instead = 0;
     RunOn(P_LOAD);
     return Options_GameMenuEnd() == GAME_CHOICE_LOAD_TAKEN;
+}
+
+S32 Options_RunSaveGame(void) {
+    s_instead = 0;
+    RunOn(P_SAVE);
+    Options_GameMenuEnd();
+    return Options_GameSavedFromPlay();
 }
 
 void Options_RunMore(void) {

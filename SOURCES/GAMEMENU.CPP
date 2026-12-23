@@ -1082,6 +1082,7 @@ S32 FindPlayerFile() {
                 if (S_ISREG(st.st_mode)) {
                     if (ReadSaveName(pathname, playername) AND !strcasecmp(PlayerName, playername)) {
                         strcpy(GamePathname, pathname);
+                        closedir(dir);
                         return TRUE;
                     }
                 }
@@ -4236,13 +4237,7 @@ void ShowGameSaveResult(S32 saved) {
 // file (OldGamePathname), but only once the new file is written, so a failed
 // save never costs the old one. Same path in another case is the same file on
 // macOS and Windows, so it is kept.
-static char s_failedSave[ADELINE_MAX_PATH] = ""; // the last save that failed: maybe half a file
-
 void FinishSaveRename(S32 saved) {
-    if (!saved)
-        strcpy(s_failedSave, GamePathname);
-    else if (!ade_strcasecmp(s_failedSave, GamePathname))
-        s_failedSave[0] = '\0';
     if (saved AND OldGamePathname[0] AND ade_strcasecmp(OldGamePathname, GamePathname)
             AND FileSize(OldGamePathname))
         Delete(OldGamePathname);
@@ -4388,11 +4383,97 @@ S32 GameMenu_PlayingSave(void) { return SaveList_Find(PlayerName, GamePathname);
 
 void GameMenu_ErrorSound(void) { PlayErrorSample(); }
 
+/* Save game on the new menu's page. The page draws in Log, and the game as it was is in Screen. */
+
+/* The picture a save made now would have. */
+void GameMenu_ScreenPicture(U8 *out) { SavePictureOf((U8 *)Screen, out); }
+
+/* A name typed for a new save: not another save's, not the shape of an automatic one, and not one
+   whose file the lists leave out as the autosave or the current save ("my current"). */
+S32 GameMenu_NameFree(const char *name) {
+    char memoplayername[MAX_SIZE_PLAYER_NAME + 1];
+    char memogamepathname[ADELINE_MAX_PATH];
+    char file[MAX_SIZE_PLAYER_NAME + 8];
+    S32 taken;
+
+    SaveFileStemFromName(name, file, MAX_SIZE_PLAYER_NAME + 1);
+    strcat(file, ".LBA");
+    if (strspn(name, " ") == strlen(name) OR IsDatetimeReservedShape(name) OR ade_strcasestr(file, AUTOSAVE_FILENAME) != NULL OR ade_strcasestr(file, CURRENTSAVE_FILENAME) != NULL)
+        return FALSE;
+
+    strcpy(memoplayername, PlayerName);
+    strcpy(memogamepathname, GamePathname);
+    snprintf(PlayerName, MAX_SIZE_PLAYER_NAME + 1, "%s", name);
+    taken = FindPlayerFile();
+    strcpy(PlayerName, memoplayername);
+    strcpy(GamePathname, memogamepathname);
+    return !taken;
+}
+
+/* Saves over the save called `name` at `path`, or as a new one with `path` NULL: called `name`, or
+   named automatically with `name` NULL. Saved over, a typed name stays and an automatic one is made
+   afresh. FALSE when the save failed: every save is as it was, and the game is still the one saved
+   last. */
+S32 GameMenu_Save(const char *path, const char *name) {
+    U8 memonumversion = NumVersion;
+    S32 memonewcube = NewCube;
+    U32 menutimer;
+    char memoplayername[MAX_SIZE_PLAYER_NAME + 1];
+    char memogamepathname[ADELINE_MAX_PATH];
+    S32 saved = FALSE;
+    S32 named = TRUE;
+
+    strcpy(memoplayername, PlayerName);
+    strcpy(memogamepathname, GamePathname);
+    OldGamePathname[0] = '\0';
+
+    if (name)
+        snprintf(PlayerName, MAX_SIZE_PLAYER_NAME + 1, "%s", name);
+    else
+        named = MakeAutoSaveName(PlayerName);
+    if (path AND IsDatetimeReservedShape(PlayerName))
+        RefreshAutoSaveName(path);
+    else if (path)
+        snprintf(GamePathname, ADELINE_MAX_PATH, "%s", path);
+    else if (named)
+        BuildSavePath(GamePathname, PlayerName, TRUE, NULL, FALSE);
+
+    if (named) {
+        NumVersion = NUM_VERSION | SAVE_COMPRESS;
+        CopyScreen(Screen, Log); // the save's picture is taken from Log
+        /* SaveGame turns the clock back to where the game stopped it; the menu's goes on. */
+        ManageTime();
+        menutimer = TimerRefHR;
+        saved = SaveGame(TRUE);
+        SetTimerHR(menutimer);
+        FinishSaveRename(saved);
+        UnsetClipWindow();
+    }
+
+    NumVersion = memonumversion;
+    NewCube = memonewcube;
+    if (!saved) {
+        strcpy(PlayerName, memoplayername);
+        strcpy(GamePathname, memogamepathname);
+    }
+    return saved;
+}
+
+/* How a save from the game menu went: ShowGameSaveResult's sounds, without its overlay. The
+   game's own samples were stopped as the menu opened, so none come back with them. */
+void GameMenu_SaveResultSound(S32 saved) {
+    HQ_ResumeSamples();
+    if (saved)
+        HQ_MixSample(SAMPLE_FOUND_OBJ, 0x1000, 0, 1, 64, 127);
+    else
+        PlayErrorSample();
+}
+
 /* New game would lose play no save of the player's own holds. Over a game that cannot be saved
    just now (SavingEnable), always: Esc wrote no current save. Else when the current save, written
    as Esc leaves play, or the autosave, written at each scene (so it is what a game over leaves),
-   is newer than every named one. By the files' times, so it holds after a restart too. A named
-   save that failed, or an empty file, holds nothing. */
+   is newer than every named one. By the files' times, so it holds after a restart too. A save that
+   failed leaves the file it was for as it was (SaveReplace); an empty file holds nothing. */
 S32 GameMenu_PlayUnsaved(S32 inGame) {
     char pathname[ADELINE_MAX_PATH];
     struct stat st;
@@ -4421,8 +4502,6 @@ S32 GameMenu_PlayUnsaved(S32 inGame) {
         if (ade_strcasestr(file->d_name, ".LBA") == NULL OR ade_strcasestr(file->d_name, AUTOSAVE_FILENAME) != NULL OR ade_strcasestr(file->d_name, CURRENTSAVE_FILENAME) != NULL)
             continue;
         GetSavePath(pathname, ADELINE_MAX_PATH, file->d_name);
-        if (!ade_strcasecmp(pathname, s_failedSave))
-            continue;
         if (stat(pathname, &st) == 0 AND S_ISREG(st.st_mode) AND st.st_size > 0 AND st.st_mtime >= played)
             unsaved = FALSE;
     }
@@ -4462,10 +4541,7 @@ const char *GameMenu_CheatTyped(void) {
 
 /* The door to the new menu's game menu (docs/plan/MENU_PLAN.md): it answers as DoGameMenu
    does, by the row's text number, 1000 for Esc and 9999 for nothing to do, and MainGameMenu
-   carries the choice out whichever menu took it. Save game still opens today's screen, so the
-   menu comes back on the row it was left by. */
-static S32 s_gameMenuFrom = 0;
-
+   carries the choice out whichever menu took it. */
 static S32 ChooseInGameMenu(S32 inGame) {
     S32 choice;
 
@@ -4473,9 +4549,8 @@ static S32 ChooseInGameMenu(S32 inGame) {
         return DoGameMenu(GameMainMenu);
 
     AsciiMode = TRUE; // for the cheat codes
-    choice = Options_RunGameMenu(inGame, s_gameMenuFrom);
+    choice = Options_RunGameMenu(inGame);
     AsciiMode = FALSE;
-    s_gameMenuFrom = 0;
 
     if (choice == GAME_CHOICE_REEL) {
         PlayTitleReel();
@@ -4488,8 +4563,6 @@ static S32 ChooseInGameMenu(S32 inGame) {
             ShadeBoxBlk(0, 0, (S32)ModeDesiredX - 1, (S32)ModeDesiredY - 1, SCREEN_SHADE_LVL);
         BoxStaticAdd(0, 0, (S32)ModeDesiredX - 1, (S32)ModeDesiredY - 1);
     }
-    if (choice == GAME_CHOICE_SAVE)
-        s_gameMenuFrom = choice;
     WaitNoInput();
     return choice;
 }
@@ -4508,6 +4581,35 @@ S32 GameMenu_ChooseSaveToLoad(void) {
     MenuMouseRelease();
     WaitNoInput();
     return s_loadFromPage;
+}
+
+/* Play's Save key: the new menu's Save game page, or today's list. */
+void GameMenu_SaveFromPlay(void) {
+    S32 saved = FALSE;
+
+    if (MenuSystemChoice != MENU_SYSTEM_LBA2CC) {
+        if (!ChoosePlayerName(42, FALSE, TRUE))
+            return;
+        NumVersion = NUM_VERSION | SAVE_COMPRESS;
+        CopyScreen(Screen, Log);
+        saved = SaveGame(TRUE);
+        FinishSaveRename(saved);
+    } else {
+        if (FlagShadeMenu)
+            PaletteSync(PtrPalNormal);
+        MenuMouseAcquire();
+        saved = Options_RunSaveGame();
+        MenuMouseRelease();
+        WaitNoInput();
+        if (!saved) // the page said so itself if one failed
+            return;
+    }
+    // Match the main-menu Save path: resume samples for the
+    // chime, then show "Game Saved" or "Save failed".
+    // Without it the quick-save writes silently, so a
+    // successful save looks identical to a failure.
+    HQ_ResumeSamples();
+    ShowGameSaveResult(saved);
 }
 
 /* ZoomSavedGame from where the save's picture was: on the new menu's page, or in today's list, whose
@@ -4642,7 +4744,6 @@ S32 MainGameMenu(S32 load, S32 resumeInGame) {
                 MenuMouseRelease();
             }
             resumeFirstPass = FALSE;
-            s_gameMenuFrom = 0;
 
             ret = MainLoop();
 

@@ -64,6 +64,12 @@ bool Options_GameSavePicture(const char *path, U8 *out);
 bool Options_GameTakeSave(const char *path, const char *name);
 int Options_GamePlayingSave(void);
 void Options_GameErrorSound(void);
+// Save game (GAMEMENU.H).
+void Options_GameScreenPicture(U8 *out);
+bool Options_GameNameFree(const char *name);
+bool Options_GameSave(const char *path, const char *name);
+void Options_GameSaveResultSound(bool saved);
+bool Options_GameSavedFromPlay(void); // a save was made on the page the Save key opened
 void Options_GameFadeIn(void);
 void Options_GameOptionsLeft(void);
 const char *Options_GameCheatTyped(void);
