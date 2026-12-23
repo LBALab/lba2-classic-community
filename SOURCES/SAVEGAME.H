@@ -3,6 +3,8 @@
 
 extern U8 *PtrSave;
 
+#define MAX_SIZE_PLAYER_NAME 100 // Calculé avec des ',' par Isabelle
+
 /* Layout of the object records LoadContexte reads. AUTO tries the legacy
  * 64-bit stride first and falls back to the 32-bit wire one; that guess is
  * unreliable when the context holds one or two objects, so a caller that knows

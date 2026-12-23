@@ -974,7 +974,7 @@ S32 PlayerGameList(char **ptrlistname, char *listname, S32 flagnew) {
                         //   WINE or/and MinGW libraries used.
                         GetSavePath(pathname, ADELINE_MAX_PATH, file->d_name);
                         // A file that is no save (empty, cut short) is not listed.
-                        if (nb < MAX_PLAYER AND ReadSaveName(pathname, listname)) {
+                        if (nb < (S32)MAX_PLAYER AND ReadSaveName(pathname, listname)) {
                             *ptrlistname++ = listname;
                             listname += strlen(listname) + 1;
                             nb++;
@@ -1022,7 +1022,7 @@ S32 BugGameList(char **ptrlistname, char *listname) {
                 if (S_ISREG(st.st_mode)) {
                     GetBugPath(pathname, ADELINE_MAX_PATH, file->d_name);
                     // A file that is no save (empty, cut short) is not listed.
-                    if (nb < MAX_PLAYER AND ReadSaveName(pathname, listname)) {
+                    if (nb < (S32)MAX_PLAYER AND ReadSaveName(pathname, listname)) {
                         *ptrlistname++ = listname;
                         listname += strlen(listname) + 1;
                         nb++;

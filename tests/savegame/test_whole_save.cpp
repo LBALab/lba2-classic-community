@@ -2,11 +2,6 @@
  * (SOURCES/SAVEGAME.CPP), and refused when it is cut short or damaged (#947).
  * No game data: save_world.cpp has the globals the code works on. */
 
-#include "C_EXTERN.H"
-#include "INPUT.H"
-#include "SAVEGAME.H"
-#include "SAVEGAME_WIRE.H"
-
 #include <SYSTEM/LOG.H>
 
 #include <stdint.h>
@@ -18,8 +13,6 @@
 #include <vector>
 
 #include "save_world.h"
-
-extern S32 InvSelect, LastMyJoy, LastMyFire, LastJoyFlag;
 
 typedef std::vector<U8> Bytes;
 
@@ -47,29 +40,28 @@ static void Fill(void *p, size_t n) {
         ((U8 *)p)[i] = NextByte();
 }
 
+// clang-format off
 /* What a save holds of the game, but for what LoadContexte works out anew. */
-#define EACH_GLOBAL(X)                                                                                                            \
-    X(Comportement)                                                                                                               \
-    X(MagicLevel)                                                                                                                 \
-    X(MagicPoint) X(NbLittleKeys) X(NbCloverBox) X(SceneStartX) X(SceneStartY)                                                    \
-        X(SceneStartZ) X(StartXCube) X(StartYCube) X(StartZCube) X(Weapon) X(NumObjFollow)                                        \
-            X(SaveComportementHero) X(SaveBodyHero) X(LastMyFire) X(LastMyJoy) X(LastInput) X(LastJoyFlag) X(Bulle)               \
-                X(ActionNormal) X(InventoryAction) X(MagicBall) X(MagicBallType) X(MagicBallCount) X(MagicBallFlags)              \
-                    X(FlagClimbing) X(StartYFalling) X(CameraZone) X(InvSelect) X(ExtraConque) X(PingouinActif)                   \
-                        X(VueDistance) X(AlphaCam) X(BetaCam) X(GammaCam) X(AddBetaCam) X(VueOffsetX) X(VueOffsetY) X(VueOffsetZ) \
-                            X(CinemaMode) X(TimerCinema) X(LastYCinema) X(DebCycleCinema) X(DureeCycleCinema) X(AnimateTexture)   \
-                                X(ParmSampleDecalage) X(ParmSampleFrequence) X(ParmSampleVolume) X(NumBuggy) X(CurrentArdoise)    \
-                                    X(NbArdoise) X(VueCamera) X(ListVarGame) X(ListVarCube) X(ListBuggy) X(ListArdoise)
+#define EACH_GLOBAL(X) \
+    X(Comportement) X(MagicLevel) X(MagicPoint) X(NbLittleKeys) X(NbCloverBox) X(SceneStartX) \
+    X(SceneStartY) X(SceneStartZ) X(StartXCube) X(StartYCube) X(StartZCube) X(Weapon) X(NumObjFollow) \
+    X(SaveComportementHero) X(SaveBodyHero) X(LastMyFire) X(LastMyJoy) X(LastInput) X(LastJoyFlag) \
+    X(Bulle) X(ActionNormal) X(InventoryAction) X(MagicBall) X(MagicBallType) X(MagicBallCount) \
+    X(MagicBallFlags) X(FlagClimbing) X(StartYFalling) X(CameraZone) X(InvSelect) X(ExtraConque) \
+    X(PingouinActif) X(VueDistance) X(AlphaCam) X(BetaCam) X(GammaCam) X(AddBetaCam) X(VueOffsetX) \
+    X(VueOffsetY) X(VueOffsetZ) X(CinemaMode) X(TimerCinema) X(LastYCinema) X(DebCycleCinema) \
+    X(DureeCycleCinema) X(AnimateTexture) X(ParmSampleDecalage) X(ParmSampleFrequence) \
+    X(ParmSampleVolume) X(NumBuggy) X(CurrentArdoise) X(NbArdoise) X(VueCamera) X(ListVarGame) \
+    X(ListVarCube) X(ListBuggy) X(ListArdoise)
 
-#define EACH_OBJET_FIELD(X)                                                                                            \
-    X(GenBody)                                                                                                         \
-    X(Col)                                                                                                             \
-    X(GenAnim) X(NextGenAnim) X(OldPosX) X(OldPosY) X(OldPosZ) X(Info) X(Info1) X(Info2)                               \
-        X(Info3) X(Coord) X(SizeSHit) X(HitBy) X(HitForce) X(LifePoint) X(OptionFlags) X(Sprite)                       \
-            X(OffsetLabelTrack) X(IndexFile3D) X(Armure) X(XMin) X(XMax) X(YMin) X(YMax) X(ZMin) X(ZMax)               \
-                X(OldBeta) X(BoundAngle) X(OffsetTrack) X(SRot) X(OffsetLife) X(AnimDial) X(CarryBy) X(Move) X(ObjCol) \
-                    X(ZoneSce) X(LabelTrack) X(MemoLabelTrack) X(MemoComportement) X(Flags) X(WorkFlags) X(DoorWidth)  \
-                        X(FlagAnim) X(CodeJeu) X(ExeSwitch) X(SampleAlways) X(SampleVolume)
+#define EACH_OBJET_FIELD(X) \
+    X(GenBody) X(Col) X(GenAnim) X(NextGenAnim) X(OldPosX) X(OldPosY) X(OldPosZ) X(Info) X(Info1) \
+    X(Info2) X(Info3) X(Coord) X(SizeSHit) X(HitBy) X(HitForce) X(LifePoint) X(OptionFlags) X(Sprite) \
+    X(OffsetLabelTrack) X(IndexFile3D) X(Armure) X(XMin) X(XMax) X(YMin) X(YMax) X(ZMin) X(ZMax) \
+    X(OldBeta) X(BoundAngle) X(OffsetTrack) X(SRot) X(OffsetLife) X(AnimDial) X(CarryBy) X(Move) \
+    X(ObjCol) X(ZoneSce) X(LabelTrack) X(MemoLabelTrack) X(MemoComportement) X(Flags) X(WorkFlags) \
+    X(DoorWidth) X(FlagAnim) X(CodeJeu) X(ExeSwitch) X(SampleAlways) X(SampleVolume)
+// clang-format on
 
 static S_ONE_DOT Dots[MAX_FLOWS][MAX_FLOW_DOTS];
 

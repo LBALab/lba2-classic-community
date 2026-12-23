@@ -1,17 +1,13 @@
 /* The globals and calls SOURCES/SAVEGAME.CPP needs, for test_whole_save. The
  * calls do nothing, but for the save folder and the picture. */
 
-#include "C_EXTERN.H"
-#include "INPUT.H"
-#include "IMAGE_LOAD.H"
-#include "SAVEGAME.H"
-#include "FOLLOWCAM.H"
-
-#include <SVGA/SCREEN.H>
 #include <GPU/GPURENDERER.H>
 
 #include <stdio.h>
 
+#include "DIRECTORIES.H"
+#include "FUNC.H"
+#include "IMAGE_LOAD.H"
 #include "save_world.h"
 
 static T_ZONE Zones[MAX_ZONES];
