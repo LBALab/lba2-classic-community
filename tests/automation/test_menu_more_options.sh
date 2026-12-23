@@ -4,8 +4,8 @@
 # and Up, Enter, Down, Enter reach More options through Advanced and reset.
 #
 #   1. Down held walks every row once and wraps to the first: each listed setting is a row,
-#      none twice, the switches today's pages hold are not listed, menu_system is, and Fix
-#      retail bugs leads its fixes. On each group's own row the voice says that group's help, in English and
+#      none twice, the switches other pages hold are not listed, menu_system among them, and
+#      Fix retail bugs leads its fixes. On each group's own row the voice says that group's help, in English and
 #      in French.
 #   2. Right twice and Left once on the first row step it 60, 65, 70, 65, and lba2.cfg holds
 #      the 65 written through Settings_Apply.
@@ -21,8 +21,6 @@
 #   8. Right on the Graphics group's renderer row switches the live renderer. A renderer that
 #      cannot start (headless has no window for OpenGL, and usually no GPU device) is stepped
 #      past, so the row ends on the renderer that runs, and lba2.cfg's Renderer says it.
-#   9. From today's menu, menu_system stepped to lba2cc on More options: Options opens the new
-#      menu's hub the next time, with no console and no lba2.cfg edit (the plan's M3).
 #
 # No run may trace a "problem" line: a console name in More options' own lists that names no
 # setting, a row left out because the page is full, or a row's help cut short of its end (the
@@ -92,10 +90,9 @@ n=$(printf '%s\n' "$walk" | wc -l | tr -d ' ')
 [ "$n" -lt "$(printf '%s\n' "$rows" | wc -l | tr -d ' ')" ] || fail "Down never came round to a row again"
 first=$(printf '%s\n' "$walk" | tail -n 1)
 [ "$n" -ge 40 ] || fail "only $n rows: a settings table's rows are missing"
-for s in cam_follow cam_interior snd_master gfx_texfilter; do
-    printf '%s\n' "$walk" | grep -qx "$s" && fail "$s is listed, but today's pages hold it"
+for s in cam_follow cam_interior snd_master gfx_texfilter menu_system; do
+    printf '%s\n' "$walk" | grep -qx "$s" && fail "$s is listed, but another page holds it"
 done
-printf '%s\n' "$walk" | grep -qx menu_system || fail "menu_system is not listed: a pad has no way to the new menu"
 after=$(printf '%s\n' "$walk" | grep -A1 -x fix_retail | tail -n 1)
 case "$after" in fix_*) ;; *) fail "Fix retail bugs is not followed by its fixes (next: '$after')" ;; esac
 
@@ -153,8 +150,8 @@ done
 # 5. Today's menu: Options' Advanced options is two rows up from its first, More options one
 # row up from Advanced options' first. Each opening is a menu loop of its own (init), closed
 # by Esc back to Advanced options; then Esc twice leaves Advanced options and Options.
-MENU_SYSTEM='' TICKS=600 play 640x480 English "key 61 3; waitfor cursor Return to the game; $(to up Controls)\
-$(to up "Advanced options")$(to enter "Return to previous menu")$(to up "More options")$(into "More options")\
+MENU_SYSTEM='' TICKS=600 play 640x480 English "key 61 3; waitfor cursor Return to the game; $(to up "Menu system: Original")\
+$(to up Controls)$(to up "Advanced options")$(to enter "Return to previous menu")$(to up "More options")$(into "More options")\
 $(to esc "More options")$(into "More options")$(to esc "More options")$(to esc "Advanced options")$OUT_TO_PLAY"
 opens=$(grep -c '^\[INFO\] menu: open page=More options' "$LOG")
 closes=$(grep -c '^\[INFO\] menu: close menu' "$LOG")
@@ -199,18 +196,4 @@ if [ "$last" = Software ]; then
     done
 fi
 
-# 9. The way to the new menu without a console. menu_system is reached from the first row as the
-# renderer row is; the hub is the only page named Options the trace knows.
-at=$(printf '%s\n' "$walk" | grep -n -x menu_system | cut -d: -f1)
-if [ "$at" -le $((n - at)) ]; then way=down presses=$at; else way=up presses=$((n - at)); fi
-keys=""
-for _ in $(seq "$presses"); do keys="$keys$(step "$way")"; done
-MENU_SYSTEM='' TICKS=600 play 640x480 English "key 61 3; waitfor cursor Return to the game; $(to up Controls)\
-$(to up "Advanced options")$(to enter "Return to previous menu")$(to up "More options")$(into "More options")\
-$keys$(step right)$(to esc "More options")$(to esc "Advanced options")key esc 2; waitfor play; \
-key 61 3; waitfor menu Options; $OUT_TO_PLAY"
-grep -qx '\[INFO\] menu: set menu_system=lba2cc' "$LOG" || fail "Right on menu_system did not choose lba2cc"
-grep -q '\[INFO\] menu: close options' "$LOG" || fail "Options did not open the new menu after menu_system was set"
-cfg_has 'MenuSystem: 1' || fail "lba2.cfg does not hold the menu system chosen"
-
-pass "$n rows walked, the group help said in English and French, steps written, a fix moves the master to Custom, 7 captures, opened twice from today's menu, F10 leaves, a held key waits, the renderer row ends on a renderer that runs ($steps), the new menu reached from today's"
+pass "$n rows walked, the group help said in English and French, steps written, a fix moves the master to Custom, 7 captures, opened twice from today's menu, F10 leaves, a held key waits, the renderer row ends on a renderer that runs ($steps)"

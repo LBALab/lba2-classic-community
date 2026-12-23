@@ -115,6 +115,8 @@ MENU_LABEL_OFF	Off	Non	Aus	No	No	Não
 MENU_LABEL_ON	On	Oui	An	Sí	Sì	Sim
 MENU_LABEL_NONE	None	Aucune	Keine	Ninguna	Nessuna	Nenhuma
 MENU_LABEL_LANGUAGE_INTERFACE	Language and interface	Langue et interface	Sprache und Oberfläche	Idioma e interfaz	Lingua e interfaccia	Idioma e interface
+MENU_LABEL_MENU_SYSTEM	Menu system	Système de menu	Menüsystem	Sistema de menús	Sistema di menu	Sistema de menus
+MENU_LABEL_MENU_SYSTEM_ROW	Menu system: %s	Système de menu : %s	Menüsystem: %s	Sistema de menús: %s	Sistema di menu: %s	Sistema de menus: %s
 MENU_LABEL_TEXT	Text	Texte	Text	Texto	Testo	Texto
 MENU_LABEL_VOICES	Voices	Voix	Stimmen	Voces	Voci	Vozes
 MENU_LABEL_SUBTITLES	Subtitles	Sous-titres	Untertitel	Subtítulos	Sottotitoli	Legendas

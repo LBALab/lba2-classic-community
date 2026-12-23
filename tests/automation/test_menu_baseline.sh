@@ -20,6 +20,8 @@
 # A headless run has no audio, so Subtitles stays on whichever way it is stepped, and the Display
 # page's Renderer row can start no GPU renderer and stays on Software. The goldens are GOG/Steam
 # Classic data's (the Voices row lists the copy's voices).
+# Menu system, the last row of Language and interface, is not stepped: it leaves for today's menu
+# (test_menu_system_row.sh).
 # Regenerate with: LBA2_UI_REGEN=1 bash tests/automation/test_menu_baseline.sh
 # Tier: big
 TESTNAME=menu_baseline
@@ -146,7 +148,10 @@ for p in "${PAGES[@]}"; do
     # lba2.cfg. Left reaches what Right cannot: the volumes start at the top.
     for dir in right left; do
         steps=""
-        for _ in $(seq 1 "$n"); do steps="$steps key $dir 2; wait 6 polls; key down 2; wait 6 polls;"; done
+        for i in $(seq 1 "$n"); do
+            [ "$name" = "Language and interface" ] && [ "$i" -eq "$n" ] || steps="$steps key $dir 2; wait 6 polls;"
+            steps="$steps key down 2; wait 6 polls;"
+        done
         play "$open; $steps $(out "$(page_keys "$p")")"
         {
             echo "## $dir"

@@ -2,7 +2,7 @@
 # The new menu's Language and interface page (SOURCES/OPTIONS/, docs/plan/MENU_PLAN.md M2), walked
 # by its keys from play. `menu_system 1` makes Options open the hub, which opens on this page's row.
 #
-#   1. Enter opens the page; Text, Voices and Subtitles come round, each saying its help
+#   1. Enter opens the page; Text, Voices, Subtitles and Menu system come round, each saying its help
 #      (MENU_HELP.TSV). With no voices in the copy there is no Voices row.
 #   2. Voices offers the languages this copy has voices for, as the log's "Voices in this copy"
 #      names them, then None, and comes round. Left on English is None, and lba2.cfg keeps
@@ -78,10 +78,11 @@ play 640x480 English "$OPEN; key down 40; waitfor menu $PAGE; $BACK"
 voices=$(sed -n 's/^\[INFO\] Voices in this copy: *//p' "$LOG" | head -1 | sed 's/ *$//')
 [ -n "$voices" ] || fail "the log does not say which voices the copy has"
 rows=$(walk | paste -sd, -)
-if [ "$voices" = none ]; then want="Subtitles,Text"; else want="Voices,Subtitles,Text"; fi
+if [ "$voices" = none ]; then want="Subtitles,Menu system,Text"; else want="Voices,Subtitles,Menu system,Text"; fi
 [ "$rows" = "$want" ] || fail "the page's rows came '$rows', want '$want' (voices: $voices)"
 says Text MENU_HELP_TEXT_LANG
 says Subtitles MENU_HELP_SUBTITLES
+says "Menu system" MENU_HELP_MENU_SYSTEM
 [ "$voices" = none ] || says Voices MENU_HELP_VOICE_LANG
 
 # 2. Voices, Right once per choice: the languages present, None, and round to the first.
