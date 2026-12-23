@@ -550,7 +550,11 @@ applies them:
 - **Dither.** Types 5 and 7 everywhere, and 11 and 15 outside the Z-buffered
   and NZW fillers, add the software's ordered dither to the light row, kept
   inside the 16 colours of the row it rounds to (a dithered highlight would
-  otherwise step into the next ramp's darkest colour).
+  otherwise step into the next ramp's darkest colour). Its 4x4 pattern, and
+  trame's every other pixel, count the target's rows up from its foot on both
+  backends: `gl_FragCoord.y` does in GL and runs down from the top under SDL3 GPU,
+  so the SDL3 GPU shader turns it over (`fragFromFoot`, with the target's
+  height in `uTargetH`).
 - **Texture page window.** A body's texture is a window inside its page
   (`PtrMap` points into `ObjPtrMap`): the page is uploaded and the window's
   offset travels with the batch (`texOffset`), so a sample wraps inside the
