@@ -95,6 +95,13 @@ int Control_ScreenshotWindow(const char *path);
    does: Log alone is only the overlay once the 3D lives in the target. */
 void Control_ScreenshotTo(const char *path);
 
+/* Console `framedump`: from now on every frame shown is written to \a folder as 00001.png, 00002.png
+   and so on, whatever loop drew it, so a flash between two screens can be seen. NULL stops it.
+   Returns the number written so far. */
+int Control_Framedump(const char *folder);
+/* The present hook that writes them. */
+void Control_FramedumpPresented(void);
+
 /* The same capture of a given 8-bit frame (width x height, rows width apart),
    for a caller whose visible frame is not Log: the menu saves Phys, which the
    dirty rectangles have brought up to date. */

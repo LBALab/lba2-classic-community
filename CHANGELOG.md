@@ -12,6 +12,14 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Display & render
 
+- With the OpenGL or SDL3 GPU renderer, leaving a menu outdoors no longer flashes
+  the old scene: New Game fades to black and stays black, and a loaded or resumed
+  game zooms up from its picture as in software. The quick save and quick load
+  lists show the scene behind them again instead of black.
+
+- The console's `framedump <folder>` writes every frame shown as a PNG, fades and
+  menus included, to look at something too quick to see.
+
 - The console can set the original game's own options and two of the port's that
   only `lba2.cfg` or a menu could: `gfx_detail`, `gfx_shadow`,
   `gfx_movie_size`, `movie_camera`, `gfx_fullscreen` and `menu_mouse`.
