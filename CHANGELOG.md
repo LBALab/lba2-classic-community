@@ -139,10 +139,10 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   its default. Fix retail bugs and each of its fixes are there, under Fix
   retail bugs. Experimental settings are tagged "experimental", once on the
   group's name when the whole group is.
-- `menu_system` on More options, or `menu_system 1` in the console
-  (`MenuSystem: 1` in `lba2.cfg`), is an
-  experimental switch to the new menu, in place of the main menu and Options.
-  It is off by default. So far the new menu has the main menu (its title is
+- Menu system, the last row of Options, switches to the new menu, in place of
+  the main menu, Load game, Save game and Options. The same row in the new menu,
+  on Language and interface, switches back. The original menu stays the default.
+  In the console it is `menu_system`, in `lba2.cfg` `MenuSystem`. The new menu has the main menu (its title is
   the LBA 2 logo with a small cc, building in as in the 1997 intro; New Game asks
   first when the game in progress is not in a save of yours), a Load game page,
   which play's Load key opens too (each
@@ -151,7 +151,9 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   save, showing its name and picture, and says so when a save fails; Ask before
   overwriting, on Advanced and reset, turns that question and New Game's off), a
   Language and interface page (Text,
-  Voices and Subtitles), a Display and graphics page (Resolution, Renderer,
+  Voices, Subtitles, Background, which puts the planet Twinsun turning among
+  twinkling stars, plain blue or black in place of the title's picture, and
+  Menu system), a Display and graphics page (Resolution, Renderer,
   Fullscreen, Vsync, Frame rate and the software renderer's three rows), a
   Sound page (the volumes and Reverse stereo), a Controls and camera page
   (Keys and buttons, which opens today's Controller page, and the Outdoors,

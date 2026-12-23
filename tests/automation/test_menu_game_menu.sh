@@ -17,7 +17,7 @@
 #   6. Left alone for a minute the title plays the attract reel, and a key brings the menu back; a
 #      minute with a key now and then does not. A cheat code typed over a game works, as on
 #      today's menu, and one typed after the reel does nothing.
-#   7. menu_system turned back to Original in More options puts today's title up.
+#   7. menu_system turned back to Original in the console, over Options, puts today's title up.
 #   8. Quit leaves, exit code 0.
 # Tier: big
 TESTNAME=menu_game_menu

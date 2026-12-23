@@ -82,6 +82,27 @@ U8 CoulTextMenu = COUL_TEXT_MENU;
 S32 LargeurMenu = 550;
 S32 MenuSystemChoice = MENU_SYSTEM_ORIGINAL;
 S32 MenuAskOverwrite = 1;
+S32 MenuBackground = MENU_BACKGROUND_PICTURE;
+
+/* What is behind the menus: the title's picture, or a scene. Not FlagShadeMenu, which a game sets for
+   good: the reel, and the end of the game, put the picture back after one. */
+static S32 s_titleBehind = FALSE;
+S32 GameMenu_TitleBehind(void) { return s_titleBehind; }
+
+/* The picture, in Log, comes up before the menu does; when the new menu has another background, the
+   menu fades in with that instead (FadeMenu), and the picture is never seen. */
+static S32 TitlePictureHidden(void) {
+    return MenuSystemChoice == MENU_SYSTEM_LBA2CC && MenuBackground != MENU_BACKGROUND_PICTURE;
+}
+static void FadeInTitlePicture(void) {
+    if (!TitlePictureHidden()) {
+        FadeToPal(PtrPalNormal);
+        return;
+    }
+    if (!FlagBlackPal)
+        FadeToBlack(PtrPal);
+    FadeMenu = TRUE;
+}
 
 #ifdef DEMO
 S32 FlagShowEndDemo = FALSE;
@@ -113,6 +134,7 @@ S32 FlagShowEndDemo = FALSE;
 #define MENU_ID_TEXTURE_FILTER 2120
 #define MENU_ID_DITHER_SHADING 2121
 #define MENU_ID_PRESENT_FILTER 2122
+#define MENU_ID_MENU_SYSTEM 2123
 
 // Resolution sub-page rows occupy a reserved id range: row i carries id
 // MENU_ID_RESOLUTION_BASE + i, which BuildCustomMenuText and GereResolutionMenu
@@ -148,7 +170,7 @@ U16 RealGameMainMenu[] = {
 
 U16 GameOptionMenu[] = {
     0,   // selected
-    6,   // nb entries
+    7,   // nb entries
     260, // y center
     0,   // .dia num
 
@@ -164,7 +186,11 @@ U16 GameOptionMenu[] = {
     MENU_ID_ADVANCED_OPTIONS,
     0,
     MENU_ID_CONTROLLER,
+    0,
+    MENU_ID_MENU_SYSTEM,
 };
+// Its Menu system row, where the player is put on coming back from the new menu.
+#define OPTIONS_ROW_MENU_SYSTEM 6
 
 // Display submenu: a "Resolution: <current>" row that opens the resolution
 // sub-page (GereResolutionMenu), plus a "Vsync" toggle and the "Fullscreen"
@@ -609,6 +635,11 @@ static void BuildCustomMenuText(S32 num, char *string) {
         GetMultiText(16 + FlagDisplayText, string);
         break;
 
+    case MENU_ID_MENU_SYSTEM:
+        FormatUtf8ToCp850(string, 256, GetLocalizedMenuLabel(MENU_LABEL_MENU_SYSTEM_ROW),
+                          MenuSystemChoice == MENU_SYSTEM_LBA2CC ? "lba2cc" : GetLocalizedMenuLabel(MENU_LABEL_ORIGINAL));
+        break;
+
     case MENU_ID_MORE_OPTIONS:
         CopyUtf8ToCp850(string, 256, GetLocalizedMenuLabel(MENU_LABEL_MORE_OPTIONS));
         break;
@@ -668,7 +699,9 @@ static S32 SwitchResolution(U32 w, U32 h) {
     //     the same Image_LoadStretched MainGameMenu uses.
     BoxReset();
     BoxStaticAdd(0, 0, (S32)ModeDesiredX - 1, (S32)ModeDesiredY - 1);
-    if (FlagShadeMenu) {
+    /* After the title reel FlagShadeMenu is still TRUE, with the picture up. */
+    const S32 overScene = FlagShadeMenu && !s_titleBehind;
+    if (overScene) {
         AffScene(AFF_ALL_FLIP);
     } else {
         char tmpFilePathScreen[ADELINE_MAX_PATH];
@@ -680,7 +713,7 @@ static S32 SwitchResolution(U32 w, U32 h) {
     /* The repaint started a new view of the scene: the menu goes over a copy
        of it, as on opening (OptionsMenu). It replaces the menu's copy of the
        old view: the menu ends one copy on leaving, not two. */
-    if (FlagShadeMenu) {
+    if (overScene) {
         GpuRenderer_FlattenEnd(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
         GpuRenderer_FlattenScene(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
     }
@@ -2829,8 +2862,11 @@ void GameMenu_MainCapture(const char *path) {
     BuildGameMainMenu(TRUE);
     InitDial(0);
 
+    const S32 titleWasBehind = s_titleBehind;
+    s_titleBehind = TRUE;
     GameMenu_RequestCapture(path);
     ChooseInGameMenu(FALSE);
+    s_titleBehind = titleWasBehind;
     GameMenu_RequestCapture(NULL); /* disarm if DoGameMenu somehow exited without firing it */
 }
 
@@ -2975,6 +3011,10 @@ static void PlayTitleReel(void) {
 
     UnsetClipWindow();
 
+    /* The reel's own last frame fades out, or the fade below would show the picture. */
+    if (TitlePictureHidden())
+        FadeToBlack(PtrPal);
+
     // MainLoop's render path overwrote Log with gameplay frames
     // during the attract reel; restore the menu plate before
     // CopyScreen / BoxReset / FadeToBlack below so the menu UI
@@ -3003,6 +3043,7 @@ static void PlayTitleReel(void) {
         FadeToBlack(PtrPal);
 
     FadeMenu = TRUE;
+    s_titleBehind = TRUE;
 }
 
 S32 DoGameMenu(U16 *ptrmenu) {
@@ -3879,9 +3920,20 @@ S32 GereControllerMenu(void) {
 /*══════════════════════════════════════════════════════════════════════════*/
 /*──────────────────────────────────────────────────────────────────────────*/
 
+/* One menu system's last frame goes before the other's first: the backdrop, shaded as OptionsMenu
+   shades it. */
+static void RestoreMenuBackdrop(void) {
+    CopyScreen(Screen, Log);
+    if (FlagShadeMenu)
+        ShadeBoxBlk(0, 0, (S32)ModeDesiredX - 1, (S32)ModeDesiredY - 1, SCREEN_SHADE_LVL);
+    BoxStaticAdd(0, 0, (S32)ModeDesiredX - 1, (S32)ModeDesiredY - 1);
+}
+
 S32 OptionsMenu(S32 flagflip) {
     S32 select;
     S32 flag = 0;
+    S32 newMenu = MenuSystemChoice == MENU_SYSTEM_LBA2CC;
+    S32 switched = FALSE;
 
     /* Harness capture pre-pass.  The normal in-game ESC -> OptionsMenu path
        (PERSO.CPP:846) does explicit setup before OptionsMenu that the
@@ -3942,17 +3994,22 @@ S32 OptionsMenu(S32 flagflip) {
     PlayMusic(CD_TRACK_MENU, TRUE);
 #endif
 
-    GameOptionMenu[1] = 6;
+    GameOptionMenu[1] = 7;
 
     MenuMouseAcquire();
 
-    // The door to the new menu (docs/plan/MENU_PLAN.md): set up and left as this menu is.
-    if (MenuSystemChoice == MENU_SYSTEM_LBA2CC) {
-        Options_Run();
-        flag = 1;
-    }
-
     while (!flag) {
+        // The door to the new menu (docs/plan/MENU_PLAN.md): set up and left as this menu is.
+        // The Menu system row, which both menus have, goes from one to the other at once.
+        if (newMenu) {
+            if (!Options_Run(switched))
+                break;
+            newMenu = FALSE;
+            GameOptionMenu[0] = OPTIONS_ROW_MENU_SYSTEM;
+            RestoreMenuBackdrop();
+            WaitNoInput();
+        }
+
         select = DoGameMenu(GameOptionMenu);
 
         switch (select) // num mess
@@ -3982,6 +4039,16 @@ S32 OptionsMenu(S32 flagflip) {
         case MENU_ID_DISPLAY:
             GereDisplayMenu();
             break;
+
+        case MENU_ID_MENU_SYSTEM: {
+            const T_SETTING *decl = ConfigFile_Setting("MenuSystem");
+            if (decl != NULL) {
+                Settings_Apply(decl, MENU_SYSTEM_LBA2CC);
+                RestoreMenuBackdrop();
+                newMenu = switched = TRUE;
+            }
+            break;
+        }
         }
     }
 
@@ -4550,13 +4617,10 @@ static S32 ChooseInGameMenu(S32 inGame) {
         PlayTitleReel();
         return GAME_CHOICE_NONE;
     }
-    if (choice == GAME_CHOICE_NONE) {
-        // today's menu is next, and draws no backdrop of its own: this menu's last frame goes
-        CopyScreen(Screen, Log);
-        if (FlagShadeMenu)
-            ShadeBoxBlk(0, 0, (S32)ModeDesiredX - 1, (S32)ModeDesiredY - 1, SCREEN_SHADE_LVL);
-        BoxStaticAdd(0, 0, (S32)ModeDesiredX - 1, (S32)ModeDesiredY - 1);
-    }
+    if (choice == GAME_CHOICE_NONE) // today's menu is next, and draws no backdrop of its own
+        RestoreMenuBackdrop();
+    if (choice == GAME_CHOICE_OPTIONS) // the Menu system row: today's Options is next, on the same row
+        GameOptionMenu[0] = OPTIONS_ROW_MENU_SYSTEM;
     WaitNoInput();
     return choice;
 }
@@ -4692,9 +4756,11 @@ S32 MainGameMenu(S32 load, S32 resumeInGame) {
         firstloop = FALSE;
     } else {
         Image_LoadStretched(tmpFilePathScreen, Screen, PCR_MENU);
+        s_titleBehind = TRUE;
         CopyScreen(Screen, Log);
-        BoxStaticFullflip();
-        FadeToPal(PtrPalNormal);
+        if (!TitlePictureHidden())
+            BoxStaticFullflip();
+        FadeInTitlePicture();
 
         PtrPal = PtrPalNormal;
 
@@ -4728,6 +4794,7 @@ S32 MainGameMenu(S32 load, S32 resumeInGame) {
                 ClearPlasmaMenu(); // vire plasma menu
 
                 FlagShadeMenu = TRUE;
+                s_titleBehind = FALSE;
 
                 /* Menu mouse is for menu UI only; do not composite it during MainLoop (gameplay). */
                 MenuMouseRelease();
@@ -4780,7 +4847,7 @@ S32 MainGameMenu(S32 load, S32 resumeInGame) {
                 // win screen with its palette, the same PtrPalNormal the menu is drawn
                 // with above; without this the composited image would present black.
                 PtrPal = PtrPalNormal;
-                FadeToPal(PtrPalNormal);
+                FadeInTitlePicture();
                 EscTimer = 0;
 #endif
                 break;
@@ -4792,6 +4859,9 @@ S32 MainGameMenu(S32 load, S32 resumeInGame) {
                 EscTimer = 0;
                 break;
             }
+
+            if (ret == 1) // the picture is up again, in both builds
+                s_titleBehind = TRUE;
 
             /* Not over the win screen: no scene under it. */
             ShadeSceneUnderMenu(ret != 1);

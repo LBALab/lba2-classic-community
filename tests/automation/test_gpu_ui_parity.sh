@@ -124,9 +124,9 @@ PY
 # unless the check is for the text's shadow).
 DIALOG=("shade/dialogue-box:20,430,620,465" "shade/dialogue-scene-above:0,0,640,330"
         "holes/dialogue-text-shadow:15,350,625,430")
-MENU=("shade/menu-row-2:60,135,580,170" "shade/menu-row-3:60,190,580,225"
-      "shade/menu-row-4:60,245,580,280" "shade/menu-scene-left:0,0,40,480"
-      "shade/menu-scene-right:600,0,640,480" "inks/menu-plasma-bar:47,72,594,120")
+MENU=("shade/menu-row-2:60,107,580,142" "shade/menu-row-3:60,162,580,197"
+      "shade/menu-row-4:60,217,580,252" "shade/menu-scene-left:0,0,40,480"
+      "shade/menu-scene-right:600,0,640,480" "inks/menu-plasma-bar:47,44,594,92")
 NEWMENU=("shade/new-menu-row-2:60,160,580,185" "shade/new-menu-row-3:60,215,580,240"
          "shade/new-menu-help-box:20,350,620,420")
 PAUSE=("shade/pause-row-2:60,205,580,240" "shade/pause-row-3:60,261,580,296"

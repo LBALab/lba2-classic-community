@@ -20,6 +20,8 @@
 # A headless run has no audio, so Subtitles stays on whichever way it is stepped, and the Display
 # page's Renderer row can start no GPU renderer and stays on Software. The goldens are GOG/Steam
 # Classic data's (the Voices row lists the copy's voices).
+# Menu system, the last row of Language and interface, is not stepped: it leaves for today's menu
+# (test_menu_system_row.sh).
 # Regenerate with: LBA2_UI_REGEN=1 bash tests/automation/test_menu_baseline.sh
 # Tier: big
 TESTNAME=menu_baseline
@@ -68,11 +70,11 @@ VERSION_ROW=46,268,549,37
 to() { printf 'key %s 2; waitfor cursor %s; ' "$1" "$2"; } # to <key> <row>
 into() { printf 'key enter 2; waitfor menu %s' "$1"; }       # into <page>: Enter on its row
 PAGES=(
-    "Language and interface|46,119,549,49|$(into "Language and interface")"
+    "Language and interface|46,91,549,49|$(into "Language and interface")"
     "Display and graphics|46,91,549,49|$(to down "Display and graphics")$(into "Display and graphics")"
     "Sound|46,91,549,49|$(to down "Display and graphics")$(to down Sound)$(into Sound)"
     "Controls and camera|46,91,549,49|$(to down "Display and graphics")$(to down Sound)$(to down "Controls and camera")$(into "Controls and camera")"
-    "Advanced and reset|46,119,549,49|$(to up "Advanced and reset")$(into "Advanced and reset")"
+    "Advanced and reset|46,91,549,49|$(to up "Advanced and reset")$(into "Advanced and reset")"
     "More options|50,84,541,13|$(to up "Advanced and reset")$(into "Advanced and reset"); $(to down "Ask before overwriting")$(to down "More options")$(into "More options")"
 )
 page_name() { printf '%s' "${1%%|*}"; }
@@ -146,7 +148,10 @@ for p in "${PAGES[@]}"; do
     # lba2.cfg. Left reaches what Right cannot: the volumes start at the top.
     for dir in right left; do
         steps=""
-        for _ in $(seq 1 "$n"); do steps="$steps key $dir 2; wait 6 polls; key down 2; wait 6 polls;"; done
+        for i in $(seq 1 "$n"); do
+            [ "$name" = "Language and interface" ] && [ "$i" -eq "$n" ] || steps="$steps key $dir 2; wait 6 polls;"
+            steps="$steps key down 2; wait 6 polls;"
+        done
         play "$open; $steps $(out "$(page_keys "$p")")"
         {
             echo "## $dir"

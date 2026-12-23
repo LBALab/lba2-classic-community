@@ -10,13 +10,16 @@
 #include "OPTIONS_SETTINGS.H" /* S_MASTER ..., the Sound page's settings */
 #include "OPTIONS_TEXT.H"
 #include "OPTIONS_TRACE.H"
+#include "OPTIONS_TWINSUN.H"
 #include "OPTIONS_UI.H"
 #include "OPTIONS_ANSWER.H"
 
 #include "../ANIMTEX.H"
-#include "../COMMON.H" /* ALL_ANGLES, CADRE_RED */
+#include "../COMMON.H"      /* ALL_ANGLES, CADRE_RED */
+#include "../DIRECTORIES.H" /* GetResPath */
 #include "../FLOW.H"
 #include "../GAMEMENU.H"
+#include "../HQR_NAMES.H"
 #include "../INPUT.H" /* MyKey */
 #include "../INVENT.H"
 #include "../MESSAGE.H"
@@ -973,9 +976,28 @@ bool Options_GameHasGpuRenderer(void) {
 }
 void Options_GameRenderStep(int row, int dir) { GameMenu_RenderStep(row, dir); }
 
+// Behind the menu with no game under it: the Background row's choice. Today's menus and what comes
+// after this one still find the picture in Screen.
+static bool DrawChosenBackground() {
+    if (!GameMenu_TitleBehind() || MenuBackground == MENU_BACKGROUND_PICTURE)
+        return false;
+    if (MenuBackground == MENU_BACKGROUND_TWINSUN) {
+        char hqr[ADELINE_MAX_PATH];
+        GetResPath(hqr, ADELINE_MAX_PATH, HOLO_HQR_NAME);
+        Twinsun_Draw(hqr, Host_TimeMs());
+        return true;
+    }
+    enum { BLUE = 181 }; // from the 1997 picture
+    for (U32 y = 0; y < ModeDesiredY; y++)
+        memset((U8 *)Log + TabOffLine[y], MenuBackground == MENU_BACKGROUND_BLUE ? BLUE : 0, ModeDesiredX);
+    return true;
+}
+
 // The game as the menu opened over it, darkened as today's menu darkens it (OptionsMenu and
 // its pages: CopyScreen, then ShadeBoxBlk).
 void Host_DrawBackground() {
+    if (DrawChosenBackground())
+        return;
     CopyScreen(Screen, Log);
     if (FlagShadeMenu)
         ShadeBoxBlk(0, 0, (S32)ModeDesiredX - 1, (S32)ModeDesiredY - 1, SCREEN_SHADE_LVL);

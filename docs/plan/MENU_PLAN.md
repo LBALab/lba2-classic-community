@@ -112,10 +112,8 @@ engine. lba2cc does not carry these over:
   game plays and leaves the player's screen alone ([What a preset leaves
   alone](#what-a-preset-leaves-alone)), and a fresh install keeps the Auto camera off until it moves
   on by default (#839).
-- **Background and Font rows** on Language and interface: lba2cc has neither the Twinsun
-  background nor the Zilla Slab face, so its page has the three language rows, and its hub help
-  for the page names the languages alone. The first interface row to come over brings the
-  prototype's line, "The game's language and how the interface looks."
+- **The Font row** on Language and interface: lba2cc does not have the Zilla Slab face yet. The
+  Background row is across (below).
 - **Image** on Display and graphics: lba2cc has today's three rendering rows, Texture filter,
   Dithered shading and Scaling, in its place (open question 2). The prototype's Image sets its
   own background's scale, which lba2cc does not draw.
@@ -159,11 +157,11 @@ than for which came last (decided 2026-12-01; Original and lba2cc since M1, so a
 not a preset's). In `lba2.cfg` it is `MenuSystem`, 0 or 1.
 
 - **Today's menu** is the menu as lba2cc has it now: the 1997 pages and the port's Display,
-  Advanced options and Camera pages. It is frozen: it gains one row, the Menu system row on Options or Display (below; open
-  question 19), and no scroll bar, and its pages change only for bug fixes, so its captures
+  Advanced options and Camera pages. It is frozen: it gained one row, Menu system, the last on
+  Options (below; open question 19), and no scroll bar, and its pages change only for bug fixes, so its captures
   rarely move. M1 changed one row: More options took Fix retail bugs' place as the last row of
   Advanced options, which stays at 8, and Fix retail bugs is listed in More options. Options
-  uses 6 of the 8 rows a page holds at 640x480 (Return included), Display 7. The
+  uses 7 of the 8 rows a page holds at 640x480 (Return included), Display 7. The
   settings work may change what its handlers call underneath (writing through the settings
   tables, `lba2.cfg` written on leaving Options), held to main by
   [Testing](#testing-against-the-original), point 1. A setting added from now on has a
@@ -191,10 +189,10 @@ not a preset's). In `lba2.cfg` it is `MenuSystem`, 0 or 1.
   2026-12-02). `menu_system` on lba2cc opens the new menu's
   Options, which lists the pages that have come over (M2, a page at a time).
 - **The way in moves inward as a setting does.** First Experimental: the console, `lba2.cfg`,
-  and its row on More options, in the Graphics group (M3), so a tester with only a pad can reach it; until
-  the whole menu is across, that is enough (decided 2026-12-01). Then an option: a Menu system
-  row in today's menu, on Options or Display (open question 19), and the same row in the new
-  menu, once every page a player can reach has a page in the new menu; a new Options that
+  and its row on More options, in the Graphics group (M3), so a tester with only a pad could reach it; until
+  the whole menu was across, that was enough (decided 2026-12-01). Then an option, where it is now: a Menu system
+  row in today's menu, on Options (open question 19), and the same row in the new
+  menu, on Language and interface, once every page a player can reach has a page in the new menu; a new Options that
   hands back to today's game menu and save screens would read as two menus stitched together,
   not as one.
   Then the default, with today's menu one row away: once the whole menu is across, lba2cc is
@@ -478,8 +476,7 @@ stands](#where-it-stands) up to date, and an open question is closed by the PR t
   tag, on the group's head when it is every row's (see [Long lists](#long-lists)). The tag is
   read from `kFields`' ring; no row is marked by hand. `menu_system` is listed with them, in the
   Graphics group its settings table makes, so a tester with only a pad can try the new menu
-  as its pages land (decided 2026-12-01). Until the Menu system row, this is the only way to it
-  in the game. More options lists every settings row with a console name but the ones
+  as its pages land (decided 2026-12-01). It left the page when the Menu system row came. More options lists every settings row with a console name but the ones
   today's pages hold (the volumes, the filters, reverse stereo, the Auto camera and interior
   camera switches) and `menu_mouse`. A row's help that does not fit its two lines is traced as a
   problem, which fails
@@ -527,11 +524,20 @@ stands](#where-it-stands) up to date, and an open question is closed by the PR t
     the software and GPU renderers alike, so the 8-bit canvas, and a `ui` capture taken from it,
     does not hold it.
 
-Then **the Menu system row** in today's menu (Options or Display, open question 19) and in the
-new menu, once every page a player can reach has a page in the new menu: the new menu becomes
-an option. It has no preset row until M4, and the row carries no What's new dot until M5. The
+Then **the Menu system row**, done: the last row of today's Options (open question 19) and of the
+new menu's Language and interface, so the new menu is an option. Choosing it goes to the other
+menu at once, on the same row, so one more press goes back; leaving Options then lands on the
+chosen menu's title, or in play. It has no preset row until M4, and the row carries no What's new dot, nor reads changed for a value only the new menu shows, until M5. The
 camera presets (#733) are a PR of their own when they are ready. The new menu as the default, with Original kept as a choice (decided 2026-12-04), comes when
 its evidence is in, not as a step here.
+
+**The Background row**, done, the first of the interface rows: the 1997 picture (the default), Blue,
+Twinsun or Off, behind the new menu wherever the title's picture would be, never over a game's
+scene ([tests/automation/test_menu_background.sh](../../tests/automation/test_menu_background.sh)
+goes in every way there is). Twinsun is the prototype's, the holomap's planet from below, one turn
+in three minutes; its stars twinkle, where the prototype's were still (decided in play,
+2026-12-24). With a background other than the picture, the menu fades in on it at start-up, and
+the picture is not shown first. No preset sets it.
 
 **A fresh install opening on the game menu** (decided 2026-11-16) is done, in both menus, with the
 logo's PR. It is what lets a new player set Fix retail bugs before the first game.
@@ -1153,8 +1159,8 @@ The menu does not touch the game's rules, so the world hash cannot see it. Six c
    must match main byte for byte, and each row is selected once and the `lba2.cfg` it writes
    compared with main's. First change one row by hand and see a golden fail. With `menu_system`
    on Original, this holds in every PR but two: M1 puts the More options row in Fix retail
-   bugs' place on Advanced options, and the Menu system step adds its row to Options or
-   Display, each to that one page alone. These
+   bugs' place on Advanced options, and the Menu system step added its row to Options, each to that
+   one page alone. These
    fixtures need game data and do not run in CI: each PR runs them on US CD and GOG data and says
    so.
 2. **The 1997 code stays 1997.** `DoGameMenu`, `DrawGameMenu`, `DrawOneChoice` and the plasma
@@ -1318,11 +1324,9 @@ writers persisting the player's tables while a replay has borrowed them.
     ([Controls](#controls)), and SDL reports a pad's type and an id for it. Today's pad table is
     what every pad starts from, so no binding a player has moves. It comes before Keys and
     buttons and readable names (#61), which both show a pad's bindings.
-19. Where the Menu system row goes in today's menu: on Options, which has two of its 8 rows
-    at 640x480 left now that More options is on Advanced options, or on Display, which has one
-    (deferred 2026-12-01). The leaning (2026-12-02) is Options: it is where a player looks for
-    the menu itself, and it keeps Display's last row. Until it lands, `menu_system` on More options is the way to the new menu,
-    so this waits until every page a player can reach has a page in the new menu.
+19. Where the Menu system row goes in today's menu. Settled 2026-12-24: on Options, as its last
+    row. It is where a player looks for the menu itself, and it keeps Display's last row. In the
+    new menu it is the last row of Language and interface.
 20. How Display and graphics offers the GPU renderers' settings. The software renderer's Texture
     filter, Dithered shading and Scaling do nothing under a GPU renderer, which has its own:
     `gpu_texfilter`, one flag for both texture smoothing and stretching, and `quality`, the

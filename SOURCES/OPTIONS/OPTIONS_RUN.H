@@ -10,8 +10,9 @@
 
 // The new menu, from OptionsMenu's door once it has set the screen up as for its own pages,
 // until the player leaves it. It opens on the hub, which lists the Options pages that have
-// come over (the plan's M2).
-void Options_Run(void);
+// come over (the plan's M2), or, switched, on the Menu system row, for a player who has just come
+// from today's. TRUE when that row was turned back to Original: today's Options is next.
+S32 Options_Run(S32 switched);
 
 // The game menu, from MainGameMenu's door once it has built GameMainMenu and set the screen up:
 // inGame says a game is behind it. It returns what the player chose, as DoGameMenu does: the
@@ -22,7 +23,7 @@ enum {
     GAME_CHOICE_NEW,
     GAME_CHOICE_LOAD,
     GAME_CHOICE_SAVE,
-    GAME_CHOICE_OPTIONS,
+    GAME_CHOICE_OPTIONS, // the Menu system row turned back to Original: today's Options is next
     GAME_CHOICE_QUIT,
     GAME_CHOICE_BACK = 1000,       // Esc: back to the game in progress
     GAME_CHOICE_LOAD_TAKEN = 9997, // a save chosen on Load game: GamePathname and PlayerName are its
