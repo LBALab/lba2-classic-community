@@ -77,7 +77,7 @@ The engine mapped as a whole: layers, the engine/game membrane, and the on-disk 
 | Doc | Description |
 |-----|-------------|
 | [FRENCH_COMMENTS.md](FRENCH_COMMENTS.md) | Curated French comments from the codebase with English translations. |
-| [SPEEDRUN_MECHANICS.md](SPEEDRUN_MECHANICS.md) | Why the movement techniques used in runs work, read from the engine: the behaviour-switch animation rewind, the take-off foot chosen by animation keyframe events, hold versus re-press, simultaneous-opposite resolution, and what preserving the original behaviour alongside fixes would take. |
+| [SPEEDRUN_MECHANICS.md](SPEEDRUN_MECHANICS.md) | Why the techniques used in runs work, read from the engine: the behaviour-switch animation rewind, the take-off foot chosen by animation keyframe events, hold versus re-press, simultaneous-opposite resolution, the magic overflow and the switch that keeps it, and what preserving the original behaviour alongside fixes would take. |
 | [ASCII_ART.md](ASCII_ART.md) | Catalog of ASCII art banners in the original source files. |
 
 ## Porting & technical
