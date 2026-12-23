@@ -109,6 +109,56 @@ static void ConsoleFrame(bool &up) {
     Options_HostReset();
 }
 
+// The game menu's part of a frame. True when the menu closes for something that is no row's:
+// today's Load game or Save game screen, the reel, or menu_system turned back to Original.
+static const U32 REEL_AFTER_MS = 60000; // as DoGameMenu, but counted from the last key or motion
+static bool s_optionsUp;                // Options, or a page of theirs, is over the game menu
+static S32 s_instead;                   // what closed it, for Options_RunGameMenu; 0 for a row
+
+static void LeaveOptions() {
+    if (s_optionsUp)
+        Options_GameOptionsLeft();
+    s_optionsUp = false;
+}
+
+static bool GameMenuFrame() {
+    if (Menu_Closed())
+        return false;
+    const int page = Menu_TopPage();
+    if (page == P_LOAD || page == P_SAVE) { // no page of their own yet (docs/plan/MENU_PLAN.md)
+        s_instead = page == P_LOAD ? GAME_CHOICE_LOAD : GAME_CHOICE_SAVE;
+        Menu_Trace(page == P_LOAD ? "load screen" : "save screen");
+        return true;
+    }
+    if (page != P_MAIN) {
+        s_optionsUp = true;
+        return false;
+    }
+    LeaveOptions();
+    if (!Options_GameNewMenu()) {
+        s_instead = GAME_CHOICE_NONE;
+        Menu_Trace("close menu, back to the original");
+        return true;
+    }
+    if (Console_IsOpen()) {
+        Options_HostNotIdle();
+        return false;
+    }
+    if (Menu_Asking())
+        return false;
+    if (Options_HostIdleMs() > REEL_AFTER_MS || Options_HostReelKey()) {
+        s_instead = GAME_CHOICE_REEL;
+        Menu_Trace("reel");
+        return true;
+    }
+    if (const char *said = Options_GameCheatTyped()) {
+        snprintf(g_menuToast, sizeof g_menuToast, "%s", said);
+        g_menuToastUntil = Host_TimeMs() + 2000;
+        Menu_Trace("cheat %s", said);
+    }
+    return false;
+}
+
 static int s_running = 0; // RunOn's loop has the frame
 
 int Options_ScriptState(char *page, size_t pageCap, char *cursor, size_t cursorCap) {
@@ -126,8 +176,12 @@ int Options_ScriptState(char *page, size_t pageCap, char *cursor, size_t cursorC
 
 // Until the player leaves the page (Esc at the bottom of the stack plays: Game_Play), or an
 // armed `ui` capture has taken its frame.
-static void RunOn(int page) {
+static void RunOn(int page, S32 from = 0) {
     Menu_OpenAlone(page);
+    if (from == GAME_CHOICE_LOAD)
+        Menu_PutCursorOn(R_GAME, M_LOAD);
+    else if (from == GAME_CHOICE_SAVE)
+        Menu_PutCursorOn(R_GAME, M_SAVE);
     s_traced[0] = 0;
     s_viewPage = -1;
     GamePieces_InitPlasma();
@@ -144,11 +198,15 @@ static void RunOn(int page) {
         KeysFrame();
         TraceVoice();
         SoundFrame(sound);
+        if (page == P_MAIN && GameMenuFrame())
+            break;
         if (Menu_Closed())
             break;
         Menu_Draw();
         TraceView();
         Present();
+        if (page == P_MAIN)
+            Options_GameFadeIn();
         if (Options_TakeCapture())
             break;
     }
@@ -158,6 +216,16 @@ static void RunOn(int page) {
 }
 
 void Options_Run(void) { RunOn(P_HUB); }
+
+S32 Options_RunGameMenu(S32 inGame, S32 from) {
+    Options_GameMenuBegin(inGame != FALSE);
+    s_optionsUp = false;
+    s_instead = 0;
+    RunOn(P_MAIN, from);
+    LeaveOptions(); // closed from under them: a capture
+    const S32 choice = Options_GameMenuEnd();
+    return s_instead ? s_instead : choice;
+}
 
 void Options_RunMore(void) {
     RunOn(P_MORE);

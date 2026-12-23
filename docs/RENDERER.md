@@ -555,6 +555,11 @@ applies them:
   backends: `gl_FragCoord.y` does in GL and runs down from the top under SDL3 GPU,
   so the SDL3 GPU shader turns it over (`fragFromFoot`, with the target's
   height in `uTargetH`).
+- **The dithered types' light.** Types 5, 7, 11 and 15 keep each corner's
+  light between row 1 and just under row 14, in every filler bank
+  (`Calc_DitherXSlopeFPU`, `Calc_TextureDitherXSlopeFPU`), which leaves the
+  dither room at both ends of the ramp. `GpuRenderer_RenderTriangleList` does
+  the same to the vertices it hands on.
 - **Texture page window.** A body's texture is a window inside its page
   (`PtrMap` points into `ObjPtrMap`): the page is uploaded and the window's
   offset travels with the batch (`texOffset`), so a sample wraps inside the

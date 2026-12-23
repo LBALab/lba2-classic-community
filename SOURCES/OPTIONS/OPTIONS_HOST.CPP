@@ -77,6 +77,7 @@ static bool s_lastPad;
 static int s_lastPointer;
 static HostPointer s_ptr;
 static S32 s_raw;
+static U32 s_activeAt; // when something was last pressed or pointed at
 
 U32 Host_TimeMs() {
     ManageTime();
@@ -166,7 +167,17 @@ void Options_HostFrame() {
             s_repeatAt[k] = now + REPEAT_NEXT_MS;
         }
         s_down[k] = down;
+        if (down)
+            s_activeAt = now;
     }
+    if (s_raw || s_ptr.moved || s_ptr.held || s_ptr.rightPressed || s_ptr.wheel)
+        s_activeAt = now;
+}
+
+U32 Options_HostIdleMs() { return Host_TimeMs() - s_activeAt; }
+void Options_HostNotIdle() { s_activeAt = Host_TimeMs(); }
+bool Options_HostReelKey() {
+    return CheckKey(K_D) && (CheckKey(K_SHIFT) || CheckKey(K_SHIFT_LEFT) || CheckKey(K_SHIFT_RIGHT));
 }
 
 // Keys held as the menu opens (the Enter or the button that opened it) do not press.
@@ -188,6 +199,7 @@ void Options_HostReset() {
     s_ptr.held = s_leftHeld && Options_GameMenuMouse();
     ConsumeMouseWheelY();
     s_raw = 0;
+    s_activeAt = Host_TimeMs();
 }
 
 bool Host_Pressed(UiKey k) { return s_pressed[k]; }

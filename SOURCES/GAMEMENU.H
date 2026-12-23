@@ -113,6 +113,17 @@ extern void GameMenu_PauseCapture(const char *path);
    *isMain set for the title menu and the cursor row's text in the game's own encoding
    (either may be NULL). */
 extern S32 GameMenu_ScriptState(S32 *isMain, char *choice, U32 cap);
+/* What the new menu's game menu asks of the game (GAMEMENU.CPP says more at each): whether
+   the main menu as last built offers a row, by its text number; the current save's picture
+   (160x120, FALSE without one); whether New game would lose play no named save holds; the
+   fade in after a fade out; Options closed as OptionsMenu closes; a cheat code typed, what
+   it says or NULL. */
+extern S32 GameMenu_Offers(S32 id);
+extern S32 GameMenu_CurrentPicture(U8 *out);
+extern S32 GameMenu_PlayUnsaved(S32 inGame);
+extern void GameMenu_FadeIn(void);
+extern void GameMenu_OptionsLeft(void);
+extern const char *GameMenu_CheatTyped(void);
 /* Capture Options entered from the boot menu. Returns whether every visible
    indexed pixel matches the composed page, including the restored backdrop. */
 extern S32 GameMenu_MainOptionsCapture(const char *path);

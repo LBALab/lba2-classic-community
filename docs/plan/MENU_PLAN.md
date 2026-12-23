@@ -488,8 +488,29 @@ stands](#where-it-stands) up to date, and an open question is closed by the PR t
   camera switches) and `menu_mouse`. A row's help that does not fit its two lines is traced as a
   problem, which fails
   [tests/automation/test_menu_more_options.sh](../../tests/automation/test_menu_more_options.sh).
-- **The game menu, Load game and Save game as pages** (open question 14), with the door's test
-  in `MainGameMenu` and the save screens.
+- **The game menu, Load game and Save game as pages**, a PR each and in that order, Save game
+  last because it writes files (decided 2026-12-22). The new menu takes the player's choice and
+  hands it back as `DoGameMenu` does, by the row's text number, and `MainGameMenu` carries it out:
+  starting, loading and resuming keep one path whichever menu is up, and today's menu stays whole.
+  The door is in `MainGameMenu`, then in play's Save and Load keys (`PERSO.CPP`).
+  - **The game menu**: done. Its rows are the ones `BuildGameMainMenu` gives today's, with the
+    current save's picture and the product's name in the game font. Options is a page of the same
+    menu. Load game and Save game open today's screens until their pages come, as Keys and
+    buttons does. New game asks when `current.lba` or the autosave is newer than every named
+    save, by the files' times, so it holds after a restart, and over a game that cannot be saved
+    just now. Left alone for a minute it plays the attract reel, and it
+    takes the cheat codes, as today's does
+    ([tests/automation/test_menu_game_menu.sh](../../tests/automation/test_menu_game_menu.sh)).
+  - **Load game**: the list made from the folder, with no limit of its own (the prototype's holds
+    32 saves), each row holding its file, since two files can hold the same name; pictures,
+    AUTOSAVE last, delete with its question; Page Up, Page Down, Home and End as today's list has.
+    A long automatic name is shown without its dash and seconds, and the save's own name is
+    left as it is (decided 2026-12-22; #737 may do more).
+  - **Save game**: with a keyboard, New save still takes a typed name; without one it is named
+    automatically. Saving over a save keeps a typed name and names an automatic one afresh, and
+    no longer renames (decided 2026-12-22). A save that fails says so, and the old file goes only
+    once the new one is written.
+  - **The logo** (open question 13), a PR of its own, before the Menu system row.
 
 Then **the Menu system row** in today's menu (Options or Display, open question 19) and in the
 new menu, once every page a player can reach has a page in the new menu: the new menu becomes
@@ -618,7 +639,7 @@ include `INPUT.H` for the input calls), but ask for state such as `MyKey` throug
 | `OPTIONS_UI.CPP` | drawing and text: the font, the frames, the plasma, the voice, the labels and help; and the game state the others read (the last key, the backdrop, fullscreen, the `ui` capture) |
 | `OPTIONS_SETTINGS.CPP` | the settings: More options' rows from the settings tables, through `Settings_Apply` |
 | `OPTIONS_PAGES.CPP` | the page tables, which M2 fills a page at a time (the hub and its five pages so far), and the look |
-| `OPTIONS_GAME.CPP` | stand-ins for the game, Keys and buttons and What's new until their pages come |
+| `OPTIONS_GAME.CPP` | the game: what the game menu offers and what the player chose; stand-ins for Keys and buttons and What's new until their pages come |
 
 The rest of lba2cc includes `OPTIONS_RUN.H` alone; the answer files call each other through
 `OPTIONS_ANSWER.H`, which the carried files never include. lba2cc links every file into one
@@ -1206,9 +1227,9 @@ writers persisting the player's tables while a replay has borrowed them.
     with permission and not under the GPL, as the prototype's `assets/logo/README.md` has it,
     and the README's licence section says the same. Any other use, the app icon among them, is
     asked first.
-14. Which step brings the game menu, Load game and Save game over as pages of this menu, as the
-    prototype has them (rows in `menu_pages.cpp`, over a stand-in game). That they come is
-    decided (2026-11-18), and before the Menu system row (2026-12-01): a player who picks the
+14. Settled (2026-12-22): the game menu, Load game and Save game come over as pages of this menu
+    after M3, a PR each ([Order of work](#order-of-work)). That they come was
+    decided 2026-11-18, and before the Menu system row (2026-12-01): a player who picks the
     new menu should not be handed back to today's game menu. Settled with it (2026-12-05): the
     Controls page may still open today's key binding screens until M6, when the row lands; its
     Keys and buttons row opens today's Controller page.

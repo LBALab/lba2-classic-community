@@ -27,7 +27,7 @@ times every fixture, reports the ones over their tier's budget, and keeps the ti
 Attaching the run record to a PR that touches engine behaviour is the cheapest way to show the
 suite still passes, since CI cannot say so.
 
-122 fixtures: 56 small, 50 medium, 16 big.
+124 fixtures: 57 small, 50 medium, 17 big.
 
 | Fixture | Tier | What it pins | Also needs |
 |---|---|---|---|
@@ -97,6 +97,7 @@ suite still passes, since CI cannot say so.
 | [test_menu_console.sh](test_menu_console.sh) | medium | The new menu's Console row (#679, docs/plan/MENU_PLAN.md M2), the last row of Advanced and reset. | - |
 | [test_menu_controls.sh](test_menu_controls.sh) | medium | The new menu's Controls and camera page (SOURCES/OPTIONS/, docs/plan/MENU_PLAN.md M2), walked by its keys from play. | - |
 | [test_menu_display.sh](test_menu_display.sh) | medium | The new menu's Display and graphics page (SOURCES/OPTIONS/, docs/plan/MENU_PLAN.md M2), walked by its keys from play. | - |
+| [test_menu_game_menu.sh](test_menu_game_menu.sh) | big | The new menu's game menu (SOURCES/OPTIONS/, docs/plan/MENU_PLAN.md): the main menu, at the title and over a game, with `menu_system` on lba2cc. | - |
 | [test_menu_hub_sound.sh](test_menu_hub_sound.sh) | medium | The new menu's hub and its Sound page (SOURCES/OPTIONS/, docs/plan/MENU_PLAN.md M2), walked by their keys from play. | - |
 | [test_menu_language.sh](test_menu_language.sh) | medium | The new menu's Language and interface page (SOURCES/OPTIONS/, docs/plan/MENU_PLAN.md M2), walked by its keys from play. | - |
 | [test_menu_more_options.sh](test_menu_more_options.sh) | medium | More options, the new menu's first page (SOURCES/OPTIONS/, docs/plan/MENU_PLAN.md M1), walked by its keys from play. | - |
@@ -144,6 +145,7 @@ suite still passes, since CI cannot say so.
 | [test_ui_menu_main.sh](test_ui_menu_main.sh) | small | ui menu-main: the boot main menu as a returning player sees it (Resume / New / Load / Options / Quit over the cloudy-sky background, save thumbnail on top), byte-compared to the committed golden. | UI goldens |
 | [test_ui_menu_main_fresh.sh](test_ui_menu_main_fresh.sh) | small | ui menu-main on a new install: New Game / Options Menu / Quit, no Resume row, no Load row, no save thumbnail, and the menu sitting at its higher vertical centre (275 rather than the 335 a Resume row moves it to). | UI goldens |
 | [test_ui_menu_main_options.sh](test_ui_menu_main_options.sh) | medium | The presented Options page must replace every pixel of the main menu. | save fixture |
+| [test_ui_menu_new_main.sh](test_ui_menu_new_main.sh) | small | ui menu-main with `menu_system` on lba2cc: the new menu's game menu as a returning player sees it at the title, with the current save's picture over Resume Game, byte-compared to the committed golden. | UI goldens |
 | [test_ui_menu_options.sh](test_ui_menu_options.sh) | small | ui menu-options: capture the in-game options/pause menu (the screen pressing ESC during gameplay opens), byte-compare to the committed golden. | UI goldens |
 | [test_ui_menu_options_hd.sh](test_ui_menu_options_hd.sh) | small | ui menu-options @ 1280x720: the first mode the resolution menu offers where the framebuffer is taller than the 480-line authored canvas, so UI_VCENTER_OFS is non-zero and the UI floats vertically as well as horizontally. | UI goldens |
 | [test_ui_menu_options_uhd.sh](test_ui_menu_options_uhd.sh) | small | ui menu-options @ 1920x1080: the tallest framebuffer the engine accepts (ADELINE_MAX_Y_RES, which sizes TabOffLine[]), and so the largest vertical float the authored canvas ever sits at: UI_VCENTER_OFS is 300 here against 120 at 720. | UI goldens |
