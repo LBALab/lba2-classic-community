@@ -534,6 +534,16 @@ applies them:
   wound backwards on the screen: their edge walk finds the left edge right of
   the right one. `GpuRenderer_RenderTriangleList` takes such a polygon and
   draws nothing either. The flat and Gouraud types draw it, as software does.
+- **Rows.** The fillers take a row's span where the polygon's edges cross the
+  row's own number, from its top corner's row to its bottom corner's, both
+  drawn; a GPU takes each row at its middle. So a polygon's vertices go half a
+  row down (`rowShift`, `GPU_POLY_ROW_SHIFT`), and its texture, light and
+  depth with them. A 256th over the half settles a level edge, which would
+  otherwise lie exactly through the pixels' middles and go one way in GL and
+  the other in SDL3 GPU: that row goes to the polygon above. Across there is
+  nothing to do, as the fillers round to a pixel's middle. The quads laid
+  round the pixels they cover (bricks, sprites, shadow spans, and a body's
+  spheres and lines) stay where they are.
 - **Screen-affine depth.** The software Z-buffer and the type-24 fog step
   depth linearly across the screen (`Fill_CurZBuf`), not perspective-correct,
   so the shader takes the fog's depth from the affine `vZ`.
