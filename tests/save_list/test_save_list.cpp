@@ -6,6 +6,7 @@
 #include "SAVELIST.H"
 
 #include <SYSTEM/FILES.H>
+#include <SYSTEM/STRING.H>
 
 #include <stdio.h>
 #include <string.h>
@@ -26,6 +27,14 @@ S32 ReadSaveName(const char *path, char *name) {
     fclose(f);
     name[n] = 0;
     return n > 0;
+}
+
+/* STRING.CPP's, which needs the platform layer to link; the names here are plain ASCII. */
+char *ade_strcasestr(const char *haystack, const char *needle) {
+    for (; *haystack; haystack++)
+        if (!strncasecmp(haystack, needle, strlen(needle)))
+            return (char *)haystack;
+    return NULL;
 }
 
 static int Failures;
