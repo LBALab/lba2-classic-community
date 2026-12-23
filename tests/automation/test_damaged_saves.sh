@@ -10,6 +10,7 @@
 #      says which files are no saves.
 #   4. A file only refused inside the load itself (--save-load-test skips the check) starts its scene
 #      afresh and does not crash.
+# Tier: small
 TESTNAME=damaged_saves
 . "$(dirname "$0")/lib.sh"
 precheck
