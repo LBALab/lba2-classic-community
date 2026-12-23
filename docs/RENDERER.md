@@ -701,6 +701,17 @@ only overlay mapping is `palette index 0 = opaque black`:
   the copy, so a dialogue in a cutscene keeps them black.
   `tests/automation/test_gpu_ui_parity.sh` compares these surfaces with
   software.
+- **Leaving a menu for another game.** The scene the menu was over is still in
+  the target, so a black drawn with index 0 would show it again. A new game and
+  the attract reel clear the target black before their fade (`InitGame`,
+  `../SOURCES/PERSO.CPP`). A load ends the copy without putting index 0 back
+  (`GpuRenderer_FlattenEnd` with no buffers), and the zoom of the loaded scene
+  (`ZoomSavedGame`, `../SOURCES/GAMEMENU.CPP`) copies the new scene into
+  `Screen` to scale it, with the overlay opaque until it ends: scaled, index 0
+  would be a hole onto the scene at full size. The quick save and quick load
+  lists (`MainLoop`) hold a copy as the menus do.
+  `tests/automation/test_gpu_menu_leave.sh` compares every frame shown with
+  software's, through the console's `framedump`.
 - **Menu plate after the attract reel.** Esc from the reel puts the menu's
   PCX plate into `Log`, but the target still holds the reel's last scene,
   which the plate's black (the plasma bar's dark spots) would show. The reel's

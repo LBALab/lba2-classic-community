@@ -58,6 +58,7 @@ static inline U32 DosAvailableMem(void) { return 0; }
 #include <stdarg.h>
 #include <dirent.h>
 #include <stdio.h>
+#include <GPU/GPURENDERER.H> /* the scene in the target, when a menu or a new game takes over */
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -380,6 +381,10 @@ void InitGame(int argc) {
         FlagLoadGame = TRUE;
         LoadGameNumCube();
     } else {
+        /* Under a GPU renderer the last game's scene is still in the target, and would show
+           through the black: it goes first. */
+        GpuRenderer_SetSceneClearIndex(0);
+        GpuRenderer_ClearFBO();
         FadeToBlack(PtrPal);
         Cls();
         BoxUpdate();
@@ -1038,6 +1043,8 @@ restartloop:
                     SaveGame(TRUE);
 #else
                     InitPlasmaMenu();
+                    /* Under a GPU renderer, the scene's own pixels behind the list (as MainGameMenu). */
+                    GpuRenderer_FlattenScene(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
                     if (ChoosePlayerName(42, FALSE, TRUE)) {
                         NumVersion = NUM_VERSION | SAVE_COMPRESS;
                         CopyScreen(Screen, Log);
@@ -1051,6 +1058,7 @@ restartloop:
                         ShowGameSaveResult(saved);
                     }
                     ClearPlasmaMenu();
+                    GpuRenderer_FlattenEnd(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
 #endif
                     RestoreClipWindow();
                     RestoreScreen();
@@ -1081,6 +1089,8 @@ restartloop:
                 UnsetClipWindow();
                 StopSpeak();
                 BackupScreen(TRUE);
+                /* Under a GPU renderer, the scene's own pixels behind the list, as for I_SAVE. */
+                GpuRenderer_FlattenScene(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
                 HQ_PauseSamples();
                 InitPlasmaMenu();
                 if (ChoosePlayerName(41, FALSE, FALSE)) {
@@ -1088,6 +1098,7 @@ restartloop:
 
                     StopMusic();
 
+                    GpuRenderer_FlattenEnd(NULL, NULL, (U32)ModeDesiredX, (U32)ModeDesiredY);
                     InitGame(-1);
                     ChangeCube();
 
@@ -1124,6 +1135,7 @@ restartloop:
                     NewCube = savenewcube;
                     ClearPlasmaMenu();
                     RestoreClipWindow();
+                    GpuRenderer_FlattenEnd(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
                     RestoreScreen();
                     InitDial(START_FILE_ISLAND + Island);
                     HQ_ResumeSamples();
@@ -2307,6 +2319,12 @@ static void register_crash_state(void) {
 #undef ADD_SIGNED
 #undef ADD_UNSIGNED
 
+/* After each frame is shown. */
+static void PresentDone(void) {
+    Perftrace_PresentEnd();
+    Control_FramedumpPresented();
+}
+
 /* Issue #62 host harness: --save-load-test <path> drives InitGame(-1) + ChangeCube()
  * and exits, so a driver script can run each save in a subprocess and capture
  * { exit_code, SAVE_LOAD_TEST stage lines }.  SaveLoadTestMode is declared in
@@ -2709,7 +2727,7 @@ int Lba2Main(int argc, char *argv[]) {
     /* Perftrace: ring-buffer per-frame timing capture; off by default, opt-in
        via the `perftrace` console verb. See docs/PERFTRACE.md. */
     Perftrace_Init();
-    SetPresentTimingCallbacks(Perftrace_PresentBegin, Perftrace_PresentEnd);
+    SetPresentTimingCallbacks(Perftrace_PresentBegin, PresentDone);
 
     atexit(TheEndInfo);
     Platform_SetSuspendHandler(SaveSettingsOnSuspend);

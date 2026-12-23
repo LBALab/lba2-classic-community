@@ -4115,15 +4115,34 @@ S32 DeleteSavedGame(void) {
 #define TIME_ZOOM_SAVE (30 * 20)
 
 /*──────────────────────────────────────────────────────────────────────────*/
+static void SwapScreens(U8 *a, U8 *b) {
+    const U32 size = ModeDesiredX * ModeDesiredY;
+    for (U32 i = 0; i < size; i++) {
+        const U8 was = a[i];
+        a[i] = b[i];
+        b[i] = was;
+    }
+}
+
 void ZoomSavedGame(S32 x, S32 y) {
     S32 x0 = x, y0 = y, x1 = x + SCREEN_SAVE_WIDTH - 1, y1 = y + SCREEN_SAVE_HEIGHT - 1;
     S32 time, savetimer;
     S32 flag = FALSE;
+    S32 overTarget;
 
     ManageTime();
     savetimer = TimerRefHR;
 
-    CopyScreen(ScreenAux, Log); // pour cleaner le Log
+    /* Under a GPU renderer the scene is in the target, and Screen holds index 0 there, the window
+       onto it: scaled, it is a growing hole onto the scene at full size. So Screen takes the
+       scene's own pixels to scale, and index 0 shows black, as the menu around it drew it. */
+    overTarget = GpuRenderer_FlattenScene(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
+    if (overTarget) {
+        GpuRenderer_FlattenEnd(Log, NULL, (U32)ModeDesiredX, (U32)ModeDesiredY);
+        SwapScreens((U8 *)Log, (U8 *)ScreenAux); // Log's window waits there for the end
+        GpuRenderer_SetOverlayOpaqueRect(0, 0, (S32)ModeDesiredX, (S32)ModeDesiredY);
+    } else
+        CopyScreen(ScreenAux, Log); // pour cleaner le Log
 
     while (!flag) {
         ManageTime();
@@ -4146,6 +4165,13 @@ void ZoomSavedGame(S32 x, S32 y) {
     CopyScreen(Screen, Log);
     PaletteSync(PtrPal);
     BoxStaticFullflip();
+
+    if (overTarget) {
+        GpuRenderer_SetOverlayOpaqueRect(0, 0, 0, 0);
+        CopyScreen(ScreenAux, Log);
+        CopyScreen(ScreenAux, Screen);
+        BoxStaticAdd(0, 0, (S32)ModeDesiredX - 1, (S32)ModeDesiredY - 1);
+    }
 }
 
 /*──────────────────────────────────────────────────────────────────────────*/
@@ -4752,7 +4778,7 @@ S32 MainGameMenu(S32 load, S32 resumeInGame) {
                     firstloop = FALSE;
                     strcpy(PlayerName, CURRENTSAVE_NAME);
                     strcpy(GamePathname, tmpFilePathSave);
-                    GpuRenderer_FlattenEnd(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
+                    GpuRenderer_FlattenEnd(NULL, NULL, (U32)ModeDesiredX, (U32)ModeDesiredY);
                     InitGame(-1);
                     ChangeCube();
 
@@ -4845,7 +4871,7 @@ S32 MainGameMenu(S32 load, S32 resumeInGame) {
                 firstloop = FALSE;
                 DemoSlide = FALSE;
                 StopMusic();
-                GpuRenderer_FlattenEnd(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
+                GpuRenderer_FlattenEnd(NULL, NULL, (U32)ModeDesiredX, (U32)ModeDesiredY);
                 InitGame(-1);
                 ChangeCube();
 
@@ -4934,7 +4960,7 @@ S32 MainGameMenu(S32 load, S32 resumeInGame) {
                 firstloop = FALSE;
                 DemoSlide = FALSE;
                 StopMusic();
-                GpuRenderer_FlattenEnd(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
+                GpuRenderer_FlattenEnd(NULL, NULL, (U32)ModeDesiredX, (U32)ModeDesiredY);
                 InitGame(-1);
                 ChangeCube();
 
