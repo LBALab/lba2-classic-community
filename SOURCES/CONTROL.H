@@ -458,6 +458,11 @@ void Control_ReturnSaveContext(void);
    restart path, which is the only thing that would otherwise clear it. */
 void Control_ClearLoadFlag(void);
 
+/* Whether `path` is a save that can be loaded (LoadGameCheck). Ask before
+   Control_RequestLoad: a load it refuses never lands, and Control_LoadSettled cannot
+   tell the two apart. */
+S32 Control_CheckSave(const char *path);
+
 /* Ask the engine to load `path`. It lands on MainLoop's `NewCube != -1` block at the
    top of the next tick, so poll Control_LoadSettled to know when it has. */
 void Control_RequestLoad(const char *path);

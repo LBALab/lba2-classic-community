@@ -188,7 +188,9 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A save file that is empty, cut short or damaged no longer stops the game. One
   such file in the save folder could crash the menus as they listed the saves.
   A save cut short could load with leftovers of the save before it, or crash;
-  it is now refused, with the error sound, and the game being played goes on
+  it is now refused, with the error sound, and the game being played goes on.
+  Given to the game as it starts, it brings up the title, and Resume Game's save
+  is left alone. A recording that starts from a damaged save is not played
   ([#947](https://github.com/LBALab/lba2-classic-community/issues/947)).
 
 - In German, the Options page's Advanced options row reads "Erweiterte

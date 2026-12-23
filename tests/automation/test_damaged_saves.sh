@@ -10,6 +10,9 @@
 #      says which files are no saves.
 #   4. A file only refused inside the load itself (--save-load-test skips the check) starts its scene
 #      afresh and does not crash.
+#   5. The game started with such a save as its argument comes up on the title, and Resume Game's
+#      save is not written over.
+#   6. A recording whose starting state is damaged is not played into the game in progress.
 # Tier: small
 TESTNAME=damaged_saves
 . "$(dirname "$0")/lib.sh"
@@ -55,7 +58,33 @@ done
 boot flag '' --load Pearl --tick 5 --exit &
 boot console 'listsaves\nload Pearl\nwait 5\nstatus\n' --load Anon1 --tick 40 --exit &
 half "$SAVES/Pearl.LBA" "$tmp/half.lba"
+
+# No harness flag here: the harness has its own way in, and it is the player's that is meant.
+mkdir -p "$tmp/arg"
+seed_menu_save_dir "$tmp/arg" returning
+cp "$SAVES/Anon1.LBA" "$tmp/arg/save/current.lba"
+SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy timeout 30 "$LBA2_BIN" "$(engine_path "$tmp/half.lba")" \
+    --user-dir "$(engine_path "$tmp/arg")" --language English >/dev/null 2>&1 </dev/null &
+arg_pid=$!
+
+(
+    boot rec "rec start $(engine_path "$tmp/good.rec")\nwait 20\nrec stop\nwait 5\n" --load Anon1 --tick 60 --exit
+    # The snapshot in it opens with a version byte, the cube and the name "rec": no cube is -1.
+    python3 - "$tmp/good.rec" "$tmp/bad.rec" <<'PY'
+import re, sys
+b = bytearray(open(sys.argv[1], "rb").read())
+m = re.search(rb"[\x24\xa4]..\0\0rec\0", b, re.S)
+b[m.start() + 1:m.start() + 5] = b"\xff" * 4
+open(sys.argv[2], "wb").write(b)
+PY
+    boot play "wait 5\nrec play $(engine_path "$tmp/bad.rec")\nwait 30\nstatus\n" --load Anon1 --tick 60 --exit
+) &
 boot late '' --save-load-test "$(engine_path "$tmp/half.lba")" &
+for _ in $(seq 1 100); do
+    grep -q 'cannot be loaded\|starts afresh' "$tmp/arg/adeline.log" 2>/dev/null && break
+    sleep 0.2
+done
+kill "$arg_pid" 2>/dev/null
 wait
 
 for sys in 0 1; do
@@ -79,4 +108,10 @@ done
 [ "$(rc late)" = 0 ] && grep -q 'stage=after_loadgame flagload=-2' "$tmp/late.out" && grep -q 'stage=done' "$tmp/late.out" \
     || fail "a save refused inside the load: rc $(rc late), $(tail -1 "$tmp/late.out")"
 
-pass "empty, cut and endless saves are turned down in both menus, by --load and by the console"
+refused arg || fail "the cut save given as an argument was not refused"
+cmp -s "$SAVES/Anon1.LBA" "$tmp/arg/save/current.lba" || fail "it was refused, and the current save written over"
+
+[ "$(rc play)" = 0 ] || fail "the run with the damaged recording failed: $(tail -2 "$tmp/play.err")"
+grep -q 'the starting state of .* is damaged; not playing it' "$tmp/play.err" || fail "a recording with a damaged start was played"
+
+pass "empty, cut and endless saves are turned down in both menus, by --load, by the console, as an argument and in a recording"

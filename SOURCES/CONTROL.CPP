@@ -3165,6 +3165,17 @@ S32 Control_WriteSnapshot(const char *path) {
    object loop branch on it. */
 void Control_ClearLoadFlag(void) { FlagLoadGame = FALSE; }
 
+S32 Control_CheckSave(const char *path) {
+    char memo[ADELINE_MAX_PATH];
+    S32 whole;
+
+    snprintf(memo, sizeof memo, "%s", GamePathname);
+    snprintf(GamePathname, ADELINE_MAX_PATH, "%s", path);
+    whole = LoadGameCheck();
+    snprintf(GamePathname, ADELINE_MAX_PATH, "%s", memo);
+    return whole;
+}
+
 /* Ask the engine to load a save. It lands on MainLoop's own `NewCube != -1` block at
    the top of the next tick, which is why the caller needs Control_LoadSettled to know
    when it has. */

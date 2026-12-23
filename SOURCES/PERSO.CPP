@@ -3218,6 +3218,14 @@ int Lba2Main(int argc, char *argv[]) {
             }
         }
 
+        /* A damaged one is dropped here, and the title comes up as without it:
+           MainGameMenu would load it over a new game and write that to the
+           current save. */
+        if (load AND !LoadGameCheck()) {
+            load = FALSE;
+            strcpy(GamePathname, "");
+        }
+
         if (load) {
             Palette(PtrPal);
         }
