@@ -83,8 +83,12 @@ int Menu_Position(int page, int row);
 
 // The question that is up, and its cursor (OPTIONS_PARTS.H Question).
 extern const Question *g_menuAsking;
-extern int g_menuAnswer;           // 0 No, the safe answer, where it starts; 1 Yes
-bool Menu_AskingDelete(int *save); // the delete question is up, and the save it is about
+extern int g_menuAnswer;              // 0 No, the safe answer, where it starts; 1 Yes
+bool Menu_AskingAboutSave(int *save); // the delete or save-over question is up, and the save it is about
+bool Menu_Naming();                   // a new save's name is being typed, in New save's row
+bool Menu_NameEmpty();                // nothing typed yet: the row asks for a name
+void Menu_NameKeys();                 // a frame of it
+void Menu_StopNaming();
 
 // The first shown row drawn. The loop starts it again on a new page; the view moves it to
 // keep the cursor in sight and for the wheel and the scroll bar (OPTIONS_DRAW.CPP writes it).

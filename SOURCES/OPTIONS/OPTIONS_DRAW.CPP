@@ -138,6 +138,16 @@ static bool RowIsCurrent(const Row &r) {
     return s.current;
 }
 
+// Where the next letter of a typed name goes, blinking twice a second.
+static void DrawTypingMark(S32 textEnd, S32 yc) {
+    if ((Host_TimeMs() / 250) % 2)
+        return;
+    for (int pass = 0; pass < 2; pass++) { // its shadow, then the mark
+        const S32 d = pass ? 0 : 2;
+        Box(textEnd + 3 + d, yc - 13 + d, textEnd + 5 + d, yc + 13 + d, pass ? INK_WHITE : INK_BLACK);
+    }
+}
+
 // One column: the 1997 row, "Label: Value" in one string, sliders as fills.
 static void DrawColumnRow(const Row &r, int row, S32 x0, S32 y0, S32 x1, S32 y1, bool cursor) {
     RowShow s, en;
@@ -174,7 +184,9 @@ static void DrawColumnRow(const Row &r, int row, S32 x0, S32 y0, S32 x1, S32 y1,
             snprintf(out, n, "%s", label);
     }
     const S32 textW = Ui_TextWidthAsIs(shown);
-    Menu_RowLabelCentred(x0, x1, yc, shown, active ? INK_WHITE : INK_DISABLED, true, cursor);
+    Menu_RowLabelCentred(x0, x1, yc, shown, active && !(cursor && Menu_NameEmpty()) ? INK_WHITE : INK_DISABLED, true, cursor);
+    if (cursor && Menu_Naming())
+        DrawTypingMark((x0 + x1) / 2 + (Menu_NameEmpty() ? -textW / 2 - 12 : textW / 2), yc);
 
     DrawnRow &d = Menu_Record("column", text, en.columnEn, fill, x0, y0, x1, y1);
     d.dim = !active;
@@ -262,9 +274,11 @@ static void DrawWideRow(const char *pane, const Row &r, int row, S32 x0, S32 y0,
     const ClipSave clip;
     SetClip(x0 + 1, y0, x1 - 1, y1);
     Ui_TextInRoom(x0 + ROW_TEXT_INSET, valueLeft ? valueLeft - MARK_ROOM - 8 - 1 : x1 - ROW_TEXT_INSET,
-                  yc - ROW_TEXT_RISE, shown, active ? INK_WHITE : INK_DISABLED,
+                  yc - ROW_TEXT_RISE, shown, active && !(fill == FILL_CURSOR && Menu_NameEmpty()) ? INK_WHITE : INK_DISABLED,
                   fill == FILL_CURSOR);
     clip.Restore();
+    if (fill == FILL_CURSOR && Menu_Naming())
+        DrawTypingMark(x0 + ROW_TEXT_INSET + (Menu_NameEmpty() ? -12 : Ui_TextWidthAsIs(shown)), yc);
 }
 
 void Menu_DrawScrollBar(S32 x0, S32 y0, S32 y1, int first, int visible, int total) {
@@ -698,8 +712,8 @@ static void DrawBack() {
 // (a note such as "Game saved.", and the legend at its right) in place of the dialogue window.
 // A question there still asks in the dialogue window.
 // The save picture, where 1997 shows one: on the first game menu, Resume game's (the
-// current save's), in place of the title; on Load game, the save under the cursor's, under
-// the title. Not in play: six rows and a picture don't fit (387 px at 640x480; decided
+// current save's), in place of the title; on Load game and Save game, the save under the cursor's,
+// under the title, and on New save the game as it would be saved. Not in play: six rows and a picture don't fit (387 px at 640x480; decided
 // 2026-11-14), and the game it would show is behind the menu.
 // Framed, then the gap rows have between them: a row is drawn ROW_H + 1 tall, so 5 px.
 enum { PICTURE_H = SAVE_PICTURE_H + 2 + ROW_GAP - 1 };
@@ -715,23 +729,25 @@ static bool MainBeforeGame() { return !g_menuAsking && Menu_TopPage() == P_MAIN 
 static const U8 *PagePicture() {
     int save;
     if (g_menuAsking)
-        return Menu_AskingDelete(&save) ? Look_SavePicture(Game_SaveSpot(save)) : NULL;
+        return Menu_AskingAboutSave(&save) ? Look_SavePicture(Game_SaveSpot(save)) : NULL;
     if (Menu_TopPage() == P_MAIN)
         return !Game_InProgress() && Game_HaveCurrent() ? Look_SavePicture(Game_CurrentSpot()) : NULL;
-    if (Menu_TopPage() == P_LOAD) {
+    if (Menu_TopPage() == P_LOAD || Menu_TopPage() == P_SAVE) {
         const Row *r = Menu_CursorRow();
         RowShow show;
         if (r)
             Menu_RowShow(*r, 0, &show);
+        if (r && show.save == SHOW_NEW_SAVE)
+            return Look_SavePicture(Game_Spot());
         if (r && show.save != SHOW_NO_SAVE)
             return Look_SavePicture(Game_SaveSpot(show.save));
     }
     return NULL;
 }
 
-// The save a delete is about, as today's screen shows it (the maintainer, 2026-12-23): its name in a
+// The save a delete or a save over is about, as today's delete shows it (the maintainer, 2026-12-23): its name in a
 // title's line at y, its picture under it. Returns where the answers go.
-static S32 DrawDeletedSave(S32 x0, S32 x1, S32 y, int save) {
+static S32 DrawAskedSave(S32 x0, S32 x1, S32 y, int save) {
     const char *name = Game_SaveName(save);
     Ui_Title(x0, x1, y, name, true);
     Menu_Record("title", name, "", FILL_SHADE, x0, y, x1, y + TEXT_LINE_H).textLeft =
@@ -805,10 +821,10 @@ static void DrawColumn() {
         const S32 x0 = W / 2 - COLUMN_HALF_W, x1 = W / 2 + COLUMN_HALF_W;
         S32 y = 120;
         int save;
-        if (Menu_AskingDelete(&save)) { // centred above the dialogue window, as a page's rows are
+        if (Menu_AskingAboutSave(&save)) { // centred above the dialogue window, as a page's rows are
             const S32 bottom = H - 1 - DIALOGUE_RISE - ROWS_MARGIN;
             const S32 stackH = ROW_PITCH + PICTURE_H + 2 * ROW_PITCH - ROW_GAP;
-            y = DrawDeletedSave(x0, x1, ROWS_MARGIN + (bottom - ROWS_MARGIN - stackH) / 2, save);
+            y = DrawAskedSave(x0, x1, ROWS_MARGIN + (bottom - ROWS_MARGIN - stackH) / 2, save);
         }
         Menu_DrawAnswers("confirm", x0, x1, y, true);
     } else {
@@ -891,8 +907,8 @@ static void DrawWide() {
         // The question's answers in place of the rows.
         S32 y = Ui_Title(x0, x1, top, MenuText_In(g_menuAsking->title, Ui_Lang()), true);
         int save;
-        if (Menu_AskingDelete(&save))
-            y = DrawDeletedSave(x0, x1, y, save);
+        if (Menu_AskingAboutSave(&save))
+            y = DrawAskedSave(x0, x1, y, save);
         Menu_DrawAnswers("wide", x0, x1, y, false);
     } else {
         int n;

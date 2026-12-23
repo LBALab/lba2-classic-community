@@ -922,6 +922,10 @@ bool Options_GameSavePicture(const char *path, U8 *out) { return GameMenu_SavePi
 bool Options_GameTakeSave(const char *path, const char *name) { return GameMenu_TakeSave(path, name) != FALSE; }
 int Options_GamePlayingSave(void) { return (int)GameMenu_PlayingSave(); }
 void Options_GameErrorSound(void) { GameMenu_ErrorSound(); }
+void Options_GameScreenPicture(U8 *out) { GameMenu_ScreenPicture(out); }
+bool Options_GameNameFree(const char *name) { return GameMenu_NameFree(name) != FALSE; }
+bool Options_GameSave(const char *path, const char *name) { return GameMenu_Save(path, name) != FALSE; }
+void Options_GameSaveResultSound(bool saved) { GameMenu_SaveResultSound(saved ? TRUE : FALSE); }
 bool Options_GamePlayUnsaved(bool inGame) { return GameMenu_PlayUnsaved(inGame ? TRUE : FALSE) != FALSE; }
 void Options_GameFadeIn(void) { GameMenu_FadeIn(); }
 void Options_GameOptionsLeft(void) { GameMenu_OptionsLeft(); }

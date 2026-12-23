@@ -85,7 +85,8 @@ enum ShowValue {
 enum ShowInk { SHOW_INK_PLAIN,
                SHOW_INK_CHANGED,
                SHOW_INK_READS }; // white, changed, the dimmed grey
-enum { SHOW_NO_SAVE = -2 };
+enum { SHOW_NO_SAVE = -2,
+       SHOW_NEW_SAVE = -3 };
 struct RowShow {
     bool heading;      // a group's head, drawn in the heads' colour
     const char *label; // in place of the row's own label, in that language; NULL: its own
@@ -100,7 +101,7 @@ struct RowShow {
     bool current;  // off the cursor, the current-value plasma (switch greencurrent)
     // The value as `state` records it, in English: in the wide list, and in the one column.
     char wideEn[48], columnEn[48];
-    int save; // the save whose picture the page shows on it, -1 the autosave; SHOW_NO_SAVE
+    int save; // the save whose picture the page shows on it, -1 the autosave, SHOW_NEW_SAVE one made now; SHOW_NO_SAVE
 };
 // What r shows in that language (0 English): its kind's show, or its label alone.
 void Menu_RowShow(const Row &r, int lang, RowShow *s);

@@ -13,7 +13,8 @@
 #include "../INPUT.H"
 
 #include <SVGA/SCREEN.H>
-#include <SYSTEM/INPUT.H> /* Input */
+#include <SYSTEM/ANDROID.H> /* IsAndroidTVDevice */
+#include <SYSTEM/INPUT.H>   /* Input */
 #include <SYSTEM/KEYBOARD.H>
 #include <SYSTEM/KEYBOARD_KEYS.H>
 #include <SYSTEM/MOUSE.H>
@@ -21,6 +22,8 @@
 #include <SYSTEM/WINDOW.H> /* Window_Surface, Window_DrawableSize */
 
 #include <string.h>
+
+extern S32 LastInputWasKeyboard; // KEYBOARD.CPP
 
 // The menu's keys, each with its key and the pad's buttons, as the bench maps them: A Enter,
 // B Esc, X Del, Y More, Back Tab, the shoulders a window at a time, the d-pad and the left
@@ -209,6 +212,29 @@ void Host_PressNow(UiKey k) { s_pressed[k] = true; }
 void Host_Unpress(UiKey k) { s_pressed[k] = false; }
 S32 Host_RawPressed() { return s_raw; }
 bool Host_LastInputWasPad() { return s_lastPad; }
+
+bool Host_CanType() { return LastInputWasKeyboard && !IsAndroidTVDevice(); }
+// Each key's own edge, so a key pressed before the last one is let go still types (GetAscii, which
+// the 1997 name entry reads, knows one held key at a time).
+enum { TYPING_KEYS = 256 };
+static bool s_typing[TYPING_KEYS];
+void Host_StartTyping() {
+    for (U32 k = 0; k < TYPING_KEYS; k++)
+        s_typing[k] = KeyDown(k);
+}
+S32 Host_Typed() {
+    for (U32 k = 0; k < TYPING_KEYS; k++) {
+        const bool was = s_typing[k];
+        s_typing[k] = KeyDown(k);
+        if (was || !s_typing[k])
+            continue;
+        if (k == K_BACKSPACE)
+            return TYPED_BACK;
+        const S32 code = GetKeyAscii(k);
+        return code >= ' ' && code < 127 ? code : TYPED_OTHER;
+    }
+    return 0;
+}
 static bool s_consoleFromRow; // the console up is the one the Console row opened
 bool Host_OpenConsole(bool readOnly) {
     Console_Open(readOnly ? 1 : 0);

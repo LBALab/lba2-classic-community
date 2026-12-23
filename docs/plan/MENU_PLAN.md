@@ -495,8 +495,7 @@ stands](#where-it-stands) up to date, and an open question is closed by the PR t
   The door is in `MainGameMenu` and play's Load key, then play's Save key (`PERSO.CPP`).
   - **The game menu**: done. Its rows are the ones `BuildGameMainMenu` gives today's, with the
     current save's picture and the product's name in the game font. Options is a page of the same
-    menu. Save game opens today's screen until its page comes, as Keys and
-    buttons does. New game asks when `current.lba` or the autosave is newer than every named
+    menu. New game asks when `current.lba` or the autosave is newer than every named
     save, by the files' times, so it holds after a restart, and over a game that cannot be saved
     just now. Left alone for a minute it plays the attract reel, and it
     takes the cheat codes, as today's does
@@ -510,10 +509,16 @@ stands](#where-it-stands) up to date, and an open question is closed by the PR t
     then read the same, and the save's own name is left as it is (decided 2026-12-22; #737 may do
     more). A save that cannot be loaded is refused, and the strip says so
     ([tests/automation/test_menu_load_game.sh](../../tests/automation/test_menu_load_game.sh)).
-  - **Save game**: with a keyboard, New save still takes a typed name; without one it is named
-    automatically. Saving over a save keeps a typed name and names an automatic one afresh, and
-    no longer renames (decided 2026-12-22). A save that fails says so, and the old file goes only
-    once the new one is written.
+  - **Save game**: done, from the game menu and by play's Save key. The rows are Load game's, with
+    New save last in place of AUTOSAVE, whose picture is the game as it would be saved. It opens
+    on New save, whichever save the game came from (decided 2026-12-23). With a
+    keyboard, New save takes a typed name in its own row; without one it is named automatically.
+    Saving over a save asks, showing its name and picture as the delete question does, keeps a
+    typed name and names an automatic one afresh, and no longer renames (decided 2026-12-22). A
+    name another save has is refused, and so is one whose file the lists would leave out ("my
+    current"). The menu makes the save itself and stays up. A save that fails says so, and every
+    file is as it was: `SaveGame` writes beside the old file and then takes its name, whichever
+    menu asked ([tests/automation/test_menu_save_game.sh](../../tests/automation/test_menu_save_game.sh)).
   - **The logo** (open question 13), a PR of its own, before the Menu system row.
 
 Then **the Menu system row** in today's menu (Options or Display, open question 19) and in the

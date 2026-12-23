@@ -108,6 +108,8 @@ With `menu_system` on lba2cc, `ChooseInGameMenu` hands `GameMainMenu` to the new
 
 Its Load game page lists the save folder through [SOURCES/SAVELIST.CPP](../SOURCES/SAVELIST.CPP), where each row keeps its own file. The save the player picks is checked and put in `GamePathname` and `PlayerName` (`GameMenu_TakeSave`), and the menu returns `GAME_CHOICE_LOAD_TAKEN`. Play's Load key asks `GameMenu_ChooseSaveToLoad`, which opens that page alone, or today's list.
 
+Its Save game page lists the same folder. The menu makes the save itself and stays up (`GameMenu_Save`), so `MainGameMenu` never sees the choice. Play's Save key calls `GameMenu_SaveFromPlay`, which opens that page alone, or today's list, and then shows "Game saved".
+
 ## Submenus
 
 - **Options** (`OptionsMenu`): top-level submenu for Display, Sound volume, Choose language, Advanced options, and Controls. Reuses original `TEXT.HQR` labels where they already exist and keeps custom localized labels for new submenu concepts. Controls groups gameplay keyboard/gamepad remapping. Calls `GereDisplayMenu()`, `GereVolumeMenu()`, `GereLanguageMenu()`, `GereAdvancedOptionsMenu()`, and `GereControllerMenu()`. Calls `SetDetailLevel()` on exit.

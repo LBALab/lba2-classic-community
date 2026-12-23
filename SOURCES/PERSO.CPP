@@ -1045,18 +1045,7 @@ restartloop:
                     InitPlasmaMenu();
                     /* Under a GPU renderer, the scene's own pixels behind the list (as MainGameMenu). */
                     GpuRenderer_FlattenScene(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
-                    if (ChoosePlayerName(42, FALSE, TRUE)) {
-                        NumVersion = NUM_VERSION | SAVE_COMPRESS;
-                        CopyScreen(Screen, Log);
-                        S32 saved = SaveGame(TRUE);
-                        FinishSaveRename(saved);
-                        // Match the main-menu Save path: resume samples for the
-                        // chime, then show "Game Saved" or "Save failed".
-                        // Without it the quick-save writes silently, so a
-                        // successful save looks identical to a failure.
-                        HQ_ResumeSamples();
-                        ShowGameSaveResult(saved);
-                    }
+                    GameMenu_SaveFromPlay();
                     ClearPlasmaMenu();
                     GpuRenderer_FlattenEnd(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
 #endif

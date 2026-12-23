@@ -157,6 +157,15 @@ bool Host_InjectRaw(const char *name);
 bool Host_InjectPad(const char *name);
 // What the player touched last: true when it was the pad.
 bool Host_LastInputWasPad();
+// Typing a name. The player has a keyboard at hand: a key of one was pressed last, not a pad, the
+// mouse or a finger.
+bool Host_CanType();
+// The keys that went down this frame, one at a time and then 0: a character, TYPED_BACK or
+// TYPED_OTHER for a key that is no character. Host_StartTyping takes the ones down as already seen.
+enum { TYPED_BACK = 8,
+       TYPED_OTHER = 1 };
+void Host_StartTyping();
+S32 Host_Typed();
 // The Console row (#679): opens the game's own console, read-only for a pad, and says true; a
 // host without one says false and the menu draws its stand-in.
 bool Host_OpenConsole(bool readOnly);

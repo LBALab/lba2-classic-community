@@ -7,8 +7,8 @@
 // The game door notes what the player chose and does nothing else: the menu closes, and
 // MainGameMenu carries the choice out, as it does for today's menu (Options_RunGameMenu). So
 // playing here is going back to where the menu was called from: the run loop ends when
-// Game_Playing() or Game_QuitShown() says so. The saves are SAVELIST.H's, read as Load game opens.
-// Save game has no page of its own yet: its stand-in closes on today's screen.
+// Game_Playing() or Game_QuitShown() says so. The saves are SAVELIST.H's, read as Load game or
+// Save game opens. A save alone is made here and now, while the menu is up.
 #include "OPTIONS_ANSWER.H"
 #include "OPTIONS_BINDINGS.H"
 #include "OPTIONS_GAME.H"
@@ -28,6 +28,7 @@
 
 static bool s_closed;
 static bool s_quit;
+static bool s_savedFromPlay;
 static S32 s_choice = GAME_CHOICE_BACK;
 
 // The Options opened alone (Options_Run) are left back to where they were opened from, never to
@@ -52,7 +53,9 @@ S32 Options_GameMenuEnd() {
     return s_choice;
 }
 static char s_pictureOf[ADELINE_MAX_PATH]; // the save whose picture is kept
+static bool s_haveNow;                     // the picture of the game on screen is made
 int Options_GameReadSaves() {
+    s_haveNow = false;
     s_pictureOf[0] = 0; // the same file may hold another save now
     s_savesRead = true;
     return (int)SaveList_Read();
@@ -60,7 +63,8 @@ int Options_GameReadSaves() {
 
 // A picture for GameSpot: `island` says whose it is, `scene` which save.
 enum { SPOT_CURRENT,
-       SPOT_SAVE };
+       SPOT_SAVE,
+       SPOT_NOW }; // the game on screen, as a save made now would show it
 static GameSpot MakeSpot(int whose, int save) {
     GameSpot s;
     s.island = whose, s.scene = save, s.t = 0;
@@ -73,6 +77,13 @@ const U8 *Options_GameSpotPicture(const GameSpot &spot) {
     static U8 picture[SAVE_PICTURE_W * SAVE_PICTURE_H];
     if (spot.island == SPOT_CURRENT)
         return s_havePicture ? s_picture : NULL;
+    if (spot.island == SPOT_NOW) {
+        static U8 now[SAVE_PICTURE_W * SAVE_PICTURE_H];
+        if (!s_haveNow)
+            Options_GameScreenPicture(now);
+        s_haveNow = true;
+        return now;
+    }
     const char *path = SaveList_Path(spot.scene);
     if (strcmp(s_pictureOf, path)) {
         snprintf(s_pictureOf, sizeof s_pictureOf, "%s", path);
@@ -83,7 +94,7 @@ const U8 *Options_GameSpotPicture(const GameSpot &spot) {
 }
 
 void Game_Start() {
-    s_closed = s_quit = false;
+    s_closed = s_quit = s_savedFromPlay = false;
     s_choice = GAME_CHOICE_BACK;
 }
 void Game_Play() { s_closed = true; }
@@ -116,9 +127,18 @@ bool Game_Load(int save) {
     return true;
 }
 void Game_ResumeCurrent() { s_choice = GAME_CHOICE_RESUME; }
-int Game_Save(int over) {
-    (void)over;
-    return -1;
+void Game_ErrorSound() { Options_GameErrorSound(); }
+bool Game_NameFree(const char *name) { return Options_GameNameFree(name); }
+bool Game_Save(int over, const char *name) {
+    const bool saved = over >= 0 ? Options_GameSave(SaveList_Path(over), SaveList_Name(over)) : Options_GameSave(NULL, name);
+    Menu_Trace(saved ? "saved" : "save failed");
+    if (saved) // the game menu offers Load game by it
+        Options_GameReadSaves();
+    if (s_onGameMenu)
+        Options_GameSaveResultSound(saved);
+    else if (!saved) // from play's Save key, the game says how a save went once it is back
+        Options_GameErrorSound();
+    return saved;
 }
 void Game_DeleteSave(int i) {
     Menu_Trace("delete %s", SaveList_Path(i));
@@ -136,9 +156,10 @@ void Game_Quit() {
 }
 bool Game_QuitShown() { return s_quit; }
 void Game_StartAgain() {}
-void Game_NoteSaved() {}
+void Game_NoteSaved() { s_savedFromPlay = true; }
+bool Options_GameSavedFromPlay() { return s_savedFromPlay; }
 bool Game_JustSaved() { return false; }
-GameSpot Game_Spot() { return MakeSpot(SPOT_CURRENT, 0); }
+GameSpot Game_Spot() { return MakeSpot(SPOT_NOW, 0); }
 bool Game_Dimmed() { return false; }
 GameSpot Game_CurrentSpot() { return MakeSpot(SPOT_CURRENT, 0); }
 GameSpot Game_SaveSpot(int save) { return MakeSpot(SPOT_SAVE, save); }

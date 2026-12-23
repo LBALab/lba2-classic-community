@@ -136,30 +136,43 @@ static const Row kMainRows[] = {
     {R_GAME, HQR(GAME_CHOICE_OPTIONS), M_OPTIONS, NO_TEXT, NULL, NULL, NO_TEXT},
     {R_GAME, HQR(GAME_CHOICE_QUIT), M_QUIT, NO_TEXT, NULL, NULL, NO_TEXT},
 };
-// Load game: a row for every save in the folder, as it is when the page opens, then the autosave.
-// A deleted save's place goes from the end (the kind shows as many as there are).
-static Row *s_loadRows;
-static int s_loadRoom;
-static void LoadOpened() {
-    static const Row kAutosave = {R_AUTOSAVE, NO_TEXT, 0, NO_TEXT, Game_HaveAutosave, NULL, NO_TEXT};
+// Load game and Save game: a row for every save in the folder, as it is when the page opens, then
+// the autosave, or New save. A deleted save's place goes from the end (the kind shows as many as
+// there are).
+struct SaveRows {
+    Row *rows;
+    int room;
+};
+static void OpenSaveRows(SaveRows &list, int page, const Row &last) {
     int count = Options_GameReadSaves();
-    if (s_loadRoom < count + 1) {
-        Row *grown = (Row *)realloc(s_loadRows, (size_t)(count + 1) * sizeof(Row));
+    if (list.room < count + 1) {
+        Row *grown = (Row *)realloc(list.rows, (size_t)(count + 1) * sizeof(Row));
         if (grown) {
-            s_loadRows = grown;
-            s_loadRoom = count + 1;
+            list.rows = grown;
+            list.room = count + 1;
         }
     }
-    if (count > s_loadRoom - 1)
-        count = s_loadRoom - 1;
+    if (count > list.room - 1)
+        count = list.room - 1;
     for (int i = 0; i < count; i++) {
         const Row save = {R_SAVE, NO_TEXT, i, NO_TEXT, NULL, NULL, NO_TEXT};
-        s_loadRows[i] = save;
+        list.rows[i] = save;
     }
     if (count >= 0)
-        s_loadRows[count] = kAutosave;
-    g_menuPages[P_LOAD].rows = s_loadRows;
-    g_menuPages[P_LOAD].count = count + 1;
+        list.rows[count] = last;
+    g_menuPages[page].rows = list.rows;
+    g_menuPages[page].count = count + 1;
+}
+static void LoadOpened() {
+    static const Row kAutosave = {R_AUTOSAVE, NO_TEXT, 0, NO_TEXT, Game_HaveAutosave, NULL, NO_TEXT};
+    static SaveRows list;
+    OpenSaveRows(list, P_LOAD, kAutosave);
+}
+static void SaveOpened() {
+    static const Row kNewSave = {R_NEW_SAVE, LABEL(MENU_LABEL_NEW_SAVE), 0, NO_TEXT, NULL, NULL, NO_TEXT};
+    static SaveRows list;
+    OpenSaveRows(list, P_SAVE, kNewSave);
+    Menu_StopNaming();
 }
 // Page Up and Page Down go by what the screen shows, Home and End to the ends, as today's list has them.
 static void SaveListKeys() {
@@ -186,11 +199,8 @@ static void SaveListKeys() {
     Menu_Trace("cursor %s", Menu_RowLabel(*Menu_CursorRow(), 0));
 }
 static const PageHooks kLoadHooks = {LoadOpened, NULL, NULL, NULL, NULL, SaveListKeys, NULL, NULL, NULL, NULL, NULL, NULL};
-// Save game has no page yet: opening it closes the menu on today's screen before
-// it is drawn (OPTIONS_RUN.CPP), so all it needs is a row for the cursor, which says nothing.
-static const Row kSaveScreenRows[] = {RETURN_ROW};
-static void SaveScreenSay() {}
-static const PageHooks kSaveScreenHooks = {NULL, NULL, SaveScreenSay, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL};
+// While a name is typed, it takes every key.
+static const PageHooks kSaveHooks = {SaveOpened, NULL, NULL, Menu_Naming, Menu_NameKeys, SaveListKeys, NULL, NULL, NULL, NULL, NULL, NULL};
 #undef SETTING_ROW
 #undef SETTING_ROW_WHEN
 #undef RETURN_ROW
@@ -213,7 +223,7 @@ Page g_menuPages[P_COUNT] = {
 const Page kMenuGamePages[3] = {
     PAGE(LABEL(MENU_LABEL_GAME_MENU), kMainRows),
     {LABEL(MENU_LABEL_LOAD_GAME), NULL, 0, &kLoadHooks, false},
-    {LABEL(MENU_LABEL_SAVE_GAME), kSaveScreenRows, 1, &kSaveScreenHooks, true},
+    {LABEL(MENU_LABEL_SAVE_GAME), NULL, 0, &kSaveHooks, false},
 };
 #undef PAGE
 #undef NO_ROWS

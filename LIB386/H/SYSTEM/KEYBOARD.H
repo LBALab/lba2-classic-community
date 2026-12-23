@@ -33,6 +33,9 @@ void EndKeyboard();
 
 // --- Interface ---------------------------------------------------------------
 S32 GetAscii();
+/// The keycode of a key, for a caller that keeps its own edges (GetAscii knows
+/// one held key at a time). A letter is a capital while Shift is held.
+S32 GetKeyAscii(U32 key);
 S32 CheckKey(U32 key);
 void GetKeyScancodeName(char *string, U8 strMaxLen, U32 scanCode);
 

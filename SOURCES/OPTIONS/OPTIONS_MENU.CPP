@@ -88,9 +88,9 @@ static const Question kAskReset = {"reset", LABEL(MENU_LABEL_CONFIRM_SETTINGS_RE
 static const Question kAskNewGame = {"new game", LABEL(MENU_LABEL_CONFIRM_NEW_GAME), HELP(MENU_HELP_ASK_NEW_GAME), {LABEL(MENU_LABEL_NO_KEEP_MY_GAME), LABEL(MENU_LABEL_YES_START_AGAIN)}, YesNewGame, NULL, NULL};
 static const Question kAskSaveOver = {"save over", LABEL(MENU_LABEL_CONFIRM_SAVE), HELP(MENU_HELP_ASK_SAVE_OVER), {LABEL(MENU_LABEL_NO_KEEP_IT), LABEL(MENU_LABEL_YES_SAVE_OVER)}, YesSaveOver, NULL, NULL};
 static const Question kAskDelete = {"delete", LABEL(MENU_LABEL_CONFIRM_DELETE), HELP(MENU_HELP_ASK_DELETE), {LABEL(MENU_LABEL_NO_KEEP_IT), LABEL(MENU_LABEL_YES_DELETE)}, YesDelete, NULL, NULL};
-bool Menu_AskingDelete(int *save) {
+bool Menu_AskingAboutSave(int *save) {
     *save = g_questionSave;
-    return g_menuAsking == &kAskDelete;
+    return g_menuAsking == &kAskDelete || g_menuAsking == &kAskSaveOver;
 }
 bool g_menuQuit; // Esc on the Quit screen: the prototype ends (a fullscreen window has no close box)
 // What the voice says on the game menu until the cursor moves: "Game saved." (1997 showed a
@@ -243,9 +243,9 @@ void Menu_LegendFor(const Row *r, const char **keys, MenuText *words, int *n) {
         Menu_QuestionLegend(keys, words, n);
         return;
     }
-    // A refused save's message takes the strip whole until the cursor moves: beside the legend it
-    // has no room at 640x480.
-    if (Menu_TopPage() == P_LOAD && g_menuNote.from != TEXT_NONE)
+    // A message about a save (saved, failed, damaged, a name taken) takes the strip whole until the
+    // cursor moves or the name does: beside the legend it has no room at 640x480.
+    if (g_menuNote.from != TEXT_NONE)
         return;
     if (r) {
         if (Menu_KindOf(*r).legend) {
@@ -260,7 +260,9 @@ void Menu_LegendFor(const Row *r, const char **keys, MenuText *words, int *n) {
     keys[*n] = "Esc";
     // In play the game menu's Esc goes back to the game: the legend says so, as its first row
     // does (no corner Back there either).
-    words[(*n)++] = g_menuDepth == 1 && Menu_TopPage() == P_MAIN ? LABEL(MENU_LABEL_LEGEND_RESUME) : LABEL(MENU_LABEL_LEGEND_BACK);
+    words[(*n)++] = Menu_Naming()                                  ? LABEL(MENU_LABEL_CANCEL)
+                    : g_menuDepth == 1 && Menu_TopPage() == P_MAIN ? LABEL(MENU_LABEL_LEGEND_RESUME)
+                                                                   : LABEL(MENU_LABEL_LEGEND_BACK);
 }
 
 static char g_helpBuf[256]; // a kind's built help (the undo rows'), already in the Text language
@@ -488,8 +490,8 @@ static void ResumeCurrent() {
 
 static void Pop();
 
-// Load game and Save game open as 1997's ChoosePlayerName does: on the save the game in play
-// came from or was last saved as, otherwise on the last row (AUTOSAVE, or New save).
+// Load game opens as 1997's ChoosePlayerName does: on the save the game in play came from or was
+// last saved as, otherwise on the last row, AUTOSAVE. Save game always opens on its last, New save.
 static void OpenList(int page) {
     Menu_Push(page);
     if (!Menu_TopShownCount()) { // the saves went from the folder meanwhile
@@ -497,7 +499,7 @@ static void OpenList(int page) {
         return;
     }
     Place &t = g_menuStack[g_menuDepth - 1];
-    const int at = Game_PlayingSave();
+    const int at = page == P_SAVE ? -1 : Game_PlayingSave();
     if (at >= 0) {
         t.row = at;
         return;
@@ -603,12 +605,18 @@ void Menu_OpenAlone(int page) {
 static void YesOriginal() { Presets_Apply(1); }
 static void YesReset() { MenuSettings_ResetAll(); }
 static void YesNewGame() { NewGame(); }
-static void YesSaveOver() {
-    Game_Save(g_questionSave);
+// Saved: back on the game menu's Save game row, as 1997 after a save, or in play. One that failed
+// leaves the page up, and the strip says so.
+static void Save(int over, const char *name) {
+    if (!Game_Save(over, name)) {
+        g_menuNote = HELP(MENU_HELP_SAVE_FAILED);
+        return;
+    }
     Pop();
     g_menuNote = HELP(MENU_HELP_GAME_SAVED);
     NoteSavedFromPlay();
 }
+static void YesSaveOver() { Save(g_questionSave, NULL); }
 static void YesDelete() {
     Game_DeleteSave(g_questionSave);
     if (Menu_TopPage() == P_LOAD && !Game_HaveSaves())
@@ -811,9 +819,10 @@ static const char *AutosaveLabel(const Row &, int) { return Game_AutosaveName();
 static bool SaveShown(const Row &r) { return r.arg < Game_SaveCount(); }
 static void EnterSave(const Row &r) {
     g_questionSave = r.type == R_AUTOSAVE ? -1 : r.arg;
-    if (Menu_TopPage() == P_SAVE)
+    if (Menu_TopPage() == P_SAVE) {
+        g_menuNote = NO_TEXT;
         Menu_Ask(&kAskSaveOver); // a save would be lost
-    else
+    } else
         LoadSave(g_questionSave); // no question: choosing a save on Load game is the choice,
                                   // and runners load often (AUTOSAVE keeps the last scene)
 }
@@ -833,12 +842,73 @@ static void AutosaveLegend(const Row &, const char **keys, MenuText *words, int 
     keys[*n] = "Enter";
     words[(*n)++] = LABEL(MENU_LABEL_LOAD); // the autosave cannot be deleted
 }
+
+// New save: with a keyboard the player types its name in the row, without one the game names it.
+enum { NAME_MAX_CHARS = 64,    // the file format holds 100
+       NAME_MAX_WIDTH = 460 }; // as the 1997 field
+static bool g_naming;
+static char g_name[NAME_MAX_CHARS + 1];
+bool Menu_Naming() { return g_naming; }
+bool Menu_NameEmpty() { return g_naming && !g_name[0]; }
+void Menu_StopNaming() { g_naming = false; }
 static void EnterNewSave(const Row &) {
-    Game_Save(-1);
-    Pop(); // back on the game menu's Save game row, as 1997 after a save
-    g_menuNote = HELP(MENU_HELP_GAME_SAVED);
-    NoteSavedFromPlay();
+    g_menuNote = NO_TEXT;
+    if (!Host_CanType()) {
+        Save(-1, NULL);
+        return;
+    }
+    g_naming = true;
+    g_name[0] = 0;
+    Host_StartTyping();
+    Menu_Trace("name a save");
 }
+static void TypeName(S32 key) {
+    const size_t n = strlen(g_name);
+    if (key == TYPED_BACK) {
+        if (n)
+            g_name[n - 1] = 0;
+    } else if (key != TYPED_OTHER && !strchr("<>:\"|\\/", (int)key) && n < NAME_MAX_CHARS) { // IsValidChar (COMMON.H)
+        g_name[n] = (char)key;
+        g_name[n + 1] = 0;
+        if (Ui_TextWidthAsIs(g_name) > NAME_MAX_WIDTH)
+            g_name[n] = 0;
+    }
+    g_menuNote = NO_TEXT;
+}
+void Menu_NameKeys() {
+    // Enter and Esc by the menu's own keys, so the pad's and the legend's do too; a letter types,
+    // though the player's Menus key may be that letter.
+    bool typed = false;
+    for (S32 key = Host_Typed(); key; key = Host_Typed()) {
+        if (key != TYPED_OTHER)
+            typed = true;
+        TypeName(key);
+    }
+    if (typed)
+        return;
+    if (Host_Pressed(KEY_ESC)) {
+        g_naming = false;
+        g_menuNote = NO_TEXT;
+        Menu_Trace("name cancelled");
+    } else if (Host_Pressed(KEY_ENTER)) {
+        if (!Game_NameFree(g_name)) {
+            if (g_name[strspn(g_name, " ")]) // with nothing typed, the field still asks for a name
+                g_menuNote = HELP(MENU_HELP_NAME_TAKEN);
+            Menu_Trace("name refused");
+            Game_ErrorSound();
+            return;
+        }
+        g_naming = false;
+        Save(-1, g_name);
+    }
+}
+// The empty field asks for the name: beside the legend the strip has no room for it at 640x480.
+static const char *NewSaveLabel(const Row &r, int lang) {
+    if (g_naming && g_name[0])
+        return g_name;
+    return MenuText_In(g_naming ? LABEL(MENU_LABEL_TYPE_A_NAME) : r.label, lang);
+}
+static void NewSaveShow(const Row &, int, RowShow *s) { s->save = SHOW_NEW_SAVE; }
 static void NewSaveLegend(const Row &, const char **keys, MenuText *words, int *n) {
     keys[*n] = "Enter";
     words[(*n)++] = LABEL(MENU_LABEL_SAVE);
@@ -918,7 +988,7 @@ static void ActionShow(const Row &r, int, RowShow *s) {
     s->inColumn = true;
 }
 
-// On Load game, the save under the cursor's picture.
+// The picture of the save under the cursor.
 static void SaveShow(const Row &r, int, RowShow *s) { s->save = r.arg; }
 static void AutosaveShow(const Row &, int, RowShow *s) { s->save = -1; }
 
@@ -935,7 +1005,8 @@ static const RowKind kUndoKind = {EnterUndo, NULL, NULL, NULL, NULL, NULL, UndoH
 static const RowKind kActionKind = {EnterAction, NULL, NULL, NULL, ActionLegend, NULL, NULL, NULL, NULL, ActionShow};
 static const RowKind kGameKind = {EnterGame, NULL, NULL, NULL, GameLegend, NULL, GameHelp, NULL};
 static const RowKind kSaveKind = {EnterSave, NULL, SaveDel, NULL, SaveLegend, SaveLabel, SaveHelp, SaveShown, NULL, SaveShow};
-static const RowKind kNewSaveKind = {EnterNewSave, NULL, NULL, NULL, NewSaveLegend, NULL, NULL, NULL};
+static const RowKind kNewSaveKind = {EnterNewSave, NULL, NULL, NULL, NewSaveLegend, NewSaveLabel, SaveHelp, NULL, NULL,
+                                     NewSaveShow};
 static const RowKind kAutosaveKind = {EnterSave, NULL, NULL, NULL, AutosaveLegend, AutosaveLabel, SaveHelp, NULL, NULL,
                                       AutosaveShow};
 static const RowKind kHeadingKind = {NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, HeadingShow};
