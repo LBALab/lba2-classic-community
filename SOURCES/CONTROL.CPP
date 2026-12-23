@@ -1155,8 +1155,10 @@ static int control_script_condition_1(const char *cond, char *why, size_t cap) {
             return control_cond_equal(cursor, arg);
         return 0;
     }
+    /* The main game menu, whichever menu draws it. */
     if (control_cond_word(cond, "title", &arg) && !arg[0])
-        return !dialog && GameMenu_ScriptState(&isMain, NULL, 0) && isMain;
+        return !dialog && ((GameMenu_ScriptState(&isMain, NULL, 0) && isMain) ||
+                           (Options_ScriptState(page, sizeof page, NULL, 0) && control_cond_equal(page, "Game menu")));
     if (control_cond_word(cond, "gamemenu", &arg) && !arg[0])
         return !dialog && GameMenu_ScriptState(NULL, NULL, 0);
     if (control_cond_word(cond, "play", &arg) && !arg[0])

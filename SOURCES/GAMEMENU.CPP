@@ -2798,6 +2798,7 @@ static void GameMenuApplyMouseWheelDoGameMenu(U16 *ptrmenu, S16 selected, S32 wy
 
 /* Forward decls -- defined further down in this file. */
 void BuildGameMainMenu(S32 firstloop);
+static S32 ChooseInGameMenu(S32 inGame);
 static void DrawScreenSaveNoFlip(U8 *ptr, S32 x, S32 y);
 
 /* Out of the game into the menu: the scene, as MainLoop left it in Log, becomes the
@@ -2842,7 +2843,7 @@ void GameMenu_PauseCapture(const char *path) {
     InitDial(0);
 
     GameMenu_RequestCapture(path);
-    DoGameMenu(GameMainMenu);
+    ChooseInGameMenu(TRUE);
     GameMenu_RequestCapture(NULL);
 
     /* Back to the game as Resume does. */
@@ -2888,7 +2889,7 @@ void GameMenu_MainCapture(const char *path) {
     InitDial(0);
 
     GameMenu_RequestCapture(path);
-    DoGameMenu(GameMainMenu);
+    ChooseInGameMenu(FALSE);
     GameMenu_RequestCapture(NULL); /* disarm if DoGameMenu somehow exited without firing it */
 }
 
@@ -3002,6 +3003,67 @@ S32 GameMenu_ScriptState(S32 *isMain, char *choice, U32 cap) {
     return 1;
 }
 
+/* What the main game menu plays when it is left alone (DoGameMenu; the new menu's game menu
+   too, ChooseInGameMenu): the attract reel, or the demo's slides, and the menu's plate again. */
+static void PlayTitleReel(void) {
+#ifdef DEMO
+    //                                if( SlideShow() )
+    //					DemoBumper() ;
+    SlideShow();
+
+    char tmpFilePathScreen[ADELINE_MAX_PATH];
+    GetResPath(tmpFilePathScreen, ADELINE_MAX_PATH, SCREEN_HQR_NAME);
+    Image_LoadStretched(tmpFilePathScreen, Log, PCR_MENU);
+    CopyScreen(Log, Screen);
+    BoxStaticAdd(0, 0, ModeDesiredX - 1, ModeDesiredY - 1);
+
+    FlagShowEndDemo = TRUE;
+#else
+    BeginDemoSlide();
+
+    /* From the menu over a game's scene: its copy goes, as before any InitGame. */
+    GpuRenderer_FlattenEnd(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
+    InitGame(1);
+    NewCube = 193;
+
+    FlagFade = TRUE;
+
+    if (MainLoop())
+        if (SlideShow())
+            Credits(FALSE);
+
+    UnsetClipWindow();
+
+    // MainLoop's render path overwrote Log with gameplay frames
+    // during the attract reel; restore the menu plate before
+    // CopyScreen / BoxReset / FadeToBlack below so the menu UI
+    // loop has the right background. Same image as the menu's
+    // own boot a few hundred lines down (BuildGameMainMenu /
+    // Image_LoadStretched into Screen + CopyScreen to Log).
+    // Affects every exit from MainLoop on the cold-start attract
+    // path: stuck-cube watchdog timeout (#176), mid-reel ESC,
+    // LM_THE_END natural reel end.
+    {
+        char tmpFilePathScreen[ADELINE_MAX_PATH];
+        GetResPath(tmpFilePathScreen, ADELINE_MAX_PATH, SCREEN_HQR_NAME);
+        Image_LoadStretched(tmpFilePathScreen, Log, PCR_MENU);
+    }
+    /* (under a GPU renderer the present shows the target through Log's index 0, and the
+       plate's black, the plasma bar's dark spots, would show the reel's last 3D frame:
+       the target is cleared black under it, as under the slideshow's stills) */
+    GpuRenderer_SetSceneClearIndex(0);
+    GpuRenderer_ClearFBO();
+
+    CopyScreen(Log, Screen);
+    BoxReset();
+#endif
+    PtrPal = PtrPalNormal;
+    if (!FlagBlackPal)
+        FadeToBlack(PtrPal);
+
+    FadeMenu = TRUE;
+}
+
 S32 DoGameMenu(U16 *ptrmenu) {
     S32 flag = 1;
     U32 chrono;
@@ -3055,62 +3117,7 @@ S32 DoGameMenu(U16 *ptrmenu) {
         if (ptrmenu == GameMainMenu) {
             if ((TimerRefHR - chrono > 50 * 20 * 60)
                     OR(CheckKey(K_D) AND(CheckKey(K_SHIFT) OR CheckKey(K_SHIFT_LEFT) OR CheckKey(K_SHIFT_RIGHT)))) {
-#ifdef DEMO
-                //                                if( SlideShow() )
-                //					DemoBumper() ;
-                SlideShow();
-
-                char tmpFilePathScreen[ADELINE_MAX_PATH];
-                GetResPath(tmpFilePathScreen, ADELINE_MAX_PATH, SCREEN_HQR_NAME);
-                Image_LoadStretched(tmpFilePathScreen, Log, PCR_MENU);
-                CopyScreen(Log, Screen);
-                BoxStaticAdd(0, 0, ModeDesiredX - 1, ModeDesiredY - 1);
-
-                FlagShowEndDemo = TRUE;
-#else
-                BeginDemoSlide();
-
-                /* From the menu over a game's scene: its copy goes, as before any InitGame. */
-                GpuRenderer_FlattenEnd(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
-                InitGame(1);
-                NewCube = 193;
-
-                FlagFade = TRUE;
-
-                if (MainLoop())
-                    if (SlideShow())
-                        Credits(FALSE);
-
-                UnsetClipWindow();
-
-                // MainLoop's render path overwrote Log with gameplay frames
-                // during the attract reel; restore the menu plate before
-                // CopyScreen / BoxReset / FadeToBlack below so the menu UI
-                // loop has the right background. Same image as the menu's
-                // own boot a few hundred lines down (BuildGameMainMenu /
-                // Image_LoadStretched into Screen + CopyScreen to Log).
-                // Affects every exit from MainLoop on the cold-start attract
-                // path: stuck-cube watchdog timeout (#176), mid-reel ESC,
-                // LM_THE_END natural reel end.
-                {
-                    char tmpFilePathScreen[ADELINE_MAX_PATH];
-                    GetResPath(tmpFilePathScreen, ADELINE_MAX_PATH, SCREEN_HQR_NAME);
-                    Image_LoadStretched(tmpFilePathScreen, Log, PCR_MENU);
-                }
-                /* (under a GPU renderer the present shows the target through Log's index 0, and the
-                   plate's black, the plasma bar's dark spots, would show the reel's last 3D frame:
-                   the target is cleared black under it, as under the slideshow's stills) */
-                GpuRenderer_SetSceneClearIndex(0);
-                GpuRenderer_ClearFBO();
-
-                CopyScreen(Log, Screen);
-                BoxReset();
-#endif
-                PtrPal = PtrPalNormal;
-                if (!FlagBlackPal)
-                    FadeToBlack(PtrPal);
-
-                FadeMenu = TRUE;
+                PlayTitleReel();
                 AsciiMode = FALSE;
                 return 9999;
             }
@@ -4290,7 +4297,13 @@ void ShowGameSaveResult(S32 saved) {
 // file (OldGamePathname), but only once the new file is written, so a failed
 // save never costs the old one. Same path in another case is the same file on
 // macOS and Windows, so it is kept.
+static char s_failedSave[ADELINE_MAX_PATH] = ""; // the last save that failed: maybe half a file
+
 void FinishSaveRename(S32 saved) {
+    if (!saved)
+        strcpy(s_failedSave, GamePathname);
+    else if (!ade_strcasecmp(s_failedSave, GamePathname))
+        s_failedSave[0] = '\0';
     if (saved AND OldGamePathname[0] AND ade_strcasecmp(OldGamePathname, GamePathname)
             AND FileSize(OldGamePathname))
         Delete(OldGamePathname);
@@ -4368,6 +4381,151 @@ void BuildGameMainMenu(S32 firstloop) {
 
     strcpy(PlayerName, memoplayername);
     strcpy(GamePathname, memogamepathname);
+}
+
+/*──────────────────────────────────────────────────────────────────────────*/
+/* What the new menu's game menu (SOURCES/OPTIONS) asks of the game. Its rows are the ones
+   BuildGameMainMenu put in GameMainMenu, so the two menus offer the same things. The playable
+   demo lists Load and Save greyed out (DrawGameMenu); here they are not offered. */
+S32 GameMenu_Offers(S32 id) {
+#ifdef DEMO
+    if (id == 72 OR id == 73)
+        return FALSE;
+#endif
+    for (S32 n = 0; n < GameMainMenu[1]; n++)
+        if (GameMainMenu[4 + 1 + n * 2] == id)
+            return TRUE;
+    return FALSE;
+}
+
+/* The current save's picture, 160x120 in the menu's palette. LoadGameScreen reads the save's
+   header into the game's own globals, so they are put back. */
+S32 GameMenu_CurrentPicture(U8 *out) {
+    U8 memonumversion = NumVersion;
+    S32 memonewcube = NewCube;
+    char memoplayername[256];
+    char memogamepathname[256];
+    U8 *ptr;
+
+    strcpy(memoplayername, PlayerName);
+    strcpy(memogamepathname, GamePathname);
+
+    GetSavePath(GamePathname, ADELINE_MAX_PATH, CURRENTSAVE_FILENAME);
+    ptr = ExistsFileOrDir(GamePathname) ? LoadGameScreen() : NULL;
+    if (ptr)
+        memcpy(out, ptr, SCREEN_SAVE_WIDTH * SCREEN_SAVE_HEIGHT);
+
+    strcpy(GamePathname, memogamepathname);
+    strcpy(PlayerName, memoplayername);
+    NumVersion = memonumversion;
+    NewCube = memonewcube;
+    return ptr != NULL;
+}
+
+/* New game would lose play no save of the player's own holds. Over a game that cannot be saved
+   just now (SavingEnable), always: Esc wrote no current save. Else when the current save, written
+   as Esc leaves play, or the autosave, written at each scene (so it is what a game over leaves),
+   is newer than every named one. By the files' times, so it holds after a restart too. A named
+   save that failed, or an empty file, holds nothing. */
+S32 GameMenu_PlayUnsaved(S32 inGame) {
+    char pathname[ADELINE_MAX_PATH];
+    struct stat st;
+    struct dirent *file;
+    DIR *dir;
+    time_t played = 0;
+    S32 unsaved = TRUE;
+
+    if (inGame AND !SavingEnable)
+        return TRUE;
+
+    GetSavePath(pathname, ADELINE_MAX_PATH, CURRENTSAVE_FILENAME);
+    if (stat(pathname, &st) == 0)
+        played = st.st_mtime;
+    GetSavePath(pathname, ADELINE_MAX_PATH, AUTOSAVE_FILENAME);
+    if (stat(pathname, &st) == 0 AND st.st_mtime > played)
+        played = st.st_mtime;
+    if (!played)
+        return FALSE;
+
+    GetSavePath(pathname, ADELINE_MAX_PATH, NULL);
+    dir = opendir(pathname);
+    if (dir == NULL)
+        return TRUE;
+    while (unsaved AND(file = readdir(dir)) != NULL) {
+        if (ade_strcasestr(file->d_name, ".LBA") == NULL OR ade_strcasestr(file->d_name, AUTOSAVE_FILENAME) != NULL OR ade_strcasestr(file->d_name, CURRENTSAVE_FILENAME) != NULL)
+            continue;
+        GetSavePath(pathname, ADELINE_MAX_PATH, file->d_name);
+        if (!ade_strcasecmp(pathname, s_failedSave))
+            continue;
+        if (stat(pathname, &st) == 0 AND S_ISREG(st.st_mode) AND st.st_size > 0 AND st.st_mtime >= played)
+            unsaved = FALSE;
+    }
+    closedir(dir);
+    return unsaved;
+}
+
+/* The menu's page is up for the first time since the screen was faded out: fade it in, as
+   DoGameMenu does once its rows are drawn. */
+void GameMenu_FadeIn(void) {
+    if (!FadeMenu)
+        return;
+    FadeToPal(PtrPalNormal);
+    FadeMenu = FALSE;
+}
+
+/* What OptionsMenu does as it closes, for Options opened as a page of the new game menu. */
+void GameMenu_OptionsLeft(void) {
+    HQ_StopSample();
+    RestartRainSample = TRUE;
+    SetDetailLevel(); // prise en compte des différentes options
+}
+
+/* The cheat codes typed on a menu, as DoGameMenu takes them: not after the reel, whose game is
+   the one still loaded. What one says, or NULL. */
+const char *GameMenu_CheatTyped(void) {
+    const char *said;
+    if (DemoSlide OR !MyKey)
+        return NULL;
+    MenuIncrustText = NULL;
+    GereCheatCode();
+    said = MenuIncrustText;
+    MenuIncrustText = NULL;
+    MenuIncrustSprite = -1;
+    return said;
+}
+
+/* The door to the new menu's game menu (docs/plan/MENU_PLAN.md): it answers as DoGameMenu
+   does, by the row's text number, 1000 for Esc and 9999 for nothing to do, and MainGameMenu
+   carries the choice out whichever menu took it. Load game and Save game still open today's
+   screens, so the menu comes back on the row it was left by. */
+static S32 s_gameMenuFrom = 0;
+
+static S32 ChooseInGameMenu(S32 inGame) {
+    S32 choice;
+
+    if (MenuSystemChoice != MENU_SYSTEM_LBA2CC)
+        return DoGameMenu(GameMainMenu);
+
+    AsciiMode = TRUE; // for the cheat codes
+    choice = Options_RunGameMenu(inGame, s_gameMenuFrom);
+    AsciiMode = FALSE;
+    s_gameMenuFrom = 0;
+
+    if (choice == GAME_CHOICE_REEL) {
+        PlayTitleReel();
+        return GAME_CHOICE_NONE;
+    }
+    if (choice == GAME_CHOICE_NONE) {
+        // today's menu is next, and draws no backdrop of its own: this menu's last frame goes
+        CopyScreen(Screen, Log);
+        if (FlagShadeMenu)
+            ShadeBoxBlk(0, 0, (S32)ModeDesiredX - 1, (S32)ModeDesiredY - 1, SCREEN_SHADE_LVL);
+        BoxStaticAdd(0, 0, (S32)ModeDesiredX - 1, (S32)ModeDesiredY - 1);
+    }
+    if (choice == GAME_CHOICE_LOAD OR choice == GAME_CHOICE_SAVE)
+        s_gameMenuFrom = choice;
+    WaitNoInput();
+    return choice;
 }
 
 /*──────────────────────────────────────────────────────────────────────────*/
@@ -4492,6 +4650,7 @@ S32 MainGameMenu(S32 load, S32 resumeInGame) {
                 MenuMouseRelease();
             }
             resumeFirstPass = FALSE;
+            s_gameMenuFrom = 0;
 
             ret = MainLoop();
 
@@ -4578,7 +4737,7 @@ S32 MainGameMenu(S32 load, S32 resumeInGame) {
 
         //              GetMultiText( 49, PleaseWait ) ;
 
-        select = DoGameMenu(GameMainMenu);
+        select = ChooseInGameMenu(!firstloop);
         switch (select) // num mess
         {
         case 1000: // <ESC>, on reprend la partie en cours

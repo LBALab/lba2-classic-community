@@ -916,6 +916,14 @@ S32 Options_GameSoundPageOpen(void) { return GameMenu_SoundPageOpen(); }
 void Options_GameControllerPage(void) { GereControllerMenu(); }
 void Options_GameSoundPageClose(S32 wasPaused) { GameMenu_SoundPageClose(wasPaused); }
 
+bool Options_GameOffers(S32 id) { return GameMenu_Offers(id) != FALSE; }
+bool Options_GamePicture(U8 *out) { return GameMenu_CurrentPicture(out) != FALSE; }
+bool Options_GamePlayUnsaved(bool inGame) { return GameMenu_PlayUnsaved(inGame ? TRUE : FALSE) != FALSE; }
+void Options_GameFadeIn(void) { GameMenu_FadeIn(); }
+void Options_GameOptionsLeft(void) { GameMenu_OptionsLeft(); }
+const char *Options_GameCheatTyped(void) { return GameMenu_CheatTyped(); }
+bool Options_GameNewMenu(void) { return MenuSystemChoice == MENU_SYSTEM_LBA2CC; }
+
 bool Host_Fullscreen() { return DisplayFullScreen != 0; }
 
 // The Display and graphics page, through today's Display rows' calls.

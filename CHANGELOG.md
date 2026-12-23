@@ -119,8 +119,10 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   group's name when the whole group is.
 - `menu_system` on More options, or `menu_system 1` in the console
   (`MenuSystem: 1` in `lba2.cfg`), is an
-  experimental switch to the new menu, in place of Options. It is off by
-  default. So far the new menu has a Language and interface page (Text,
+  experimental switch to the new menu, in place of the main menu and Options.
+  It is off by default. So far the new menu has the main menu (Load Game and
+  Save Game open today's lists, and New Game asks first when the game in
+  progress is not in a save of yours), a Language and interface page (Text,
   Voices and Subtitles), a Display and graphics page (Resolution, Renderer,
   Fullscreen, Vsync, Frame rate and the software renderer's three rows), a
   Sound page (the volumes and Reverse stereo), a Controls and camera page

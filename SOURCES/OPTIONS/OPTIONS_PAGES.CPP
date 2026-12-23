@@ -10,6 +10,7 @@
 #include "OPTIONS_ANSWER.H"
 #include "OPTIONS_INTERNAL.H"
 #include "OPTIONS_LOOK.H"
+#include "OPTIONS_PIECES.H"
 #include "OPTIONS_RUN.H"
 #include "OPTIONS_TRACE.H"
 
@@ -21,6 +22,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <SVGA/SCREEN.H> /* Log, TabOffLine */
 #include <SYSTEM/LOG.H>
 
 // The Console row's value: a release's number alone ("0.14.0"); a build between releases, whose
@@ -122,6 +124,23 @@ static const Row kAdvancedRows[] = {
     // The row's value is the version, so a bug report can name the build from the menu.
     {R_ACTION, LABEL(MENU_LABEL_CONSOLE), A_CONSOLE, HELP(MENU_HELP_CONSOLE), NULL, NULL, NO_TEXT},
 };
+
+// The game menu, today's main menu (GAMEMENU.CPP RealGameMainMenu) as the prototype has it. Each
+// row is there when today's menu has it; Resume game also over a game with no current save yet.
+static bool OffersSave() { return Options_GameOffers(GAME_CHOICE_SAVE); }
+static const Row kMainRows[] = {
+    {R_GAME, HQR(GAME_CHOICE_RESUME), M_RESUME, NO_TEXT, Game_CanResume, NULL, NO_TEXT},
+    {R_GAME, HQR(GAME_CHOICE_NEW), M_NEW, NO_TEXT, NULL, NULL, NO_TEXT},
+    {R_GAME, HQR(GAME_CHOICE_LOAD), M_LOAD, NO_TEXT, Game_HaveSaves, NULL, NO_TEXT},
+    {R_GAME, HQR(GAME_CHOICE_SAVE), M_SAVE, NO_TEXT, OffersSave, NULL, NO_TEXT},
+    {R_GAME, HQR(GAME_CHOICE_OPTIONS), M_OPTIONS, NO_TEXT, NULL, NULL, NO_TEXT},
+    {R_GAME, HQR(GAME_CHOICE_QUIT), M_QUIT, NO_TEXT, NULL, NULL, NO_TEXT},
+};
+// Load game and Save game have no page yet: opening one closes the menu on today's screen before
+// it is drawn (OPTIONS_RUN.CPP), so all it needs is a row for the cursor, which says nothing.
+static const Row kSaveScreenRows[] = {RETURN_ROW};
+static void SaveScreenSay() {}
+static const PageHooks kSaveScreenHooks = {NULL, NULL, SaveScreenSay, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL};
 #undef SETTING_ROW
 #undef SETTING_ROW_WHEN
 #undef RETURN_ROW
@@ -141,7 +160,11 @@ Page g_menuPages[P_COUNT] = {
     PAGE(LABEL(MENU_LABEL_ADVANCED_RESET), kAdvancedRows),
     NO_ROWS("original"),
 };
-const Page kMenuGamePages[3] = {NO_ROWS("game menu"), NO_ROWS("load game"), NO_ROWS("save game")};
+const Page kMenuGamePages[3] = {
+    PAGE(LABEL(MENU_LABEL_GAME_MENU), kMainRows),
+    {LABEL(MENU_LABEL_LOAD_GAME), kSaveScreenRows, 1, &kSaveScreenHooks, true},
+    {LABEL(MENU_LABEL_SAVE_GAME), kSaveScreenRows, 1, &kSaveScreenHooks, true},
+};
 #undef PAGE
 #undef NO_ROWS
 
@@ -210,18 +233,45 @@ void Options_RegisterCommands(void) {
                               "the new menu did.");
 }
 
-// The look door (OPTIONS_LOOK.H). lba2cc's menu has the game font and today's backdrop
-// (Host_DrawBackground); the prototype's logo, wordmark, pictures and scene are its own.
+// The look door (OPTIONS_LOOK.H). lba2cc's menu has the game font and today's backdrop, the
+// game in it dimmed as today's is (Host_DrawBackground); the prototype's logo and wordmark are
+// not here yet, so the product's name is a line in the game font.
 void Look_BeginFrame() {}
 void Look_GameBehind(float keep) { (void)keep; }
 bool Look_LegendCanFit() { return false; }
 void Look_OverlayBegin() {}
 void Look_OverlayEnd() {}
+// The current save's, the one picture asked for until Load game has its page.
 const U8 *Look_SavePicture(const GameSpot &spot) {
     (void)spot;
-    return NULL;
+    return Options_GameMenuPicture();
 }
-void Look_ProductTitle(S32 x0, S32 x1, S32 firstRow) { (void)x0, (void)x1, (void)firstRow; }
+
+// The product's name, never translated.
+static const char kProductName[] = "LBA2 Classic Community";
+static void DrawProductName(S32 x0, S32 x1, S32 y) {
+    Ui_Title(x0, x1, y, kProductName, true);
+    Menu_Record("title", kProductName, "", FILL_SHADE, x0, y, x1, y + TEXT_LINE_H).textLeft =
+        (x0 + x1 + 1) / 2 - Ui_TextWidthAsIs(kProductName) / 2;
+}
+void Look_ProductTitle(S32 x0, S32 x1, S32 firstRow) { DrawProductName(x0, x1, firstRow - ROW_PITCH); }
+
+// The picture in 1997's frame (GAMEMENU.CPP DrawScreenSave), centred in its place; the name is
+// centred there instead with no picture, and on the game menu off Resume game, whose picture it is.
 void Look_PictureBetween(const U8 *pic, S32 x, S32 above, S32 firstRow, bool beforeGame) {
-    (void)pic, (void)x, (void)above, (void)firstRow, (void)beforeGame;
+    (void)beforeGame;
+    const S32 frameH = SAVE_PICTURE_H + 2;
+    const S32 y = above + 1 + (firstRow - above - 1 - frameH) / 2 + 1;
+    const Row *r = Menu_CursorRow();
+    if (!pic || (Menu_TopPage() == P_MAIN && !(r && r->type == R_GAME && r->arg == M_RESUME))) {
+        const S32 cx = x + SAVE_PICTURE_W / 2;
+        DrawProductName(cx - COLUMN_HALF_W, cx + COLUMN_HALF_W, y - 1 + (frameH - TEXT_LINE_H) / 2);
+        return;
+    }
+    const S32 x1 = x + SAVE_PICTURE_W, y1 = y + SAVE_PICTURE_H;
+    GamePieces_BackupCorners(x - 1, y - 1, x1, y1);
+    for (S32 j = 0; j < SAVE_PICTURE_H; j++)
+        memcpy((U8 *)Log + TabOffLine[y + j] + x, pic + j * SAVE_PICTURE_W, SAVE_PICTURE_W);
+    GamePieces_Frame(x - 1, y - 1, x1, y1);
+    Menu_Record("picture", "", "", FILL_SHADE, x - 1, y - 1, x1, y1);
 }

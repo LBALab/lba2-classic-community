@@ -65,9 +65,11 @@ MENU_LABEL_CONFIRM_SAVE	Confirm save	Confirmer la sauvegarde	Speichern bestätig
 MENU_LABEL_CONFIRM_SETTINGS_RESET	Confirm settings reset	Confirmer la réinitialisation	Zurücksetzen bestätigen	Confirmar restablecimiento	Conferma ripristino	Confirmar reposição
 MENU_LABEL_DELETE	Delete	Supprimer	Löschen	Borrar	Elimina	Apagar
 MENU_LABEL_LEGEND_BACK	legend|Back	Retour	Zurück	Atrás	Indietro	Voltar
+MENU_LABEL_GAME_MENU	Game menu	Menu du jeu	Spielmenü	Menú del juego	Menu di gioco	Menu do jogo
 MENU_LABEL_LEGEND_MORE	legend|More	Suite	Mehr	Más	Altro	Mais
 MENU_LABEL_LEGEND_RESUME	legend|Resume	Reprendre	Fortsetzen	Continuar	Riprendi	Continuar
 MENU_LABEL_LOAD	Load	Charger	Laden	Cargar	Carica	Carregar
+MENU_LABEL_LOAD_GAME	Load game	Charger une partie	Spiel laden	Cargar partida	Carica partita	Carregar jogo
 MENU_LABEL_MARK_CHANGED	(changed)	(modifié)	(geändert)	(cambiado)	(modificato)	(alterado)
 MENU_LABEL_MARK_CURRENT	(current)	(actuel)	(aktuell)	(actual)	(attuale)	(atual)
 MENU_LABEL_IMPROVED	Improved	Amélioré	Verbessert	Mejorado	Migliorato	Melhorado
@@ -93,6 +95,7 @@ MENU_LABEL_OPEN	Open	Ouvrir	Öffnen	Abrir	Apri	Abrir
 MENU_LABEL_PRESET	Preset	Préréglage	Voreinstellung	Preajuste	Preimpostazione	Predefinição
 MENU_LABEL_RESTORE	Restore	Rétablir	Wiederherstellen	Restablecer	Ripristina	Repor
 MENU_LABEL_SAVE	Save	Sauvegarder	Speichern	Guardar	Salva	Gravar
+MENU_LABEL_SAVE_GAME	Save game	Sauvegarder la partie	Spiel speichern	Guardar partida	Salva partita	Gravar jogo
 MENU_LABEL_YES_DELETE	Yes, delete it	Oui, la supprimer	Ja, löschen	Sí, borrarla	Sì, eliminalo	Sim, apagar
 MENU_LABEL_YES_PLAY_ORIGINAL	Yes, play Original	Oui, jouer en Original	Ja, Original spielen	Sí, jugar en Original	Sì, gioca in Originale	Sim, jogar em Original
 MENU_LABEL_YES_RESET_SETTINGS	Yes, reset settings	Oui, réinitialiser	Ja, zurücksetzen	Sí, restablecer	Sì, ripristina	Sim, repor
