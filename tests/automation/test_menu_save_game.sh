@@ -61,6 +61,7 @@ AUTO="Citadel Island - 2026-05-17 14-30-00"
 two() { cp "$SAVES/Anon1.LBA" "$SAVES/Pearl.LBA" "$1"; named "$SAVES/Pearl.LBA" "$1/autosave.lba" AUTOSAVE; }
 auto() { cp "$SAVES/Anon1.LBA" "$1"; named "$SAVES/Pearl.LBA" "$1/$AUTO.LBA" "$AUTO"; }
 pearl() { cp "$SAVES/Pearl.LBA" "$1"; }
+none() { :; }
 locked() { two "$1"; chmod a-w "$1"; }
 readonly_file() { two "$1"; chmod a-w "$1/Pearl.LBA"; }
 
@@ -99,6 +100,9 @@ run over_auto auto 1 "$KB${PAGE}key down 2\nwait 6 polls\n$YES$BACK" "${T[@]}"
 run menu two 1 "${PAD}waitfor play\nwait 20\nkey esc 2\nwaitfor title\nkey down 2\nwait 4 polls\nkey down 2\nwait 4 polls\nkey down 2\nwaitfor cursor Save Game\n\
 key enter 2\nwaitfor menu Save game\nkey down 2\nwaitfor cursor Pearl\n${YES}waitfor menu Game menu\nonscreen\nkey enter 2\nwaitfor menu Save game\nonscreen\n\
 key esc 2\nwaitfor menu Game menu\nkey esc 2\nwaitfor play\n" "${T[@]}"
+# the first save of all: Load Game is on the menu it goes back to
+run first none 1 "${PAD}waitfor play\nwait 20\nkey esc 2\nwaitfor title\nkey up 2\nwait 4 polls\nkey up 2\nwait 4 polls\nkey up 2\nwaitfor cursor Save Game\n\
+key enter 2\nwaitfor menu Save game\nkey enter 2\nwaitfor menu Game menu\nkey up 2\nwait 6 polls\nonscreen\nexit\n" "${OUTSIDE[@]}"
 LOCKS=0
 if [ "$(id -u)" != 0 ] && [ -z "${WINDIR:-}" ]; then
     LOCKS=1
@@ -168,6 +172,7 @@ fi
 # --- 6. after it -------------------------------------------------------------------------------
 [ "$(screens menu)" = "menu Game menu, cursor Save Game|menu Save game, cursor Pearl" ] || fail "from the game menu: $(screens menu)"
 traced menu 'say Game saved' && [ "$(changed menu)" = Pearl.LBA ] || fail "from the game menu it changed: $(changed menu)"
+[ "$(cursors first)" = "Load Game" ] || fail "after the first save, above Save Game is: $(cursors first)"
 ! traced menu reel || fail "a save turned the menu's clock back"
 [ "$(screens esc | sed 's/.*|//')" = play ] && [ -z "$(changed esc)" ] || fail "Esc: $(screens esc), changed: $(changed esc)"
 [ "$(screens typed | sed 's/.*|//')" = play ] || fail "after a save by the Save key: $(screens typed)"

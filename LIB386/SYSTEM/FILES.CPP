@@ -191,6 +191,27 @@ static int AtomicFlush(S32 handle) {
 #endif
 }
 
+// For a file system that will not rename onto a file that exists (the Switch's,
+// by its library's source): dst steps aside first, and comes back if tmp cannot
+// take its name. Stopped between the two, the old file is there as dst.old.
+int RenameAside(const char *tmp, const char *dst) {
+    char aside[ADELINE_MAX_PATH];
+    const int n = snprintf(aside, sizeof(aside), "%s.old", dst);
+    if (n < 0 || (size_t)n >= sizeof(aside)) {
+        return -1;
+    }
+    unlink(aside); // dst is there, so one left from before is older
+    if (rename(dst, aside) != 0) {
+        return -1;
+    }
+    if (rename(tmp, dst) != 0) {
+        rename(aside, dst);
+        return -1;
+    }
+    unlink(aside);
+    return 0;
+}
+
 // Atomically replace dst with tmp. POSIX rename() replaces in a single step;
 // Windows rename() fails if dst already exists, so use MoveFileEx with
 // REPLACE_EXISTING (the documented same-volume atomic replace). Returns 0 on
@@ -199,7 +220,9 @@ static int AtomicRename(const char *tmp, const char *dst) {
 #ifdef _WIN32
     return MoveFileExA(tmp, dst, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) ? 0 : -1;
 #else
-    return rename(tmp, dst);
+    if (rename(tmp, dst) == 0)
+        return 0;
+    return errno == EEXIST ? RenameAside(tmp, dst) : -1;
 #endif
 }
 

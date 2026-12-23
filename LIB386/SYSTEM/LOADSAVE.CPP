@@ -10,6 +10,11 @@
 #include <limits.h>
 #include <string.h>
 
+#if defined(__linux__) || defined(__APPLE__)
+#define SAVE_KEEPS_LINKS
+#include <sys/stat.h>
+#endif
+
 //──────────────────────────────────────────────────────────────────────────
 U32 Load(char *name, void *buffer) {
     S32 handle;
@@ -75,8 +80,18 @@ U32 Save(char *name, void *buffer, U32 size) {
 //──────────────────────────────────────────────────────────────────────────
 S32 SaveReplace(const char *name, void *buffer, U32 size) {
     char temp[ADELINE_MAX_PATH];
-    size_t folder = strlen(name);
+    size_t folder;
     S32 handle;
+#ifdef SAVE_KEEPS_LINKS
+    /* A save linked to a file elsewhere (a synced folder) stays a link: that file is replaced. */
+    char real[PATH_MAX];
+    struct stat old;
+    const int existed = realpath(name, real) != NULL && stat(real, &old) == 0;
+
+    if (existed)
+        name = real;
+#endif
+    folder = strlen(name);
 
     /* A file the player made read-only stays, though a rename could replace it. */
     if (FileSize(name)) {
@@ -93,8 +108,14 @@ S32 SaveReplace(const char *name, void *buffer, U32 size) {
     memcpy(temp, name, folder);
     strcpy(temp + folder, SAVE_TEMP_NAME);
 
-    if (Save(temp, buffer, size) && CommitFileAtomic(temp, name))
-        return TRUE;
+    if (Save(temp, buffer, size)) {
+#ifdef SAVE_KEEPS_LINKS
+        if (existed)
+            chmod(temp, old.st_mode & 0777);
+#endif
+        if (CommitFileAtomic(temp, name))
+            return TRUE;
+    }
     Delete(temp);
     return FALSE;
 }

@@ -132,6 +132,8 @@ bool Game_NameFree(const char *name) { return Options_GameNameFree(name); }
 bool Game_Save(int over, const char *name) {
     const bool saved = over >= 0 ? Options_GameSave(SaveList_Path(over), SaveList_Name(over)) : Options_GameSave(NULL, name);
     Menu_Trace(saved ? "saved" : "save failed");
+    if (saved) // the game menu offers Load game by it
+        Options_GameReadSaves();
     if (s_onGameMenu)
         Options_GameSaveResultSound(saved);
     else if (!saved) // from play's Save key, the game says how a save went once it is back

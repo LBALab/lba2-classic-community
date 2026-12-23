@@ -23,6 +23,8 @@
 #ifndef _WIN32
 #include <csignal>
 #include <sys/resource.h>
+#include <sys/stat.h>
+#include <unistd.h>
 #endif
 
 // CHECK survives Release/NDEBUG (unlike <cassert>'s assert): this test does real
@@ -259,6 +261,28 @@ int main() {
         CHECK(SaveReplace(kPath, &data[0], (U32)data.size()));
         CHECK(ReadRaw(kPath) == data);
         CHECK(!FileExists(SAVE_TEMP_NAME));
+        // Where a rename will not replace a file, the old one steps aside.
+        WriteRaw(SAVE_TEMP_NAME, "new");
+        CHECK(RenameAside(SAVE_TEMP_NAME, kPath) == 0);
+        CHECK(ReadRaw(kPath) == "new" && !FileExists(SAVE_TEMP_NAME));
+        CHECK(!FileExists("test_atomic_write.tmp.cfg.old"));
+        CHECK(RenameAside("no-such-file", kPath) != 0); // and comes back
+        CHECK(ReadRaw(kPath) == "new" && !FileExists("test_atomic_write.tmp.cfg.old"));
+        CHECK(SaveReplace(kPath, &data[0], (U32)data.size()));
+#if defined(__linux__) || defined(__APPLE__)
+        // A linked save stays a link, and the file it names keeps its permissions.
+        const char *link = "test_atomic_write.tmp.cfg.link";
+        struct stat st;
+        std::remove(link);
+        CHECK(chmod(kPath, 0640) == 0 && symlink(kPath, link) == 0);
+        std::string linked(500, 'l');
+        CHECK(SaveReplace(link, &linked[0], (U32)linked.size()));
+        CHECK(lstat(link, &st) == 0 && S_ISLNK(st.st_mode));
+        CHECK(ReadRaw(kPath) == linked);
+        CHECK(stat(kPath, &st) == 0 && (st.st_mode & 0777) == 0640);
+        std::remove(link);
+        CHECK(SaveReplace(kPath, &data[0], (U32)data.size()));
+#endif
 #ifndef _WIN32
         // The disk fills half way: a file may grow to 8000 bytes and no more.
         struct rlimit was, small;

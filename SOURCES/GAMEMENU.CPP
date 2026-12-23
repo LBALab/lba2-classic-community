@@ -4371,7 +4371,7 @@ S32 GameMenu_TakeSave(const char *path, const char *name) {
     snprintf(GamePathname, ADELINE_MAX_PATH, "%s", path);
     if (!LoadGameCheck()) {
         strcpy(GamePathname, memogamepathname);
-        PlayErrorSample();
+        GameMenu_ErrorSound();
         return FALSE;
     }
     snprintf(PlayerName, MAX_SIZE_PLAYER_NAME + 1, "%s", name);
@@ -4381,7 +4381,13 @@ S32 GameMenu_TakeSave(const char *path, const char *name) {
 /* The save the game came from or was last saved as, in SAVELIST.H's list; -1 for none. */
 S32 GameMenu_PlayingSave(void) { return SaveList_Find(PlayerName, GamePathname); }
 
-void GameMenu_ErrorSound(void) { PlayErrorSample(); }
+/* Play's Save and Load keys pause the game's samples; paused, the sound would only be heard once
+   the player is back in the game. They are resumed for it, and stay so. */
+void GameMenu_ErrorSound(void) {
+    if (GetSamplesPausedCount() > 0)
+        HQ_ResumeSamples();
+    PlayErrorSample();
+}
 
 /* Save game on the new menu's page. The page draws in Log, and the game as it was is in Screen. */
 
