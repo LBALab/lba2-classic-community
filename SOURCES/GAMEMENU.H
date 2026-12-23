@@ -9,7 +9,7 @@ extern S32 FlagShowEndDemo;
 #endif
 
 /* Which menu Options opens: today's (Original), or the new one in SOURCES/OPTIONS (lba2cc).
-   Experimental: menu_system in the console and on More options, lba2.cfg's MenuSystem; no
+   The Menu system row on both menus, menu_system in the console, lba2.cfg's MenuSystem; no
    preset sets it. */
 enum MenuSystem { MENU_SYSTEM_ORIGINAL,
                   MENU_SYSTEM_LBA2CC };

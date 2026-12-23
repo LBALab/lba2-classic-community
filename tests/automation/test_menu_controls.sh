@@ -127,7 +127,7 @@ grep -q 'presented_matches_rendered=1' "$OUT" \
 [ -s "$shot" ] || fail "no capture of the Controller page"
 # Today's Controller page: Options opens on its first row, and Up comes round to Controller.
 today="$(mktemp_ext .png)"
-MENU=0 play 640x480 English "ui menu-options $(engine_path "$today")" "waitfor gamemenu; $(to up Controls)\
+MENU=0 play 640x480 English "ui menu-options $(engine_path "$today")" "waitfor gamemenu; $(to up "Menu system: Original")$(to up Controls)\
 $(to enter "Return to previous menu")$(to down "Configure keyboard")waitfor cursor Controls; key esc 2; waitfor play"
 [ -s "$today" ] || { rm -f "$shot"; fail "no capture of today's Controller page"; }
 band=46,211,550,50 # Configure keyboard's row, where the plasma's phase differs

@@ -113,6 +113,7 @@ S32 FlagShowEndDemo = FALSE;
 #define MENU_ID_TEXTURE_FILTER 2120
 #define MENU_ID_DITHER_SHADING 2121
 #define MENU_ID_PRESENT_FILTER 2122
+#define MENU_ID_MENU_SYSTEM 2123
 
 // Resolution sub-page rows occupy a reserved id range: row i carries id
 // MENU_ID_RESOLUTION_BASE + i, which BuildCustomMenuText and GereResolutionMenu
@@ -148,7 +149,7 @@ U16 RealGameMainMenu[] = {
 
 U16 GameOptionMenu[] = {
     0,   // selected
-    6,   // nb entries
+    7,   // nb entries
     260, // y center
     0,   // .dia num
 
@@ -164,7 +165,11 @@ U16 GameOptionMenu[] = {
     MENU_ID_ADVANCED_OPTIONS,
     0,
     MENU_ID_CONTROLLER,
+    0,
+    MENU_ID_MENU_SYSTEM,
 };
+// Its Menu system row, where the player is put on coming back from the new menu.
+#define OPTIONS_ROW_MENU_SYSTEM 6
 
 // Display submenu: a "Resolution: <current>" row that opens the resolution
 // sub-page (GereResolutionMenu), plus a "Vsync" toggle and the "Fullscreen"
@@ -607,6 +612,11 @@ static void BuildCustomMenuText(S32 num, char *string) {
 
     case MENU_ID_DISPLAY_TEXT:
         GetMultiText(16 + FlagDisplayText, string);
+        break;
+
+    case MENU_ID_MENU_SYSTEM:
+        FormatUtf8ToCp850(string, 256, GetLocalizedMenuLabel(MENU_LABEL_MENU_SYSTEM_ROW),
+                          MenuSystemChoice == MENU_SYSTEM_LBA2CC ? "lba2cc" : GetLocalizedMenuLabel(MENU_LABEL_ORIGINAL));
         break;
 
     case MENU_ID_MORE_OPTIONS:
@@ -3879,9 +3889,20 @@ S32 GereControllerMenu(void) {
 /*══════════════════════════════════════════════════════════════════════════*/
 /*──────────────────────────────────────────────────────────────────────────*/
 
+/* One menu system's last frame goes before the other's first: the backdrop, shaded as OptionsMenu
+   shades it. */
+static void RestoreMenuBackdrop(void) {
+    CopyScreen(Screen, Log);
+    if (FlagShadeMenu)
+        ShadeBoxBlk(0, 0, (S32)ModeDesiredX - 1, (S32)ModeDesiredY - 1, SCREEN_SHADE_LVL);
+    BoxStaticAdd(0, 0, (S32)ModeDesiredX - 1, (S32)ModeDesiredY - 1);
+}
+
 S32 OptionsMenu(S32 flagflip) {
     S32 select;
     S32 flag = 0;
+    S32 newMenu = MenuSystemChoice == MENU_SYSTEM_LBA2CC;
+    S32 switched = FALSE;
 
     /* Harness capture pre-pass.  The normal in-game ESC -> OptionsMenu path
        (PERSO.CPP:846) does explicit setup before OptionsMenu that the
@@ -3942,17 +3963,22 @@ S32 OptionsMenu(S32 flagflip) {
     PlayMusic(CD_TRACK_MENU, TRUE);
 #endif
 
-    GameOptionMenu[1] = 6;
+    GameOptionMenu[1] = 7;
 
     MenuMouseAcquire();
 
-    // The door to the new menu (docs/plan/MENU_PLAN.md): set up and left as this menu is.
-    if (MenuSystemChoice == MENU_SYSTEM_LBA2CC) {
-        Options_Run();
-        flag = 1;
-    }
-
     while (!flag) {
+        // The door to the new menu (docs/plan/MENU_PLAN.md): set up and left as this menu is.
+        // The Menu system row, which both menus have, goes from one to the other at once.
+        if (newMenu) {
+            if (!Options_Run(switched))
+                break;
+            newMenu = FALSE;
+            GameOptionMenu[0] = OPTIONS_ROW_MENU_SYSTEM;
+            RestoreMenuBackdrop();
+            WaitNoInput();
+        }
+
         select = DoGameMenu(GameOptionMenu);
 
         switch (select) // num mess
@@ -3982,6 +4008,16 @@ S32 OptionsMenu(S32 flagflip) {
         case MENU_ID_DISPLAY:
             GereDisplayMenu();
             break;
+
+        case MENU_ID_MENU_SYSTEM: {
+            const T_SETTING *decl = ConfigFile_Setting("MenuSystem");
+            if (decl != NULL) {
+                Settings_Apply(decl, MENU_SYSTEM_LBA2CC);
+                RestoreMenuBackdrop();
+                newMenu = switched = TRUE;
+            }
+            break;
+        }
         }
     }
 
@@ -4550,13 +4586,10 @@ static S32 ChooseInGameMenu(S32 inGame) {
         PlayTitleReel();
         return GAME_CHOICE_NONE;
     }
-    if (choice == GAME_CHOICE_NONE) {
-        // today's menu is next, and draws no backdrop of its own: this menu's last frame goes
-        CopyScreen(Screen, Log);
-        if (FlagShadeMenu)
-            ShadeBoxBlk(0, 0, (S32)ModeDesiredX - 1, (S32)ModeDesiredY - 1, SCREEN_SHADE_LVL);
-        BoxStaticAdd(0, 0, (S32)ModeDesiredX - 1, (S32)ModeDesiredY - 1);
-    }
+    if (choice == GAME_CHOICE_NONE) // today's menu is next, and draws no backdrop of its own
+        RestoreMenuBackdrop();
+    if (choice == GAME_CHOICE_OPTIONS) // the Menu system row: today's Options is next, on the same row
+        GameOptionMenu[0] = OPTIONS_ROW_MENU_SYSTEM;
     WaitNoInput();
     return choice;
 }

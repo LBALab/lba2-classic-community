@@ -116,6 +116,23 @@ static const U32 REEL_AFTER_MS = 60000; // as DoGameMenu, but counted from the l
 static bool s_optionsUp;                // Options, or a page of theirs, is over the game menu
 static S32 s_instead;                   // what closed it, for Options_RunGameMenu; 0 for a row
 
+// The Menu system row turned back to Original goes to today's Options at once, as today's row comes
+// here at once: one press either way, on the same row, so neither menu can strand a player.
+static bool BackToOriginal() {
+    if (Menu_Closed() || Menu_TopPage() != P_LANG || Options_GameNewMenu())
+        return false;
+    s_instead = GAME_CHOICE_OPTIONS;
+    Menu_Trace("close menu, back to the original");
+    return true;
+}
+static void OpenOnMenuSystem() {
+    Menu_Push(P_LANG);
+    const Page &p = g_menuPages[P_LANG];
+    for (int i = 0; i < p.count; i++)
+        if (p.rows[i].type == R_SETTING && p.rows[i].arg == S_MENU_SYSTEM)
+            Menu_TopRowTo(i);
+}
+
 static void LeaveOptions() {
     if (s_optionsUp)
         Options_GameOptionsLeft();
@@ -174,8 +191,10 @@ int Options_ScriptState(char *page, size_t pageCap, char *cursor, size_t cursorC
 
 // Until the player leaves the page (Esc at the bottom of the stack plays: Game_Play), or an
 // armed `ui` capture has taken its frame.
-static void RunOn(int page) {
+static void RunOn(int page, bool onMenuSystem = false) {
     Menu_OpenAlone(page);
+    if (onMenuSystem)
+        OpenOnMenuSystem();
     s_traced[0] = 0;
     s_viewPage = -1;
     GamePieces_InitPlasma();
@@ -192,7 +211,7 @@ static void RunOn(int page) {
         KeysFrame();
         TraceVoice();
         SoundFrame(sound);
-        if (page == P_MAIN && GameMenuFrame())
+        if (BackToOriginal() || (page == P_MAIN && GameMenuFrame()))
             break;
         if (Menu_Closed())
             break;
@@ -209,7 +228,11 @@ static void RunOn(int page) {
         Options_GameSoundPageClose(sound.wasPaused);
 }
 
-void Options_Run(void) { RunOn(P_HUB); }
+S32 Options_Run(S32 switched) {
+    s_instead = 0;
+    RunOn(P_HUB, switched != FALSE);
+    return s_instead != 0;
+}
 
 S32 Options_RunGameMenu(S32 inGame) {
     Options_GameMenuBegin(inGame != FALSE);

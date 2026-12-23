@@ -119,6 +119,7 @@ enum {
     S_DITHER,
     S_SCALING,
     S_ASK_OVERWRITE,
+    S_MENU_SYSTEM,
     S_COUNT
 };
 

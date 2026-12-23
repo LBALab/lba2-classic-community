@@ -94,6 +94,7 @@ static const char *const kNotListed[] = {
     "snd_wave", "snd_voice", "snd_music", "snd_master", "snd_reverse_stereo", // Volume, Advanced
     "cam_follow", "cam_interior",                                             // Camera
     "menu_ask_overwrite",                                                     // Advanced and reset
+    "menu_system",                                                            // Language and interface, and today's Options
 };
 
 // What the settings tables do not say. A row not named here is a switch when its values are
@@ -142,7 +143,6 @@ static const RowDef kRowDefs[] = {
     {"gfx_renderer", TUNING_CHOICE, 1, {"Software", "OpenGL/ES", "SDL3 GPU"}, false, NULL},
     {"quality", TUNING_NUMBER, 1, {NULL}, false, QualityNext},
     {"gfx_picture_size", TUNING_CHOICE, 1, {"Original size", "Fit to screen"}, false, NULL},
-    {"menu_system", TUNING_CHOICE, 1, {"Original", "lba2cc"}, false, NULL},
     {"snd_cd", TUNING_NUMBER, 8, {NULL}, false, NULL},
     {"fix_retail", TUNING_CHOICE, 1, {"No", "Yes", "Custom"}, true, RetailNext},
 };
@@ -551,6 +551,8 @@ static PageSetting kPageSettings[] = {
     {S_CAM_IN, "cam_interior", {"cam_in", LABEL(MENU_LABEL_INDOORS_CAMERA), K_CHOICE, 1, {LABEL(MENU_LABEL_CAMERA_ORIGINAL), LABEL(MENU_LABEL_AUTO)}, 0, 0, false, HELP(MENU_HELP_CAM_IN), NO_TEXT}},
     // The Original preset sets it off (M4): the 1997 menu asked neither question.
     {S_ASK_OVERWRITE, "menu_ask_overwrite", {"ask_overwrite", LABEL(MENU_LABEL_ASK_OVERWRITE), K_TOGGLE, 1, {LABEL(MENU_LABEL_OFF), LABEL(MENU_LABEL_ON)}, 1, 0, true, HELP(MENU_HELP_ASK_OVERWRITE), NO_TEXT}},
+    // Today's Options has the same row. No preset sets it.
+    {S_MENU_SYSTEM, "menu_system", {"menu_system", LABEL(MENU_LABEL_MENU_SYSTEM), K_CHOICE, 1, {LABEL(MENU_LABEL_ORIGINAL), RAW("lba2cc")}, 0, 0, false, HELP(MENU_HELP_MENU_SYSTEM), NO_TEXT}},
 };
 // clang-format on
 enum { PAGE_SETTING_COUNT = sizeof kPageSettings / sizeof kPageSettings[0] };
