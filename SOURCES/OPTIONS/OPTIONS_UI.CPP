@@ -928,6 +928,8 @@ bool Options_GameSave(const char *path, const char *name) { return GameMenu_Save
 void Options_GameSaveResultSound(bool saved) { GameMenu_SaveResultSound(saved ? TRUE : FALSE); }
 bool Options_GamePlayUnsaved(bool inGame) { return GameMenu_PlayUnsaved(inGame ? TRUE : FALSE) != FALSE; }
 void Options_GameFadeIn(void) { GameMenu_FadeIn(); }
+bool Options_GameCaptureArmed(void) { return GameMenu_CaptureArmed() != FALSE; }
+const U8 *Options_GameMenuPalette(void) { return GameMenu_Palette(); }
 void Options_GameOptionsLeft(void) { GameMenu_OptionsLeft(); }
 const char *Options_GameCheatTyped(void) { return GameMenu_CheatTyped(); }
 bool Options_GameNewMenu(void) { return MenuSystemChoice == MENU_SYSTEM_LBA2CC; }

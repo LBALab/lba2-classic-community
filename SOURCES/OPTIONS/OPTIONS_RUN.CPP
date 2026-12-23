@@ -7,6 +7,7 @@
 
 #include "OPTIONS.H"
 #include "OPTIONS_INTERNAL.H"
+#include "OPTIONS_LOGO.H"
 #include "OPTIONS_PIECES.H"
 #include "OPTIONS_TRACE.H"
 
@@ -214,10 +215,16 @@ S32 Options_RunGameMenu(S32 inGame) {
     Options_GameMenuBegin(inGame != FALSE);
     s_optionsUp = false;
     s_instead = 0;
+    if (!inGame)
+        Logo_Restart(); // the title builds in each time it opens
     RunOn(P_MAIN);
     LeaveOptions(); // closed from under them: a capture
-    const S32 choice = Options_GameMenuEnd();
-    return s_instead ? s_instead : choice;
+    const S32 chosen = Options_GameMenuEnd(), choice = s_instead ? s_instead : chosen;
+    // A new game, a load and Quit fade this menu's last frame out, as Resume Game does from the
+    // title. Over a game, play is back at once.
+    const bool backToPlay = inGame && (choice == GAME_CHOICE_RESUME || choice == GAME_CHOICE_BACK);
+    Logo_MenuClosed(!s_instead && !backToPlay);
+    return choice;
 }
 
 S32 Options_RunLoadGame(void) {

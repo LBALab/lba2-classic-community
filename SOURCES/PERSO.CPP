@@ -22,6 +22,7 @@ extern S32 GfxDitherShading;
 #include "RES_SWITCH.H"
 #include "RENDER_SWITCH.H" /* Renderer_TakeRedraw */
 #include "CONSOLE/CONSOLE.H"
+#include "OPTIONS/OPTIONS_RUN.H" /* Options_PaintOver */
 #include "EXIT_SCREEN.H"
 #include "PERFTRACE.H"
 #include "TOUCH_INPUT.H"
@@ -2370,11 +2371,17 @@ static void ControlPresentService(void) {
     MouseCapture_Update();
 }
 
-/* Whether the console draws on this frame (open, or a PPM screenshot pending).
-   When it and the touch overlay both say no and a GPU backend owns the present,
-   the frame goes as palette indices, unconverted. */
-static S32 ConsolePrePresentNeedsArgb(void) {
-    return Console_PrePresentNeedsArgb();
+/* Whether the new menu's title or the console draws on this frame (open, or a PPM
+   screenshot pending). When they and the touch overlay all say no and a GPU backend
+   owns the present, the frame goes as palette indices, unconverted. */
+static S32 PrePresentNeedsArgb(void) {
+    return Options_PaintsOver() || Console_PrePresentNeedsArgb();
+}
+
+/* The menu's title is part of the frame: under the console, and in its screenshot. */
+static void PrePresent(U32 *frame, U32 pitch, U32 width, U32 height, const U8 *palette) {
+    Options_PaintOver(frame, pitch, width, height, (const U8 *)Phys, palette);
+    Console_PrePresent(frame, pitch, width, height, palette);
 }
 
 int Lba2Main(int argc, char *argv[]) {
@@ -2694,8 +2701,8 @@ int Lba2Main(int argc, char *argv[]) {
     /* Console hooks: keyboard toggle/input interception + final-frame overlay compositing. */
     SetEventFilter(Console_FeedEvent);
     SetPresentServiceCallback(ControlPresentService);
-    SetPrePresentCallback(Console_PrePresent);
-    SetPrePresentNeedsArgb(ConsolePrePresentNeedsArgb);
+    SetPrePresentCallback(PrePresent);
+    SetPrePresentNeedsArgb(PrePresentNeedsArgb);
 
     /* Touch virtual gamepad (Android / mobile). Init before Perftrace so
        timing callbacks nest correctly. No-op on non-Android builds.

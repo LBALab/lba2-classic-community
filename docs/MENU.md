@@ -104,7 +104,7 @@ The main menu uses a template → build → drive flow:
 
 Flow: `RealGameMainMenu` (template) → `BuildGameMainMenu(firstloop)` → `GameMainMenu` (filtered) → `DoGameMenu(GameMainMenu)` → returns 70–75 or 1000.
 
-With `menu_system` on lba2cc, `ChooseInGameMenu` hands `GameMainMenu` to the new menu instead (`Options_RunGameMenu`, [SOURCES/OPTIONS/](../SOURCES/OPTIONS/)). It returns the same numbers, and `MainGameMenu` carries the choice out either way.
+With `menu_system` on lba2cc, `ChooseInGameMenu` hands `GameMainMenu` to the new menu instead (`Options_RunGameMenu`, [SOURCES/OPTIONS/](../SOURCES/OPTIONS/)). It returns the same numbers, and `MainGameMenu` carries the choice out either way. Its title, the LBA 2 logo, is painted in true colour over the presented frame ([OPTIONS_LOGO.CPP](../SOURCES/OPTIONS/OPTIONS_LOGO.CPP), called from the pre-present hook in [PERSO.CPP](../SOURCES/PERSO.CPP)), so it is in no 8-bit buffer.
 
 Its Load game page lists the save folder through [SOURCES/SAVELIST.CPP](../SOURCES/SAVELIST.CPP), where each row keeps its own file. The save the player picks is checked and put in `GamePathname` and `PlayerName` (`GameMenu_TakeSave`), and the menu returns `GAME_CHOICE_LOAD_TAKEN`. Play's Load key asks `GameMenu_ChooseSaveToLoad`, which opens that page alone, or today's list.
 

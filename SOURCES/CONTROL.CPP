@@ -20,7 +20,7 @@
 #include "CONSOLE/CONSOLE.H"
 #include "CONSOLE/CONSOLE_SCRIPT.H" /* --exec-file, autoexec.cfg, the runs --exec feeds */
 #include "CONTROL_SERVER.H"         /* --listen: interactive command socket */
-#include "OPTIONS/OPTIONS_RUN.H"    /* Options_ScriptState, for waitfor */
+#include "OPTIONS/OPTIONS_RUN.H"    /* Options_ScriptState, for waitfor; Options_PaintOver */
 
 #include <3D/PROJREC.H> /* Projrec_BeginCapture / Projrec_EndCapture */
 #include <AIL/SAMPLE.H> /* Sample_DriverPlaysSound: whether audio actually came up */
@@ -1524,6 +1524,15 @@ int Control_Framedump(const char *folder) {
     return count;
 }
 
+/* An 8-bit frame as software presents it, the new menu's title painted over it. */
+static void FrameInColour(U32 *out, const U8 *pixels, U32 w, U32 h, const U8 *palette) {
+    for (U32 i = 0; i < w * h; i++) {
+        const U8 *c = palette + pixels[i] * 3;
+        out[i] = 0xFF000000u | (U32)c[0] << 16 | (U32)c[1] << 8 | c[2];
+    }
+    Options_PaintOver(out, w * (U32)sizeof(U32), w, h, pixels, palette);
+}
+
 void Control_FramedumpPresented(void) {
     if (!s_framedump[0])
         return;
@@ -1534,9 +1543,14 @@ void Control_FramedumpPresented(void) {
         return;
     /* Software: Phys in the palette in force, which a fade moves away from PtrPal. */
     if (!GpuRenderer_IsActive() || !GpuRenderer_ReadbackWindow(shown, w, h)) {
+        U8 palette[256 * 3];
         const U32 *lut = GL_GetPaletteLUT();
-        for (U32 i = 0; i < w * h; i++)
-            shown[i] = lut[((const U8 *)Phys)[i]];
+        for (S32 i = 0; i < 256; i++) {
+            palette[i * 3] = (U8)(lut[i] >> 16);
+            palette[i * 3 + 1] = (U8)(lut[i] >> 8);
+            palette[i * 3 + 2] = (U8)lut[i];
+        }
+        FrameInColour(shown, (const U8 *)Phys, w, h, palette);
     }
     char path[ADELINE_MAX_PATH + 16];
     snprintf(path, sizeof(path), "%s/%05d.png", s_framedump, ++s_framedumpCount);
@@ -1593,6 +1607,15 @@ void Control_ScreenshotFrom(const char *path, const U8 *pixels, U32 width, U32 h
             free(presented);
         } else {
             free(presented);
+        }
+    }
+    if (Options_PaintsOver()) { /* what is painted over the palette's frame needs true colour */
+        U32 *shown = (U32 *)malloc(w * h * sizeof(U32));
+        if (shown) {
+            FrameInColour(shown, pixels, w, h, (const U8 *)PtrPal);
+            SavePNGRGB((char *)path, shown, (S32)w, (S32)h);
+            free(shown);
+            return;
         }
     }
     SavePNG((char *)path, (void *)pixels, (S32)w, (S32)h, PtrPal);

@@ -35,3 +35,5 @@ For optional DEBUGNET streaming, put the receiver computer's LAN IPv4 address
 in ux0:/data/lba2cc-debugnet.txt. Receive on that computer's UDP port 18194.
 No console plugin is required. Use only a trusted LAN; logs are unencrypted.
 Missing receiver configuration disables network output, not local capture.
+The LBA 2 logo in the new menu is 2.21's, used with their permission, and is
+not under the GPL.

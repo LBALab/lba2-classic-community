@@ -4500,6 +4500,9 @@ S32 GameMenu_PlayUnsaved(S32 inGame) {
     return unsaved;
 }
 
+U8 *GameMenu_Palette(void) { return PtrPalNormal; }
+S32 GameMenu_CaptureArmed(void) { return s_menu_capture_path[0] != '\0'; }
+
 /* The menu's page is up for the first time since the screen was faded out: fade it in, as
    DoGameMenu does once its rows are drawn. */
 void GameMenu_FadeIn(void) {

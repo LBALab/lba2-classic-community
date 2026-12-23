@@ -131,7 +131,8 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `menu_system` on More options, or `menu_system 1` in the console
   (`MenuSystem: 1` in `lba2.cfg`), is an
   experimental switch to the new menu, in place of the main menu and Options.
-  It is off by default. So far the new menu has the main menu (New Game asks
+  It is off by default. So far the new menu has the main menu (its title is
+  the LBA 2 logo with a small cc, building in as in the 1997 intro; New Game asks
   first when the game in progress is not in a save of yours), a Load game page,
   which play's Load key opens too (each
   save's picture, any number of saves, and a message when a save is damaged), a
