@@ -159,9 +159,6 @@ static void cmd_load(int argc, const char *argv[]) {
     char pathname[ADELINE_MAX_PATH];
     struct dirent *file;
     DIR *dir;
-    S32 handle;
-    U8 wbyte;
-    S32 wlong;
     char playername[MAX_SIZE_PLAYER_NAME + 1];
     int foundByName = 0;
 
@@ -178,18 +175,8 @@ static void cmd_load(int argc, const char *argv[]) {
             if (ade_strcasestr(pathname, AUTOSAVE_FILENAME) != NULL || ade_strcasestr(pathname, CURRENTSAVE_FILENAME) != NULL)
                 continue;
             GetSavePath(pathname, ADELINE_MAX_PATH, file->d_name);
-            handle = OpenRead(pathname);
-            if (!handle)
+            if (!ReadSaveName(pathname, playername))
                 continue;
-            Read(handle, &wbyte, 1);
-            Read(handle, &wlong, sizeof(wlong));
-            S32 i = 0;
-            do {
-                Read(handle, &wbyte, 1);
-                playername[i++] = (char)wbyte;
-            } while (wbyte != 0 && i < (S32)(sizeof(playername) - 1));
-            playername[i] = '\0';
-            Close(handle);
             if (playername[0] && strcasecmp(playername, targetName) == 0) {
                 /* Found matching save by player name. */
                 GetSavePath(GamePathname, ADELINE_MAX_PATH, file->d_name);
@@ -229,6 +216,11 @@ static void cmd_load(int argc, const char *argv[]) {
         }
     }
 
+    if (!LoadGameCheck()) {
+        Console_Print("Save cut short or damaged, not loaded: %s", targetName);
+        return;
+    }
+
     Console_Close();
     FlagLoadGame = TRUE;
     LoadGameNumCube();
@@ -258,6 +250,11 @@ static void cmd_loadbug(int argc, const char *argv[]) {
     GetSavePath(GamePathname, ADELINE_MAX_PATH, relPath);
     if (!ExistsFileOrDir(GamePathname)) {
         Console_Print("Bug save not found: %s", safeName);
+        return;
+    }
+
+    if (!LoadGameCheck()) {
+        Console_Print("Bug save cut short or damaged, not loaded: %s", safeName);
         return;
     }
 
@@ -1649,9 +1646,6 @@ static void cmd_listsaves(int argc, const char *argv[]) {
     char pathname[ADELINE_MAX_PATH];
     struct dirent *file;
     DIR *dir;
-    S32 handle;
-    U8 wbyte;
-    S32 wlong;
     char playername[MAX_SIZE_PLAYER_NAME + 1];
     S32 nb = 0;
 
@@ -1671,18 +1665,10 @@ static void cmd_listsaves(int argc, const char *argv[]) {
         if (ade_strcasestr(pathname, AUTOSAVE_FILENAME) != NULL || ade_strcasestr(pathname, CURRENTSAVE_FILENAME) != NULL)
             continue;
         GetSavePath(pathname, ADELINE_MAX_PATH, file->d_name);
-        handle = OpenRead(pathname);
-        if (!handle)
+        if (!ReadSaveName(pathname, playername)) {
+            Console_Print("  %s (damaged)", file->d_name);
             continue;
-        Read(handle, &wbyte, 1);
-        Read(handle, &wlong, sizeof(wlong));
-        S32 i = 0;
-        do {
-            Read(handle, &wbyte, 1);
-            playername[i++] = (char)wbyte;
-        } while (wbyte != 0 && i < (S32)(sizeof(playername) - 1));
-        playername[i] = '\0';
-        Close(handle);
+        }
         Console_Print("  %s", playername[0] ? playername : file->d_name);
         nb++;
     }

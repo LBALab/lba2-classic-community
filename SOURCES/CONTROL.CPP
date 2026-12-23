@@ -952,6 +952,11 @@ int Control_Begin(void) {
             fflush(stderr);
             return 0;
         }
+        if (!LoadGameCheck()) {
+            fprintf(stderr, "[control] load: cut short or damaged, not loaded: %s\n", GamePathname);
+            fflush(stderr);
+            return 0;
+        }
         /* Restore exactly as the menu's load_game path does: ChangeCube must run
            while FlagLoadGame is still set (InitGame(-1) sets it; MainLoop clears it
            at its top), otherwise the saved hero position is not restored. */

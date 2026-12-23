@@ -44,13 +44,22 @@ extern S32 SaveGame(S32 flagmess);
 /*--------------------------------------------------------------------------*/
 extern void LoadGameNumCube(void);
 /*--------------------------------------------------------------------------*/
-extern void LoadGamePlayerName(void);
+/* FALSE, and PlayerName left alone, when GamePathname names no save. */
+extern S32 LoadGamePlayerName(void);
+/*--------------------------------------------------------------------------*/
+/* The name inside the save at path, into MAX_SIZE_PLAYER_NAME + 1 bytes. FALSE
+ * for a file that is no save (empty, or cut short in its first bytes). */
+extern S32 ReadSaveName(const char *path, char *name);
+/*--------------------------------------------------------------------------*/
+/* FALSE when the save GamePathname names is cut short or damaged. For before a
+ * load: InitGame(-1) lets the game being played go. */
+extern S32 LoadGameCheck(void);
 /*--------------------------------------------------------------------------*/
 extern U8 *LoadGameScreen(void);
 /*--------------------------------------------------------------------------*/
 /* LoadContexte() returns SAVELOAD_CTX_ERR on bounds/truncation failure (-1).
- * LoadGame() translates that to LOADGAME_ERR_CONTEXT (-2) for ChangeCube and
- * RestartValidePos so they can skip post-load steps that deref ListObjet. */
+ * LoadGame() returns LOADGAME_ERR_CONTEXT (-2) for that and for any other file
+ * it cannot read whole; ChangeCube then starts the scene afresh. */
 #define SAVELOAD_CTX_ERR ((S32)(-1))
 #define LOADGAME_ERR_CONTEXT ((S32)(-2))
 extern S32 LoadGame(void);
