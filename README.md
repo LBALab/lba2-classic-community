@@ -196,6 +196,8 @@ This source code is licensed under the [GNU General Public License](https://gith
 
 Please note this license only applies to **Little Big Adventure 2** engine source code. **Little Big Adventure 2** game assets (art, models, textures, audio, etc.) are not open-source and therefore aren't redistributable.
 
+One piece of the game's art is in this repository: the LBA 2 logo in [assets/logo](assets/logo/README.md), the title of the new menu. It belongs to 2.21 and is used with their permission for that title only. It is not under the GPL, so any other use needs 2.21's own permission.
+
 ## How can I contribute?
 
 Read our [Contribution Guidelines](https://github.com/LBALab/lba2-classic-community/blob/main/CONTRIBUTING.md) and the [Code Style](https://github.com/LBALab/lba2-classic-community/blob/main/CODESTYLE.md) reference.

@@ -731,9 +731,9 @@ menu closes. Walk such a menu from a second script: `--exec` is one, `--exec-fil
 `ui --black-bg menu-options <png>` and `--exec` the walk from the hub.
 
 `--boot title` starts the run at the title menu rather than in a game: autoexec.cfg, then
-`--exec-file` and `--exec`, then the title. It needs a user folder with a save in it, as a
-returning player has; a first launch goes straight into the intro, as the game does. The
-title's rows are Resume Game, New Game, Load Game, Options Menu and Quit:
+`--exec-file` and `--exec`, then the title. With a save in the user folder, as a returning
+player has, the title's rows are Resume Game, New Game, Load Game, Options Menu and Quit; with
+none they are New Game, Options Menu and Quit:
 
 ```bash
 printf 'waitfor title\nkey down 2\nwaitfor cursor New Game\nkey enter 2\nwaitfor play\n' >new.cfg

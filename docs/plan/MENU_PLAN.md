@@ -49,10 +49,6 @@ set settings, and never change the game's rules.
 - `lba2.cfg` is written whole at exit and when the resolution changes; the console's `vsync`,
   `fixedtimestep` and `distrib` write their own keys. A crash, or a phone or handheld that kills
   the app, loses every other change made in that session.
-- A fresh install never shows the menu first: with no save,
-  [SOURCES/GAMEMENU.CPP](../../SOURCES/GAMEMENU.CPP) (`IsFirstGameLaunched`) goes straight into
-  the intro and a new game, so a new player plays on the defaults before seeing Options. It
-  also skips the Adeline logo ([SOURCES/PERSO.CPP](../../SOURCES/PERSO.CPP)).
 - The publisher logo (Activision, EA or Virgin) is shown before the Adeline logo when the
   install's config declares a `Version`, and not when it declares none
   ([VERSIONS.md](../VERSIONS.md)). `ShowDistribLogo` overrides that either way; it is read, never
@@ -92,9 +88,9 @@ Its game menu's title is the product's name: the gold LBA 2 logo from the 1997 i
 lower-case cc of this project's own under the 2, so the mark reads LBA, 2, cc. It is drawn in
 code at the screen's resolution from an outline traced from the intro (`video.hqr` entry 16,
 the European release) and a cc drawn by rule, and builds in as the intro builds it; in play the
-game menu has it smaller and still (decided 2026-11-17 and 2026-11-18). With the game font it
-falls back to the name in one line of text. lba2cc takes it as its game menu title, with
-2.21's permission (open question 13).
+game menu has it smaller and still (decided 2026-11-17 and 2026-11-18). With the game font the
+prototype falls back to the name in one line of text. lba2cc has the logo as its game menu title,
+with 2.21's permission (open question 13).
 
 Its code is to be carried into lba2cc, the whole menu (decided 2026-11-11);
 [Order of work](#order-of-work) says which part goes where, and
@@ -333,10 +329,10 @@ The prototype shows the pages and their words; these are the rules under them.
   loses nothing. A preset sets this row and never the fixes under it, which keeps the promise
   that Yes and No never overwrite them; comparing values with a preset leaves the fixes out too,
   since under Yes or No they change nothing.
-- **A fresh install opens on the game menu** (decided 2026-11-16), after the logos, the Adeline
-  logo included, as any other start has them: New game, Options, Quit. Today, with no save, the
-  game goes straight into the intro
-  and a new game, so a new player plays before they could set anything. New game still plays the
+- **A fresh install opens on the game menu** (decided 2026-11-16, done), after the logos, the
+  Adeline logo included, as any other start has them: New game, Options, Quit. The 1997 game went
+  straight into the intro and a new game, so a new player played before they could set anything.
+  New game still plays the
   intro (`Introduction` in [SOURCES/GAMEMENU.CPP](../../SOURCES/GAMEMENU.CPP)), so nothing is
   lost. No question is asked on first launch: Improved is what a fresh install plays, and the
   preset page is in Options. A run under automation (`Control_IsActive`: `--load`, `--exec`,
@@ -525,7 +521,11 @@ stands](#where-it-stands) up to date, and an open question is closed by the PR t
     save and reload is one press on each list (decided 2026-12-23). Deleting asks either way, as
     in 1997, and loading never asks. The Original preset turns it off (M4). A preset for speedrunners may come
     of settings like this one; nothing is decided.
-  - **The logo** (open question 13), a PR of its own, before the Menu system row.
+  - **The logo** (open question 13): done, with the opening on Resume game, where it builds in,
+    rests and fades into the save's picture, once a run. It is painted over the frame as it is
+    presented ([SOURCES/OPTIONS/OPTIONS_LOGO.CPP](../../SOURCES/OPTIONS/OPTIONS_LOGO.CPP)), on
+    the software and GPU renderers alike, so the 8-bit canvas, and a `ui` capture taken from it,
+    does not hold it.
 
 Then **the Menu system row** in today's menu (Options or Display, open question 19) and in the
 new menu, once every page a player can reach has a page in the new menu: the new menu becomes
@@ -533,9 +533,8 @@ an option. It has no preset row until M4, and the row carries no What's new dot 
 camera presets (#733) are a PR of their own when they are ready. The new menu as the default, with Original kept as a choice (decided 2026-12-04), comes when
 its evidence is in, not as a step here.
 
-**A fresh install opening on the game menu** (decided 2026-11-16) needs neither the new menu nor
-the storage steps, and is a PR of its own whenever it is ready. A player sees it, so it has a line
-in the release notes, and it is what lets a new player set Fix retail bugs before the first game.
+**A fresh install opening on the game menu** (decided 2026-11-16) is done, in both menus, with the
+logo's PR. It is what lets a new player set Fix retail bugs before the first game.
 
 **Later: how settings are stored.** Not scheduled; it starts as a decision of its own, when there
 is time to give it. S2 moved into the menu's steps above because it stores nothing; the rest
@@ -1239,9 +1238,9 @@ writers persisting the player's tables while a replay has borrowed them.
     to the game's rights holders and the README says game art is not redistributable, so it
     waited on 2.21, who agreed to the menu title, and only that (Ben, on Discord, November
     2026). The outline comes in a folder of its own with a notice that the logo is 2.21's, used
-    with permission and not under the GPL, as the prototype's `assets/logo/README.md` has it,
-    and the README's licence section says the same. Any other use, the app icon among them, is
-    asked first.
+    with permission and not under the GPL ([assets/logo](../../assets/logo/README.md)), and the
+    README's licence section and the release's README.txt say the same. Any other use, the app
+    icon among them, is asked first.
 14. Settled (2026-12-22): the game menu, Load game and Save game come over as pages of this menu
     after M3, a PR each ([Order of work](#order-of-work)). That they come was
     decided 2026-11-18, and before the Menu system row (2026-12-01): a player who picks the

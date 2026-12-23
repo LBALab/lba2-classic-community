@@ -141,6 +141,8 @@ extern void GameMenu_SaveFromPlay(void);
 extern S32 GameMenu_ChooseSaveToLoad(void);
 extern void GameMenu_ZoomLoaded(S32 y);
 extern void GameMenu_FadeIn(void);
+extern U8 *GameMenu_Palette(void);      /* the menus' own, 256 r g b */
+extern S32 GameMenu_CaptureArmed(void); /* the next frame is a `ui` capture's */
 extern void GameMenu_OptionsLeft(void);
 extern const char *GameMenu_CheatTyped(void);
 /* Capture Options entered from the boot menu. Returns whether every visible
@@ -182,8 +184,6 @@ extern void ZoomSavedGame(S32 x, S32 y);
 extern void DrawScreenSave(U8 *ptr, S32 x, S32 y);
 /*--------------------------------------------------------------------------*/
 extern void DrawCadreSave(S32 x, S32 y);
-/*--------------------------------------------------------------------------*/
-extern S32 IsFirstGameLaunched(void);
 /*--------------------------------------------------------------------------*/
 extern S32 MainGameMenu(S32 load, S32 resumeInGame);
 /*--------------------------------------------------------------------------*/
