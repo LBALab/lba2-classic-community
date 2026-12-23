@@ -612,6 +612,12 @@ second run, and a movie frame equal to software's byte for byte, since it has
 no 3D in it. A renderer that does not start on the machine is skipped by name;
 `LBA2_REQUIRE_GPU=1` fails it instead.
 
+`tests/automation/test_gpu_backends_match.sh` holds the two backends to each
+other: one outdoor frame, mostly dithered ground, drawn by OpenGL and by SDL3
+GPU, the same pixel by pixel but for a few drivers may round apart. The CLUT
+shader is written once per backend, so a rule that reaches only one of them
+shows there.
+
 ## Status
 
 Engine wiring is in place and both GPU backends render. The GPU draws the
