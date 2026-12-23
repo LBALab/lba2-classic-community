@@ -9,8 +9,9 @@
 #      in French.
 #   2. Right twice and Left once on the first row step it 60, 65, 70, 65, and lba2.cfg holds
 #      the 65 written through Settings_Apply.
-#   3. Up wraps to the last row, a retail fix; Right turns it off, and the master moves to
-#      Custom (RetailFix_FixChanged), as the console does.
+#   3. Up wraps to the last row, Fix retail exploits; Right turns it to No, and Fix retail bugs
+#      stays on Yes. The row above it is a retail fix; Right turns it off, and the master moves
+#      to Custom (RetailFix_FixChanged), as the console does.
 #   4. The page opens and is captured whole in the six Text languages at 1920x1080, and in
 #      English at 640x480.
 #   5. With today's menu (menu_system 0, the default), Options > Advanced options > More
@@ -129,10 +130,17 @@ sets=$(sed -n "s/^\[INFO\] menu: set $first=//p" "$LOG" | tr '\n' ' ')
 [ "$sets" = "65 70 65 " ] || fail "$first stepped '$sets', want '65 70 65'"
 cfg_has 'FollowCamReengageFrames: 65' || fail "lba2.cfg does not hold the 65 set"
 
-# 3. A fix changed from the page moves the master to Custom.
+# 3. Fix retail exploits, the last group's one row, changes alone. A retail fix changed from the
+# page moves its master to Custom.
 run 640x480 English "$(step up)$(step right)"
 last=$(cursor_rows | tail -n 1)
-case "$last" in fix_*) ;; *) fail "the last row is '$last', not a retail fix" ;; esac
+[ "$last" = fix_exploits ] || fail "the last row is '$last', not fix_exploits"
+grep -q "^\[INFO\] menu: set fix_exploits=No" "$LOG" || fail "Right did not turn fix_exploits to No"
+cfg_has 'ExploitFixes: 0' || fail "lba2.cfg does not hold fix_exploits' No"
+cfg_has 'RetailFixes: 1' || fail "the master moved when fix_exploits changed"
+run 640x480 English "$(step up)$(step up)$(step right)"
+last=$(cursor_rows | tail -n 1)
+case "$last" in fix_*) ;; *) fail "the row above fix_exploits is '$last', not a retail fix" ;; esac
 grep -q "^\[INFO\] menu: set $last=Off" "$LOG" || fail "Right did not turn $last off"
 cfg_has 'RetailFixes: 2' || fail "the master is not Custom after a fix changed"
 

@@ -130,7 +130,7 @@ lba2.cfg stores user preferences and last-save info. Read at startup, written at
 | RetailFixTerrainSeams | Hairline seams show between the cubes of the outdoor ground. 1 (default) draws the terrain, sea and sky on the 1997 integer path, with no seams and the same on every platform; 0 keeps the float path the rest of the game uses, as lba2cc drew it before. Console cvar `fix_terrain_seams`. Applies only while `RetailFixes` is 2 | RetailFix_ReadConfig / RetailFix_WriteConfig | Options → Advanced options → More options |
 | RetailFixJetpackTurn | Coming down from a height to its float level (off a cliff or a rooftop), the Super Jetpack can't turn until it is level again. 1 (default) turns as it does flying level. Console cvar `fix_jetpack_turn`. Applies only while `RetailFixes` is 2 | RetailFix_ReadConfig / RetailFix_WriteConfig | Options → Advanced options → More options |
 | RetailFixBazaarHolomap | The holomap bought at the White Leaf Desert bazaar can't be opened, and the stall has it for sale again on the next visit. 1 (default) makes the bought holomap work, as the one in Twinsen's house and the Citadel shop's do. Kept once bought, even if the fix is switched off. Console cvar `fix_bazaar_holomap`. Applies only while `RetailFixes` is 2 | RetailFix_ReadConfig / RetailFix_WriteConfig | Options → Advanced options → More options |
-| RetailFixProtectDrain | The Protective spell takes 2 magic points a second and ends at 0, but the points are a byte: a drain larger than what is left (after a magic ball's throw took the last point, or over a long frame) wraps them round, and the spell goes on with far more magic than the level holds. 1 (default) ends it at 0. Console cvar `fix_protect_drain`. Applies only while `RetailFixes` is 2 | RetailFix_ReadConfig / RetailFix_WriteConfig | Options → Advanced options → More options |
+| ExploitFixes | Fix retail exploits: 0 no, 1 yes (default). Not under `RetailFixes`. Console cvar `fix_exploits`. See "Exploit fixes" below | ExploitFix_ReadConfig / ExploitFix_WriteConfig | Options → Advanced options → More options |
 
 ### Retail fixes
 
@@ -158,6 +158,22 @@ Some bugs are in the game data, the life scripts, not in the engine: a pickup th
 where it should add to it. Their fixes override the one instruction as it runs, matched by the
 scene, the object, the instruction's place in its script and its bytes; a release whose data
 differs there is left alone. Such a fix applies from the next instruction it reaches.
+
+### Exploit fixes
+
+Some bugs of the 1997 release are what speedruns are built on. Their fixes answer to
+`ExploitFixes` alone, whatever `RetailFixes` says:
+
+- **0, No:** the exploits work as in the original. The retail fixes stay as `RetailFixes` has them.
+- **1, Yes:** they are fixed, the default.
+
+It covers one: the **magic overflow**. The Protective spell takes 2 magic points a second and ends
+at 0, but the points are a byte, so a drain larger than what is left wraps them round to near 255
+and the spell goes on, with far more magic than the level holds. Fixed, the points stop at 0 and
+the spell ends. How runs do it is in
+[SPEEDRUN_MECHANICS.md](SPEEDRUN_MECHANICS.md#7-the-magic-points-wrap-round-when-the-protective-spell-overdraws-them).
+
+It is recorded. A recording made before the setting existed replays with the exploits working.
 
 ## How a key is declared
 

@@ -2,7 +2,7 @@
 
 #include <stdint.h>
 #include "AMBIANCE.H"
-#include "RETAILFIX.H" /* RetailFix_On (the Protective spell's drain) */
+#include "EXPLOITFIX.H" /* ExploitFixes (the Protective spell's drain) */
 
 #define	CONE_GANT	2048
 #define	RND_BETA_BONUS	300	// Angle aléatoire rajouter
@@ -1962,8 +1962,8 @@ void	GereExtras()
 
 				/* MagicPoint is a U8: a drain past the points left wraps
 				   round to near 255, the test below misses it and the spell
-				   goes on (a retail fix stops at 0) */
-				if( drain>MagicPoint AND RetailFix_On( RETAIL_FIX_PROTECT_DRAIN ) )
+				   goes on, the magic overflow (EXPLOITFIX.H) */
+				if( drain>MagicPoint AND ExploitFixes )
 					MagicPoint = 0 ;
 				else
 					MagicPoint -= drain ;

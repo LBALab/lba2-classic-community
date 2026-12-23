@@ -4,7 +4,7 @@
 /* See RETAILFIX.H. */
 
 S32 RetailFixes = RETAIL_FIXES_YES;
-static S32 RetailFixOn[RETAIL_FIX_COUNT] = {1, 1, 1, 1, 1, 1, 1, 1};
+static S32 RetailFixOn[RETAIL_FIX_COUNT] = {1, 1, 1, 1, 1, 1, 1};
 
 static void RetailFix_FixChanged(S32 value);
 
@@ -69,14 +69,6 @@ static const T_SETTING RetailFixSettings[] = {
     {"RetailFixBazaarHolomap", NULL, "fix_bazaar_holomap", &RetailFixOn[RETAIL_FIX_BAZAAR_HOLOMAP], SETTING_TRUTHY,
      1, 0, 1, NULL, NULL, RetailFix_FixChanged, NULL,
      "Retail fix: the holomap bought at the Desert bazaar can't be used, and is for sale again on the next visit",
-     SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
-    /* The Protective spell takes its magic in GereExtras (EXTRA.CPP) with
-       MagicPoint -= drain, then ends at MagicPoint <= 0. MagicPoint is a U8, so a
-       drain larger than what is left wraps it round: the spell goes on, with far
-       more magic than the level holds. Added after the header carried every row. */
-    {"RetailFixProtectDrain", NULL, "fix_protect_drain", &RetailFixOn[RETAIL_FIX_PROTECT_DRAIN], SETTING_TRUTHY,
-     1, 0, 1, NULL, NULL, RetailFix_FixChanged, NULL,
-     "Retail fix: the Protective spell can run past your last magic point and go on, with your magic far over full",
      SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
     {"RetailFixes", NULL, "fix_retail", &RetailFixes, SETTING_OR_DEFAULT, RETAIL_FIXES_YES, RETAIL_FIXES_NO,
      RETAIL_FIXES_CUSTOM, NULL, NULL, NULL, NULL,

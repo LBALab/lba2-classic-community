@@ -48,6 +48,7 @@ it; changed is never chosen. A preset sets only the game's settings, never the p
 | Custom | Custom | On the Fix retail bugs row: a stored value the player cycles to, and each fix's own setting decides. The preset row never shows it. | Changed (preset) |
 | Player's setting | -- | A setting no preset changes: every setting the 1997 game had, and the port's settings for the screen, the renderer, the filters, the views HD needs, the fixed timestep, how the mouse and pad feel, and the bindings. Reset settings does change them. | Tuning value |
 | Retail fix | Fix retail bugs | A fix to a bug the original itself had; each has its own switch under the one row ([Decision](knowledge/decisions/a-retail-fix-is-a-switch-under-one-row.md)). | Enhancement |
+| Exploit fix | Fix retail exploits | A fix to a bug of the original that speedruns use: on by default under a switch of its own, which Fix retail bugs does not control ([what it covers](SPEEDRUN_MECHANICS.md)). | Retail fix |
 | Enhancement | -- | A change to the design: its own setting, off by default when it lands. | Retail fix |
 | Tuning value | -- (shown on More options) | A number that adjusts a feature rather than switching it. Stays Experimental even when its feature is in Shell. Every preset leaves it at its default. Sensitivity is not one: the player sets it for comfort, so it is a player's setting with a menu row. | Player's setting |
 | Core | -- | What everything else is built on: the inner core (the game's rules and formats) and the outer core (the platform, recording, the settings tables). | |
@@ -85,6 +86,7 @@ take one name for every surface.
 | Auto camera | Outdoors: Auto / Original | `FollowCamera` (reads the older `AutoCameraCenter`) | `cam_follow` | `FollowCamera` |
 | Interior follow | Indoors: Auto / Original | `FollowCameraInterior` | `cam_interior` | `FollowCamInterior` |
 | Fix retail bugs | Fix retail bugs: Yes / No / Custom | `RetailFixes` | `fix_retail` | `RetailFixes` |
+| Fix retail exploits | Fix retail exploits: Yes / No | `ExploitFixes` | `fix_exploits` | `ExploitFixes` |
 | Menu system | Menu system: Original / lba2cc | `MenuSystem` | `menu_system` | `MenuSystemChoice` (enum `MenuSystem`) |
 | Window fullscreen | Fullscreen / Windowed | `DisplayFullScreen` | `gfx_fullscreen` | `DisplayFullScreen` |
 | Movie camera | Movie camera: On / Off | `AllCameras` | `movie_camera` | `AllCameras` |

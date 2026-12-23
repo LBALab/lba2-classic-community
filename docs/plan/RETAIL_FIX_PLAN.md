@@ -84,7 +84,6 @@ booting anything.
 | `RetailFixSharedClover` | `fix_shared_clover` | TRUTHY | 1 | 0..1 | 0 | yes | retail fix: permanent (#751, added later) |
 | `RetailFixJetpackTurn` | `fix_jetpack_turn` | TRUTHY | 1 | 0..1 | 0 | yes | retail fix: permanent (#748, added later) |
 | `RetailFixBazaarHolomap` | `fix_bazaar_holomap` | TRUTHY | 1 | 0..1 | 0 | yes | retail fix: permanent (the Desert bazaar's holomap, added later) |
-| `RetailFixProtectDrain` | `fix_protect_drain` | TRUTHY | 1 | 0..1 | 0 | yes | retail fix: permanent (the Protective spell's drain, added later) |
 | `RetailFixes` | `fix_retail` | OR_DEFAULT | 1 | 0..2 | 0 | yes | master: permanent |
 
 - cfg keys follow the cfg's CamelCase and cvars the console's prefix_snake, as every other row
@@ -193,6 +192,10 @@ only what #747 needs, but the shape has to hold for the rest.
 
 - **A retail fix** is a bug the designers did not intend. It gets a `fix_` setting, is on by
   default, and falls under the master row.
+- **An exploit fix** is a fix to a bug speedruns use. It is on by default too, but answers to a row
+  of its own, **Fix retail exploits** (proposed in #818; `fix_exploits`, [EXPLOITFIX.H](../../SOURCES/EXPLOITFIX.H)),
+  not the master row: No keeps the runs' tricks with every other fix still on. It has no setting per
+  fix while it covers one; a second can bring them.
 - **An enhancement** changes the game's design. It is off by default (AGENTS.md Principle 3),
   has its own setting, and is **not** under the master row.
 - **A display option** only changes what is seen or heard and never a replay. It goes with the
@@ -206,7 +209,7 @@ alone does not decide it.
 | #747 | held direction stuck after the item popup | fix | one check (this PR) |
 | #746 | running jump lost after a scene change or load | fix | one check, once the cause is known |
 | #748 | Super Jetpack cannot turn while descending | fix | one check: the descent anim (`GEN_ANIM_ARRIMAGE`) turns despite its `ANIM_MASTER_ROT` |
-| - | the Protective spell's drain wraps the magic points round | fix | one check: the drain stops at 0 (EXTRA.CPP) |
+| - | the magic overflow: the Protective spell's drain wraps the magic points round | exploit fix (decided 2026-12-23) | one check: the drain stops at 0 (EXTRA.CPP), under `fix_exploits` |
 | #423 | Discreet mode: rotation snaps on release | fix | one check; either suggested fix changes heading, so changes play |
 | #749 | some penguin pickups set the count to 1 | fix | game-data fix, below: an override at the opcode (RETAILSCRIPT.CPP) |
 | #750 | Wannie mines clover box respawns | fix | game-data fix, below: an override at the opcode (RETAILSCRIPT.CPP) |

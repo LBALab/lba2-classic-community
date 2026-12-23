@@ -22,7 +22,8 @@ struct T_SETTING; /* SETTINGS.H; a pointer to a table needs no more */
  *
  * A fix site asks one thing, RetailFix_On. Adding a fix is an enum entry, a row
  * in RETAILFIX.CPP and an `if` at the site. Which issues get a fix here rather
- * than an option of their own: docs/knowledge/decisions/a-retail-fix-is-a-switch-under-one-row.md. */
+ * than an option of their own: docs/knowledge/decisions/a-retail-fix-is-a-switch-under-one-row.md.
+ * A fix to a bug speedruns use goes under EXPLOITFIX.H instead. */
 
 typedef enum {
     RETAIL_FIX_FOUND_OBJ_WALK,  /* a direction held through the found-item popup sticks */
@@ -32,7 +33,6 @@ typedef enum {
     RETAIL_FIX_SHARED_CLOVER,   /* two clover boxes share one flag (RETAILSCRIPT.H) */
     RETAIL_FIX_JETPACK_TURN,    /* the Super Jetpack can't turn coming down to its float height */
     RETAIL_FIX_BAZAAR_HOLOMAP,  /* the holomap bought at the Desert bazaar never works (RETAILSCRIPT.H) */
-    RETAIL_FIX_PROTECT_DRAIN,   /* the Protective spell's drain wraps the magic points round */
     RETAIL_FIX_COUNT
 } T_RETAIL_FIX;
 

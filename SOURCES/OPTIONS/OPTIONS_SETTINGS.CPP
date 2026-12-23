@@ -58,17 +58,18 @@ static const GroupDef kGroups[] = {
     {"snd_cd", {LABEL(MENU_LABEL_MORE_GROUP_SOUND), HELP(MENU_HELP_MORE_GROUP_SOUND), true}},
     {"scene_keep", {LABEL(MENU_LABEL_MORE_GROUP_SCENES), HELP(MENU_HELP_MORE_GROUP_SCENES), true}},
     {"fix_retail", {LABEL(MENU_LABEL_MORE_GROUP_FIX_RETAIL), HELP(MENU_HELP_MORE_GROUP_FIX_RETAIL), true}},
+    {"fix_exploits", {LABEL(MENU_LABEL_MORE_GROUP_FIX_EXPLOITS), HELP(MENU_HELP_MORE_GROUP_FIX_EXPLOITS), true}},
 };
 enum { GROUP_COUNT = sizeof kGroups / sizeof kGroups[0] };
 // More options sizes its lines by TUNING_GROUP_MAX. C++98 has no static_assert: a negative
 // array size stands in, as in BOOT_EXIT.CPP.
 typedef char MenuGroupsFitTheirLines[(int)GROUP_COUNT <= (int)TUNING_GROUP_MAX ? 1 : -1];
 
-// The value names of Fix retail bugs in the Text language, as they read on today's Advanced
-// options (MENU_LABELS.TSV). The other rows are the settings tables' English, as the menu
-// plan has them. The labels keep "fix_retail|" before their English, as the legend's own
-// words keep "legend|": found here by id, a plain "No" named by its English elsewhere never
-// reads "non corrigés".
+// The value names of Fix retail bugs, as they read on today's Advanced options
+// (MENU_LABELS.TSV), and of Fix retail exploits, in the Text language. The other rows are the
+// settings tables' English, as the menu plan has them. The labels keep "fix_retail|" before
+// their English, as the legend's own words keep "legend|": found here by id, a plain "No"
+// named by its English elsewhere never reads "non corrigés".
 struct Word {
     const char *english;
     int label;
@@ -145,6 +146,7 @@ static const RowDef kRowDefs[] = {
     {"menu_system", TUNING_CHOICE, 1, {"Original", "lba2cc"}, false, NULL},
     {"snd_cd", TUNING_NUMBER, 8, {NULL}, false, NULL},
     {"fix_retail", TUNING_CHOICE, 1, {"No", "Yes", "Custom"}, true, RetailNext},
+    {"fix_exploits", TUNING_CHOICE, 1, {"No", "Yes"}, true, NULL},
 };
 
 // ───────────────────────────── Every setting's fields ─────────────────────────────
@@ -216,7 +218,8 @@ static const Field kFields[] = {
     {"RetailFixSharedClover",         RING_NONE,         ROLE_SWITCH,  "RetailFixes",  true,  CAT_ADVANCED, "0.14.0"},
     {"RetailFixJetpackTurn",          RING_NONE,         ROLE_SWITCH,  "RetailFixes",  true,  CAT_ADVANCED, "0.14.0"},
     {"RetailFixBazaarHolomap",        RING_NONE,         ROLE_SWITCH,  "RetailFixes",  true,  CAT_ADVANCED, "0.14.0"},
-    {"RetailFixProtectDrain",         RING_NONE,         ROLE_SWITCH,  "RetailFixes",  true,  CAT_ADVANCED, "0.14.0"},
+    // The fix to the bugs speedruns use: a switch of its own, no part of Fix retail bugs.
+    {"ExploitFixes",                  RING_NONE,         ROLE_SWITCH,  NULL,           true,  CAT_ADVANCED, "0.14.0"},
     // The renderers: software is the 1997 drawing, the GPU renderers are new.
     {"Renderer",                      RING_EXPERIMENTAL, ROLE_SETTING, NULL,           false, CAT_DISPLAY,  "0.14.0"},
     {"GpuTexFilter",                  RING_EXPERIMENTAL, ROLE_SETTING, "Renderer",     false, CAT_DISPLAY,  "0.14.0"},
