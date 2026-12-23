@@ -2380,7 +2380,7 @@ static S32 PrePresentNeedsArgb(void) {
 
 /* The menu's title is part of the frame: under the console, and in its screenshot. */
 static void PrePresent(U32 *frame, U32 pitch, U32 width, U32 height, const U8 *palette) {
-    Options_PaintOver(frame, pitch, width, height, (const U8 *)Phys, palette);
+    Options_PaintOver(frame, pitch, width, height, (U8 *)Phys, palette);
     Console_PrePresent(frame, pitch, width, height, palette);
 }
 

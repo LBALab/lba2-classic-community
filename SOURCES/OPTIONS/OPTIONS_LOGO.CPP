@@ -104,7 +104,7 @@ static const float BUILD_END = 47.0f; // CC_FROM + CC_GAP + CC_SETTLE
 
 // The idle ripple replays the intro's ripples from RIPPLE_FROM to RIPPLE_END, the logo whole and
 // bright, at half their height and without the blue rings.
-static const float RIPPLE_FROM = 6.0f, RIPPLE_END = 42.0f, RIPPLE_GENTLE = 0.5f;
+static const float RIPPLE_FROM = 5.0f, RIPPLE_END = 42.0f, RIPPLE_GENTLE = 0.5f;
 static const U32 RIPPLE_EVERY_MS = 30000;
 
 // ───────────────────────────── The fields ─────────────────────────────

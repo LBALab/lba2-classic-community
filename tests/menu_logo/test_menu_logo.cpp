@@ -3,7 +3,7 @@
  *
  *   - it builds in: nothing at first, the cc last, and at rest after BUILD_MS;
  *   - at rest it lies inside its box, gold on the left and red on the right;
- *   - it ripples 30 seconds after it was built and is as before when that is over;
+ *   - it ripples 30 seconds after it was built, from rest, and is as before when that is over;
  *   - drawn over, it is gone, and does not come back with the next present;
  *   - once the menu is closed it dims with the palette, and goes for good at black, when the
  *     palette comes back, or at once when the menu does not fade out;
@@ -84,6 +84,14 @@ int main() {
     CHECK(At(T + BUILD_MS + 20000) == rest);
     CHECK(At(T + BUILD_MS + 30800) != rest);
     CHECK(At(T + BUILD_MS + 34000) == rest);
+    /* and it begins from rest: a millisecond in, no pixel has moved to speak of */
+    const Frame first = At(T + BUILD_MS + 30001);
+    U32 most = 0;
+    for (size_t i = 0; i < first.size(); i++) {
+        const U32 x = first[i] >> 8 & 0xff, y = rest[i] >> 8 & 0xff, d = x > y ? x - y : y - x;
+        most = d > most ? d : most;
+    }
+    CHECK(most < 10);
     Logo_Restart();
     CHECK(At(T) == kNone);
 

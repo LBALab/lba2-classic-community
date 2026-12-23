@@ -1525,7 +1525,7 @@ int Control_Framedump(const char *folder) {
 }
 
 /* An 8-bit frame as software presents it, the new menu's title painted over it. */
-static void FrameInColour(U32 *out, const U8 *pixels, U32 w, U32 h, const U8 *palette) {
+static void FrameInColour(U32 *out, U8 *pixels, U32 w, U32 h, const U8 *palette) {
     for (U32 i = 0; i < w * h; i++) {
         const U8 *c = palette + pixels[i] * 3;
         out[i] = 0xFF000000u | (U32)c[0] << 16 | (U32)c[1] << 8 | c[2];
@@ -1550,7 +1550,7 @@ void Control_FramedumpPresented(void) {
             palette[i * 3 + 1] = (U8)(lut[i] >> 8);
             palette[i * 3 + 2] = (U8)lut[i];
         }
-        FrameInColour(shown, (const U8 *)Phys, w, h, palette);
+        FrameInColour(shown, (U8 *)Phys, w, h, palette);
     }
     char path[ADELINE_MAX_PATH + 16];
     snprintf(path, sizeof(path), "%s/%05d.png", s_framedump, ++s_framedumpCount);
@@ -1612,7 +1612,7 @@ void Control_ScreenshotFrom(const char *path, const U8 *pixels, U32 width, U32 h
     if (Options_PaintsOver()) { /* what is painted over the palette's frame needs true colour */
         U32 *shown = (U32 *)malloc(w * h * sizeof(U32));
         if (shown) {
-            FrameInColour(shown, pixels, w, h, (const U8 *)PtrPal);
+            FrameInColour(shown, (U8 *)pixels, w, h, (const U8 *)PtrPal);
             SavePNGRGB((char *)path, shown, (S32)w, (S32)h);
             free(shown);
             return;

@@ -23,7 +23,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include <SVGA/SCREEN.H> /* Log, TabOffLine */
+#include <SVGA/DIRTYBOX.H> /* BoxPointer */
+#include <SVGA/SCREEN.H>   /* Log, TabOffLine */
 #include <SYSTEM/LOG.H>
 
 // The Console row's value: a release's number alone ("0.14.0"); a build between releases, whose
@@ -330,7 +331,47 @@ void Look_ProductTitle(S32 x0, S32 x1, S32 firstRow) {
     DrawLogo((x0 + x1 + 1) / 2, firstRow - ROW_PITCH, firstRow - LOGO_ROW_GAP - 1, true);
 }
 
-void Options_PaintOver(U32 *argb, U32 pitch, U32 w, U32 h, const U8 *canvas, const U8 *palette) {
+// The mouse pointer is in the frame already, and belongs over the logo: its pixels are taken out,
+// the canvas's with them, so that a pointer moving is not something drawn over the logo, and are
+// put back when the logo is painted.
+enum { POINTER_ROOM = 64 * 64 };
+struct PointerPixels {
+    T_BOX box; // x1, y1 past the end
+    U8 under[POINTER_ROOM], covers[POINTER_ROOM], canvas[POINTER_ROOM];
+    U32 argb[POINTER_ROOM];
+};
+static bool TakePointer(PointerPixels &p, U32 *argb, U32 pitch, U32 w, U32 h, U8 *canvas, const U8 *palette) {
+    if (w != ModeDesiredX || h != ModeDesiredY || !BoxPointer(&p.box, p.under, p.covers, POINTER_ROOM))
+        return false;
+    int k = 0;
+    for (S32 y = p.box.y0; y < p.box.y1; y++) {
+        U32 *row = (U32 *)((U8 *)argb + (size_t)y * pitch);
+        for (S32 x = p.box.x0; x < p.box.x1; x++, k++) {
+            if (!p.covers[k])
+                continue;
+            const U8 *c = palette + p.under[k] * 3;
+            p.argb[k] = row[x];
+            p.canvas[k] = canvas[(size_t)y * w + (size_t)x];
+            row[x] = 0xff000000u | (U32)c[0] << 16 | (U32)c[1] << 8 | c[2];
+            canvas[(size_t)y * w + (size_t)x] = p.under[k];
+        }
+    }
+    return true;
+}
+static void PutPointerBack(const PointerPixels &p, U32 *argb, U32 pitch, U32 w, U8 *canvas) {
+    int k = 0;
+    for (S32 y = p.box.y0; y < p.box.y1; y++) {
+        U32 *row = (U32 *)((U8 *)argb + (size_t)y * pitch);
+        for (S32 x = p.box.x0; x < p.box.x1; x++, k++) {
+            if (!p.covers[k])
+                continue;
+            row[x] = p.argb[k];
+            canvas[(size_t)y * w + (size_t)x] = p.canvas[k];
+        }
+    }
+}
+
+void Options_PaintOver(U32 *argb, U32 pitch, U32 w, U32 h, U8 *canvas, const U8 *palette) {
     if (!Logo_Shown())
         return;
     // The menu's screen in its own palette: how much of it is left is how far a fade has gone.
@@ -338,7 +379,11 @@ void Options_PaintOver(U32 *argb, U32 pitch, U32 w, U32 h, const U8 *canvas, con
     U32 now = 0, all = 0;
     for (int i = 0; i < 3 * 256; i++)
         now += palette[i], all += full[i];
+    static PointerPixels pointer;
+    const bool taken = TakePointer(pointer, argb, pitch, w, h, canvas, palette);
     Logo_Paint(argb, pitch, w, h, canvas, all ? (S32)(now * 256 / all) : 256);
+    if (taken)
+        PutPointerBack(pointer, argb, pitch, w, canvas);
 }
 bool Options_PaintsOver(void) { return Logo_Shown(); }
 

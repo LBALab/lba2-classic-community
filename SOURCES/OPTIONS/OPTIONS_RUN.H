@@ -46,9 +46,10 @@ void Options_RunMore(void);
 
 // What the menu paints over a frame as it is presented, in true colour: the game menu's title. The
 // frame is w x h pixels, pitch in bytes, made from the 8-bit canvas (w bytes a row) in palette.
+// The mouse pointer stays on top; canvas is written to for that and left as it was.
 // PaintsOver: there is something to paint, so the frame must be handed over in true colour.
 bool Options_PaintsOver(void);
-void Options_PaintOver(U32 *argb, U32 pitch, U32 w, U32 h, const U8 *canvas, const U8 *palette);
+void Options_PaintOver(U32 *argb, U32 pitch, U32 w, U32 h, U8 *canvas, const U8 *palette);
 
 // For a script's `waitfor`: non-zero while the new menu's loop has the frame (not while today's
 // Controller page, which Keys and buttons runs, has it), with the top page's English name and
