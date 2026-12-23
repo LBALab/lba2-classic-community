@@ -81,6 +81,7 @@
 U8 CoulTextMenu = COUL_TEXT_MENU;
 S32 LargeurMenu = 550;
 S32 MenuSystemChoice = MENU_SYSTEM_ORIGINAL;
+S32 MenuAskOverwrite = 1;
 
 #ifdef DEMO
 S32 FlagShowEndDemo = FALSE;

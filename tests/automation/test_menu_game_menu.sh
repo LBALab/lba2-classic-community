@@ -95,6 +95,7 @@ done
 NEW='waitfor title\nkey down 2\nwaitfor cursor New Game\nkey enter 2\nwait 20 polls\n'
 run new_no lba2cc returning "${NEW}key enter 2\nwait 20 polls\nonscreen\nkey enter 2\nwait 20 polls\nkey esc 2\nwait 20 polls\nonscreen\nexit\n" --tick 20 --exit
 run new_yes lba2cc returning "${NEW}key down 2\nwait 6 polls\nkey enter 2\nwaitfor dialog\nexit\n" --verbose --tick 400 --exit
+run new_unasked lba2cc returning "menu_ask_overwrite 0\n${NEW}waitfor dialog\nexit\n" --verbose --tick 400 --exit
 run new_saved lba2cc saved "${NEW}waitfor dialog\nexit\n" --verbose --tick 400 --exit
 run new_named lba2cc named 'waitfor title\nkey enter 2\nwaitfor dialog\nexit\n' --verbose --tick 400 --exit
 run new_autosave lba2cc autosave "${NEW}onscreen\nexit\n" --tick 20 --exit
@@ -158,6 +159,8 @@ same_state resume
 traced new_no 'answer no$' && traced new_no 'answer no (esc)' || fail "New Game's question does not start on No, or Esc is not No"
 [ "$(screens new_no)" = "menu Game menu, cursor New Game|menu Game menu, cursor New Game" ] || fail "after No: '$(screens new_no)'"
 traced new_yes 'answer yes' && grep -q "modal: PlayAcf 'INTRO'" "$tmp/new_yes.err" || fail "Yes did not start a new game"
+! traced new_unasked 'ask' && grep -q "modal: PlayAcf 'INTRO'" "$tmp/new_unasked.err" \
+    || fail "with menu_ask_overwrite off, New Game asked or started nothing"
 ! traced new_saved 'ask' || fail "New Game asked though a named save is as new as the play"
 traced new_autosave 'ask new game' || fail "New Game did not ask though the autosave is newer than every named save"
 ! traced new_named 'ask' || fail "New Game asked with no current save"

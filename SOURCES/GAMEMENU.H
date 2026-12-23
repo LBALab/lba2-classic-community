@@ -15,6 +15,12 @@ enum MenuSystem { MENU_SYSTEM_ORIGINAL,
                   MENU_SYSTEM_LBA2CC };
 extern S32 MenuSystemChoice;
 
+/* The new menu asks before saving over a save, and before a new game over play that is in no save
+   of the player's; the 1997 menu asked neither. 0: as 1997, no question, and Save game opens on the
+   save being played, so a runner saves and reloads with one press each. lba2.cfg's
+   AskBeforeOverwriting. */
+extern S32 MenuAskOverwrite;
+
 /* The shade behind and inside the menus. FlagShadeMenu is lba2.cfg's, defined in GLOBAL.CPP. */
 #define MENU_SHADE_LVL 11  // Shade à l'interieur des menus
 #define SCREEN_SHADE_LVL 8 // Shade sous les menus

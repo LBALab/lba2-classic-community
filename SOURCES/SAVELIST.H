@@ -20,7 +20,8 @@ const char *SaveList_Name(S32 i);
    then read the same. */
 const char *SaveList_Shown(S32 i);
 
-/* The save of that name, the one in that file if several have it; -1 for none. */
+/* The save of that name, the one in that file if several have it; -1 for none, or when several
+   have it and none is in that file. */
 S32 SaveList_Find(const char *name, const char *path);
 
 /* Deletes save i's file, and takes it off the list. FALSE, the list as it was, when the file

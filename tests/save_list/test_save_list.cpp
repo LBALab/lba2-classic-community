@@ -101,7 +101,8 @@ int main(void) {
     CheckText(SaveList_Path(5), PathOf("b.lba"));
     CheckText(SaveList_Name(-1), "AUTOSAVE");
     Check(SaveList_Find("TWINSEN", PathOf("b.lba")) == 5, "the save in that file is not the one found");
-    Check(SaveList_Find("Twinsen", "elsewhere") == 4, "a name alone finds no save");
+    Check(SaveList_Find("Twinsen", "elsewhere") == -1, "a name two saves have was taken for one of them");
+    Check(SaveList_Find("2026-05-17 14-30-00", "elsewhere") == 0, "a name alone finds no save");
     Check(SaveList_Find("Zoe", PathOf("b.lba")) == -1 && SaveList_Find("", "") == -1, "no such name was found");
 
     /* an automatic name is shorter in the list, but not where two would read the same */

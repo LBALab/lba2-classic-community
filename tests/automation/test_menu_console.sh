@@ -46,7 +46,7 @@ into() { printf 'key enter 2; waitfor menu %s' "$1"; }
 press() { printf 'key %s 10; waitfor menu %s; ' "$1" "$PAGE"; }
 # Options, then Up round to the hub's last row and Enter; Down twice comes to Console.
 OPEN="key 61 3; waitfor menu Options; $(to up "$PAGE")$(into "$PAGE")"
-TO_CONSOLE="$OPEN; $(to down "More options")$(to down Console)"
+TO_CONSOLE="$OPEN; $(to down "Ask before overwriting")$(to down "More options")$(to down Console)"
 BACK="key esc 2; waitfor menu Options; key esc 2; waitfor play" # out to the hub, then play
 # What the menu did on the page, from its opening: the rows the cursor came to, the console
 # opened and closed, the page closed. The help and the window are left out.
@@ -64,7 +64,7 @@ help_en() { awk -F'\t' -v id="$1" '$1 == id {print $2}' "$REPO/SOURCES/MENU_HELP
 # 1. The page's rows, Down held until it comes round.
 play "$OPEN; key down 60; waitfor menu $PAGE; $BACK"
 rows=$(did | tr ',' '\n' | sed -n 's/^cursor //p' | awk '!seen[$0]++' | paste -sd, -)
-want="More options,Console,Fix retail bugs"
+want="Ask before overwriting,More options,Console,Fix retail bugs"
 [ "$rows" = "$want" ] || fail "the page's rows came '$rows', want '$want'"
 got=$(said | awk -F'\t' '$1 == "Console" {print $2; exit}')
 want=$(help_en MENU_HELP_CONSOLE)
@@ -73,13 +73,13 @@ case "$got" in "$want" | "$want @P"*) ;; *) fail "on Console the voice says '$go
 
 # 2. The full console, from a key; Enter and B held as a player holds them.
 play "$TO_CONSOLE$(press enter)$(press down)$(press pad-b)$(to down "Fix retail bugs")$BACK"
-want="cursor More options,cursor Console,open console mode=full,close console,cursor Fix retail bugs,close page=$PAGE"
+want="cursor Ask before overwriting,cursor More options,cursor Console,open console mode=full,close console,cursor Fix retail bugs,close page=$PAGE"
 [ "$(did)" = "$want" ] || fail "from a key: the menu did '$(did)', want '$want'"
 
 # 3. Read-only, from a pad. Each press is held 10 polls, as a player's is: the console checks
 #    from its second frame, so a press of 2 would end before it looked.
 play "$TO_CONSOLE$(press pad-a)$(press 1039)$(press down)$(press pad-a)$(press pad-b)$BACK"
-want="cursor More options,cursor Console,open console mode=read-only,close console,open console mode=read-only,close console,close page=$PAGE"
+want="cursor Ask before overwriting,cursor More options,cursor Console,open console mode=read-only,close console,open console mode=read-only,close console,close page=$PAGE"
 [ "$(did)" = "$want" ] || fail "from a pad: the menu did '$(did)', want '$want'"
 
 pass "Console comes round saying its help; a key opens the full console, which holds the menu's keys and a pad button closes; a pad opens it read-only, which a key or a button closes; the menu stays on the row"

@@ -87,6 +87,7 @@ MENU_LABEL_MORE_GROUP_FIX_RETAIL	Fix retail bugs	Bugs d'origine	Originalfehler	F
 MENU_LABEL_RETAIL_FIXES_NO	fix_retail|No	non corrigés	nicht behoben	sin corregir	non corretti	não corrigidos
 MENU_LABEL_RETAIL_FIXES_YES	fix_retail|Yes	corrigés	behoben	corregidos	corretti	corrigidos
 MENU_LABEL_RETAIL_FIXES_CUSTOM	fix_retail|Custom	sur mesure	angepasst	a medida	su misura	sob medida
+MENU_LABEL_ASK_OVERWRITE	Ask before overwriting	Demander avant d'écraser	Vor Überschreiben fragen	Avisar al sobrescribir	Avviso di sovrascrittura	Avisar ao sobrescrever
 MENU_LABEL_NEW_SAVE	New save	Nouvelle sauvegarde	Neuer Spielstand	Nueva partida guardada	Nuovo salvataggio	Nova gravação
 MENU_LABEL_NO_KEEP_IT	No, keep it	Non, la garder	Nein, behalten	No, conservarla	No, tienilo	Não, manter
 MENU_LABEL_NO_KEEP_IMPROVED	No, keep Improved	Non, garder Amélioré	Nein, Verbessert behalten	No, mantener Mejorado	No, tieni Migliorato	Não, manter Melhorado

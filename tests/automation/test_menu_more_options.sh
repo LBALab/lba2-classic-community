@@ -69,7 +69,7 @@ step() { printf 'key %s 2; waitfor menu More options; ' "$1"; }
 # The way to More options once the menu is open: the hub opens on its first row, Up comes round
 # to Advanced and reset, its last, Enter opens it on Fix retail bugs, and Down and Enter open its
 # More options row.
-TO_MORE="waitfor menu Options; $(to up "Advanced and reset")$(into "Advanced and reset")$(to down "More options")\
+TO_MORE="waitfor menu Options; $(to up "Advanced and reset")$(into "Advanced and reset")$(to down "Ask before overwriting")$(to down "More options")\
 $(into "More options")"
 # Esc back a page to <page>, or out to play.
 back() { printf 'key esc 2; waitfor menu %s; ' "$1"; }
