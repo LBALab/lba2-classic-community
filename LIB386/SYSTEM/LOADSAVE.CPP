@@ -13,6 +13,9 @@
 #if defined(__linux__) || defined(__APPLE__)
 #define SAVE_KEEPS_LINKS
 #include <sys/stat.h>
+#define SAVE_PATH_MAX PATH_MAX // a link can lead to a longer path than the game's own
+#else
+#define SAVE_PATH_MAX ADELINE_MAX_PATH
 #endif
 
 //──────────────────────────────────────────────────────────────────────────
@@ -79,12 +82,12 @@ U32 Save(char *name, void *buffer, U32 size) {
 
 //──────────────────────────────────────────────────────────────────────────
 S32 SaveReplace(const char *name, void *buffer, U32 size) {
-    char temp[ADELINE_MAX_PATH];
+    char temp[SAVE_PATH_MAX];
     size_t folder;
     S32 handle;
 #ifdef SAVE_KEEPS_LINKS
     /* A save linked to a file elsewhere (a synced folder) stays a link: that file is replaced. */
-    char real[PATH_MAX];
+    char real[SAVE_PATH_MAX];
     struct stat old;
     const int existed = realpath(name, real) != NULL && stat(real, &old) == 0;
 

@@ -9,10 +9,12 @@
 // complete content -- it only ever flips to the new content at commit time, in
 // one atomic rename.
 
+#include <cerrno>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <vector>
 
 #include <dirent.h>
 
@@ -265,9 +267,9 @@ int main() {
         WriteRaw(SAVE_TEMP_NAME, "new");
         CHECK(RenameAside(SAVE_TEMP_NAME, kPath) == 0);
         CHECK(ReadRaw(kPath) == "new" && !FileExists(SAVE_TEMP_NAME));
-        CHECK(!FileExists("test_atomic_write.tmp.cfg.old"));
+        CHECK(!FileExists(ASIDE_NAME));
         CHECK(RenameAside("no-such-file", kPath) != 0); // and comes back
-        CHECK(ReadRaw(kPath) == "new" && !FileExists("test_atomic_write.tmp.cfg.old"));
+        CHECK(ReadRaw(kPath) == "new" && !FileExists(ASIDE_NAME));
         CHECK(SaveReplace(kPath, &data[0], (U32)data.size()));
 #if defined(__linux__) || defined(__APPLE__)
         // A linked save stays a link, and the file it names keeps its permissions.
@@ -281,6 +283,25 @@ int main() {
         CHECK(ReadRaw(kPath) == linked);
         CHECK(stat(kPath, &st) == 0 && (st.st_mode & 0777) == 0640);
         std::remove(link);
+        // ... also when its real path is longer than the game's own can be.
+        std::string deep = "test_atomic_write.dir";
+        std::vector<std::string> folders;
+        for (int i = 0; i < 3; i++) {
+            CHECK(mkdir(deep.c_str(), 0700) == 0 || errno == EEXIST);
+            folders.push_back(deep);
+            deep += "/" + std::string(150, (char)('a' + i));
+        }
+        const std::string far = folders.back() + "/a.LBA";
+        WriteRaw(far.c_str(), "old");
+        CHECK(symlink(far.c_str(), link) == 0);
+        CHECK(SaveReplace(link, &linked[0], (U32)linked.size()));
+        CHECK(ReadRaw(far.c_str()) == linked);
+        std::remove(link);
+        std::remove(far.c_str());
+        while (!folders.empty()) {
+            rmdir(folders.back().c_str());
+            folders.pop_back();
+        }
         CHECK(SaveReplace(kPath, &data[0], (U32)data.size()));
 #endif
 #ifndef _WIN32

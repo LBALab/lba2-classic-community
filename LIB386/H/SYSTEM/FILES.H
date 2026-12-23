@@ -60,6 +60,7 @@ S32 CommitFileAtomic(const char *tempPath, const char *finalPath);
 
 // What a commit does where a rename will not replace a file; here for its test.
 // 0 on success; otherwise dst is as it was and tmp is kept.
+#define ASIDE_NAME "replaced.tmp"
 int RenameAside(const char *tmp, const char *dst);
 
 U32 Delete(const char *filename);

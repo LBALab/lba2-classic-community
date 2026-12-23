@@ -193,13 +193,20 @@ static int AtomicFlush(S32 handle) {
 
 // For a file system that will not rename onto a file that exists (the Switch's,
 // by its library's source): dst steps aside first, and comes back if tmp cannot
-// take its name. Stopped between the two, the old file is there as dst.old.
+// take its name. Its name aside is the engine's own and has no ".LBA", so it is
+// no backup of the player's and no list takes it for a save. Stopped between the
+// two renames, the old file is there under that name.
 int RenameAside(const char *tmp, const char *dst) {
     char aside[ADELINE_MAX_PATH];
-    const int n = snprintf(aside, sizeof(aside), "%s.old", dst);
-    if (n < 0 || (size_t)n >= sizeof(aside)) {
+    size_t folder = strlen(dst);
+    while (folder && dst[folder - 1] != '/' && dst[folder - 1] != '\\') {
+        folder--;
+    }
+    if (folder + sizeof(ASIDE_NAME) > sizeof(aside)) {
         return -1;
     }
+    memcpy(aside, dst, folder);
+    strcpy(aside + folder, ASIDE_NAME);
     unlink(aside); // dst is there, so one left from before is older
     if (rename(dst, aside) != 0) {
         return -1;
