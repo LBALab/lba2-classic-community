@@ -2066,11 +2066,18 @@ S32 GpuRenderer_DrawHudText(S32 x, S32 y, const char *str) {
 }
 
 static void Common_PackVertex(GpuVertex *dst, const Struc_Point *src,
-                              U16 repMask) {
+                              U16 repMask, S32 saturateLight) {
     /* XE, YE, MapU, MapV, Light, ZO are the first 12 bytes of both records;
        Pt_W (S32) is engine-side only and never travels. */
     memcpy(dst, src, 12);
     dst->RepMask = repMask;
+    if (saturateLight) {
+        if (dst->Light >= 14 * 256) {
+            dst->Light = 14 * 256 - 1;
+        } else if (dst->Light < 256) {
+            dst->Light = 256;
+        }
+    }
 }
 
 //──────────────────────────────────────────────────────────────────────────
@@ -2234,14 +2241,21 @@ S32 GpuRenderer_RenderTriangleList(S32 typePoly, S32 colorPoly,
     /* Fan the polygon into the batch. The repeat mask travels per-vertex so
        a flush mid-batch does not smear one poly's mask over another. */
     const U16 polyRepMask = (U16)(RepMask & 0xFFFF);
+    /* The dithered types keep each corner's light between row 1 and just
+       under row 14, as the software fillers do in every filler bank
+       (Calc_DitherXSlopeFPU, Calc_TextureDitherXSlopeFPU). It leaves the
+       dither room at both ends of the ramp: from a corner at 0 it reaches the
+       colour under the ramp's darkest, the brightest of the ramp before. */
+    const S32 saturateLight = typePoly == POLY_DITHER || typePoly == POLY_DITHER_TABLE ||
+                              typePoly == POLY_TEXTURE_DITHER || typePoly == POLY_TEXTURE_INCRUST_DITHER;
     for (S32 i = 1; i < nbPoints - 1; i++) {
         if (s_batchVertCount + 3 > BATCH_MAX_VERTS) {
             GpuRenderer_FlushBatch();
         }
         GpuVertex *dst = (GpuVertex *)(s_batchVerts + s_batchVertCount * 14);
-        Common_PackVertex(dst + 0, &ptrPoints[0], polyRepMask);
-        Common_PackVertex(dst + 1, &ptrPoints[i], polyRepMask);
-        Common_PackVertex(dst + 2, &ptrPoints[i + 1], polyRepMask);
+        Common_PackVertex(dst + 0, &ptrPoints[0], polyRepMask, saturateLight);
+        Common_PackVertex(dst + 1, &ptrPoints[i], polyRepMask, saturateLight);
+        Common_PackVertex(dst + 2, &ptrPoints[i + 1], polyRepMask, saturateLight);
         s_batchVertCount += 3;
         s_batchTriCount++;
     }
