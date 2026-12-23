@@ -88,6 +88,10 @@ static const Question kAskReset = {"reset", LABEL(MENU_LABEL_CONFIRM_SETTINGS_RE
 static const Question kAskNewGame = {"new game", LABEL(MENU_LABEL_CONFIRM_NEW_GAME), HELP(MENU_HELP_ASK_NEW_GAME), {LABEL(MENU_LABEL_NO_KEEP_MY_GAME), LABEL(MENU_LABEL_YES_START_AGAIN)}, YesNewGame, NULL, NULL};
 static const Question kAskSaveOver = {"save over", LABEL(MENU_LABEL_CONFIRM_SAVE), HELP(MENU_HELP_ASK_SAVE_OVER), {LABEL(MENU_LABEL_NO_KEEP_IT), LABEL(MENU_LABEL_YES_SAVE_OVER)}, YesSaveOver, NULL, NULL};
 static const Question kAskDelete = {"delete", LABEL(MENU_LABEL_CONFIRM_DELETE), HELP(MENU_HELP_ASK_DELETE), {LABEL(MENU_LABEL_NO_KEEP_IT), LABEL(MENU_LABEL_YES_DELETE)}, YesDelete, NULL, NULL};
+bool Menu_AskingDelete(int *save) {
+    *save = g_questionSave;
+    return g_menuAsking == &kAskDelete;
+}
 bool g_menuQuit; // Esc on the Quit screen: the prototype ends (a fullscreen window has no close box)
 // What the voice says on the game menu until the cursor moves: "Game saved." (1997 showed a
 // brief overlay after a save, ShowGameSaveResult).
