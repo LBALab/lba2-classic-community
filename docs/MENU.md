@@ -104,6 +104,8 @@ The main menu uses a template → build → drive flow:
 
 Flow: `RealGameMainMenu` (template) → `BuildGameMainMenu(firstloop)` → `GameMainMenu` (filtered) → `DoGameMenu(GameMainMenu)` → returns 70–75 or 1000.
 
+With `menu_system` on lba2cc, `ChooseInGameMenu` hands `GameMainMenu` to the new menu instead (`Options_RunGameMenu`, [SOURCES/OPTIONS/](../SOURCES/OPTIONS/)). It returns the same numbers, and `MainGameMenu` carries the choice out either way.
+
 ## Submenus
 
 - **Options** (`OptionsMenu`): top-level submenu for Display, Sound volume, Choose language, Advanced options, and Controls. Reuses original `TEXT.HQR` labels where they already exist and keeps custom localized labels for new submenu concepts. Controls groups gameplay keyboard/gamepad remapping. Calls `GereDisplayMenu()`, `GereVolumeMenu()`, `GereLanguageMenu()`, `GereAdvancedOptionsMenu()`, and `GereControllerMenu()`. Calls `SetDetailLevel()` on exit.

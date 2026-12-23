@@ -1,16 +1,19 @@
-// lba2cc's answers to the doors whose pages have not come over yet: the game and its saves
-// (OPTIONS_GAME.H; the game menu, Load game and Save game), Keys and buttons
-// (OPTIONS_BINDINGS.H, the menu plan's M6) and What's new (OPTIONS_WHATSNEW.H, M5). The loop
-// names them, so they are answered; none of their pages is reachable here but Keys and
-// buttons' stand-in, which the run loop closes before it is drawn, and each answer gives way
-// to the real one in the step that brings its page.
+// lba2cc's answers to the game door (OPTIONS_GAME.H) and to the doors whose pages have not come
+// over yet: Keys and buttons (OPTIONS_BINDINGS.H, the menu plan's M6) and What's new
+// (OPTIONS_WHATSNEW.H, M5). The loop names those, so they are answered; none of their pages is
+// reachable here but Keys and buttons' stand-in, which the run loop closes before it is drawn,
+// and each answer gives way to the real one in the step that brings its page.
 //
-// One of them does work: the menu closes on the game. Leaving the new menu's first page plays
-// (OPTIONS_MENU.CPP Pop, then Play), and here playing is going back to where OptionsMenu was
-// called from: Options_Run's loop ends when Game_Playing() says so.
+// The game door notes what the player chose and does nothing else: the menu closes, and
+// MainGameMenu carries the choice out, as it does for today's menu (Options_RunGameMenu). So
+// playing here is going back to where the menu was called from: the run loop ends when
+// Game_Playing() or Game_QuitShown() says so. Load game and Save game have no page of their own
+// yet: their stand-ins close on today's screens, so the saves are not asked for here.
+#include "OPTIONS_ANSWER.H"
 #include "OPTIONS_BINDINGS.H"
 #include "OPTIONS_GAME.H"
 #include "OPTIONS_HOST.H"
+#include "OPTIONS_RUN.H"
 #include "OPTIONS_UI.H"
 #include "OPTIONS_WHATSNEW.H"
 
@@ -18,20 +21,44 @@
 #include <string.h>
 
 static bool s_closed;
+static bool s_quit;
+static S32 s_choice = GAME_CHOICE_BACK;
 
-void Game_Start() { s_closed = false; }
+// The Options opened alone (Options_Run) are left back to where they were opened from, never to
+// a new game, so a game is said to go on; the game menu says whether one does.
+static bool s_onGameMenu;
+static bool s_inGame = true;
+static U8 s_picture[SAVE_PICTURE_W * SAVE_PICTURE_H];
+static bool s_havePicture;
+
+void Options_GameMenuBegin(bool inGame) {
+    s_onGameMenu = true;
+    s_inGame = inGame;
+    // In a game no picture is shown, and the save need not be read.
+    s_havePicture = !inGame && Options_GameOffers(GAME_CHOICE_RESUME) && Options_GamePicture(s_picture);
+}
+S32 Options_GameMenuEnd() {
+    s_onGameMenu = false;
+    s_inGame = true;
+    s_havePicture = false;
+    return s_choice;
+}
+const U8 *Options_GameMenuPicture() { return s_havePicture ? s_picture : NULL; }
+
+void Game_Start() {
+    s_closed = s_quit = false;
+    s_choice = GAME_CHOICE_BACK;
+}
 void Game_Play() { s_closed = true; }
 bool Game_Playing() { return s_closed; }
 void Game_Stop() { s_closed = false; }
 
-// The menu opens over a game the player is in, or over the game menu before one; either way
-// the Options are left back to where they were opened from, never to a new game.
-bool Game_InProgress() { return true; }
-bool Game_CanResume() { return true; }
-bool Game_HaveCurrent() { return false; }
-bool Game_HaveSaves() { return false; }
+bool Game_InProgress() { return s_inGame; }
+bool Game_CanResume() { return s_inGame || Options_GameOffers(GAME_CHOICE_RESUME); }
+bool Game_HaveCurrent() { return s_havePicture; }
+bool Game_HaveSaves() { return s_onGameMenu && Options_GameOffers(GAME_CHOICE_LOAD); }
 bool Game_HaveAutosave() { return false; }
-bool Game_Unsaved() { return false; }
+bool Game_Unsaved() { return Options_GamePlayUnsaved(s_inGame); }
 int Game_SaveCount() { return 0; }
 const char *Game_SaveName(int i) {
     (void)i;
@@ -40,9 +67,9 @@ const char *Game_SaveName(int i) {
 const char *Game_AutosaveName() { return ""; }
 int Game_PlayingSave() { return -1; }
 const char *Game_PlayingWhat() { return ""; }
-void Game_New() {}
+void Game_New() { s_choice = GAME_CHOICE_NEW; }
 void Game_Load(int save) { (void)save; }
-void Game_ResumeCurrent() {}
+void Game_ResumeCurrent() { s_choice = GAME_CHOICE_RESUME; }
 int Game_Save(int over) {
     (void)over;
     return -1;
@@ -51,8 +78,11 @@ void Game_DeleteSave(int i) { (void)i; }
 void Game_MenuKey() {}
 void Game_PageKey() {}
 void Game_NextScene() {}
-void Game_Quit() {}
-bool Game_QuitShown() { return false; }
+void Game_Quit() {
+    s_choice = GAME_CHOICE_QUIT;
+    s_quit = true;
+}
+bool Game_QuitShown() { return s_quit; }
 void Game_StartAgain() {}
 void Game_NoteSaved() {}
 bool Game_JustSaved() { return false; }
