@@ -11,6 +11,7 @@
 
 #include <assert.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 // The kinds of row (OPTIONS_PARTS.H RowKind). The menu's own are set as it starts (SetOwnKinds);
@@ -87,6 +88,10 @@ static const Question kAskReset = {"reset", LABEL(MENU_LABEL_CONFIRM_SETTINGS_RE
 static const Question kAskNewGame = {"new game", LABEL(MENU_LABEL_CONFIRM_NEW_GAME), HELP(MENU_HELP_ASK_NEW_GAME), {LABEL(MENU_LABEL_NO_KEEP_MY_GAME), LABEL(MENU_LABEL_YES_START_AGAIN)}, YesNewGame, NULL, NULL};
 static const Question kAskSaveOver = {"save over", LABEL(MENU_LABEL_CONFIRM_SAVE), HELP(MENU_HELP_ASK_SAVE_OVER), {LABEL(MENU_LABEL_NO_KEEP_IT), LABEL(MENU_LABEL_YES_SAVE_OVER)}, YesSaveOver, NULL, NULL};
 static const Question kAskDelete = {"delete", LABEL(MENU_LABEL_CONFIRM_DELETE), HELP(MENU_HELP_ASK_DELETE), {LABEL(MENU_LABEL_NO_KEEP_IT), LABEL(MENU_LABEL_YES_DELETE)}, YesDelete, NULL, NULL};
+bool Menu_AskingAboutSave(int *save) {
+    *save = g_questionSave;
+    return g_menuAsking == &kAskDelete || g_menuAsking == &kAskSaveOver;
+}
 bool g_menuQuit; // Esc on the Quit screen: the prototype ends (a fullscreen window has no close box)
 // What the voice says on the game menu until the cursor moves: "Game saved." (1997 showed a
 // brief overlay after a save, ShowGameSaveResult).
@@ -137,30 +142,33 @@ static bool RowShown(const Page &p, int i) {
     return !r.shown || r.shown();
 }
 
-// The rows a page shows, in order: their indices in its table.
-int Menu_ShownRows(int page, int *out) {
+// The rows a page shows, in order: their indices in its table. A page can be as long as it likes
+// (Load game has a row for every save), so each page's list grows to its longest.
+const int *Menu_ShownRows(int page, int *count) {
+    static int *lists[P_COUNT];
+    static int rooms[P_COUNT];
     const Page &p = g_menuPages[page];
-    assert(p.count <= PAGE_ROWS_MAX && "PAGE_ROWS_MAX holds every page's rows");
-    int n = 0;
-    for (int i = 0; i < p.count; i++) {
-        if (!RowShown(p, i))
-            continue;
-        if (n == PAGE_ROWS_MAX) { // the rows past it are not shown
-            static bool said[P_COUNT];
-            if (!said[page])
-                Menu_Trace("problem page %s shows more than %d rows (PAGE_ROWS_MAX)", MenuText_En(p.name), (int)PAGE_ROWS_MAX);
-            said[page] = true;
-            break;
+    if (rooms[page] < p.count) {
+        int *grown = (int *)realloc(lists[page], (size_t)p.count * sizeof(int));
+        if (grown) {
+            lists[page] = grown;
+            rooms[page] = p.count;
+        } else {
+            Menu_Trace("problem page %s has no room for its %d rows", MenuText_En(p.name), p.count);
         }
-        out[n++] = i;
     }
-    return n;
+    int n = 0;
+    for (int i = 0; i < p.count && n < rooms[page]; i++)
+        if (RowShown(p, i))
+            lists[page][n++] = i;
+    *count = n;
+    return lists[page];
 }
 
 // Where a row is among the rows its page shows: 0 the first; -1 when it is not shown.
 int Menu_Position(int page, int row) {
-    int shown[PAGE_ROWS_MAX];
-    const int n = Menu_ShownRows(page, shown);
+    int n;
+    const int *shown = Menu_ShownRows(page, &n);
     for (int i = 0; i < n; i++)
         if (shown[i] == row)
             return i;
@@ -215,8 +223,9 @@ const Row *Menu_CursorRow() {
 int Menu_TopPage() { return g_menuDepth ? g_menuStack[g_menuDepth - 1].page : -1; }
 int Menu_TopRow() { return Menu_Top().row; }
 int Menu_TopShownCount() {
-    int shown[PAGE_ROWS_MAX];
-    return Menu_ShownRows(Menu_TopPage(), shown);
+    int n;
+    Menu_ShownRows(Menu_TopPage(), &n);
+    return n;
 }
 int &Menu_Scroll() { return g_menuScroll; }
 
@@ -234,6 +243,10 @@ void Menu_LegendFor(const Row *r, const char **keys, MenuText *words, int *n) {
         Menu_QuestionLegend(keys, words, n);
         return;
     }
+    // A message about a save (saved, failed, damaged, a name taken) takes the strip whole until the
+    // cursor moves or the name does: beside the legend it has no room at 640x480.
+    if (g_menuNote.from != TEXT_NONE)
+        return;
     if (r) {
         if (Menu_KindOf(*r).legend) {
             Menu_KindOf(*r).legend(*r, keys, words, n);
@@ -247,7 +260,9 @@ void Menu_LegendFor(const Row *r, const char **keys, MenuText *words, int *n) {
     keys[*n] = "Esc";
     // In play the game menu's Esc goes back to the game: the legend says so, as its first row
     // does (no corner Back there either).
-    words[(*n)++] = g_menuDepth == 1 && Menu_TopPage() == P_MAIN ? LABEL(MENU_LABEL_LEGEND_RESUME) : LABEL(MENU_LABEL_LEGEND_BACK);
+    words[(*n)++] = Menu_Naming()                                  ? LABEL(MENU_LABEL_CANCEL)
+                    : g_menuDepth == 1 && Menu_TopPage() == P_MAIN ? LABEL(MENU_LABEL_LEGEND_RESUME)
+                                                                   : LABEL(MENU_LABEL_LEGEND_BACK);
 }
 
 static char g_helpBuf[256]; // a kind's built help (the undo rows'), already in the Text language
@@ -458,10 +473,13 @@ static void NewGame() {
     Play();
 }
 
-// A named save (i >= 0) or the autosave (i < 0).
+// A named save (i >= 0) or the autosave (i < 0). One that cannot be loaded is refused, and the
+// strip says so until the cursor moves.
 static void LoadSave(int i) {
-    Game_Load(i);
-    Play();
+    if (Game_Load(i))
+        Play();
+    else
+        g_menuNote = HELP(MENU_HELP_SAVE_DAMAGED);
 }
 
 // Resume game at a start: the current save.
@@ -470,12 +488,22 @@ static void ResumeCurrent() {
     Play();
 }
 
-// Load game and Save game open as 1997's ChoosePlayerName does: on the save the game in play
-// came from or was last saved as, otherwise on the last row (AUTOSAVE, or New save).
+static void Pop();
+
+// Load game opens as 1997's ChoosePlayerName does: on the save the game in play came from or was
+// last saved as, otherwise on the last row, AUTOSAVE. Save game opens on its last, New save, unless
+// it saves over without asking: then as 1997 too.
+static bool Asks() { return MenuSettings_Value(S_ASK_OVERWRITE) != 0; }
+static U32 g_listOpenedAt;
 static void OpenList(int page) {
     Menu_Push(page);
+    g_listOpenedAt = Host_TimeMs();
+    if (!Menu_TopShownCount()) { // the saves went from the folder meanwhile
+        Pop();
+        return;
+    }
     Place &t = g_menuStack[g_menuDepth - 1];
-    const int at = Game_PlayingSave();
+    const int at = page == P_SAVE && Asks() ? -1 : Game_PlayingSave();
     if (at >= 0) {
         t.row = at;
         return;
@@ -525,6 +553,7 @@ static void NoteSavedFromPlay() {
 static bool EscGoesBack() { return !(g_menuDepth == 1 && Menu_TopPage() == P_MAIN && !Game_InProgress()); }
 
 static void Pop() {
+    g_menuNote = NO_TEXT; // what it said was about this page
     if (g_menuDepth > 1) {
         Menu_Trace("close page=%s", MenuText_En(g_menuPages[Menu_TopPage()].name));
         g_menuDepth--;
@@ -570,19 +599,28 @@ void Menu_Init() {
 void Menu_OpenAlone(int page) {
     Menu_Init();
     g_menuDepth = 0;
-    Menu_Push(page);
+    if (page == P_LOAD || page == P_SAVE)
+        OpenList(page);
+    else
+        Menu_Push(page);
 }
 
 // What Yes does on each of the menu's questions.
 static void YesOriginal() { Presets_Apply(1); }
 static void YesReset() { MenuSettings_ResetAll(); }
 static void YesNewGame() { NewGame(); }
-static void YesSaveOver() {
-    Game_Save(g_questionSave);
+// Saved: back on the game menu's Save game row, as 1997 after a save, or in play. One that failed
+// leaves the page up, and the strip says so.
+static void Save(int over, const char *name) {
+    if (!Game_Save(over, name)) {
+        g_menuNote = HELP(MENU_HELP_SAVE_FAILED);
+        return;
+    }
     Pop();
     g_menuNote = HELP(MENU_HELP_GAME_SAVED);
     NoteSavedFromPlay();
 }
+static void YesSaveOver() { Save(g_questionSave, NULL); }
 static void YesDelete() {
     Game_DeleteSave(g_questionSave);
     if (Menu_TopPage() == P_LOAD && !Game_HaveSaves())
@@ -739,7 +777,7 @@ static void GameResume() {
         Play();
 }
 static void GameNew() {
-    if (Game_Unsaved()) // in play, or kept in current.lba from before a Quit
+    if (Asks() && Game_Unsaved()) // in play, or kept in current.lba from before a Quit
         Menu_Ask(&kAskNewGame);
     else
         NewGame();
@@ -785,13 +823,19 @@ static const char *AutosaveLabel(const Row &, int) { return Game_AutosaveName();
 static bool SaveShown(const Row &r) { return r.arg < Game_SaveCount(); }
 static void EnterSave(const Row &r) {
     g_questionSave = r.type == R_AUTOSAVE ? -1 : r.arg;
-    if (Menu_TopPage() == P_SAVE)
-        Menu_Ask(&kAskSaveOver); // a save would be lost
-    else
+    if (Menu_TopPage() == P_SAVE) {
+        g_menuNote = NO_TEXT;
+        if (Asks())
+            Menu_Ask(&kAskSaveOver); // a save would be lost
+        else
+            Save(g_questionSave, NULL);
+    } else
         LoadSave(g_questionSave); // no question: choosing a save on Load game is the choice,
                                   // and runners load often (AUTOSAVE keeps the last scene)
 }
+static MenuText SaveHelp(const Row &) { return g_menuNote; }
 static void SaveDel(const Row &r) {
+    g_menuNote = NO_TEXT;
     g_questionSave = r.arg;
     Menu_Ask(&kAskDelete);
 }
@@ -805,12 +849,73 @@ static void AutosaveLegend(const Row &, const char **keys, MenuText *words, int 
     keys[*n] = "Enter";
     words[(*n)++] = LABEL(MENU_LABEL_LOAD); // the autosave cannot be deleted
 }
+
+// New save: with a keyboard the player types its name in the row, without one the game names it.
+enum { NAME_MAX_CHARS = 64,    // the file format holds 100
+       NAME_MAX_WIDTH = 460 }; // as the 1997 field
+static bool g_naming;
+static char g_name[NAME_MAX_CHARS + 1];
+bool Menu_Naming() { return g_naming; }
+bool Menu_NameEmpty() { return g_naming && !g_name[0]; }
+void Menu_StopNaming() { g_naming = false; }
 static void EnterNewSave(const Row &) {
-    Game_Save(-1);
-    Pop(); // back on the game menu's Save game row, as 1997 after a save
-    g_menuNote = HELP(MENU_HELP_GAME_SAVED);
-    NoteSavedFromPlay();
+    g_menuNote = NO_TEXT;
+    if (!Host_CanType()) {
+        Save(-1, NULL);
+        return;
+    }
+    g_naming = true;
+    g_name[0] = 0;
+    Host_StartTyping();
+    Menu_Trace("name a save");
 }
+static void TypeName(S32 key) {
+    const size_t n = strlen(g_name);
+    if (key == TYPED_BACK) {
+        if (n)
+            g_name[n - 1] = 0;
+    } else if (key != TYPED_OTHER && !strchr("<>:\"|\\/", (int)key) && n < NAME_MAX_CHARS) { // IsValidChar (COMMON.H)
+        g_name[n] = (char)key;
+        g_name[n + 1] = 0;
+        if (Ui_TextWidthAsIs(g_name) > NAME_MAX_WIDTH)
+            g_name[n] = 0;
+    }
+    g_menuNote = NO_TEXT;
+}
+void Menu_NameKeys() {
+    // Enter and Esc by the menu's own keys, so the pad's and the legend's do too; a letter types,
+    // though the player's Menus key may be that letter.
+    bool typed = false;
+    for (S32 key = Host_Typed(); key; key = Host_Typed()) {
+        if (key != TYPED_OTHER)
+            typed = true;
+        TypeName(key);
+    }
+    if (typed)
+        return;
+    if (Host_Pressed(KEY_ESC)) {
+        g_naming = false;
+        g_menuNote = NO_TEXT;
+        Menu_Trace("name cancelled");
+    } else if (Host_Pressed(KEY_ENTER)) {
+        if (!Game_NameFree(g_name)) {
+            if (g_name[strspn(g_name, " ")]) // with nothing typed, the field still asks for a name
+                g_menuNote = HELP(MENU_HELP_NAME_TAKEN);
+            Menu_Trace("name refused");
+            Game_ErrorSound();
+            return;
+        }
+        g_naming = false;
+        Save(-1, g_name);
+    }
+}
+// The empty field asks for the name: beside the legend the strip has no room for it at 640x480.
+static const char *NewSaveLabel(const Row &r, int lang) {
+    if (g_naming && g_name[0])
+        return g_name;
+    return MenuText_In(g_naming ? LABEL(MENU_LABEL_TYPE_A_NAME) : r.label, lang);
+}
+static void NewSaveShow(const Row &, int, RowShow *s) { s->save = SHOW_NEW_SAVE; }
 static void NewSaveLegend(const Row &, const char **keys, MenuText *words, int *n) {
     keys[*n] = "Enter";
     words[(*n)++] = LABEL(MENU_LABEL_SAVE);
@@ -890,7 +995,7 @@ static void ActionShow(const Row &r, int, RowShow *s) {
     s->inColumn = true;
 }
 
-// On Load game, the save under the cursor's picture.
+// The picture of the save under the cursor.
 static void SaveShow(const Row &r, int, RowShow *s) { s->save = r.arg; }
 static void AutosaveShow(const Row &, int, RowShow *s) { s->save = -1; }
 
@@ -906,9 +1011,10 @@ static const RowKind kPresetChoiceKind = {EnterPresetChoice, NULL, NULL, NULL, P
 static const RowKind kUndoKind = {EnterUndo, NULL, NULL, NULL, NULL, NULL, UndoHelp, NULL};
 static const RowKind kActionKind = {EnterAction, NULL, NULL, NULL, ActionLegend, NULL, NULL, NULL, NULL, ActionShow};
 static const RowKind kGameKind = {EnterGame, NULL, NULL, NULL, GameLegend, NULL, GameHelp, NULL};
-static const RowKind kSaveKind = {EnterSave, NULL, SaveDel, NULL, SaveLegend, SaveLabel, NULL, SaveShown, NULL, SaveShow};
-static const RowKind kNewSaveKind = {EnterNewSave, NULL, NULL, NULL, NewSaveLegend, NULL, NULL, NULL};
-static const RowKind kAutosaveKind = {EnterSave, NULL, NULL, NULL, AutosaveLegend, AutosaveLabel, NULL, NULL, NULL,
+static const RowKind kSaveKind = {EnterSave, NULL, SaveDel, NULL, SaveLegend, SaveLabel, SaveHelp, SaveShown, NULL, SaveShow};
+static const RowKind kNewSaveKind = {EnterNewSave, NULL, NULL, NULL, NewSaveLegend, NewSaveLabel, SaveHelp, NULL, NULL,
+                                     NewSaveShow};
+static const RowKind kAutosaveKind = {EnterSave, NULL, NULL, NULL, AutosaveLegend, AutosaveLabel, SaveHelp, NULL, NULL,
                                       AutosaveShow};
 static const RowKind kHeadingKind = {NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, HeadingShow};
 
@@ -934,12 +1040,17 @@ void Menu_Activate(const Row &r) {
 }
 
 void Menu_Back() { Pop(); }
-void Menu_TopRowTo(int row) { g_menuStack[g_menuDepth - 1].row = row; }
+void Menu_TopRowTo(int row) {
+    Place &t = g_menuStack[g_menuDepth - 1];
+    if (t.row != row)
+        g_menuNote = NO_TEXT;
+    t.row = row;
+}
 
 static void Move(int dir) {
     Place &t = Menu_Top();
-    int shown[PAGE_ROWS_MAX];
-    const int n = Menu_ShownRows(t.page, shown);
+    int n;
+    const int *shown = Menu_ShownRows(t.page, &n);
     if (n <= 0)
         return;
     int at = Menu_Position(t.page, t.row);
@@ -1013,6 +1124,7 @@ void Menu_CursorToPage(int page, int row) {
     if (t.row == row || row < 0 || row >= g_menuPages[page].count || !RowShown(g_menuPages[page], row))
         return;
     t.row = row;
+    g_menuNote = NO_TEXT;
     const Row *r = Menu_CursorRow();
     Menu_Trace("cursor %s (pointer)", r ? (r->type == R_PRESET_ROW ? "preset row" : Menu_RowLabel(*r, 0)) : "-");
 }
@@ -1167,6 +1279,11 @@ static void UpdatePointer() {
             Host_PressNow(Game_QuitShown() ? KEY_ENTER : KEY_ESC);
         else if (in.rightPressed && g_menuConsole)
             Host_PressNow(KEY_ESC);
+        return;
+    }
+    // The second click of a double click on Save Game is not one on the save that came under it.
+    if (in.pressed && Menu_TopPage() == P_SAVE && !Asks() && Host_TimeMs() - g_listOpenedAt < 400) {
+        g_pressOn = false;
         return;
     }
     if (in.moved && at && !in.held)

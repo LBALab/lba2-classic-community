@@ -168,6 +168,14 @@ S32 GetAscii() {
     return 0;
 }
 
+S32 GetKeyAscii(U32 key) {
+    const S32 code = (S32)g_platform.input.keycode((S32)key, PLATFORM_KMOD_NONE);
+
+    if (code >= 'a' && code <= 'z' && (CheckKey(PLATFORM_SCANCODE_LSHIFT) || CheckKey(PLATFORM_SCANCODE_RSHIFT)))
+        return code - 'a' + 'A';
+    return code;
+}
+
 S32 CheckKey(U32 key) {
     return ((key) < 256 ? TabKeys[(key)] & 0x80
                         : TabKeys[256 - 32 + ((key) >> 3)] & (1 << ((key) & 7)));

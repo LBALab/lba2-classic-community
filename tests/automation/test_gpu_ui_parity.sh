@@ -47,6 +47,9 @@ trap 'rm -rf "$WORK"; _lib_cleanup' EXIT
 
 # capture <tag> <Renderer cfg value> <verb...>: one run, its own user folder, a ui verb's
 # capture (or the plain screenshot when the verb is "plain"). MENU_SYSTEM picks the menu.
+# The rain is hidden: a drop starts again when it meets the depth buffer, drawing from the game's
+# random numbers, and those also time the storm's lightning. With rain each renderer has its own
+# flashes, and a capture taken in one shows the scene in the lightning's palette.
 capture() {
     local tag=$1 renderer=$2 ud="$WORK/user-$1" png="$WORK/$1.png"
     shift 2
@@ -59,7 +62,7 @@ capture() {
     [ "$1" = cinema-dialog ] && what=(--exec-at 60 "cinema 1" --exec-at 160 "ui dialog 1 $(engine_path "$png")")
     timeout "$LBA2_TEST_TIMEOUT" "$LBA2_BIN" --headless-gpu --no-autosave ${NO_PACE[@]+"${NO_PACE[@]}"} \
         --user-dir "$(engine_path "$ud")" --language English --resolution 640x480 --fixed-dt 16 \
-        --load "$(engine_path "$LBA2_TEST_SAVE")" "${what[@]}" --tick 400 \
+        --load "$(engine_path "$LBA2_TEST_SAVE")" --exec "hide rain" "${what[@]}" --tick 400 \
         --exit >"$WORK/$tag.log" 2>&1 || fail "$tag: non-zero exit ($?)"
     [ -s "$png" ] || fail "$tag: no capture"
     if [ "$renderer" != 0 ]; then

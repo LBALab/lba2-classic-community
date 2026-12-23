@@ -61,7 +61,8 @@ Order in [SOURCES/SAVEGAME.CPP](../SOURCES/SAVEGAME.CPP) (retail path):
 3. If compressing: reserve **4 bytes** for plaintext size (`sizefile`), remember `memoptr`.
 4. Write **160×120** screenshot bytes, then **`SaveContexte(savetimerrefhr)`** (full game state).
 5. Append **`ValidePos` / `LastValidePos`**; if `!ValidePos`, append **`ValideCube`**, **`SizeOfBufferValidePos`**, and **`BufferValidePos`**.
-6. If compressing: LZSS-compress the block from `memoptr` onward, patch **`sizefile`**, write file with **`Save()`**.
+6. If compressing: LZSS-compress the block from `memoptr` onward, patch **`sizefile`**.
+7. Write the file with **`SaveReplace()`**: `saving.tmp` beside it, then a rename over it, so a write that fails or stops leaves the old save whole.
 
 Constants: `NUM_VERSION`, `SAVE_COMPRESS`, `MASK_NUM_VERSION` in [SOURCES/COMMON.H](../SOURCES/COMMON.H).
 
@@ -69,11 +70,13 @@ Constants: `NUM_VERSION`, `SAVE_COMPRESS`, `MASK_NUM_VERSION` in [SOURCES/COMMON
 
 1. **`LoadSize`** — reads into **`Screen`** up to **`640×480 + RECOVER_AREA`** (see [SOURCES/MEM.CPP](../SOURCES/MEM.CPP)); larger files are rejected.
 2. Read **`NumVersion`**, **`NewCube`**, **`PlayerName`** (NUL-terminated in the file; reader is **bounded** by **`MAX_SIZE_PLAYER_NAME`**).
-3. If **`NumVersion & SAVE_COMPRESS`**: read **`sizefile`**, validate staging, copy compressed tail, **`ExpandLZ(..., mode 2)`** (matches `Compress_LZSS`).
-4. **`PtrSave += 160 * 120`** — skip screenshot so the next reads align with **game context** offsets in this doc.
+3. If **`NumVersion & SAVE_COMPRESS`**: read **`sizefile`**, validate staging, copy compressed tail, **`SaveLoadExpandLZ`** (`ExpandLZ` with blocks of 2 and up, matching `Compress_LZSS`, and bounded). The read limit is then the end of what was expanded.
+4. **`SaveLoadPayloadIsWhole`** walks the rest by its counts, changing nothing; a file that ends too soon is refused here. Then **`PtrSave += 160 * 120`** — skip screenshot so the next reads align with **game context** offsets in this doc.
 5. **`LoadContexte(&savetimerrefhr)`** — restores globals through camera / buggy / ardoise / `VueCamera`; returns **`flaginit`** (`0`/`1`) or **`-1`** on stream/bounds failure (see [Version compatibility](#version-compatibility)).
-6. Read valid-position tail: **`ValidePos` / `LastValidePos`**, optional **`BufferValidePos`** blob.
+6. Read valid-position tail (not when `flaginit` is set: `LoadContexte` stopped before it): **`ValidePos` / `LastValidePos`**, optional **`BufferValidePos`** blob.
 7. Restart music, palette, **`CameraCenter(0)`**, restore timer from save, **`SaveTimer()`**. **`LoadGame`** returns **`flaginit`** to **`ChangeCube`**, which stores it in **`flagload`**.
+
+Before any of this the menus, the console's `load`, and `--load` ask **`LoadGameCheck`**, the same walk over the file `GamePathname` names, because `InitGame(-1)` lets the running game go. A save it refuses is logged, and the game goes on.
 
 Partial loaders (`LoadGameScreen`, `LoadGamePlayerName`, `LoadGameNumCube`) use the same header (+ optional decompress where applicable) but only consume a prefix of the stream.
 
@@ -254,9 +257,9 @@ The full `SaveContexte` / `LoadContexte` continues with patches, extras, zones, 
 
 ## Screenshot
 
-Generated at save time in `SaveGame()`:
+Generated at save time in `SaveGame()`, from `Log`, by `SavePictureOf()`, which also makes the picture the new menu shows on New save:
 
-1. `ScaleBox(0, 0, 639, 479, Log, 0, 0, 159, 119, BufSpeak+50000L)` – downsample 640×480 frame to 160×120
+1. `ScaleBox` – downsample the whole frame to 160×120, in `ImageStaging`
 2. `SaveBlock` – copy to temp buffer
 3. `RemapPicture` – remap palette to game palette
 4. `LbaWrite` – write 19200 bytes to file
@@ -291,10 +294,11 @@ After reading the stored **`Checksum`**, the engine compares it to the runtime *
 **`LoadGame`** returns that value into **`flagload`** in **`ChangeCube`** ([SOURCES/OBJECT.CPP](../SOURCES/OBJECT.CPP)):
 
 ```text
-if (flagload < 0 || !flagload) InitLoadedGame(); else LoadFile3dObjects();
+if (flagload == LOADGAME_ERR_CONTEXT) /* the scene is loaded again, afresh */;
+else if (!flagload) InitLoadedGame(); else LoadFile3dObjects();
 ```
 
-So **`flagload == 0`** (falsy → **`InitLoadedGame()`**) is the **usual** full load path; **`flagload < 0`** means **`LoadContexte`** hit a **stream truncation / bounds error** (issue #62) and also falls back to **`InitLoadedGame()`**; **non-zero positive `flagload`** skips **`InitLoadedGame`** and uses **`LoadFile3dObjects()`** only (extended state was already reconciled inside `LoadContexte`). **`LoadGameOldVersion`** returns **`TRUE`** (non-zero), so it always takes the **`LoadFile3dObjects()`** branch after the minimal restore.
+So **`flagload == 0`** (falsy → **`InitLoadedGame()`**) is the **usual** full load path; **`LOADGAME_ERR_CONTEXT`** means the file could not be read whole (issues #62 and #947), and the scene then starts as if walked into; **non-zero positive `flagload`** skips **`InitLoadedGame`** and uses **`LoadFile3dObjects()`** only (extended state was already reconciled inside `LoadContexte`). **`LoadGameOldVersion`** returns **`TRUE`** (non-zero), so it always takes the **`LoadFile3dObjects()`** branch after the minimal restore.
 
 ### Version mismatch and `LoadGameOldVersion`
 
@@ -330,10 +334,11 @@ Goals: **portable saves** (a 64-bit build writes the same 32-bit wire a 32-bit b
 | Field / region | Limit | Behavior on violation | Notes |
 |----------------|-------|------------------------|-------|
 | Whole `.lba` file | `640×480 + RECOVER_AREA` (`SaveLoadScreenBufferBytes`) | **Reject** | `LoadSize` caps the read; oversize files never touch the parser. |
+| A save cut short | The bytes the file holds, not the buffer's size | **Reject** | `SaveLoadPayloadIsWhole` walks both layouts before anything is changed. The 32-bit one has to fit; the 64-bit one has to end where the file does, because a cut 32-bit save can seem to fit it. Damage that leaves every size as it was cannot be seen: the format has no checksum. |
 | Player name (header) | `MAX_SIZE_PLAYER_NAME` + NUL | **Reject** | Bounded scan; missing NUL → fail clean. |
-| `sizefile` + compressed tail | Buffer geometry | **Reject** | `SaveLoadValidateCompressedStaging` runs before `ExpandLZ` staging memcpy. |
+| `sizefile` + compressed tail | Buffer geometry | **Reject** | `SaveLoadValidateCompressedStaging` runs before the staging copy; `SaveLoadExpandLZ` stops where the input ends and at a block that points before the output. |
 | `LoadContexte` cursor | `SaveLoadSetReadLimit(end)` | **Reject** with `SAVELOAD_CTX_ERR` (-1) | Bounded `LbaRead*` macros propagate the error out. |
-| `NbObjets` | `MAX_OBJETS` (100) | **Reject** | Range check; pre-check room for `nb * max(wire_stride, native_stride)` so neither read below can overrun. |
+| `NbObjets` | `MAX_OBJETS` (100) | **Reject** | Range check; pre-check room for the narrowest stride the records can have (the wire one, unless native is forced): the wider one refuses good data with little after its objects (#927). The reads are bounded either way. |
 | Per-object stride | `304` native or `276` wire | **Native-first** | Read the native (wider) stride first; on `IndexFile3D` validation failure rewind and retry wire. Reading the wider record first fails-safe on shorter wire data (a native-first read never spuriously commits wire, avoiding the `LoadFile3D(garbage)` SIGSEGV a wire-first read hits on ambiguous native saves). Native read warns + migrates on next save. Both fail: `SAVELOAD_CTX_ERR`. `LBA2_SAVE_LOAD_ABI` (`32`/`64`) forces a path. |
 | `T_OBJ_3D` blob (32-bit wire) | 136 bytes | **Migrate** | `T_OBJ_3D_WIRE32` decode + `SavegameObj3dFromWire32` field-by-field copy with pointer fields zeroed. |
 | `NbPatches` | `MAX_PATCHES` (500) | **Reject** | Range check before patch loop. |
@@ -347,7 +352,7 @@ Goals: **portable saves** (a 64-bit build writes the same 32-bit wire a 32-bit b
 | Flow dots `wbyte2` | `MAX_FLOW_DOTS` (100) | **Reject** | Upper bound. |
 | Valid-pos tail `SizeOfBufferValidePos` | `SIZE_BUFFER_VALIDE_POS` | **Reject** | Checked in `LoadGame`. |
 | Checkpoint `LoadContexte` | `BufferValidePos` allocation | **Reject** | [SOURCES/VALIDPOS.CPP](../SOURCES/VALIDPOS.CPP) sets the read limit before calling. |
-| Post-load branch | `OBJECT.CPP::ChangeCube` | **Fail safe** | `flagload == LOADGAME_ERR_CONTEXT` → skip `InitLoadedGame` *and* `CheckProtoPack`. Other negative / falsy returns still take the legacy `InitLoadedGame` path. |
+| Post-load branch | `OBJECT.CPP::ChangeCube` | **Fail safe** | `flagload == LOADGAME_ERR_CONTEXT` → the scene is loaded again and starts afresh: the objects may be half the save's, with neither half set up. |
 
 DEBUG / `NumVersion` < 34 extra fields are unchanged (still only in DEBUG / TEST / EDIT builds).
 
@@ -359,13 +364,13 @@ To extend the save format with a new global / count / sub-array, the pattern is:
 2. **For counts**: add a `MAX_<THING>` constant (or reuse an existing one) and gate the loop with the matching range check immediately after `LbaReadLong(NbThing)`. Add a row to the Format-hardening table above. The bounded `LbaRead*` macros in `LoadContexte` already propagate `SAVELOAD_CTX_ERR` on overrun, so you don't need a manual room check unless you're sizing a multi-element read in advance (e.g., the per-object room pre-check before the object read).
 3. **For offset-into-buffer fields** (like patch `Offset`/`Size`): validate against the destination buffer size (e.g., `PtrSceneMem`) **before** any write into the buffer.
 4. **For pointer-bearing structs**: prefer not to `LbaRead`/`LbaWrite` whole-struct memcpy — those are exactly the fields the 32-bit-vs-64-bit ABI hazard (above) bites. If you must, document the exact field layout next to the read, like `T_OBJ_3D_WIRE32`.
-5. **Test it.** For a change to one of the wire structs, add golden / round-trip coverage in [tests/save_wire/](../tests/save_wire/) (the compile-time size locks there break the build on a size drift). For a new pure bounds helper, add a Layer-1 case to [tests/savegame/test_load_bounds.cpp](../tests/savegame/test_load_bounds.cpp). For end-to-end, drive a real save through `lba2cc --save-load-test <path>` (see Tooling below) before and after the change and confirm the corpus matrix is unchanged.
+5. **Test it.** For a change to one of the wire structs, add golden / round-trip coverage in [tests/save_wire/](../tests/save_wire/) (the compile-time size locks there break the build on a size drift). For a new field, add it to the lists in [tests/savegame/test_whole_save.cpp](../tests/savegame/test_whole_save.cpp), and to the sizes `SaveLoadWalk` counts (`SAVE_CTX_BEFORE_OBJETS`, `SAVE_CTX_AFTER_FLOWS`): the test fails when they differ from what `SaveContexte` writes. For a new pure bounds helper, add a Layer-1 case to [tests/savegame/test_load_bounds.cpp](../tests/savegame/test_load_bounds.cpp). For end-to-end, drive a real save through `lba2cc --save-load-test <path>` (see Tooling below) before and after the change and confirm the corpus matrix is unchanged.
 
-### Still future / larger change
+### Tested without game data
 
-- **Layer-2 host fixture test**: a full-payload `SaveContexte` / `LoadContexte` round-trip driven on synthetic state (no retail data, no engine boot). The three wire converters already have unit + fuzz coverage in [tests/save_wire/](../tests/save_wire/); this would close the remaining gap between Layer-1 (helpers only) and Layer-3 (full engine, retail-bound; see [tests/savegame/corpus/](../tests/savegame/corpus/)) so CI catches whole-payload parse regressions.
+[tests/savegame/test_whole_save.cpp](../tests/savegame/test_whole_save.cpp) runs in CI. It makes up a game, writes it with `SaveContexte` and `SaveGame`, reads it back and compares; does the same for a single scene in a buffer of just its size, as `scene_keep` reads one; and checks that a save cut short at any point, or with a damaged count, is refused with the running game untouched. The menus' side is `tests/automation/test_damaged_saves.sh`.
 
-The portable canonical wire format that this section used to list as future work has landed; see [32-bit vs 64-bit and pointers](#32-bit-vs-64-bit-and-pointers).
+See [32-bit vs 64-bit and pointers](#32-bit-vs-64-bit-and-pointers) for the wire format.
 
 ## For save editors
 

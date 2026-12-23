@@ -185,7 +185,9 @@ To run only the console suite: `ctest -R test_console_ --output-on-failure`.
 
 ### 6. Host tests — savegame (`tests/savegame`)
 
-`tests/savegame/test_load_bounds.cpp` (issue #62) links [SOURCES/SAVEGAME_LOAD_BOUNDS.CPP](../SOURCES/SAVEGAME_LOAD_BOUNDS.CPP) and checks `SaveLoadValidateCompressedStaging` / `SaveLoadGuessObjectWireStride` on synthetic buffers — pure parser bounds, no retail game data. Built and run as part of `make test` / PR host jobs.
+`tests/savegame/test_load_bounds.cpp` (issue #62) links [SOURCES/SAVEGAME_LOAD_BOUNDS.CPP](../SOURCES/SAVEGAME_LOAD_BOUNDS.CPP) and checks `SaveLoadValidateCompressedStaging` and `SaveLoadExpandLZ` on synthetic buffers — pure parser bounds, no retail game data. Built and run as part of `make test` / PR host jobs.
+
+`tests/savegame/test_whole_save.cpp` (issue #947) links the engine's own [SOURCES/SAVEGAME.CPP](../SOURCES/SAVEGAME.CPP): a made-up game is saved, read back and compared, whole and one scene alone, and saves cut short or damaged are refused. `save_world.cpp` beside it has the globals the save code works on; a new one the save code uses goes there.
 
 `tests/savegame/corpus/` holds the Layer-3 driver scripts (`run_harness.py`, `build_manifest.py`) that exercise the real `lba2cc --save-load-test` flag against a directory of `.lba` saves; requires retail game data so it runs locally only. See `tests/savegame/corpus/README.md`.
 

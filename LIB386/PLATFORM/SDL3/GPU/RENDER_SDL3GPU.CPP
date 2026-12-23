@@ -98,7 +98,8 @@ static const S3ShaderBlob s3Dxil[] = {
 // scalars, all naturally 4-byte aligned, block sizes padded to 16.
 typedef struct S3ScreenParams {
     float screenScale[2];
-    float pad[2];
+    float rowShift;
+    float pad;
 } S3ScreenParams;
 
 typedef struct S3GpuParams {
@@ -123,7 +124,8 @@ typedef struct S3GpuParams {
     float dither;     /* 1 = the dithered Gouraud types' ordered dither */
     float texOffset;  /* textured modes: the texture's start in its atlas page */
     float groundTile; /* mode 0: the ground's tile size in texels, 0 = none */
-    float padEnd[3];  /* struct size stays a 16-byte multiple for SDL */
+    float targetH;    /* the scene target's height, for the dither's and TRAME's rows */
+    float padEnd[2];  /* struct size stays a 16-byte multiple for SDL */
 } S3GpuParams;
 
 /* Present params. Must match the std140 PresentParams block in
@@ -274,6 +276,7 @@ typedef struct S3DrawCmd {
     U32 firstVertex;
     U32 vertexCount;
     float screenScale[2];
+    float rowShift;
     S32 clipX0;
     S32 clipY0;
     S32 clipX1;
@@ -2112,8 +2115,8 @@ static void S3_FlushDraws(void) {
             }
             sp.screenScale[0] = cmd->screenScale[0];
             sp.screenScale[1] = cmd->screenScale[1];
-            sp.pad[0] = 0.0f;
-            sp.pad[1] = 0.0f;
+            sp.rowShift = cmd->rowShift;
+            sp.pad = 0.0f;
             SDL_BindGPUGraphicsPipeline(s_targetPass,
                                         s_clutPipelines[cmd->pipelineIndex]);
             SDL_PushGPUVertexUniformData(s_frameCmd, 0, &sp, sizeof(sp));
@@ -2182,6 +2185,7 @@ static void S3_DrawTriangles(const GpuVertex *verts, U32 vertexCount,
     cmd->vertexCount = vertexCount;
     cmd->screenScale[0] = params->screenScale[0];
     cmd->screenScale[1] = params->screenScale[1];
+    cmd->rowShift = params->rowShift;
     cmd->clipX0 = params->clipX0;
     cmd->clipY0 = params->clipY0;
     cmd->clipX1 = params->clipX1;
@@ -2210,9 +2214,9 @@ static void S3_DrawTriangles(const GpuVertex *verts, U32 vertexCount,
     cmd->params.dither = params->dither;
     cmd->params.texOffset = params->texOffset;
     cmd->params.groundTile = params->groundTile;
+    cmd->params.targetH = (float)s_targetH;
     cmd->params.padEnd[0] = 0.0f;
     cmd->params.padEnd[1] = 0.0f;
-    cmd->params.padEnd[2] = 0.0f;
 }
 
 //──────────────────────────────────────────────────────────────────────────

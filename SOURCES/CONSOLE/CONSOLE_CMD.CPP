@@ -159,9 +159,6 @@ static void cmd_load(int argc, const char *argv[]) {
     char pathname[ADELINE_MAX_PATH];
     struct dirent *file;
     DIR *dir;
-    S32 handle;
-    U8 wbyte;
-    S32 wlong;
     char playername[MAX_SIZE_PLAYER_NAME + 1];
     int foundByName = 0;
 
@@ -178,18 +175,8 @@ static void cmd_load(int argc, const char *argv[]) {
             if (ade_strcasestr(pathname, AUTOSAVE_FILENAME) != NULL || ade_strcasestr(pathname, CURRENTSAVE_FILENAME) != NULL)
                 continue;
             GetSavePath(pathname, ADELINE_MAX_PATH, file->d_name);
-            handle = OpenRead(pathname);
-            if (!handle)
+            if (!ReadSaveName(pathname, playername))
                 continue;
-            Read(handle, &wbyte, 1);
-            Read(handle, &wlong, sizeof(wlong));
-            S32 i = 0;
-            do {
-                Read(handle, &wbyte, 1);
-                playername[i++] = (char)wbyte;
-            } while (wbyte != 0 && i < (S32)(sizeof(playername) - 1));
-            playername[i] = '\0';
-            Close(handle);
             if (playername[0] && strcasecmp(playername, targetName) == 0) {
                 /* Found matching save by player name. */
                 GetSavePath(GamePathname, ADELINE_MAX_PATH, file->d_name);
@@ -229,6 +216,11 @@ static void cmd_load(int argc, const char *argv[]) {
         }
     }
 
+    if (!LoadGameCheck()) {
+        Console_Print("Save cut short or damaged, not loaded: %s", targetName);
+        return;
+    }
+
     Console_Close();
     FlagLoadGame = TRUE;
     LoadGameNumCube();
@@ -258,6 +250,11 @@ static void cmd_loadbug(int argc, const char *argv[]) {
     GetSavePath(GamePathname, ADELINE_MAX_PATH, relPath);
     if (!ExistsFileOrDir(GamePathname)) {
         Console_Print("Bug save not found: %s", safeName);
+        return;
+    }
+
+    if (!LoadGameCheck()) {
+        Console_Print("Bug save cut short or damaged, not loaded: %s", safeName);
         return;
     }
 
@@ -656,6 +653,19 @@ static void cmd_rec(int argc, const char *argv[]) {
 /* dumpstate [path]: the JSON snapshot --dump-state writes, on demand. The flag
    captures once as a bounded run ends; a session driven from outside wants one per
    probe, to diff two moments against each other rather than two whole runs. */
+static void cmd_framedump(int argc, const char *argv[]) {
+    if (argc < 2) {
+        Console_Print("Usage: framedump <folder> | framedump off");
+        return;
+    }
+    if (strcmp(argv[1], "off") == 0) {
+        Console_Print("framedump: %d frames written", Control_Framedump(NULL));
+        return;
+    }
+    Control_Framedump(argv[1]);
+    Console_Print("framedump: every frame shown goes to %s", argv[1]);
+}
+
 static void cmd_dumpstate(int argc, const char *argv[]) {
     static T_CAPTURE_SEQ seq = {0, 0};
     char path[ADELINE_MAX_PATH];
@@ -1636,9 +1646,6 @@ static void cmd_listsaves(int argc, const char *argv[]) {
     char pathname[ADELINE_MAX_PATH];
     struct dirent *file;
     DIR *dir;
-    S32 handle;
-    U8 wbyte;
-    S32 wlong;
     char playername[MAX_SIZE_PLAYER_NAME + 1];
     S32 nb = 0;
 
@@ -1658,18 +1665,10 @@ static void cmd_listsaves(int argc, const char *argv[]) {
         if (ade_strcasestr(pathname, AUTOSAVE_FILENAME) != NULL || ade_strcasestr(pathname, CURRENTSAVE_FILENAME) != NULL)
             continue;
         GetSavePath(pathname, ADELINE_MAX_PATH, file->d_name);
-        handle = OpenRead(pathname);
-        if (!handle)
+        if (!ReadSaveName(pathname, playername)) {
+            Console_Print("  %s (damaged)", file->d_name);
             continue;
-        Read(handle, &wbyte, 1);
-        Read(handle, &wlong, sizeof(wlong));
-        S32 i = 0;
-        do {
-            Read(handle, &wbyte, 1);
-            playername[i++] = (char)wbyte;
-        } while (wbyte != 0 && i < (S32)(sizeof(playername) - 1));
-        playername[i] = '\0';
-        Close(handle);
+        }
         Console_Print("  %s", playername[0] ? playername : file->d_name);
         nb++;
     }
@@ -1749,11 +1748,7 @@ static void res_do_switch(U32 newW, U32 newH) {
         Console_Print("%s", why);
         return;
     }
-    /* Revert has to put back what the player had chosen. ModeDesiredX/Y is
-       whatever the current scene renders at, which in an interior is smaller
-       than the choice. */
-    U32 prevW = 0, prevH = 0;
-    Res_BaseDimensions(&prevW, &prevH);
+    const U32 prevW = ModeDesiredX, prevH = ModeDesiredY;
     if (!Res_Switch(newW, newH)) {
         Console_Print("resolution: switch to %ux%u failed (see log).", newW, newH);
         return;
@@ -2930,6 +2925,10 @@ void Console_RegisterAll(void) {
                               "under recordings/ and `play` takes the last one recorded. "
                               "`verbose` records every value the state digest mixes, so a "
                               "divergence names the field and not only the tick.");
+    Console_RegisterCommandEx("framedump", cmd_framedump, "Write every frame shown as a PNG",
+                              "framedump <folder> | framedump off",
+                              "Writes 00001.png, 00002.png and so on into a folder that exists, "
+                              "one for each frame shown: fades, menus and zooms too. Slow.");
     Console_RegisterCommandEx("dumpstate", cmd_dumpstate, "Write the engine state as JSON",
                               "dumpstate [path]",
                               "Same snapshot as --dump-state, on demand rather than once at exit. "
@@ -2948,7 +2947,7 @@ void Console_RegisterAll(void) {
                               "Switch render resolution at runtime (no args = list)",
                               "resolution [<n> | WxH | native | --all]",
                               "No args lists recommended modes; <n> picks by index; WxH is arbitrary "
-                              "(W%8==0, range 320x200..1920x1024); native snaps to the current display; "
+                              "(W%8==0, range 640x480..1920x1080); native snaps to the current display; "
                               "--all expands the list with advanced modes. The switch applies to this "
                               "run only; lba2.cfg keeps the resolution the game boots at.");
 

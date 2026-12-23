@@ -58,6 +58,7 @@ static inline U32 DosAvailableMem(void) { return 0; }
 #include <stdarg.h>
 #include <dirent.h>
 #include <stdio.h>
+#include <GPU/GPURENDERER.H> /* the scene in the target, when a menu or a new game takes over */
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -380,6 +381,10 @@ void InitGame(int argc) {
         FlagLoadGame = TRUE;
         LoadGameNumCube();
     } else {
+        /* Under a GPU renderer the last game's scene is still in the target, and would show
+           through the black: it goes first. */
+        GpuRenderer_SetSceneClearIndex(0);
+        GpuRenderer_ClearFBO();
         FadeToBlack(PtrPal);
         Cls();
         BoxUpdate();
@@ -1038,19 +1043,11 @@ restartloop:
                     SaveGame(TRUE);
 #else
                     InitPlasmaMenu();
-                    if (ChoosePlayerName(42, FALSE, TRUE)) {
-                        NumVersion = NUM_VERSION | SAVE_COMPRESS;
-                        CopyScreen(Screen, Log);
-                        S32 saved = SaveGame(TRUE);
-                        FinishSaveRename(saved);
-                        // Match the main-menu Save path: resume samples for the
-                        // chime, then show "Game Saved" or "Save failed".
-                        // Without it the quick-save writes silently, so a
-                        // successful save looks identical to a failure.
-                        HQ_ResumeSamples();
-                        ShowGameSaveResult(saved);
-                    }
+                    /* Under a GPU renderer, the scene's own pixels behind the list (as MainGameMenu). */
+                    GpuRenderer_FlattenScene(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
+                    GameMenu_SaveFromPlay();
                     ClearPlasmaMenu();
+                    GpuRenderer_FlattenEnd(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
 #endif
                     RestoreClipWindow();
                     RestoreScreen();
@@ -1081,13 +1078,16 @@ restartloop:
                 UnsetClipWindow();
                 StopSpeak();
                 BackupScreen(TRUE);
+                /* Under a GPU renderer, the scene's own pixels behind the list, as for I_SAVE. */
+                GpuRenderer_FlattenScene(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
                 HQ_PauseSamples();
                 InitPlasmaMenu();
-                if (ChoosePlayerName(41, FALSE, FALSE)) {
+                if (GameMenu_ChooseSaveToLoad()) {
                     RestoreTimer();
 
                     StopMusic();
 
+                    GpuRenderer_FlattenEnd(NULL, NULL, (U32)ModeDesiredX, (U32)ModeDesiredY);
                     InitGame(-1);
                     ChangeCube();
 
@@ -1105,10 +1105,7 @@ restartloop:
 
                     BoxReset(); // pas de flip
 
-                    // In-game save zoom. Float to match the menu-driven sibling
-                    // (GAMEMENU MainGameMenu): 80 = SCREEN_SAVE_WIDTH/2 so X tracks
-                    // SAVE_THUMB_X, and Y floats with the rest of the UI. No-op at 640x480.
-                    ZoomSavedGame((S32)ModeDesiredX / 2 - 80, 10 + UI_VCENTER_OFS);
+                    GameMenu_ZoomLoaded(10 + UI_VCENTER_OFS);
 
                     FlagFade = FALSE;
                     RestartRainSample = TRUE;
@@ -1124,6 +1121,7 @@ restartloop:
                     NewCube = savenewcube;
                     ClearPlasmaMenu();
                     RestoreClipWindow();
+                    GpuRenderer_FlattenEnd(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
                     RestoreScreen();
                     InitDial(START_FILE_ISLAND + Island);
                     HQ_ResumeSamples();
@@ -2307,6 +2305,12 @@ static void register_crash_state(void) {
 #undef ADD_SIGNED
 #undef ADD_UNSIGNED
 
+/* After each frame is shown. */
+static void PresentDone(void) {
+    Perftrace_PresentEnd();
+    Control_FramedumpPresented();
+}
+
 /* Issue #62 host harness: --save-load-test <path> drives InitGame(-1) + ChangeCube()
  * and exits, so a driver script can run each save in a subprocess and capture
  * { exit_code, SAVE_LOAD_TEST stage lines }.  SaveLoadTestMode is declared in
@@ -2709,7 +2713,7 @@ int Lba2Main(int argc, char *argv[]) {
     /* Perftrace: ring-buffer per-frame timing capture; off by default, opt-in
        via the `perftrace` console verb. See docs/PERFTRACE.md. */
     Perftrace_Init();
-    SetPresentTimingCallbacks(Perftrace_PresentBegin, Perftrace_PresentEnd);
+    SetPresentTimingCallbacks(Perftrace_PresentBegin, PresentDone);
 
     atexit(TheEndInfo);
     Platform_SetSuspendHandler(SaveSettingsOnSuspend);
@@ -3198,6 +3202,14 @@ int Lba2Main(int argc, char *argv[]) {
                 } else
                     strcpy(GamePathname, "");
             }
+        }
+
+        /* A damaged one is dropped here, and the title comes up as without it:
+           MainGameMenu would load it over a new game and write that to the
+           current save. */
+        if (load AND !LoadGameCheck()) {
+            load = FALSE;
+            strcpy(GamePathname, "");
         }
 
         if (load) {

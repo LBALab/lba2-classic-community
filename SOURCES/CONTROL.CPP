@@ -27,6 +27,7 @@
 #include <FILEIO/SAVEPNG.H>
 #include <GPU/GPURENDERER.H> /* GpuRenderer_ReadbackWindow: capture what the window showed */
 #include <SVGA/SCREEN.H>     /* Screen, ModeDesiredX/Y */
+#include <SVGA/SDL.H>        /* GL_GetPaletteLUT: the palette in force, for framedump */
 #include <SVGA/VIDEO.H>      /* Palette() */
 #include <SYSTEM/STRING.H>   /* EqualsIgnoringCaseAndEncoding for --language */
 #include <SYSTEM/TIMER.H>    /* TimerRefHR, NbFramePerSecond */
@@ -132,8 +133,7 @@ static long s_res_y = 0;
 /* Resolution bounds (RES_MIN_W / RES_MAX_W / RES_MIN_H / RES_MAX_H, W%8==0) are
    the shared limits in RES_CATALOG.H: same constants Res_ValidateDimensions and
    the console verb use, so the CLI can't drift from what Res_Switch accepts.
-   Min = VGA 320x200 (below this the iso projection origin ModeDesiredX/2 - 32 can
-   go negative and the 640x480-authored UI clips heavily); max Y = ADELINE_MAX_Y_RES,
+   Min = 640x480, the size the UI is authored for; max Y = ADELINE_MAX_Y_RES,
    the size of TabOffLine[]/TabOffPhysLine[]. Reachable HD modes: 1280x720, 1920x1080. */
 
 /* --language <name>: override the engine's Language global at boot, bypassing
@@ -951,6 +951,11 @@ int Control_Begin(void) {
             fflush(stderr);
             return 0;
         }
+        if (!LoadGameCheck()) {
+            fprintf(stderr, "[control] load: cut short or damaged, not loaded: %s\n", GamePathname);
+            fflush(stderr);
+            return 0;
+        }
         /* Restore exactly as the menu's load_game path does: ChangeCube must run
            while FlagLoadGame is still set (InitGame(-1) sets it; MainLoop clears it
            at its top), otherwise the saved hero position is not restored. */
@@ -1154,8 +1159,10 @@ static int control_script_condition_1(const char *cond, char *why, size_t cap) {
             return control_cond_equal(cursor, arg);
         return 0;
     }
+    /* The main game menu, whichever menu draws it. */
     if (control_cond_word(cond, "title", &arg) && !arg[0])
-        return !dialog && GameMenu_ScriptState(&isMain, NULL, 0) && isMain;
+        return !dialog && ((GameMenu_ScriptState(&isMain, NULL, 0) && isMain) ||
+                           (Options_ScriptState(page, sizeof page, NULL, 0) && control_cond_equal(page, "Game menu")));
     if (control_cond_word(cond, "gamemenu", &arg) && !arg[0])
         return !dialog && GameMenu_ScriptState(NULL, NULL, 0);
     if (control_cond_word(cond, "play", &arg) && !arg[0])
@@ -1505,6 +1512,36 @@ int Control_ScreenshotWindow(const char *path) {
     }
     free(shown);
     return ok;
+}
+
+static char s_framedump[ADELINE_MAX_PATH] = "";
+static int s_framedumpCount = 0;
+
+int Control_Framedump(const char *folder) {
+    const int count = s_framedumpCount;
+    snprintf(s_framedump, sizeof(s_framedump), "%s", folder ? folder : "");
+    s_framedumpCount = 0;
+    return count;
+}
+
+void Control_FramedumpPresented(void) {
+    if (!s_framedump[0])
+        return;
+    const U32 w = ModeResX;
+    const U32 h = ModeResY;
+    U32 *shown = (U32 *)malloc(w * h * sizeof(U32));
+    if (!shown)
+        return;
+    /* Software: Phys in the palette in force, which a fade moves away from PtrPal. */
+    if (!GpuRenderer_IsActive() || !GpuRenderer_ReadbackWindow(shown, w, h)) {
+        const U32 *lut = GL_GetPaletteLUT();
+        for (U32 i = 0; i < w * h; i++)
+            shown[i] = lut[((const U8 *)Phys)[i]];
+    }
+    char path[ADELINE_MAX_PATH + 16];
+    snprintf(path, sizeof(path), "%s/%05d.png", s_framedump, ++s_framedumpCount);
+    SavePNGRGB(path, shown, (S32)w, (S32)h);
+    free(shown);
 }
 
 void Control_ScreenshotTo(const char *path) {
@@ -3126,6 +3163,17 @@ S32 Control_WriteSnapshot(const char *path) {
    so the flag stays set where a fresh --load's would be clear, and several places in the
    object loop branch on it. */
 void Control_ClearLoadFlag(void) { FlagLoadGame = FALSE; }
+
+S32 Control_CheckSave(const char *path) {
+    char memo[ADELINE_MAX_PATH];
+    S32 whole;
+
+    snprintf(memo, sizeof memo, "%s", GamePathname);
+    snprintf(GamePathname, ADELINE_MAX_PATH, "%s", path);
+    whole = LoadGameCheck();
+    snprintf(GamePathname, ADELINE_MAX_PATH, "%s", memo);
+    return whole;
+}
 
 /* Ask the engine to load a save. It lands on MainLoop's own `NewCube != -1` block at
    the top of the next tick, which is why the caller needs Control_LoadSettled to know

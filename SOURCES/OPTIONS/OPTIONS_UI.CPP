@@ -916,6 +916,22 @@ S32 Options_GameSoundPageOpen(void) { return GameMenu_SoundPageOpen(); }
 void Options_GameControllerPage(void) { GereControllerMenu(); }
 void Options_GameSoundPageClose(S32 wasPaused) { GameMenu_SoundPageClose(wasPaused); }
 
+bool Options_GameOffers(S32 id) { return GameMenu_Offers(id) != FALSE; }
+bool Options_GamePicture(U8 *out) { return GameMenu_CurrentPicture(out) != FALSE; }
+bool Options_GameSavePicture(const char *path, U8 *out) { return GameMenu_SavePicture(path, out) != FALSE; }
+bool Options_GameTakeSave(const char *path, const char *name) { return GameMenu_TakeSave(path, name) != FALSE; }
+int Options_GamePlayingSave(void) { return (int)GameMenu_PlayingSave(); }
+void Options_GameErrorSound(void) { GameMenu_ErrorSound(); }
+void Options_GameScreenPicture(U8 *out) { GameMenu_ScreenPicture(out); }
+bool Options_GameNameFree(const char *name) { return GameMenu_NameFree(name) != FALSE; }
+bool Options_GameSave(const char *path, const char *name) { return GameMenu_Save(path, name) != FALSE; }
+void Options_GameSaveResultSound(bool saved) { GameMenu_SaveResultSound(saved ? TRUE : FALSE); }
+bool Options_GamePlayUnsaved(bool inGame) { return GameMenu_PlayUnsaved(inGame ? TRUE : FALSE) != FALSE; }
+void Options_GameFadeIn(void) { GameMenu_FadeIn(); }
+void Options_GameOptionsLeft(void) { GameMenu_OptionsLeft(); }
+const char *Options_GameCheatTyped(void) { return GameMenu_CheatTyped(); }
+bool Options_GameNewMenu(void) { return MenuSystemChoice == MENU_SYSTEM_LBA2CC; }
+
 bool Host_Fullscreen() { return DisplayFullScreen != 0; }
 
 // The Display and graphics page, through today's Display rows' calls.
@@ -927,16 +943,14 @@ bool Host_SetFullscreen(bool on) {
 }
 void Options_GameScreen(GameScreen *out) {
     DisplayEntry entries[DISPLAY_MENU_MAX_ENTRIES];
-    U32 w = 0, h = 0;
     out->count = (int)Display_BuildEntries(entries);
     out->at = (int)Display_FindCurrentEntry(entries, out->count);
-    Res_BaseDimensions(&w, &h);
-    out->w = (unsigned)w;
-    out->h = (unsigned)h;
+    out->w = (unsigned)ModeDesiredX;
+    out->h = (unsigned)ModeDesiredY;
     out->classic = out->at >= 0 && entries[out->at].classic;
     // Native HD is not finished: above 480 rows the interface stays a 640x480 block and
     // interiors draw at 640 (WIDESCREEN.md Phase 7). A size set off the list counts too.
-    out->unfinished = h > 480;
+    out->unfinished = ModeDesiredY > 480;
 }
 bool Options_GameCanWindow(void) { return Window_SupportsWindowedMode(); }
 bool Options_GameVSync(void) { return GameMenu_VSync() != 0; }

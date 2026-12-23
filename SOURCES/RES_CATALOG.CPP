@@ -27,10 +27,6 @@ static const ResModeEntry kRecommended[] = {
    is a multiple of 8, as Res_ValidateDimensions requires: 1366x768 panels get
    1360x768, as 854x480 gets 856x480. */
 static const ResModeEntry kAdvanced[] = {
-    {320, 200, "advanced"},
-    {320, 240, "advanced"},
-    {400, 300, "advanced"},
-    {512, 384, "advanced"},
     {800, 600, "advanced"},
     {856, 480, "advanced"},
     {960, 540, "advanced"},

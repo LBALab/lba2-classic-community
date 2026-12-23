@@ -332,6 +332,11 @@ static const T_SETTING BootSettings[] = {
     {"MenuSystem", NULL, "menu_system", &MenuSystemChoice, SETTING_OR_DEFAULT, MENU_SYSTEM_ORIGINAL,
      MENU_SYSTEM_ORIGINAL, MENU_SYSTEM_LBA2CC, NULL, NULL, NULL, NULL,
      "Experimental: the menu Options opens, 0 original (today's), 1 lba2cc (the new one)", SETTING_NOT_RECORDED, SETTING_BEFORE(MENU_SYSTEM_ORIGINAL)},
+    /* The new menu's two questions the 1997 menu did not ask (GAMEMENU.H). Recorded: with
+       them, the same keys do something else. */
+    {"AskBeforeOverwriting", NULL, "menu_ask_overwrite", &MenuAskOverwrite, SETTING_TRUTHY, 1, 0, 1, NULL, NULL, NULL,
+     NULL, "The new menu asks before a save or an unsaved game is lost: 0 no, as in 1997, 1 yes",
+     SETTING_RECORDED, SETTING_BEFORE(0)},
 };
 #define BOOT_SETTING_COUNT ((S32)(sizeof(BootSettings) / sizeof(BootSettings[0])))
 
@@ -628,10 +633,8 @@ static void WriteOwnedConfigBody(S32 batch) {
        size re-derives from the display each launch instead of freezing into the
        cfg, and a --resolution run leaves whatever the config already held. */
     if (Res_ResolutionShouldPersist()) {
-        U32 baseW = 0, baseH = 0;
-        Res_BaseDimensions(&baseW, &baseH);
-        DefFileBufferWriteValue("ResolutionX", (S32)baseW);
-        DefFileBufferWriteValue("ResolutionY", (S32)baseH);
+        DefFileBufferWriteValue("ResolutionX", (S32)ModeDesiredX);
+        DefFileBufferWriteValue("ResolutionY", (S32)ModeDesiredY);
     }
 
     if (FlagDisplayText)

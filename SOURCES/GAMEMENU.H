@@ -15,6 +15,12 @@ enum MenuSystem { MENU_SYSTEM_ORIGINAL,
                   MENU_SYSTEM_LBA2CC };
 extern S32 MenuSystemChoice;
 
+/* The new menu asks before saving over a save, and before a new game over play that is in no save
+   of the player's; the 1997 menu asked neither. 0: as 1997, no question, and Save game opens on the
+   save being played, so a runner saves and reloads with one press each. lba2.cfg's
+   AskBeforeOverwriting. */
+extern S32 MenuAskOverwrite;
+
 /* The shade behind and inside the menus. FlagShadeMenu is lba2.cfg's, defined in GLOBAL.CPP. */
 #define MENU_SHADE_LVL 11  // Shade à l'interieur des menus
 #define SCREEN_SHADE_LVL 8 // Shade sous les menus
@@ -37,8 +43,7 @@ extern void DrawFireBar(S32 xmin, S32 ymin, S32 xmax, S32 ymax, S32 coul);
    centred, LargeurMenu wide. The bar's x-range mirrors the
    DrawOneString/DrawOneChoice box (x ± LargeurMenu/2), and those callers centre
    on UI_CENTER_X, so this macro has to use the same anchor or the highlight
-   slides off the menu items. LargeurMenu is 550, so in the sub-640 modes both
-   ends of the bar hang off the screen and SetClip trims them. */
+   slides off the menu items. */
 #define DrawFire(y, coul) DrawFireBar(UI_CENTER_X - LargeurMenu / 2, \
                                       y,                             \
                                       UI_CENTER_X + LargeurMenu / 2, \
@@ -113,6 +118,31 @@ extern void GameMenu_PauseCapture(const char *path);
    *isMain set for the title menu and the cursor row's text in the game's own encoding
    (either may be NULL). */
 extern S32 GameMenu_ScriptState(S32 *isMain, char *choice, U32 cap);
+/* What the new menu's game menu asks of the game (GAMEMENU.CPP says more at each): whether
+   the main menu as last built offers a row, by its text number; the current save's picture
+   (160x120, FALSE without one); whether New game would lose play no named save holds; the
+   fade in after a fade out; Options closed as OptionsMenu closes; a cheat code typed, what
+   it says or NULL. */
+extern S32 GameMenu_Offers(S32 id);
+extern S32 GameMenu_CurrentPicture(U8 *out);
+extern S32 GameMenu_PlayUnsaved(S32 inGame);
+extern S32 GameMenu_SavePicture(const char *path, U8 *out);
+extern S32 GameMenu_TakeSave(const char *path, const char *name);
+extern S32 GameMenu_PlayingSave(void);
+extern void GameMenu_ErrorSound(void);
+extern void GameMenu_ScreenPicture(U8 *out);
+extern S32 GameMenu_NameFree(const char *name);
+extern S32 GameMenu_Save(const char *path, const char *name);
+extern void GameMenu_SaveResultSound(S32 saved);
+/* Play's Save key: the save is chosen, written, and the player told how it went. */
+extern void GameMenu_SaveFromPlay(void);
+/* Play's Load key: the save to load, from whichever menu is up; FALSE for none. Once it is
+   loaded, GameMenu_ZoomLoaded grows its picture to the screen; y is the picture's in today's list. */
+extern S32 GameMenu_ChooseSaveToLoad(void);
+extern void GameMenu_ZoomLoaded(S32 y);
+extern void GameMenu_FadeIn(void);
+extern void GameMenu_OptionsLeft(void);
+extern const char *GameMenu_CheatTyped(void);
 /* Capture Options entered from the boot menu. Returns whether every visible
    indexed pixel matches the composed page, including the restored backdrop. */
 extern S32 GameMenu_MainOptionsCapture(const char *path);

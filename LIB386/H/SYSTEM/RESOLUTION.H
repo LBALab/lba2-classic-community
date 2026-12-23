@@ -21,6 +21,10 @@
 #define RESOLUTION_Y 480
 #endif
 
+#if (RESOLUTION_X < 640) || (RESOLUTION_Y < 480)
+#error The smallest resolution is 640x480
+#endif
+
 #if (RESOLUTION_X & 7)
 #error Horizontal resolution must be a multiple of 8
 #endif

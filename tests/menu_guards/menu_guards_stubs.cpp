@@ -4,6 +4,7 @@
 #include "OPTIONS_BINDINGS.H"
 #include "OPTIONS_INTERNAL.H"
 #include "OPTIONS_LANG.H"
+#include "OPTIONS_UI.H"
 #include "OPTIONS_WHATSNEW.H"
 
 const Page kMenuGamePages[3] = {};
@@ -15,7 +16,7 @@ const char *Game_AutosaveName() { return ""; }
 void Game_DeleteSave(int) {}
 bool Game_HaveSaves() { return false; }
 bool Game_InProgress() { return false; }
-void Game_Load(int) {}
+bool Game_Load(int) { return true; }
 void Game_MenuKey() {}
 void Game_New() {}
 void Game_NextScene() {}
@@ -27,7 +28,9 @@ int Game_PlayingSave() { return -1; }
 void Game_Quit() {}
 bool Game_QuitShown() { return false; }
 void Game_ResumeCurrent() {}
-int Game_Save(int) { return 0; }
+bool Game_Save(int, const char *) { return true; }
+bool Game_NameFree(const char *) { return true; }
+void Game_ErrorSound() {}
 int Game_SaveCount() { return 0; }
 const char *Game_SaveName(int) { return ""; }
 void Game_Start() {}
@@ -37,6 +40,10 @@ bool Game_Unsaved() { return false; }
 
 bool Host_Fullscreen() { return false; }
 bool Host_LastInputWasPad() { return false; }
+bool Host_CanType() { return false; }
+void Host_StartTyping() {}
+S32 Host_Typed() { return 0; }
+S32 Ui_TextWidthAsIs(const char *) { return 0; }
 bool Host_OpenConsole(bool) { return true; }
 U32 Host_LogicalH() { return 480; }
 U32 Host_LogicalW() { return 640; }

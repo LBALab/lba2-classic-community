@@ -250,7 +250,7 @@ static S32 SaveLoadFileToScreen(const char *path) {
     if (n <= 0 || n == (S32)INT_MIN)
         return 0;
     PtrSave = (U8 *)Screen;
-    SaveLoadSetReadLimit((U8 *)Screen + cap);
+    SaveLoadSetReadLimit((U8 *)Screen + n); /* what the file holds, not what the buffer does */
     return n;
 }
 
@@ -261,7 +261,7 @@ static S32 SaveLoadFileToBufSpeakSave(const char *path) {
     if (n <= 0 || n == (S32)INT_MIN)
         return 0;
     PtrSave = base;
-    SaveLoadSetReadLimit(base + cap);
+    SaveLoadSetReadLimit(base + n);
     return n;
 }
 
@@ -286,8 +286,156 @@ static S32 SaveLoadDecompressIfNeeded(U8 *buf_base, U32 buf_cap, S32 loaded_byte
         return FALSE;
 
     ptrdecomp = PtrSave + sizefile + RECOVER_AREA;
-    memcpy(ptrdecomp, PtrSave, (size_t)compressed_size);
-    ExpandLZ(PtrSave, ptrdecomp, (U32)sizefile, 2);
+    memmove(ptrdecomp, PtrSave, (size_t)compressed_size); /* a damaged size can make them overlap */
+    if (!SaveLoadExpandLZ(PtrSave, (U32)sizefile, ptrdecomp, (U32)compressed_size))
+        return FALSE;
+    SaveLoadSetReadLimit(PtrSave + sizefile);
+    return TRUE;
+}
+
+/* The version byte, the cube and the name, which every save starts with.
+ * FALSE when the file ends before they do, or for a cube there cannot be. */
+static S32 SaveLoadReadHeader(U8 *numversion, S32 *cube) {
+    if (!SaveLoadRoom(5))
+        return FALSE;
+    LbaReadByte(*numversion);
+    LbaReadLong(*cube);
+    if (*cube < 0 || *cube >= MAX_CUBE)
+        return FALSE;
+    return SaveLoadReadPlayerName();
+}
+
+/* Up to NbObjets, what SaveContexte writes is always the same size. */
+#define SAVE_CTX_START_X (MAX_VARS_GAME * 2 + MAX_VARS_CUBE + 1 + 4 + 1 + 1 + 1 + 2)
+#define SAVE_CTX_BEFORE_OBJETS                                                          \
+    (SAVE_CTX_START_X + 6 * 4 + 1 + 4 + 1 + 1 + 1 + MAX_OBJECTIF + MAX_CUBE +           \
+     MAX_INVENTORY * 10 + 4 +                                /* the checksum */         \
+     4 * 4 + 2 + 4 + 4 + 2 + 4 + 1 + 4 + 1 + 4 + 4 + 1 + 4 + /* fire to PtrZoneClimb */ \
+     MAX_DARTS * 7 * 4)
+#define SAVE_CTX_AFTER_FLOWS                                                         \
+    (8 * 4 + 1 + 4 * 4 + 2 * 4 + 1 + 3 * 4 + 1 + MAX_BUGGYS * (S32)sizeof(S_BUGGY) + \
+     MAX_ARDOISE + 2 + 4)
+
+/* A cursor over a save's bytes that stays put, and says so, where they end. */
+typedef struct {
+    const U8 *Ptr;
+    U32 Left;
+    S32 Short;
+} T_SAVE_WALK;
+
+static void SaveWalkSkip(T_SAVE_WALK *w, S32 n) {
+    if (w->Short || n < 0 || (U32)n > w->Left) {
+        w->Short = TRUE;
+        return;
+    }
+    w->Ptr += n;
+    w->Left -= (U32)n;
+}
+
+/* A count of 1 or 4 bytes, 0 to max; anything else ends the walk. */
+static S32 SaveWalkCount(T_SAVE_WALK *w, S32 size, S32 max) {
+    const U8 *p = w->Ptr;
+    S32 n;
+
+    SaveWalkSkip(w, size);
+    if (w->Short)
+        return 0;
+    n = size == 1 ? *p : ReadLE_S32(p);
+    if (n < 0 || n > max) {
+        w->Short = TRUE;
+        return 0;
+    }
+    return n;
+}
+
+/* Does a whole save, from its context to its last byte, fit in `size` bytes?
+ * Walks the sizes LoadContexte and LoadGame read, and changes nothing. */
+static S32 SaveLoadWalk(const U8 *ctx, U32 size, S32 wire, U32 *left) {
+    T_SAVE_WALK w;
+    S32 n, i, valid;
+
+    w.Ptr = ctx;
+    w.Left = size;
+    w.Short = FALSE;
+
+    SaveWalkSkip(&w, SAVE_CTX_BEFORE_OBJETS);
+
+    n = SaveWalkCount(&w, 4, MAX_OBJETS);
+    SaveWalkSkip(&w, n * (SAVEGAME_OBJ_SCALAR_PREFIX +
+                          (wire ? (S32)sizeof(T_OBJ_3D_WIRE32)
+                                : (S32)(sizeof(T_OBJ_3D) - sizeof(((T_OBJ_3D *)0)->CurrentFrame)))));
+
+    SaveWalkCount(&w, 4, MAX_PATCHES);
+    SaveWalkSkip(&w, SaveWalkCount(&w, 4, INT_MAX)); /* the patches' own size */
+
+    n = SaveWalkCount(&w, 1, MAX_EXTRAS);
+    SaveWalkSkip(&w, n * (wire ? (S32)sizeof(T_EXTRA_WIRE32) : (S32)sizeof(T_EXTRA)));
+
+    n = SaveWalkCount(&w, 4, MAX_ZONES);
+    SaveWalkSkip(&w, n * 4 * 4);
+
+    n = SaveWalkCount(&w, 1, MAX_INCRUST_DISP);
+    SaveWalkSkip(&w, n * (S32)sizeof(T_INCRUST_DISP));
+
+    n = SaveWalkCount(&w, 1, MAX_FLOWS);
+    for (i = 0; i < n; i++) {
+        SaveWalkSkip(&w, wire ? (S32)sizeof(S_PART_FLOW_WIRE32) : (S32)sizeof(S_PART_FLOW));
+        SaveWalkSkip(&w, SaveWalkCount(&w, 1, MAX_FLOW_DOTS) * (S32)sizeof(S_ONE_DOT));
+    }
+
+    SaveWalkSkip(&w, SAVE_CTX_AFTER_FLOWS);
+
+    /* The last valid position, after the context (SaveGame) */
+    if (w.Short || w.Left < 8)
+        return FALSE;
+    valid = ReadLE_S32(w.Ptr);
+    SaveWalkSkip(&w, 8);
+    if (!valid) {
+        SaveWalkSkip(&w, 4); /* ValideCube */
+        SaveWalkSkip(&w, SaveWalkCount(&w, 4, SIZE_BUFFER_VALIDE_POS));
+    }
+
+    *left = w.Left;
+    return !w.Short;
+}
+
+/* Is the save from PtrSave, at its picture, to the read limit a whole one? */
+static S32 SaveLoadPayloadIsWhole(void) {
+    const U8 *ctx;
+    U32 size, left;
+
+    if (!SaveLoadRoom((size_t)(160 * 120) + SAVE_CTX_START_X + 4))
+        return FALSE;
+    /* Another version's layout is not known here: LoadContexte has its try. */
+    if ((NumVersion & MASK_NUM_VERSION) != NUM_VERSION)
+        return TRUE;
+    ctx = PtrSave + 160 * 120;
+    /* A game set to begin at the scene's start is read no further than that
+     * (LoadContexte). */
+    if (ReadLE_S32(ctx + SAVE_CTX_START_X) == -1)
+        return TRUE;
+    size = (U32)(g_save_read_limit - ctx);
+    if (SaveLoadWalk(ctx, size, TRUE, &left))
+        return TRUE;
+    /* The 64-bit layout of an early build. A cut 32-bit save can seem to fit it,
+     * with bytes to spare, so it has to end where the file does. */
+    return SaveLoadWalk(ctx, size, FALSE, &left) && !left;
+}
+
+/* The name inside a save, its first bytes read and no more. FALSE for a file
+ * that is no save: too short, or no end to the name. */
+S32 ReadSaveName(const char *path, char *name) {
+    U8 head[5 + MAX_SIZE_PLAYER_NAME + 1];
+    S32 handle, n;
+
+    handle = OpenRead(path);
+    if (!handle)
+        return FALSE;
+    n = (S32)Read(handle, head, sizeof(head));
+    Close(handle);
+    if (n <= 5 || !memchr(head + 5, 0, (size_t)(n - 5)))
+        return FALSE;
+    strcpy(name, (const char *)head + 5);
     return TRUE;
 }
 
@@ -527,6 +675,24 @@ static U8 *SaveThumbSource(void) {
     return out;
 }
 
+/* The save picture of a whole frame, 160x120 in the menu's palette. ScaleBox
+   handles non-square scaling: at wider widths the frame is squeezed
+   horizontally into the same 4:3 box, and matches the dimensions
+   DrawScreenSave expects.
+
+   Scale into ImageStaging, not BufSpeak+50000: ScaleBox writes its 160-wide
+   output at a ModeDesiredX row stride, so the scratch must hold
+   120*ModeDesiredX bytes. The old BufSpeak+50000 → +150000 layout left only
+   a 100 KB gap, which overflowed once ModeDesiredX exceeded ~833 (16:9
+   widescreen, ~848-856), corrupting the bottom rows of the thumbnail.
+   ImageStaging (640*480) holds the scratch for every supported width and is
+   idle during a save. See tests/save_thumbnail. */
+void SavePictureOf(U8 *frame, U8 *out) {
+    ScaleBox(0, 0, (S32)ModeDesiredX - 1, (S32)ModeDesiredY - 1, frame, 0, 0, 159, 119, ImageStaging);
+    SaveBlock(ImageStaging, out, 0, 0, 159, 119);
+    RemapPicture(out, 160 * 120);
+}
+
 /*──────────────────────────────────────────────────────────────────────────*/
 S32 SaveGame(S32 flagmess) {
     S32 written;
@@ -538,27 +704,11 @@ S32 SaveGame(S32 flagmess) {
     //	char string[30] ;
     //	S32	x0, y0, x1, y1 ;
 
-    // Image 160x120: capture the whole framebuffer (whatever its width) into the
-    // 160x120 save thumbnail. ScaleBox handles non-square scaling — at wider
-    // widths the captured frame is squeezed horizontally into the same 4:3
-    // thumbnail box; the result is still recognisable in the save-load list and
-    // matches the dimensions DrawScreenSave expects.
-    //
-    // Scale into ImageStaging, not BufSpeak+50000: ScaleBox writes its 160-wide
-    // output at a ModeDesiredX row stride, so the scratch must hold
-    // 120*ModeDesiredX bytes. The old BufSpeak+50000 → +150000 layout left only
-    // a 100 KB gap, which overflowed once ModeDesiredX exceeded ~833 (16:9
-    // widescreen, ~848-856), corrupting the bottom rows of the thumbnail.
-    // ImageStaging (640*480) holds the scratch for every supported width and is
-    // idle during a save. See tests/save_thumbnail.
     {
         U8 *thumbSource = SaveThumbSource();
-        ScaleBox(0, 0, (S32)ModeDesiredX - 1, (S32)ModeDesiredY - 1, thumbSource != NULL ? thumbSource : (U8 *)Log, 0, 0, 159, 119,
-                 ImageStaging);
+        SavePictureOf(thumbSource != NULL ? thumbSource : (U8 *)Log, BufSpeak + 150000L);
         free(thumbSource);
     }
-    SaveBlock(ImageStaging, BufSpeak + 150000L, 0, 0, 159, 119);
-    RemapPicture(BufSpeak + 150000L, 160 * 120);
 
     if (flagmess) {
 /*		strcpy( string, "Sauvegarde en cours ..." ) ;
@@ -663,9 +813,9 @@ if (NumVersion & SAVE_COMPRESS) // Version compactee
 }
 
 #ifndef EDITLBA2
-written = Save(GamePathname, BufSpeak + 50000L, PtrSave - (BufSpeak + 50000L));
+written = SaveReplace(GamePathname, BufSpeak + 50000L, PtrSave - (BufSpeak + 50000L));
 #else
-    written = Save(GamePathname, (U8 *)Screen, PtrSave - (U8 *)Screen);
+    written = SaveReplace(GamePathname, (U8 *)Screen, PtrSave - (U8 *)Screen);
 #endif
 
 // Save audit trail. Debug level, so it's off by default and surfaces (in
@@ -684,6 +834,7 @@ return written;
 /*──────────────────────────────────────────────────────────────────────────*/
 void LoadGameNumCube() {
     U8 numversion;
+    S32 cube;
     S32 loaded;
 
     loaded = SaveLoadFileToScreen(GamePathname);
@@ -692,10 +843,7 @@ void LoadGameNumCube() {
         return;
     }
 
-    LbaReadByte(numversion); // num version
-    LbaReadLong(NewCube);
-
-    if (!SaveLoadReadPlayerName()) {
+    if (!SaveLoadReadHeader(&numversion, &cube)) {
         SaveLoadClearReadLimit();
         return;
     }
@@ -706,44 +854,64 @@ void LoadGameNumCube() {
         return;
     }
 
-    PtrSave += 160 * 120; // Skip Image
-
-    // list Var game
-    if (!SaveLoadRoom((size_t)MAX_VARS_GAME * sizeof(ListVarGame[0]))) {
+    if (!SaveLoadPayloadIsWhole()) {
         SaveLoadClearReadLimit();
         return;
     }
+    NewCube = cube;
+
+    PtrSave += 160 * 120; // Skip Image
+
+    // list Var game
     LbaReadLE(ListVarGame, MAX_VARS_GAME * sizeof(ListVarGame[0]), "2", MAX_VARS_GAME);
 
     SaveLoadClearReadLimit();
 }
 
 /*──────────────────────────────────────────────────────────────────────────*/
-void LoadGamePlayerName() {
+/* Can the save GamePathname names be loaded? Asked before the game being played
+ * is let go, and changes nothing of it. */
+S32 LoadGameCheck(void) {
+    U8 memonumversion = NumVersion;
+    U8 numversion;
+    char memoplayername[MAX_SIZE_PLAYER_NAME + 1];
+    U8 *base = BufSpeak + BUFSPEAK_SAVE_OFFSET;
+    S32 cube, loaded;
+    S32 whole = FALSE;
+
+    memcpy(memoplayername, PlayerName, sizeof(memoplayername));
+
+    loaded = SaveLoadFileToBufSpeakSave(GamePathname);
+    if (loaded && SaveLoadReadHeader(&numversion, &cube)) {
+        NumVersion = numversion;
+        whole = SaveLoadDecompressIfNeeded(base, SaveLoadSubbufferBytesFromLeadingSkip(BUFSPEAK_SAVE_OFFSET), loaded) &&
+                SaveLoadPayloadIsWhole();
+    }
+    SaveLoadClearReadLimit();
+
+    NumVersion = memonumversion;
+    memcpy(PlayerName, memoplayername, sizeof(memoplayername));
+
+    if (!whole)
+        Log_Warn("save: \"%s\" is cut short or damaged and cannot be loaded", GamePathname);
+    return whole;
+}
+
+/*──────────────────────────────────────────────────────────────────────────*/
+S32 LoadGamePlayerName() {
+#ifndef EDITLBA2
+    return ReadSaveName(GamePathname, PlayerName);
+#else
     U8 wbyte;
     S32 newcube;
 
-#ifdef EDITLBA2
     PtrSave = BufTempo;
-#else
-    if (!SaveLoadFileToBufSpeakSave(GamePathname))
-        return;
-#endif
 
-#ifdef EDITLBA2
     Load(GamePathname, PtrSave);
-#endif
 
     LbaReadByte(wbyte); // num version
     LbaReadLong(newcube);
 
-#ifndef EDITLBA2
-    if (!SaveLoadReadPlayerName()) {
-        SaveLoadClearReadLimit();
-        return;
-    }
-    SaveLoadClearReadLimit();
-#else
     {
         U8 *ptr = (U8 *)PlayerName;
         do {
@@ -752,6 +920,7 @@ void LoadGamePlayerName() {
 
         } while (wbyte != 0);
     }
+    return TRUE;
 #endif
 }
 #endif
@@ -797,6 +966,7 @@ U8 *LoadGameScreen() {
 #else
     {
         S32 loaded;
+        U8 numversion;
         U8 *base = BufSpeak + BUFSPEAK_SAVE_OFFSET;
 
         loaded = SaveLoadFileToBufSpeakSave(GamePathname);
@@ -805,19 +975,16 @@ U8 *LoadGameScreen() {
             return (NULL);
         }
 
-        /* Header check: NumVersion (1 B) + NewCube (4 B). */
-        if (!SaveLoadRoom(5))
+        if (!SaveLoadReadHeader(&numversion, &NewCube))
             goto load_screen_fail;
-
-        LbaReadByte(NumVersion); // num version
-        LbaReadLong(NewCube);
-
-        if (!SaveLoadReadPlayerName())
-            goto load_screen_fail;
+        NumVersion = numversion;
 
         if (!SaveLoadDecompressIfNeeded(base,
                                         SaveLoadSubbufferBytesFromLeadingSkip(BUFSPEAK_SAVE_OFFSET),
                                         loaded))
+            goto load_screen_fail;
+
+        if (!SaveLoadRoom(160 * 120)) /* the picture the caller draws */
             goto load_screen_fail;
 
         SaveLoadClearReadLimit();
@@ -833,56 +1000,54 @@ load_screen_fail:
 S32 LoadGame(void) {
 #ifndef EDITLBA2
     U8 wbyte;
+    S32 wlong;
     S32 flaginit = FALSE;
     S32 savetimerrefhr;
     S32 loaded = 0;
 
     HQ_StopSample();
 
+    /* A file cut short or damaged is refused wherever that shows. */
     loaded = SaveLoadFileToScreen(GamePathname);
-    if (!loaded) {
-        SaveLoadClearReadLimit();
-        return FALSE;
-    }
+    if (!loaded)
+        goto loadgame_fail;
 
-    LbaReadByte(NumVersion); // num version
-    LbaReadLong(NewCube);
+    if (!SaveLoadReadHeader(&wbyte, &wlong))
+        goto loadgame_fail;
+    NumVersion = wbyte;
+    NewCube = wlong;
 
-    if (!SaveLoadReadPlayerName()) {
-        SaveLoadClearReadLimit();
-        return FALSE;
-    }
+    if (!SaveLoadDecompressIfNeeded((U8 *)Screen, SaveLoadScreenBufferBytes(), loaded))
+        goto loadgame_fail;
 
-    if (!SaveLoadDecompressIfNeeded((U8 *)Screen, SaveLoadScreenBufferBytes(), loaded)) {
-        SaveLoadClearReadLimit();
-        return FALSE;
-    }
-
+    if (!SaveLoadPayloadIsWhole())
+        goto loadgame_fail;
     PtrSave += 160 * 120;
 
     flaginit = LoadContexte(&savetimerrefhr);
-    if (flaginit == SAVELOAD_CTX_ERR) {
-        SaveLoadClearReadLimit();
-        return LOADGAME_ERR_CONTEXT;
-    }
+    if (flaginit == SAVELOAD_CTX_ERR)
+        goto loadgame_fail;
 
-    // recupere position valide si nécessaire
-    if (!SaveLoadRoom(8)) {
-        SaveLoadClearReadLimit();
-        return FALSE;
+    if (flaginit) {
+        /* LoadContexte stopped at the scene's start: what follows is not there. */
+        ValidePos = LastValidePos = TRUE;
+    } else {
+        // recupere position valide si nécessaire
+        if (!SaveLoadRoom(8))
+            goto loadgame_fail;
+        LbaReadLong(ValidePos);
+        LbaReadLong(LastValidePos);
     }
-    LbaReadLong(ValidePos);
-    LbaReadLong(LastValidePos);
 
     if (!ValidePos) {
         if (!SaveLoadRoom(8))
-            goto loadgame_tail_fail;
+            goto loadgame_fail;
         LbaReadLong(ValideCube);
         LbaReadLong(SizeOfBufferValidePos);
         if (SizeOfBufferValidePos < 0 || (U32)SizeOfBufferValidePos > (U32)SIZE_BUFFER_VALIDE_POS)
-            goto loadgame_tail_fail;
+            goto loadgame_fail;
         if (!SaveLoadRoom((size_t)SizeOfBufferValidePos))
-            goto loadgame_tail_fail;
+            goto loadgame_fail;
         LbaRead(BufferValidePos, SizeOfBufferValidePos);
         /* The program that wrote the file wrote this snapshot too. */
         ValidePosAbi = SaveLoadLastAbi();
@@ -936,9 +1101,9 @@ S32 LoadGame(void) {
 
     return flaginit;
 
-loadgame_tail_fail:
+loadgame_fail:
     SaveLoadClearReadLimit();
-    return FALSE;
+    return LOADGAME_ERR_CONTEXT;
 #else
     U8 *ptr;
     U8 wbyte;
@@ -1786,7 +1951,6 @@ S32 LoadContexteScene(void) {
         S32 native_stride =
             SAVEGAME_OBJ_SCALAR_PREFIX +
             (S32)(sizeof(T_OBJ_3D) - sizeof(((T_OBJ_3D *)0)->CurrentFrame));
-        S32 max_stride = (native_stride > wire_stride) ? native_stride : wire_stride;
         const char *abi_env = getenv("LBA2_SAVE_LOAD_ABI");
         S32 force_wire = (abi_env AND !strcmp(abi_env, "32")) ? 1 : 0;
         S32 force_native = (abi_env AND !strcmp(abi_env, "64")) ? 1 : 0;
@@ -1804,10 +1968,11 @@ S32 LoadContexteScene(void) {
         U8 *obj_checkpoint;
         S32 r;
 
-        /* Room for the records at the stride that will be read. A forced wire
-         * read needs only the wire stride: a buffer cut to what SaveContexteScene
-         * wrote (a kept scene, #538) has no room for the wider one. */
-        if (!SaveLoadRoom((size_t)NbObjets * (size_t)(force_wire ? wire_stride : max_stride)))
+        /* Room for the records at the narrowest stride they can have. A wire
+         * scene that ends the data (a kept one, #538, or a save with little after
+         * its objects) has no room for the wider one; the reads below are bounded
+         * whichever is tried. */
+        if (!SaveLoadRoom((size_t)NbObjets * (size_t)(force_native ? native_stride : wire_stride)))
             return SAVELOAD_CTX_ERR;
 
         obj_checkpoint = PtrSave;
@@ -2174,12 +2339,8 @@ S32 LoadContexte(S32 *savetimerrefhr) {
         LbaReadLong(ExtraConque);
         LbaReadByte(PingouinActif);
 
-        {
-            U32 zoneClimb;
-            zoneClimb = ReadLE_U32(PtrSave);
-            PtrZoneClimb = (T_ZONE *)(uintptr_t)zoneClimb;
-        }
-        PtrSave += 4;
+        LbaReadLong(wlong);
+        PtrZoneClimb = (T_ZONE *)(uintptr_t)(U32)wlong;
 
         // Flechettes
         ptrd = ListDart;

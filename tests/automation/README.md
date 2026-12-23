@@ -27,7 +27,7 @@ times every fixture, reports the ones over their tier's budget, and keeps the ti
 Attaching the run record to a PR that touches engine behaviour is the cheapest way to show the
 suite still passes, since CI cannot say so.
 
-122 fixtures: 56 small, 50 medium, 16 big.
+130 fixtures: 58 small, 52 medium, 20 big.
 
 | Fixture | Tier | What it pins | Also needs |
 |---|---|---|---|
@@ -61,6 +61,7 @@ suite still passes, since CI cannot say so.
 | [test_console_config_write.sh](test_console_config_write.sh) | small | The console verbs that persist a setting actually persist it. | - |
 | [test_console_cube_range.sh](test_console_cube_range.sh) | small | The console's cube command refuses a cube the game data does not have. | - |
 | [test_console_setting_names.sh](test_console_setting_names.sh) | small | The settings the console could not name until they were given one: the 1997 game's detail level, shadows, movie size and movie camera, and the port's window and menu mouse. | - |
+| [test_damaged_saves.sh](test_damaged_saves.sh) | small | Save files that are empty, cut short or no save at all, in the save folder: the menus come up, and such a save is turned down while the game being played is still there. | - |
 | [test_demo.sh](test_demo.sh) | medium | --demo: deterministic scripted-playthrough fixture. | - |
 | [test_demo_behaviour_menu.sh](test_demo_behaviour_menu.sh) | big | #358 regression: the fixed-timestep throttle must not skip a full-scene-flip frame. | - |
 | [test_dodge_direction.sh](test_dodge_direction.sh) | medium | The dodge is a modifier: it changes what a direction means rather than doing anything itself. | - |
@@ -79,6 +80,9 @@ suite still passes, since CI cannot say so.
 | [test_followcam_world_anchor.sh](test_followcam_world_anchor.sh) | big | cam_world_anchor: the Auto camera holds a direction in the world instead of an offset from the hero's facing. | - |
 | [test_found_obj_held_walk.sh](test_found_obj_held_walk.sh) | medium | A direction held through the found-object popup must still move the hero afterwards (#747). | - |
 | [test_getascii_text_input.sh](test_getascii_text_input.sh) | medium | Typed characters come from the engine's polled sample, so an injected key reaches the screens that read them. | save fixture |
+| [test_gpu_backends_match.sh](test_gpu_backends_match.sh) | medium | OpenGL and SDL3 GPU draw the same outdoor scene: their shaders are written twice, and must agree. | - |
+| [test_gpu_menu_leave.sh](test_gpu_menu_leave.sh) | big | Leaving a menu for another game looks on the GPU renderers as it does on software. | - |
+| [test_gpu_polygon_rows.sh](test_gpu_polygon_rows.sh) | medium | A GPU renderer puts the polygons on the software's rows: the same outdoor scene, pixel by pixel. | - |
 | [test_gpu_ui_parity.sh](test_gpu_ui_parity.sh) | big | 2D UI over a GPU scene looks as it does on software (#883): the dialogue box, the options menu (the original and the new one, MenuSystem 1), the main menu Esc opens in play, the inventory, the cutscene bars, and a dialogue with the bars up, each captured from the window under OpenGL and SDL3 GPU and compared with software in the places the UI draws. | - |
 | [test_headless_gpu.sh](test_headless_gpu.sh) | big | --headless-gpu runs the OpenGL and SDL3 GPU renderers with no visible window, and its screenshot is what the window showed. | save fixture |
 | [test_icon_blend_camera.sh](test_icon_blend_camera.sh) | medium | A 3D icon puts back the camera the frame was drawn with, so actors stay on the scenery on frames that run no simulation step. | - |
@@ -96,9 +100,12 @@ suite still passes, since CI cannot say so.
 | [test_menu_console.sh](test_menu_console.sh) | medium | The new menu's Console row (#679, docs/plan/MENU_PLAN.md M2), the last row of Advanced and reset. | - |
 | [test_menu_controls.sh](test_menu_controls.sh) | medium | The new menu's Controls and camera page (SOURCES/OPTIONS/, docs/plan/MENU_PLAN.md M2), walked by its keys from play. | - |
 | [test_menu_display.sh](test_menu_display.sh) | medium | The new menu's Display and graphics page (SOURCES/OPTIONS/, docs/plan/MENU_PLAN.md M2), walked by its keys from play. | - |
+| [test_menu_game_menu.sh](test_menu_game_menu.sh) | big | The new menu's game menu (SOURCES/OPTIONS/, docs/plan/MENU_PLAN.md): the main menu, at the title and over a game, with `menu_system` on lba2cc. | - |
 | [test_menu_hub_sound.sh](test_menu_hub_sound.sh) | medium | The new menu's hub and its Sound page (SOURCES/OPTIONS/, docs/plan/MENU_PLAN.md M2), walked by their keys from play. | - |
 | [test_menu_language.sh](test_menu_language.sh) | medium | The new menu's Language and interface page (SOURCES/OPTIONS/, docs/plan/MENU_PLAN.md M2), walked by its keys from play. | - |
+| [test_menu_load_game.sh](test_menu_load_game.sh) | big | The new menu's Load game page (SOURCES/OPTIONS/, docs/plan/MENU_PLAN.md): the saves in the save folder, from the title, over a game and by play's Load key. | - |
 | [test_menu_more_options.sh](test_menu_more_options.sh) | medium | More options, the new menu's first page (SOURCES/OPTIONS/, docs/plan/MENU_PLAN.md M1), walked by its keys from play. | - |
+| [test_menu_save_game.sh](test_menu_save_game.sh) | big | The new menu's Save game page (SOURCES/OPTIONS/, docs/plan/MENU_PLAN.md), from the game menu and by play's Save key. | - |
 | [test_menu_scroll.sh](test_menu_scroll.sh) | medium | The new menu's window over a list longer than the screen (SOURCES/OPTIONS/, docs/plan/MENU_PLAN.md M2, #738), walked by its keys and the mouse wheel from play. | - |
 | [test_mouse_capture.sh](test_mouse_capture.sh) | small | The mouse camera's relative mode must end when the camera stops asking for it. | - |
 | [test_move_framerate.sh](test_move_framerate.sh) | small | High-frame-rate movement invariance (issue #358). | save fixture |
@@ -144,6 +151,7 @@ suite still passes, since CI cannot say so.
 | [test_ui_menu_main.sh](test_ui_menu_main.sh) | small | ui menu-main: the boot main menu as a returning player sees it (Resume / New / Load / Options / Quit over the cloudy-sky background, save thumbnail on top), byte-compared to the committed golden. | UI goldens |
 | [test_ui_menu_main_fresh.sh](test_ui_menu_main_fresh.sh) | small | ui menu-main on a new install: New Game / Options Menu / Quit, no Resume row, no Load row, no save thumbnail, and the menu sitting at its higher vertical centre (275 rather than the 335 a Resume row moves it to). | UI goldens |
 | [test_ui_menu_main_options.sh](test_ui_menu_main_options.sh) | medium | The presented Options page must replace every pixel of the main menu. | save fixture |
+| [test_ui_menu_new_main.sh](test_ui_menu_new_main.sh) | small | ui menu-main with `menu_system` on lba2cc: the new menu's game menu as a returning player sees it at the title, with the current save's picture over Resume Game, byte-compared to the committed golden. | UI goldens |
 | [test_ui_menu_options.sh](test_ui_menu_options.sh) | small | ui menu-options: capture the in-game options/pause menu (the screen pressing ESC during gameplay opens), byte-compare to the committed golden. | UI goldens |
 | [test_ui_menu_options_hd.sh](test_ui_menu_options_hd.sh) | small | ui menu-options @ 1280x720: the first mode the resolution menu offers where the framebuffer is taller than the 480-line authored canvas, so UI_VCENTER_OFS is non-zero and the UI floats vertically as well as horizontally. | UI goldens |
 | [test_ui_menu_options_uhd.sh](test_ui_menu_options_uhd.sh) | small | ui menu-options @ 1920x1080: the tallest framebuffer the engine accepts (ADELINE_MAX_Y_RES, which sizes TabOffLine[]), and so the largest vertical float the authored canvas ever sits at: UI_VCENTER_OFS is 300 here against 120 at 720. | UI goldens |

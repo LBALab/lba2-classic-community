@@ -12,6 +12,22 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Display & render
 
+- The smallest resolution is 640x480, the original's. 320x200, 320x240, 400x300
+  and 512x384, which only the console, `--resolution` and `lba2.cfg` offered,
+  are gone: menus did not fit them and the game could crash. A smaller size in
+  `lba2.cfg` is ignored for the automatic one.
+
+- `LBA2_ISO_DIV` is gone. `InteriorView`, on by default, fills a large screen
+  with the room at full resolution.
+
+- With the OpenGL or SDL3 GPU renderer, leaving a menu outdoors no longer flashes
+  the old scene: New Game fades to black and stays black, and a loaded or resumed
+  game zooms up from its picture as in software. The quick save and quick load
+  lists show the scene behind them again instead of black.
+
+- The console's `framedump <folder>` writes every frame shown as a PNG, fades and
+  menus included, to look at something too quick to see.
+
 - The console can set the original game's own options and two of the port's that
   only `lba2.cfg` or a menu could: `gfx_detail`, `gfx_shadow`,
   `gfx_movie_size`, `movie_camera`, `gfx_fullscreen` and `menu_mouse`.
@@ -111,8 +127,15 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   group's name when the whole group is.
 - `menu_system` on More options, or `menu_system 1` in the console
   (`MenuSystem: 1` in `lba2.cfg`), is an
-  experimental switch to the new menu, in place of Options. It is off by
-  default. So far the new menu has a Language and interface page (Text,
+  experimental switch to the new menu, in place of the main menu and Options.
+  It is off by default. So far the new menu has the main menu (New Game asks
+  first when the game in progress is not in a save of yours), a Load game page,
+  which play's Load key opens too (each
+  save's picture, any number of saves, and a message when a save is damaged), a
+  Save game page, which play's Save key opens too (it asks before saving over a
+  save, showing its name and picture, and says so when a save fails; Ask before
+  overwriting, on Advanced and reset, turns that question and New Game's off), a
+  Language and interface page (Text,
   Voices and Subtitles), a Display and graphics page (Resolution, Renderer,
   Fullscreen, Vsync, Frame rate and the software renderer's three rows), a
   Sound page (the volumes and Reverse stereo), a Controls and camera page
@@ -174,6 +197,16 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   with "segment 1 overlaps".
 
 ### Stability & fixes
+
+- A save that fails, on a full disk say, no longer costs the save it was
+  written over: the old file is kept until the new one is whole.
+- A save file that is empty, cut short or damaged no longer stops the game. One
+  such file in the save folder could crash the menus as they listed the saves.
+  A save cut short could load with leftovers of the save before it, or crash;
+  it is now refused, with the error sound, and the game being played goes on.
+  Given to the game as it starts, it brings up the title, and Resume Game's save
+  is left alone. A recording that starts from a damaged save is not played
+  ([#947](https://github.com/LBALab/lba2-classic-community/issues/947)).
 
 - In German, the Options page's Advanced options row reads "Erweiterte
   Optionen". It read "Vorgeschlagene Optionen" ("suggested options"), a text

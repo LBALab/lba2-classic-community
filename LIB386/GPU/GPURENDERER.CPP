@@ -169,6 +169,7 @@ static const void *s_batchCLUTGouraud = NULL;
 static U8 s_batchZBuffer = 0;
 static U8 s_batchNZW = 0;
 static U8 s_batch3DPass = 0;
+static U8 s_batchGpuOnly = 0; /* the batch is a body's lines or spheres (Fill_Flag_GpuOnly) */
 static S32 s_batchClipX0 = 0;
 static S32 s_batchClipY0 = 0;
 static S32 s_batchClipX1 = 0;
@@ -675,6 +676,15 @@ static void Common_PunchSpriteLog(const GpuBrickRect *rect, S32 x0, S32 y0,
     }
 }
 
+/* How far down a Fill_Poly polygon is drawn, in rows (GpuDrawParams.rowShift).
+   The fillers take a row's span where the polygon's edges cross the row's own
+   number, from its top corner's row to its bottom corner's, both drawn; a GPU
+   takes the row's middle. Across, the fillers round to the pixel's middle as a
+   GPU does. The 256th over the half settles a level edge, which the half alone
+   puts exactly through the pixels' middles: that row goes to the polygon above,
+   whose last row it is, whichever way up a backend's target is. */
+#define GPU_POLY_ROW_SHIFT (0.5f + 1.0f / 256.0f)
+
 //──────────────────────────────────────────────────────────────────────────
 // GpuDrawParams resolution — the flush-time state translation. This is the
 // poly-mode / alpha / depth contract of the reference driver; see
@@ -871,6 +881,7 @@ static void Common_BuildDrawParams(GpuDrawParams *out) {
 
     out->screenScale[0] = s_screenScale[0];
     out->screenScale[1] = s_screenScale[1];
+    out->rowShift = s_batchGpuOnly ? 0.0f : GPU_POLY_ROW_SHIFT;
 }
 //──────────────────────────────────────────────────────────────────────────
 void GpuRenderer_FlushBatch(void) {
@@ -2066,11 +2077,18 @@ S32 GpuRenderer_DrawHudText(S32 x, S32 y, const char *str) {
 }
 
 static void Common_PackVertex(GpuVertex *dst, const Struc_Point *src,
-                              U16 repMask) {
+                              U16 repMask, S32 saturateLight) {
     /* XE, YE, MapU, MapV, Light, ZO are the first 12 bytes of both records;
        Pt_W (S32) is engine-side only and never travels. */
     memcpy(dst, src, 12);
     dst->RepMask = repMask;
+    if (saturateLight) {
+        if (dst->Light >= 14 * 256) {
+            dst->Light = 14 * 256 - 1;
+        } else if (dst->Light < 256) {
+            dst->Light = 256;
+        }
+    }
 }
 
 //──────────────────────────────────────────────────────────────────────────
@@ -2171,7 +2189,8 @@ S32 GpuRenderer_RenderTriangleList(S32 typePoly, S32 colorPoly,
 
     /* Flush on any change that alters the draw state: type, colour, atlas
        page, CLUT fog row, the fog fillers' palette row, Z-buffer mode,
-       3D-pass mode, or the software clip window (the backends scissor to it). SetCLUT runs per terrain
+       3D-pass mode, whose shape it is (Fill_Flag_GpuOnly), or the software clip
+       window (the backends scissor to it). SetCLUT runs per terrain
        tile with a different fog distance, so a tile boundary must flush or
        neighbouring tiles would render at the wrong brightness. */
     if (s_batchVertCount > 0) {
@@ -2185,6 +2204,7 @@ S32 GpuRenderer_RenderTriangleList(S32 typePoly, S32 colorPoly,
             s_batchZBuffer != Fill_Flag_ZBuffer ||
             s_batchNZW != Fill_Flag_NZW ||
             s_batch3DPass != Fill_Flag_3DPass ||
+            s_batchGpuOnly != Fill_Flag_GpuOnly ||
             s_batchClipX0 != ClipXMin || s_batchClipY0 != ClipYMin ||
             s_batchClipX1 != ClipXMax || s_batchClipY1 != ClipYMax) {
             GpuRenderer_FlushBatch();
@@ -2203,6 +2223,7 @@ S32 GpuRenderer_RenderTriangleList(S32 typePoly, S32 colorPoly,
     s_batchZBuffer = Fill_Flag_ZBuffer;
     s_batchNZW = Fill_Flag_NZW;
     s_batch3DPass = Fill_Flag_3DPass;
+    s_batchGpuOnly = Fill_Flag_GpuOnly;
     s_batchClipX0 = ClipXMin;
     s_batchClipY0 = ClipYMin;
     s_batchClipX1 = ClipXMax;
@@ -2234,14 +2255,21 @@ S32 GpuRenderer_RenderTriangleList(S32 typePoly, S32 colorPoly,
     /* Fan the polygon into the batch. The repeat mask travels per-vertex so
        a flush mid-batch does not smear one poly's mask over another. */
     const U16 polyRepMask = (U16)(RepMask & 0xFFFF);
+    /* The dithered types keep each corner's light between row 1 and just
+       under row 14, as the software fillers do in every filler bank
+       (Calc_DitherXSlopeFPU, Calc_TextureDitherXSlopeFPU). It leaves the
+       dither room at both ends of the ramp: from a corner at 0 it reaches the
+       colour under the ramp's darkest, the brightest of the ramp before. */
+    const S32 saturateLight = typePoly == POLY_DITHER || typePoly == POLY_DITHER_TABLE ||
+                              typePoly == POLY_TEXTURE_DITHER || typePoly == POLY_TEXTURE_INCRUST_DITHER;
     for (S32 i = 1; i < nbPoints - 1; i++) {
         if (s_batchVertCount + 3 > BATCH_MAX_VERTS) {
             GpuRenderer_FlushBatch();
         }
         GpuVertex *dst = (GpuVertex *)(s_batchVerts + s_batchVertCount * 14);
-        Common_PackVertex(dst + 0, &ptrPoints[0], polyRepMask);
-        Common_PackVertex(dst + 1, &ptrPoints[i], polyRepMask);
-        Common_PackVertex(dst + 2, &ptrPoints[i + 1], polyRepMask);
+        Common_PackVertex(dst + 0, &ptrPoints[0], polyRepMask, saturateLight);
+        Common_PackVertex(dst + 1, &ptrPoints[i], polyRepMask, saturateLight);
+        Common_PackVertex(dst + 2, &ptrPoints[i + 1], polyRepMask, saturateLight);
         s_batchVertCount += 3;
         s_batchTriCount++;
     }

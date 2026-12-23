@@ -13,7 +13,8 @@
 #include "../INPUT.H"
 
 #include <SVGA/SCREEN.H>
-#include <SYSTEM/INPUT.H> /* Input */
+#include <SYSTEM/ANDROID.H> /* IsAndroidTVDevice */
+#include <SYSTEM/INPUT.H>   /* Input */
 #include <SYSTEM/KEYBOARD.H>
 #include <SYSTEM/KEYBOARD_KEYS.H>
 #include <SYSTEM/MOUSE.H>
@@ -21,6 +22,8 @@
 #include <SYSTEM/WINDOW.H> /* Window_Surface, Window_DrawableSize */
 
 #include <string.h>
+
+extern S32 LastInputWasKeyboard; // KEYBOARD.CPP
 
 // The menu's keys, each with its key and the pad's buttons, as the bench maps them: A Enter,
 // B Esc, X Del, Y More, Back Tab, the shoulders a window at a time, the d-pad and the left
@@ -62,6 +65,8 @@ static const HostKey kKeys[KEY_COUNT] = {
     {K_PAGE_UP, 0, K_GAMEPAD_LSHOULDER, 0},
     {K_PAGE_DOWN, 0, K_GAMEPAD_RSHOULDER, 0},
     {K_SPACE, 0, K_GAMEPAD_Y, 0},
+    {K_HOME, 0, 0, 0},
+    {K_END, 0, 0, 0},
 };
 
 // The prototype's composition switches (F1 to F12, the digits) are the bench's own: lba2cc's
@@ -77,6 +82,7 @@ static bool s_lastPad;
 static int s_lastPointer;
 static HostPointer s_ptr;
 static S32 s_raw;
+static U32 s_activeAt; // when something was last pressed or pointed at
 
 U32 Host_TimeMs() {
     ManageTime();
@@ -166,7 +172,17 @@ void Options_HostFrame() {
             s_repeatAt[k] = now + REPEAT_NEXT_MS;
         }
         s_down[k] = down;
+        if (down)
+            s_activeAt = now;
     }
+    if (s_raw || s_ptr.moved || s_ptr.held || s_ptr.rightPressed || s_ptr.wheel)
+        s_activeAt = now;
+}
+
+U32 Options_HostIdleMs() { return Host_TimeMs() - s_activeAt; }
+void Options_HostNotIdle() { s_activeAt = Host_TimeMs(); }
+bool Options_HostReelKey() {
+    return CheckKey(K_D) && (CheckKey(K_SHIFT) || CheckKey(K_SHIFT_LEFT) || CheckKey(K_SHIFT_RIGHT));
 }
 
 // Keys held as the menu opens (the Enter or the button that opened it) do not press.
@@ -188,6 +204,7 @@ void Options_HostReset() {
     s_ptr.held = s_leftHeld && Options_GameMenuMouse();
     ConsumeMouseWheelY();
     s_raw = 0;
+    s_activeAt = Host_TimeMs();
 }
 
 bool Host_Pressed(UiKey k) { return s_pressed[k]; }
@@ -195,6 +212,29 @@ void Host_PressNow(UiKey k) { s_pressed[k] = true; }
 void Host_Unpress(UiKey k) { s_pressed[k] = false; }
 S32 Host_RawPressed() { return s_raw; }
 bool Host_LastInputWasPad() { return s_lastPad; }
+
+bool Host_CanType() { return LastInputWasKeyboard && !IsAndroidTVDevice(); }
+// Each key's own edge, so a key pressed before the last one is let go still types (GetAscii, which
+// the 1997 name entry reads, knows one held key at a time).
+enum { TYPING_KEYS = 256 };
+static bool s_typing[TYPING_KEYS];
+void Host_StartTyping() {
+    for (U32 k = 0; k < TYPING_KEYS; k++)
+        s_typing[k] = KeyDown(k);
+}
+S32 Host_Typed() {
+    for (U32 k = 0; k < TYPING_KEYS; k++) {
+        const bool was = s_typing[k];
+        s_typing[k] = KeyDown(k);
+        if (was || !s_typing[k])
+            continue;
+        if (k == K_BACKSPACE)
+            return TYPED_BACK;
+        const S32 code = GetKeyAscii(k);
+        return code >= ' ' && code < 127 ? code : TYPED_OTHER;
+    }
+    return 0;
+}
 static bool s_consoleFromRow; // the console up is the one the Console row opened
 bool Host_OpenConsole(bool readOnly) {
     Console_Open(readOnly ? 1 : 0);

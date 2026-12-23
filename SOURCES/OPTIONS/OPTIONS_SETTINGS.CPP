@@ -93,6 +93,7 @@ static const char *const kNotListed[] = {
     "menu_mouse",                                                             // lba2.cfg only
     "snd_wave", "snd_voice", "snd_music", "snd_master", "snd_reverse_stereo", // Volume, Advanced
     "cam_follow", "cam_interior",                                             // Camera
+    "menu_ask_overwrite",                                                     // Advanced and reset
 };
 
 // What the settings tables do not say. A row not named here is a switch when its values are
@@ -232,6 +233,7 @@ static const Field kFields[] = {
     {"InteriorView",                  RING_EXPERIMENTAL, ROLE_SETTING, NULL,           false, CAT_DISPLAY,  "0.14.0"},
     {"PictureSize",                   RING_EXPERIMENTAL, ROLE_SETTING, NULL,           false, CAT_DISPLAY,  "0.14.0"},
     {"MenuSystem",                    RING_EXPERIMENTAL, ROLE_SETTING, NULL,           false, CAT_LANG,     "0.14.0"},
+    {"AskBeforeOverwriting",          RING_EXPERIMENTAL, ROLE_SWITCH,  "MenuSystem",   false, CAT_ADVANCED, "0.14.0"},
     // The cameras: the Auto camera outdoors, in Shell (#839), and the interior follow.
     {"FollowCamera",                  RING_SHELL,        ROLE_SWITCH,  NULL,           false, CAT_CONTROLS, "0.9.0"},
     {"FollowCameraInterior",          RING_EXPERIMENTAL, ROLE_SWITCH,  NULL,           false, CAT_CONTROLS, "0.14.0"},
@@ -548,6 +550,8 @@ static PageSetting kPageSettings[] = {
     // is the camera's ("camera|Original"), as today's page has it: feminine where camera is.
     {S_CAM_OUT, "cam_follow", {"cam_out", LABEL(MENU_LABEL_OUTDOORS_CAMERA), K_CHOICE, 1, {LABEL(MENU_LABEL_CAMERA_ORIGINAL), LABEL(MENU_LABEL_AUTO)}, 0, 0, false, HELP(MENU_HELP_CAM_OUT), NO_TEXT}},
     {S_CAM_IN, "cam_interior", {"cam_in", LABEL(MENU_LABEL_INDOORS_CAMERA), K_CHOICE, 1, {LABEL(MENU_LABEL_CAMERA_ORIGINAL), LABEL(MENU_LABEL_AUTO)}, 0, 0, false, HELP(MENU_HELP_CAM_IN), NO_TEXT}},
+    // The Original preset sets it off (M4): the 1997 menu asked neither question.
+    {S_ASK_OVERWRITE, "menu_ask_overwrite", {"ask_overwrite", LABEL(MENU_LABEL_ASK_OVERWRITE), K_TOGGLE, 1, {LABEL(MENU_LABEL_OFF), LABEL(MENU_LABEL_ON)}, 1, 0, true, HELP(MENU_HELP_ASK_OVERWRITE), NO_TEXT}},
 };
 // clang-format on
 enum { PAGE_SETTING_COUNT = sizeof kPageSettings / sizeof kPageSettings[0] };
@@ -759,7 +763,9 @@ static const T_SETTING *TableRowOf(PageSetting &p) {
     const T_SETTING *table = TableOf(p.cvar, &n);
     for (S32 i = 0; table && i < n; i++)
         if (!strcmp(table[i].cvar ? table[i].cvar : "", p.cvar)) {
-            p.def.fresh = p.def.original = (int)table[i].def;
+            p.def.fresh = (int)table[i].def;
+            if (!p.def.presetSets)
+                p.def.original = p.def.fresh;
             return &table[i];
         }
     Menu_Trace("problem Options: no setting is named %s (kPageSettings)", p.cvar);

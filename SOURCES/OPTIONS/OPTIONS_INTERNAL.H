@@ -40,7 +40,6 @@ enum { M_RESUME,
        M_OPTIONS,
        M_QUIT,
        M_COUNT };
-enum { PAGE_ROWS_MAX = TUNING_MAX }; // More options is the longest page
 
 extern Page g_menuPages[P_COUNT]; // bindings.cpp and OPTIONS_MORE.CPP fill theirs in as the menu starts
 extern const Page kMenuGamePages[3];
@@ -79,12 +78,17 @@ const RowKind &Menu_KindOf(const Row &r);
 const char *Menu_RowLabel(const Row &r, int lang);
 bool Menu_RowActive(const Row &r);
 const char *Menu_PresetRowLabel(char *buf, size_t n, int lang);
-int Menu_ShownRows(int page, int *out);
+const int *Menu_ShownRows(int page, int *count); // good until the page is asked for again
 int Menu_Position(int page, int row);
 
 // The question that is up, and its cursor (OPTIONS_PARTS.H Question).
 extern const Question *g_menuAsking;
-extern int g_menuAnswer; // 0 No, the safe answer, where it starts; 1 Yes
+extern int g_menuAnswer;              // 0 No, the safe answer, where it starts; 1 Yes
+bool Menu_AskingAboutSave(int *save); // the delete or save-over question is up, and the save it is about
+bool Menu_Naming();                   // a new save's name is being typed, in New save's row
+bool Menu_NameEmpty();                // nothing typed yet: the row asks for a name
+void Menu_NameKeys();                 // a frame of it
+void Menu_StopNaming();
 
 // The first shown row drawn. The loop starts it again on a new page; the view moves it to
 // keep the cursor in sight and for the wheel and the scroll bar (OPTIONS_DRAW.CPP writes it).

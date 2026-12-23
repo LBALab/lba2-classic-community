@@ -10,6 +10,7 @@
 #include "OPTIONS_ANSWER.H"
 #include "OPTIONS_INTERNAL.H"
 #include "OPTIONS_LOOK.H"
+#include "OPTIONS_PIECES.H"
 #include "OPTIONS_RUN.H"
 #include "OPTIONS_TRACE.H"
 
@@ -21,6 +22,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <SVGA/SCREEN.H> /* Log, TabOffLine */
 #include <SYSTEM/LOG.H>
 
 // The Console row's value: a release's number alone ("0.14.0"); a build between releases, whose
@@ -111,17 +113,95 @@ static const Row kControlsRows[] = {
 };
 
 // Advanced and reset, with the rows that have come over: Fix retail bugs, still the first row of
-// More options' group of the same name too, More options and Console. Still to come: Reset
+// More options' group of the same name too, Ask before overwriting, More options and Console. Still to come: Reset
 // settings and its undo (M4).
 static const Row kAdvancedRows[] = {
     RETURN_ROW,
     SETTING_ROW(S_FIXBUGS),
+    SETTING_ROW(S_ASK_OVERWRITE),
     // The page holds every console setting without a row of its own: tuning for finished
     // features and the few unfinished ones, which it marks experimental.
     {R_ACTION, LABEL(MENU_LABEL_MORE_OPTIONS), A_EXP, HELP(MENU_HELP_MORE_OPTIONS), NULL, NULL, NO_TEXT},
     // The row's value is the version, so a bug report can name the build from the menu.
     {R_ACTION, LABEL(MENU_LABEL_CONSOLE), A_CONSOLE, HELP(MENU_HELP_CONSOLE), NULL, NULL, NO_TEXT},
 };
+
+// The game menu, today's main menu (GAMEMENU.CPP RealGameMainMenu) as the prototype has it. Each
+// row is there when today's menu has it; Resume game also over a game with no current save yet.
+static bool OffersSave() { return Options_GameOffers(GAME_CHOICE_SAVE); }
+static const Row kMainRows[] = {
+    {R_GAME, HQR(GAME_CHOICE_RESUME), M_RESUME, NO_TEXT, Game_CanResume, NULL, NO_TEXT},
+    {R_GAME, HQR(GAME_CHOICE_NEW), M_NEW, NO_TEXT, NULL, NULL, NO_TEXT},
+    {R_GAME, HQR(GAME_CHOICE_LOAD), M_LOAD, NO_TEXT, Game_HaveSaves, NULL, NO_TEXT},
+    {R_GAME, HQR(GAME_CHOICE_SAVE), M_SAVE, NO_TEXT, OffersSave, NULL, NO_TEXT},
+    {R_GAME, HQR(GAME_CHOICE_OPTIONS), M_OPTIONS, NO_TEXT, NULL, NULL, NO_TEXT},
+    {R_GAME, HQR(GAME_CHOICE_QUIT), M_QUIT, NO_TEXT, NULL, NULL, NO_TEXT},
+};
+// Load game and Save game: a row for every save in the folder, as it is when the page opens, then
+// the autosave, or New save. A deleted save's place goes from the end (the kind shows as many as
+// there are).
+struct SaveRows {
+    Row *rows;
+    int room;
+};
+static void OpenSaveRows(SaveRows &list, int page, const Row &last) {
+    int count = Options_GameReadSaves();
+    if (list.room < count + 1) {
+        Row *grown = (Row *)realloc(list.rows, (size_t)(count + 1) * sizeof(Row));
+        if (grown) {
+            list.rows = grown;
+            list.room = count + 1;
+        }
+    }
+    if (count > list.room - 1)
+        count = list.room - 1;
+    for (int i = 0; i < count; i++) {
+        const Row save = {R_SAVE, NO_TEXT, i, NO_TEXT, NULL, NULL, NO_TEXT};
+        list.rows[i] = save;
+    }
+    if (count >= 0)
+        list.rows[count] = last;
+    g_menuPages[page].rows = list.rows;
+    g_menuPages[page].count = count + 1;
+}
+static void LoadOpened() {
+    static const Row kAutosave = {R_AUTOSAVE, NO_TEXT, 0, NO_TEXT, Game_HaveAutosave, NULL, NO_TEXT};
+    static SaveRows list;
+    OpenSaveRows(list, P_LOAD, kAutosave);
+}
+static void SaveOpened() {
+    static const Row kNewSave = {R_NEW_SAVE, LABEL(MENU_LABEL_NEW_SAVE), 0, NO_TEXT, NULL, NULL, NO_TEXT};
+    static SaveRows list;
+    OpenSaveRows(list, P_SAVE, kNewSave);
+    Menu_StopNaming();
+}
+// Page Up and Page Down go by what the screen shows, Home and End to the ends, as today's list has them.
+static void SaveListKeys() {
+    int n;
+    const int *shown = Menu_ShownRows(Menu_TopPage(), &n);
+    const int step = Menu_ScrollBar().shown ? Menu_ScrollBar().visible : n;
+    const int was = Menu_Position(Menu_TopPage(), Menu_TopRow());
+    int at = was;
+    if (Host_Pressed(KEY_PGUP))
+        at -= step;
+    if (Host_Pressed(KEY_PGDN))
+        at += step;
+    if (Host_Pressed(KEY_HOME))
+        at = 0;
+    if (Host_Pressed(KEY_END))
+        at = n - 1;
+    if (at > n - 1)
+        at = n - 1;
+    if (at < 0)
+        at = 0;
+    if (at == was || !n)
+        return;
+    Menu_TopRowTo(shown[at]);
+    Menu_Trace("cursor %s", Menu_RowLabel(*Menu_CursorRow(), 0));
+}
+static const PageHooks kLoadHooks = {LoadOpened, NULL, NULL, NULL, NULL, SaveListKeys, NULL, NULL, NULL, NULL, NULL, NULL};
+// While a name is typed, it takes every key.
+static const PageHooks kSaveHooks = {SaveOpened, NULL, NULL, Menu_Naming, Menu_NameKeys, SaveListKeys, NULL, NULL, NULL, NULL, NULL, NULL};
 #undef SETTING_ROW
 #undef SETTING_ROW_WHEN
 #undef RETURN_ROW
@@ -141,7 +221,11 @@ Page g_menuPages[P_COUNT] = {
     PAGE(LABEL(MENU_LABEL_ADVANCED_RESET), kAdvancedRows),
     NO_ROWS("original"),
 };
-const Page kMenuGamePages[3] = {NO_ROWS("game menu"), NO_ROWS("load game"), NO_ROWS("save game")};
+const Page kMenuGamePages[3] = {
+    PAGE(LABEL(MENU_LABEL_GAME_MENU), kMainRows),
+    {LABEL(MENU_LABEL_LOAD_GAME), NULL, 0, &kLoadHooks, false},
+    {LABEL(MENU_LABEL_SAVE_GAME), NULL, 0, &kSaveHooks, false},
+};
 #undef PAGE
 #undef NO_ROWS
 
@@ -210,18 +294,50 @@ void Options_RegisterCommands(void) {
                               "the new menu did.");
 }
 
-// The look door (OPTIONS_LOOK.H). lba2cc's menu has the game font and today's backdrop
-// (Host_DrawBackground); the prototype's logo, wordmark, pictures and scene are its own.
+// The look door (OPTIONS_LOOK.H). lba2cc's menu has the game font and today's backdrop, the
+// game in it dimmed as today's is (Host_DrawBackground); the prototype's logo and wordmark are
+// not here yet, so the product's name is a line in the game font.
 void Look_BeginFrame() {}
 void Look_GameBehind(float keep) { (void)keep; }
 bool Look_LegendCanFit() { return false; }
 void Look_OverlayBegin() {}
 void Look_OverlayEnd() {}
-const U8 *Look_SavePicture(const GameSpot &spot) {
-    (void)spot;
-    return NULL;
+const U8 *Look_SavePicture(const GameSpot &spot) { return Options_GameSpotPicture(spot); }
+
+// The product's name, never translated.
+static const char kProductName[] = "LBA2 Classic Community";
+static void DrawProductName(S32 x0, S32 x1, S32 y) {
+    Ui_Title(x0, x1, y, kProductName, true);
+    Menu_Record("title", kProductName, "", FILL_SHADE, x0, y, x1, y + TEXT_LINE_H).textLeft =
+        (x0 + x1 + 1) / 2 - Ui_TextWidthAsIs(kProductName) / 2;
 }
-void Look_ProductTitle(S32 x0, S32 x1, S32 firstRow) { (void)x0, (void)x1, (void)firstRow; }
+void Look_ProductTitle(S32 x0, S32 x1, S32 firstRow) { DrawProductName(x0, x1, firstRow - ROW_PITCH); }
+
+static S32 s_pictureX, s_pictureY; // where the last one was drawn
+static U32 s_pictureW, s_pictureH; // on a screen of this size
+void Options_PicturePlace(S32 *x, S32 *y) {
+    if (s_pictureW == ModeDesiredX && s_pictureH == ModeDesiredY)
+        *x = s_pictureX, *y = s_pictureY;
+}
+
+// The picture in 1997's frame (GAMEMENU.CPP DrawScreenSave), centred in its place; the name is
+// centred there instead with no picture, and on the game menu off Resume game, whose picture it is.
 void Look_PictureBetween(const U8 *pic, S32 x, S32 above, S32 firstRow, bool beforeGame) {
-    (void)pic, (void)x, (void)above, (void)firstRow, (void)beforeGame;
+    (void)beforeGame;
+    const S32 frameH = SAVE_PICTURE_H + 2;
+    const S32 y = above + 1 + (firstRow - above - 1 - frameH) / 2 + 1;
+    const Row *r = Menu_CursorRow();
+    if (!pic || (Menu_TopPage() == P_MAIN && !(r && r->type == R_GAME && r->arg == M_RESUME))) {
+        const S32 cx = x + SAVE_PICTURE_W / 2;
+        DrawProductName(cx - COLUMN_HALF_W, cx + COLUMN_HALF_W, y - 1 + (frameH - TEXT_LINE_H) / 2);
+        return;
+    }
+    const S32 x1 = x + SAVE_PICTURE_W, y1 = y + SAVE_PICTURE_H;
+    s_pictureX = x, s_pictureY = y;
+    s_pictureW = ModeDesiredX, s_pictureH = ModeDesiredY;
+    GamePieces_BackupCorners(x - 1, y - 1, x1, y1);
+    for (S32 j = 0; j < SAVE_PICTURE_H; j++)
+        memcpy((U8 *)Log + TabOffLine[y + j] + x, pic + j * SAVE_PICTURE_W, SAVE_PICTURE_W);
+    GamePieces_Frame(x - 1, y - 1, x1, y1);
+    Menu_Record("picture", "", "", FILL_SHADE, x - 1, y - 1, x1, y1);
 }

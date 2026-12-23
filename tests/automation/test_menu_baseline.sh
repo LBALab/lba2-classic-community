@@ -64,7 +64,7 @@ play() {
 # which opens on Language and interface; each key waits for the menu to get where it leads.
 HUB_PLASMA=46,91,549,49
 # The Console row on Advanced and reset: "Console: <version> <commit>", centred.
-VERSION_ROW=46,240,549,37
+VERSION_ROW=46,268,549,37
 to() { printf 'key %s 2; waitfor cursor %s; ' "$1" "$2"; } # to <key> <row>
 into() { printf 'key enter 2; waitfor menu %s' "$1"; }       # into <page>: Enter on its row
 PAGES=(
@@ -73,7 +73,7 @@ PAGES=(
     "Sound|46,91,549,49|$(to down "Display and graphics")$(to down Sound)$(into Sound)"
     "Controls and camera|46,91,549,49|$(to down "Display and graphics")$(to down Sound)$(to down "Controls and camera")$(into "Controls and camera")"
     "Advanced and reset|46,119,549,49|$(to up "Advanced and reset")$(into "Advanced and reset")"
-    "More options|50,84,541,13|$(to up "Advanced and reset")$(into "Advanced and reset"); $(to down "More options")$(into "More options")"
+    "More options|50,84,541,13|$(to up "Advanced and reset")$(into "Advanced and reset"); $(to down "Ask before overwriting")$(to down "More options")$(into "More options")"
 )
 page_name() { printf '%s' "${1%%|*}"; }
 page_mask() { local r=${1#*|}; printf '%s' "${r%%|*}"; }

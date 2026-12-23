@@ -66,7 +66,7 @@ The engine's memory is mostly not dynamic. A handful of large buffers are sized 
 | Contract | Statement |
 |---|---|
 | Region order | `PtrZBuffer`, `ScreenAux`, `BufSpeak`, `Screen`, `BufferMaskBrick`, `BufMap`, `TabBlock`, `ListFlowDots`, `PtrXplPalette`, `BufferSmack`, `ImageStaging`. Each region's overrun lands in the next one in this order, so `TabBlock` takes a spill from `BufMap`. `BufCube` and `BufferBrick` are not regions; they are slices of `PtrZBuffer`.[^mem-cpp] |
-| Screen buffers | The Z-buffer is two bytes a pixel. `ScreenAux`, `BufSpeak` and `Screen` are one byte a pixel plus `RECOVER_AREA`. `ScreenAux` is floored at 640x480 plus the margin, because the holomap allocates against that budget, and `Screen` is floored so the brick flag table at a fixed offset inside it always fits. `Log` is not a region: it is its own allocation, one byte a pixel plus 512.[^mem-cpp] [^grille-cpp] [^screen-cpp] |
+| Screen buffers | The Z-buffer is two bytes a pixel. `ScreenAux`, `BufSpeak` and `Screen` are one byte a pixel plus `RECOVER_AREA`. None is smaller than 640x480, the smallest resolution, which the holomap's allocations in `ScreenAux`, the brick table in `Screen` and the save buffers rely on. `Log` is not a region: it is its own allocation, one byte a pixel plus 512.[^mem-cpp] [^grille-cpp] [^screen-cpp] |
 | The loader's margin | A destination passed to `Load_HQR` holds `SizeFile + RECOVER_AREA` bytes for a compressed entry and `SizeFile` for a stored one. `LoadMalloc_HQR` allocates the margin itself. `HQR_Get` sizes its cache at the largest entry plus the margin and places each new entry at the end of the used space, so a spill lands in free space or in the tail. A buffer sized at runtime uses `HQF_ResSize` plus the margin.[^hqrload-cpp] [^hqrress-cpp] |
 | `ScreenAux` is scratch | No system owns it. The holomap bump-allocates its globe, textures and plan resources through it, the config reader parses `lba2.cfg` in it, and the buggy's scene lookup reads a scene into it. Whatever used it last owns its contents, and nothing may keep a pointer into it across a use by someone else.[^hologlob-cpp] [^config-file-cpp] [^diskfunc-cpp] |
 
@@ -87,13 +87,13 @@ The engine's memory is mostly not dynamic. A handful of large buffers are sized 
 - **That a header maximum bounds the data.** The background header's declared maximum map size is smaller than the largest map in at least one retail release, which is why the map and block buffers are sized from the entries themselves.[^grille-cpp]
 - **That a destination without a margin is a bug.** Several are sized for entries that are stored in every release on hand, and the code says so beside three of them. They break if the data changes, not if the code does. [The quirk](/quirks/a-compressed-resource-decompresses-in-place.md) lists them.
 - **That a margin comment is right.** `HQRM_Load` says its allocator already adds 500 bytes. `HQM_Alloc` adds nothing, and the margin is 512 anyway. Nothing calls `HQRM_Load`, so the comment is only a trap for whoever revives it. `LoadUsedBrick` uses 500 as well, where the bricks need at most 51.[^hqrmload-cpp]
-- **That the sizes hold below 640x480.** `Log` and the screen buffers shrink with the resolution while the resources do not. The demo build's bumper loads a full-screen image straight into `Log`, which fits at 640x480 and above only. The catalog's sub-640 modes are an open question beyond this concept.
+- **That the sizes hold below 640x480.** `Log` and the screen buffers shrink with the resolution while the resources do not, so 640x480 is the smallest resolution the engine takes (`RES_MIN_W`, `RES_MIN_H`).
 - **That nothing else writes past a buffer.** This concept covers the loader's margin and the region layout. A plain out-of-bounds index into a region, of which the holomap had two, is not a sizing problem and nothing here would catch it.
 
 [^mem-cpp]: [SOURCES/MEM.CPP](../../../SOURCES/MEM.CPP), the `ListMem` table, `Mem_ConfigureScreenBuffers` and `InitMainBuffer` with its `LBA2_DBG_ISOLATE` branch.
 [^hqfile-cpp]: [LIB386/SYSTEM/HQFILE.CPP](../../../LIB386/SYSTEM/HQFILE.CPP), `HQF_LoadClose`.
 [^res-switch-cpp]: [SOURCES/RES_SWITCH.CPP](../../../SOURCES/RES_SWITCH.CPP), the switch that calls `Mem_ConfigureScreenBuffers` and `InitMainBuffer`.
-[^grille-cpp]: [SOURCES/GRILLE.CPP](../../../SOURCES/GRILLE.CPP), `InitBufferCube`, the floor under `Screen` for `OFFSET_BUFFER_FLAG`, and the map and block buffers sized from the data.
+[^grille-cpp]: [SOURCES/GRILLE.CPP](../../../SOURCES/GRILLE.CPP), `InitBufferCube`, the map and block buffers sized from the data.
 [^screen-cpp]: [LIB386/SVGA/SCREEN.CPP](../../../LIB386/SVGA/SCREEN.CPP), `CreateScreenMemory`.
 [^hqrload-cpp]: [LIB386/SYSTEM/HQRLOAD.CPP](../../../LIB386/SYSTEM/HQRLOAD.CPP), `Load_HQR` and `LoadMalloc_HQR`.
 [^hqrress-cpp]: [LIB386/SYSTEM/HQRRESS.CPP](../../../LIB386/SYSTEM/HQRRESS.CPP), `HQR_Get`.

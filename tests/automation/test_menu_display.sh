@@ -114,22 +114,12 @@ if ! cfg_has "ResolutionX: ${size%x*}" || ! cfg_has "ResolutionY: ${size#*x}"; t
     fail "lba2.cfg does not hold the size the row ended on, $size"
 fi
 
-# 2b. A size off the list, below all of it (a console or --resolution size): Right goes to the
-#     smallest size larger, 640x480, and the trace says so; Left goes round to the largest, and
-#     Right from there round to the first, 640x480 again.
-play 512x384 English "$OPEN; key right 2; wait 30 polls; $BACK"
-[ "$(sets)" = "resolution=640x480 (Original)" ] || fail "Right from 512x384 set '$(sets)', want 640x480 (Original)"
-play 512x384 English "$OPEN; key left 2; wait 30 polls; key right 2; wait 30 polls; $BACK"
-steps=$(sets)
-largest=${steps%%,*}
-largest=${largest#resolution=}
-largest=${largest%% *}
-case "$steps" in
-resolution=*,"resolution=640x480 (Original)") ;;
-*) fail "Left then Right from 512x384 set '$steps', want the largest size, then 640x480 (Original)" ;;
-esac
-[ "${largest#*x}" -ge "${size#*x}" ] && [ "$largest" != 640x480 ] \
-    || fail "Left from 512x384 went to $largest, not round to the largest size (at least $size)"
+# 2b. A size off the list, just above its first (a console or --resolution size): Right goes to
+#     the smallest size larger, Left to the largest smaller, 640x480.
+play 648x480 English "$OPEN; key right 2; wait 30 polls; $BACK"
+[ "$(sets)" = "resolution=$next" ] || fail "Right from 648x480 set '$(sets)', want $next"
+play 648x480 English "$OPEN; key left 2; wait 30 polls; $BACK"
+[ "$(sets)" = "resolution=640x480 (Original)" ] || fail "Left from 648x480 set '$(sets)', want 640x480 (Original)"
 
 # 3. The rows below: Right on Renderer, Enter on Vsync, Enter on Frame rate, Right three times
 #    round Texture filter and Left once, Enter on Dithered shading, Right on Scaling. Fullscreen

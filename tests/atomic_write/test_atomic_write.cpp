@@ -9,15 +9,25 @@
 // complete content -- it only ever flips to the new content at commit time, in
 // one atomic rename.
 
+#include <cerrno>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <vector>
 
 #include <dirent.h>
 
 #include <SYSTEM/ADELINE_TYPES.H>
 #include <SYSTEM/FILES.H>
+#include <SYSTEM/LOADSAVE.H>
+
+#ifndef _WIN32
+#include <csignal>
+#include <sys/resource.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
 
 // CHECK survives Release/NDEBUG (unlike <cassert>'s assert): this test does real
 // file I/O and must hard-abort on a failed precondition rather than press on.
@@ -235,6 +245,84 @@ int main() {
             CHECK(ReadRaw(paths[i]).size() == 1);
             std::remove(paths[i]);
         }
+    }
+
+    // ── SaveReplace: a save that cannot be finished leaves the old one ──────
+    {
+        std::string data(20000, 's');
+        std::remove(SAVE_TEMP_NAME);
+        std::remove(kPath);
+        CHECK(SaveReplace(kPath, &data[0], (U32)data.size())); // a new one
+        CHECK(ReadRaw(kPath) == data);
+        data.assign(300, 't');
+        CHECK(SaveReplace(kPath, &data[0], (U32)data.size())); // over it
+        CHECK(ReadRaw(kPath) == data);
+        CHECK(!FileExists(SAVE_TEMP_NAME));
+        CHECK(!SaveReplace("no-such-folder/a.LBA", &data[0], (U32)data.size()));
+        WriteRaw(SAVE_TEMP_NAME, std::string(9000, 'x')); // one a crash left: the next save writes over it
+        CHECK(SaveReplace(kPath, &data[0], (U32)data.size()));
+        CHECK(ReadRaw(kPath) == data);
+        CHECK(!FileExists(SAVE_TEMP_NAME));
+        // Where a rename will not replace a file, the old one steps aside.
+        WriteRaw(SAVE_TEMP_NAME, "new");
+        CHECK(RenameAside(SAVE_TEMP_NAME, kPath) == 0);
+        CHECK(ReadRaw(kPath) == "new" && !FileExists(SAVE_TEMP_NAME));
+        CHECK(!FileExists(ASIDE_NAME));
+        CHECK(RenameAside("no-such-file", kPath) != 0); // and comes back
+        CHECK(ReadRaw(kPath) == "new" && !FileExists(ASIDE_NAME));
+        CHECK(SaveReplace(kPath, &data[0], (U32)data.size()));
+#if defined(__linux__) || defined(__APPLE__)
+        // A linked save stays a link, and the file it names keeps its permissions.
+        const char *link = "test_atomic_write.tmp.cfg.link";
+        struct stat st;
+        std::remove(link);
+        CHECK(chmod(kPath, 0640) == 0 && symlink(kPath, link) == 0);
+        std::string linked(500, 'l');
+        CHECK(SaveReplace(link, &linked[0], (U32)linked.size()));
+        CHECK(lstat(link, &st) == 0 && S_ISLNK(st.st_mode));
+        CHECK(ReadRaw(kPath) == linked);
+        CHECK(stat(kPath, &st) == 0 && (st.st_mode & 0777) == 0640);
+        std::remove(link);
+        // ... also when its real path is longer than the game's own can be.
+        std::string deep = "test_atomic_write.dir";
+        std::vector<std::string> folders;
+        for (int i = 0; i < 3; i++) {
+            CHECK(mkdir(deep.c_str(), 0700) == 0 || errno == EEXIST);
+            folders.push_back(deep);
+            deep += "/" + std::string(150, (char)('a' + i));
+        }
+        const std::string far = folders.back() + "/a.LBA";
+        WriteRaw(far.c_str(), "old");
+        CHECK(symlink(far.c_str(), link) == 0);
+        CHECK(SaveReplace(link, &linked[0], (U32)linked.size()));
+        CHECK(ReadRaw(far.c_str()) == linked);
+        std::remove(link);
+        std::remove(far.c_str());
+        while (!folders.empty()) {
+            rmdir(folders.back().c_str());
+            folders.pop_back();
+        }
+        CHECK(SaveReplace(kPath, &data[0], (U32)data.size()));
+#endif
+#ifndef _WIN32
+        // The disk fills half way: a file may grow to 8000 bytes and no more.
+        struct rlimit was, small;
+        CHECK(getrlimit(RLIMIT_FSIZE, &was) == 0);
+        small = was;
+        small.rlim_cur = 8000;
+        std::signal(SIGXFSZ, SIG_IGN);
+        std::string big(20000, 'b');
+        CHECK(setrlimit(RLIMIT_FSIZE, &small) == 0);
+        const S32 replaced = SaveReplace(kPath, &big[0], (U32)big.size());
+        const std::string kept = ReadRaw(kPath);
+        const bool left = FileExists(SAVE_TEMP_NAME);
+        const U32 plain = Save((char *)kPath, &big[0], (U32)big.size()); // the control: Save loses it
+        const std::string lost = ReadRaw(kPath);
+        CHECK(setrlimit(RLIMIT_FSIZE, &was) == 0);
+        CHECK(!replaced && !left);
+        CHECK(kept == data);
+        CHECK(!plain && lost != data);
+#endif
     }
 
     CleanUp();
