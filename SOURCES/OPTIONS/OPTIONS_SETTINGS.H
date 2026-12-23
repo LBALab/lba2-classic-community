@@ -118,6 +118,7 @@ enum {
     S_TEXFILTER,
     S_DITHER,
     S_SCALING,
+    S_ASK_OVERWRITE,
     S_COUNT
 };
 

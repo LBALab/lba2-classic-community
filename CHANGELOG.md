@@ -133,7 +133,8 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   which play's Load key opens too (each
   save's picture, any number of saves, and a message when a save is damaged), a
   Save game page, which play's Save key opens too (it asks before saving over a
-  save, showing its name and picture, and says so when a save fails), a
+  save, showing its name and picture, and says so when a save fails; Ask before
+  overwriting, on Advanced and reset, turns that question and New Game's off), a
   Language and interface page (Text,
   Voices and Subtitles), a Display and graphics page (Resolution, Renderer,
   Fullscreen, Vsync, Frame rate and the software renderer's three rows), a

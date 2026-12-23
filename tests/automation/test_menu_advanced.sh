@@ -3,8 +3,8 @@
 # its keys from play. `menu_system 1` makes Options open the hub; Advanced and reset is its last
 # row, so Up comes round to it.
 #
-#   1. Enter opens the page on Fix retail bugs; Down comes round through More options and
-#      Console, each row saying its help (MENU_HELP.TSV). What Console opens: test_menu_console.sh.
+#   1. Enter opens the page on Fix retail bugs; Down comes round through Ask before overwriting,
+#      More options and Console, each row saying its help (MENU_HELP.TSV). What Console opens: test_menu_console.sh.
 #   2. Fix retail bugs steps as today's row did (RetailFix_MenuNext): from Yes, Right goes No,
 #      Yes, No and Left Yes, No, Yes while every fix is at its default. With a fix off, Custom comes
 #      in: Right from it goes Yes, No, Custom. lba2.cfg keeps the master under RetailFixes and
@@ -75,9 +75,10 @@ sets() { sed -n 's/^\[INFO\] menu: set //p' "$LOG" | paste -sd, -; }
 # 1. The page's rows, Down held until it comes round.
 play 640x480 English "$OPEN; key down 60; waitfor menu $PAGE; $BACK"
 rows=$(walk | paste -sd, -)
-want="More options,Console,Fix retail bugs"
+want="Ask before overwriting,More options,Console,Fix retail bugs"
 [ "$rows" = "$want" ] || fail "the page's rows came '$rows', want '$want'"
 says "Fix retail bugs" MENU_HELP_FIX_BUGS
+says "Ask before overwriting" MENU_HELP_ASK_OVERWRITE
 says "More options" MENU_HELP_MORE_OPTIONS
 says "Console" MENU_HELP_CONSOLE
 

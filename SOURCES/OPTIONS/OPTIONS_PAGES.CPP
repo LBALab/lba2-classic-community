@@ -113,11 +113,12 @@ static const Row kControlsRows[] = {
 };
 
 // Advanced and reset, with the rows that have come over: Fix retail bugs, still the first row of
-// More options' group of the same name too, More options and Console. Still to come: Reset
+// More options' group of the same name too, Ask before overwriting, More options and Console. Still to come: Reset
 // settings and its undo (M4).
 static const Row kAdvancedRows[] = {
     RETURN_ROW,
     SETTING_ROW(S_FIXBUGS),
+    SETTING_ROW(S_ASK_OVERWRITE),
     // The page holds every console setting without a row of its own: tuning for finished
     // features and the few unfinished ones, which it marks experimental.
     {R_ACTION, LABEL(MENU_LABEL_MORE_OPTIONS), A_EXP, HELP(MENU_HELP_MORE_OPTIONS), NULL, NULL, NO_TEXT},

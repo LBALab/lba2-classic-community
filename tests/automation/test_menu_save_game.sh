@@ -2,14 +2,14 @@
 # The new menu's Save game page (SOURCES/OPTIONS/, docs/plan/MENU_PLAN.md), from the game menu and
 # by play's Save key. It writes players' saves, so each arm says which files changed.
 #
-#   1. Every save has a row, then New save, and no AUTOSAVE. It opens on the save being played, else
-#      on New save.
+#   1. Every save has a row, then New save, and no AUTOSAVE. It opens on New save.
 #   2. New save with a keyboard takes a typed name, capitals and keys that overlap too, and writes
 #      the file today's screen writes, byte for byte. Esc drops the name. A name taken, or one whose
 #      file the lists would leave out, is refused, and nothing is written.
 #   3. New save without a keyboard is named by the game.
 #   4. Saving over asks, on No; No and Esc write nothing. Yes writes that one file. A typed name
-#      stays, an automatic one is made afresh.
+#      stays, an automatic one is made afresh. With menu_ask_overwrite off it opens on the save
+#      being played and writes over it at once, and Load, on that same save, brings it back.
 #   5. A save that cannot be written says so, the page stays up, and every file is as it was.
 #   6. From the game menu the cursor is back on Save Game; by the Save key, in play. The game goes on
 #      as after today's screen.
@@ -100,6 +100,8 @@ run over_auto auto 1 "$KB${PAGE}key down 2\nwait 6 polls\nkey down 2\nwait 6 pol
 run menu two 1 "${PAD}waitfor play\nwait 20\nkey esc 2\nwaitfor title\nkey down 2\nwait 4 polls\nkey down 2\nwait 4 polls\nkey down 2\nwaitfor cursor Save Game\n\
 key enter 2\nwaitfor menu Save game\nkey down 2\nwait 6 polls\nkey down 2\nwaitfor cursor Pearl\n${YES}waitfor menu Game menu\nonscreen\nkey enter 2\nwaitfor menu Save game\nonscreen\n\
 key esc 2\nwaitfor menu Game menu\nkey esc 2\nwaitfor play\n" "${T[@]}"
+# not asked: it opens on the save being played, and Save, Enter, Load, Enter saves over it and is back
+run quick two 1 "menu_ask_overwrite 0\n$KB${PAGE}key enter 2\n${BACK}wait 20\nkey 60 2\nwaitfor menu Load game\nwait 4 polls\nonscreen\nkey enter 2\n$BACK" "${T[@]}"
 # the first save of all: Load Game is on the menu it goes back to
 run first none 1 "${PAD}waitfor play\nwait 20\nkey esc 2\nwaitfor title\nkey up 2\nwait 4 polls\nkey up 2\nwait 4 polls\nkey up 2\nwaitfor cursor Save Game\n\
 key enter 2\nwaitfor menu Save game\nkey enter 2\nwaitfor menu Game menu\nkey up 2\nwait 6 polls\nonscreen\nexit\n" "${OUTSIDE[@]}"
@@ -159,6 +161,12 @@ traced over_no 'ask save over' && traced over_no 'answer no$' && traced over_no 
 [ ! -e "$tmp/over_auto/save/$AUTO.LBA" ] || fail "an automatic name was not made afresh"
 [ "$(find "$tmp/over_auto/save" -maxdepth 1 -name '* - 20*.LBA' | wc -l)" -eq 1 ] || fail "over an automatic name: $(changed over_auto)"
 cmp "$SAVES/Anon1.LBA" "$tmp/over_auto/save/Anon1.LBA" || fail "saving over one save touched another"
+
+[ "$(changed quick)" = Anon1.LBA ] || fail "saving over without asking changed: $(changed quick)"
+! traced quick 'ask ' || fail "saving over asked with menu_ask_overwrite off"
+traced quick 'open page=Load game' && [ "$(cursors quick | cut -d, -f1)" = Anon1 ] \
+    && screens quick | grep -q 'menu Load game, cursor Anon1' && traced quick 'load .*Anon1.LBA' \
+    || fail "Save, Enter, Load, Enter went by: $(screens quick)"
 
 # --- 5. a save that fails ----------------------------------------------------------------------
 if [ $LOCKS = 1 ]; then

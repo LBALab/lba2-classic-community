@@ -519,6 +519,12 @@ stands](#where-it-stands) up to date, and an open question is closed by the PR t
     current"). The menu makes the save itself and stays up. A save that fails says so, and every
     file is as it was: `SaveGame` writes beside the old file and then takes its name, whichever
     menu asked ([tests/automation/test_menu_save_game.sh](../../tests/automation/test_menu_save_game.sh)).
+  - **Ask before overwriting**: done, on Advanced and reset. Off, the menu asks neither of the two
+    questions the 1997 menu did not: saving over a save, and New game over play in no save of the
+    player's. Save game then opens on the save being played, as today's list does, so a runner's
+    save and reload is one press on each list (decided 2026-12-23). Deleting asks either way, as
+    in 1997, and loading never asks. The Original preset turns it off (M4). A preset for speedrunners may come
+    of settings like this one; nothing is decided.
   - **The logo** (open question 13), a PR of its own, before the Menu system row.
 
 Then **the Menu system row** in today's menu (Options or Display, open question 19) and in the

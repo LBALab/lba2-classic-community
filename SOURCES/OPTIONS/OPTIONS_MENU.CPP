@@ -491,7 +491,9 @@ static void ResumeCurrent() {
 static void Pop();
 
 // Load game opens as 1997's ChoosePlayerName does: on the save the game in play came from or was
-// last saved as, otherwise on the last row, AUTOSAVE. Save game always opens on its last, New save.
+// last saved as, otherwise on the last row, AUTOSAVE. Save game opens on its last, New save, unless
+// it saves over without asking: then as 1997 too.
+static bool Asks() { return MenuSettings_Value(S_ASK_OVERWRITE) != 0; }
 static void OpenList(int page) {
     Menu_Push(page);
     if (!Menu_TopShownCount()) { // the saves went from the folder meanwhile
@@ -499,7 +501,7 @@ static void OpenList(int page) {
         return;
     }
     Place &t = g_menuStack[g_menuDepth - 1];
-    const int at = page == P_SAVE ? -1 : Game_PlayingSave();
+    const int at = page == P_SAVE && Asks() ? -1 : Game_PlayingSave();
     if (at >= 0) {
         t.row = at;
         return;
@@ -773,7 +775,7 @@ static void GameResume() {
         Play();
 }
 static void GameNew() {
-    if (Game_Unsaved()) // in play, or kept in current.lba from before a Quit
+    if (Asks() && Game_Unsaved()) // in play, or kept in current.lba from before a Quit
         Menu_Ask(&kAskNewGame);
     else
         NewGame();
@@ -821,7 +823,10 @@ static void EnterSave(const Row &r) {
     g_questionSave = r.type == R_AUTOSAVE ? -1 : r.arg;
     if (Menu_TopPage() == P_SAVE) {
         g_menuNote = NO_TEXT;
-        Menu_Ask(&kAskSaveOver); // a save would be lost
+        if (Asks())
+            Menu_Ask(&kAskSaveOver); // a save would be lost
+        else
+            Save(g_questionSave, NULL);
     } else
         LoadSave(g_questionSave); // no question: choosing a save on Load game is the choice,
                                   // and runners load often (AUTOSAVE keeps the last scene)
