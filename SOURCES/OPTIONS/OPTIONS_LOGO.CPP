@@ -7,6 +7,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+namespace { // the types here have plain names, which other files use for their own
+
 // ───────────────────────────── What was measured ─────────────────────────────
 //
 // Everything below is in the logo's units: one unit is one pixel of the 320x200 video, the
@@ -318,8 +320,7 @@ struct Path {
     const float *p;
     int count;
 };
-#define LOGO_PATH(a) \
-    { a, (int)(sizeof a / sizeof a[0]) }
+#define LOGO_PATH(a) a, (int)(sizeof a / sizeof a[0])
 
 // One field out of `n` paths.
 static bool BuildPaths(Field &F, const Path *paths, int n) {
@@ -337,9 +338,11 @@ static bool BuildPaths(Field &F, const Path *paths, int n) {
     return ok;
 }
 
+} // namespace
+
 bool Logo_Ready(void) {
-    static const Path kLogo[2] = {LOGO_PATH(LOGO_LBA2_PATH0), LOGO_PATH(LOGO_LBA2_PATH1)};
-    static const Path kCc[2] = {LOGO_PATH(LOGO_CC_PATH0), LOGO_PATH(LOGO_CC_PATH1)};
+    static const Path kLogo[2] = {{LOGO_PATH(LOGO_LBA2_PATH0)}, {LOGO_PATH(LOGO_LBA2_PATH1)}};
+    static const Path kCc[2] = {{LOGO_PATH(LOGO_CC_PATH0)}, {LOGO_PATH(LOGO_CC_PATH1)}};
     if (!s_tried) {
         s_tried = true;
         s_ready = BuildPaths(s_logo, kLogo, 2) && BuildPaths(s_cc[0], &kCc[0], 1) && BuildPaths(s_cc[1], &kCc[1], 1);
@@ -348,6 +351,8 @@ bool Logo_Ready(void) {
 }
 
 float Logo_Aspect(void) { return INK_W / INK_H; }
+
+namespace {
 
 // Where a field is read: the texel, and how far to the next one each way.
 struct Spot {
@@ -721,6 +726,8 @@ static float s_fadeT;
 // The frame under the logo and the picture, as the last one before the fade had it.
 static U32 *s_under;
 static Rect s_underAt;
+
+} // namespace
 
 void Logo_BeginFrame(void) {
     s_placed = s_closed = false;
