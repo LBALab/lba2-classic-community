@@ -9,6 +9,7 @@
 #include "OPTIONS.H"
 #include "OPTIONS_ANSWER.H"
 #include "OPTIONS_INTERNAL.H"
+#include "OPTIONS_LOGO.H"
 #include "OPTIONS_LOOK.H"
 #include "OPTIONS_PIECES.H"
 #include "OPTIONS_RUN.H"
@@ -22,7 +23,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include <SVGA/SCREEN.H> /* Log, TabOffLine */
+#include <SVGA/DIRTYBOX.H> /* BoxPointer */
+#include <SVGA/SCREEN.H>   /* Log, TabOffLine */
 #include <SYSTEM/LOG.H>
 
 // The Console row's value: a release's number alone ("0.14.0"); a build between releases, whose
@@ -295,9 +297,8 @@ void Options_RegisterCommands(void) {
 }
 
 // The look door (OPTIONS_LOOK.H). lba2cc's menu has the game font and today's backdrop, the
-// game in it dimmed as today's is (Host_DrawBackground); the prototype's logo and wordmark are
-// not here yet, so the product's name is a line in the game font.
-void Look_BeginFrame() {}
+// game in it dimmed as today's is (Host_DrawBackground), and the prototype's logo.
+void Look_BeginFrame() { Logo_BeginFrame(); }
 void Look_GameBehind(float keep) { (void)keep; }
 bool Look_LegendCanFit() { return false; }
 void Look_OverlayBegin() {}
@@ -311,7 +312,88 @@ static void DrawProductName(S32 x0, S32 x1, S32 y) {
     Menu_Record("title", kProductName, "", FILL_SHADE, x0, y, x1, y + TEXT_LINE_H).textLeft =
         (x0 + x1 + 1) / 2 - Ui_TextWidthAsIs(kProductName) / 2;
 }
-void Look_ProductTitle(S32 x0, S32 x1, S32 firstRow) { DrawProductName(x0, x1, firstRow - ROW_PITCH); }
+
+// The logo for the name, centred on cx between top and bottom (both included), as wide as its
+// height makes it. Without the memory for it, the name.
+static void DrawLogo(S32 cx, S32 top, S32 bottom, bool still) {
+    if (!Logo_Ready()) {
+        DrawProductName(cx - COLUMN_HALF_W, cx + COLUMN_HALF_W, (top + bottom + 1 - TEXT_LINE_H) / 2);
+        return;
+    }
+    const S32 w = (S32)((float)(bottom - top + 1) * Logo_Aspect() + 0.5f), x0 = cx - w / 2;
+    Logo_Place(x0, top, x0 + w - 1, bottom, Host_TimeMs(), still);
+    Menu_Record("title", kProductName, "", FILL_SHADE, x0, top, x0 + w - 1, bottom).textLeft = x0;
+}
+
+// Over a game: the logo in a title's pitch, and at rest (the maintainer, 2026-11-17).
+enum { LOGO_ROW_GAP = 8 };
+void Look_ProductTitle(S32 x0, S32 x1, S32 firstRow) {
+    DrawLogo((x0 + x1 + 1) / 2, firstRow - ROW_PITCH, firstRow - LOGO_ROW_GAP - 1, true);
+}
+
+// The mouse pointer is in the frame already, and belongs over the logo: its pixels are taken out,
+// the canvas's with them, so that a pointer moving is not something drawn over the logo, and are
+// put back when the logo is painted.
+enum { POINTER_ROOM = 64 * 64 };
+struct PointerPixels {
+    T_BOX box; // x1, y1 past the end
+    U8 under[POINTER_ROOM], covers[POINTER_ROOM], canvas[POINTER_ROOM];
+    U32 argb[POINTER_ROOM];
+};
+static bool TakePointer(PointerPixels &p, U32 *argb, U32 pitch, U32 w, U32 h, U8 *canvas, const U8 *palette) {
+    if (w != ModeDesiredX || h != ModeDesiredY || !BoxPointer(&p.box, p.under, p.covers, POINTER_ROOM))
+        return false;
+    int k = 0;
+    for (S32 y = p.box.y0; y < p.box.y1; y++) {
+        U32 *row = (U32 *)((U8 *)argb + (size_t)y * pitch);
+        for (S32 x = p.box.x0; x < p.box.x1; x++, k++) {
+            if (!p.covers[k])
+                continue;
+            const U8 *c = palette + p.under[k] * 3;
+            p.argb[k] = row[x];
+            p.canvas[k] = canvas[(size_t)y * w + (size_t)x];
+            row[x] = 0xff000000u | (U32)c[0] << 16 | (U32)c[1] << 8 | c[2];
+            canvas[(size_t)y * w + (size_t)x] = p.under[k];
+        }
+    }
+    return true;
+}
+static void PutPointerBack(const PointerPixels &p, U32 *argb, U32 pitch, U32 w, U8 *canvas) {
+    int k = 0;
+    for (S32 y = p.box.y0; y < p.box.y1; y++) {
+        U32 *row = (U32 *)((U8 *)argb + (size_t)y * pitch);
+        for (S32 x = p.box.x0; x < p.box.x1; x++, k++) {
+            if (!p.covers[k])
+                continue;
+            row[x] = p.argb[k];
+            canvas[(size_t)y * w + (size_t)x] = p.canvas[k];
+        }
+    }
+}
+
+void Options_PaintOver(U32 *argb, U32 pitch, U32 w, U32 h, U8 *canvas, const U8 *palette) {
+    if (!Logo_Shown())
+        return;
+    // The menu's screen in its own palette: how much of it is left is how far a fade has gone.
+    const U8 *full = Options_GameMenuPalette();
+    U32 now = 0, all = 0;
+    for (int i = 0; i < 3 * 256; i++)
+        now += palette[i], all += full[i];
+    static PointerPixels pointer;
+    const bool taken = TakePointer(pointer, argb, pitch, w, h, canvas, palette);
+    Logo_Paint(argb, pitch, w, h, canvas, all ? (S32)(now * 256 / all) : 256);
+    if (taken)
+        PutPointerBack(pointer, argb, pitch, w, canvas);
+}
+bool Options_PaintsOver(void) { return Logo_Shown(); }
+
+// Resume Game's opening, once a run: the cursor starts on Resume Game, so a player resuming would
+// never see the logo build in. It builds in where the picture goes, rests this long, then fades
+// into the picture (the maintainer, 2026-11-18). Enter does not wait for it, and the cursor off
+// Resume Game ends it.
+enum { OPEN_REST_MS = 1500,
+       OPEN_FADE_MS = 500 };
+static bool s_openingDue = true;
 
 static S32 s_pictureX, s_pictureY; // where the last one was drawn
 static U32 s_pictureW, s_pictureH; // on a screen of this size
@@ -320,24 +402,42 @@ void Options_PicturePlace(S32 *x, S32 *y) {
         *x = s_pictureX, *y = s_pictureY;
 }
 
-// The picture in 1997's frame (GAMEMENU.CPP DrawScreenSave), centred in its place; the name is
-// centred there instead with no picture, and on the game menu off Resume game, whose picture it is.
+// The picture in 1997's frame (GAMEMENU.CPP DrawScreenSave), centred in its place; the logo has
+// the place instead with no picture, and on the game menu off Resume game, whose picture it is.
 void Look_PictureBetween(const U8 *pic, S32 x, S32 above, S32 firstRow, bool beforeGame) {
-    (void)beforeGame;
     const S32 frameH = SAVE_PICTURE_H + 2;
     const S32 y = above + 1 + (firstRow - above - 1 - frameH) / 2 + 1;
+    const S32 x1 = x + SAVE_PICTURE_W, y1 = y + SAVE_PICTURE_H; // the frame's last column and row
+    const S32 cx = x + SAVE_PICTURE_W / 2;
     const Row *r = Menu_CursorRow();
-    if (!pic || (Menu_TopPage() == P_MAIN && !(r && r->type == R_GAME && r->arg == M_RESUME))) {
-        const S32 cx = x + SAVE_PICTURE_W / 2;
-        DrawProductName(cx - COLUMN_HALF_W, cx + COLUMN_HALF_W, y - 1 + (frameH - TEXT_LINE_H) / 2);
+    const bool onResume = r && r->type == R_GAME && r->arg == M_RESUME;
+    if (!pic || (Menu_TopPage() == P_MAIN && !onResume)) {
+        if (pic)
+            s_openingDue = false;
+        DrawLogo(cx, y - 1, y1, false);
         return;
     }
-    const S32 x1 = x + SAVE_PICTURE_W, y1 = y + SAVE_PICTURE_H;
     s_pictureX = x, s_pictureY = y;
     s_pictureW = ModeDesiredX, s_pictureH = ModeDesiredY;
+    float fade = 1; // how far the opening has faded into the picture
+    if (s_openingDue && beforeGame && onResume && Logo_Ready() && !Options_GameCaptureArmed()) {
+        const S32 rested = Logo_SinceBuiltMs(Host_TimeMs()) - OPEN_REST_MS;
+        if (rested < 0) {
+            DrawLogo(cx, y - 1, y1, false);
+            Logo_IntoPicture(x - 1, y - 1, x1, y1, -1);
+            return;
+        }
+        fade = (float)rested / OPEN_FADE_MS;
+    }
+    s_openingDue = fade < 1;
     GamePieces_BackupCorners(x - 1, y - 1, x1, y1);
     for (S32 j = 0; j < SAVE_PICTURE_H; j++)
         memcpy((U8 *)Log + TabOffLine[y + j] + x, pic + j * SAVE_PICTURE_W, SAVE_PICTURE_W);
     GamePieces_Frame(x - 1, y - 1, x1, y1);
     Menu_Record("picture", "", "", FILL_SHADE, x - 1, y - 1, x1, y1);
+    if (fade < 1) {
+        const S32 w = (S32)((float)(y1 - y + 2) * Logo_Aspect() + 0.5f), left = cx - w / 2;
+        Logo_Place(left, y - 1, left + w - 1, y1, Host_TimeMs(), false);
+        Logo_IntoPicture(x - 1, y - 1, x1, y1, fade);
+    }
 }

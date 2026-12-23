@@ -397,6 +397,18 @@ lba2_menu_text_table(MENU_HELP.TSV MENU_HELP MenuHelpText MENU_HELP_COUNT MenuHe
 set(MENU_LABELS_CPP ${LBA2_GENERATED_DIR}/MENU_LABELS.CPP)
 set(MENU_HELP_CPP ${LBA2_GENERATED_DIR}/MENU_HELP.CPP)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/cmake/gen_menu_text.cmake)
+# The new menu's title: the outlines in assets/logo (whose README says whose they are) become
+# LOGO_PATHS.H, for SOURCES/OPTIONS/OPTIONS_LOGO.CPP.
+execute_process(
+    COMMAND ${CMAKE_COMMAND} "-DLOGO=${CMAKE_SOURCE_DIR}/assets/logo/lba2-logo.svg"
+            "-DCC=${CMAKE_SOURCE_DIR}/assets/logo/cc.svg" "-DOUTPUT=${LBA2_GENERATED_DIR}/LOGO_PATHS.H"
+            -P ${CMAKE_SOURCE_DIR}/cmake/gen_logo.cmake
+    RESULT_VARIABLE _result)
+if(NOT _result EQUAL 0)
+    message(FATAL_ERROR "assets/logo: see the error above")
+endif()
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/cmake/gen_logo.cmake
+             ${CMAKE_SOURCE_DIR}/assets/logo/lba2-logo.svg ${CMAKE_SOURCE_DIR}/assets/logo/cc.svg)
 include_directories(${LBA2_GENERATED_DIR})
 
 # Process the targets

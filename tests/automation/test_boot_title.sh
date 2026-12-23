@@ -3,7 +3,8 @@
 #
 #   1. --boot title with a returning player's save folder stops at the title: `waitfor title`
 #      holds, and every Down moves the cursor one row (the first one too: `title` holds only
-#      once the menu takes keys), wrapping from Quit to Resume Game.
+#      once the menu takes keys), wrapping from Quit to Resume Game. With no save, as on a fresh
+#      install, it stops there too, on New Game, after both logos.
 #   2. Resume Game from the title loads the current save and plays: the tick budget counts
 #      from there, and the run ends on it at exit 0 in the save's cube.
 #   3. New Game from the title starts a new game, through the intro, with nothing in hand, and
@@ -29,13 +30,13 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"; _lib_cleanup' EXIT
 
 # boot <name> <script text> <args...>: a returning player's folder (a current save and a
-# named one), the script as --exec-file.
+# named one; none for a name that starts with fresh), the script as --exec-file.
 boot() {
     local d="$tmp/$1" text=$2
     shift 2
     rm -rf "$d"
     mkdir -p "$d"
-    seed_menu_save_dir "$d" returning
+    case "$(basename "$d")" in fresh*) seed_menu_save_dir "$d" fresh ;; *) seed_menu_save_dir "$d" returning ;; esac
     printf '%b' "$text" >"$tmp/$(basename "$d").cfg"
     ctl --user-dir "$(engine_path "$d")" --language English --resolution 640x480 --vsync on \
         --fixed-dt 16 --exec-file "$(engine_path "$tmp/$(basename "$d").cfg")" "$@" \
@@ -50,6 +51,11 @@ boot rows "waitfor title\nonscreen\n$step$step$step$step$step""exit\n" --boot ti
 got=$(onscreen rows)
 want="title, cursor Resume Game|title, cursor New Game|title, cursor Load Game|title, cursor Options Menu|title, cursor Quit|title, cursor Resume Game"
 [ "$got" = "$want" ] || fail "rows: '$got', want '$want'"
+
+boot fresh "waitfor title\nonscreen\n$step$step$step""exit\n" --boot logos --verbose --tick 50 --exit \
+    || fail "a fresh install's title walk failed: $(tail -2 "$tmp/fresh.err")"
+want="title, cursor New Game|title, cursor Options Menu|title, cursor Quit|title, cursor New Game"
+[ "$(onscreen fresh)" = "$want" ] || fail "a fresh install: '$(onscreen fresh)', want '$want'"
 
 # --- 2. Resume Game ----------------------------------------------------------------------------
 boot resume 'waitfor title\nkey enter 2\nwaitfor play\nstatus\n' --boot title --tick 30 \

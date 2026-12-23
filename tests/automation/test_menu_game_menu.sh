@@ -3,8 +3,8 @@
 # and over a game, with `menu_system` on lba2cc. It takes the choice and MainGameMenu carries it
 # out, as for today's menu, so most arms run both menus and compare.
 #
-#   1. At the title the rows are today's, in today's order, with a current save and without one, and
-#      Down wraps. Esc there puts the cursor on Quit and leaves nothing.
+#   1. At the title the rows are today's, in today's order, with a current save, without one and
+#      with no save at all, and Down wraps. Esc there puts the cursor on Quit and leaves nothing.
 #   2. Resume Game from either menu gives the same game: the state dumps match.
 #   3. New Game asks, on No, when the current save or the autosave is newer than every named one; No and Esc start
 #      nothing, Yes starts the intro. With a named save as new, or no current save,
@@ -32,9 +32,9 @@ LBA2_TEST_SAVE="$REPO/tests/savegame/corpus/saves/steam_classic_2023/Anon1.LBA"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"; _lib_cleanup' EXIT
 
-# boot <name> <original|lba2cc> <returning|saved|autosave|named> <script> [args]: a run from the title.
+# boot <name> <original|lba2cc> <returning|saved|autosave|named|none> <script> [args]: a run from the title.
 # returning: the current save is newer than the named one; saved: the named one is newer; autosave: the autosave is newer than both; named:
-# there is only the named one, so no Resume Game. (A folder with no save goes into the intro.)
+# there is only the named one, so no Resume Game; none: a fresh install.
 boot() {
     local d="$tmp/$1" sys=0 how=$3 text=$4
     [ "$2" = lba2cc ] && sys=1
@@ -45,6 +45,7 @@ boot() {
     seed_menu_save_dir "$d" returning
     case "$how" in
     named) rm "$d/save/current.lba" ;;
+    none) rm "$d/save/current.lba" "$d/save/Anon1.LBA" ;;
     returning) touch -t 202001010000 "$d/save/Anon1.LBA" ;;
     saved) touch -t 202001010000 "$d/save/current.lba" ;;
     autosave) # a game over: the autosave is the only trace of the later play
@@ -82,7 +83,7 @@ traced() { grep -q "\[INFO\] menu: $2" "$tmp/$1/adeline.log"; }
 
 # --- the runs ----------------------------------------------------------------------------------
 step='key down 2\nwait 4 polls\nonscreen\n'
-for how in returning named; do
+for how in returning named none; do
     for sys in original lba2cc; do
         run "rows_${how}_$sys" "$sys" "$how" "waitfor title\nonscreen\n$step$step$step$step$step""exit\n" --tick 20 --exit
     done
@@ -98,6 +99,7 @@ run new_yes lba2cc returning "${NEW}key down 2\nwait 6 polls\nkey enter 2\nwaitf
 run new_unasked lba2cc returning "menu_ask_overwrite 0\n${NEW}waitfor dialog\nexit\n" --verbose --tick 400 --exit
 run new_saved lba2cc saved "${NEW}waitfor dialog\nexit\n" --verbose --tick 400 --exit
 run new_named lba2cc named 'waitfor title\nkey enter 2\nwaitfor dialog\nexit\n' --verbose --tick 400 --exit
+run new_none lba2cc none 'waitfor title\nkey enter 2\nwaitfor dialog\nexit\n' --verbose --tick 400 --exit
 run new_autosave lba2cc autosave "${NEW}onscreen\nexit\n" --tick 20 --exit
 LOAD='waitfor title\nkey down 2\nwaitfor cursor New Game\nkey down 2\nwaitfor cursor Load Game\nkey enter 2\nwait 60 polls\nonscreen\n'
 run load_esc lba2cc returning "${LOAD}key esc 2\nwaitfor title\nonscreen\nexit\n" --tick 20 --exit
@@ -128,12 +130,14 @@ done
 settle
 
 # --- 1. the rows -------------------------------------------------------------------------------
-for how in returning named; do
+for how in returning named none; do
     a=$(rows "rows_${how}_original") b=$(rows "rows_${how}_lba2cc")
     [ -n "$a" ] && [ "$a" = "$b" ] || fail "$how: the rows are '$b', today's '$a'"
 done
 [ "$(rows rows_returning_lba2cc)" = "Resume Game,New Game,Load Game,Options Menu,Quit,Resume Game" ] \
     || fail "a returning player's rows: '$(rows rows_returning_lba2cc)'"
+[ "$(rows rows_none_lba2cc)" = "New Game,Options Menu,Quit,New Game,Options Menu,Quit" ] \
+    || fail "a fresh install's rows: '$(rows rows_none_lba2cc)'"
 screens rows_returning_lba2cc | grep -q '^menu Game menu' || fail "the new menu did not open at the title"
 [ "$(screens esc)" = "menu Game menu, cursor Quit" ] || fail "Esc at the title: '$(screens esc)'"
 
@@ -164,6 +168,8 @@ traced new_yes 'answer yes' && grep -q "modal: PlayAcf 'INTRO'" "$tmp/new_yes.er
 ! traced new_saved 'ask' || fail "New Game asked though a named save is as new as the play"
 traced new_autosave 'ask new game' || fail "New Game did not ask though the autosave is newer than every named save"
 ! traced new_named 'ask' || fail "New Game asked with no current save"
+! traced new_none 'ask' && grep -q "modal: PlayAcf 'INTRO'" "$tmp/new_none.err" \
+    || fail "on a fresh install New Game asked, or did not play the intro"
 
 # --- 4. Load Game ------------------------------------------------------------------------------
 [ "$(screens load_esc | sed 's/.*|//')" = "menu Game menu, cursor Load Game" ] || fail "Esc from the save list: '$(screens load_esc)'"

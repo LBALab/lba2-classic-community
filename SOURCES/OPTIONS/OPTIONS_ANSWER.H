@@ -71,6 +71,8 @@ bool Options_GameSave(const char *path, const char *name);
 void Options_GameSaveResultSound(bool saved);
 bool Options_GameSavedFromPlay(void); // a save was made on the page the Save key opened
 void Options_GameFadeIn(void);
+bool Options_GameCaptureArmed(void);     // a `ui` capture takes this frame: nothing plays in it
+const U8 *Options_GameMenuPalette(void); // the palette the menus are shown in, 256 r g b
 void Options_GameOptionsLeft(void);
 const char *Options_GameCheatTyped(void);
 bool Options_GameNewMenu(void); // menu_system is still lba2cc: Options can turn it back
