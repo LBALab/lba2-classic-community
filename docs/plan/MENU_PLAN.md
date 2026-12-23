@@ -49,10 +49,6 @@ set settings, and never change the game's rules.
 - `lba2.cfg` is written whole at exit and when the resolution changes; the console's `vsync`,
   `fixedtimestep` and `distrib` write their own keys. A crash, or a phone or handheld that kills
   the app, loses every other change made in that session.
-- A fresh install never shows the menu first: with no save,
-  [SOURCES/GAMEMENU.CPP](../../SOURCES/GAMEMENU.CPP) (`IsFirstGameLaunched`) goes straight into
-  the intro and a new game, so a new player plays on the defaults before seeing Options. It
-  also skips the Adeline logo ([SOURCES/PERSO.CPP](../../SOURCES/PERSO.CPP)).
 - The publisher logo (Activision, EA or Virgin) is shown before the Adeline logo when the
   install's config declares a `Version`, and not when it declares none
   ([VERSIONS.md](../VERSIONS.md)). `ShowDistribLogo` overrides that either way; it is read, never
@@ -333,10 +329,10 @@ The prototype shows the pages and their words; these are the rules under them.
   loses nothing. A preset sets this row and never the fixes under it, which keeps the promise
   that Yes and No never overwrite them; comparing values with a preset leaves the fixes out too,
   since under Yes or No they change nothing.
-- **A fresh install opens on the game menu** (decided 2026-11-16), after the logos, the Adeline
-  logo included, as any other start has them: New game, Options, Quit. Today, with no save, the
-  game goes straight into the intro
-  and a new game, so a new player plays before they could set anything. New game still plays the
+- **A fresh install opens on the game menu** (decided 2026-11-16, done), after the logos, the
+  Adeline logo included, as any other start has them: New game, Options, Quit. The 1997 game went
+  straight into the intro and a new game, so a new player played before they could set anything.
+  New game still plays the
   intro (`Introduction` in [SOURCES/GAMEMENU.CPP](../../SOURCES/GAMEMENU.CPP)), so nothing is
   lost. No question is asked on first launch: Improved is what a fresh install plays, and the
   preset page is in Options. A run under automation (`Control_IsActive`: `--load`, `--exec`,
@@ -533,9 +529,8 @@ an option. It has no preset row until M4, and the row carries no What's new dot 
 camera presets (#733) are a PR of their own when they are ready. The new menu as the default, with Original kept as a choice (decided 2026-12-04), comes when
 its evidence is in, not as a step here.
 
-**A fresh install opening on the game menu** (decided 2026-11-16) needs neither the new menu nor
-the storage steps, and is a PR of its own whenever it is ready. A player sees it, so it has a line
-in the release notes, and it is what lets a new player set Fix retail bugs before the first game.
+**A fresh install opening on the game menu** (decided 2026-11-16) is done, in both menus, with the
+logo's PR. It is what lets a new player set Fix retail bugs before the first game.
 
 **Later: how settings are stored.** Not scheduled; it starts as a decision of its own, when there
 is time to give it. S2 moved into the menu's steps above because it stores nothing; the rest

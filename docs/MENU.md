@@ -89,7 +89,7 @@ Inventory uses `WaitNoMenuInput` to drain UI directions in its own timer-save br
 ## Entry and flow
 
 - `MainGameMenu(load, resumeInGame)` in [SOURCES/GAMEMENU.CPP](../SOURCES/GAMEMENU.CPP). The game runs inside its loop: `MainLoop` returns when the player presses Menus, and the loop shows the menu again. `resumeInGame` is set only by a control-harness run, whose load is already done
-- First-time vs returning: `IsFirstGameLaunched()` skips to intro; otherwise `BuildGameMainMenu()` builds the visible entries
+- `BuildGameMainMenu()` builds the visible entries. With no save, as on a fresh install, they are New Game, Options Menu and Quit; the 1997 game went straight into the intro instead
 - Plasma background, `InitPlasmaMenu()`, `FlagShadeMenu`
 
 ## Main menu structure

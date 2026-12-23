@@ -4159,22 +4159,6 @@ S32 IsExistSavedGame(void) {
 }
 
 /*──────────────────────────────────────────────────────────────────────────*/
-S32 FirstGame = FALSE;
-
-S32 IsFirstGameLaunched(void) {
-    char tmpSaveFilePath[ADELINE_MAX_PATH];
-    if (!FirstGame) {
-        GetSavePath(tmpSaveFilePath, ADELINE_MAX_PATH, CURRENTSAVE_FILENAME);
-        if (!IsExistSavedGame()
-                AND !ExistsFileOrDir(tmpSaveFilePath)) {
-            FirstGame = TRUE;
-        }
-    }
-
-    return FirstGame;
-}
-
-/*──────────────────────────────────────────────────────────────────────────*/
 /*
    GameMainMenu:
 
@@ -4683,13 +4667,8 @@ S32 MainGameMenu(S32 load, S32 resumeInGame) {
         goto load_game;
     }
 #else
-    if (!resumeInGame AND IsFirstGameLaunched()) {
-        FlagPlayAcf = TRUE;
-        goto new_game;
-    }
-#endif
-
-#ifndef DEMO
+    /* 1997 went straight into the intro here when there was no save; a fresh install
+       opens on the menu, so its options come before its first game. */
     if (load)
         goto load_game;
 #endif
@@ -4947,7 +4926,6 @@ S32 MainGameMenu(S32 load, S32 resumeInGame) {
             SetDemoSaveGame(0);
             goto load_game;
 #else
-        new_game:
             firstloop = FALSE;
             strcpy(PlayerName, "");
             PtrPal = PtrPalNormal;
@@ -6237,6 +6215,7 @@ void EffectPcxMess(U8 numpcx, U8 *screen, U8 effect, S32 mess) {
 /*──────────────────────────────────────────────────────────────────────────*/
 
 void Introduction(void) {
+    FlagPlayAcf = TRUE; // no resolution change under it (RES_SWITCH.CPP)
     PlayAcf("INTRO");
     FlagPlayAcf = FALSE;
 }

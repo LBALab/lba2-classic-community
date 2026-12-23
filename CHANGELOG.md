@@ -118,6 +118,9 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Game data, config, and UX
 
+- A fresh install opens on the main menu, so you can set the options before the
+  first game. It used to go straight into the intro and a new game; New Game
+  plays the intro, as before. The Adeline logo is shown on a first start too.
 - Advanced options ends on a More options row, in place of Fix retail bugs.
   More options lists the camera, mouse, pad, graphics, CD audio and retail fix
   settings that have no row elsewhere, each with its help, and works with the

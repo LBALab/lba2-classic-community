@@ -2965,12 +2965,10 @@ int Lba2Main(int argc, char *argv[]) {
         Cls();
         BoxUpdate();
 
-        if (!IsFirstGameLaunched()) {
-            AdelineLogo();
+        AdelineLogo();
 
-            Cls();
-            BoxUpdate();
-        }
+        Cls();
+        BoxUpdate();
 
 #ifdef DEMO
         DemoBumper();
