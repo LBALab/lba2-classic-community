@@ -145,7 +145,7 @@ const char *SaveList_Shown(S32 i) {
 }
 
 S32 SaveList_Find(const char *name, const char *path) {
-    S32 found = -1;
+    S32 found = -1, same = 0;
     if (!name[0])
         return -1;
     for (S32 i = 0; i < NbEntries; i++) {
@@ -153,10 +153,10 @@ S32 SaveList_Find(const char *name, const char *path) {
             continue;
         if (!strcmp(Entries[i].path, path))
             return i;
-        if (found < 0)
-            found = i;
+        found = i;
+        same++;
     }
-    return found;
+    return same == 1 ? found : -1;
 }
 
 S32 SaveList_Delete(S32 i) {

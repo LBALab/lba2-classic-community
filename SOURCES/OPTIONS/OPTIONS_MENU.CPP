@@ -494,8 +494,10 @@ static void Pop();
 // last saved as, otherwise on the last row, AUTOSAVE. Save game opens on its last, New save, unless
 // it saves over without asking: then as 1997 too.
 static bool Asks() { return MenuSettings_Value(S_ASK_OVERWRITE) != 0; }
+static U32 g_listOpenedAt;
 static void OpenList(int page) {
     Menu_Push(page);
+    g_listOpenedAt = Host_TimeMs();
     if (!Menu_TopShownCount()) { // the saves went from the folder meanwhile
         Pop();
         return;
@@ -1277,6 +1279,11 @@ static void UpdatePointer() {
             Host_PressNow(Game_QuitShown() ? KEY_ENTER : KEY_ESC);
         else if (in.rightPressed && g_menuConsole)
             Host_PressNow(KEY_ESC);
+        return;
+    }
+    // The second click of a double click on Save Game is not one on the save that came under it.
+    if (in.pressed && Menu_TopPage() == P_SAVE && !Asks() && Host_TimeMs() - g_listOpenedAt < 400) {
+        g_pressOn = false;
         return;
     }
     if (in.moved && at && !in.held)
