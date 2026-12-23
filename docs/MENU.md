@@ -43,8 +43,8 @@ Main Menu
 │   │   ├── Movie camera OFF/ON (46/47)
 │   │   ├── Camera [custom localized label, community addition]
 │   │   │   ├── Back (26)
-│   │   │   ├── Outdoors: Auto / Classic [custom localized label]
-│   │   │   └── Indoors: Follow / Classic [custom localized label]
+│   │   │   ├── Outdoors: Auto / Original [custom localized label]
+│   │   │   └── Indoors: Auto / Original [custom localized label]
 │   │   ├── Movies at original size / Movies fit to screen [custom localized label]
 │   │   └── Don't display text / Display text (16/17)
 │   └── Controls [custom localized label]
@@ -111,7 +111,7 @@ Flow: `RealGameMainMenu` (template) → `BuildGameMainMenu(firstloop)` → `Game
 - **Volume** (`GereVolumeMenu`): `VolumeMenuVoice` / `VolumeMenuNoVoice` depending on `FlagSpeak`. Sliders for Sample, Voice, Music, and General volume. Persisted via [CONFIG.md](CONFIG.md).
 - **Language** (`GereLanguageMenu`): cycles text language and voice language independently. Text changes reload `TEXT.HQR` immediately; voice changes update the active `LanguageCD` setting.
 - **Advanced options** (`GereAdvancedOptionsMenu`): toggles stereo handling, movie cameras, video playback size and subtitle display; includes the existing Detail Level slider; the Camera row opens the Camera page. The last row, More options, opens the new menu's More options page ([SOURCES/OPTIONS/](../SOURCES/OPTIONS/), [MENU_PLAN.md](plan/MENU_PLAN.md)): every tuning and experimental setting with no row elsewhere, Fix retail bugs and its fixes among them, read from the settings tables and written through `Settings_Apply`. Fullscreen moved to Display. The page has eight rows, which fill the screen at 640x480, so a new setting goes on a sub-page.
-- **Camera** (`GereCameraMenu`, `CameraMenu`): the outdoor camera (`FollowCamera`, Auto or Classic) and the indoor one (`FollowCamInterior`, Follow or Classic), two separate switches.
+- **Camera** (`GereCameraMenu`, `CameraMenu`): the outdoor camera (`FollowCamera`) and the indoor one (`FollowCamInterior`), two separate switches, each Auto or Original.
 - **Save/Load** (`SavedGameManagement`, `ChoosePlayerName`): Player name selection, save slots, `GameChoiceMenu[]`, `SavedConfirmMenu[]` for delete
 - **Controls** (`GereControllerMenu`, `ControllerMenu`): `MenuConfig` and `MenuGamepadConfig` edit gameplay bindings (both in [SOURCES/CONFIG.CPP](../SOURCES/CONFIG.CPP)). The standalone legacy config tool remains in [SOURCES/CONFIG/](../SOURCES/CONFIG/).
 
@@ -204,7 +204,7 @@ When `MenuMouse` is enabled (`FlagMenuMouse`, default on), the game shows the so
 
 **Logo screens** (`AdelineLogo`, `ShowLogo`): no menu pointer; left click still skips the wait (`Click` from SDL). **Name entry / “dialog” caret:** `CursorActif` and `DrawCursor()` in [SOURCES/GAMEMENU.CPP](../SOURCES/GAMEMENU.CPP) (`DrawOneString`) draw a blinking text caret from `HQR_Get(HQRPtrSprite, 9)` — that is not the mouse pointer; it only indicates the typing position when editing the save name. While editing, a name too wide for the box is drawn with its end at the box's right edge and the caret after it; elsewhere a selected long name scrolls back and forth.
 
-Set `MenuMouse: 0` in `lba2.cfg` for keyboard/joystick-only menus.
+Set `MenuMouse: 0` in `lba2.cfg`, or `menu_mouse 0` in the console, for keyboard/joystick-only menus, today's and the new one.
 
 ### Why the menu pointer matches the game (`SPRITE_CURSOR`)
 

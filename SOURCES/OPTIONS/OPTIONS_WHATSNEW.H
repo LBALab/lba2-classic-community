@@ -1,11 +1,11 @@
 // What a new build tells a player (docs/plan/MENU_PLAN.md open question 16, "not designed"),
 // a trial behind switch `whatsnew`, Shift+F1. The notes are rows, not prose, computed per
-// player: each thing carries the build it arrived in and the build Modern turned it on, and
+// player: each thing carries the build it arrived in and the build Improved turned it on, and
 // the config remembers the last build the player ran. Three quiet layers:
 //   1. a dot after a new row's name, and on the path to it and on the path to it (the game menu's Options, the category, the
 //      row), gone once the cursor has been on the row and left it;
 //   2. one line in the game menu's voice after an update, gone once What's new was opened;
-//   3. the What's new page under Options: now on in Modern, new settings, to try; its row is
+//   3. the What's new page under Options: now on in Improved, new settings, to try; its row is
 //      there for a whole run that starts with something unseen, and gone from the next run
 //      that starts with nothing unseen.
 // The line is for the first run of the build alone. A fresh install sees none of it; bug fixes stay in README.txt and the changelog.
@@ -20,7 +20,7 @@
 
 #include <stdio.h>
 
-enum { WN_ON_IN_MODERN,
+enum { WN_ON_IN_IMPROVED,
        WN_NEW,
        WN_TRY,
        WN_GROUPS };

@@ -9,6 +9,7 @@ name: Lint
 # nothing else, so a C++ or docs change has no reason to spend a runner on them.
 on:
   push:
+    branches: [main]
     paths: &lint-paths
       - '**.sh'
       - '**.py'

@@ -8,8 +8,8 @@ room a larger screen gives. The new menu is new files beside a frozen `GAMEMENU.
 takes the place of the split in [REFACTOR_ROADMAP.md](REFACTOR_ROADMAP.md) §3. Status: proposed.
 
 It builds on [PRINCIPLES.md](../PRINCIPLES.md) and the rings in
-[ARCHITECTURE.md](../ARCHITECTURE.md#the-rings-and-the-core). The words it uses (Classic,
-Modern, Custom, Experimental, ring, preset) are defined in
+[ARCHITECTURE.md](../ARCHITECTURE.md#the-rings-and-the-core). The words it uses (Original,
+Improved, Custom, Shell, Experimental, ring, preset) are defined in
 [GLOSSARY.md](../GLOSSARY.md#project-and-settings), which also keeps the menu's two words apart:
 options are the place (Options, Advanced options, More options), settings the values chosen
 there (Reset settings). The menu and the config file are shell: they show and
@@ -35,15 +35,17 @@ set settings, and never change the game's rules.
   holds a number; Resolution and the two binding screens have writers of their own. Voices
   offers only the languages the copy has voices for, then None (`StepVoiceLanguage` in
   [SOURCES/MESSAGE.CPP](../../SOURCES/MESSAGE.CPP)), in both menus. Of the 212
-  keys in a fresh `lba2.cfg`, 60 come from the six settings tables and 144 are bindings.
+  keys in a fresh `lba2.cfg`, 70 come from the seven settings tables and 144 are bindings.
 - `ui menu-*` captures the Options, Advanced and Camera pages. Volume, Language, Display,
   Resolution and Controller have no capture. The new menu's hub and pages are captured through
   `ui menu-options` with keys armed before it.
 - Advanced options is full at 8 rows, all a page holds at 640x480 (#738). PR #849 made room for
   the interior camera by turning the Auto camera row into a Camera page.
-- 14 of the 60 settings-table rows give a value from before (`SETTING_BEFORE`); count with
-  `grep -c "SETTING_BEFORE(" SOURCES/*.CPP` less the comment in `RETAILFIX.CPP`. No row says
-  which ring it is in or which menu category it belongs to.
+- Every settings-table row says its value from before, `SETTING_BEFORE(v)`, or that it has
+  none, `SETTING_BEFORE_NONE` (`scripts/ci/check-settings-before.py`). The menu's `kFields`
+  gives every `lba2.cfg` key its ring, role, feature, category and release
+  (`scripts/ci/check-settings-fields.py`). More options tags its rows from the ring (M3);
+  nothing reads the rest yet but the checks.
 - `lba2.cfg` is written whole at exit and when the resolution changes; the console's `vsync`,
   `fixedtimestep` and `distrib` write their own keys. A crash, or a phone or handheld that kills
   the app, loses every other change made in that session.
@@ -109,7 +111,7 @@ The prototype tries things this plan has not taken, and stands in for lba2cc whe
 engine. lba2cc does not carry these over:
 
 - **Presets set the look.** The prototype's presets also set the background, the font, the
-  Outdoors and Indoors cameras and the screen (Classic 640x480, Modern the native size), and
+  Outdoors and Indoors cameras and the screen (Original 640x480, Improved the native size), and
   Undo preset, Reset settings and Undo reset put the screen back. Here a preset sets how the
   game plays and leaves the player's screen alone ([What a preset leaves
   alone](#what-a-preset-leaves-alone)), and a fresh install keeps the Auto camera off until it moves
@@ -133,17 +135,17 @@ engine. lba2cc does not carry these over:
 
 ## What the principles ask
 
-1. **A preset is values, never a menu** (principle 1). Choosing Classic sets every setting a
+1. **A preset is values, never a menu** (principle 1). Choosing Original sets every setting a
    preset sets to its value from before. A row hidden from view is not a setting switched off:
    whatever reads the setting checks it. One menu for every preset also keeps a config
    reproducible without its menu state (EPmager on #838).
-2. **Modern offers choices, More options holds the tuning** (principle 7). The Auto camera is one
-   or two Modern rows; its tuning values are on the More options page. The same for the graphics
-   filters.
-3. **Promise only what you test** (principle 7). The Modern preset is the defaults, so what it
+2. **Shell offers choices, More options holds the tuning** (principle 7). The Auto camera,
+   in Shell, is one or two rows; its tuning values are on the More options page. The same for the
+   graphics filters.
+3. **Promise only what you test** (principle 7). The Improved preset is the defaults, so what it
    promises is what a fresh install plays. A setting goes on by default only with the evidence
-   [moving inward](../ARCHITECTURE.md#moving-inward) asks for, and the Modern-ring settings are
-   also tested all on at once, since a player can turn them all on.
+   [moving inward](../ARCHITECTURE.md#moving-inward) asks for, and the Shell settings are also
+   tested all on at once.
 4. **Every row is one more to test** (principle 6). A page opens when it has rows to hold:
    Gameplay opens with its second row, and until then Fix retail bugs is listed in More options
    and, in the new menu, on Advanced and reset.
@@ -193,7 +195,7 @@ not a preset's). In `lba2.cfg` it is `MenuSystem`, 0 or 1.
   2026-12-02). `menu_system` on lba2cc opens the new menu's
   Options, which lists the pages that have come over (M2, a page at a time).
 - **The way in moves inward as a setting does.** First Experimental: the console, `lba2.cfg`,
-  and the Experimental group of More options, so a tester with only a pad can reach it; until
+  and its row on More options, in the Graphics group (M3), so a tester with only a pad can reach it; until
   the whole menu is across, that is enough (decided 2026-12-01). Then an option: a Menu system
   row in today's menu, on Options or Display (open question 19), and the same row in the new
   menu, once every page a player can reach has a page in the new menu; a new Options that
@@ -211,32 +213,32 @@ not a preset's). In `lba2.cfg` it is `MenuSystem`, 0 or 1.
 ## Presets
 
 Two presets set values, and the one the player chose is stored in `lba2.cfg` as the base their
-own values sit on. The preset row names that base ("Preset: Modern") and marks it changed when
-the player's own values differ from it ("Preset: Modern, changed"): computed, never chosen.
+own values sit on. The preset row names that base ("Preset: Improved") and marks it changed when
+the player's own values differ from it ("Preset: Improved, changed"): computed, never chosen.
 
 | Preset | Sets |
 |---|---|
-| **Classic** | Every switch the port added at its value from before, and Fix retail bugs on No: the 1997 CD release's rules. The publisher logo as the release declares it. |
-| **Modern** | Every switch at its default: what a fresh install gets. Retail fixes on, no publisher logo, and a port feature on once it has moved on by default. |
+| **Original** | Every switch the port added at its value from before, and Fix retail bugs on No: the 1997 CD release's rules. The publisher logo as the release declares it. |
+| **Improved** | Every switch at its default: what a fresh install gets. Retail fixes on, no publisher logo, and a port feature on once it has moved on by default. |
 
-The question a player answers is the original's rules or the port's. Being in the Modern ring
-does not put a setting in the Modern preset: a Modern-ring setting is a tested menu row, on or
-off by default, and it reaches the preset only by going on by default, which takes its own
-evidence ([moving inward](../ARCHITECTURE.md#moving-inward)). A third preset between the two, the
-defaults plus every Modern-ring switch on, would hold only the settings tested well enough to be
-offered but not well enough to be on for everyone; a player turns those on by their rows.
+The question a player answers is the original's rules or the port's. A switch reaches Shell on the
+evidence [moving inward](../ARCHITECTURE.md#moving-inward) asks for, and Improved in a later step,
+by going on by default (decided 2026-12-22; until then the two were one step). There
+is no third preset between the two; a Shell switch that is still off, or an Experimental setting,
+is turned on by its row.
 
 Today the two differ in Fix retail bugs alone: every switch the port added is off by default,
-which is its value from before, and nothing is in the Modern ring yet (the Auto camera is
-Experimental until #839). The publisher logo will be the second difference.
+which is its value from before. The Auto camera is in Shell and still off (#839 tracks what is
+left before it goes on). The views HD needs are on by default but are the player's screen, which no preset
+sets. The publisher logo will be the second difference.
 
-Modern is the preset a fresh install plays, and nobody is asked to choose (decided 2026-11-16).
-A player who wants the original's rules sets Classic in Options.
+Improved is the preset a fresh install plays, and nobody is asked to choose (decided 2026-11-16).
+A player who wants the original's rules sets Original in Options.
 
 **The publisher logo** (decided 2026-11-16) becomes a setting the presets set. Activision, EA and
 Virgin no longer distribute the game, so their logo before the Adeline logo is part of the
-original's presentation, not the port's: off by default, so Modern shows none, and its value
-from before is today's rule, the logo the install's `Version` declares, so Classic shows it as
+original's presentation, not the port's: off by default, so Improved shows none, and its value
+from before is today's rule, the logo the install's `Version` declares, so Original shows it as
 1997 did. That makes `ShowDistribLogo` a setting like the others, written when the player
 changes it: its values are Off and As the release says, never the resolved yes or no, so a
 profile pointed at another game folder still follows that folder's declaration. Its row is on
@@ -248,13 +250,13 @@ camera tuning row's value from before is the Auto camera before that behaviour, 
 camera fixtures measure from
 ([Decision](../knowledge/decisions/a-camera-setting-names-its-value-from-before.md)), not
 anything the 1997 game did. Seven of them differ from their default (`cam_ease_ms` is 300 by
-default and 0 before, `cam_shot_blend_ms` 600 and 0, among others), so a Classic that applied them
+default and 0 before, `cam_shot_blend_ms` 600 and 0, among others), so an Original that applied them
 would give a player who then turns the Auto camera on its earliest version, with cuts and no easing.
 
-Classic is the original's rules on the player's screen. The lightning spell and some life
+The Original preset is the original's rules on the player's screen. The lightning spell and some life
 scripts read which actors were drawn, so a larger screen can change who the spell strikes
 ([quirk](../knowledge/quirks/the-game-counts-what-is-on-screen.md)); the 1997 game as it played
-is Classic at 640x480.
+is Original at 640x480.
 
 ### What a preset leaves alone
 
@@ -263,43 +265,43 @@ settings, and no preset changes them:
 
 - every setting the 1997 game already had: volumes, reverse stereo, detail level, languages,
   display text, movie camera, video size;
-- the screen: resolution, fullscreen, Vsync, the filters (#835) and the UI scale;
-- the fixed timestep (`FixedTimestep`), which keeps movement the same at any frame rate: its value
-  from before, 0, runs the simulation once per frame, so on a 144 Hz screen Classic would play
-  fast;
+- the screen: resolution, fullscreen, Vsync, the renderer, the filters (#835), the exterior and
+  interior views and the UI scale;
+- the fixed timestep (`FixedTimestep`), which keeps movement the same at any frame rate. It is
+  part of the core and has no value from before: 0, the 1997 clock, runs the simulation once per
+  frame, so on a 144 Hz screen the game would play fast;
 - how the mouse and pad feel: sensitivity, invert, deadzone, mouse confine, menu mouse;
 - the keyboard and gamepad bindings.
 
-Without this, Classic would set the mouse confine to its value from before, choosing Modern
-would put a player's texture filtering back to its default, and both would read changed a minute
-later.
+Without this, choosing Original would turn a player's texture filtering off, choosing Improved would
+put it back to its default, and both would read changed a minute later.
 
 ### The chosen preset is the base
 
-`lba2.cfg` holds the chosen preset (`Preset: Modern`) and, for a setting a preset sets, a value
+`lba2.cfg` holds the chosen preset (`Preset: Improved`) and, for a setting a preset sets, a value
 only where the player's own differs from it. At read time the chosen preset's value takes the
-place of the row's default: for a switch, Classic gives the value from before and Modern the
+place of the row's default: for a switch, Original gives the value from before and Improved the
 default. The chain [PORTABILITY_PLAN.md](PORTABILITY_PLAN.md) reads becomes
 compiled defaults, game-data config, chosen preset, the profile's own values, flags. The preset
 covers only the settings presets set, so an install's config still sets the player's settings.
 
 Storing the preset is what keeps each one true when a default moves or a setting moves inward:
 
-- A Classic player's file names no value equal to Classic's. When the Auto camera one day moves
-  on by default, they keep Classic's value, because their base is Classic, not the default.
-- A Modern player follows the defaults as they move: a setting that goes on by default later
-  reaches them without choosing Modern again, which is what
+- An Original player's file names no value equal to Original's. When the Auto camera one day moves
+  on by default, they keep Original's value, because their base is Original, not the default.
+- An Improved player follows the defaults as they move: a setting that goes on by default later
+  reaches them without choosing Improved again, which is what
   [The config file](#the-config-file) wants for every setting a player's file does not name.
-  A file from before keeps every value it holds, so it follows Modern only in the settings
+  A file from before keeps every value it holds, so it follows Improved only in the settings
   added after it was written ([What an update may change](#what-an-update-may-change)).
 
 Computed from the values alone, one preset fails. A file that leaves out values equal to the
-default takes Classic players along when a default moves; a file that writes every value keeps
-Modern players where they were.
+default takes Original players along when a default moves; a file that writes every value keeps
+Improved players where they were.
 
 The cost is that the same file gives different values in different builds when a preset's values
 change, which EPmager asked to avoid on #838. A recording carries every value, so a run stays
-reproducible, and on Classic every build gives the original's rules, which is what a runner wants
+reproducible, and on Original every build gives the original's rules, which is what a runner wants
 checked. A player who wants a setup frozen across builds names its values. The base needs the
 writer to leave out a value equal to it, so it is one Decision with point 2 of
 [The config file](#the-config-file).
@@ -320,8 +322,8 @@ The prototype shows the pages and their words; these are the rules under them.
   setting a preset sets, tuning included, marks the preset changed; changing a player's setting
   does not.
 - Changed is computed: the chosen preset is stored, changed is not, and no player chooses it. A
-  file with no `Preset` key is on Modern, so a player who brings an edited `lba2.cfg` sees "Modern,
-  changed" where the file sets a value Modern does not, which answers EPmager's question
+  file with no `Preset` key is on Improved, so a player who brings an edited `lba2.cfg` sees "Improved,
+  changed" where the file sets a value Improved does not, which answers EPmager's question
   on #838. While the preset reads changed, the help names the settings that differ from
   the chosen preset, Experimental ones included, so a value set from the console or a downloaded
   file can be found.
@@ -336,7 +338,7 @@ The prototype shows the pages and their words; these are the rules under them.
   game goes straight into the intro
   and a new game, so a new player plays before they could set anything. New game still plays the
   intro (`Introduction` in [SOURCES/GAMEMENU.CPP](../../SOURCES/GAMEMENU.CPP)), so nothing is
-  lost. No question is asked on first launch: Modern is what a fresh install plays, and the
+  lost. No question is asked on first launch: Improved is what a fresh install plays, and the
   preset page is in Options. A run under automation (`Control_IsActive`: `--load`, `--exec`,
   `--tick`) skips the logos ([SOURCES/PERSO.CPP](../../SOURCES/PERSO.CPP)) and goes where it is
   told, as today.
@@ -344,32 +346,34 @@ The prototype shows the pages and their words; these are the rules under them.
   (decided 2026-11-03). Its help warns instead, and only its Experimental-ring rows carry the
   experimental tag (see [Long lists](#long-lists)).
 - **Reset settings** puts every setting except the languages back to a fresh install, the preset
-  to Modern and the player's settings and bindings included, after a confirmation step and with
+  to Improved and the player's settings and bindings included, after a confirmation step and with
   a settings backup kept first, which **Undo reset** restores. That is what makes it more than
-  choosing Modern. The binding pages have their own reset. A fresh install's value is not always
+  choosing Improved. The binding pages have their own reset. A fresh install's value is not always
   the compiled default: an install's own `lba2.cfg` is a layer under the profile's, and it can
   name the player's settings (the demo's names the volumes, the detail level, scenario cameras,
   video size and all 72 keyboard bindings). So Reset takes keys out of the profile's file rather
   than writing defaults over that layer, which needs the writer to leave a key out
   ([The config file](#the-config-file), point 2).
 
-For this every setting gains four fields: the **ring** (none for a 1997 setting or a retail fix,
-Modern or Experimental), from which More options tags its experimental rows and the Modern-ring
-fixture picks its settings;
-whether **presets set** it, no for every player's setting; whether it is a **switch** or a tuning
-value, since presets set only switches; and the **category**, which the menu and the config file
-both group by. A setting moves inward by changing its ring field in the PR that brings
-the evidence ([ARCHITECTURE.md, Moving inward](../ARCHITECTURE.md#moving-inward)). A tuning row
+For this every setting has fields of the menu's own (S2): the **ring** (none for a 1997 setting,
+a retail fix or the core's own, Shell or Experimental), from which More options tags its
+experimental rows and the Shell fixture picks its settings; the **role**, which says what the
+presets do with it: a **player's setting** no preset sets, a **switch** Original sets to its value
+from before, a **tuning value** the presets put back to its default; the **feature** it belongs
+to, which it is never further in than; whether it **changes play**, which needs it recorded; the
+**category**, which the menu and the config file both group by; and **since**, the release it
+came in (open question 16). A setting moves inward by changing its ring field in the PR that
+brings the evidence ([ARCHITECTURE.md, Moving inward](../ARCHITECTURE.md#moving-inward)). A tuning row
 needs two more for the More options page: a **step** for Left and Right (`cam_ease_ms` moves by
 50, the stick deadzone by 500), and **value names** for a choice (`mouse_confine` 0, 1 and 2 read
 Never, Fullscreen and Always).
 
 These fields live in a table of the menu's own, keyed by the `lba2.cfg` key, not in `T_SETTING`.
 The build is C++98, so a settings row is a positional initializer, already up to 17 fields, and a
-row that gave its category would have to spell out every field before it. The menu's fields are
-shell; the row's are the contract the engine, the console and recordings read. A check holds the
-two tables to one entry per key, and a setting with a row on a category page to that page's
-category: the page tables and the category field both say where a setting belongs, and the
+row that gave its category would have to spell out every field before it. The menu's fields can
+change with the menu; the row's are the contract the engine, the console and recordings read. A
+check holds the two tables to one entry per key, and a setting with a row on a category page to
+that page's category (`scripts/ci/check-settings-fields.py`): the page tables and the category field both say where a setting belongs, and the
 config file follows the field. Texts, Voices and Display text get settings rows, with a list of
 value names so `lba2.cfg` keeps spelling them as words; Resolution and the bindings stay kinds of
 their own.
@@ -385,8 +389,7 @@ fresh install's start below: otherwise, with the switch on Original, today's men
 ([Testing](#testing-against-the-original), point 1). Each PR brings [Where it
 stands](#where-it-stands) up to date, and an open question is closed by the PR that decides it.
 
-**The new menu**, behind its switch (Experimental: the console, `lba2.cfg`, and from M3 More
-options):
+**The new menu**, behind its switch (Experimental: the console, `lba2.cfg` and More options):
 
 - **M1, the page model, with More options as its first page** (decided 2026-12-01): the
   stack, [the mode](#one-mode), the loop, the row kinds' handlers, the draw record and the
@@ -461,12 +464,14 @@ options):
   or a drag on the bar is still checked only in the prototype's self test. The save list gets
   its window with the game's own pages, and #738 stays open until the new menu replaces today's.
 - **S2, every setting's fields**, which store nothing: they live in a table of the menu's own,
-  and the values from before on the settings rows feed only the console and the fixtures. The
-  ring, whether presets set it, switch or tuning value,
-  the category and `since` (open question 16), with a check of one entry per key, and a value
-  from before on every row the port added (#846). Its console step, `settings_before` with no
-  prefix, also sets player's settings (the mouse confine, the fixed timestep), so the presets
-  reuse it through the presets-set field. Before it, on main, a `ui` capture for each page
+  `kFields` in [SOURCES/OPTIONS/OPTIONS_SETTINGS.CPP](../../SOURCES/OPTIONS/OPTIONS_SETTINGS.CPP),
+  and the values from before on the settings rows feed only the console and the fixtures. Every
+  `lba2.cfg` key has its ring, role, feature, whether it changes play, category and `since`
+  (open question 16), and `scripts/ci/check-settings-fields.py` holds the table to the settings
+  rows and the pages in CI. Every settings row says its value from before or that it has none
+  (#846), so `settings_before` with no prefix is the original's settings: it leaves the core's
+  own alone (the fixed timestep, the mouse confine), and sets the Auto camera off through its
+  `FollowCamera` row, which `settings_before cam_` does not reach. Before it, on main, a `ui` capture for each page
   that has none, and a check that selects each row once and compares the `lba2.cfg` it writes
   with main's: a capture shows a page, not what its rows write. Both are in for the new menu,
   on the software renderer
@@ -474,11 +479,15 @@ options):
   the hub and its six pages have goldens, and each row stepped Right and Left once has its set
   lines and changed `lba2.cfg` keys kept. S2 does not touch today's pages.
 - **M3, More options tagged** (after S2): its Experimental-ring rows carry the experimental
-  tag, and `menu_system` is listed with them, so a tester with only a pad can try the new menu
+  tag, on the group's head when it is every row's (see [Long lists](#long-lists)). The tag is
+  read from `kFields`' ring; no row is marked by hand. `menu_system` is listed with them, in the
+  Graphics group its settings table makes, so a tester with only a pad can try the new menu
   as its pages land (decided 2026-12-01). Until the Menu system row, this is the only way to it
-  in the game. Until then More options lists every settings row but `menu_system` and the ones
+  in the game. More options lists every settings row with a console name but the ones
   today's pages hold (the volumes, the filters, reverse stereo, the Auto camera and interior
-  camera switches).
+  camera switches) and `menu_mouse`. A row's help that does not fit its two lines is traced as a
+  problem, which fails
+  [tests/automation/test_menu_more_options.sh](../../tests/automation/test_menu_more_options.sh).
 - **The game menu, Load game and Save game as pages** (open question 14), with the door's test
   in `MainGameMenu` and the save screens.
 
@@ -515,8 +524,8 @@ changes what `lba2.cfg` holds or how it is written:
 - **S5, What's new tracking**: `LastBuildRun` and `NewSeen` (open question 16).
 - **S6, bindings per pad**: a design first (open question 18), then the tables.
 - **S7, presets as values**: an automatic settings backup (a copy of `lba2.cfg` kept before
-  values are replaced), then Classic and Modern, the publisher logo a setting they set, and a
-  fixture with every Modern-ring setting on at once.
+  values are replaced), then Original and Improved, the publisher logo a setting they set, and a
+  fixture with every Shell setting on at once.
 
 Then the new menu's pages that rest on them:
 
@@ -527,7 +536,7 @@ Then the new menu's pages that rest on them:
 
 **No setting goes on by default before the game can say so** (decided 2026-12-01): until S5,
 M5 and the Menu system row are in, the run after an update has no way to name what moved
-([What an update may change](#what-an-update-may-change), rule 4), so Modern does not move.
+([What an update may change](#what-an-update-may-change), rule 4), so Improved does not move.
 With the storage steps later, no default moves before they land. The publisher logo going off
 by default in S7 is not held by this: it is presentation, not a rule or the player's setup, so
 it lands with a line in the release notes.
@@ -726,7 +735,7 @@ The menu is in one mode at a time, held as one value, not a flag for each:
 
 - **A page**, the top of the stack: the cursor moves along its rows.
 - **A question**, two answers with the safe one first and the cursor on it; Esc gives the safe
-  answer. Classic, Reset settings and a key already in use on Keys and buttons all ask one. A
+  answer. Original, Reset settings and a key already in use on Keys and buttons all ask one. A
   question is a page pushed on the stack whose rows are its answers, so Esc, the depth, the draw
   record and `state` need nothing of their own.
 - **Waiting for a key** on Keys and buttons: every key and button goes to the binding until one
@@ -932,7 +941,7 @@ though they never chose it. Moving inward cannot reach existing players.
 Point 2 and the stored preset change how the file is written, which is a core contract
 (principle 2), so together they start from one Decision. They do not change what a file
 already on a player's machine gives them ([What an update may change](#what-an-update-may-change)).
-An old file has no `Preset` key, so it is on Modern, and every key in it is one the player's
+An old file has no `Preset` key, so it is on Improved, and every key in it is one the player's
 own file named, so the writer keeps them all. The first write in the new form keeps a copy of
 the old file, and from then on the file records the build that wrote it.
 
@@ -961,12 +970,12 @@ announcement; they learn what is new there and in the game, and choose it.
 2. **A file from before the new writer is kept whole.** Today's writer writes every value, so a
    value the player chose cannot be told from a default it wrote; every key in such a file
    counts as the player's, after any number of updates. No migration takes keys out.
-3. **A fresh install starts on Modern**: retail fixes on, every port feature at its default
+3. **A fresh install starts on Improved**: retail fixes on, every port feature at its default
    (today, all off), today's menu. Nobody is asked, and only the new menu names the preset.
-4. **A setting the player's file does not name follows Modern as it moves**, and the next run
+4. **A setting the player's file does not name follows Improved as it moves**, and the next run
    names what moved, with the way back (open question 16). In a file the new writer began that
    is every setting the player never set; in a file from before, the settings added after it
-   was written. It never reaches a value the player set, and Modern does not move before the
+   was written. It never reaches a value the player set, and Improved does not move before the
    game can name it ([Order of work](#order-of-work)).
 5. **A new setting is told, never applied**: it lands off by default and reaches the player
    through the release notes, the announcement and What's new (open question 16). Only a
@@ -977,17 +986,17 @@ As players meet it:
 - **A new player who wants to play** gets the logos, the game menu and New game, and plays the
   original with the retail fixes on. Their file holds only what the game keeps (`LastSave`).
 - **A new player who wants the 1997 rules** sets Fix retail bugs to No (Options, Advanced
-  options, More options, where it is the first row of its group). Today that is all Classic would set, so their file holds that one change. Once
-  Classic sets more, the way there is the Preset row in the new menu.
+  options, More options, where it is the first row of its group). Today that is all Original would set, so their file holds that one change. Once
+  Original sets more, the way there is the Preset row in the new menu.
 - **A curious player** takes the Menu system row into the new menu and turns something
   on. Going back to today's menu changes no value; the Menu system row reads changed while a value
   set there has no row in today's menu.
-- **A player on a file the new writer began, when Modern moves**: a setting they never touched
-  takes Modern's new value, and the next run says so; one they set stays where they set it.
+- **A player on a file the new writer began, when Improved moves**: a setting they never touched
+  takes Improved's new value, and the next run says so; one they set stays where they set it.
 - **A player updating an older install** finds every value they had as they left it. A
-  setting added since follows Modern as for anyone, and the next run says when one moves.
+  setting added since follows Improved as for anyone, and the next run says when one moves.
   What is new reaches them through the release notes, the announcement and, once What's new
-  is in, the dot on the Menu system row; Preset: Modern in the new menu, with Undo preset, catches up in
+  is in, the dot on the Menu system row; Preset: Improved in the new menu, with Undo preset, catches up in
   one step.
 
 ## A north star for the new menu
@@ -1052,10 +1061,12 @@ setting with no row of its own elsewhere, grouped by the table that declares it 
 the mouse, the gamepad, the graphics, the sound, Fix retail bugs), labelled with its console name
 and help text in English, under group heads in the Text language (Languages, "More options'
 language"). Grouped by category, most would fall under Controls and camera. A row in the
-Experimental ring carries an "experimental" tag after its name and its help starts
-"Experimental:" (today `cam_zone_anchor` and `cam_world_anchor`,
-[CAMERA.md](../CAMERA.md)); the ring field gives the tag, so a setting that moves inward loses
-it with no change to the page. An experiment then needs no hand-made row and no translations. It
+Experimental ring carries an "experimental" tag after its name, and its help starts
+"Experimental:". A group whose rows are all in that ring carries the tag once, on its head, and
+its rows go without; a mixed group tags its rows (decided 2026-12-22). The tag is the only one:
+Shell rows and rows in no ring have none. Today the heads of the Auto camera (its tuning values), Graphics and
+Scenes carry it, and no group is mixed; the ring field gives the tag, so a setting that moves
+inward loses it with no change to the page. An experiment then needs no hand-made row and no translations. It
 is a dense table in the 8x8 font, like the key binding screen.
 
 ### Controls
@@ -1114,15 +1125,15 @@ The menu does not touch the game's rules, so the world hash cannot see it. Six c
 2. **The 1997 code stays 1997.** `DoGameMenu`, `DrawGameMenu`, `DrawOneChoice` and the plasma
    stay put; a diff against 333929a shows only the port's known edits, listed in a comment where
    they sit.
-3. **Classic is the original.** Choosing Classic sets every switch a preset sets to its value
+3. **The Original preset is the original game.** Choosing it sets every switch a preset sets to its value
    from before, and leaves the player's settings alone, some of which the original did not have
    (texture filtering, mouse confine); what it does with tuning values is open question 15. So
-   [test_ring_off_is_gone.sh](../../tests/automation/test_ring_off_is_gone.sh) runs with Classic
+   [test_ring_off_is_gone.sh](../../tests/automation/test_ring_off_is_gone.sh) runs with Original
    applied over a player's setup that is not the default, texture filtering on say, which also
    shows that the player's settings cannot reach the world hash. Then a check that the preset
-   touches every setting a preset sets and none of the player's, and
-   `scripts/ci/check-settings-before.py` extended so a row that switches a behaviour on must say
-   its value from before.
+   touches every setting a preset sets and none of the player's. In since S2:
+   `scripts/ci/check-settings-before.py` holds every row to saying its value from before or that
+   it has none, and `scripts/ci/check-settings-fields.py` a switch to giving one.
 4. **A 1997 page, if one comes.** Today's menu is not the 1997 one: it has the port's pages.
    A page that gives back 1997's Options is checked against 333929a's `GameOptionMenu` (8 rows,
    known text ids), with captures beside GOG DOS `LBA2.EXE` under DOSBox-X. A visual check, not
@@ -1179,9 +1190,9 @@ writers persisting the player's tables while a replay has borrowed them.
    (decided 2026-12-05).
 10. Whether a `Preset` line in an imported file takes out the player's own values for settings
     presets set, as choosing the preset in the menu does, and whether an imported key equal to
-    the new base stays in the file as one the player named. Left alone, a Modern player who
-    turned the Auto camera on and imports a Classic file keeps the Auto camera and reads
-    "Classic, changed".
+    the new base stays in the file as one the player named. Left alone, an Improved player who
+    turned the Auto camera on and imports an Original file keeps the Auto camera and reads
+    "Original, changed".
 11. Whether the main menu and the 1997 key binding screens stop stretching the menu picture too
     (`Image_LoadStretched`), as the Options pages will.
 12. Whether Reset settings changes the screen. Resolution and Fullscreen are player's settings,
@@ -1202,11 +1213,11 @@ writers persisting the player's tables while a replay has borrowed them.
     Controls page may still open today's key binding screens until M6, when the row lands; its
     Keys and buttons row opens today's Controller page.
 15. What choosing the other preset does with a player's changes. The model it sits in (the
-    maintainer, 2026-11-18): settings are a way inward, and Modern is a milestone on it. Some
+    maintainer, 2026-11-18): settings are a way inward, and Improved is a milestone on it. Some
     settings are a preference whatever the preset. An experimental or unpolished feature is
-    off by default; once it is polished and agreed, it is on in Modern and off in Classic, and
-    what is in Modern is the curated modern experience. A player always has full control of
-    what they land with, and does not miss what Modern gains because their file is frozen.
+    off by default; once it is polished and agreed, it is on in Improved and off in Original, and
+    what is in Improved is the curated modern experience. A player always has full control of
+    what they land with, and does not miss what Improved gains because their file is frozen.
     That is [The chosen preset is the base](#the-chosen-preset-is-the-base): the file holds
     the preset and the player's changes. It makes a tuning value part of its feature: it
     follows the default unless the player changed it, as the feature's switch does, and is not
@@ -1215,12 +1226,12 @@ writers persisting the player's tables while a replay has borrowed them.
     take the player's changes out, tuning included, with Undo preset to get them back, while
     the glossary has every preset leave a tuning value at its default; point 3 of
     [Testing](#testing-against-the-original) waits on this question.
-    The leaning (2026-11-18) is to keep a player's changes per preset: Classic is clean the
-    first time, and going back to Modern lands on Modern as the player left it, so comparing
+    The leaning (2026-11-18) is to keep a player's changes per preset: Original is clean the
+    first time, and going back to Improved lands on Improved as the player left it, so comparing
     the two loses nothing. The file then holds changes per preset, and Undo preset matters
     less.
-16. How the game tells a player what a new build changed, and what there is to try. A Modern
-    player follows Modern as it moves, so after an update they land on values they did not
+16. How the game tells a player what a new build changed, and what there is to try. An Improved
+    player follows Improved as it moves, so after an update they land on values they did not
     pick, which is the cost EPmager named on #838; and an experimental feature nobody hears of
     is not tried. There is no store page and no network to lean on, the text is in six
     languages, and someone who came to play is not to be stopped on the way. Tried in the
@@ -1233,7 +1244,7 @@ writers persisting the player's tables while a replay has borrowed them.
       menu before a game, until What's new is opened. At 640x480 the strip's one line holds
       about 380 px before a game and 204 to 248 px in play, where nothing fits in all six
       languages; a sentence with a count needed up to 833 px;
-    - a What's new page, first on Options, in three groups: now on in Modern, new settings, to
+    - a What's new page, first on Options, in three groups: now on in Improved, new settings, to
       try. Its rows are the settings, so a player turns one off there. Options still opens on
       the preset row. A run that starts with something unseen keeps the row for that session;
       the next run that starts with nothing unseen leaves Options as it always was.
@@ -1243,7 +1254,7 @@ writers persisting the player's tables while a replay has borrowed them.
 
     How it would be tracked (proposed, 2026-11-18). What the build knows: each row of lba2cc's
     settings tables, More options' console settings included, carries `since`, the release it
-    came in, and where Modern turned it on, the release that did; experimental is already
+    came in, and where Improved turned it on, the release that did; experimental is already
     there. The page and its groups are worked out from them, and a check fails a row added
     after this lands with no `since`, or one later than the build. What the game keeps about
     the player: `LastBuildRun`, the release news is counted from, and `NewSeen`, what was seen
@@ -1275,7 +1286,7 @@ writers persisting the player's tables while a replay has borrowed them.
 19. Where the Menu system row goes in today's menu: on Options, which has two of its 8 rows
     at 640x480 left now that More options is on Advanced options, or on Display, which has one
     (deferred 2026-12-01). The leaning (2026-12-02) is Options: it is where a player looks for
-    the menu itself, and it keeps Display's last row. Until it lands, More options' Experimental group is the way to the new menu,
+    the menu itself, and it keeps Display's last row. Until it lands, `menu_system` on More options is the way to the new menu,
     so this waits until every page a player can reach has a page in the new menu.
 20. How Display and graphics offers the GPU renderers' settings. The software renderer's Texture
     filter, Dithered shading and Scaling do nothing under a GPU renderer, which has its own:

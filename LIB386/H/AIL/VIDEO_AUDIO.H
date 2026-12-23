@@ -25,6 +25,10 @@ void PauseVideoAudio(void);
 // Push PCM data to the video audio stream. data is sizeBytes bytes.
 void PushVideoAudio(const void *data, U32 sizeBytes);
 
+// Set the video audio's volume, 0 (silent) to 127 (as recorded); out-of-range values clamp.
+// Kept across streams: a value set before StartVideoAudio() applies to the stream it opens.
+void ChangeVolumeVideoAudio(S32 volume);
+
 // Stop and destroy the video audio stream.
 void StopVideoAudio(void);
 

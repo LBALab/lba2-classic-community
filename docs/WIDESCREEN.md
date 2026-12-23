@@ -31,7 +31,7 @@ The projection audit ([WIDESCREEN_PROJECTION_AUDIT.md](WIDESCREEN_PROJECTION_AUD
 What the engine does today:
 
 - **First launch auto-detects.** With no `--resolution` flag and no saved `lba2.cfg` resolution, the engine reads the primary display's aspect and boots a widescreen render size at the original 480 height (for example 848×480 on a 16:9 monitor), fullscreen by default (the shipped cfg template carries `DisplayFullScreen: 1`). A 4:3 display keeps 640×480.
-- **The player stays in control.** The auto choice is re-derived each launch, never persisted, so it follows a monitor swap. Any explicit choice overrides it and sticks: the Display options submenu, the `resolution` console verb, or `--resolution` all write `lba2.cfg`. Reverting to Classic 640×480 is one toggle in the Display menu.
+- **The player stays in control.** The auto choice is re-derived each launch, never persisted, so it follows a monitor swap. Any explicit choice overrides it and sticks: the Display options submenu, the `resolution` console verb, or `--resolution` all write `lba2.cfg`. Reverting to 640×480 (Original) is one toggle in the Display menu.
 - **Precedence: `--resolution` CLI > `lba2.cfg` ResolutionX/Y > auto-detect > 640×480.** A headless/dummy driver or a failed display query falls back to 640×480, which is why the test harness (always pinned to `--resolution 640x480`) is unaffected.
 - **No forced 16:9 cap.** A display wider than 16:9 renders at its true aspect up to the engine's maximum width (1920); height stays at 480. The render-space work supports arbitrary width, and SDL letterboxes/pillarboxes the framebuffer to the physical display.
 
@@ -121,7 +121,7 @@ Each surface's anchor mode mirrors how it reads on the 4:3 canvas:
 | Holomap planet | `HOLOGLOB.CPP` (`PLANET_CENTREY`, the three `CENTERY` sites) | centre |
 | Holomap name strip | `MESSAGE.CPP` (`HoloWinDial`) | bottom |
 | Dialogue box | `MESSAGE.CPP` (`NormalWinDial`, `BigWinDial`) | bottom, already correct via `ClipWindowYMax`; no change |
-| End-game / pcx-message text | `MESSAGE.CPP` (`DialLetterboxInsetY`) | confined to the centred backdrop |
+| End-game / pcx-message text | `MESSAGE.CPP` (`DialLetterboxInset`, `DialLetterboxInsetY`) | confined to the backdrop, fitted or centred (`Video_ComputePictureRect`) |
 | Inventory wheel, slate, found-object | `INVENT.H` (`INV_TOP_OFFSET`), `INVENT.CPP` (slate `PLAN_Y0`/`L_Y0`/`R_Y0`, `FOUND_Y*`) | centre |
 | Action (behaviour) menu | `COMPORTE.CPP` (`CTRL_Y0`/`CTRL_Y1`) | centre |
 | HUD (life, magic, coins) | `OBJECT.CPP` | corner/edge, already correct |
@@ -129,7 +129,7 @@ Each surface's anchor mode mirrors how it reads on the 4:3 canvas:
 Notes:
 
 - `INV_TOP_OFFSET` is the vertical twin of the pre-existing `INV_LEFT_OFFSET`. The slate's `PLAN_Y` overlays now track the slate art, which `DrawArdoise` already loads vertically centred via `Image_LoadCentered`; previously the art floated while the overlays stayed at the top.
-- `DialLetterboxInsetY` is the vertical twin of `DialLetterboxInset`. When a centred PCX backdrop is up (`Dial_Letterbox`), the text is inset to the picture on both axes instead of spilling into the letterbox bars. The backdrop stays a 640x480 centred letterbox (the project's cinematic convention), not scaled, since a fixed 4:3 pixel-art image cannot fill a taller frame without distortion or cropping.
+- `DialLetterboxInsetY` is the vertical twin of `DialLetterboxInset`. When a PCX backdrop is up (`Dial_Letterbox`), the text is inset to the picture on both axes instead of spilling into the bars. The backdrop follows its own setting (`PictureSize`, cvar `gfx_picture_size`, #429): fit to screen, the default, scales it nearest-neighbour by the largest uniform factor that fits the frame and centres it, pillarboxed or letterboxed, never distorted or cropped (`Video_ComputePictureRect`, `Image_LoadFitted`); original size keeps the centred 640x480 box. Both are the same layout at 640x480. The text keeps the game's font size, as all dialogue does.
 - Mouse hit-test: `GameMenuHitTestRow` is a separate copy of the `DrawGameMenu` layout math. It carried a hardcoded `320` X centre (a pre-existing widescreen bug the X campaign missed, so clicks missed the menu at any width other than 640) and no Y offset. Both now mirror the draw (`ModeDesiredX/2` plus `UI_VCENTER_OFS`). When floating a menu's draw, check for a duplicate hit-test doing the same math separately.
 
 
@@ -205,6 +205,7 @@ The X-axis C2 campaign (PRs #213–#228) settled the structural prerequisites fo
 | Filler precision | **Swept at 1920 — de-risked** (2026-05-29). Captured a 6-scene polyrec corpus at 1920-wide and replayed it under ASan+UBSan and ASM-vs-CPP. No overflow, no out-of-bounds across ~24k full-width draw calls (the feared accumulator overflow does not occur). ASM↔CPP equivalence degrades from bit-exact (640) to **118/1,966,080 pixels = 0.006%** (1–2px edge rounding on a few triangles through the FPU slope path — the long-double/x87 precision class, not overflow); cosmetically invisible. Practical consequence: the 640 ASM-equivalence corpus can't be extended to 1920 without tolerancing or pinning FP, but the fillers render correctly at HD width. |
 | Bitmap fonts | `LIB386/SVGA/FONT.CPP` / `AFFSTR.CPP` blit at 1:1 pixel size. At 1920×1080 in-game text is tiny. Either pixel-scale the existing 8×N glyphs (cheap, blocky) or re-author a higher-DPI font set (slow, clean). |
 | Z-buffer precision | 16-bit Z + `Fill_ZBuffer_Factor` is tuned for the 4:3 frustum's depth range. May Z-fight at HD aspect ratios on distant geometry; the polyrec harness catches drift here too if you log Z values. |
+| Dialogue pictures | **Shipped** (#429). The 640x480 pictures shown with text (`LM_PCX`, `LM_PCX_MESS_OBJ`, the slideshow) fit the frame as the movies do, on a setting of their own (`PictureSize`): `Video_ComputePictureRect` in `SOURCES/VIDEO_FIT.H`, pinned by `tests/video_fit`, and `tests/automation/test_ui_pcx_fit.sh` at 640x480, 1280x720 and 1280x1024. |
 | Smacker upscale policy | **Shipped** (`feat/fmv-widescreen-fit`). The `VideoFullScreen` "Movie Size" flag now selects the 320×200 upscale policy in `SOURCES/VIDEO_FIT.H`: **fit-to-screen (default)** scales by the largest uniform factor that fills the frame, then pillar/letter-boxes, so it is aspect-preserving (not the distorting stretch the earlier note warned about); **original** keeps the legacy centred 2× letterbox (PR #226). Both are byte-identical at 640×480 (fit factor exactly 2.0), so the ui_video golden holds either way; pinned by `tests/video_fit`. Two findings drove the design. First, the FMV sources are genuinely full-frame 320×200 with no baked-in bars (checked INTRO plus SENDELL/BALDINO/CRASH; picture reaches source rows 0..199), so fit shows real picture edge-to-edge rather than scaling up bars. Second, engine cinema mode draws 40px top/bottom bars (`GLOBAL.CPP:62`), which *original* matches (letterbox continuity with in-game cutscenes) but *fit* does not (its bars become side pillars). Fit is the default regardless: the bigger undistorted picture was judged the better out-of-box widescreen experience, with original one toggle away for the matched-letterbox look. Do not flip the default without revisiting that call. |
 | Mouse cursor inversion | Today mouse positions are framebuffer-pixel coords and SDL scales 1:1. Works at any framebuffer resolution. Only needs invert if we add a "render at 640, pixel-double in present" mode. |
 
@@ -269,11 +270,25 @@ seam (original, currently hidden by 4:3 framing).
 4. **Constrain offered resolutions.** Derive height from width at a fixed aspect so
    HD means "wider, not taller." Sidesteps the issue with almost no rendering work,
    but isn't true native tall-HD.
+5. **Scale the focal with the height.** `ChampX`/`ChampZ` become `600 × h / 480`,
+   so the vertical FOV is the original's at any height and only the horizontal grows
+   with the aspect; detail grows with the resolution instead of the view. **Shipped,
+   on by default**, `ExteriorFov` / `gfx_fov`, listed in More options (Graphics)
+   ([GFX_OPTIONS.md](GFX_OPTIONS.md), `SOURCES/EXTFOV.H`), after #734. With it
+   on, the near clip returns to its original value and the classic camera's
+   off-screen margins follow the focal. The Auto camera's HD recompose (option 2's
+   shipped half, `cam_hd`) was retired in its favour. It never reveals the sky
+   edge, and it keeps the full frame for 3D, at the cost of the extra vertical
+   world a taller frame could show.
+   Sprites follow the focal (`CalculeScaleFactorSprite`); particle dots, text and
+   the HUD, drawn in pixels, do not.
 
 **Leaning:** recompose rather than crop or reveal — keep the widescreen horizontal
 FOV, and treat the extra vertical with a modest aspect-proportional `VueDistance`
 adjustment (option 2) where it's safe, falling back to the letterbox cap (option 1)
 where per-scene clipping/readability makes zooming in untenable. The two blend.
+Option 5 is the third answer, and the default since December 2026 (`gfx_fov 0`
+turns it off).
 Decide the actual HD target first (specifically 16:9 1080p vs arbitrary tall
 windows) — it bounds how much vertical reveal we ever have to handle. Cheap to
 evaluate empirically: A/B Desert Island at 1920×1024 across a few `VueDistance`
@@ -342,7 +357,7 @@ Run the polyrec suite and the host tests. Confirm the default 640×480 build is 
 Widescreen shipped without true high resolution: the framebuffer grows horizontally, the UI is C2-correct, and fullscreen letterboxes the chosen resolution. Native HD, meaning crisp and legible rendering at 1080p-class resolutions rather than just wider, is the remaining frontier. It is its own phase because none of it blocks widescreen and each item ships independently. The detailed engineering notes are in [HD prerequisites and Still HD-only work](#hd-prerequisites--what-the-x-axis-campaign-settled) under Phase 5; this is the actionable, priority-ordered view.
 
 1. **Bitmap fonts (open, highest player impact).** `LIB386/SVGA/FONT.CPP` and `AFFSTR.CPP` blit glyphs 1:1, so HUD, dialogue, and menu text is tiny at 1080p. Pixel-scale the 8×N glyphs by an integer factor derived from `ModeDesiredY`, scaling advance widths and line spacing with them. Nothing is in flight, so it is a clean slate.
-2. **Iso interior sharpness (experimental).** The isometric brick layer is a 640-class blit; at HD it wants scaling or edge-upscaling (xBR / EPX) so interiors stay crisp. Five unmerged branches explore this: `feat/iso-xbr-optimized` (furthest along), `feat/iso-xbr-bricks`, `feat/iso-brick-scale`, `feat/iso-scale`, and `feat/iso-zoom-screenspace`. Findings live on-branch in `ISO_SCALE_FINDINGS.md`; the on-main groundwork is [`ISO_SPACE_AUDIT.md`](ISO_SPACE_AUDIT.md). Needs triage down to one mergeable approach.
+2. **Iso interior sharpness.** The interior view (`gfx_iso_view`, [GFX_OPTIONS.md](GFX_OPTIONS.md)), ported from `feat/iso-brick-scale` (#314), scales the whole interior by the height so the frame shows the 1997 room: models gain the detail, bricks and sprites are the 1997 pixel art enlarged. On by default; the software room only so far. Still open: the GPU room under `GpuScene`, and smoothing the enlarged bricks (the xBR / EPX experiment on `feat/iso-xbr-bricks` and `feat/iso-xbr-optimized`, #316). [`ISO_SPACE_AUDIT.md`](ISO_SPACE_AUDIT.md) lists the constants the scale covers.
 3. **Holomap at Y > 480 (needs re-verification).** The A4/A5 Z-buffer-bounds fix is correct and 640-identical. It was flagged unverified at tall resolution because `ui holoplan` at 1024×768 reportedly timed out on a cinema-mode rendering bug. A 2026-07 code sweep found no dimension-based timeout (the zoom loop is time-driven and image-centred), so re-test `ui holoplan` at 1024×768 before assuming it is still blocked, then add `test_ui_holoplan_768x768.sh`.
 4. **Vertical framing (decision pending).** A taller frame reveals more vertical field of view, exposing the sky edge and map seams. The levers and the current leaning are in [Vertical framing at HD](#vertical-framing-at-hd--open-question). Cheap to A/B with the polyrec harness.
 5. **Watch-items.** The 16-bit Z-buffer plus `Fill_ZBuffer_Factor` may Z-fight on distant geometry at HD aspect; filler precision is de-risked (swept at 1920, 0.006% sub-pixel edge drift, no overflow). Smacker upscale is now a player option (fit-to-screen default, aspect-preserving) and 1:1 mouse coords need no action.
@@ -422,6 +437,6 @@ LBA2_BIN=build-wide/SOURCES/lba2cc \
 | 4 – fullscreen + runtime resolution | Done. Explicit player choice (`--resolution` / `lba2.cfg` / Display submenu / `resolution` verb) plus first-launch widescreen auto-detect; precedence CLI > cfg > auto > 640×480. Fullscreen defaults on via the cfg template. See [Phase 4](#phase-4-fullscreen-and-runtime-resolution). |
 | 5 – UI (C2) | Done for the menu/UI surfaces (#213–#228 re-anchor campaign, plus #260, #289, #291, #310). HD-only concerns split out to Phase 7. |
 | 6 – regression | Ongoing per-PR (projrec corpus, `host_quick`, and `ui_*` capture tests gate the 640×480 contract). No final lock-in pass yet. |
-| 7 – native HD | In progress. HD-height render *correctness* is done: Y-clamps (#262), exterior near-clip scaling (#342), and actor shadows (#443) all route through `ModeDesiredY`, and auto-camera HD recompose landed (#343). Remaining is legibility and sharpness: bitmap fonts blit 1:1, iso interior sharpness (experiment branches), holomap tall-res verification, and the vertical-framing decision. See [Phase 7](#phase-7-native-hd). |
+| 7 – native HD | In progress. HD-height render *correctness* is done: Y-clamps (#262), exterior near-clip scaling (#342), and actor shadows (#443) all route through `ModeDesiredY`, and the exterior view lock (`gfx_fov`, #734) keeps the 1997 vertical view at any height; the auto-camera HD recompose (#343) it replaced is retired. The interior view (`gfx_iso_view`, on by default) does the same indoors, except under `GpuScene`. Remaining is legibility and sharpness: bitmap fonts blit 1:1, the interior view on the GPU and its brick smoothing, holomap tall-res verification, and the vertical-framing decision. See [Phase 7](#phase-7-native-hd). |
 
 Foundation already in place: PR #134 (`RESOLUTION_X` / `RESOLUTION_Y` constants, and most render-space literals routed through them).

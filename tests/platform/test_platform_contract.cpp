@@ -696,7 +696,10 @@ static void test_mouse_and_focus_event_order() {
     Queue(PLATFORM_EVENT_WINDOW_FOCUS_GAINED);
     ManageEvents();
     ManageTime();
-    ASSERT_EQ_UINT(50, TimerRefHR);
+    ASSERT_EQ_UINT(0, TimerRefHR); // the 50 ms away are dropped, not caught up on
+    s_ticks += 16;
+    ManageTime();
+    ASSERT_EQ_UINT(16, TimerRefHR); // and the clock runs again
     ASSERT_EQ_INT(1, s_resumeCalls);
     ASSERT_EQ_INT(1, s_dirtyBoxes);
     ASSERT_TRUE(AppActive);

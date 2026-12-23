@@ -44,7 +44,7 @@ enum { PAGE_ROWS_MAX = TUNING_MAX }; // More options is the longest page
 
 extern Page g_menuPages[P_COUNT]; // bindings.cpp and OPTIONS_MORE.CPP fill theirs in as the menu starts
 extern const Page kMenuGamePages[3];
-// "Preset: Modern, changed", in that language (0 English, as `state` has it).
+// "Preset: Improved, changed", in that language (0 English, as `state` has it).
 const char *Menu_FormatPresetRow(char *buf, size_t n, int preset, bool changed, int lang);
 extern const char *kMenuVersion;
 extern const char *kMenuVersionString;

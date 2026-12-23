@@ -17,6 +17,7 @@ void Options_ConsoleClosed(void);
 // MyKey, for the input calls, but ask through here); none of the menu includes C_EXTERN.H,
 // so it stays out of DEFINES.H's fan-in (scripts/ci/check-build-graph.py).
 S32 Options_GameKey(void);        // the key the last input read saw (MyKey)
+bool Options_GameMenuMouse(void); // the menus take the mouse and touch (MenuMouse, FlagMenuMouse)
 S32 Options_TakeCapture(void);    // an armed `ui` capture's frame, once due (GameMenu_TakeArmedCapture)
 bool Options_GameSpeaks(void);    // the data has speech, so the Voices volume means something (FlagSpeak)
 bool Options_GameHasVoices(void); // the copy has voices in some language, so a Voices language row has choices
@@ -30,7 +31,7 @@ void Options_GameSoundPageClose(S32 wasPaused);
 // screen's size and Fullscreen go through the host door (Host_StepScreen, Host_SetFullscreen).
 // The sizes the Resolution row steps through, read in one go: how many, the place of the size
 // in use (-1 off the list, set from the console or the command line), that size, whether it is
-// the 640x480 Classic anchor, and whether it is above 480 rows, which is not finished yet.
+// the 640x480 Original anchor, and whether it is above 480 rows, which is not finished yet.
 struct GameScreen {
     int count;
     int at;

@@ -40,6 +40,8 @@ extern S32 GfxDitherShading;
 #include "FOLLOWCAM.H"
 #include "FOLLOWCAM_CFG.H"  /* the *_DEFAULT tunables, read and written by the cfg below */
 #include "FOLLOWCAM_MATH.H" /* FollowCamIsoStep: one frame of the interior follow */
+#include "ISOVIEW.H"        /* IsoView_ApplyPending */
+#include "EXTFOV.H"         /* ExtFov_Margin: the off-screen snap's margins under the view lock */
 #include "BOOT_EXIT.H"
 #include "UI_LAYOUT.H" /* UI_VCENTER_OFS */
 #include "MOUSE_CAPTURE.H"
@@ -78,6 +80,36 @@ extern T_OBJ_3D InvObjTwinsen[];
 extern S32 PersoFlashTimer; // pour quand le perso eh ben y meurt !!!
 
 S32 EscTimer;
+
+/*══════════════════════════════════════════════════════════════════════════*/
+/* Scene freeze (PERSO.H). The clock is put back to s_freezeRef on every frozen
+   frame, so nothing drawn from TimerRefHR moves either. */
+static S32 s_freeze = FALSE;
+static U32 s_freezeRef = 0;
+
+void SceneFreeze_Set(S32 on) {
+    if (on && !s_freeze) {
+        s_freezeRef = TimerRefHR;
+    }
+    if (!on && s_freeze) {
+        /* Carry on from the frozen moment rather than jumping by the time
+           spent frozen. */
+        TimerRefHR = s_freezeRef;
+        LastSimRefHR = s_freezeRef;
+    }
+    s_freeze = on ? TRUE : FALSE;
+}
+
+S32 SceneFreeze_IsOn(void) {
+    return s_freeze;
+}
+
+void SceneFreeze_NewScene(void) {
+    /* A cube change or a load runs while frozen and sets the clock its new
+       timers count from; hold that clock, not the old scene's. */
+    if (s_freeze)
+        s_freezeRef = TimerRefHR;
+}
 
 /*══════════════════════════════════════════════════════════════════════════*/
 char NamePcxSave[ADELINE_MAX_PATH];
@@ -635,6 +667,11 @@ restartloop:
             Input |= Control_InputCurrentMask();
             Control_InputFrameTick();
         }
+
+        /* A change to the exterior view's lock made from the console or the
+           menu sets the projection here, outside any modal (EXTFOV.CPP). */
+        ExtFov_ApplyPending();
+        IsoView_ApplyPending(); /* the same for the interior view (ISOVIEW.H) */
 
         ManageTime();
 
@@ -1614,6 +1651,14 @@ restartloop:
         U32 simFinalRef = TimerRefHR;
         U32 simSavedInput = Input;
         U32 simSavedLastInput = LastInput; // restored after the sub-step loop (see below)
+        if (SceneFreeze_IsOn()) {
+            /* The `freeze` verb (PERSO.H): no simulation, the clock held, and the
+               whole scene drawn again, so every frame is the same picture. */
+            TimerRefHR = s_freezeRef;
+            LastSimRefHR = s_freezeRef;
+            FirstTime = AFF_ALL_FLIP;
+            goto skip_simulation;
+        }
         if (FixedTimestep > 0) {
             // Plan this frame's sub-steps (count + sub-step clock anchor + the next-frame carry).
             // Timer_PlanSimSteps is the pure, unit-tested core (LIB386/SYSTEM/TIMER.CPP): it
@@ -1985,7 +2030,12 @@ restartloop:
                  * (80/539 preserved); at wider widths it stops firing while
                  * the hero is still well inside the right half of the screen,
                  * which is most visible in iso scenes (iso centre shifts with
-                 * ModeDesiredX, so hero screen-X tracked the static 539). */
+                 * ModeDesiredX, so hero screen-X tracked the static 539).
+                 *
+                 * The margins are 1997 pixels. Under the exterior view lock a
+                 * world distance is more of this frame's pixels, so they follow
+                 * the focal and the snap fires at the original distance from
+                 * the edge (EXTFOV.H); an interior keeps them as they are. */
                 /* THE INTERIOR FOLLOW (FollowCamInterior, community): an isometric view IS the tile it
                  * is centred on (`Start*Cube`, INTEXT.CPP's CameraCenter), so following the player
                  * there means keeping his tile the centre one instead of waiting for him to reach the
@@ -2002,7 +2052,16 @@ restartloop:
                     isoFollow = (xm != StartXCube OR zm != StartZCube) ? 1 : 0;
                 }
 
-                if ((isoFollow OR(Xp<(ClipWindowXMin + 80) OR Xp>(ClipWindowXMax - 100) OR Yp<(80 + ClipWindowYMin) OR Yp>(ClipWindowYMax - 50)))
+                S32 ext = (CubeMode == CUBE_EXTERIEUR);
+                S32 mx0 = ExtFov_Margin(80, ext), mx1 = ExtFov_Margin(100, ext);
+                S32 my0 = ExtFov_Margin(80, ext), my1 = ExtFov_Margin(50, ext);
+                if (!ext) { /* an interior: the margins follow its view's scale (ISOVIEW.H) */
+                    mx0 = ISO_PX(mx0);
+                    mx1 = ISO_PX(mx1);
+                    my0 = ISO_PX(my0);
+                    my1 = ISO_PX(my1);
+                }
+                if ((isoFollow OR(Xp<(ClipWindowXMin + mx0) OR Xp>(ClipWindowXMax - mx1) OR Yp<(my0 + ClipWindowYMin) OR Yp>(ClipWindowYMax - my1)))
                         AND !(FollowCamera AND CubeMode == CUBE_EXTERIEUR)) {
                     SaveTimer();
 
@@ -2888,13 +2947,15 @@ int Lba2Main(int argc, char *argv[]) {
 
     /* The player's autoexec.cfg, as Quake runs its own: once the engine is up, before
        the logos and the title menu, so its settings hold from the first screen. */
-    if (!SaveLoadTestMode)
+    if (!SaveLoadTestMode) {
         Control_RunAutoexec();
+        Control_BootScripts(); /* --boot: the command line's scripts start here too */
+    }
 
 #ifndef DEBUG_TOOLS
     //-------------------   logo adeline (affiche)
 
-    if (!SaveLoadTestMode && !Control_IsActive()) {
+    if (!SaveLoadTestMode && (!Control_IsActive() || Control_BootLogos())) {
         DistribLogo();
 
         Cls();
@@ -3201,7 +3262,9 @@ int Lba2Main(int argc, char *argv[]) {
            press with most of the stream unread. MainGameMenu's loop already does the
            right thing, re-entering MainLoop when the session resumes, so route through it
            instead of reimplementing it here. The load is already done, hence resumeInGame. */
-        MainGameMenu(0, TRUE);
+        /* --boot: the title menu, as a player starts, rather than the game the harness
+           already set up. */
+        MainGameMenu(0, Control_BootTitle() ? FALSE : TRUE);
         Control_End();
         /* Beside the --exec-at check and for the same reason: a run that did not do what
            the command line asked must not exit 0. Control_End has already said which of

@@ -11,11 +11,16 @@
 #include "FOLLOWCAM.H"       /* the Auto camera's settings */
 #include "FOLLOWCAM_CFG.H"   /* and their defaults */
 #include "GAMEMENU.H"        /* SetDetailLevel, MenuSystemChoice */
+#include "GAMEMENU_MOUSE.H"  /* MenuMouse_Changed */
 #include "INPUT.H"           /* Read/WriteInputConfig, Read/WriteGamepadConfig */
 #include "JOYSTICK.H"        /* JoystickDeadzone */
 #include "MOUSE_CAPTURE.H"   /* MouseConfine */
 #include "RES_SWITCH.H"
 #include "RETAILFIX.H"         /* the retail fixes' settings */
+#include "SCENEKEEP.H"         /* scene_keep (#538) */
+#include "EXTFOV.H"            /* ExteriorFov and ExtFov_Changed, the exterior view's row */
+#include "IMAGE_LOAD.H"        /* PictureSize, the dialogue pictures' row */
+#include "ISOVIEW.H"           /* InteriorView and IsoView_Changed, the interior view's row */
 #include <PLATFORM/PLATFORM.H> /* PLATFORM_FILTER_*, and why a mode was refused */
 #include <POLYGON/POLYFILT.H>  /* PolyTexFilter / EnvTexFilter */
 #include "RENDER_SWITCH.H"
@@ -122,6 +127,11 @@ S32 ConfigFile_PresentFilterInUse(void) {
     return PresentFilterInUse;
 }
 
+/* The window follows a runtime write, as it does the menus' Fullscreen row. */
+static void ApplyDisplayFullScreen(S32 on) {
+    SetWindowFullscreen(on != FALSE);
+}
+
 /* MainLoop derives Shadow, RainEnable and the sea and horizon from DetailLevel on
    entry, so a value set after that, by a replay borrowing the recording's, only
    counts once they are derived again. RainEnable matters to a replay: rain draws
@@ -208,20 +218,39 @@ static void ApplyGpuScene(S32 on) {
  * shown, not what the simulation does. VSync and FixedTimestep are left out
  * because the header already carries them as `mode.vsync` and
  * `mode.fixed_timestep`, and Shadow because SetDetailLevel overwrites it at
- * MainLoop entry, so the recorded DetailLevel decides it. */
+ * MainLoop entry, so the recorded DetailLevel decides it.
+ *
+ * Shadow, AllCameras, DetailLevel and FullScreen are the 1997 game's own
+ * settings (its LBA2.CFG), so they have no value from before. FullScreen is the
+ * size movies play at, not the window. */
 static const T_SETTING BootSettings[] = {
-    {"Shadow", NULL, NULL, &Shadow, SETTING_RAW, 3, SETTING_MIN_NONE, SETTING_MAX_NONE, NULL, NULL, NULL, NULL, NULL,
-     SETTING_NOT_RECORDED},
-    {"AllCameras", NULL, NULL, &AllCameras, SETTING_RAW, TRUE, SETTING_MIN_NONE, SETTING_MAX_NONE, NULL, NULL, NULL},
+    {"Shadow", NULL, "gfx_shadow", &Shadow, SETTING_CLAMP, 3, 0, 3, NULL, NULL, NULL, NULL,
+     "Shadows: 0 none, 1 characters, 2 and objects thrown or dropped, 3 all. gfx_detail sets it again when it is "
+     "applied: on entering play, on leaving Options",
+     SETTING_NOT_RECORDED, SETTING_BEFORE_NONE},
+    /* Not a cam_ name: those are the Auto camera's, which are watched and not played, and
+       this decides whether a scene's scripted shots fire. */
+    {"AllCameras", NULL, "movie_camera", &AllCameras, SETTING_TRUTHY, TRUE, 0, 1, NULL, NULL, NULL, NULL,
+     "Movie camera: the scripted camera shots outdoors that a scene does not force (0 off, 1 on)", SETTING_RECORDED,
+     SETTING_BEFORE_NONE},
     /* User-facing name: "Auto camera" (menu/docs); the legacy spelling is read
-       so an existing cfg keeps working. The camera module owns its cvar. */
-    {"FollowCamera", "AutoCameraCenter", NULL, &FollowCamera, SETTING_OR_DEFAULT, FALSE, 0, 1, NULL, NULL, NULL},
-    {"DetailLevel", NULL, NULL, &DetailLevel, SETTING_CLAMP, MAX_DETAIL_LEVEL, 0, MAX_DETAIL_LEVEL, NULL, NULL,
-     ApplyDetailLevel},
-    {"FullScreen", NULL, NULL, &VideoFullScreen, SETTING_OR_DEFAULT, TRUE, 0, 1, NULL, NULL, NULL, NULL, NULL,
-     SETTING_NOT_RECORDED},
-    {"DisplayFullScreen", NULL, NULL, &DisplayFullScreen, SETTING_OR_DEFAULT, TRUE, 0, 1, NULL, NULL, NULL, NULL, NULL,
-     SETTING_NOT_RECORDED},
+       so an existing cfg keeps working. The camera module owns its cvar.
+       The value from before is on this row, not on cam_follow's: `settings_before`
+       with no prefix walks every row and turns the Auto camera off, while
+       `settings_before cam_` names console names only and leaves it on, as the
+       camera fixtures need. */
+    {"FollowCamera", "AutoCameraCenter", NULL, &FollowCamera, SETTING_OR_DEFAULT, FALSE, 0, 1, NULL, NULL, NULL,
+     NULL, NULL, SETTING_RECORDED, SETTING_BEFORE(FALSE)},
+    {"DetailLevel", NULL, "gfx_detail", &DetailLevel, SETTING_CLAMP, MAX_DETAIL_LEVEL, 0, MAX_DETAIL_LEVEL, NULL, NULL,
+     ApplyDetailLevel, NULL,
+     "Detail level: 0 no rain, animated sea or horizon, 1 horizon, 2 and rain, 3 and animated sea. Sets gfx_shadow",
+     SETTING_RECORDED, SETTING_BEFORE_NONE},
+    {"FullScreen", NULL, "gfx_movie_size", &VideoFullScreen, SETTING_OR_DEFAULT, TRUE, 0, 1, NULL, NULL, NULL, NULL,
+     "Size movies play at: 0 original size (centred), 1 fit to screen", SETTING_NOT_RECORDED, SETTING_BEFORE_NONE},
+    /* A window or the whole screen: how the platform shows the game, with
+       nothing to switch off. */
+    {"DisplayFullScreen", NULL, "gfx_fullscreen", &DisplayFullScreen, SETTING_OR_DEFAULT, TRUE, 0, 1, NULL, NULL,
+     ApplyDisplayFullScreen, NULL, "The window: 0 windowed, 1 fullscreen", SETTING_NOT_RECORDED, SETTING_BEFORE_NONE},
     /* The renderer the player chose, a GpuRendererBackendId value (0 =
        software). Boot reads it before InitGraphics via Renderer_LoadBootChoice.
        A boot that cannot start it draws in software for that run and keeps the
@@ -233,45 +262,76 @@ static const T_SETTING BootSettings[] = {
     {"Renderer", NULL, "gfx_renderer", &DisplayRenderer, SETTING_OR_DEFAULT, GPU_RENDERER_BACKEND_NONE,
      0, GPU_RENDERER_BACKEND_COUNT - 1, NULL, NULL, ApplyRenderer, NULL,
      "The renderer (0 = software, 1 = OpenGL/ES, 2 = SDL3 GPU); one that cannot start puts software back",
-     SETTING_NOT_RECORDED},
+     SETTING_NOT_RECORDED, SETTING_BEFORE(GPU_RENDERER_BACKEND_NONE)},
     /* The GPU CLUT/overlay sampling flag (the Display submenu's Bilinear row).
        Boot keeps the GL renderer's original default (bilinear on); the software
-       rasterizer reads the separate TextureFilter key. */
+       rasterizer reads the separate TextureFilter key. It only tunes the GPU
+       renderers, which the renderer's value from before (software) leaves unread,
+       so it has none of its own. */
     {"GpuTexFilter", NULL, "gpu_texfilter", &DisplayTexFilter, SETTING_OR_DEFAULT, TRUE, 0, 1,
      NULL, NULL, ApplyGpuTexFilter, NULL,
-     "Bilinear CLUT sampling on the GPU renderers (0 nearest, 1 bilinear)", SETTING_NOT_RECORDED},
+     "Bilinear CLUT sampling on the GPU renderers (0 nearest, 1 bilinear)", SETTING_NOT_RECORDED, SETTING_BEFORE_NONE},
     /* GPU render scale, the Display submenu's Quality tier. Read before
        InitGraphics by Renderer_LoadBootQuality; the settings pass below reads
        the same key into the same global, so the boot value and a runtime menu
        change agree. The cvar write reaches the live backend via the hook. */
     {"RenderQuality", NULL, "quality", &RenderQuality, SETTING_OR_DEFAULT, 1, 1, 4,
      NULL, NULL, ApplyRenderQuality, NULL,
-     "GPU render scale (1 = native, 2 = 2x, 4 = 4x)", SETTING_NOT_RECORDED},
+     "GPU render scale (1 = native, 2 = 2x, 4 = 4x)", SETTING_NOT_RECORDED, SETTING_BEFORE(1)},
     /* Phased move of scene layers onto the GPU renderers (GPU_SCENE_PLAN.md).
        Off keeps today's hybrid: the interior room, sprites and the HUD draw
        through the software path and composite as the Log overlay. The cvar is
        the runtime surface until the phases read it. */
     {"GpuScene", NULL, "gpuscene", &GpuScene, SETTING_OR_DEFAULT, FALSE, 0, 1,
      NULL, NULL, ApplyGpuScene, NULL,
-     "Move scene layers to the GPU renderers (0 = software Log path, 1 = GPU)", SETTING_NOT_RECORDED},
+     "Move scene layers to the GPU renderers (0 = software Log path, 1 = GPU)", SETTING_NOT_RECORDED, SETTING_BEFORE(FALSE)},
+    /* Paces frames to the display; how the platform shows the game, with
+       nothing to switch off. */
     {"VSync", NULL, NULL, &DisplayVSync, SETTING_OR_DEFAULT, TRUE, 0, 1, &StoredVSync, ForcedVSync, NULL, &SourceVSync,
-     NULL, SETTING_NOT_RECORDED},
+     NULL, SETTING_NOT_RECORDED, SETTING_BEFORE_NONE},
     {"DitherShading", NULL, "gfx_dither", &GfxDitherShading, SETTING_OR_DEFAULT, FALSE, 0, 1, NULL, NULL, NULL, NULL,
-     "Ordered dither on Gouraud shade rows (softens 16-step banding)", SETTING_NOT_RECORDED},
+     "Ordered dither on Gouraud shade rows (softens 16-step banding)", SETTING_NOT_RECORDED, SETTING_BEFORE(FALSE)},
     {"TextureFilter", NULL, "gfx_texfilter", &PolyTexFilter, SETTING_OR_DEFAULT, POLY_TEX_FILTER_OFF,
      POLY_TEX_FILTER_OFF, POLY_TEX_FILTER_BILINEAR, &StoredTexFilter, ForcedTexFilter, NULL, &SourceTexFilter,
-     "Texture filtering: 0 off, 1 horizontal, 2 bilinear", SETTING_NOT_RECORDED},
+     "Texture filtering: 0 off, 1 horizontal, 2 bilinear", SETTING_NOT_RECORDED, SETTING_BEFORE(POLY_TEX_FILTER_OFF)},
     {"PresentFilter", NULL, "gfx_presentfilter", &DisplayPresentFilter, SETTING_OR_DEFAULT, PLATFORM_FILTER_NEAREST,
      PLATFORM_FILTER_NEAREST, PLATFORM_FILTER_PIXELART, &StoredPresentFilter, ForcedPresentFilter, ApplyPresentFilter,
      &SourcePresentFilter, "Filter stretching the frame to the window: 0 nearest, 1 linear, 2 pixelart",
-     SETTING_NOT_RECORDED},
+     SETTING_NOT_RECORDED, SETTING_BEFORE(PLATFORM_FILTER_NEAREST)},
+    /* The exterior view (EXTFOV.H). Recorded: the original reads what is on
+       screen, so the view decides game state at any height but 480. Added after
+       the header carried every row, so a recording without it predates the
+       setting and replays on the fixed focal. On by default: off, a frame
+       taller than 480 lines shows more world than the original's view. */
+    {"ExteriorFov", NULL, "gfx_fov", &ExteriorFov, SETTING_TRUTHY, 1, 0, 1, NULL, NULL, ExtFov_Changed, NULL,
+     "Exterior view: 0 the fixed focal (a taller frame shows more world), 1 the 1997 vertical view",
+     SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
+    /* The interior view (ISOVIEW.H). Recorded for the exterior view's reason:
+       the classic camera recentres on where the hero is drawn. A recording
+       without it predates the setting and replays at the 1997 pixel scale. At
+       1 by default, as the exterior view is on. */
+    {"InteriorView", NULL, "gfx_iso_view", &InteriorView, SETTING_OR_DEFAULT, 1, 0, 2, NULL, NULL, IsoView_Changed,
+     NULL,
+     "Interior view: 0 the 1997 pixel scale, 1 the 1997 view (the room grows with the height), 2 in whole steps",
+     SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
+    /* The pictures shown with dialogue (IMAGE_LOAD.H, #429), apart from the movies'
+       FullScreen above, which is the 1997 game's. Recorded: the text wraps to the
+       picture, so its size decides how many pages a recording's keys turn. A
+       recording without it predates the setting and replays at the pictures' own
+       size. */
+    {"PictureSize", NULL, "gfx_picture_size", &PictureSize, SETTING_OR_DEFAULT, 1, 0, 1, NULL, NULL, NULL, NULL,
+     "Size of the pictures shown with dialogue: 0 original size (640x480, centred), 1 fit to screen",
+     SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
+    /* The port's own clock, part of the core: 0, the 1997 per-frame clock,
+       breaks the game at high refresh rates, so it has no value from before. */
     {"FixedTimestep", NULL, NULL, &FixedTimestep, SETTING_OR_DEFAULT, 16, 0, 100,
-     &StoredFixedTimestep, ForcedFixedTimestep, NULL, &SourceFixedTimestep, NULL, SETTING_NOT_RECORDED},
+     &StoredFixedTimestep, ForcedFixedTimestep, NULL, &SourceFixedTimestep, NULL, SETTING_NOT_RECORDED,
+     SETTING_BEFORE_NONE},
     /* Which menu Options opens (GAMEMENU.H). Experimental, and no preset
        sets it: switching menus changes no other value. */
     {"MenuSystem", NULL, "menu_system", &MenuSystemChoice, SETTING_OR_DEFAULT, MENU_SYSTEM_ORIGINAL,
      MENU_SYSTEM_ORIGINAL, MENU_SYSTEM_LBA2CC, NULL, NULL, NULL, NULL,
-     "Menu system: 0 original (today's menu), 1 lba2cc (the new menu, experimental)", SETTING_NOT_RECORDED},
+     "Experimental: the menu Options opens, 0 original (today's), 1 lba2cc (the new one)", SETTING_NOT_RECORDED, SETTING_BEFORE(MENU_SYSTEM_ORIGINAL)},
 };
 #define BOOT_SETTING_COUNT ((S32)(sizeof(BootSettings) / sizeof(BootSettings[0])))
 
@@ -282,11 +342,16 @@ static const T_SETTING BootSettings[] = {
  * load-bearing: cam_mouse_div divides the pointer's motion, and at 100 or
  * above cam_glide's tail never decays. */
 static const T_SETTING MouseSettings[] = {
-    {"MenuMouse", NULL, NULL, &FlagMenuMouse, SETTING_TRUTHY, TRUE, 0, 1, NULL, NULL, NULL, NULL},
-    /* Not recorded: it changes where the cursor may go, not what the game does with it. */
+    /* The 1997 menus took no pointer, but this only adds a way to drive them (a
+       finger on a touch screen); none of the game's behaviour goes with it. */
+    {"MenuMouse", NULL, "menu_mouse", &FlagMenuMouse, SETTING_TRUTHY, TRUE, 0, 1, NULL, NULL, MenuMouse_Changed, NULL,
+     "The mouse and touch in the menus: 0 keyboard and pad only, 1 on", SETTING_RECORDED, SETTING_BEFORE_NONE},
+    /* Not recorded: it changes where the cursor may go, not what the game does with it. Part
+       of the core, as the window is: the 1997 game had no window to keep the cursor in, so it
+       has no value from before. */
     {"MouseConfine", NULL, "mouse_confine", &MouseConfine, SETTING_CLAMP, MOUSE_CONFINE_DEFAULT, MOUSE_CONFINE_NEVER,
      MOUSE_CONFINE_ALWAYS, NULL, NULL, NULL, NULL, "Keep the cursor in the window: 0 never, 1 fullscreen, 2 always",
-     SETTING_NOT_RECORDED, SETTING_BEFORE(MOUSE_CONFINE_NEVER)},
+     SETTING_NOT_RECORDED, SETTING_BEFORE_NONE},
     {"MouseCamera", NULL, "cam_mouse", &FlagMouseCamera, SETTING_TRUTHY, TRUE, 0, 1, NULL, NULL, NULL, NULL,
      "Mouse camera enable", SETTING_RECORDED, SETTING_BEFORE_NONE},
     {"MouseCameraDrag", NULL, "cam_mouse_drag", &FlagMouseCameraDrag, SETTING_TRUTHY, TRUE, 0, 1,
@@ -312,7 +377,7 @@ static const T_SETTING MouseSettings[] = {
  * deadzone's ceiling is load-bearing too: JOYSTICK.CPP narrows it to S16. */
 static const T_SETTING GamepadSettings[] = {
     {"GamepadDeadzone", NULL, "pad_deadzone", &JoystickDeadzone, SETTING_CLAMP, LBA2_GAMEPAD_DEADZONE_DEFAULT, 0, 32767,
-     NULL, NULL, NULL, NULL, "Gamepad stick deadzone (SDL units 0-32767)"},
+     NULL, NULL, NULL, NULL, "Gamepad stick deadzone (SDL units 0-32767)", SETTING_RECORDED, SETTING_BEFORE_NONE},
     {"GamepadCameraAnalog", NULL, "cam_stick_analog", &GamepadCameraAnalog, SETTING_TRUTHY, TRUE, 0, 1,
      NULL, NULL, NULL, NULL, "Analog right-stick camera in Auto cam", SETTING_RECORDED, SETTING_BEFORE_NONE},
     {"GamepadCameraSensX", NULL, "cam_stick_x", &GamepadCameraSensX, SETTING_CLAMP, GAMEPAD_CAM_SENS_DEFAULT, 1, 10,
@@ -348,6 +413,8 @@ const T_SETTING *ConfigFile_SettingTable(S32 i, S32 *count) {
         return Audio_Settings(count);
     case 5:
         return RetailFix_Settings(count);
+    case 6:
+        return SceneKeep_Settings(count);
     default:
         *count = 0;
         return NULL;
@@ -490,6 +557,7 @@ void ReadConfigFile(void) {
     Settings_ReadConfig(MouseSettings, MOUSE_SETTING_COUNT);
     FollowCam_ReadConfig();
     RetailFix_ReadConfig();
+    SceneKeep_ReadConfig();
 }
 
 /*──────────────────────────────────────────────────────────────────────────*/
@@ -574,6 +642,7 @@ static void WriteOwnedConfigBody(S32 batch) {
     Settings_WriteConfig(MouseSettings, MOUSE_SETTING_COUNT);
     FollowCam_WriteConfig();
     RetailFix_WriteConfig();
+    SceneKeep_WriteConfig();
 
     if (batched) {
         DefFileBufferEndBatch();

@@ -52,6 +52,7 @@ MODES="
 --headless-gpu|--headless-gpu
 --no-autosave|--no-autosave
 --no-autoexec|--no-autoexec
+--boot|--boot title
 --tick|--tick 3
 --exit|--exit
 --fixed-dt|--fixed-dt 16

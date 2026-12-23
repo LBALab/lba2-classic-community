@@ -25,6 +25,7 @@
 #include <SVGA/VIDEO.H>
 #include "DIRECTORIES.H"
 #include "UI_LAYOUT.H" /* UI_VCENTER_OFS, UI_VBOTTOM_OFS */
+#include "VIDEO_FIT.H" /* Video_ComputePictureRect: a fitted picture's box, which the text keeps to */
 #include <SYSTEM/KEYBOARD_KEYS.H>
 #include <SYSTEM/LOG.H>
 #include <SYSTEM/STRING.H>
@@ -133,21 +134,36 @@ S32 Dial_Letterbox = 0;
 /* See MESSAGE.H. Test-only override for GereFlagDial. */
 S32 Dial_ForceFlag = 0;
 
-/* Horizontal inset to apply when Dial_Letterbox is set: half the gap between
-   the framebuffer's width and the authored 640 px PCX width. Zero at 640. */
+/* Horizontal inset to apply when Dial_Letterbox is set: the left edge of the
+   picture, wherever it was put (Image_LoadFitted, by PictureSize).
+   At original size, half the gap between the framebuffer's width and the
+   authored 640 px PCX width; fitted to the screen (#429), the fitted picture's
+   pillarbox, which the frame's width or height decides. Zero at 640x480 either
+   way. */
 static S32 DialLetterboxInset(void) {
-    return Dial_Letterbox ? UI_HCANVAS_OFS : 0;
+    int w, h, x0, y0;
+
+    if (!Dial_Letterbox)
+        return 0;
+    Video_ComputePictureRect((int)ModeDesiredX, (int)ModeDesiredY, (int)PictureSize, &w, &h, &x0, &y0);
+    return (S32)x0;
 }
 
-/* Vertical twin of DialLetterboxInset (== UI_VCENTER_OFS when letterboxed):
-   half the gap between the framebuffer height and the authored 480 px PCX
-   height. Matches Image_LoadCentered's yOffset so the dialog box stays inside
-   the centred picture instead of spilling into the black letterbox bars on a
-   taller framebuffer (e.g. the end-game story text over its backdrop). Zero at
-   480 and during normal (non-letterboxed) gameplay, so the bottom-anchored
-   play dialogue is unchanged. */
+/* Vertical twin of DialLetterboxInset: the top of the picture. At original
+   size (== UI_VCENTER_OFS) half the gap between the framebuffer height and the
+   authored 480 px PCX height, Image_LoadCentered's yOffset; fitted, the fitted
+   picture's letterbox. Either way the dialog box stays inside the picture
+   instead of spilling into the black bars on a taller framebuffer (e.g. the
+   end-game story text over its backdrop). Zero at 480 and during normal
+   (non-letterboxed) gameplay, so the bottom-anchored play dialogue is
+   unchanged. */
 static S32 DialLetterboxInsetY(void) {
-    return Dial_Letterbox ? UI_VCENTER_OFS : 0;
+    int w, h, x0, y0;
+
+    if (!Dial_Letterbox)
+        return 0;
+    Video_ComputePictureRect((int)ModeDesiredX, (int)ModeDesiredY, (int)PictureSize, &w, &h, &x0, &y0);
+    return (S32)y0;
 }
 
 static char BufLine[256];
@@ -1902,8 +1918,9 @@ void GetNextLine() {
     if (NbSpace)
         NbSpace--; // Ne doit jamais arrive :-]
 
-    if ((*PtDial != 0)  // Derniere Ligne ou Ligne seule
-        AND(flag == 1)) // Pas tout le temps, c'est a c...
+    if ((*PtDial != 0) // Derniere Ligne ou Ligne seule
+        AND(flag == 1) // Pas tout le temps, c'est a c...
+        AND NbSpace)   // one word, in a narrow box: no space to widen
     {
         dx = DialMaxSize - SizeLine;
         dd = dx / NbSpace;
@@ -2141,6 +2158,35 @@ void ClearWhoSpeak() {
 static char s_dial_capture_path[ADELINE_MAX_PATH] = "";
 static int s_dial_capture_countdown = 0;
 
+/* The dialogue that has the frame, for Dial_ScriptState. Dial and MyDial count
+   themselves open for as long as they run, and say when a page waits for a key. */
+static S32 s_dial_open = 0;
+static S32 s_dial_waiting = 0;
+
+struct DialOpenScope {
+    S32 waiting;
+    DialOpenScope() : waiting(s_dial_waiting) {
+        s_dial_open++;
+        s_dial_waiting = FALSE;
+    }
+    ~DialOpenScope() {
+        s_dial_open--;
+        s_dial_waiting = waiting;
+    }
+};
+
+/* Around a wait for the player's key, once the keys that were down are up. */
+struct DialWaitScope {
+    DialWaitScope() { s_dial_waiting = TRUE; }
+    ~DialWaitScope() { s_dial_waiting = FALSE; }
+};
+
+S32 Dial_ScriptState(void) {
+    if (!s_dial_open || DemoSlide)
+        return 0;
+    return s_dial_waiting ? 2 : 1;
+}
+
 void SpeakAnimation() {
     S32 saveyclip;
 
@@ -2221,6 +2267,7 @@ void Dial_RequestCapture(const char *path) {
 void Dial(S32 text, S32 drawscene) {
     S32 ret = 0;
     S32 flagabort = 0;
+    DialOpenScope openScope;
 
 #ifndef COMPILATOR
     if (Control_IsVerbose())
@@ -2363,11 +2410,13 @@ void Dial(S32 text, S32 drawscene) {
                                         AND !MyKey AND !Input) {
                     SpeakAnimation();
                 }
-            } else
+            } else {
+                DialWaitScope waitScope;
                 while (!MyKey AND !Input) {
                     TestSpeak(); // Tu appuies ?
                     SpeakAnimation();
                 }
+            }
 
             DialNbLine = 0;
         }
@@ -2405,10 +2454,12 @@ void Dial(S32 text, S32 drawscene) {
                                     AND !MyKey AND !Input) {
                 SpeakAnimation();
             }
-        } else
+        } else {
+            DialWaitScope waitScope;
             while (!MyKey AND !Input) {
                 SpeakAnimation();
             }
+        }
     }
 
     RestoreClip();
@@ -2443,6 +2494,7 @@ S32 MyDial(S32 nummess) // attends une touche si autre page sinon continue
     //      S32     memoflagdisplaytext ;
     S32 dialstat = 1;
     S32 esc = FALSE;
+    DialOpenScope openScope;
 
 #ifndef LBA_EDITOR
     ClearIncrusts(INCRUST_SYS_TEXT);
@@ -2517,6 +2569,7 @@ S32 MyDial(S32 nummess) // attends une touche si autre page sinon continue
                 MyGetInput();
             }
 
+            DialWaitScope waitScope;
             while (!MyKey AND !Input) {
                 TestSpeak();
                 MyGetInput();

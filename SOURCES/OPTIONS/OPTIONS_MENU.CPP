@@ -77,12 +77,12 @@ int Menu_Answer() { return g_menuAnswer; }
 // 2026-11-11). The game menu asks only where something would be lost: the game in progress,
 // or a save. Quit loses nothing (current.lba keeps the game), so it does not ask. 1997 asked
 // none of these; lba2cc asks before a delete (SavedConfirmMenu).
-static void YesClassic();
+static void YesOriginal();
 static void YesReset();
 static void YesNewGame();
 static void YesSaveOver();
 static void YesDelete();
-static const Question kAskClassic = {"classic", LABEL(MENU_LABEL_CONFIRM_CLASSIC_PRESET), HELP(MENU_HELP_ASK_CLASSIC), {LABEL(MENU_LABEL_NO_KEEP_MODERN), LABEL(MENU_LABEL_YES_PLAY_CLASSIC)}, YesClassic, NULL, NULL};
+static const Question kAskOriginal = {"original", LABEL(MENU_LABEL_CONFIRM_ORIGINAL_PRESET), HELP(MENU_HELP_ASK_ORIGINAL), {LABEL(MENU_LABEL_NO_KEEP_IMPROVED), LABEL(MENU_LABEL_YES_PLAY_ORIGINAL)}, YesOriginal, NULL, NULL};
 static const Question kAskReset = {"reset", LABEL(MENU_LABEL_CONFIRM_SETTINGS_RESET), HELP(MENU_HELP_ASK_RESET_SETTINGS), {LABEL(MENU_LABEL_NO_KEEP_MY_SETTINGS), LABEL(MENU_LABEL_YES_RESET_SETTINGS)}, YesReset, NULL, NULL};
 static const Question kAskNewGame = {"new game", LABEL(MENU_LABEL_CONFIRM_NEW_GAME), HELP(MENU_HELP_ASK_NEW_GAME), {LABEL(MENU_LABEL_NO_KEEP_MY_GAME), LABEL(MENU_LABEL_YES_START_AGAIN)}, YesNewGame, NULL, NULL};
 static const Question kAskSaveOver = {"save over", LABEL(MENU_LABEL_CONFIRM_SAVE), HELP(MENU_HELP_ASK_SAVE_OVER), {LABEL(MENU_LABEL_NO_KEEP_IT), LABEL(MENU_LABEL_YES_SAVE_OVER)}, YesSaveOver, NULL, NULL};
@@ -556,7 +556,7 @@ void Menu_Init() {
     g_menuConsole = CON_CLOSED;
     g_menuToast[0] = 0;
     g_menuToastUntil = 0;
-    // Every start opens on the game menu, a fresh install's too, on Modern: nothing is asked and
+    // Every start opens on the game menu, a fresh install's too, on Improved: nothing is asked and
     // nothing plays before the player could open Options (decided 2026-11-16).
     g_menuDepth = 1;
     g_menuStack[0].page = P_MAIN;
@@ -574,7 +574,7 @@ void Menu_OpenAlone(int page) {
 }
 
 // What Yes does on each of the menu's questions.
-static void YesClassic() { Presets_Apply(1); }
+static void YesOriginal() { Presets_Apply(1); }
 static void YesReset() { MenuSettings_ResetAll(); }
 static void YesNewGame() { NewGame(); }
 static void YesSaveOver() {
@@ -656,7 +656,7 @@ static const char *PresetChoiceLabel(const Row &r, int lang) {
 }
 static void EnterPresetChoice(const Row &r) {
     if (r.arg == 1 && Presets_Chosen() != 1)
-        Menu_Ask(&kAskClassic);
+        Menu_Ask(&kAskOriginal);
     else
         Presets_Apply(r.arg);
 }
@@ -851,11 +851,11 @@ static void SettingShow(const Row &r, int lang, RowShow *s) {
     s->marks = true;
 }
 
-// The preset row: "Preset" with the preset where a value goes, "Modern, changed" once a
+// The preset row: "Preset" with the preset where a value goes, "Improved, changed" once a
 // setting presets set has moved.
 static void PresetRowShow(const Row &, int lang, RowShow *s) {
-    static const MenuText kNames[2][2] = {{LABEL(MENU_LABEL_MODERN), LABEL(MENU_LABEL_MODERN_CHANGED)},
-                                          {LABEL(MENU_LABEL_CLASSIC), LABEL(MENU_LABEL_CLASSIC_CHANGED)}};
+    static const MenuText kNames[2][2] = {{LABEL(MENU_LABEL_IMPROVED), LABEL(MENU_LABEL_IMPROVED_CHANGED)},
+                                          {LABEL(MENU_LABEL_ORIGINAL), LABEL(MENU_LABEL_ORIGINAL_CHANGED)}};
     const MenuText value = kNames[Presets_Chosen()][Presets_Changed() ? 1 : 0];
     s->label = MenuText_In(LABEL(MENU_LABEL_PRESET), lang);
     s->value = SHOW_TEXT;

@@ -27,7 +27,7 @@ times every fixture, reports the ones over their tier's budget, and keeps the ti
 Attaching the run record to a PR that touches engine behaviour is the cheapest way to show the
 suite still passes, since CI cannot say so.
 
-113 fixtures: 55 small, 43 medium, 15 big.
+122 fixtures: 56 small, 50 medium, 16 big.
 
 | Fixture | Tier | What it pins | Also needs |
 |---|---|---|---|
@@ -38,6 +38,7 @@ suite still passes, since CI cannot say so.
 | [test_autocam_orbit_snap.sh](test_autocam_orbit_snap.sh) | small | Auto camera: touching the stick must not snap the view through rotation the hero accumulated while turning in place (#450). | - |
 | [test_behaviour_cancels_jump.sh](test_behaviour_cancels_jump.sh) | medium | A behaviour press cancels the animation in progress, on the frame it arrives. | - |
 | [test_blowgun_release_throttle.sh](test_blowgun_release_throttle.sh) | medium | #407 regression: the fixed-timestep throttle must not drop a hero input EDGE. | - |
+| [test_boot_title.sh](test_boot_title.sh) | medium | --boot: a harness run that starts as a player does, at the title menu, driven by a script. | save fixture |
 | [test_camera_axes.sh](test_camera_axes.sh) | medium | Elevation and zoom: the two Auto-camera axes that are not orbit. | - |
 | [test_camera_interior.sh](test_camera_interior.sh) | small | The Auto camera must stay out of interiors, whatever the player has it set to. | - |
 | [test_camera_interior_follow.sh](test_camera_interior_follow.sh) | medium | The interior follow keeps the hero in the middle of the isometric view, the switch is what does it, and a camera zone still owns the view. | - |
@@ -59,6 +60,7 @@ suite still passes, since CI cannot say so.
 | [test_console_audio_stereo.sh](test_console_audio_stereo.sh) | small | What the console does to reverse stereo is what the cfg holds afterwards. | - |
 | [test_console_config_write.sh](test_console_config_write.sh) | small | The console verbs that persist a setting actually persist it. | - |
 | [test_console_cube_range.sh](test_console_cube_range.sh) | small | The console's cube command refuses a cube the game data does not have. | - |
+| [test_console_setting_names.sh](test_console_setting_names.sh) | small | The settings the console could not name until they were given one: the 1997 game's detail level, shadows, movie size and movie camera, and the port's window and menu mouse. | - |
 | [test_demo.sh](test_demo.sh) | medium | --demo: deterministic scripted-playthrough fixture. | - |
 | [test_demo_behaviour_menu.sh](test_demo_behaviour_menu.sh) | big | #358 regression: the fixed-timestep throttle must not skip a full-scene-flip frame. | - |
 | [test_dodge_direction.sh](test_dodge_direction.sh) | medium | The dodge is a modifier: it changes what a direction means rather than doing anything itself. | - |
@@ -117,13 +119,18 @@ suite still passes, since CI cannot say so.
 | [test_res_switch_cfg.sh](test_res_switch_cfg.sh) | small | Persistence: lba2.cfg's ResolutionX / ResolutionY are read at boot. | save fixture |
 | [test_res_switch_console.sh](test_res_switch_console.sh) | medium | Console verb `resolution`: drive Res_Switch through the user-facing path. | save fixture |
 | [test_res_switch_dialog.sh](test_res_switch_dialog.sh) | small | Resolution confirmation: timeout reverts; held D-pad navigation cannot activate jetpack or advance gameplay time after confirmation. | save fixture |
+| [test_retail_bazaar_holomap.sh](test_retail_bazaar_holomap.sh) | medium | The holomap bought at the White Leaf Desert bazaar must work, and stay sold. | - |
 | [test_retail_penguin_pickups.sh](test_retail_penguin_pickups.sh) | medium | Three Meca-Penguins found lying about must add one to the count, not set it to one (#749). | - |
 | [test_retail_protect_drain.sh](test_retail_protect_drain.sh) | medium | The Protective spell must end at the hero's last magic point, not run past it. | - |
 | [test_retail_shared_clover.sh](test_retail_shared_clover.sh) | medium | The clover boxes in the hideout under Celebration and in Island CX's secret passage must each be had once (#751). | - |
 | [test_ring_off_is_gone.sh](test_ring_off_is_gone.sh) | big | With the Auto camera off, none of its settings changes anything: the game, the camera or the picture. | - |
 | [test_ring_watch_not_play.sh](test_ring_watch_not_play.sh) | big | With the Auto camera on, flipping any of its settings changes how a run is seen, never what happens in it. | - |
 | [test_save_auto_name_refresh.sh](test_save_auto_name_refresh.sh) | big | Overwriting a save with an automatic name gives it a fresh one. | save fixture |
+| [test_scene_keep.sh](test_scene_keep.sh) | medium | scene_keep: an outdoor scene walked back into resumes as it was left; doors only with scene_keep_indoors (#538). | - |
+| [test_scene_ownership.sh](test_scene_ownership.sh) | medium | A particle flow staged behind Twinsen stays behind him under every renderer that draws the scene itself: the class of the ferry's wake showing through its hull, without the reel. | - |
+| [test_scene_ownership_ferry.sh](test_scene_ownership_ferry.sh) | big | The ferry's wake stays behind the ferry under every renderer that draws the scene itself. | - |
 | [test_screenshot.sh](test_screenshot.sh) | small | --screenshot: writes a real PNG of the rendered frame. | save fixture |
+| [test_script_waitfor.sh](test_script_waitfor.sh) | medium | A script steps through a menu with waitfor and `wait <n> polls`, from inside it. | save fixture |
 | [test_skip_modals.sh](test_skip_modals.sh) | small | `skipmodals` console command: a headless run gets past a give/talk dialog instead of hanging. | - |
 | [test_spell_keys_bypass.sh](test_spell_keys_bypass.sh) | small | The spell keys reach the game without reaching Input, and this is what that costs. | - |
 | [test_tick.sh](test_tick.sh) | small | --tick: the keystone differential test. | save fixture |
@@ -141,6 +148,8 @@ suite still passes, since CI cannot say so.
 | [test_ui_menu_options_hd.sh](test_ui_menu_options_hd.sh) | small | ui menu-options @ 1280x720: the first mode the resolution menu offers where the framebuffer is taller than the 480-line authored canvas, so UI_VCENTER_OFS is non-zero and the UI floats vertically as well as horizontally. | UI goldens |
 | [test_ui_menu_options_uhd.sh](test_ui_menu_options_uhd.sh) | small | ui menu-options @ 1920x1080: the tallest framebuffer the engine accepts (ADELINE_MAX_Y_RES, which sizes TabOffLine[]), and so the largest vertical float the authored canvas ever sits at: UI_VCENTER_OFS is 300 here against 120 at 720. | UI goldens |
 | [test_ui_menu_options_wide.sh](test_ui_menu_options_wide.sh) | small | ui menu-options @ 768x480: re-renders the in-game options/pause menu at the Steam Deck render width and asserts the centred 640x480 crop of the capture is byte-identical to the existing 640 golden. | UI goldens |
+| [test_ui_pcx_fit.sh](test_ui_pcx_fit.sh) | medium | ui pcx-message: a dialogue picture fitted to the frame, or left at its own size (#429). | - |
 | [test_ui_video.sh](test_ui_video.sh) | small | ui video: capture the first composited frame of the INTRO cinematic, byte- compare to the committed golden. | UI goldens |
 | [test_user_dirs.sh](test_user_dirs.sh) | small | The folders the engine writes into have to exist before it writes into them, and it has to say so when one cannot be made. | - |
+| [test_video_volume.sh](test_video_volume.sh) | medium | A movie's sound must play at the sound-effect volume scaled by the master volume (#872). | - |
 | [test_walkthrough_opening.sh](test_walkthrough_opening.sh) | medium | Walkthrough e2e: drive the OPENING of the game through the engine, from a cold boot, with no savegame. | - |

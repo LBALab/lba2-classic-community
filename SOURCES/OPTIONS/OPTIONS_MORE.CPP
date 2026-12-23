@@ -5,6 +5,7 @@
 #include "OPTIONS.H"
 #include "OPTIONS_PARTS.H"
 #include "OPTIONS_SETTINGS.H"
+#include "OPTIONS_TRACE.H"
 #include "OPTIONS_UI.H"
 #include "OPTIONS_WHATSNEW.H"
 
@@ -22,6 +23,20 @@
 // This file draws the page and takes its keys.
 
 static const char *kTag = "experimental";
+
+// Every row of the group is experimental: its head carries the tag once and its rows go
+// without (decided 2026-12-22). A mixed group tags its rows.
+static bool GroupExperimental(int g) {
+    bool any = false;
+    for (int i = 0; i < Tuning_Count(); i++) {
+        if (Tuning_Row(i).group != g)
+            continue;
+        if (!Tuning_Row(i).experimental)
+            return false;
+        any = true;
+    }
+    return any;
+}
 
 static const char *ValueText(int i, char *buf, size_t n) { return Tuning_ValueText(i, Tuning_Value(i), buf, n); }
 
@@ -128,6 +143,8 @@ static const char *RowHelp(int i, char *buf, size_t n) {
     const char *help = Tuning_Row(i).help;
     if (!Tuning_Row(i).experimental)
         return help;
+    if (!strncmp(help, "Experimental: ", 14))
+        return help; // the console says it too
     if (!strncmp(help, "Prototype: ", 11))
         help += 11; // the console's word for the same thing
     snprintf(buf, n, "Experimental: %s", help);
@@ -289,6 +306,15 @@ static void DrawTable(S32 px0, S32 px1, S32 py0, S32 py1) {
             snprintf(d.text, sizeof d.text, "%s", name);
             d.head = true;
             d.textRight = nameX + Ui_SmallWidth(name, s) - 1;
+            if (GroupExperimental(-1 - line[k])) {
+                // In the rows' tag column, or two letters clear of a longer name.
+                const S32 past = d.textRight + 1 + 16 * s, tx = past > tagX ? past : tagX;
+                if (tx + Ui_SmallWidth(kTag, s) - 1 <= valueRight) {
+                    Ui_Small(tx, y, kTag, INK_CONFIG_HEAD, s);
+                    d.textRight = tx + Ui_SmallWidth(kTag, s) - 1;
+                    d.experimental = true;
+                }
+            }
             continue;
         }
         int i = line[k];
@@ -325,7 +351,7 @@ static void DrawTable(S32 px0, S32 px1, S32 py0, S32 py1) {
             Menu_NewDot(cx, y + 4 * s - 1, 2 * s);
             d.textRight = cx + 2 * s;
         }
-        if (Tuning_Row(i).experimental && tx + Ui_SmallWidth(kTag, s) - 1 + 8 * s < left) {
+        if (Tuning_Row(i).experimental && !GroupExperimental(Tuning_Row(i).group) && tx + Ui_SmallWidth(kTag, s) - 1 + 8 * s < left) {
             // The tag after the name, in the heads' colour, two letters clear of it; where it
             // does not fit (the 2x font in the one column), the voice still says it.
             Ui_Small(tx, y, kTag, INK_CONFIG_HEAD, s);
@@ -347,6 +373,10 @@ static void DrawTable(S32 px0, S32 px1, S32 py0, S32 py1) {
         snprintf(g_helpShown, sizeof g_helpShown, "%s", help);
         g_helpCut = !DrawSmallWrapped(nameX, statusTop + 5 * s, px1 - 24 - nameX, helpLines, help, s);
     }
+    static int s_cutRow = -1; // said once as the cursor comes to it, not each frame
+    if (g_helpCut && cursorRow != s_cutRow)
+        Menu_Trace("problem More options: %s's help needs more than its %d lines", Tuning_Row(cursorRow).name, helpLines);
+    s_cutRow = g_helpCut ? cursorRow : -1;
     S32 statusY = statusTop + 5 * s + helpLines * 10 * s;
     StatusText(cursorRow, g_status, sizeof g_status, px1 - 24 - nameX, s);
     Ui_Small(nameX, statusY, g_status, INK_CONFIG_HEAD, s);

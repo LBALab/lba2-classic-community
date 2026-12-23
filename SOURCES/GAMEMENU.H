@@ -9,7 +9,8 @@ extern S32 FlagShowEndDemo;
 #endif
 
 /* Which menu Options opens: today's (Original), or the new one in SOURCES/OPTIONS (lba2cc).
-   Experimental: the console's menu_system and lba2.cfg's MenuSystem; no preset sets it. */
+   Experimental: menu_system in the console and on More options, lba2.cfg's MenuSystem; no
+   preset sets it. */
 enum MenuSystem { MENU_SYSTEM_ORIGINAL,
                   MENU_SYSTEM_LBA2CC };
 extern S32 MenuSystemChoice;
@@ -108,6 +109,10 @@ extern void GameMenu_MainCapture(const char *path);
 /* Harness hook: capture the main game menu as Esc opens it in play, over the
    dimmed scene, then go back to the game as Resume does. */
 extern void GameMenu_PauseCapture(const char *path);
+/* For a script's `waitfor`: non-zero while a 1997 menu (DoGameMenu) has the frame, with
+   *isMain set for the title menu and the cursor row's text in the game's own encoding
+   (either may be NULL). */
+extern S32 GameMenu_ScriptState(S32 *isMain, char *choice, U32 cap);
 /* Capture Options entered from the boot menu. Returns whether every visible
    indexed pixel matches the composed page, including the restored backdrop. */
 extern S32 GameMenu_MainOptionsCapture(const char *path);

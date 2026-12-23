@@ -93,6 +93,10 @@ extern T_FLOW *TabPartFlow;
 /*──────────────────────────────────────────────────────────────────────────*/
 
 /*--------------------------------------------------------------------------*/
+/* How many flow definitions the game data has (RESS_FLOW), 0 before
+   InitPartFlow: the bound for a flow number from outside the scripts. */
+extern S32 FlowCount(void);
+/*--------------------------------------------------------------------------*/
 extern S_PART_FLOW *GetFirstFlowDispo(void);
 /*--------------------------------------------------------------------------*/
 extern void RazListPartFlow();

@@ -28,12 +28,16 @@ cfg_has() { tr -d '\r' <"$CFG" | grep -qx "$1"; } # lba2.cfg is written with CRL
 OUT="$(mktemp_ext .txt)"
 trap 'rm -f "$OUT" "${out:-}"; _lib_cleanup' EXIT # and lib.sh's, which this one replaces
 
-# play <resolution> <language> <console commands>: the commands run once the save has settled.
+# play <resolution> <language> <console commands> [walk]: the commands run once the save has
+# settled. A walk is a script of its own, for a menu one of the commands opens (`ui`): that
+# command holds the commands' script until the menu closes, and the walk steps through it.
 play() {
+    local walkargs=()
+    [ -n "${4:-}" ] && walkargs=(--exec "$4")
     rm -f "$LOG" "$CFG"
     timeout "$LBA2_TEST_TIMEOUT" "$LBA2_BIN" --headless --no-autosave --language "$2" \
         --resolution "$1" --vsync on ${NO_PACE[@]+"${NO_PACE[@]}"} --load "$(engine_path "$SAVE")" \
-        --exec-at 60 "menutrace 1; menu_system 1; $3" --fixed-dt 16 --tick 400 --exit >"$OUT" 2>&1 \
+        --exec-at 60 "menutrace 1; menu_system 1; $3" ${walkargs[@]+"${walkargs[@]}"} --fixed-dt 16 --tick 400 --exit >"$OUT" 2>&1 \
         || fail "run '$3' at $1 in $2 returned non-zero"
     ! grep -q -- '--language: invalid' "$OUT" || fail "--language $2 was refused"
     ! grep '^\[INFO\] menu: problem' "$LOG" || fail "the menu traced a problem"
@@ -41,9 +45,14 @@ play() {
         || fail "Up and Enter on the hub did not open Advanced and reset at $1"
 }
 PAGE="Advanced and reset"
-# Options, then Up round to the hub's last row, all before frame 20: a capture armed with them is
-# due later.
-OPEN="key 61 3; key up 2 8; key enter 2 14"
+# Each key waits for the menu to get where it leads: to <key> <row>; into <page>; step <key>, on
+# the row.
+to() { printf 'key %s 2; waitfor cursor %s; ' "$1" "$2"; }
+into() { printf 'key enter 2; waitfor menu %s' "$1"; }
+step() { printf 'key %s 2; waitfor menu %s; ' "$1" "$PAGE"; }
+HUB="waitfor menu Options; $(to up "$PAGE")$(into "$PAGE")" # Up comes round to the hub's last row
+OPEN="key 61 3; $HUB"                                       # from play
+BACK="key esc 2; waitfor menu Options; key esc 2; waitfor play" # out to the hub, then play
 # The rows the cursor came to on the page, in order, up to the first one named a second time.
 walk() {
     awk -v page="$PAGE" '!open { if ($0 == "[INFO] menu: open page=" page) open = 1; next }
@@ -64,7 +73,7 @@ says() { # says <row> <MENU_HELP id>
 sets() { sed -n 's/^\[INFO\] menu: set //p' "$LOG" | paste -sd, -; }
 
 # 1. The page's rows, Down held until it comes round.
-play 640x480 English "$OPEN; key down 60 30; key esc 2 120; key esc 2 150"
+play 640x480 English "$OPEN; key down 60; waitfor menu $PAGE; $BACK"
 rows=$(walk | paste -sd, -)
 want="More options,Console,Fix retail bugs"
 [ "$rows" = "$want" ] || fail "the page's rows came '$rows', want '$want'"
@@ -73,14 +82,12 @@ says "More options" MENU_HELP_MORE_OPTIONS
 says "Console" MENU_HELP_CONSOLE
 
 # 2. Right three times, then Left three times, with every fix at its default.
-play 640x480 English "$OPEN; key right 2 30; key right 2 40; key right 2 50; key left 2 60; key left 2 70; \
-key left 2 80; key esc 2 110; key esc 2 140"
+play 640x480 English "$OPEN; $(step right)$(step right)$(step right)$(step left)$(step left)$(step left)$BACK"
 want="fix_bugs=No,fix_bugs=Yes,fix_bugs=No,fix_bugs=Yes,fix_bugs=No,fix_bugs=Yes"
 [ "$(sets)" = "$want" ] || fail "with every fix on, the row set '$(sets)', want '$want'"
 cfg_has "RetailFixes: 1" || fail "lba2.cfg does not hold RetailFixes: 1"
 # A fix turned off from the console moves the master to Custom (RetailFix_FixChanged).
-play 640x480 English "fix_jetpack_turn 0; $OPEN; key right 2 30; key right 2 40; key right 2 50; \
-key esc 2 80; key esc 2 110"
+play 640x480 English "fix_jetpack_turn 0; $OPEN; $(step right)$(step right)$(step right)$BACK"
 want="fix_bugs=Yes,fix_bugs=No,fix_bugs=Custom"
 [ "$(sets)" = "$want" ] || fail "with a fix off, the row set '$(sets)', want '$want'"
 for kv in "RetailFixes: 2" "RetailFixJetpackTurn: 0"; do
@@ -88,15 +95,15 @@ for kv in "RetailFixes: 2" "RetailFixJetpackTurn: 0"; do
 done
 
 # 3. Set to No before the menu opens.
-play 640x480 English "fix_retail 0; $OPEN; key right 2 30; key esc 2 60; key esc 2 90"
+play 640x480 English "fix_retail 0; $OPEN; $(step right)$BACK"
 [ "$(sets)" = "fix_bugs=Yes" ] || fail "from No set on the console, Right set '$(sets)', want fix_bugs=Yes"
 
-# 4. The page reached from the hub before the capture's frame, in every Text language.
+# 4. The page reached from the hub before the capture is taken, in every Text language.
 captures=0
 for spot in 640x480:EN 1920x1080:EN 1920x1080:FR 1920x1080:DE 1920x1080:SP 1920x1080:IT 1920x1080:PO; do
     res=${spot%%:*} lang=${spot#*:}
     out="$(mktemp_ext .png)"
-    play "$res" "$lang" "$OPEN; ui menu-options $(engine_path "$out")"
+    play "$res" "$lang" "ui menu-options $(engine_path "$out")" "$HUB"
     grep -q 'presented_matches_rendered=1' "$OUT" \
         || { rm -f "$out"; fail "the page at $res in $lang: the frame shown is not the frame drawn"; }
     [ -s "$out" ] || fail "no capture of the page at $res in $lang"

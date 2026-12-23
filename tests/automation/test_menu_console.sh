@@ -39,9 +39,15 @@ play() {
         || fail "Up and Enter on the hub did not open Advanced and reset"
 }
 PAGE="Advanced and reset"
+# Each key waits for the menu to get where it leads: to <key> <row>; into <page>; press <key>,
+# held 10 polls as a player holds it, until the menu has it.
+to() { printf 'key %s 2; waitfor cursor %s; ' "$1" "$2"; }
+into() { printf 'key enter 2; waitfor menu %s' "$1"; }
+press() { printf 'key %s 10; waitfor menu %s; ' "$1" "$PAGE"; }
 # Options, then Up round to the hub's last row and Enter; Down twice comes to Console.
-OPEN="key 61 3; key up 2 8; key enter 2 14"
-TO_CONSOLE="$OPEN; key down 2 30; key down 2 40"
+OPEN="key 61 3; waitfor menu Options; $(to up "$PAGE")$(into "$PAGE")"
+TO_CONSOLE="$OPEN; $(to down "More options")$(to down Console)"
+BACK="key esc 2; waitfor menu Options; key esc 2; waitfor play" # out to the hub, then play
 # What the menu did on the page, from its opening: the rows the cursor came to, the console
 # opened and closed, the page closed. The help and the window are left out.
 did() {
@@ -56,7 +62,7 @@ said() {
 help_en() { awk -F'\t' -v id="$1" '$1 == id {print $2}' "$REPO/SOURCES/MENU_HELP.TSV"; }
 
 # 1. The page's rows, Down held until it comes round.
-play "$OPEN; key down 60 30; key esc 2 120; key esc 2 150"
+play "$OPEN; key down 60; waitfor menu $PAGE; $BACK"
 rows=$(did | tr ',' '\n' | sed -n 's/^cursor //p' | awk '!seen[$0]++' | paste -sd, -)
 want="More options,Console,Fix retail bugs"
 [ "$rows" = "$want" ] || fail "the page's rows came '$rows', want '$want'"
@@ -66,13 +72,13 @@ want=$(help_en MENU_HELP_CONSOLE)
 case "$got" in "$want" | "$want @P"*) ;; *) fail "on Console the voice says '$got', not '$want'" ;; esac
 
 # 2. The full console, from a key; Enter and B held as a player holds them.
-play "$TO_CONSOLE; key enter 10 50; key down 2 70; key pad-b 10 90; key down 2 110; key esc 2 140; key esc 2 170"
+play "$TO_CONSOLE$(press enter)$(press down)$(press pad-b)$(to down "Fix retail bugs")$BACK"
 want="cursor More options,cursor Console,open console mode=full,close console,cursor Fix retail bugs,close page=$PAGE"
 [ "$(did)" = "$want" ] || fail "from a key: the menu did '$(did)', want '$want'"
 
 # 3. Read-only, from a pad. Each press is held 10 polls, as a player's is: the console checks
 #    from its second frame, so a press of 2 would end before it looked.
-play "$TO_CONSOLE; key pad-a 10 50; key 1039 10 65; key down 10 80; key pad-a 10 100; key pad-b 10 130; key esc 2 160; key esc 2 190"
+play "$TO_CONSOLE$(press pad-a)$(press 1039)$(press down)$(press pad-a)$(press pad-b)$BACK"
 want="cursor More options,cursor Console,open console mode=read-only,close console,open console mode=read-only,close console,close page=$PAGE"
 [ "$(did)" = "$want" ] || fail "from a pad: the menu did '$(did)', want '$want'"
 

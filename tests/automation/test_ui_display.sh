@@ -2,7 +2,7 @@
 # ui display: capture the Display options modal (the Phase 2 menu surface for
 # runtime resolution switching) and byte-compare to the committed golden.
 #
-# Headless captures see only the Classic entry because SDL_VIDEODRIVER=dummy
+# Headless captures see only the Original entry because SDL_VIDEODRIVER=dummy
 # returns no display dimensions, so Window_GetDisplayDimensions returns false
 # and the Widescreen-for-display entry is suppressed. That's the right
 # graceful-degrade behaviour, and the resulting golden is the canonical

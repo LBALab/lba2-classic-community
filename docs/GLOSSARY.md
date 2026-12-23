@@ -17,9 +17,9 @@ they reach the menu is [plan/MENU_PLAN.md](plan/MENU_PLAN.md).
 
 | Question | Words | Who decides |
 |---|---|---|
-| How far along is this setting? (**ring**) | Modern, Experimental. A setting the 1997 game already had, or a retail fix, is in no ring. | Contributors, on evidence ([moving inward](ARCHITECTURE.md#moving-inward)) |
-| Which values do I want? (**preset**) | Classic, Modern | The player |
-| Do my values differ from my preset? | changed when they do ("Preset: Modern, changed") | Nobody: the values arrive there |
+| How far along is this setting? (**ring**) | Shell, Experimental. A setting the 1997 game already had, a retail fix, or the core's own (the window, the fixed timestep) is in no ring. | Contributors, on evidence ([moving inward](ARCHITECTURE.md#moving-inward)) |
+| Which values do I want? (**preset**) | Original, Improved | The player |
+| Do my values differ from my preset? | changed when they do ("Preset: Improved, changed") | Nobody: the values arrive there |
 
 Experimental is a ring, not a set of values, so there is no Experimental preset. Its rows and
 every tuning value are on More options, a page always offered with no switch to show it; an
@@ -28,27 +28,28 @@ and that those rows may change or go.
 
 The chosen preset is stored in `lba2.cfg` as the base the player's own values sit on, so a
 player on a preset follows that preset's values from build to build. The preset row names the
-chosen preset ("Preset: Modern") and marks it changed when the player's own values differ from
+chosen preset ("Preset: Improved") and marks it changed when the player's own values differ from
 it; changed is never chosen. A preset sets only the game's settings, never the player's own.
 
 ### Terms
 
 | Term | Player sees | Definition | Not to be confused with |
 |---|---|---|---|
-| The original | -- (players see **Classic**) | The game as the 1990s CD release played it: the reference every change is measured against ([principle 1](PRINCIPLES.md#1-the-original-is-the-reference)). | The 2022 release |
-| Classic | Classic | The player's word for the original's behaviour: the Classic preset, and a setting's value that gives the 1997 behaviour ("Outdoors: Classic"). | The 2022 release, which docs always call "the 2022 release" |
+| The original | Original | The game as the 1990s CD release played it: the reference every change is measured against ([principle 1](PRINCIPLES.md#1-the-original-is-the-reference)). | The 2022 release |
+| Original (preset) | Original | Every switch at its value from before, and the original's bugs kept: the game as the 1990s CD release played it, on the player's screen. The word is also a setting's value that gives the 1997 behaviour ("Outdoors: Original"). Called Classic until 2026-12. | The 2022 release, whose stores call it Classic |
 | The 2022 release | -- | The official re-release of 2022 (on Steam and GOG). A second witness at most, never the reference. | The original |
-| Value from before | -- | The value of a setting the port added that gives back what the game did before it existed (`SETTING_BEFORE` in [SOURCES/SETTINGS.H](../SOURCES/SETTINGS.H)). The Classic preset applies these to switches, never to the player's settings or to tuning values. | The default |
-| The default | -- | A row's compiled default: what a fresh install gets, and what the Modern preset gives. Not a preset of its own. | The value from before |
-| Modern (ring) | -- | Settings that change how the game is shown or handled, never its rules, each one tested. Offered as menu rows, on or off by default; going on by default takes its own evidence ([moving inward](ARCHITECTURE.md#moving-inward)). | Modern (preset) |
-| Modern (preset) | Modern | Every setting a preset sets at its default: what a fresh install gets, retail fixes on. It follows the defaults as they move. A `lba2.cfg` with no `Preset` key is on Modern. | Modern (ring) |
-| Experimental (ring) | experimental (a tag on a row of More options) | Anything else: features being tried and every tuning value. Off by default, comes out without ceremony. | Experimental builds (a platform tier's pre-release) |
-| Changed (preset) | Preset: Modern, changed | On the preset row: the player's own values differ from the chosen preset in a setting presets set. Computed: the preset is stored, changed is not, and the help line names the settings that differ. | Custom |
+| Value from before | -- | The value of a setting the port added that gives back what the game did before it existed (`SETTING_BEFORE` in [SOURCES/SETTINGS.H](../SOURCES/SETTINGS.H)). The Original preset applies these to switches, never to the player's settings or to tuning values. The core's own settings have none. | The default |
+| The default | -- | A row's compiled default: what a fresh install gets, and what the Improved preset gives. Not a preset of its own. | The value from before |
+| Shell (ring) | -- | What the port stands behind: tested features, and the player's settings that belong to them. A ring says how far along a feature is, not whether it changes play or what its default is. A setting moves in with the evidence [moving inward](ARCHITECTURE.md#moving-inward) asks for; going on by default, and so into Improved, is a later step. The Auto camera is in Shell, off by default. | Improved (preset) |
+| Improved (preset) | Improved | Every setting a preset sets at its default: what a fresh install gets, with retail fixes on and each Shell switch that has gone on by default. It follows the defaults as they move. A `lba2.cfg` with no `Preset` key is on Improved. Called Modern until 2026-12. | Shell (ring) |
+| Experimental (ring) | experimental (a tag on a row of More options, or on its group's head) | Anything else: features being tried, and the settings that belong to them. Usually off by default, on where a feature needs it (the views HD needs); comes out without ceremony. | Experimental builds (a platform tier's pre-release) |
+| Changes play | -- | A setting that changes the game's rules, not how it is shown or handled: a retail fix, scenes kept as they were left. Recorded, so a replay plays it as it was played. A property of its own, not a ring. | Shell (ring) |
+| Changed (preset) | Preset: Improved, changed | On the preset row: the player's own values differ from the chosen preset in a setting presets set. Computed: the preset is stored, changed is not, and the help line names the settings that differ. | Custom |
 | Custom | Custom | On the Fix retail bugs row: a stored value the player cycles to, and each fix's own setting decides. The preset row never shows it. | Changed (preset) |
-| Player's setting | -- | A setting no preset changes: every setting the 1997 game had, and the port's settings for the screen, the filters, the fixed timestep, how the mouse and pad feel, and the bindings. Reset settings does change them. | Tuning value |
+| Player's setting | -- | A setting no preset changes: every setting the 1997 game had, and the port's settings for the screen, the renderer, the filters, the views HD needs, the fixed timestep, how the mouse and pad feel, and the bindings. Reset settings does change them. | Tuning value |
 | Retail fix | Fix retail bugs | A fix to a bug the original itself had; each has its own switch under the one row ([Decision](knowledge/decisions/a-retail-fix-is-a-switch-under-one-row.md)). | Enhancement |
 | Enhancement | -- | A change to the design: its own setting, off by default when it lands. | Retail fix |
-| Tuning value | -- (shown on More options) | A number that adjusts a feature rather than switching it. Stays Experimental even when its feature is Modern. Every preset leaves it at its default. Sensitivity is not one: the player sets it for comfort, so it is a player's setting with a menu row. | Player's setting |
+| Tuning value | -- (shown on More options) | A number that adjusts a feature rather than switching it. Stays Experimental even when its feature is in Shell. Every preset leaves it at its default. Sensitivity is not one: the player sets it for comfort, so it is a player's setting with a menu row. | Player's setting |
 | Core | -- | What everything else is built on: the inner core (the game's rules and formats) and the outer core (the platform, recording, the settings tables). | |
 | Tier | -- | How often a platform is tested on hardware ([Where it runs](ARCHITECTURE.md#where-it-runs)). | Ring |
 | Profile | -- | The folder `--profile` names: one player's settings and saves ([plan/PORTABILITY_PLAN.md](plan/PORTABILITY_PLAN.md)). | Preset, settings backup |
@@ -57,10 +58,11 @@ it; changed is never chosen. A preset sets only the game's settings, never the p
 
 ### Reserved words
 
-- **Classic** never names the 2022 release on its own; write "the 2022 release". Data editions
-  keep their store names (Steam Classic, GOG Classic), and "Classic 640x480" is the original
-  resolution. "Original" in plain English stays ("Movies at original size"). Nor does it name
-  a menu: docs say "today's menu" and "the new menu" ([plan/MENU_PLAN.md](plan/MENU_PLAN.md#todays-menu-and-the-new-menu)),
+- **Classic** is never a preset or a setting's value: those say Original ("Outdoors: Original",
+  "640x480 (Original)", "Menu system: Original"). It is in this project's name and in the stores'
+  names for the 2022 release's data (Steam Classic, GOG Classic); the release itself is "the 2022
+  release". "Original" in plain English stays ("Movies at original size"). Docs about menus say
+  "today's menu" and "the new menu" ([plan/MENU_PLAN.md](plan/MENU_PLAN.md#todays-menu-and-the-new-menu)),
   since which menu is up is not a preset.
 - **Mode** is not a preset: recordings already have `mode.` header lines and the engine has
   `CubeMode`.
@@ -80,12 +82,13 @@ take one name for every surface.
 
 | Concept | Menu | `lba2.cfg` | Console | Code |
 |---|---|---|---|---|
-| Auto camera | Outdoors: Auto / Classic | `FollowCamera` (reads the older `AutoCameraCenter`) | `cam_follow` | `FollowCamera` |
-| Interior follow | Indoors: Follow / Classic | `FollowCameraInterior` | `cam_interior` | `FollowCamInterior` |
+| Auto camera | Outdoors: Auto / Original | `FollowCamera` (reads the older `AutoCameraCenter`) | `cam_follow` | `FollowCamera` |
+| Interior follow | Indoors: Auto / Original | `FollowCameraInterior` | `cam_interior` | `FollowCamInterior` |
 | Fix retail bugs | Fix retail bugs: Yes / No / Custom | `RetailFixes` | `fix_retail` | `RetailFixes` |
 | Menu system | Menu system: Original / lba2cc | `MenuSystem` | `menu_system` | `MenuSystemChoice` (enum `MenuSystem`) |
-| Window fullscreen | Fullscreen / Windowed | `DisplayFullScreen` | -- | `DisplayFullScreen` |
-| Video size | Movies at original size / Movies fit to screen | `FullScreen` | -- | `VideoFullScreen` |
+| Window fullscreen | Fullscreen / Windowed | `DisplayFullScreen` | `gfx_fullscreen` | `DisplayFullScreen` |
+| Movie camera | Movie camera: On / Off | `AllCameras` | `movie_camera` | `AllCameras` |
+| Video size | Movies at original size / Movies fit to screen | `FullScreen` | `gfx_movie_size` | `VideoFullScreen` |
 
 ## World
 

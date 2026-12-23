@@ -25,7 +25,10 @@ trap 'rm -rf "$tmp"' EXIT
 # --- an install that ships its own config -------------------------------------
 install="$tmp/install"
 mkdir -p "$install"
+# The data's own config gets no link, whatever its case: on a disk that ignores case, as a Mac's
+# does, writing lba2.cfg below would follow an LBA2.CFG link and overwrite the real file.
 for f in "$LBA2_GAME_DIR"/*; do
+    case "$(basename "$f")" in [Ll][Bb][Aa]2.[Cc][Ff][Gg]) continue ;; esac
     ln -s "$f" "$install/$(basename "$f")" 2>/dev/null || true
 done
 [ -e "$install/LBA2.HQR" ] || [ -e "$install/lba2.hqr" ] ||

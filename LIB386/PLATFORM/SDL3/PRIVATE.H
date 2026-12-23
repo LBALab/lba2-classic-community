@@ -17,6 +17,7 @@ uint64_t SDL3_Frequency(void);
 uint64_t SDL3_ThreadID(void);
 int32_t SDL3_CPUCount(void);
 int32_t SDL3_RAM(void);
+char *SDL3_PrefPath(const char *org, const char *app);
 bool SDL3_InitVideo(void);
 void SDL3_SetLogOutput(PlatformLogFn callback, void *userdata);
 

@@ -47,7 +47,7 @@ struct TuningRow {
     int def, min, max, step;
     const char *names[4]; // a choice's value names
     const char *help;     // the console help
-    bool experimental;    // lba2cc calls it experimental
+    bool experimental;    // its ring is Experimental
 };
 
 int Tuning_GroupCount();
@@ -82,8 +82,8 @@ struct Setting {
     SettingKind kind;
     int max;            // last value (choices: count - 1)
     MenuText names[10]; // value names for choices, toggles and steps
-    int fresh;          // what a fresh install has (= Modern)
-    int classic;        // what Classic sets, when presetSets
+    int fresh;          // what a fresh install has (= Improved)
+    int original;       // what Original sets, when presetSets
     bool presetSets;
     MenuText help; // the short line, said as the cursor comes to the row
     MenuText more; // long help's second window; NO_TEXT: none
@@ -134,12 +134,12 @@ const char *MenuSettings_ValueText(int s, char *buf, size_t n, int lang = 0);
 // "Changed is a colour": it differs from a fresh install or, for a setting presets set, from
 // the chosen preset.
 bool MenuSettings_Changed(int s);
-// Every value as a fresh install has it, on Modern.
+// Every value as a fresh install has it, on Improved.
 void MenuSettings_Fresh();
 // The value itself, for the prototype's switch that steps a row from a function key (padnames).
 int *MenuSettings_Slot(int s);
 
-// The presets: 0 Modern, 1 Classic.
+// The presets: 0 Improved, 1 Original.
 int Presets_Chosen();
 MenuText Presets_Name(int preset);
 bool Presets_Changed(); // the player's values differ from the chosen preset's

@@ -23,6 +23,8 @@ name: Tests (Docker ASM equivalence)
 #  - SOURCES/**, LIB386/**, tests/** (test sources, fixtures, linked code)
 on:
   push:
+    branches: [main]
+    tags: ['v*']
     paths-ignore: &ignore-paths
       # Shared doc / editor-config set (mirrors the platform CI workflows).
       - '**.md'

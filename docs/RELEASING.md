@@ -793,6 +793,8 @@ PlayStation Vita homebrew follows the same rolling-only policy as `lba2cc-vita.v
 
 The experimental Xbox build ships the same way, rolling only, as `lba2cc-<version>-xbox-x64.appx` for a console in Developer Mode, installed through the Device Portal. [The Xbox workflow](../.github/workflows/xbox.yml) supplies the `latest-xbox` artifact. The package version is the build's version with the run number as its fourth part (`0.13.3.412` for `0.13.3-dev`), so each build installs over the last. It signs with the `UWP_SIGN_CERT` and `UWP_SIGN_KEY` repository secrets (PEM text, subject `CN=lba2cc-dev`), so every rolling build has the same publisher; without them it signs with a throwaway certificate. [XBOX.md](XBOX.md) is the install guide, with a web browser only; the release text links it. [XBOX_PLAN.md](plan/XBOX_PLAN.md) covers the packaging.
 
+The experimental iOS and iPadOS build ships rolling only too, as `lba2cc-<version>-ios.ipa`. [The iOS workflow](../.github/workflows/ios.yml) supplies the `latest-ios` artifact. Its build number (`CFBundleVersion`) is the run number, so a sideloading tool sees each build as an update; the version shown stays the build's version without its suffix (`0.14.0` for `0.14.0-dev`). The app is unsigned: the project has no Apple Developer account, so each player signs it with their own Apple ID through a sideloading tool. [IOS.md](IOS.md) is the guide; the release text links it.
+
 **Read the name, not the timestamp.** A release's `published_at` is stamped
 once, when it is first published; updating a release in place never advances
 it. The rolling release's date on the Releases page therefore reads as the

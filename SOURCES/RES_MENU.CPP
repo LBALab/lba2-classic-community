@@ -6,7 +6,7 @@
  * The menu offers Res_BuildMenuList: the 640x480 classic anchor plus a ladder
  * of display-aspect-matched modes computed per monitor, so every entry fills
  * the player's panel. The longer curated/advanced list stays behind the console
- * `resolution` verb. Rows are bare "WxH"; only the anchor is tagged "(Classic)"
+ * `resolution` verb. Rows are bare "WxH"; only the anchor is tagged "(Original)"
  * to flag the original 4:3 mode that pillarboxes on a widescreen panel.
  */
 
@@ -27,13 +27,13 @@ S32 Display_BuildEntries(DisplayEntry *out) {
         out[i].h = cat[i].h;
         out[i].classic = strcmp(cat[i].tag, "classic") == 0;
         /* Only the classic anchor is tagged: it is the original 4:3 mode and
-           pillarboxes on a widescreen panel, so the "(Classic)" hint flags that
+           pillarboxes on a widescreen panel, so the "(Original)" hint flags that
            it behaves differently. The display-aspect ladder rows are bare WxH;
            they all fill the panel, and the current one is already green-marked.
            Keyed on the catalog tag, so the anchor identity lives in RES_CATALOG
            rather than a 640x480 literal duplicated here. */
         if (out[i].classic)
-            snprintf(out[i].label, sizeof out[i].label, "%ux%u (Classic)",
+            snprintf(out[i].label, sizeof out[i].label, "%ux%u (Original)",
                      (unsigned)cat[i].w, (unsigned)cat[i].h);
         else
             snprintf(out[i].label, sizeof out[i].label, "%ux%u",

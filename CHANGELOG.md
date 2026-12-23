@@ -12,6 +12,13 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Display & render
 
+- The console can set the original game's own options and two of the port's that
+  only `lba2.cfg` or a menu could: `gfx_detail`, `gfx_shadow`,
+  `gfx_movie_size`, `movie_camera`, `gfx_fullscreen` and `menu_mouse`.
+
+- `MenuMouse: 0` turns the mouse and touch off in the new menu too, as it does in
+  today's.
+
 - The Auto camera holds its direction when Twinsen turns, and comes back
   behind him as he walks. Turning on the spot, or a boat turning at a dock,
   no longer swings the camera round; in the demo's Otringal harbour it used to
@@ -39,7 +46,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   (`FollowCamZoneHeight: 0` in `lba2.cfg`) gives the view as before.
 
 - An experimental interior follow camera, off by default: Options → Advanced
-  options → Camera → **Indoors: Follow** (`cam_interior 1` in the console,
+  options → Camera → **Indoors: Auto** (`cam_interior 1` in the console,
   `FollowCameraInterior: 1` in `lba2.cfg`) keeps Twinsen in the
   middle of the isometric view, the room sliding under him as he walks instead
   of jumping a brick at a time when he nears the screen edge. Camera shots
@@ -48,8 +55,10 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   on the view it keeps.
 
 - Options → Advanced options has a **Camera** page with the two camera
-  switches: Outdoors (Auto or Classic, the row that used to read Auto camera /
-  Classic camera) and Indoors (Follow or Classic).
+  switches: Outdoors (Auto or Original, the row that used to read Auto camera /
+  Classic camera) and Indoors (Auto or Original). The 640x480 resolution now
+  reads "640x480 (Original)", not "(Classic)", so Classic is no longer a
+  setting's name.
 
 - A screen opened just as the game resumes from the pause menu shows the scene
   behind it, not the menu. The inventory, the behaviour menu and the other
@@ -58,6 +67,39 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   save made on that frame kept the menu as its thumbnail
   ([#832](https://github.com/LBALab/lba2-classic-community/issues/832)).
 
+- Outdoors, high resolutions keep the original view. Above 480 lines a
+  taller window used to show more of the world around the same picture, with
+  more sky and a smaller Twinsen; it now shows the 1997 height of world, wider
+  on a wide screen, in more detail. At 640x480 nothing changes. `gfx_fov 0` in
+  the console (`ExteriorFov: 0` in `lba2.cfg`, or Options → Advanced options →
+  More options, Graphics) gives the earlier view
+  ([#734](https://github.com/LBALab/lba2-classic-community/issues/734)).
+
+- Indoors, high resolutions keep the original view too. Above 480 lines the
+  room used to sit small in the middle of black; it is now drawn larger with
+  the window's height, so at 1080 lines it fills the frame as it did at 480.
+  Characters and other 3D models gain the detail; walls, floors and sprites
+  are the original pixel art enlarged. At 640x480 nothing changes.
+  `gfx_iso_view 2` in the console (`InteriorView: 2` in `lba2.cfg`, or More
+  options, Graphics) enlarges in whole steps only (2 at 1080 lines), which
+  keeps every original pixel square; `gfx_iso_view 0` gives the earlier view.
+  Not yet with the experimental GPU scene (`GpuScene`), where interiors stay
+  at the original scale.
+
+- The pictures shown with dialogue, such as the museum's cross-section of
+  Twinsun, fill the screen at high resolutions instead of sitting in a
+  640x480 box in the middle. They are never stretched or cropped, and the text
+  keeps inside them. At 640x480 nothing changes. `gfx_picture_size 0` in the
+  console (`PictureSize: 0` in `lba2.cfg`, or More options, Graphics) gives the
+  earlier size
+  ([#429](https://github.com/LBALab/lba2-classic-community/issues/429)).
+
+- The Auto camera keeps the same distance and angle at every resolution. At
+  high resolutions it used to move in closer and look down more steeply, to
+  make up for the taller view, which the original view above now answers. The
+  `cam_hd`, `cam_hd_cap`, `cam_hd_pitch`, `cam_hd_dist` and `cam_hd_lean`
+  settings are gone, and their lines in an `lba2.cfg` are ignored.
+
 ### Game data, config, and UX
 
 - Advanced options ends on a More options row, in place of Fix retail bugs.
@@ -65,8 +107,10 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   settings that have no row elsewhere, each with its help, and works with the
   keyboard, a pad or the mouse: Left and Right change a value, Del puts back
   its default. Fix retail bugs and each of its fixes are there, under Fix
-  retail bugs.
-- `menu_system 1` in the console (`MenuSystem: 1` in `lba2.cfg`) is an
+  retail bugs. Experimental settings are tagged "experimental", once on the
+  group's name when the whole group is.
+- `menu_system` on More options, or `menu_system 1` in the console
+  (`MenuSystem: 1` in `lba2.cfg`), is an
   experimental switch to the new menu, in place of Options. It is off by
   default. So far the new menu has a Language and interface page (Text,
   Voices and Subtitles), a Display and graphics page (Resolution, Renderer,
@@ -89,6 +133,15 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   changes last for that run and `lba2.cfg` keeps its own, so deleting the file
   undoes them. `--exec-file <file>` runs a script from the command line, and
   `--exec` and `--exec-at` take `wait` too; `--no-autoexec` skips the file.
+
+- The console's `get <cvar>` prints a setting's value and changes nothing.
+  Typing a yes/no setting's name on its own switches it, and saves that, so
+  there was no way to read one without changing it.
+- A script's `waitfor dialog` waits until a dialogue box has written its page
+  and waits for a key, so a headless run can read through a dialogue as a
+  player does, such as New Game's opening one. A `waitfor` for a menu or a
+  dialogue right after a `key` now also waits for that key to go down and up
+  again, where it could go on before the key was pressed.
 
 - The new menu's baseline check no longer fails on every build but the one
   its pictures came from: the Console row on Advanced and reset shows the
@@ -132,7 +185,22 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   of the previous read and could stop the engine, as `cube 222` did
   ([#765](https://github.com/LBALab/lba2-classic-community/issues/765)).
 
+- Coming back to the game after it was in the background resumes it where it
+  paused, as in the original. The clock used to catch up on the whole absence
+  in one frame, which ended every timed wait at once and could throw a moving
+  lift far past its stop
+  ([#953](https://github.com/LBALab/lba2-classic-community/pull/953)).
+
 ### Contributors
+
+Thanks to mrouvier for the option to keep the original view outdoors: they
+wrote it, with its host tests and its documentation, and worked out what
+had to stand down with it
+([#734](https://github.com/LBALab/lba2-classic-community/issues/734)).
+
+Thanks to EPmager for suggesting it, from the zoomed-out look of outdoor
+scenes at high resolutions
+([#734](https://github.com/LBALab/lba2-classic-community/issues/734)).
 
 Thanks to SIN for the interior follow camera: they designed and wrote it, with
 the math that keeps the bricks and the hero in step, its host tests and its
@@ -149,6 +217,10 @@ camera trace, a recording and a video
 
 Thanks to EPmager for play-testing the Auto camera and finding the 900 ms glide
 into and out of scripted shots.
+
+Thanks to P-h-r-e-a-k for finding and fixing the clock catching up on the time
+the game spent in the background, with its host test and the measurements on a
+moving lift ([#953](https://github.com/LBALab/lba2-classic-community/pull/953)).
 
 ## [0.13.2] - 2026-10-22
 

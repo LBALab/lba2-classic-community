@@ -11,7 +11,7 @@
  *     recommended + advanced tables).
  *
  * Consumers layer their own presentation on top: the console prints with aspect
- * and tags; the menu renders bare "WxH" rows (anchor tagged "(Classic)");
+ * and tags; the menu renders bare "WxH" rows (anchor tagged "(Original)");
  * RES_SWITCH validates against the same bounds. See docs/RUNTIME_RESOLUTION.md.
  */
 

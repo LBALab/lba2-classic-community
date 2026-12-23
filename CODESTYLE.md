@@ -14,7 +14,7 @@ The `.CPP`/`.H` extensions and `extern "C"` blocks are a compilation and linkage
 
 - Reach for a language feature only when it earns its keep; prefer the simplest construct that does the job.
 - Plain structs and value semantics over object hierarchies. No deep inheritance, no RTTI, no exceptions.
-- No STL in shipped or per-frame code. If a container is unavoidable, keep it explicit and allocation-aware. [scripts/ci/check-arch.py](scripts/ci/check-arch.py) holds `SOURCES/` and `LIB386/` to this on every push; `tests/` is exempt, as above.
+- No STL in shipped or per-frame code. If a container is unavoidable, keep it explicit and allocation-aware. [scripts/ci/check-arch.py](scripts/ci/check-arch.py) holds `SOURCES/` and `LIB386/` to this on every PR; `tests/` is exempt, as above.
 - Optimise for readability and predictable performance, not for abstraction.
 
 Within that, which features to reach for depends on the zone you are in:
@@ -91,7 +91,7 @@ That split is worth reaching for because it is the same line as the testable one
 
 ## Layers
 
-[LIB386/](LIB386/) is the engine kernel and the platform backends; [SOURCES/](SOURCES/) is the game. [docs/ENGINE_GAME_SEAM.md](docs/ENGINE_GAME_SEAM.md) labels every module and [docs/PLATFORM.md](docs/PLATFORM.md) gives the host seam. Two directions across those boundaries are load-bearing enough to be checked on every push.
+[LIB386/](LIB386/) is the engine kernel and the platform backends; [SOURCES/](SOURCES/) is the game. [docs/ENGINE_GAME_SEAM.md](docs/ENGINE_GAME_SEAM.md) labels every module and [docs/PLATFORM.md](docs/PLATFORM.md) gives the host seam. Two directions across those boundaries are load-bearing enough to be checked on every PR.
 
 **The engine never includes the game.** No file under `LIB386/` includes a header from `SOURCES/`. Where the kernel needs something only the game can answer, it declares a hook and the game fills it in: the console library declares `Console_SetVerbClaim`, and `CONSOLE_CMD.CPP`, compiled with the game rather than into the library, supplies the cheat-code lookup. A static archive links with undefined symbols either way, so this boundary never announces itself as a build failure and has to be checked.
 

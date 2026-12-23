@@ -56,14 +56,14 @@ cfg WaveVolume: 127 -> 119
 rows Keys and buttons,Outdoors camera,Indoors camera,Movie camera
 ## right
 set cam_out=Auto
-set cam_in=Follow
+set cam_in=Auto
 set movie_cam=Off
 cfg AllCameras: 1 -> 0
 cfg FollowCamera: 0 -> 1
 cfg FollowCameraInterior: 0 -> 1
 ## left
 set cam_out=Auto
-set cam_in=Follow
+set cam_in=Auto
 set movie_cam=Off
 cfg AllCameras: 1 -> 0
 cfg FollowCamera: 0 -> 1
@@ -77,18 +77,13 @@ cfg RetailFixes: 1 -> 0
 set fix_bugs=No
 cfg RetailFixes: 1 -> 0
 # More options
-rows cam_recenter_delay,cam_recenter_drift,cam_scene_carry,cam_zone_skip,cam_obstruct,cam_obstruct_hurry,cam_hd,cam_hd_cap,cam_hd_pitch,cam_hd_dist,cam_hd_lean,cam_ground,cam_ground_clear,cam_manual_hold,cam_hold_angle,cam_zone_return,cam_zone_anchor,cam_zone_height,cam_world_anchor,cam_world_return,cam_ease_ms,cam_target_ms,cam_shot_blend_ms,mouse_confine,cam_mouse,cam_mouse_drag,cam_mouse_x,cam_mouse_y,cam_mouse_invert,cam_mouse_div,cam_smooth,cam_glide,pad_deadzone,cam_stick_analog,cam_stick_x,cam_stick_y,cam_stick_invert,cam_stick_max_x,cam_stick_max_y,gfx_renderer,gpu_texfilter,quality,gpuscene,snd_cd,fix_retail,fix_found_obj_walk,fix_terrain_seams,fix_penguin_pickups,fix_wannies_clover,fix_shared_clover,fix_jetpack_turn,fix_protect_drain
+rows cam_recenter_delay,cam_recenter_drift,cam_scene_carry,cam_zone_skip,cam_obstruct,cam_obstruct_hurry,cam_ground,cam_ground_clear,cam_manual_hold,cam_hold_angle,cam_zone_return,cam_zone_anchor,cam_zone_height,cam_world_anchor,cam_world_return,cam_ease_ms,cam_target_ms,cam_shot_blend_ms,mouse_confine,cam_mouse,cam_mouse_drag,cam_mouse_x,cam_mouse_y,cam_mouse_invert,cam_mouse_div,cam_smooth,cam_glide,pad_deadzone,cam_stick_analog,cam_stick_x,cam_stick_y,cam_stick_invert,cam_stick_max_x,cam_stick_max_y,gfx_renderer,gpu_texfilter,quality,gpuscene,gfx_fov,gfx_iso_view,gfx_picture_size,menu_system,snd_cd,scene_keep,scene_keep_indoors,fix_retail,fix_found_obj_walk,fix_terrain_seams,fix_penguin_pickups,fix_wannies_clover,fix_shared_clover,fix_jetpack_turn,fix_bazaar_holomap,fix_protect_drain
 ## right
 set cam_recenter_delay=65
 set cam_recenter_drift=25
 set cam_scene_carry=Off
 set cam_zone_skip=Off
 set cam_obstruct=Off
-set cam_hd=Off
-set cam_hd_cap=5
-set cam_hd_pitch=185
-set cam_hd_dist=28
-set cam_hd_lean=46
 set cam_ground=Off
 set cam_ground_clear=650
 set cam_manual_hold=50
@@ -124,7 +119,13 @@ refused gfx_renderer=SDL3 GPU
 set gpu_texfilter=Off
 set quality=2
 set gpuscene=On
+set gfx_fov=Off
+set gfx_iso_view=2
+set gfx_picture_size=Original size
+set menu_system=Original
 set snd_cd=74
+set scene_keep=1
+set scene_keep_indoors=On
 set fix_retail=No
 set fix_found_obj_walk=Off
 set fix_terrain_seams=Off
@@ -132,17 +133,14 @@ set fix_penguin_pickups=Off
 set fix_wannies_clover=Off
 set fix_shared_clover=Off
 set fix_jetpack_turn=Off
+set fix_bazaar_holomap=Off
 set fix_protect_drain=Off
 cfg CDVolume: 66 -> 74
+cfg ExteriorFov: 1 -> 0
 cfg FollowCamDriftDivisor: 24 -> 25
 cfg FollowCamEaseMs: 300 -> 350
 cfg FollowCamGround: 1 -> 0
 cfg FollowCamGroundClearance: 600 -> 650
-cfg FollowCamHDDistGain: 27 -> 28
-cfg FollowCamHDExcessCap: 0 -> 5
-cfg FollowCamHDLeanGain: 45 -> 46
-cfg FollowCamHDPitchGain: 180 -> 185
-cfg FollowCamHDRecompose: 1 -> 0
 cfg FollowCamHoldAngle: 0 -> 1
 cfg FollowCamManualHoldFrames: 45 -> 50
 cfg FollowCamObstruct: 1 -> 0
@@ -166,7 +164,9 @@ cfg GamepadCameraSensY: 5 -> 6
 cfg GamepadDeadzone: 8000 -> 8500
 cfg GpuScene: 0 -> 1
 cfg GpuTexFilter: 1 -> 0
+cfg InteriorView: 1 -> 2
 cfg ManualCameraSmoothing: 2 -> 3
+cfg MenuSystem: 1 -> 0
 cfg MouseCamera: 1 -> 0
 cfg MouseCameraDivisor: 4 -> 5
 cfg MouseCameraDrag: 1 -> 0
@@ -174,7 +174,9 @@ cfg MouseConfine: 1 -> 2
 cfg MouseInvertY: 0 -> 1
 cfg MouseSensitivityX: 4 -> 5
 cfg MouseSensitivityY: 4 -> 5
+cfg PictureSize: 1 -> 0
 cfg RenderQuality: 1 -> 2
+cfg RetailFixBazaarHolomap: 1 -> 0
 cfg RetailFixFoundObjWalk: 1 -> 0
 cfg RetailFixJetpackTurn: 1 -> 0
 cfg RetailFixPenguinPickups: 1 -> 0
@@ -183,6 +185,8 @@ cfg RetailFixSharedClover: 1 -> 0
 cfg RetailFixTerrainSeams: 1 -> 0
 cfg RetailFixWanniesClover: 1 -> 0
 cfg RetailFixes: 1 -> 2
+cfg SceneKeep: 0 -> 1
+cfg SceneKeepIndoors: 0 -> 1
 ## left
 set cam_recenter_delay=55
 set cam_recenter_drift=23
@@ -190,10 +194,6 @@ set cam_scene_carry=Off
 set cam_zone_skip=Off
 set cam_obstruct=Off
 set cam_obstruct_hurry=9
-set cam_hd=Off
-set cam_hd_pitch=175
-set cam_hd_dist=26
-set cam_hd_lean=44
 set cam_ground=Off
 set cam_ground_clear=550
 set cam_manual_hold=40
@@ -228,7 +228,12 @@ set gfx_renderer=Software
 refused gfx_renderer=OpenGL/ES
 set gpu_texfilter=Off
 set gpuscene=On
+set gfx_fov=Off
+set gfx_iso_view=0
+set gfx_picture_size=Original size
+set menu_system=Original
 set snd_cd=58
+set scene_keep_indoors=On
 set fix_retail=No
 set fix_found_obj_walk=Off
 set fix_terrain_seams=Off
@@ -236,16 +241,14 @@ set fix_penguin_pickups=Off
 set fix_wannies_clover=Off
 set fix_shared_clover=Off
 set fix_jetpack_turn=Off
+set fix_bazaar_holomap=Off
 set fix_protect_drain=Off
 cfg CDVolume: 66 -> 58
+cfg ExteriorFov: 1 -> 0
 cfg FollowCamDriftDivisor: 24 -> 23
 cfg FollowCamEaseMs: 300 -> 250
 cfg FollowCamGround: 1 -> 0
 cfg FollowCamGroundClearance: 600 -> 550
-cfg FollowCamHDDistGain: 27 -> 26
-cfg FollowCamHDLeanGain: 45 -> 44
-cfg FollowCamHDPitchGain: 180 -> 175
-cfg FollowCamHDRecompose: 1 -> 0
 cfg FollowCamHoldAngle: 0 -> 1
 cfg FollowCamManualHoldFrames: 45 -> 40
 cfg FollowCamObstruct: 1 -> 0
@@ -270,7 +273,9 @@ cfg GamepadCameraSensY: 5 -> 4
 cfg GamepadDeadzone: 8000 -> 7500
 cfg GpuScene: 0 -> 1
 cfg GpuTexFilter: 1 -> 0
+cfg InteriorView: 1 -> 0
 cfg ManualCameraSmoothing: 2 -> 1
+cfg MenuSystem: 1 -> 0
 cfg MouseCamera: 1 -> 0
 cfg MouseCameraDivisor: 4 -> 3
 cfg MouseCameraDrag: 1 -> 0
@@ -278,6 +283,8 @@ cfg MouseConfine: 1 -> 0
 cfg MouseInvertY: 0 -> 1
 cfg MouseSensitivityX: 4 -> 3
 cfg MouseSensitivityY: 4 -> 3
+cfg PictureSize: 1 -> 0
+cfg RetailFixBazaarHolomap: 1 -> 0
 cfg RetailFixFoundObjWalk: 1 -> 0
 cfg RetailFixJetpackTurn: 1 -> 0
 cfg RetailFixPenguinPickups: 1 -> 0
@@ -286,3 +293,4 @@ cfg RetailFixSharedClover: 1 -> 0
 cfg RetailFixTerrainSeams: 1 -> 0
 cfg RetailFixWanniesClover: 1 -> 0
 cfg RetailFixes: 1 -> 2
+cfg SceneKeepIndoors: 0 -> 1

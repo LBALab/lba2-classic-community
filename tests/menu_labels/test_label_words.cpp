@@ -6,8 +6,8 @@
  *
  *   1. it says "mode": a preset, a ring or a menu is never a mode;
  *   2. it says "profile": a profile is the --profile folder, never a preset or a backup;
- *   3. it says "classic" beside "menu", "release", "edition", "version" or "2022": Classic is the
- *      player's word for the original's behaviour, never the 2022 release or a menu;
+ *   3. it says "classic": the preset and the value that give the original's behaviour say
+ *      Original, and Classic is the 2022 release's name;
  *   4. it says "options" beside a word that acts on values: Options is a place;
  *   5. it calls a place settings: "Settings" alone, or a place of the table's (a label with
  *      "options" and no word that acts on values) with "settings" for "options" ("More settings").
@@ -97,15 +97,14 @@ static void CheckLabel(const std::string &id, const std::string &en) {
     for (size_t i = 0; i < sizeof kAllowed / sizeof kAllowed[0]; i++)
         if (kAllowed[i] && id == kAllowed[i])
             return;
-    static const char *const kNotClassic[] = {"menu", "menus", "release", "edition", "version", "2022"};
     const std::set<std::string> w = Words(en);
     const bool acts = HasAny(w, kActs, sizeof kActs / sizeof kActs[0]);
     if (w.count("mode") || w.count("modes"))
         Fail(id, en, "says mode; a preset, a ring or a menu is never a mode");
     if (w.count("profile") || w.count("profiles"))
         Fail(id, en, "says profile; a profile is the --profile folder, never a preset or a backup");
-    if (w.count("classic") && HasAny(w, kNotClassic, sizeof kNotClassic / sizeof kNotClassic[0]))
-        Fail(id, en, "Classic names the original's behaviour, never the 2022 release or a menu");
+    if (w.count("classic"))
+        Fail(id, en, "says Classic; the preset and the original's value are Original");
     if (w.count("options") && acts)
         Fail(id, en, "Options is a place; a row that acts on values says settings");
     if (w.count("settings")) {
@@ -158,7 +157,7 @@ int main() {
         const size_t t2 = line.find('\t', t1 + 1);
         std::string en = line.substr(t1 + 1, t2 == std::string::npos ? std::string::npos : t2 - t1 - 1);
         const size_t word = en.find_first_of("| ");
-        if (word != std::string::npos && word > 0 && en[word] == '|') // "camera|Classic"
+        if (word != std::string::npos && word > 0 && en[word] == '|') // "camera|Original"
             en = en.substr(word + 1);
         rows.push_back(std::make_pair(line.substr(0, t1), en));
     }

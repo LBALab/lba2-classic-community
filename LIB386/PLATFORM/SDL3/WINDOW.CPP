@@ -152,6 +152,12 @@ SDL_Window *CreateNativeWindow(int x, int y, int width, int height, bool fullscr
        on phones the same property can race the native window's mutex. */
     if (IsAndroidTVDevice())
         SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_FULLSCREEN_BOOLEAN, true);
+#elif defined(SDL_PLATFORM_IOS)
+    /* Fullscreen from the start, at the screen's own size in pixels: a window
+       made at the game's size and made fullscreen afterwards keeps drawing at
+       the size it was made at. */
+    SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_FULLSCREEN_BOOLEAN, true);
+    SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_HIGH_PIXEL_DENSITY_BOOLEAN, true);
 #else
     SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_RESIZABLE_BOOLEAN, true);
     SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_FULLSCREEN_BOOLEAN, fullscreen);
@@ -336,6 +342,30 @@ bool SDL3_CreateWindow(uint32_t width, uint32_t height, bool fullscreen) {
     return true;
 }
 
+/* A display mode's size, the way the game sees the screen. iOS reports it in
+   points, in the device's natural orientation, while the app runs only in
+   landscape (packaging/ios/Info.plist.in) and renders in pixels. Read as given,
+   an iPhone 13 is 390x844: its resolution list offered 328x720, and turned
+   landscape but left in points, 844x390, nothing taller than 640x480 fit. In
+   pixels and landscape it is 2532x1170. */
+static void ModeSize(const SDL_DisplayMode *mode, uint32_t *outW, uint32_t *outH) {
+    uint32_t w = (uint32_t)mode->w;
+    uint32_t h = (uint32_t)mode->h;
+#ifdef SDL_PLATFORM_IOS
+    if (mode->pixel_density > 1.0f) {
+        w = (uint32_t)((float)w * mode->pixel_density + 0.5f);
+        h = (uint32_t)((float)h * mode->pixel_density + 0.5f);
+    }
+    if (w < h) {
+        const uint32_t t = w;
+        w = h;
+        h = t;
+    }
+#endif
+    *outW = w;
+    *outH = h;
+}
+
 bool SDL3_DisplaySize(uint32_t *outW, uint32_t *outH) {
     if (outW == NULL || outH == NULL || s_window == NULL)
         return false;
@@ -345,8 +375,7 @@ bool SDL3_DisplaySize(uint32_t *outW, uint32_t *outH) {
     const SDL_DisplayMode *mode = SDL_GetCurrentDisplayMode(display);
     if (mode == NULL || mode->w <= 0 || mode->h <= 0)
         return false;
-    *outW = (uint32_t)mode->w;
-    *outH = (uint32_t)mode->h;
+    ModeSize(mode, outW, outH);
     return true;
 }
 
@@ -362,8 +391,7 @@ bool SDL3_PrimaryDisplaySize(uint32_t *outW, uint32_t *outH) {
     const SDL_DisplayMode *mode = SDL_GetCurrentDisplayMode(display);
     if (mode == NULL || mode->w <= 0 || mode->h <= 0)
         return false;
-    *outW = (uint32_t)mode->w;
-    *outH = (uint32_t)mode->h;
+    ModeSize(mode, outW, outH);
     return true;
 }
 

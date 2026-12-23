@@ -12,9 +12,9 @@ As a module, for driving a probe loop:
 
     from lba2ctl import Control
     with Control(4444) as c:
-        for pitch in range(0, 40, 4):
-            c.send(f"cam_hd_pitch {pitch}")
-            print(pitch, c.send("camtrace 1"))
+        for clear in range(0, 4000, 400):
+            c.send(f"cam_ground_clear {clear}")
+            print(clear, c.send("camtrace 1"))
 
 Two things to know before reading any timing off a session:
 

@@ -5,7 +5,7 @@
  * A thin labelling layer over RES_CATALOG's menu list (Res_BuildMenuList): it
  * turns the 640x480 anchor plus the display-aspect-matched ladder into the
  * "WxH" rows the resolution sub-page renders (only the anchor is tagged
- * "(Classic)"). The curated and advanced lists stay behind the console
+ * "(Original)"). The curated and advanced lists stay behind the console
  * `resolution` verb.
  *
  * Rebuilt each time the sub-page opens, so a player who swaps monitors
@@ -27,7 +27,7 @@ extern "C" {
 #define DISPLAY_MENU_MAX_ENTRIES 8
 
 /* A single row in the resolution sub-page. label is the rendered text,
-   e.g. "640x480 (Classic)" or "1280x720"; classic is TRUE on the catalog's
+   e.g. "640x480 (Original)" or "1280x720"; classic is TRUE on the catalog's
    classic anchor, for a menu that words the tag itself. */
 typedef struct {
     U32 w;
@@ -37,7 +37,7 @@ typedef struct {
 } DisplayEntry;
 
 /* Build the entry list from RES_CATALOG's per-monitor menu list (the 640x480
- * anchor plus the display-aspect ladder); the anchor is labelled "(Classic)",
+ * anchor plus the display-aspect ladder); the anchor is labelled "(Original)",
  * the rest are bare "WxH". Returns count (<= cap). */
 S32 Display_BuildEntries(DisplayEntry *out);
 
@@ -47,7 +47,7 @@ S32 Display_BuildEntries(DisplayEntry *out);
 S32 Display_FindCurrentEntry(const DisplayEntry *entries, S32 count);
 
 /* Convenience: write the current resolution's label (the value half,
- * "1280x720" or "640x480 (Classic)") into `out`. Used by the Display submenu
+ * "1280x720" or "640x480 (Original)") into `out`. Used by the Display submenu
  * row to render "Resolution: %s". */
 void Display_FormatCurrentLabel(char *out, S32 outSize);
 
