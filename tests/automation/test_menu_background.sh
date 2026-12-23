@@ -10,7 +10,7 @@
 #   3. With Picture, the title has the 1997 picture; with Twinsun, neither that nor black, and the
 #      same frame in two runs.
 #   4. From start-up on, with Off, no frame shows the picture: the menu fades in on its own
-#      background. Nor does a resolution change show the scene of the game the reel replaced.
+#      background; the same as the reel ends. Nor does a resolution change show the scene of the game the reel replaced.
 # Tier: medium
 TESTNAME=menu_background
 . "$(dirname "$0")/lib.sh"
@@ -48,14 +48,15 @@ TO_OPTIONS="key up 2\nwait 4 polls\nkey up 2\nwaitfor cursor Options Menu\nkey e
 OPTIONS="$T$TO_OPTIONS"
 REEL='key 225 20\nwait 3 polls\nkey 7 6\nwait 60 polls\nkey esc 4\nwaitfor title\n' # Shift+D
 OFF=3
-mkdir "$tmp/start" "$tmp/resized"
+mkdir "$tmp/start" "$tmp/resized" "$tmp/reel_end"
 run startup fresh $OFF 1 "framedump $(engine_path "$tmp/start")\n${T}wait 20 polls\nframedump off\n"
 run fresh fresh $OFF 1 "$T"
 run returning returning $OFF 1 "$T"
 run page returning $OFF 1 "${OPTIONS}waitfor menu Options\n"
 run from_today returning $OFF 0 "${OPTIONS}waitfor gamemenu\nwait 4 polls\nkey up 2\nwaitfor cursor Menu system: Original\nkey enter 2\nwaitfor menu Language and interface\n"
 run reel_title returning $OFF 1 "$T$REEL"
-run reel_game returning $OFF 1 "${T}key enter 2\nwaitfor play\nwait 20\nkey esc 2\n$T$REEL"
+# The reel is still black this early, so nothing but the menu may show from here on.
+run reel_game returning $OFF 1 "${T}key enter 2\nwaitfor play\nwait 20\nkey esc 2\n${T}key 225 20\nwait 3 polls\nkey 7 6\nwait 40 polls\nframedump $(engine_path "$tmp/reel_end")\nwait 20 polls\nkey esc 4\n${T}wait 20 polls\nframedump off\n"
 run resolution returning $OFF 1 "${OPTIONS}waitfor menu Options\nkey down 2\nwaitfor cursor Display and graphics\nkey enter 2\nwaitfor menu Display and graphics\nkey right 2\nwait 10 polls\n"
 TO_DISPLAY='waitfor menu Options\nkey down 2\nwaitfor cursor Display and graphics\nkey enter 2\nwaitfor menu Display and graphics\n'
 run reel_resolution returning $OFF 1 "${T}key enter 2\nwaitfor play\nwait 20\nkey esc 2\n$T$REEL$TO_OPTIONS${TO_DISPLAY}wait 20 polls\nframedump $(engine_path "$tmp/resized")\nkey right 2\nwait 10 polls\nframedump off\n"
@@ -106,5 +107,6 @@ all_black() {
     [ "$seen" = 0 ] || fail "$seen of $2's $shown frames show the picture or a scene with Background Off"
 }
 all_black start "start-up"
+all_black reel_end "the end of the reel"
 all_black resized "a resolution change after a game and the reel"
 pass "the background is behind the title however it is come to (${#RUNS[@]} runs), and never over a scene"

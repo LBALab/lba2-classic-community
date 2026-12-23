@@ -3011,6 +3011,10 @@ static void PlayTitleReel(void) {
 
     UnsetClipWindow();
 
+    /* The reel's own last frame fades out, or the fade below would show the picture. */
+    if (TitlePictureHidden())
+        FadeToBlack(PtrPal);
+
     // MainLoop's render path overwrote Log with gameplay frames
     // during the attract reel; restore the menu plate before
     // CopyScreen / BoxReset / FadeToBlack below so the menu UI
