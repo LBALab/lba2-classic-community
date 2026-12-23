@@ -51,6 +51,7 @@ Host tests, no retail data, run in CI with the rest of the host tests:
 - `tests/save_wire` pins the 32-bit retail layout of the three pointer-bearing structs against hand-derived byte vectors, independently of the wire structs themselves; proves the readers decode that layout; proves the writers are their exact inverses, with the discarded pointer slots emitted as zero; and fuzzes write, read, write for byte idempotency over thousands of random structs. The header's size locks fail the build on a drift.[^from32][^to32][^fuzz]
 - `tests/savegame` pins the bounds helpers the reader uses, and the reserved-shape rule that keeps a typed save name from colliding with a generated one.[^bounds][^name]
 - `tests/savegame/test_whole_save.cpp` round-trips a made-up game through `SaveContexte` and `LoadContexte`, through `SaveGame` and `LoadGame` packed and not, and one scene in a buffer of its exact size; and requires a save cut short or with a damaged count to be refused with the running game untouched.[^whole]
+- `tests/atomic_write` requires a save that runs out of room part way to leave the save it was written over, and no other file.
 - `tests/save_thumbnail` pins the 160 by 120 capture at every supported width, after a wide mode overflowed the old scratch buffer.[^thumbnail]
 - `tests/SYSTEM/test_lz.cpp` pins the decoder with golden vectors that `scripts/save_probe_lz_selftest.py` mirrors for the offline tool.[^lz]
 

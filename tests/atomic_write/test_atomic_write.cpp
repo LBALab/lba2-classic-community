@@ -18,6 +18,12 @@
 
 #include <SYSTEM/ADELINE_TYPES.H>
 #include <SYSTEM/FILES.H>
+#include <SYSTEM/LOADSAVE.H>
+
+#ifndef _WIN32
+#include <csignal>
+#include <sys/resource.h>
+#endif
 
 // CHECK survives Release/NDEBUG (unlike <cassert>'s assert): this test does real
 // file I/O and must hard-abort on a failed precondition rather than press on.
@@ -235,6 +241,43 @@ int main() {
             CHECK(ReadRaw(paths[i]).size() == 1);
             std::remove(paths[i]);
         }
+    }
+
+    // ── SaveReplace: a save that cannot be finished leaves the old one ──────
+    {
+        std::string data(20000, 's');
+        std::remove(SAVE_TEMP_NAME);
+        std::remove(kPath);
+        CHECK(SaveReplace(kPath, &data[0], (U32)data.size())); // a new one
+        CHECK(ReadRaw(kPath) == data);
+        data.assign(300, 't');
+        CHECK(SaveReplace(kPath, &data[0], (U32)data.size())); // over it
+        CHECK(ReadRaw(kPath) == data);
+        CHECK(!FileExists(SAVE_TEMP_NAME));
+        CHECK(!SaveReplace("no-such-folder/a.LBA", &data[0], (U32)data.size()));
+        WriteRaw(SAVE_TEMP_NAME, std::string(9000, 'x')); // one a crash left: the next save writes over it
+        CHECK(SaveReplace(kPath, &data[0], (U32)data.size()));
+        CHECK(ReadRaw(kPath) == data);
+        CHECK(!FileExists(SAVE_TEMP_NAME));
+#ifndef _WIN32
+        // The disk fills half way: a file may grow to 8000 bytes and no more.
+        struct rlimit was, small;
+        CHECK(getrlimit(RLIMIT_FSIZE, &was) == 0);
+        small = was;
+        small.rlim_cur = 8000;
+        std::signal(SIGXFSZ, SIG_IGN);
+        std::string big(20000, 'b');
+        CHECK(setrlimit(RLIMIT_FSIZE, &small) == 0);
+        const S32 replaced = SaveReplace(kPath, &big[0], (U32)big.size());
+        const std::string kept = ReadRaw(kPath);
+        const bool left = FileExists(SAVE_TEMP_NAME);
+        const U32 plain = Save((char *)kPath, &big[0], (U32)big.size()); // the control: Save loses it
+        const std::string lost = ReadRaw(kPath);
+        CHECK(setrlimit(RLIMIT_FSIZE, &was) == 0);
+        CHECK(!replaced && !left);
+        CHECK(kept == data);
+        CHECK(!plain && lost != data);
+#endif
     }
 
     CleanUp();

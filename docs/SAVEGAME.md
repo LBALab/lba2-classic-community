@@ -61,7 +61,8 @@ Order in [SOURCES/SAVEGAME.CPP](../SOURCES/SAVEGAME.CPP) (retail path):
 3. If compressing: reserve **4 bytes** for plaintext size (`sizefile`), remember `memoptr`.
 4. Write **160×120** screenshot bytes, then **`SaveContexte(savetimerrefhr)`** (full game state).
 5. Append **`ValidePos` / `LastValidePos`**; if `!ValidePos`, append **`ValideCube`**, **`SizeOfBufferValidePos`**, and **`BufferValidePos`**.
-6. If compressing: LZSS-compress the block from `memoptr` onward, patch **`sizefile`**, write file with **`Save()`**.
+6. If compressing: LZSS-compress the block from `memoptr` onward, patch **`sizefile`**.
+7. Write the file with **`SaveReplace()`**: `saving.tmp` beside it, then a rename over it, so a write that fails or stops leaves the old save whole.
 
 Constants: `NUM_VERSION`, `SAVE_COMPRESS`, `MASK_NUM_VERSION` in [SOURCES/COMMON.H](../SOURCES/COMMON.H).
 
@@ -256,9 +257,9 @@ The full `SaveContexte` / `LoadContexte` continues with patches, extras, zones, 
 
 ## Screenshot
 
-Generated at save time in `SaveGame()`:
+Generated at save time in `SaveGame()`, from `Log`, by `SavePictureOf()`, which also makes the picture the new menu shows on New save:
 
-1. `ScaleBox(0, 0, 639, 479, Log, 0, 0, 159, 119, BufSpeak+50000L)` – downsample 640×480 frame to 160×120
+1. `ScaleBox` – downsample the whole frame to 160×120, in `ImageStaging`
 2. `SaveBlock` – copy to temp buffer
 3. `RemapPicture` – remap palette to game palette
 4. `LbaWrite` – write 19200 bytes to file

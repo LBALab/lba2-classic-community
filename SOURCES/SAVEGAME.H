@@ -41,8 +41,11 @@ extern void AutoSaveGame(void);
 /*--------------------------------------------------------------------------*/
 extern void CurrentSaveGame(void);
 /*--------------------------------------------------------------------------*/
-/* TRUE when the whole save reached the file. */
+/* TRUE when the whole save reached the file. FALSE leaves the file GamePathname
+ * names as it was (SaveReplace). */
 extern S32 SaveGame(S32 flagmess);
+/* The 160x120 picture a save of this whole frame holds. */
+extern void SavePictureOf(U8 *frame, U8 *out);
 /*--------------------------------------------------------------------------*/
 extern void LoadGameNumCube(void);
 /*--------------------------------------------------------------------------*/

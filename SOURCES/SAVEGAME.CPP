@@ -675,6 +675,24 @@ static U8 *SaveThumbSource(void) {
     return out;
 }
 
+/* The save picture of a whole frame, 160x120 in the menu's palette. ScaleBox
+   handles non-square scaling: at wider widths the frame is squeezed
+   horizontally into the same 4:3 box, and matches the dimensions
+   DrawScreenSave expects.
+
+   Scale into ImageStaging, not BufSpeak+50000: ScaleBox writes its 160-wide
+   output at a ModeDesiredX row stride, so the scratch must hold
+   120*ModeDesiredX bytes. The old BufSpeak+50000 → +150000 layout left only
+   a 100 KB gap, which overflowed once ModeDesiredX exceeded ~833 (16:9
+   widescreen, ~848-856), corrupting the bottom rows of the thumbnail.
+   ImageStaging (640*480) holds the scratch for every supported width and is
+   idle during a save. See tests/save_thumbnail. */
+void SavePictureOf(U8 *frame, U8 *out) {
+    ScaleBox(0, 0, (S32)ModeDesiredX - 1, (S32)ModeDesiredY - 1, frame, 0, 0, 159, 119, ImageStaging);
+    SaveBlock(ImageStaging, out, 0, 0, 159, 119);
+    RemapPicture(out, 160 * 120);
+}
+
 /*──────────────────────────────────────────────────────────────────────────*/
 S32 SaveGame(S32 flagmess) {
     S32 written;
@@ -686,27 +704,11 @@ S32 SaveGame(S32 flagmess) {
     //	char string[30] ;
     //	S32	x0, y0, x1, y1 ;
 
-    // Image 160x120: capture the whole framebuffer (whatever its width) into the
-    // 160x120 save thumbnail. ScaleBox handles non-square scaling — at wider
-    // widths the captured frame is squeezed horizontally into the same 4:3
-    // thumbnail box; the result is still recognisable in the save-load list and
-    // matches the dimensions DrawScreenSave expects.
-    //
-    // Scale into ImageStaging, not BufSpeak+50000: ScaleBox writes its 160-wide
-    // output at a ModeDesiredX row stride, so the scratch must hold
-    // 120*ModeDesiredX bytes. The old BufSpeak+50000 → +150000 layout left only
-    // a 100 KB gap, which overflowed once ModeDesiredX exceeded ~833 (16:9
-    // widescreen, ~848-856), corrupting the bottom rows of the thumbnail.
-    // ImageStaging (640*480) holds the scratch for every supported width and is
-    // idle during a save. See tests/save_thumbnail.
     {
         U8 *thumbSource = SaveThumbSource();
-        ScaleBox(0, 0, (S32)ModeDesiredX - 1, (S32)ModeDesiredY - 1, thumbSource != NULL ? thumbSource : (U8 *)Log, 0, 0, 159, 119,
-                 ImageStaging);
+        SavePictureOf(thumbSource != NULL ? thumbSource : (U8 *)Log, BufSpeak + 150000L);
         free(thumbSource);
     }
-    SaveBlock(ImageStaging, BufSpeak + 150000L, 0, 0, 159, 119);
-    RemapPicture(BufSpeak + 150000L, 160 * 120);
 
     if (flagmess) {
 /*		strcpy( string, "Sauvegarde en cours ..." ) ;
@@ -811,9 +813,9 @@ if (NumVersion & SAVE_COMPRESS) // Version compactee
 }
 
 #ifndef EDITLBA2
-written = Save(GamePathname, BufSpeak + 50000L, PtrSave - (BufSpeak + 50000L));
+written = SaveReplace(GamePathname, BufSpeak + 50000L, PtrSave - (BufSpeak + 50000L));
 #else
-    written = Save(GamePathname, (U8 *)Screen, PtrSave - (U8 *)Screen);
+    written = SaveReplace(GamePathname, (U8 *)Screen, PtrSave - (U8 *)Screen);
 #endif
 
 // Save audit trail. Debug level, so it's off by default and surfaces (in

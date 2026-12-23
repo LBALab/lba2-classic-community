@@ -3,10 +3,12 @@
 
 #include <SYSTEM/ADELINE.H>
 #include <SYSTEM/FILES.H>
+#include <SYSTEM/LIMITS.H>
 #include <SYSTEM/LOGPRINT.H>
 
 #include <stdlib.h>
 #include <limits.h>
+#include <string.h>
 
 //──────────────────────────────────────────────────────────────────────────
 U32 Load(char *name, void *buffer) {
@@ -68,6 +70,33 @@ U32 Save(char *name, void *buffer, U32 size) {
     }
 
     return (written == size);
+}
+
+//──────────────────────────────────────────────────────────────────────────
+S32 SaveReplace(const char *name, void *buffer, U32 size) {
+    char temp[ADELINE_MAX_PATH];
+    size_t folder = strlen(name);
+    S32 handle;
+
+    /* A file the player made read-only stays, though a rename could replace it. */
+    if (FileSize(name)) {
+        handle = OpenReadWrite(name);
+        if (!handle)
+            return FALSE;
+        Close(handle);
+    }
+
+    while (folder && name[folder - 1] != '/' && name[folder - 1] != '\\')
+        folder--;
+    if (folder + sizeof SAVE_TEMP_NAME > sizeof temp)
+        return FALSE;
+    memcpy(temp, name, folder);
+    strcpy(temp + folder, SAVE_TEMP_NAME);
+
+    if (Save(temp, buffer, size) && CommitFileAtomic(temp, name))
+        return TRUE;
+    Delete(temp);
+    return FALSE;
 }
 
 //──────────────────────────────────────────────────────────────────────────
