@@ -534,6 +534,16 @@ applies them:
   wound backwards on the screen: their edge walk finds the left edge right of
   the right one. `GpuRenderer_RenderTriangleList` takes such a polygon and
   draws nothing either. The flat and Gouraud types draw it, as software does.
+- **Rows.** The fillers take a row's span where the polygon's edges cross the
+  row's own number, from its top corner's row to its bottom corner's, both
+  drawn; a GPU takes each row at its middle. So a polygon's vertices go half a
+  row down (`rowShift`, `GPU_POLY_ROW_SHIFT`), and its texture, light and
+  depth with them. A 256th over the half settles a level edge, which would
+  otherwise lie exactly through the pixels' middles and go one way in GL and
+  the other in SDL3 GPU: that row goes to the polygon above. Across there is
+  nothing to do, as the fillers round to a pixel's middle. The quads laid
+  round the pixels they cover (bricks, sprites, shadow spans, and a body's
+  spheres and lines) stay where they are.
 - **Screen-affine depth.** The software Z-buffer and the type-24 fog step
   depth linearly across the screen (`Fill_CurZBuf`), not perspective-correct,
   so the shader takes the fog's depth from the affine `vZ`.
@@ -550,7 +560,11 @@ applies them:
 - **Dither.** Types 5 and 7 everywhere, and 11 and 15 outside the Z-buffered
   and NZW fillers, add the software's ordered dither to the light row, kept
   inside the 16 colours of the row it rounds to (a dithered highlight would
-  otherwise step into the next ramp's darkest colour).
+  otherwise step into the next ramp's darkest colour). Its 4x4 pattern, and
+  trame's every other pixel, count the target's rows up from its foot on both
+  backends: `gl_FragCoord.y` does in GL and runs down from the top under SDL3 GPU,
+  so the SDL3 GPU shader turns it over (`fragFromFoot`, with the target's
+  height in `uTargetH`).
 - **The dithered types' light.** Types 5, 7, 11 and 15 keep each corner's
   light between row 1 and just under row 14, in every filler bank
   (`Calc_DitherXSlopeFPU`, `Calc_TextureDitherXSlopeFPU`), which leaves the
@@ -612,6 +626,16 @@ game: the same `--dump-state` after the same inputs, the same picture on a
 second run, and a movie frame equal to software's byte for byte, since it has
 no 3D in it. A renderer that does not start on the machine is skipped by name;
 `LBA2_REQUIRE_GPU=1` fails it instead.
+
+`tests/automation/test_gpu_polygon_rows.sh` compares one outdoor frame with
+software's pixel by pixel, on both backends: enough of it is the same only
+with the polygons on the software's rows, the last row of the screen included.
+
+`tests/automation/test_gpu_backends_match.sh` holds the two backends to each
+other: one outdoor frame, mostly dithered ground, drawn by OpenGL and by SDL3
+GPU, the same pixel by pixel but for a few drivers may round apart. The CLUT
+shader is written once per backend, so a rule that reaches only one of them
+shows there.
 
 ## Status
 

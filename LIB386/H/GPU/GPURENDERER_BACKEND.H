@@ -16,7 +16,8 @@
 //     callback's coordinates.
 //   - DrawTriangles receives clip-space vertex data derived from engine
 //     (XE, YE) pixel pairs plus per-vertex texture/light/depth words; it
-//     maps them with the screenScale pair in GpuDrawParams (2/resX, 2/resY).
+//     maps them with the screenScale pair in GpuDrawParams (2/resX, 2/resY),
+//     after moving them down by its rowShift.
 //   - TargetReadDepth returns the depth buffer in bottom-up row order,
 //     normalised from whatever the native API produces (GL reads bottom-up,
 //     SDL3 GPU top-down). It is 16-bit unsigned in the GL window-depth
@@ -93,6 +94,10 @@ typedef struct GpuDrawParams {
     // triangle's whole texture, and the smoothing keeps to a texel's own
     // tile; 0 for any other texture.
     float groundTile;
+    // Rows (engine pixels) the vertices are drawn below their YE: a half for
+    // Fill_Poly's polygons (GPU_POLY_ROW_SHIFT in GPURENDERER.CPP); 0 for a
+    // quad laid round the pixels it covers.
+    float rowShift;
 } GpuDrawParams;
 
 //──────────────────────────────────────────────────────────────────────────

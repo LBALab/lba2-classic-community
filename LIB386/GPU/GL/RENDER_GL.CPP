@@ -232,6 +232,7 @@ static const char *s_clutVertSrc =
     "attribute float aZ;\n"
     "attribute float aRepMask;\n"
     "uniform vec2 uScreenScale;\n" /* 2.0/resX, 2.0/resY */
+    "uniform float uRowShift;\n"   /* GpuDrawParams.rowShift */
     /* Perspective-correct interpolation: the SW rasterizer
        (POLYTZF/POLYTEXZ, Z-textured types 16-24) interpolates
        MapU/MapV/ZBuf over W = 1/Z.  w=1.0 in clip space makes varyings
@@ -249,7 +250,7 @@ static const char *s_clutVertSrc =
     "varying float vZOverW;\n"
     "void main() {\n"
     "    float cx = aPos.x * uScreenScale.x - 1.0;\n"
-    "    float cy = 1.0 - aPos.y * uScreenScale.y;\n"
+    "    float cy = 1.0 - (aPos.y + uRowShift) * uScreenScale.y;\n"
     "    gl_Position = vec4(cx, cy, 1.0 - 2.0 * aZ / 65535.0, 1.0);\n"
     "    float invW = 1.0 / max(aZ, 1.0);\n"
     "    vTexCoord = aTexCoord;\n"
@@ -583,6 +584,7 @@ static GLint s_clut_uAtlas = -1;
 static GLint s_clut_uCLUT = -1;
 static GLint s_clut_uPalette = -1;
 static GLint s_clut_uScreenScale = -1;
+static GLint s_clut_uRowShift = -1;
 static GLint s_clut_uPolyMode = -1;
 static GLint s_clut_uFlatColor = -1;
 static GLint s_clut_uCLUTBaseRow = -1;
@@ -968,6 +970,7 @@ static S32 GL_CreateContext(U32 resX, U32 resY) {
     s_clut_uCLUT = glGetUniformLocation(s_clutProgram, "uCLUT");
     s_clut_uPalette = glGetUniformLocation(s_clutProgram, "uPalette");
     s_clut_uScreenScale = glGetUniformLocation(s_clutProgram, "uScreenScale");
+    s_clut_uRowShift = glGetUniformLocation(s_clutProgram, "uRowShift");
     s_clut_uPolyMode = glGetUniformLocation(s_clutProgram, "uPolyMode");
     s_clut_uFlatColor = glGetUniformLocation(s_clutProgram, "uFlatColor");
     s_clut_uCLUTBaseRow = glGetUniformLocation(s_clutProgram, "uCLUTBaseRow");
@@ -1917,6 +1920,7 @@ static void GL_DrawTriangles(const GpuVertex *verts, U32 vertexCount,
     /* Map GpuDrawParams onto the CLUT shader uniforms. */
     glUniform2f(s_clut_uScreenScale, params->screenScale[0],
                 params->screenScale[1]);
+    glUniform1f(s_clut_uRowShift, params->rowShift);
     glUniform1i(s_clut_uPolyMode, params->polyMode);
     glUniform1f(s_clut_uFlatColor, params->flatColor);
     glUniform1i(s_clut_uAlphaMode, params->alphaMode);
