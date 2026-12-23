@@ -510,7 +510,8 @@ stands](#where-it-stands) up to date, and an open question is closed by the PR t
     more). A save that cannot be loaded is refused, and the strip says so
     ([tests/automation/test_menu_load_game.sh](../../tests/automation/test_menu_load_game.sh)).
   - **Save game**: done, from the game menu and by play's Save key. The rows are Load game's, with
-    New save last in place of AUTOSAVE, whose picture is the game as it would be saved. With a
+    New save last in place of AUTOSAVE, whose picture is the game as it would be saved. It opens
+    on New save, whichever save the game came from (decided 2026-12-23). With a
     keyboard, New save takes a typed name in its own row; without one it is named automatically.
     Saving over a save asks, showing its name and picture as the delete question does, keeps a
     typed name and names an automatic one afresh, and no longer renames (decided 2026-12-22). A

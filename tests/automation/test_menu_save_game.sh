@@ -93,12 +93,12 @@ run cancel two 1 "$KB$PAGE$NEW$(type abc)key esc 2\nwait 6 polls\nonscreen\nkey 
 run taken two 1 "$KB$PAGE${NEW}key enter 2\nwait 6 polls\n$(type pearl)key enter 2\nwait 6 polls\n$(type s)key 42 2\nwait 6 polls\nkey enter 2\nwait 6 polls\nexit\n" "${T[@]}"
 run hidden two 1 "$KB$PAGE$NEW$(type "my current")key enter 2\nwait 6 polls\nexit\n" "${T[@]}"
 run pad two 1 "$PAD$PAGE${NEW}$BACK" "${T[@]}"
-run over_no two 1 "${PAGE}key down 2\nwaitfor cursor Pearl\nkey enter 2\nwait 6 polls\nkey enter 2\nwait 6 polls\nkey enter 2\nwait 6 polls\nkey esc 2\nwait 6 polls\nonscreen\nexit\n" "${T[@]}"
+run over_no two 1 "${PAGE}key down 2\nwait 6 polls\nkey down 2\nwaitfor cursor Pearl\nkey enter 2\nwait 6 polls\nkey enter 2\nwait 6 polls\nkey enter 2\nwait 6 polls\nkey esc 2\nwait 6 polls\nonscreen\nexit\n" "${T[@]}"
 YES='key enter 2\nwait 6 polls\nkey down 2\nwait 6 polls\nkey enter 2\n'
-run over two 1 "$KB${PAGE}key down 2\nwaitfor cursor Pearl\n$YES$BACK" "${T[@]}"
-run over_auto auto 1 "$KB${PAGE}key down 2\nwait 6 polls\n$YES$BACK" "${T[@]}"
+run over two 1 "$KB${PAGE}key down 2\nwait 6 polls\nkey down 2\nwaitfor cursor Pearl\n$YES$BACK" "${T[@]}"
+run over_auto auto 1 "$KB${PAGE}key down 2\nwait 6 polls\nkey down 2\nwait 6 polls\n$YES$BACK" "${T[@]}"
 run menu two 1 "${PAD}waitfor play\nwait 20\nkey esc 2\nwaitfor title\nkey down 2\nwait 4 polls\nkey down 2\nwait 4 polls\nkey down 2\nwaitfor cursor Save Game\n\
-key enter 2\nwaitfor menu Save game\nkey down 2\nwaitfor cursor Pearl\n${YES}waitfor menu Game menu\nonscreen\nkey enter 2\nwaitfor menu Save game\nonscreen\n\
+key enter 2\nwaitfor menu Save game\nkey down 2\nwait 6 polls\nkey down 2\nwaitfor cursor Pearl\n${YES}waitfor menu Game menu\nonscreen\nkey enter 2\nwaitfor menu Save game\nonscreen\n\
 key esc 2\nwaitfor menu Game menu\nkey esc 2\nwaitfor play\n" "${T[@]}"
 # the first save of all: Load Game is on the menu it goes back to
 run first none 1 "${PAD}waitfor play\nwait 20\nkey esc 2\nwaitfor title\nkey up 2\nwait 4 polls\nkey up 2\nwait 4 polls\nkey up 2\nwaitfor cursor Save Game\n\
@@ -107,9 +107,9 @@ LOCKS=0
 if [ "$(id -u)" != 0 ] && [ -z "${WINDIR:-}" ]; then
     LOCKS=1
     AFTER='wait 10 polls\nonscreen\nkey up 2\nwait 6 polls\nexit\n'
-    run locked_over locked 1 "$KB${PAGE}key down 2\nwaitfor cursor Pearl\n$YES$AFTER" "${T[@]}"
+    run locked_over locked 1 "$KB${PAGE}key down 2\nwait 6 polls\nkey down 2\nwaitfor cursor Pearl\n$YES$AFTER" "${T[@]}"
     run locked_new locked 1 "$PAD$PAGE$NEW$AFTER" "${T[@]}"
-    run readonly_over readonly_file 1 "$KB${PAGE}key down 2\nwaitfor cursor Pearl\n$YES$AFTER" "${T[@]}"
+    run readonly_over readonly_file 1 "$KB${PAGE}key down 2\nwait 6 polls\nkey down 2\nwaitfor cursor Pearl\n$YES$AFTER" "${T[@]}"
 fi
 wait
 for n in "${RUNS[@]}"; do
@@ -128,7 +128,7 @@ name_in() { python3 -c 'import sys; b = open(sys.argv[1], "rb").read(); print(b[
 cube_in() { python3 -c 'import struct, sys; print(struct.unpack("<i", open(sys.argv[1], "rb").read(5)[1:])[0])' "$1"; }
 
 # --- 1. the rows -------------------------------------------------------------------------------
-[ "$(cursors open)" = "Anon1,Pearl,New save,Anon1" ] || fail "the rows: $(cursors open)"
+[ "$(cursors open)" = "New save,Anon1,Pearl,New save" ] || fail "the rows: $(cursors open)"
 [ "$(cursors open_new)" = "New save" ] || fail "with a save that is not in the folder it opens on: $(cursors open_new)"
 
 # --- 2. a typed name ---------------------------------------------------------------------------
@@ -136,7 +136,7 @@ cube_in() { python3 -c 'import struct, sys; print(struct.unpack("<i", open(sys.a
 [ "$(changed typed_today)" = abc.LBA ] || fail "today's screen, typing abc, changed: $(changed typed_today)"
 cmp "$tmp/typed/save/abc.LBA" "$tmp/typed_today/save/abc.LBA" || fail "the page's save is not the one today's screen writes"
 [ "$(changed overlap)" = BAc.LBA ] || fail "Shift with b and a overlapping, then c, changed: $(changed overlap)"
-[ -z "$(changed cancel)" ] && [ "$(cursors cancel)" = "Anon1,New save" ] || fail "Esc while typing: $(screens cancel), changed: $(changed cancel)"
+[ -z "$(changed cancel)" ] && [ "$(cursors cancel)" = "New save,New save" ] || fail "Esc while typing: $(screens cancel), changed: $(changed cancel)"
 [ "$(grep -c 'menu: name refused' "$tmp/taken/adeline.log")" = 3 ] && [ -z "$(changed taken)" ] \
     || fail "an empty name, or one another save has, was not refused, or changed: $(changed taken)"
 traced taken 'say That name is taken' || fail "nothing says a name is taken"
@@ -170,7 +170,7 @@ if [ $LOCKS = 1 ]; then
 fi
 
 # --- 6. after it -------------------------------------------------------------------------------
-[ "$(screens menu)" = "menu Game menu, cursor Save Game|menu Save game, cursor Pearl" ] || fail "from the game menu: $(screens menu)"
+[ "$(screens menu)" = "menu Game menu, cursor Save Game|menu Save game, cursor New save" ] || fail "from the game menu: $(screens menu)"
 traced menu 'say Game saved' && [ "$(changed menu)" = Pearl.LBA ] || fail "from the game menu it changed: $(changed menu)"
 [ "$(cursors first)" = "Load Game" ] || fail "after the first save, above Save Game is: $(cursors first)"
 ! traced menu reel || fail "a save turned the menu's clock back"

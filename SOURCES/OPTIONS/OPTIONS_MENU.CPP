@@ -490,8 +490,8 @@ static void ResumeCurrent() {
 
 static void Pop();
 
-// Load game and Save game open as 1997's ChoosePlayerName does: on the save the game in play
-// came from or was last saved as, otherwise on the last row (AUTOSAVE, or New save).
+// Load game opens as 1997's ChoosePlayerName does: on the save the game in play came from or was
+// last saved as, otherwise on the last row, AUTOSAVE. Save game always opens on its last, New save.
 static void OpenList(int page) {
     Menu_Push(page);
     if (!Menu_TopShownCount()) { // the saves went from the folder meanwhile
@@ -499,7 +499,7 @@ static void OpenList(int page) {
         return;
     }
     Place &t = g_menuStack[g_menuDepth - 1];
-    const int at = Game_PlayingSave();
+    const int at = page == P_SAVE ? -1 : Game_PlayingSave();
     if (at >= 0) {
         t.row = at;
         return;
