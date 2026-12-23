@@ -560,7 +560,16 @@ applies them:
 - **Dither.** Types 5 and 7 everywhere, and 11 and 15 outside the Z-buffered
   and NZW fillers, add the software's ordered dither to the light row, kept
   inside the 16 colours of the row it rounds to (a dithered highlight would
-  otherwise step into the next ramp's darkest colour).
+  otherwise step into the next ramp's darkest colour). Its 4x4 pattern, and
+  trame's every other pixel, count the target's rows up from its foot on both
+  backends: `gl_FragCoord.y` does in GL and runs down from the top under SDL3 GPU,
+  so the SDL3 GPU shader turns it over (`fragFromFoot`, with the target's
+  height in `uTargetH`).
+- **The dithered types' light.** Types 5, 7, 11 and 15 keep each corner's
+  light between row 1 and just under row 14, in every filler bank
+  (`Calc_DitherXSlopeFPU`, `Calc_TextureDitherXSlopeFPU`), which leaves the
+  dither room at both ends of the ramp. `GpuRenderer_RenderTriangleList` does
+  the same to the vertices it hands on.
 - **Texture page window.** A body's texture is a window inside its page
   (`PtrMap` points into `ObjPtrMap`): the page is uploaded and the window's
   offset travels with the batch (`texOffset`), so a sample wraps inside the
@@ -621,6 +630,12 @@ no 3D in it. A renderer that does not start on the machine is skipped by name;
 `tests/automation/test_gpu_polygon_rows.sh` compares one outdoor frame with
 software's pixel by pixel, on both backends: enough of it is the same only
 with the polygons on the software's rows, the last row of the screen included.
+
+`tests/automation/test_gpu_backends_match.sh` holds the two backends to each
+other: one outdoor frame, mostly dithered ground, drawn by OpenGL and by SDL3
+GPU, the same pixel by pixel but for a few drivers may round apart. The CLUT
+shader is written once per backend, so a rule that reaches only one of them
+shows there.
 
 ## Status
 
@@ -700,6 +715,17 @@ only overlay mapping is `palette index 0 = opaque black`:
   the copy, so a dialogue in a cutscene keeps them black.
   `tests/automation/test_gpu_ui_parity.sh` compares these surfaces with
   software.
+- **Leaving a menu for another game.** The scene the menu was over is still in
+  the target, so a black drawn with index 0 would show it again. A new game and
+  the attract reel clear the target black before their fade (`InitGame`,
+  `../SOURCES/PERSO.CPP`). A load ends the copy without putting index 0 back
+  (`GpuRenderer_FlattenEnd` with no buffers), and the zoom of the loaded scene
+  (`ZoomSavedGame`, `../SOURCES/GAMEMENU.CPP`) copies the new scene into
+  `Screen` to scale it, with the overlay opaque until it ends: scaled, index 0
+  would be a hole onto the scene at full size. The quick save and quick load
+  lists (`MainLoop`) hold a copy as the menus do.
+  `tests/automation/test_gpu_menu_leave.sh` compares every frame shown with
+  software's, through the console's `framedump`.
 - **Menu plate after the attract reel.** Esc from the reel puts the menu's
   PCX plate into `Log`, but the target still holds the reel's last scene,
   which the plate's black (the plasma bar's dark spots) would show. The reel's

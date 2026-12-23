@@ -4,12 +4,31 @@
 #ifndef OPTIONS_RUN_H
 #define OPTIONS_RUN_H
 
+#include <SYSTEM/ADELINE_TYPES.H>
+
 #include <stddef.h> // size_t
 
 // The new menu, from OptionsMenu's door once it has set the screen up as for its own pages,
 // until the player leaves it. It opens on the hub, which lists the Options pages that have
 // come over (the plan's M2).
 void Options_Run(void);
+
+// The game menu, from MainGameMenu's door once it has built GameMainMenu and set the screen up:
+// inGame says a game is behind it. It returns what the player chose, as DoGameMenu does: the
+// row's text number in TEXT.HQR, or one of the two answers without a row. MainGameMenu carries
+// it out. `from` is the row to open on (GAME_CHOICE_LOAD, say), 0 for the first.
+enum {
+    GAME_CHOICE_RESUME = 70, // the current save
+    GAME_CHOICE_NEW,
+    GAME_CHOICE_LOAD,
+    GAME_CHOICE_SAVE,
+    GAME_CHOICE_OPTIONS,
+    GAME_CHOICE_QUIT,
+    GAME_CHOICE_BACK = 1000, // Esc: back to the game in progress
+    GAME_CHOICE_REEL = 9998, // left alone, or Shift+D: the attract reel
+    GAME_CHOICE_NONE = 9999  // nothing to do: the menu opens again
+};
+S32 Options_RunGameMenu(S32 inGame, S32 from);
 
 // The More options page alone, from today's Advanced options; the screen is left as a page of
 // today's menu leaves it for the page under it.

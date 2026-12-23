@@ -27,6 +27,7 @@
 #include <FILEIO/SAVEPNG.H>
 #include <GPU/GPURENDERER.H> /* GpuRenderer_ReadbackWindow: capture what the window showed */
 #include <SVGA/SCREEN.H>     /* Screen, ModeDesiredX/Y */
+#include <SVGA/SDL.H>        /* GL_GetPaletteLUT: the palette in force, for framedump */
 #include <SVGA/VIDEO.H>      /* Palette() */
 #include <SYSTEM/STRING.H>   /* EqualsIgnoringCaseAndEncoding for --language */
 #include <SYSTEM/TIMER.H>    /* TimerRefHR, NbFramePerSecond */
@@ -1154,8 +1155,10 @@ static int control_script_condition_1(const char *cond, char *why, size_t cap) {
             return control_cond_equal(cursor, arg);
         return 0;
     }
+    /* The main game menu, whichever menu draws it. */
     if (control_cond_word(cond, "title", &arg) && !arg[0])
-        return !dialog && GameMenu_ScriptState(&isMain, NULL, 0) && isMain;
+        return !dialog && ((GameMenu_ScriptState(&isMain, NULL, 0) && isMain) ||
+                           (Options_ScriptState(page, sizeof page, NULL, 0) && control_cond_equal(page, "Game menu")));
     if (control_cond_word(cond, "gamemenu", &arg) && !arg[0])
         return !dialog && GameMenu_ScriptState(NULL, NULL, 0);
     if (control_cond_word(cond, "play", &arg) && !arg[0])
@@ -1505,6 +1508,36 @@ int Control_ScreenshotWindow(const char *path) {
     }
     free(shown);
     return ok;
+}
+
+static char s_framedump[ADELINE_MAX_PATH] = "";
+static int s_framedumpCount = 0;
+
+int Control_Framedump(const char *folder) {
+    const int count = s_framedumpCount;
+    snprintf(s_framedump, sizeof(s_framedump), "%s", folder ? folder : "");
+    s_framedumpCount = 0;
+    return count;
+}
+
+void Control_FramedumpPresented(void) {
+    if (!s_framedump[0])
+        return;
+    const U32 w = ModeResX;
+    const U32 h = ModeResY;
+    U32 *shown = (U32 *)malloc(w * h * sizeof(U32));
+    if (!shown)
+        return;
+    /* Software: Phys in the palette in force, which a fade moves away from PtrPal. */
+    if (!GpuRenderer_IsActive() || !GpuRenderer_ReadbackWindow(shown, w, h)) {
+        const U32 *lut = GL_GetPaletteLUT();
+        for (U32 i = 0; i < w * h; i++)
+            shown[i] = lut[((const U8 *)Phys)[i]];
+    }
+    char path[ADELINE_MAX_PATH + 16];
+    snprintf(path, sizeof(path), "%s/%05d.png", s_framedump, ++s_framedumpCount);
+    SavePNGRGB(path, shown, (S32)w, (S32)h);
+    free(shown);
 }
 
 void Control_ScreenshotTo(const char *path) {

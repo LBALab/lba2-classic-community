@@ -124,7 +124,8 @@ typedef struct S3GpuParams {
     float dither;     /* 1 = the dithered Gouraud types' ordered dither */
     float texOffset;  /* textured modes: the texture's start in its atlas page */
     float groundTile; /* mode 0: the ground's tile size in texels, 0 = none */
-    float padEnd[3];  /* struct size stays a 16-byte multiple for SDL */
+    float targetH;    /* the scene target's height, for the dither's and TRAME's rows */
+    float padEnd[2];  /* struct size stays a 16-byte multiple for SDL */
 } S3GpuParams;
 
 /* Present params. Must match the std140 PresentParams block in
@@ -2213,9 +2214,9 @@ static void S3_DrawTriangles(const GpuVertex *verts, U32 vertexCount,
     cmd->params.dither = params->dither;
     cmd->params.texOffset = params->texOffset;
     cmd->params.groundTile = params->groundTile;
+    cmd->params.targetH = (float)s_targetH;
     cmd->params.padEnd[0] = 0.0f;
     cmd->params.padEnd[1] = 0.0f;
-    cmd->params.padEnd[2] = 0.0f;
 }
 
 //──────────────────────────────────────────────────────────────────────────

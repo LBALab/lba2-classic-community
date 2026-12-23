@@ -12,6 +12,14 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Display & render
 
+- With the OpenGL or SDL3 GPU renderer, leaving a menu outdoors no longer flashes
+  the old scene: New Game fades to black and stays black, and a loaded or resumed
+  game zooms up from its picture as in software. The quick save and quick load
+  lists show the scene behind them again instead of black.
+
+- The console's `framedump <folder>` writes every frame shown as a PNG, fades and
+  menus included, to look at something too quick to see.
+
 - The console can set the original game's own options and two of the port's that
   only `lba2.cfg` or a menu could: `gfx_detail`, `gfx_shadow`,
   `gfx_movie_size`, `movie_camera`, `gfx_fullscreen` and `menu_mouse`.
@@ -111,8 +119,10 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   group's name when the whole group is.
 - `menu_system` on More options, or `menu_system 1` in the console
   (`MenuSystem: 1` in `lba2.cfg`), is an
-  experimental switch to the new menu, in place of Options. It is off by
-  default. So far the new menu has a Language and interface page (Text,
+  experimental switch to the new menu, in place of the main menu and Options.
+  It is off by default. So far the new menu has the main menu (Load Game and
+  Save Game open today's lists, and New Game asks first when the game in
+  progress is not in a save of yours), a Language and interface page (Text,
   Voices and Subtitles), a Display and graphics page (Resolution, Renderer,
   Fullscreen, Vsync, Frame rate and the software renderer's three rows), a
   Sound page (the volumes and Reverse stereo), a Controls and camera page

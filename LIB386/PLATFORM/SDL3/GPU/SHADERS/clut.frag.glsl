@@ -36,6 +36,7 @@ layout(std140, set = 3, binding = 0) uniform GpuParams {
     float uDither;        /* 1 = the dithered Gouraud types' ordered dither */
     float uTexOffset;     /* textured modes: the texture's start in its atlas page */
     float uGroundTile;    /* mode 0: the ground's tile size in texels, 0 = none */
+    float uTargetH;       /* the scene target's height in pixels (fragFromFoot) */
 };
 layout(location = 0) in vec2 vTexCoord;
 layout(location = 1) in vec2 vTexCoordOverW;
@@ -61,6 +62,12 @@ float ditherAt(vec2 frag) {
     vec2 f = floor(frag);
     return (4.0 * bayer2(f) + bayer2(floor(f / 2.0)) + 0.5) / 16.0;
 }
+/* The pixel, its row counted up from the target's foot, as GL's window counts
+   it (gl_FragCoord.y runs down from the top here): the dither and the stipple
+   take their pattern from it, so both backends draw the same one. */
+vec2 fragFromFoot() {
+    return vec2(gl_FragCoord.x, uTargetH - gl_FragCoord.y);
+}
 /* A texel of the polygon's texture: page[offset + wrapped index], the page
    uploaded whole and uTexOffset the texture's start in it, as the software
    reads PtrMap = page + offset. */
@@ -75,7 +82,7 @@ float lightIndex(float base, float light) {
     float rounded = base + floor((light + 128.0) / 256.0);
     if (uDither < 0.5)
         return rounded;
-    float dithered = base + floor((light + 128.0) / 256.0 + ditherAt(gl_FragCoord.xy));
+    float dithered = base + floor((light + 128.0) / 256.0 + ditherAt(fragFromFoot()));
     return min(dithered, floor(rounded / 16.0) * 16.0 + 15.0);
 }
 vec4 clutLookup(float palIdx, float gouraudRow) {
@@ -280,7 +287,8 @@ void main() {
     }
     /* TRAME stipple: discard every other fragment (50% coverage) */
     if (uAlphaMode == 2) {
-        if (mod(floor(gl_FragCoord.x) + floor(gl_FragCoord.y), 2.0) < 1.0)
+        vec2 frag = floor(fragFromFoot());
+        if (mod(frag.x + frag.y, 2.0) < 1.0)
             discard;
     }
     /* TRANS: half its colour over the target. TRAME's kept pixels are opaque,

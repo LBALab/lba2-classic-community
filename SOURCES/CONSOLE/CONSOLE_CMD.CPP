@@ -656,6 +656,19 @@ static void cmd_rec(int argc, const char *argv[]) {
 /* dumpstate [path]: the JSON snapshot --dump-state writes, on demand. The flag
    captures once as a bounded run ends; a session driven from outside wants one per
    probe, to diff two moments against each other rather than two whole runs. */
+static void cmd_framedump(int argc, const char *argv[]) {
+    if (argc < 2) {
+        Console_Print("Usage: framedump <folder> | framedump off");
+        return;
+    }
+    if (strcmp(argv[1], "off") == 0) {
+        Console_Print("framedump: %d frames written", Control_Framedump(NULL));
+        return;
+    }
+    Control_Framedump(argv[1]);
+    Console_Print("framedump: every frame shown goes to %s", argv[1]);
+}
+
 static void cmd_dumpstate(int argc, const char *argv[]) {
     static T_CAPTURE_SEQ seq = {0, 0};
     char path[ADELINE_MAX_PATH];
@@ -2930,6 +2943,10 @@ void Console_RegisterAll(void) {
                               "under recordings/ and `play` takes the last one recorded. "
                               "`verbose` records every value the state digest mixes, so a "
                               "divergence names the field and not only the tick.");
+    Console_RegisterCommandEx("framedump", cmd_framedump, "Write every frame shown as a PNG",
+                              "framedump <folder> | framedump off",
+                              "Writes 00001.png, 00002.png and so on into a folder that exists, "
+                              "one for each frame shown: fades, menus and zooms too. Slow.");
     Console_RegisterCommandEx("dumpstate", cmd_dumpstate, "Write the engine state as JSON",
                               "dumpstate [path]",
                               "Same snapshot as --dump-state, on demand rather than once at exit. "
