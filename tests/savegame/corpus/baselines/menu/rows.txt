@@ -1,15 +1,19 @@
 # Language and interface
-rows Text,Voices,Subtitles,Menu system
+rows Text,Voices,Subtitles,Background,Menu system
 ## right
 set text_lang=Français
 set voice_lang=Français
+set background=Blue
 cfg Language: English -> Français
 cfg LanguageCD: English -> Français
+cfg MenuBackground: 0 -> 1
 ## left
 set text_lang=Portugues
 set voice_lang=None
+set background=Off
 cfg Language: English -> Portugues
 cfg LanguageCD: English -> None
+cfg MenuBackground: 0 -> 3
 # Display and graphics
 rows Resolution,Renderer,Vsync,Frame rate,Texture filter,Dithered shading,Scaling
 ## right

@@ -14,6 +14,14 @@ extern S32 FlagShowEndDemo;
 enum MenuSystem { MENU_SYSTEM_ORIGINAL,
                   MENU_SYSTEM_LBA2CC };
 extern S32 MenuSystemChoice;
+/* What is behind the new menu when there is no game under it (MenuBackground in lba2.cfg). */
+enum MenuBackgroundKind { MENU_BACKGROUND_PICTURE, // the 1997 menu's
+                          MENU_BACKGROUND_BLUE,
+                          MENU_BACKGROUND_TWINSUN, // the planet, turning
+                          MENU_BACKGROUND_OFF };
+extern S32 MenuBackground;
+/* The title's picture is behind the menus, not a scene: where MenuBackground is drawn instead. */
+S32 GameMenu_TitleBehind(void);
 
 /* The new menu asks before saving over a save, and before a new game over play that is in no save
    of the player's; the 1997 menu asked neither. 0: as 1997, no question, and Save game opens on the

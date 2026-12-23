@@ -82,6 +82,27 @@ U8 CoulTextMenu = COUL_TEXT_MENU;
 S32 LargeurMenu = 550;
 S32 MenuSystemChoice = MENU_SYSTEM_ORIGINAL;
 S32 MenuAskOverwrite = 1;
+S32 MenuBackground = MENU_BACKGROUND_PICTURE;
+
+/* What is behind the menus: the title's picture, or a scene. Not FlagShadeMenu, which a game sets for
+   good: the reel, and the end of the game, put the picture back after one. */
+static S32 s_titleBehind = FALSE;
+S32 GameMenu_TitleBehind(void) { return s_titleBehind; }
+
+/* The picture, in Log, comes up before the menu does; when the new menu has another background, the
+   menu fades in with that instead (FadeMenu), and the picture is never seen. */
+static S32 TitlePictureHidden(void) {
+    return MenuSystemChoice == MENU_SYSTEM_LBA2CC && MenuBackground != MENU_BACKGROUND_PICTURE;
+}
+static void FadeInTitlePicture(void) {
+    if (!TitlePictureHidden()) {
+        FadeToPal(PtrPalNormal);
+        return;
+    }
+    if (!FlagBlackPal)
+        FadeToBlack(PtrPal);
+    FadeMenu = TRUE;
+}
 
 #ifdef DEMO
 S32 FlagShowEndDemo = FALSE;
@@ -678,7 +699,9 @@ static S32 SwitchResolution(U32 w, U32 h) {
     //     the same Image_LoadStretched MainGameMenu uses.
     BoxReset();
     BoxStaticAdd(0, 0, (S32)ModeDesiredX - 1, (S32)ModeDesiredY - 1);
-    if (FlagShadeMenu) {
+    /* After the title reel FlagShadeMenu is still TRUE, with the picture up. */
+    const S32 overScene = FlagShadeMenu && !s_titleBehind;
+    if (overScene) {
         AffScene(AFF_ALL_FLIP);
     } else {
         char tmpFilePathScreen[ADELINE_MAX_PATH];
@@ -690,7 +713,7 @@ static S32 SwitchResolution(U32 w, U32 h) {
     /* The repaint started a new view of the scene: the menu goes over a copy
        of it, as on opening (OptionsMenu). It replaces the menu's copy of the
        old view: the menu ends one copy on leaving, not two. */
-    if (FlagShadeMenu) {
+    if (overScene) {
         GpuRenderer_FlattenEnd(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
         GpuRenderer_FlattenScene(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
     }
@@ -2839,8 +2862,11 @@ void GameMenu_MainCapture(const char *path) {
     BuildGameMainMenu(TRUE);
     InitDial(0);
 
+    const S32 titleWasBehind = s_titleBehind;
+    s_titleBehind = TRUE;
     GameMenu_RequestCapture(path);
     ChooseInGameMenu(FALSE);
+    s_titleBehind = titleWasBehind;
     GameMenu_RequestCapture(NULL); /* disarm if DoGameMenu somehow exited without firing it */
 }
 
@@ -2985,6 +3011,10 @@ static void PlayTitleReel(void) {
 
     UnsetClipWindow();
 
+    /* The reel's own last frame fades out, or the fade below would show the picture. */
+    if (TitlePictureHidden())
+        FadeToBlack(PtrPal);
+
     // MainLoop's render path overwrote Log with gameplay frames
     // during the attract reel; restore the menu plate before
     // CopyScreen / BoxReset / FadeToBlack below so the menu UI
@@ -3013,6 +3043,7 @@ static void PlayTitleReel(void) {
         FadeToBlack(PtrPal);
 
     FadeMenu = TRUE;
+    s_titleBehind = TRUE;
 }
 
 S32 DoGameMenu(U16 *ptrmenu) {
@@ -4725,9 +4756,11 @@ S32 MainGameMenu(S32 load, S32 resumeInGame) {
         firstloop = FALSE;
     } else {
         Image_LoadStretched(tmpFilePathScreen, Screen, PCR_MENU);
+        s_titleBehind = TRUE;
         CopyScreen(Screen, Log);
-        BoxStaticFullflip();
-        FadeToPal(PtrPalNormal);
+        if (!TitlePictureHidden())
+            BoxStaticFullflip();
+        FadeInTitlePicture();
 
         PtrPal = PtrPalNormal;
 
@@ -4761,6 +4794,7 @@ S32 MainGameMenu(S32 load, S32 resumeInGame) {
                 ClearPlasmaMenu(); // vire plasma menu
 
                 FlagShadeMenu = TRUE;
+                s_titleBehind = FALSE;
 
                 /* Menu mouse is for menu UI only; do not composite it during MainLoop (gameplay). */
                 MenuMouseRelease();
@@ -4813,7 +4847,7 @@ S32 MainGameMenu(S32 load, S32 resumeInGame) {
                 // win screen with its palette, the same PtrPalNormal the menu is drawn
                 // with above; without this the composited image would present black.
                 PtrPal = PtrPalNormal;
-                FadeToPal(PtrPalNormal);
+                FadeInTitlePicture();
                 EscTimer = 0;
 #endif
                 break;
@@ -4825,6 +4859,9 @@ S32 MainGameMenu(S32 load, S32 resumeInGame) {
                 EscTimer = 0;
                 break;
             }
+
+            if (ret == 1) // the picture is up again, in both builds
+                s_titleBehind = TRUE;
 
             /* Not over the win screen: no scene under it. */
             ShadeSceneUnderMenu(ret != 1);

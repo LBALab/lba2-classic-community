@@ -62,8 +62,7 @@ static const Row kHubRows[] = {
     {R_CATEGORY, LABEL(MENU_LABEL_ADVANCED_RESET), P_ADVANCED, HELP(MENU_HELP_ADVANCED_RESET), NULL, NULL, NO_TEXT},
 };
 
-// The prototype's Background and Font rows are the bench's own (its Twinsun, its Zilla Slab):
-// lba2cc has neither, so its page has the three language rows and Menu system, the way back to
+// The prototype's rows but Font: lba2cc does not have its Zilla Slab. Menu system is the way back to
 // today's menu (OPTIONS_RUN.CPP BackToOriginal). Voices is there when the copy has voices in any
 // language.
 static const Row kLangRows[] = {
@@ -71,6 +70,7 @@ static const Row kLangRows[] = {
     SETTING_ROW(S_TEXT_LANG),
     SETTING_ROW_WHEN(S_VOICE_LANG, Options_GameHasVoices),
     SETTING_ROW(S_SUBTITLES),
+    SETTING_ROW(S_BACKGROUND),
     SETTING_ROW(S_MENU_SYSTEM),
 };
 
