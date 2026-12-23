@@ -315,8 +315,10 @@ void Look_PictureBetween(const U8 *pic, S32 x, S32 above, S32 firstRow, bool bef
     (void)beforeGame;
     const S32 frameH = SAVE_PICTURE_H + 2;
     const S32 y = above + 1 + (firstRow - above - 1 - frameH) / 2 + 1;
+    // A small screen has no room for it, and the copy below is not clipped.
+    const bool fits = x >= 1 && y >= 1 && x + SAVE_PICTURE_W < (S32)ModeDesiredX && y + SAVE_PICTURE_H < (S32)ModeDesiredY;
     const Row *r = Menu_CursorRow();
-    if (!pic || (Menu_TopPage() == P_MAIN && !(r && r->type == R_GAME && r->arg == M_RESUME))) {
+    if (!pic || !fits || (Menu_TopPage() == P_MAIN && !(r && r->type == R_GAME && r->arg == M_RESUME))) {
         const S32 cx = x + SAVE_PICTURE_W / 2;
         DrawProductName(cx - COLUMN_HALF_W, cx + COLUMN_HALF_W, y - 1 + (frameH - TEXT_LINE_H) / 2);
         return;

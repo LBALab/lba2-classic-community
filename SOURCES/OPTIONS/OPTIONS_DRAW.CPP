@@ -731,11 +731,13 @@ static const U8 *PagePicture() {
 
 // The save a delete is about, as today's screen shows it (the maintainer, 2026-12-23): its name in a
 // title's line at y, its picture under it. Returns where the answers go.
-static S32 DrawDeletedSave(S32 x0, S32 x1, S32 y, int save) {
+static S32 DrawDeletedSave(S32 x0, S32 x1, S32 y, int save, bool picture) {
     const char *name = Game_SaveName(save);
     Ui_Title(x0, x1, y, name, true);
     Menu_Record("title", name, "", FILL_SHADE, x0, y, x1, y + TEXT_LINE_H).textLeft =
         (x0 + x1 + 1) / 2 - Ui_TextWidthAsIs(name) / 2;
+    if (!picture)
+        return y + ROW_PITCH;
     const S32 answers = y + ROW_PITCH + PICTURE_H;
     Look_PictureBetween(PagePicture(), (x0 + x1 + 1) / 2 - SAVE_PICTURE_W / 2, y + TEXT_LINE_H, answers, false);
     return answers;
@@ -807,8 +809,13 @@ static void DrawColumn() {
         int save;
         if (Menu_AskingDelete(&save)) { // centred above the dialogue window, as a page's rows are
             const S32 bottom = H - 1 - DIALOGUE_RISE - ROWS_MARGIN;
-            const S32 stackH = ROW_PITCH + PICTURE_H + 2 * ROW_PITCH - ROW_GAP;
-            y = DrawDeletedSave(x0, x1, ROWS_MARGIN + (bottom - ROWS_MARGIN - stackH) / 2, save);
+            const S32 room = bottom - ROWS_MARGIN;
+            S32 stackH = ROW_PITCH + PICTURE_H + 2 * ROW_PITCH - ROW_GAP;
+            const bool picture = stackH <= room; // a small screen keeps the name
+            if (!picture)
+                stackH -= PICTURE_H;
+            y = ROWS_MARGIN + (room - stackH) / 2;
+            y = DrawDeletedSave(x0, x1, y < 0 ? 0 : y, save, picture);
         }
         Menu_DrawAnswers("confirm", x0, x1, y, true);
     } else {
@@ -829,8 +836,12 @@ static void DrawColumn() {
         // 2026-11-12). The hub too, so the corner Back has its line and nothing moves when
         // it comes (decided 2026-11-12).
         const bool titled = !place; // the picture in its place
+        if (!place && bottom - top - ROW_PITCH - PICTURE_H < ROW_H)
+            pic = NULL; // a small screen: the rows before the picture
         const S32 titleH = (titled ? ROW_PITCH : 0) + (pic || place ? PICTURE_H : 0);
         int visible = (bottom - top - titleH + ROW_GAP) / ROW_PITCH;
+        if (visible < 1)
+            visible = 1;
         if (visible > count)
             visible = count;
         if (g_menuScroll > count - visible)
@@ -892,7 +903,7 @@ static void DrawWide() {
         S32 y = Ui_Title(x0, x1, top, MenuText_In(g_menuAsking->title, Ui_Lang()), true);
         int save;
         if (Menu_AskingDelete(&save))
-            y = DrawDeletedSave(x0, x1, y, save);
+            y = DrawDeletedSave(x0, x1, y, save, true);
         Menu_DrawAnswers("wide", x0, x1, y, false);
     } else {
         int n;
