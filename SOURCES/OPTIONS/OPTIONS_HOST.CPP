@@ -62,6 +62,8 @@ static const HostKey kKeys[KEY_COUNT] = {
     {K_PAGE_UP, 0, K_GAMEPAD_LSHOULDER, 0},
     {K_PAGE_DOWN, 0, K_GAMEPAD_RSHOULDER, 0},
     {K_SPACE, 0, K_GAMEPAD_Y, 0},
+    {K_HOME, 0, 0, 0},
+    {K_END, 0, 0, 0},
 };
 
 // The prototype's composition switches (F1 to F12, the digits) are the bench's own: lba2cc's

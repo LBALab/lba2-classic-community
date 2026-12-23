@@ -11,6 +11,7 @@
 
 #include <assert.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 // The kinds of row (OPTIONS_PARTS.H RowKind). The menu's own are set as it starts (SetOwnKinds);
@@ -137,30 +138,33 @@ static bool RowShown(const Page &p, int i) {
     return !r.shown || r.shown();
 }
 
-// The rows a page shows, in order: their indices in its table.
-int Menu_ShownRows(int page, int *out) {
+// The rows a page shows, in order: their indices in its table. A page can be as long as it likes
+// (Load game has a row for every save), so each page's list grows to its longest.
+const int *Menu_ShownRows(int page, int *count) {
+    static int *lists[P_COUNT];
+    static int rooms[P_COUNT];
     const Page &p = g_menuPages[page];
-    assert(p.count <= PAGE_ROWS_MAX && "PAGE_ROWS_MAX holds every page's rows");
-    int n = 0;
-    for (int i = 0; i < p.count; i++) {
-        if (!RowShown(p, i))
-            continue;
-        if (n == PAGE_ROWS_MAX) { // the rows past it are not shown
-            static bool said[P_COUNT];
-            if (!said[page])
-                Menu_Trace("problem page %s shows more than %d rows (PAGE_ROWS_MAX)", MenuText_En(p.name), (int)PAGE_ROWS_MAX);
-            said[page] = true;
-            break;
+    if (rooms[page] < p.count) {
+        int *grown = (int *)realloc(lists[page], (size_t)p.count * sizeof(int));
+        if (grown) {
+            lists[page] = grown;
+            rooms[page] = p.count;
+        } else {
+            Menu_Trace("problem page %s has no room for its %d rows", MenuText_En(p.name), p.count);
         }
-        out[n++] = i;
     }
-    return n;
+    int n = 0;
+    for (int i = 0; i < p.count && n < rooms[page]; i++)
+        if (RowShown(p, i))
+            lists[page][n++] = i;
+    *count = n;
+    return lists[page];
 }
 
 // Where a row is among the rows its page shows: 0 the first; -1 when it is not shown.
 int Menu_Position(int page, int row) {
-    int shown[PAGE_ROWS_MAX];
-    const int n = Menu_ShownRows(page, shown);
+    int n;
+    const int *shown = Menu_ShownRows(page, &n);
     for (int i = 0; i < n; i++)
         if (shown[i] == row)
             return i;
@@ -215,8 +219,9 @@ const Row *Menu_CursorRow() {
 int Menu_TopPage() { return g_menuDepth ? g_menuStack[g_menuDepth - 1].page : -1; }
 int Menu_TopRow() { return Menu_Top().row; }
 int Menu_TopShownCount() {
-    int shown[PAGE_ROWS_MAX];
-    return Menu_ShownRows(Menu_TopPage(), shown);
+    int n;
+    Menu_ShownRows(Menu_TopPage(), &n);
+    return n;
 }
 int &Menu_Scroll() { return g_menuScroll; }
 
@@ -234,6 +239,10 @@ void Menu_LegendFor(const Row *r, const char **keys, MenuText *words, int *n) {
         Menu_QuestionLegend(keys, words, n);
         return;
     }
+    // A refused save's message takes the strip whole until the cursor moves: beside the legend it
+    // has no room at 640x480.
+    if (Menu_TopPage() == P_LOAD && g_menuNote.from != TEXT_NONE)
+        return;
     if (r) {
         if (Menu_KindOf(*r).legend) {
             Menu_KindOf(*r).legend(*r, keys, words, n);
@@ -458,10 +467,13 @@ static void NewGame() {
     Play();
 }
 
-// A named save (i >= 0) or the autosave (i < 0).
+// A named save (i >= 0) or the autosave (i < 0). One that cannot be loaded is refused, and the
+// strip says so until the cursor moves.
 static void LoadSave(int i) {
-    Game_Load(i);
-    Play();
+    if (Game_Load(i))
+        Play();
+    else
+        g_menuNote = HELP(MENU_HELP_SAVE_DAMAGED);
 }
 
 // Resume game at a start: the current save.
@@ -470,10 +482,16 @@ static void ResumeCurrent() {
     Play();
 }
 
+static void Pop();
+
 // Load game and Save game open as 1997's ChoosePlayerName does: on the save the game in play
 // came from or was last saved as, otherwise on the last row (AUTOSAVE, or New save).
 static void OpenList(int page) {
     Menu_Push(page);
+    if (!Menu_TopShownCount()) { // the saves went from the folder meanwhile
+        Pop();
+        return;
+    }
     Place &t = g_menuStack[g_menuDepth - 1];
     const int at = Game_PlayingSave();
     if (at >= 0) {
@@ -570,7 +588,10 @@ void Menu_Init() {
 void Menu_OpenAlone(int page) {
     Menu_Init();
     g_menuDepth = 0;
-    Menu_Push(page);
+    if (page == P_LOAD || page == P_SAVE)
+        OpenList(page);
+    else
+        Menu_Push(page);
 }
 
 // What Yes does on each of the menu's questions.
@@ -791,7 +812,9 @@ static void EnterSave(const Row &r) {
         LoadSave(g_questionSave); // no question: choosing a save on Load game is the choice,
                                   // and runners load often (AUTOSAVE keeps the last scene)
 }
+static MenuText SaveHelp(const Row &) { return g_menuNote; }
 static void SaveDel(const Row &r) {
+    g_menuNote = NO_TEXT;
     g_questionSave = r.arg;
     Menu_Ask(&kAskDelete);
 }
@@ -906,9 +929,9 @@ static const RowKind kPresetChoiceKind = {EnterPresetChoice, NULL, NULL, NULL, P
 static const RowKind kUndoKind = {EnterUndo, NULL, NULL, NULL, NULL, NULL, UndoHelp, NULL};
 static const RowKind kActionKind = {EnterAction, NULL, NULL, NULL, ActionLegend, NULL, NULL, NULL, NULL, ActionShow};
 static const RowKind kGameKind = {EnterGame, NULL, NULL, NULL, GameLegend, NULL, GameHelp, NULL};
-static const RowKind kSaveKind = {EnterSave, NULL, SaveDel, NULL, SaveLegend, SaveLabel, NULL, SaveShown, NULL, SaveShow};
+static const RowKind kSaveKind = {EnterSave, NULL, SaveDel, NULL, SaveLegend, SaveLabel, SaveHelp, SaveShown, NULL, SaveShow};
 static const RowKind kNewSaveKind = {EnterNewSave, NULL, NULL, NULL, NewSaveLegend, NULL, NULL, NULL};
-static const RowKind kAutosaveKind = {EnterSave, NULL, NULL, NULL, AutosaveLegend, AutosaveLabel, NULL, NULL, NULL,
+static const RowKind kAutosaveKind = {EnterSave, NULL, NULL, NULL, AutosaveLegend, AutosaveLabel, SaveHelp, NULL, NULL,
                                       AutosaveShow};
 static const RowKind kHeadingKind = {NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, HeadingShow};
 
@@ -934,12 +957,17 @@ void Menu_Activate(const Row &r) {
 }
 
 void Menu_Back() { Pop(); }
-void Menu_TopRowTo(int row) { g_menuStack[g_menuDepth - 1].row = row; }
+void Menu_TopRowTo(int row) {
+    Place &t = g_menuStack[g_menuDepth - 1];
+    if (t.row != row)
+        g_menuNote = NO_TEXT;
+    t.row = row;
+}
 
 static void Move(int dir) {
     Place &t = Menu_Top();
-    int shown[PAGE_ROWS_MAX];
-    const int n = Menu_ShownRows(t.page, shown);
+    int n;
+    const int *shown = Menu_ShownRows(t.page, &n);
     if (n <= 0)
         return;
     int at = Menu_Position(t.page, t.row);
@@ -1013,6 +1041,7 @@ void Menu_CursorToPage(int page, int row) {
     if (t.row == row || row < 0 || row >= g_menuPages[page].count || !RowShown(g_menuPages[page], row))
         return;
     t.row = row;
+    g_menuNote = NO_TEXT;
     const Row *r = Menu_CursorRow();
     Menu_Trace("cursor %s (pointer)", r ? (r->type == R_PRESET_ROW ? "preset row" : Menu_RowLabel(*r, 0)) : "-");
 }

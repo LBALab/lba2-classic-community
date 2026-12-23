@@ -15,7 +15,7 @@ const char *Game_AutosaveName() { return ""; }
 void Game_DeleteSave(int) {}
 bool Game_HaveSaves() { return false; }
 bool Game_InProgress() { return false; }
-void Game_Load(int) {}
+bool Game_Load(int) { return true; }
 void Game_MenuKey() {}
 void Game_New() {}
 void Game_NextScene() {}

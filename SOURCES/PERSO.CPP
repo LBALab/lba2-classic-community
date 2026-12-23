@@ -1093,7 +1093,8 @@ restartloop:
                 GpuRenderer_FlattenScene(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
                 HQ_PauseSamples();
                 InitPlasmaMenu();
-                if (ChoosePlayerName(41, FALSE, FALSE)) {
+                S32 zoomx, zoomy;
+                if (GameMenu_ChooseSaveToLoad(&zoomx, &zoomy)) {
                     RestoreTimer();
 
                     StopMusic();
@@ -1116,10 +1117,8 @@ restartloop:
 
                     BoxReset(); // pas de flip
 
-                    // In-game save zoom. Float to match the menu-driven sibling
-                    // (GAMEMENU MainGameMenu): 80 = SCREEN_SAVE_WIDTH/2 so X tracks
-                    // SAVE_THUMB_X, and Y floats with the rest of the UI. No-op at 640x480.
-                    ZoomSavedGame((S32)ModeDesiredX / 2 - 80, 10 + UI_VCENTER_OFS);
+                    // From where the list had its picture.
+                    ZoomSavedGame(zoomx, zoomy);
 
                     FlagFade = FALSE;
                     RestartRainSample = TRUE;

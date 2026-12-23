@@ -9,7 +9,8 @@
 #   3. New Game asks, on No, when the current save or the autosave is newer than every named one; No and Esc start
 #      nothing, Yes starts the intro. With a named save as new, or no current save,
 #      nothing is asked.
-#   4. Load Game opens today's list; Esc there comes back on Load Game, Enter loads the save.
+#   4. Load Game opens its page (test_menu_load_game.sh); Esc there comes back on Load Game, Enter
+#      loads the save.
 #   5. Over a game: Save Game is offered, Esc goes back to play, and the game after it is the one
 #      today's menu gives; a pad does the same. A setting stepped in Options, a page of the same menu, holds, and Esc
 #      from Options is back on Options Menu. Save Game opens today's list, and the save is written.
@@ -163,7 +164,7 @@ traced new_autosave 'ask new game' || fail "New Game did not ask though the auto
 
 # --- 4. Load Game ------------------------------------------------------------------------------
 [ "$(screens load_esc | sed 's/.*|//')" = "menu Game menu, cursor Load Game" ] || fail "Esc from the save list: '$(screens load_esc)'"
-traced load_esc 'load screen' || fail "Load Game did not open today's list"
+traced load_esc 'open page=Load game' || fail "Load Game did not open its page"
 grep -q 'Cube: 42 ' "$tmp/load.out" || fail "Load Game did not load the save"
 
 # --- 5. over a game ----------------------------------------------------------------------------
@@ -193,4 +194,4 @@ same_state cheat
 # --- 8. Quit -----------------------------------------------------------------------------------
 traced quit 'cursor Quit' || fail "Quit was not reached"
 
-pass "rows as today's, the same game after Resume and Esc, New Game asks only over unsaved play, Load and Save open today's lists, reel, Quit"
+pass "rows as today's, the same game after Resume and Esc, New Game asks only over unsaved play, Load opens its page and Save today's list, reel, Quit"

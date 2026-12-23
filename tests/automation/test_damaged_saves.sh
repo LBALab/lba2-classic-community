@@ -49,9 +49,12 @@ refused() { grep -q 'is cut short or damaged and cannot be loaded' "$tmp/$1/adel
 
 for sys in 0 1; do
     M="menu_system $sys\nwaitfor title\n"
-    # The list holds Anon1, then Pearl: Down and Enter is refused, Up and Enter loads.
+    # The list holds Anon1, then Pearl: Enter on Pearl is refused, Up and Enter loads. Today's
+    # opens on the first save, the new menu's page on the last.
+    pearl='key down 2\nwait 60 polls\n'
+    [ $sys = 1 ] && pearl=''
     boot "load$sys" "${M}key down 2\nwait 6 polls\nkey down 2\nwaitfor cursor Load Game\nkey enter 2\nwait 60 polls\n\
-key down 2\nwait 60 polls\nkey enter 2\nwait 60 polls\nonscreen\nkey up 2\nwait 60 polls\nkey enter 2\nwaitfor play\nstatus\n" \
+${pearl}key enter 2\nwait 60 polls\nonscreen\nkey up 2\nwait 60 polls\nkey enter 2\nwaitfor play\nstatus\n" \
         --boot title --tick 20 --exit &
     boot "resume$sys" "${M}waitfor cursor Resume Game\nkey enter 2\nwait 60 polls\nonscreen\nexit\n" --boot title --tick 20 --exit &
 done

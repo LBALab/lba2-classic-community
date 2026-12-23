@@ -782,8 +782,8 @@ static void DrawColumn() {
     S32 W = (S32)Host_LogicalW(), H = (S32)Host_LogicalH();
     const Place &t = Menu_Top();
     const Page &p = g_menuPages[t.page];
-    int shown[PAGE_ROWS_MAX];
-    const int count = Menu_ShownRows(t.page, shown);
+    int count;
+    const int *shown = Menu_ShownRows(t.page, &count);
     int cursor = Menu_Position(t.page, t.row);
 
     if (g_menuAsking) {
@@ -870,8 +870,8 @@ static void DrawWide() {
         // The question's answers in place of the rows.
         Menu_DrawAnswers("wide", x0, x1, Ui_Title(x0, x1, top, MenuText_In(g_menuAsking->title, Ui_Lang()), true), false);
     } else {
-        int shown[PAGE_ROWS_MAX];
-        const int n = Menu_ShownRows(t.page, shown);
+        int n;
+        const int *shown = Menu_ShownRows(t.page, &n);
         int cursor = Menu_Position(t.page, t.row);
         const U8 *pic = PagePicture();
         // The first game menu: the picture in the title's place and the rows under it, what

@@ -106,6 +106,8 @@ enum UiKey {
     KEY_PGUP,
     KEY_PGDN, // 0: More options' form; a window at a time (the pad's LB, RB)
     KEY_MORE, // Space, the pad's Y: the help's next window
+    KEY_HOME, // a save list's ends
+    KEY_END,
     KEY_COUNT
 };
 bool Host_Pressed(UiKey k);

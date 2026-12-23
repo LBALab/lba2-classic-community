@@ -492,20 +492,24 @@ stands](#where-it-stands) up to date, and an open question is closed by the PR t
   last because it writes files (decided 2026-12-22). The new menu takes the player's choice and
   hands it back as `DoGameMenu` does, by the row's text number, and `MainGameMenu` carries it out:
   starting, loading and resuming keep one path whichever menu is up, and today's menu stays whole.
-  The door is in `MainGameMenu`, then in play's Save and Load keys (`PERSO.CPP`).
+  The door is in `MainGameMenu` and play's Load key, then play's Save key (`PERSO.CPP`).
   - **The game menu**: done. Its rows are the ones `BuildGameMainMenu` gives today's, with the
     current save's picture and the product's name in the game font. Options is a page of the same
-    menu. Load game and Save game open today's screens until their pages come, as Keys and
+    menu. Save game opens today's screen until its page comes, as Keys and
     buttons does. New game asks when `current.lba` or the autosave is newer than every named
     save, by the files' times, so it holds after a restart, and over a game that cannot be saved
     just now. Left alone for a minute it plays the attract reel, and it
     takes the cheat codes, as today's does
     ([tests/automation/test_menu_game_menu.sh](../../tests/automation/test_menu_game_menu.sh)).
-  - **Load game**: the list made from the folder, with no limit of its own (the prototype's holds
+  - **Load game**: done, from the game menu and by play's Load key. The list is made from the
+    folder ([SOURCES/SAVELIST.CPP](../../SOURCES/SAVELIST.CPP)), with no limit of its own (the prototype's holds
     32 saves), each row holding its file, since two files can hold the same name; pictures,
     AUTOSAVE last, delete with its question; Page Up, Page Down, Home and End as today's list has.
-    A long automatic name is shown without its dash and seconds, and the save's own name is
-    left as it is (decided 2026-12-22; #737 may do more).
+    It opens on the save the game in play came from, else on its last row, as the prototype's does.
+    A long automatic name is shown without its dash and seconds, unless the save beside it would
+    then read the same, and the save's own name is left as it is (decided 2026-12-22; #737 may do
+    more). A save that cannot be loaded is refused, and the strip says so
+    ([tests/automation/test_menu_load_game.sh](../../tests/automation/test_menu_load_game.sh)).
   - **Save game**: with a keyboard, New save still takes a typed name; without one it is named
     automatically. Saving over a save keeps a typed name and names an automatic one afresh, and
     no longer renames (decided 2026-12-22). A save that fails says so, and the old file goes only

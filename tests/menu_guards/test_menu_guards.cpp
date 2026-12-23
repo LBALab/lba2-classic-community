@@ -1,12 +1,11 @@
-/* Host test: the menu loop's four guards (SOURCES/OPTIONS/OPTIONS_MENU.CPP), each forced once.
+/* Host test: the menu loop's guards (SOURCES/OPTIONS/OPTIONS_MENU.CPP), each forced once.
  *
  * Each is an assert, gone from a release build, with a guard behind it that says a problem in
  * the trace and carries on safely. No page the menu has can reach them, so a test makes the bad
  * page itself:
  *
  *   1. a row of a kind past RowType: a plain kind, and a kind set past RowType is not stored;
- *   2. a page of more rows than PAGE_ROWS_MAX: the rows past it are not shown, and the caller's
- *      buffer of PAGE_ROWS_MAX is not written past;
+ *   2. a page longer than any before it (a save list): every row is shown;
  *   3. a page opened eight pages deep: it is not opened, and the stack stays as it was;
  *   4. a page with no row the cursor can be on, empty or all group heads: no cursor row.
  *
@@ -75,25 +74,21 @@ static void RowOfNoKind() {
     saidProblem(before, "a kind set for row kind");
 }
 
-static void TooManyRows() {
-    enum { OVER = PAGE_ROWS_MAX + 5 };
-    static Row rows[OVER];
-    for (int i = 0; i < OVER; i++)
+static void LongPage() {
+    enum { SHORT = 3,
+           LONG = 400 };
+    static Row rows[LONG];
+    for (int i = 0; i < LONG; i++)
         rows[i].type = R_ACTION;
-    g_menuPages[P_MORE] = MakePage("long", rows, OVER);
-    struct {
-        int shown[PAGE_ROWS_MAX];
-        int canary;
-    } out;
-    out.canary = 0x5a5a5a5a;
+    int n;
+    g_menuPages[P_LOAD] = MakePage("list", rows, SHORT);
+    Menu_ShownRows(P_LOAD, &n);
+    check(n == SHORT, "a short page shows its rows");
+    g_menuPages[P_LOAD] = MakePage("list", rows, LONG);
     const int before = g_problems;
-    const int n = Menu_ShownRows(P_MORE, out.shown);
-    check(n == PAGE_ROWS_MAX, "a page past PAGE_ROWS_MAX shows PAGE_ROWS_MAX rows");
-    check(out.canary == 0x5a5a5a5a, "the shown rows stay inside PAGE_ROWS_MAX");
-    saidProblem(before, "shows more than");
-    const int again = g_problems;
-    Menu_ShownRows(P_MORE, out.shown);
-    check(g_problems == again, "the long page read again says nothing more");
+    const int *shown = Menu_ShownRows(P_LOAD, &n);
+    check(n == LONG && shown[LONG - 1] == LONG - 1, "a page grown to 400 rows shows them all");
+    check(g_problems == before, "a long page is no problem");
 }
 
 static void StackFull() {
@@ -139,13 +134,13 @@ static void NoCursorRow() {
 
 int main(void) {
     RowOfNoKind();
-    TooManyRows();
+    LongPage();
     StackFull();
     NoCursorRow();
     if (g_failures) {
         printf("%d failure(s)\n", g_failures);
         return 1;
     }
-    printf("PASS: the menu loop's four guards hold in a release build\n");
+    printf("PASS: the menu loop's guards hold in a release build\n");
     return 0;
 }

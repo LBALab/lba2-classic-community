@@ -40,7 +40,7 @@ const char *Game_PlayingWhat();
 
 // ── What the rows do ──
 void Game_New();
-void Game_Load(int save);  // a named save, or the autosave (save < 0)
+bool Game_Load(int save);  // a named save, or the autosave (save < 0); false: it cannot be loaded
 void Game_ResumeCurrent(); // current.lba, at a start
 int Game_Save(int over);   // a new save, or over one (over >= 0); returns its place in the list
 void Game_DeleteSave(int i);

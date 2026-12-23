@@ -14,6 +14,7 @@ MENU_HELP_GAME_SAVED	Game saved.	Partie sauvegardée.	Spiel gespeichert.	Partida
 MENU_HELP_LIST_AND	 and 	 et 	 und 	 y 	 e 	 e 
 MENU_HELP_LIST_AND_MORE	 and %d more	 et %d de plus	 und %d weitere	 y %d más	 e altri %d	 e mais %d
 MENU_HELP_PRESET_CHANGED	You changed some of its settings. Restore puts them back.	Vous avez changé certains de ses réglages. Rétablir les remet.	Einige Einstellungen geändert. Wiederherstellen setzt sie zurück.	Cambiaste algunos de sus ajustes. Restablecer los devuelve.	Hai cambiato alcune impostazioni. Ripristina le rimette.	Mudaste algumas definições. Repor volta a pô-las.
+MENU_HELP_SAVE_DAMAGED	This save is damaged.	Cette sauvegarde est endommagée.	Dieser Spielstand ist beschädigt.	Esta partida está dañada.	Questo salvataggio è danneggiato.	Esta gravação está danificada.
 MENU_HELP_UNDO_PUTS_BACK	Puts back what you had: %s.	Remet ce que vous aviez : %s.	Stellt wieder her, was Sie hatten: %s.	Devuelve lo que tenías: %s.	Rimette quello che avevi: %s.	Repõe o que tinha: %s.
 MENU_HELP_WHATS_NEW_LINE	What's new: Options.	Nouveautés : Options.	Neuigkeiten: Optionen.	Novedades: Opciones.	Novità: Opzioni.	Novidades: Opções.
 MENU_HELP_MORE_GROUP_AUTO_CAMERA	How the Auto camera follows you and frames the scene.	Comment la caméra Auto vous suit et cadre la scène.	Wie die Auto-Kamera Ihnen folgt und die Szene einrahmt.	Cómo te sigue la cámara Auto y encuadra la escena.	Come la telecamera Auto ti segue e inquadra la scena.	Como a câmara Auto te segue e enquadra a cena.

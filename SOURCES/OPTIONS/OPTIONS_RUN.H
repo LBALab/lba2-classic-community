@@ -24,11 +24,18 @@ enum {
     GAME_CHOICE_SAVE,
     GAME_CHOICE_OPTIONS,
     GAME_CHOICE_QUIT,
-    GAME_CHOICE_BACK = 1000, // Esc: back to the game in progress
-    GAME_CHOICE_REEL = 9998, // left alone, or Shift+D: the attract reel
-    GAME_CHOICE_NONE = 9999  // nothing to do: the menu opens again
+    GAME_CHOICE_BACK = 1000,       // Esc: back to the game in progress
+    GAME_CHOICE_LOAD_TAKEN = 9997, // a save chosen on Load game: GamePathname and PlayerName are its
+    GAME_CHOICE_REEL = 9998,       // left alone, or Shift+D: the attract reel
+    GAME_CHOICE_NONE = 9999        // nothing to do: the menu opens again
 };
 S32 Options_RunGameMenu(S32 inGame, S32 from);
+
+// Load game alone, over the game, for play's Load key: TRUE with GamePathname and PlayerName the
+// chosen save's, FALSE when the player went back or there is no save.
+S32 Options_RunLoadGame(void);
+// Where on screen the page's save picture was, for ZoomSavedGame.
+void Options_PicturePlace(S32 *x, S32 *y);
 
 // The More options page alone, from today's Advanced options; the screen is left as a page of
 // today's menu leaves it for the page under it.
