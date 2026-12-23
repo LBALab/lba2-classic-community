@@ -550,7 +550,11 @@ applies them:
 - **Dither.** Types 5 and 7 everywhere, and 11 and 15 outside the Z-buffered
   and NZW fillers, add the software's ordered dither to the light row, kept
   inside the 16 colours of the row it rounds to (a dithered highlight would
-  otherwise step into the next ramp's darkest colour).
+  otherwise step into the next ramp's darkest colour). Its 4x4 pattern, and
+  trame's every other pixel, count the target's rows up from its foot on both
+  backends: `gl_FragCoord.y` does in GL and runs down from the top under SDL3 GPU,
+  so the SDL3 GPU shader turns it over (`fragFromFoot`, with the target's
+  height in `uTargetH`).
 - **The dithered types' light.** Types 5, 7, 11 and 15 keep each corner's
   light between row 1 and just under row 14, in every filler bank
   (`Calc_DitherXSlopeFPU`, `Calc_TextureDitherXSlopeFPU`), which leaves the
@@ -612,6 +616,12 @@ game: the same `--dump-state` after the same inputs, the same picture on a
 second run, and a movie frame equal to software's byte for byte, since it has
 no 3D in it. A renderer that does not start on the machine is skipped by name;
 `LBA2_REQUIRE_GPU=1` fails it instead.
+
+`tests/automation/test_gpu_backends_match.sh` holds the two backends to each
+other: one outdoor frame, mostly dithered ground, drawn by OpenGL and by SDL3
+GPU, the same pixel by pixel but for a few drivers may round apart. The CLUT
+shader is written once per backend, so a rule that reaches only one of them
+shows there.
 
 ## Status
 
