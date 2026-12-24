@@ -230,6 +230,7 @@ PlatformInterface Interface() {
     api.input.open_gamepad = Uwp_OpenGamepad;
     api.input.close_gamepad = Uwp_CloseGamepad;
     api.input.gamepad_name = Uwp_GamepadName;
+    api.input.gamepad_kind = Uwp_GamepadKind;
     api.input.gamepad_button = Uwp_GamepadButton;
     api.input.gamepad_axis = Uwp_GamepadAxis;
     api.host.base_path = HostOs_BasePath;

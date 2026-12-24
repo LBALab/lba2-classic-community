@@ -53,6 +53,7 @@ uint32_t *Uwp_Gamepads(int32_t *count);
 PlatformGamepad *Uwp_OpenGamepad(uint32_t id);
 void Uwp_CloseGamepad(PlatformGamepad *pad);
 const char *Uwp_GamepadName(PlatformGamepad *pad);
+PlatformGamepadKind Uwp_GamepadKind(PlatformGamepad *pad);
 bool Uwp_GamepadButton(PlatformGamepad *pad, PlatformGamepadButton button);
 int16_t Uwp_GamepadAxis(PlatformGamepad *pad, PlatformGamepadAxis axis);
 

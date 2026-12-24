@@ -283,7 +283,10 @@ void InitAdeline(S32 argc, char *argv[]) {
     // ··········································································
     {
         InitJoystick();
-        Log_Info("Joystick   %s", JoystickGetName());
+        if (JoystickIsPresent())
+            Log_Info("Joystick   %s (%s)", JoystickGetName(), Joystick_KindName(JoystickGetKind()));
+        else
+            Log_Info("Joystick   %s", JoystickGetName());
     }
 
     // --- WINDOW ----------------------------------------------------------------

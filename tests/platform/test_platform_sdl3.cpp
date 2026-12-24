@@ -784,6 +784,53 @@ static void test_gamepad_button_axis_and_handle_mapping() {
     g_platform.input.shutdown_gamepads();
 }
 
+/* SDL's stand-in pads carry a vendor and a product, so the kinds are checked with no
+   hardware. A Switch pad is known whatever its name says. */
+static PlatformGamepadKind VirtualPadKind(const char *name, U16 vendor, U16 product) {
+    SDL_VirtualJoystickDesc description;
+    SDL_INIT_INTERFACE(&description);
+    description.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+    description.naxes = SDL_GAMEPAD_AXIS_COUNT;
+    description.nbuttons = PLATFORM_GAMEPAD_BUTTON_COUNT;
+    description.vendor_id = vendor;
+    description.product_id = product;
+    description.name = name;
+    const SDL_JoystickID id = SDL_AttachVirtualJoystick(&description);
+    PlatformGamepad *pad = id ? g_platform.input.open_gamepad(id) : NULL;
+    ASSERT_TRUE(pad != NULL);
+    const PlatformGamepadKind kind = g_platform.input.gamepad_kind(pad);
+    if (pad)
+        g_platform.input.close_gamepad(pad);
+    if (id)
+        SDL_DetachVirtualJoystick(id);
+    return kind;
+}
+
+static void test_gamepad_kinds() {
+    static const struct {
+        const char *name;
+        U16 vendor, product;
+        PlatformGamepadKind kind;
+    } pads[] = {
+        {"Xbox Wireless Controller", 0x045e, 0x0b13, PLATFORM_GAMEPAD_KIND_XBOX},
+        {"Xbox 360 Controller", 0x045e, 0x028e, PLATFORM_GAMEPAD_KIND_XBOX},
+        {"PS4 Controller", 0x054c, 0x09cc, PLATFORM_GAMEPAD_KIND_PLAYSTATION},
+        {"DualSense Wireless Controller", 0x054c, 0x0ce6, PLATFORM_GAMEPAD_KIND_PLAYSTATION},
+        {"Wireless Gamepad", 0x057e, 0x2009, PLATFORM_GAMEPAD_KIND_NINTENDO},
+        {"8BitDo SN30 Pro", 0x2dc8, 0x6001, PLATFORM_GAMEPAD_KIND_OTHER},
+        {"USB pad", 0x0079, 0x0006, PLATFORM_GAMEPAD_KIND_OTHER},
+    };
+    ASSERT_TRUE(g_platform.input.init_gamepads());
+    for (size_t i = 0; i < sizeof(pads) / sizeof(pads[0]); ++i)
+        ASSERT_EQ_INT(pads[i].kind, VirtualPadKind(pads[i].name, pads[i].vendor, pads[i].product));
+    /* The way to play as another pad with an Xbox one in hand (docs/CONTROLLER.md). */
+    SDL_SetHint(SDL_HINT_GAMECONTROLLERTYPE, "0x045e/0x0b13=PS5");
+    ASSERT_EQ_INT(PLATFORM_GAMEPAD_KIND_PLAYSTATION, VirtualPadKind(pads[0].name, pads[0].vendor, pads[0].product));
+    SDL_ResetHint(SDL_HINT_GAMECONTROLLERTYPE);
+    ASSERT_EQ_INT(PLATFORM_GAMEPAD_KIND_NONE, g_platform.input.gamepad_kind(NULL));
+    g_platform.input.shutdown_gamepads();
+}
+
 struct DialogCompletion {
     PlatformFolderDialog *dialog;
     int result;
@@ -857,6 +904,7 @@ int main() {
     RUN_TEST(test_host_directory_and_preference_ownership);
     RUN_TEST(test_diagnostic_callback_behavior);
     RUN_TEST(test_gamepad_button_axis_and_handle_mapping);
+    RUN_TEST(test_gamepad_kinds);
     RUN_TEST(test_dialog_worker_result_and_error_ownership);
     g_platform.window.destroy();
     RUN_TEST(test_surfaces);
