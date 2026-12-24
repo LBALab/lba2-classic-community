@@ -131,7 +131,8 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Menu system, the last row of Options, switches to the new menu, in place of
   the main menu, Load game, Save game and Options. The same row in the new menu,
   on Language and interface, switches back. The original menu stays the default.
-  In the console it is `menu_system`, in `lba2.cfg` `MenuSystem`. The new menu has the main menu (its title is
+  In the console it is `menu_system`, in `lba2.cfg` `MenuSystem`. The new menu
+  grows with the screen, its letters sharp at any size. It has the main menu (its title is
   the LBA 2 logo with a small cc, building in as in the 1997 intro; New Game asks
   first when the game in progress is not in a save of yours), a Load game page,
   which play's Load key opens too (each

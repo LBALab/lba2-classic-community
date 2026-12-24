@@ -1018,8 +1018,8 @@ void Options_GameScreen(GameScreen *out) {
     out->w = (unsigned)ModeDesiredX;
     out->h = (unsigned)ModeDesiredY;
     out->classic = out->at >= 0 && entries[out->at].classic;
-    // Native HD is not finished: above 480 rows the interface stays a 640x480 block and
-    // interiors draw at 640 (WIDESCREEN.md Phase 7). A size set off the list counts too.
+    // Native HD is not finished: above 480 rows today's menus and the rest of the interface stay a
+    // 640x480 block and interiors draw at 640 (WIDESCREEN.md Phase 7). A size set off the list counts too.
     out->unfinished = ModeDesiredY > 480;
 }
 bool Options_GameCanWindow(void) { return Window_SupportsWindowedMode(); }

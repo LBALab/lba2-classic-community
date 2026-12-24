@@ -341,9 +341,9 @@ void Look_ProductTitle(S32 x0, S32 x1, S32 firstRow) {
     DrawLogo((x0 + x1 + 1) / 2, firstRow - ROW_PITCH, firstRow - LOGO_ROW_GAP - 1, true);
 }
 
-// The mouse pointer is in the frame already, and belongs over the logo and the letters: its pixels are taken out,
-// the canvas's with them, so that a pointer moving is not something drawn over the logo, and are
-// put back when the logo is painted.
+// The mouse pointer is in the frame already, and belongs over the logo and the letters: its pixels
+// are taken out, the canvas's with them, so that a pointer moving is not something drawn over the
+// logo, and are put back when the logo is painted.
 enum { POINTER_ROOM = 64 * 64 };
 struct PointerPixels {
     T_BOX box; // x1, y1 past the end
