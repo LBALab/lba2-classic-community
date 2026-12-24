@@ -427,7 +427,10 @@ S32 Control_WriteUncarried(char *out, size_t n);
    the run's own to hand back. All or nothing: returns 0 for a header that does not
    carry the whole set, which is every recording written before it existed, and installs
    nothing in that case. Idempotent, so a re-arm does not overwrite the held copy with
-   the values it installed last time. */
+   the values it installed last time.
+
+   The camera's unsaved state goes with them, both ways, and is not part of the answer: a
+   header without `state.camera` leaves this run's where it is. */
 S32 Control_InstallUncarried(const char *hdr);
 
 /* Hand the run's own back. A no-op if nothing is held. */

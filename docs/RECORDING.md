@@ -410,6 +410,7 @@ wrong.
 | UI release latch | `input.menu_suppressed` carries directions suppressed until release, so starting replay does not discard an unsuppressed first UI press |
 | UI input samples | From format 17, poll flag `0x10` carries one byte when fixed UI directions or console isolation change. This preserves held directions hidden from the gameplay key stream while the console is open, including its closing frame; replay keeps them suppressed until release |
 | A savegame at each end | Where the session started, and where it finished. Both inside the file |
+| What no savegame holds of the state it began in | The `state.` lines: the open modal's, the fade's, and what the camera remembers between two frames |
 | An FNV-1a digest of simulation state, per tick | Scene, hero, camera, the other actors, the open modal, and all 336 script variables |
 | A keyframe of named state, every 32 ticks | The digest says *when* a replay stopped matching; this says *what* moved |
 | Every value the digest mixes, per tick, with `--record-telemetry` or `rec start verbose` | The keyframe names 23 fields. This names all of them, so a divergence in another actor or a script variable is named too |
@@ -615,13 +616,18 @@ passed. A replay made to diverge deliberately reports the same divergence either
 
 The limits below are unaffected by it.
 
-**A deep exterior save can diverge at tick 0, and `--load` is not what decides it.** The camera
-fields the digest mixes -- `BetaCam` and `VueOffsetX/Y/Z` -- come out differently from the
-recorder's own deferred reload than from a cold load of the same savegame bytes, so a recording
-made mid-session in a deep exterior scene reports a tick 0 mismatch in them and never converges
-(issue #642). It fires whether or not the replay is given a `--load`, and an early-game save does
-not show it, which is why the shipped fixtures never see it. Nothing in the file is wrong: the same
-bytes read two ways.
+**The camera remembers what no savegame holds, so the file carries it.** A load gives a replay the
+recording's view, and the first frame after it works on from there with what the camera remembered
+from before the load: whether something other than the player set its pitch, whether it has already
+been recentred for a hero hidden behind the scenery, and what the Auto camera eases from (the
+player's zoom, the yaw it is turning to, the ground lift, the last view it showed). A replay that
+starts on its own turns the same view another way: at tick 0 in `AlphaCam` and `VueOffsetX/Y/Z` with
+the hero behind something, or some dozens of ticks in, by the unit an ease had left over (issue
+#642). The world hash matches throughout, since all of this is the view's.
+
+The header's `state.camera` line holds those values, and a replay installs them where it begins and
+gives the run its own back when it ends. A recording made before that line has none of them and is
+replayed on this run's, so its view hash can differ where nothing else does.
 
 **Some settings have to match, and they are not in the save, so a replay borrows them.** Left to
 the live config, a setting edited between recording and replay reads as the simulation diverging.

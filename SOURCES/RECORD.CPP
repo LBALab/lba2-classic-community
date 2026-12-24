@@ -2167,6 +2167,7 @@ static int mode_line_ignored(const char *line) {
         "state.choices=",
         "state.fade=",
         "state.blackpal=",
+        "state.camera=",
         "mode.verbose=", /* telemetry is diagnosis, and does not reach the simulation */
         /* Provenance, not contract. A cross-platform replay is the point, so this line
            differing is the expected case; the `numeric.` lines are what decide whether
