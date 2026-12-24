@@ -1524,11 +1524,11 @@ S32 Calc_TextureZGouraudLeftSlopeFPU(U32 fillType, S32 diffX, S32 diffY, Struc_P
     S32 lightA = PtA->Pt_Light & 0xFFFF;
     S32 lightB = PtB->Pt_Light & 0xFFFF;
 
-    S32 gouraudB = (lightB << 8) + 0x8000;
-    S32 gouraudA = (lightA + 0x80) << 8;
-    S32 diffLight = gouraudA - gouraudB;
+    S32 gouraudA = (lightA << 8) + 0x8000;
+    S32 gouraudB = (lightB + 0x80) << 8;
+    S32 diffLight = gouraudB - gouraudA;
 
-    Fill_CurGouraudMin = gouraudB;
+    Fill_CurGouraudMin = gouraudA;
 
     volatile X87_REAL inv_dY = (X87_REAL)1.0 / (X87_REAL)diffY;
 

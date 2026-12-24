@@ -183,7 +183,6 @@ S32 Filler_TextureZ(U32 nbLines, U32 fillCurXMin, U32 fillCurXMax) {
     if (patch == 0) {
         Fill_Patch = patch;
 
-        POLYTEXZ_PtrCLUT = Fill_Color.Ptr;
         POLYTEXZ_PtrMapPatch = PtrMap;
         POLYTEXZ_RepMaskPatch = RepMask;
         POLYTEXZ_RepMask2 = RepMask;
@@ -259,12 +258,8 @@ S32 Filler_TextureZ(U32 nbLines, U32 fillCurXMin, U32 fillCurXMax) {
                 }
 
                 do {
-                    mapIndex = (mapIndex & 0xFFFFFF00) | POLYTEXZ_PtrMapPatch[mapIndex];
+                    POLYTEXZ_PtrLog[offset] = POLYTEXZ_PtrMapPatch[mapIndex];
                     mapV_mapU += incV_incU;
-                    mapIndex &= 0xFF;
-
-                    mapIndex = (mapIndex & 0xFFFFFF00) | POLYTEXZ_PtrCLUT[mapIndex];
-                    POLYTEXZ_PtrLog[offset] = mapIndex & 0xFF;
 
                     mapIndex = mapV_mapU >> 16;
                     mapIndex = (mapIndex & 0xFFFFFF00) | ((mapV_mapU >> 8) & 0xFF);
