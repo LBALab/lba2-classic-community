@@ -1655,6 +1655,7 @@ static void SceneKeep_Resume(void) {
 void ChangeCube() {
     T_OBJET *ptrobj = &ListObjet[NUM_PERSO];
     S32 oldcube;
+    S32 oldpalette;
     S32 flagload;
     S32 resume;
 
@@ -1665,6 +1666,7 @@ void ChangeCube() {
 
     oldcube = NumCube;
     NumCube = NewCube;
+    oldpalette = IdxPalette;
 
     // cubetrace: log the cube-to-cube flow as it happens, so a playthrough (or the demo reel)
     // traces out the game's progression map. `-1` old cube is a fresh load/new game.
@@ -1833,6 +1835,13 @@ void ChangeCube() {
             FlagFade = TRUE;
         } else if (FlagBlackPal AND !FlagFade) {
             FlagPal = TRUE;
+        } else if (IdxPalette != oldpalette AND !FlagFade) {
+            /* No fade brings this scene's palette in, and the screen has
+               another one. The game's own ways between outdoor scenes of
+               different colours fade or play a video; the console's `cube`
+               does neither. Synced here and not through FlagPal, which
+               AffScene takes up only after presenting the scene once. */
+            PaletteSync(PtrPal);
         }
     }
 
