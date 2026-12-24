@@ -659,6 +659,12 @@ static S32 FollowCamNeededPitch(T_OBJ_3D *ptr3d) {
  * (an orbit, the pan keys, the quarter-turn key, a script) is kept, so the
  * player still turns the camera and only the hero no longer does.
  *
+ * With the setting off it is taken out only while the player orbits, the
+ * follow-through included. The orbit's lerp is tight on the target, so the turn
+ * would reach the camera whole and outrun the stick; taken out, the stick alone
+ * decides which way the camera goes and how fast. The follow resumes from the
+ * offset the player lets go at.
+ *
  * Only across consecutive updates. After a frame without one (a camera zone, a
  * cutscene, a building) or a cut, the offset is taken as it stands: whoever had
  * the view has set it for the facing the hero has now.
@@ -671,14 +677,12 @@ static S32 FollowCamNeededPitch(T_OBJ_3D *ptr3d) {
 static void FollowCamWorldAnchorStep(T_OBJ_3D *ptr3d, S32 consecutive) {
     S32 heroBeta = ptr3d->Beta & 4095;
 
-    if (FollowCamWorldAnchor) {
-        if (consecutive)
-            AddBetaCam = (AddBetaCam - (heroBeta - FollowCamAnchorHeroBeta)) & 4095;
+    if (consecutive AND(FollowCamWorldAnchor OR ManualCameraOrbitActive))
+        AddBetaCam = (AddBetaCam - (heroBeta - FollowCamAnchorHeroBeta)) & 4095;
 
-        if (FollowCamLoan & FOLLOW_CAM_LOAN_YAW) {
-            FollowCamLentPan = FollowCamPanForAngle(FollowCamTargetBetaFor(FollowCamLentPan, FollowCamLentHeroBeta), heroBeta);
-            FollowCamLentHeroBeta = heroBeta;
-        }
+    if (FollowCamWorldAnchor AND(FollowCamLoan & FOLLOW_CAM_LOAN_YAW)) {
+        FollowCamLentPan = FollowCamPanForAngle(FollowCamTargetBetaFor(FollowCamLentPan, FollowCamLentHeroBeta), heroBeta);
+        FollowCamLentHeroBeta = heroBeta;
     }
 
     FollowCamAnchorHeroBeta = heroBeta;

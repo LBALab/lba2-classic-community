@@ -187,6 +187,8 @@ The zoom is per session: `FollowCamBaseDist` is neither persisted nor a cvar. On
 
 `cam_world_anchor` (cfg `FollowCamWorldAnchor`, on by default, with `cam_hold_angle 0`) changes what the horizontal angle is held against. Off, the camera aims behind the hero offset by `AddBetaCam`, so his turns turn the camera. On, each update takes the hero's turn since the previous update back out of `AddBetaCam`, leaving the target fixed in the world. Whatever else wrote the offset (an orbit, `[` / `]`, the quarter-turn key, a script) is kept.
 
+While `ManualCameraOrbitActive` is up the turn is taken out with the setting off as well. An orbit's lerp is tight on the target, so his turn, some 30 units a step against the 18 of a full stick at the default sensitivity, would otherwise carry the camera his way against the stick (#731). The offset the player lets go at is what the follow resumes from: held with `cam_hold_angle 1`, drifting home after `cam_recenter_delay` without it.
+
 | | `cam_hold_angle 0` | `cam_hold_angle 1` |
 |---|---|---|
 | anchor off | back behind him on the clock, following every turn | the offset kept, turning with him |
