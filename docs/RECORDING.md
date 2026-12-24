@@ -760,10 +760,10 @@ Recordings made before those fixes still diverge where the console was opened: t
 in the file, and no replay reproduces it.
 
 Worth knowing about the coverage: `--exec-at` writes a command straight after the tick record, so
-the automation fixture exercises the harness layout and not this one. The console layout cannot be
-produced headlessly, because the toggle is an SDL key event. It is covered by a real recorded
-session that opens the console, types, closes it and plays on, which replays with no mismatch and
-no clock drift.
+a fixture driven by it exercises the harness layout and not this one. The console layout comes from
+`key`, whose presses reach the console as key events:
+[test_console_close_keys.sh](../tests/automation/test_console_close_keys.sh) opens the console,
+types a command, runs it with Enter and plays on, and replays that with no mismatch.
 
 ### Where a replayed command runs
 
@@ -785,9 +785,9 @@ early, above `Timer_FixedDtAdvance` rather than below it. That is invisible to a
 spend clock -- `teleport actor 1`, `varcube 0 7` and `behaviour 2` all replay clean over 301 ticks
 with it -- and a modal sees it, because a modal's inner loop presents and every present is a step:
 `ui inventory` at tick 60 diverges at tick 61, `sim.carry` one 16 ms sub-step apart. A console
-command lands a whole tick late, which any verb that moves the digest can see. The console cannot be
-driven headlessly, so that half is measured through the control socket, which issues from the present
-path and writes into the same layout: `varcube 0 7` recorded at tick 155 ran at 156, and the digest
+command lands a whole tick late, which any verb that moves the digest can see. That half was
+measured through the control socket, which issues from the present path and writes into the same
+layout: `varcube 0 7` recorded at tick 155 ran at 156, and the digest
 failed at 155 -- the same verb that is clean in the other layout.
 
 `cube` sees neither, and that is the control that names the mechanism rather than merely agreeing
