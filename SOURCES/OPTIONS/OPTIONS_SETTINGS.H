@@ -120,6 +120,12 @@ enum {
     S_SCALING,
     S_ASK_OVERWRITE,
     S_MENU_SYSTEM,
+    // lba2cc's camera rows, one pair for each device, in place of the prototype's Invert camera
+    // and Camera speed (open question 3, settled 2026-12-24).
+    S_MOUSE_INVERT,
+    S_MOUSE_SPEED,
+    S_STICK_INVERT,
+    S_STICK_SPEED,
     S_COUNT
 };
 

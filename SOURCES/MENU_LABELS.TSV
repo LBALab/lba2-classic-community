@@ -151,5 +151,9 @@ MENU_LABEL_KEYS_BUTTONS	Keys and buttons	Touches et boutons	Tasten und Knöpfe	T
 MENU_LABEL_OUTDOORS_CAMERA	Outdoors camera	Caméra extérieure	Kamera draußen	Cámara exterior	Telecamera esterni	Câmara exterior
 MENU_LABEL_INDOORS_CAMERA	Indoors camera	Caméra intérieure	Kamera drinnen	Cámara interior	Telecamera interni	Câmara interior
 MENU_LABEL_MOVIE_CAMERA	Movie camera	Caméra cinéma	Filmkamera	Cámara de cine	Telecamera cinema	Câmara de cinema
+MENU_LABEL_INVERT_MOUSE	Invert mouse	Inverser la souris	Maus umkehren	Invertir ratón	Inverti mouse	Inverter rato
+MENU_LABEL_MOUSE_SPEED	Mouse speed	Vitesse de la souris	Maustempo	Velocidad del ratón	Velocità mouse	Velocidade do rato
+MENU_LABEL_INVERT_STICK	Invert stick	Inverser le stick	Stick umkehren	Invertir stick	Inverti stick	Inverter analógico
+MENU_LABEL_STICK_SPEED	Stick speed	Vitesse du stick	Sticktempo	Velocidad del stick	Velocità stick	Velocidade do analógico
 MENU_LABEL_AUTO	Auto	Auto	Auto	Auto	Auto	Auto
 MENU_LABEL_CAMERA_ORIGINAL	camera|Original	Originale	Original	Original	Originale	Original

@@ -23,6 +23,7 @@
 #include "../HQR_NAMES.H"
 #include "../INPUT.H" /* MyKey */
 #include "../INVENT.H"
+#include "../JOYSTICK.H" /* JoystickIsPresent */
 #include "../MESSAGE.H"
 #include "../RES_MENU.H"   /* Display_BuildEntries */
 #include "../RES_SWITCH.H" /* DisplayFullScreen */
@@ -35,6 +36,7 @@
 #include <SVGA/PLOT.H>
 #include <SVGA/SCREEN.H>
 #include <SYSTEM/FASTCPY.H>
+#include <SYSTEM/MOUSE.H> /* Mouse_IsPresent */
 #include <SYSTEM/STRING.H>
 #include <SYSTEM/WINDOW.H> /* Window_SupportsWindowedMode */
 
@@ -1024,6 +1026,8 @@ void Options_GameScreen(GameScreen *out) {
     out->unfinished = ModeDesiredY > 480;
 }
 bool Options_GameCanWindow(void) { return Window_SupportsWindowedMode(); }
+bool Options_GameHasMouse(void) { return Mouse_IsPresent(); }
+bool Options_GameHasPad(void) { return JoystickIsPresent() != 0; }
 bool Options_GameVSync(void) { return GameMenu_VSync() != 0; }
 void Options_GameToggleVSync(void) { GameMenu_ToggleVSync(); }
 extern S32 FlagMenuMouse; // GLOBAL.CPP, as DebugFps

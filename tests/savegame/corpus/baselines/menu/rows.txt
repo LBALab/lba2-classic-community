@@ -57,21 +57,31 @@ cfg MusicVolume: 127 -> 119
 cfg ReverseStereo: 0 -> 1
 cfg WaveVolume: 127 -> 119
 # Controls and camera
-rows Keys and buttons,Outdoors camera,Indoors camera,Movie camera
+rows Keys and buttons,Outdoors camera,Indoors camera,Movie camera,Invert mouse,Mouse speed,Invert stick,Stick speed
 ## right
 set cam_out=Auto
 set cam_in=Auto
 set movie_cam=Off
+set mouse_invert=On
+set mouse_speed=5
 cfg AllCameras: 1 -> 0
 cfg FollowCamera: 0 -> 1
 cfg FollowCameraInterior: 0 -> 1
+cfg MouseInvertY: 0 -> 1
+cfg MouseSensitivityX: 4 -> 5
+cfg MouseSensitivityY: 4 -> 5
 ## left
 set cam_out=Auto
 set cam_in=Auto
 set movie_cam=Off
+set mouse_invert=On
+set mouse_speed=3
 cfg AllCameras: 1 -> 0
 cfg FollowCamera: 0 -> 1
 cfg FollowCameraInterior: 0 -> 1
+cfg MouseInvertY: 0 -> 1
+cfg MouseSensitivityX: 4 -> 3
+cfg MouseSensitivityY: 4 -> 3
 # Advanced and reset
 rows Fix retail bugs,Ask before overwriting,More options,Console
 ## right

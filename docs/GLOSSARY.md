@@ -90,6 +90,8 @@ take one name for every surface.
 | Menu system | Menu system: Original / lba2cc | `MenuSystem` | `menu_system` | `MenuSystemChoice` (enum `MenuSystem`) |
 | Window fullscreen | Fullscreen / Windowed | `DisplayFullScreen` | `gfx_fullscreen` | `DisplayFullScreen` |
 | Movie camera | Movie camera: On / Off | `AllCameras` | `movie_camera` | `AllCameras` |
+| Camera by mouse | Invert mouse: On / Off, Mouse speed: 1 to 10 / Custom | `MouseInvertY`, `MouseSensitivityX`, `MouseSensitivityY` | `cam_mouse_invert`, `cam_mouse_x`, `cam_mouse_y` | `MouseCameraInvertY`, `MouseCameraSensX`, `MouseCameraSensY` |
+| Camera by stick | Invert stick: On / Off, Stick speed: 1 to 10 / Custom | `GamepadCameraInvertY`, `GamepadCameraSensX`, `GamepadCameraSensY` | `cam_stick_invert`, `cam_stick_x`, `cam_stick_y` | `GamepadCameraInvertY`, `GamepadCameraSensX`, `GamepadCameraSensY` |
 | Video size | Movies at original size / Movies fit to screen | `FullScreen` | `gfx_movie_size` | `VideoFullScreen` |
 
 ## World
