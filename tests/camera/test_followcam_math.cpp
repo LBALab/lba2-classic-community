@@ -9,6 +9,8 @@
 #include "FOLLOWCAM_CFG.H" /* the constants the engine actually runs with */
 #include "FOLLOWCAM_MATH.H"
 #include "test_harness.h"
+#include <math.h>
+#include <stdlib.h>
 
 #define TURN 4096
 /* Taken from the config header rather than repeated here: the interesting failures are what
@@ -551,6 +553,99 @@ static void test_timed_ease_arrives_with_no_floor_asked_for(void) {
     ASSERT_EQ_INT(0, left);
 }
 
+/* What the look-at point trails by has a direction, and closes along it: from any lag, at any frame
+ * time and time constant, every axis arrives on the same update, no step is away from the target or
+ * past it, and the way there is a straight line to within a unit. */
+static void test_vector_ease_goes_straight_and_lands_every_axis_together(void) {
+    static const S32 lags[][3] = {{1500, 0, -125}, {-125, 0, 1500}, {-700, 300, 700}, {3, -2000, 40}, {0, 0, -250}, {1, 1, 1}};
+    static const S32 dts[] = {2, 7, 16, 33, 100};
+    static const S32 taus[] = {50, 300, 600, 1200, 5000};
+    S32 l, d, t;
+    S32 bad = 0;
+
+    for (l = 0; l < (S32)(sizeof(lags) / sizeof(lags[0])); l++) {
+        double fx = lags[l][0], fy = lags[l][1], fz = lags[l][2];
+        double from = sqrt(fx * fx + fy * fy + fz * fz);
+
+        for (d = 0; d < (S32)(sizeof(dts) / sizeof(dts[0])); d++) {
+            for (t = 0; t < (S32)(sizeof(taus) / sizeof(taus[0])); t++) {
+                S32 lag[3] = {lags[l][0] * 1000, lags[l][1] * 1000, lags[l][2] * 1000};
+                double was = from;
+                S32 updates = 0;
+
+                while (lag[0] || lag[1] || lag[2]) {
+                    double x, y, z, along, off;
+                    S32 a;
+
+                    FollowCamEaseVectorMs(&lag[0], &lag[1], &lag[2], dts[d], taus[t], FOLLOW_CAM_TARGET_MIN_RATE);
+                    x = lag[0] / 1000.0, y = lag[1] / 1000.0, z = lag[2] / 1000.0;
+                    /* Along the line it started on, and beside it. */
+                    along = (x * fx + y * fy + z * fz) / from;
+                    off = sqrt(fabs(x * x + y * y + z * z - along * along));
+                    if (along < 0 || along >= was || off > 1 || ++updates > 100000)
+                        bad++;
+                    was = along;
+                    /* No axis is home while another is more than a unit away. */
+                    for (a = 0; a < 3; a++) {
+                        if (lags[l][a] && !lag[a] && along > from / abs(lags[l][a]))
+                            bad++;
+                    }
+                    if (bad)
+                        break;
+                }
+            }
+        }
+    }
+    ASSERT_EQ_INT(0, bad);
+}
+
+/* The control for the test above, on a lag from a play test (1500 by -125 at 600 ms): with an ease
+ * per axis the short one is home more than half a second before the long one. Together they take as
+ * long as their length does on its own. */
+static void test_vector_ease_takes_the_time_of_its_length(void) {
+    static const S32 dts[] = {7, 16, 33};
+    S32 i;
+
+    for (i = 0; i < 3; i++) {
+        S32 dt = dts[i];
+        S32 x = 1500, z = -125, length = 1505; /* the two eased apart, and their length */
+        S32 carryX = 0, carryZ = 0, carry = 0;
+        S32 lagX = 1500 * 1000, lagY = 0, lagZ = -125 * 1000;
+        S32 xMs = 0, zMs = 0, lengthMs = 0, vectorMs = 0;
+
+        while (x || z) {
+            xMs += x ? dt : 0;
+            zMs += z ? dt : 0;
+            x += FollowCamEaseStepMs(-x, dt, 600, FOLLOW_CAM_TARGET_MIN_RATE, &carryX);
+            z += FollowCamEaseStepMs(-z, dt, 600, FOLLOW_CAM_TARGET_MIN_RATE, &carryZ);
+        }
+        while (length) {
+            length -= FollowCamEaseStepMs(length, dt, 600, FOLLOW_CAM_TARGET_MIN_RATE, &carry);
+            lengthMs += dt;
+        }
+        while (lagX || lagZ) {
+            FollowCamEaseVectorMs(&lagX, &lagY, &lagZ, dt, 600, FOLLOW_CAM_TARGET_MIN_RATE);
+            vectorMs += dt;
+        }
+        ASSERT_TRUE(xMs - zMs > 500);
+        ASSERT_TRUE(abs(vectorMs - lengthMs) <= dt);
+    }
+}
+
+/* No time gone by moves nothing, and a lag of nothing stays nothing. */
+static void test_vector_ease_waits_without_time_and_stays_home(void) {
+    S32 x = 1500000, y = 0, z = -125000;
+
+    FollowCamEaseVectorMs(&x, &y, &z, 0, 600, FOLLOW_CAM_TARGET_MIN_RATE);
+    ASSERT_EQ_INT(1500000, x);
+    ASSERT_EQ_INT(-125000, z);
+    x = z = 0;
+    FollowCamEaseVectorMs(&x, &y, &z, 16, 600, FOLLOW_CAM_TARGET_MIN_RATE);
+    ASSERT_EQ_INT(0, x);
+    ASSERT_EQ_INT(0, y);
+    ASSERT_EQ_INT(0, z);
+}
+
 /* A blend into or out of a scripted shot starts on the view it leaves and ends on the one it
  * goes to, exactly, and never goes outside the two on the way. Eased in and out: it starts and
  * stops slowly, and is half way at half time. */
@@ -612,6 +707,9 @@ int main(void) {
     RUN_TEST(test_timed_ease_lands_exactly_and_never_overshoots);
     RUN_TEST(test_timed_ease_waits_without_time_and_survives_bad_settings);
     RUN_TEST(test_timed_ease_arrives_with_no_floor_asked_for);
+    RUN_TEST(test_vector_ease_goes_straight_and_lands_every_axis_together);
+    RUN_TEST(test_vector_ease_takes_the_time_of_its_length);
+    RUN_TEST(test_vector_ease_waits_without_time_and_stays_home);
     RUN_TEST(test_blend_weight_starts_ends_and_rises);
     RUN_TEST(test_blend_values_take_the_short_way_and_do_not_overflow);
     RUN_TEST(test_iso_step_never_passes_the_target);

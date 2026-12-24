@@ -5,7 +5,7 @@
 #                  place of the per-frame lerp. The turn takes the time the setting says, lands
 #                  on its target, and takes that time whatever an update's length is.
 #   cam_target_ms  the point the camera looks at trails the spot ahead of the hero and closes on
-#                  it, where otherwise it is pinned to him.
+#                  it, where otherwise it is pinned to him. It goes there in a straight line.
 #
 # What "whatever an update's length is" needs to be tested against is not the frame rate. The
 # simulation runs in fixed steps of FixedTimestep milliseconds (16 by default) and the camera's
@@ -159,6 +159,30 @@ read -r trail_walked trail_far trail_last <<< "$(walk_shape "$work/trail.log")"
 [ "$trail_last" -eq 0 ] \
     || fail "with cam_target_ms 300 the look-at point was still $trail_last units behind long after the hero stopped"
 
+# The trail has a direction and closes along it: after he stops, both axes come home together. Each
+# eased on its own, the shorter one lands long before the other and the view slides the rest of the
+# way along a world axis.
+walk_run "$work/settle.log" 600
+
+# landing <log> -- "<x trail when he stops> <z trail> <what is left of the other when one is home>".
+# With the turn on the per-frame lerp the spot stands still once he does, so the look-at point's
+# last place is the spot.
+landing() {
+    cam_tsv "$1" | awk '
+        function mag(v) { return v < 0 ? -v : v }
+        NR == 1 { for (i = 1; i <= NF; i++) col[$i] = i; next }
+        { n++; x[n] = $col["vx"]; z[n] = $col["vz"]; if ($col["moving"] == 1) stopped = n }
+        END {
+            for (i = stopped; i <= n && x[i] != x[n] && z[i] != z[n]; i++) ;
+            print mag(x[stopped] - x[n]), mag(z[stopped] - z[n]), mag(x[i] - x[n]) + mag(z[i] - z[n]) }'
+}
+read -r settle_x settle_z settle_left <<< "$(landing "$work/settle.log")"
+
+[ "$settle_x" -ge 50 ] && [ "$settle_z" -ge 50 ] \
+    || fail "the look-at point trailed by $settle_x and $settle_z units along the two axes when he stopped: not a diagonal, so the next check proves nothing"
+[ "$settle_left" -le $(( (settle_x + settle_z) / 20 )) ] \
+    || fail "the look-at point trailed by $settle_x by $settle_z units, and with one axis home the other had $settle_left to go: the last stretch runs along a world axis"
+
 # Walking across the seam between two outdoor scenes renumbers the world under the hero. What the
 # look-at point trails by has to come through unchanged: kept as a place, it would be a scene's
 # width away on the far side.
@@ -200,4 +224,4 @@ read -r seam_before seam_after seam_seen seam_zone <<< "$(awk '
 [ "$seam_after" -eq "$seam_before" ] \
     || fail "the look-at point trailed by $seam_before units before the seam and $seam_after after it"
 
-pass "turn within 5%: lerp $lerp_ms ms resting $lerp_rest short ($lerp33_ms ms at 33 ms updates), cam_ease_ms 300 $ease_ms ms on target ($ease33_ms ms at 33 with the step off, $ease7_ms at 7 ms frames), 600 $pace_ms ms; look-at point trails $trail_far units walking and closes to 0, $seam_before kept across the seam"
+pass "turn within 5%: lerp $lerp_ms ms resting $lerp_rest short ($lerp33_ms ms at 33 ms updates), cam_ease_ms 300 $ease_ms ms on target ($ease33_ms ms at 33 with the step off, $ease7_ms at 7 ms frames), 600 $pace_ms ms; look-at point trails $trail_far units walking and closes to 0, a trail of $settle_x by $settle_z with $settle_left left on one axis when the other is home, $seam_before kept across the seam"

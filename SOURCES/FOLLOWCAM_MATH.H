@@ -164,6 +164,42 @@ static inline S32 FollowCamEaseValue(S32 value, S32 target, S32 divisor, S32 min
     return value + FollowCamRotStep(target - value, divisor, minStep);
 }
 
+/* Integer square root, rounded down, one bit a turn: 32 turns whatever the value. */
+static inline S64 FollowCamSqrt(U64 v) {
+    U64 root = 0;
+    U64 bit = (U64)1 << 62;
+
+    while (bit > v)
+        bit >>= 2;
+    while (bit != 0) {
+        if (v >= root + bit) {
+            v -= root + bit;
+            root = (root >> 1) + bit;
+        } else {
+            root >>= 1;
+        }
+        bit >>= 2;
+    }
+    return (S64)root;
+}
+
+/* How much of a distance of `left` thousandths of a unit the ease below closes in
+ * `dtMs` (above 0): its share, no less than `minPerSec` gives, no more than all of it. */
+static inline S64 FollowCamEaseLength(S64 left, S32 dtMs, S32 tauMs, S32 minPerSec) {
+    S64 move, least;
+
+    if (tauMs < 1)
+        tauMs = 1;
+    if (minPerSec < 1)
+        minPerSec = 1; /* with no floor at all a small enough move is no thousandths, for ever */
+
+    move = left * 2 * dtMs / ((S64)tauMs * 2 + dtMs);
+    least = (S64)minPerSec * dtMs; /* units a second times milliseconds is thousandths of a unit */
+    if (move < least)
+        move = least;
+    return (move > left) ? left : move;
+}
+
 /* One update of an ease paced by the clock: how far to move toward a target
  * `diff` away, `dtMs` after the previous update, with a time constant of
  * `tauMs`.
@@ -192,7 +228,7 @@ static inline S32 FollowCamEaseValue(S32 value, S32 target, S32 divisor, S32 min
  * No time, no move: a `dtMs` of 0 is the update running twice on one reading of
  * the clock, or the first update after the clock was restarted. */
 static inline S32 FollowCamEaseStepMs(S32 diff, S32 dtMs, S32 tauMs, S32 minPerSec, S32 *carry) {
-    S64 want, least;
+    S64 want;
     S32 step;
 
     if (diff == 0) {
@@ -201,21 +237,14 @@ static inline S32 FollowCamEaseStepMs(S32 diff, S32 dtMs, S32 tauMs, S32 minPerS
     }
     if (dtMs <= 0)
         return 0;
-    if (tauMs < 1)
-        tauMs = 1;
-    if (minPerSec < 1)
-        minPerSec = 1; /* with no floor at all a small enough move is no thousandths, for ever */
 
     /* What was carried belongs to a move in the direction it was carried in. */
     if ((diff > 0 && *carry < 0) || (diff < 0 && *carry > 0))
         *carry = 0;
 
-    want = (S64)diff * 1000 * 2 * dtMs / ((S64)tauMs * 2 + dtMs);
-    least = (S64)minPerSec * dtMs; /* units a second times milliseconds is thousandths of a unit */
-    if (diff > 0 && want < least)
-        want = least;
-    if (diff < 0 && want > -least)
-        want = -least;
+    want = FollowCamEaseLength((diff < 0 ? -(S64)diff : diff) * 1000, dtMs, tauMs, minPerSec);
+    if (diff < 0)
+        want = -want;
 
     want += *carry;
     step = (S32)(want / 1000);
@@ -227,6 +256,27 @@ static inline S32 FollowCamEaseStepMs(S32 diff, S32 dtMs, S32 tauMs, S32 minPerS
     }
 
     return step;
+}
+
+/* The same ease for a distance with a direction: what is left along each axis, in
+ * thousandths of a unit, shrinks by one share taken of the length of the three
+ * together. Eased apart, an axis with less to go comes down to the slowest speed
+ * and lands while the others are still on their way, and the last stretch runs
+ * along a world axis. As one, the way there is straight and all three arrive on
+ * the same update. Thousandths need no carry, since nothing is dropped. */
+static inline void FollowCamEaseVectorMs(S32 *x, S32 *y, S32 *z, S32 dtMs, S32 tauMs, S32 minPerSec) {
+    S64 length, left;
+
+    if (dtMs <= 0)
+        return;
+    length = FollowCamSqrt((U64)((S64)*x * *x) + (U64)((S64)*y * *y) + (U64)((S64)*z * *z));
+    if (length == 0)
+        return;
+
+    left = length - FollowCamEaseLength(length, dtMs, tauMs, minPerSec);
+    *x = (S32)(*x * left / length);
+    *y = (S32)(*y * left / length);
+    *z = (S32)(*z * left / length);
 }
 
 /* A blend `elapsedMs` into one `durMs` long: how far along it the view is, in
@@ -251,27 +301,12 @@ static inline S32 FollowCamBlendWeight(S32 elapsedMs, S32 durMs) {
  * `ceilMs` the longest, unless the floor is longer still. A fixed length moved a 340-pixel hand-over
  * at 14 pixels a frame, against the follow's 1 to 3 while he walks. */
 static inline S32 FollowCamIsoGlideMs(S32 panX, S32 panY, S32 floorMs, S32 msPerPx, S32 ceilMs) {
-    U64 sq = (U64)((S64)panX * panX + (S64)panY * panY);
-    U64 d = 0;
-    U64 bit = (U64)1 << 62;
     S64 ms;
 
     if (floorMs <= 0)
         return 0;
-    /* Integer square root, one bit a turn: 32 turns whatever the distance. */
-    while (bit > sq)
-        bit >>= 2;
-    while (bit != 0) {
-        if (sq >= d + bit) {
-            sq -= d + bit;
-            d = (d >> 1) + bit;
-        } else {
-            d >>= 1;
-        }
-        bit >>= 2;
-    }
 
-    ms = (S64)d * msPerPx;
+    ms = FollowCamSqrt((U64)((S64)panX * panX + (S64)panY * panY)) * msPerPx;
     if (ms > ceilMs)
         ms = ceilMs;
     if (ms < floorMs)
