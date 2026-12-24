@@ -231,6 +231,8 @@ static const Field kFields[] = {
     {"TextureFilter",                 RING_EXPERIMENTAL, ROLE_SETTING, NULL,           false, CAT_DISPLAY,  "0.13.0"},
     {"DitherShading",                 RING_EXPERIMENTAL, ROLE_SETTING, NULL,           false, CAT_DISPLAY,  "0.13.0"},
     {"PresentFilter",                 RING_EXPERIMENTAL, ROLE_SETTING, NULL,           false, CAT_DISPLAY,  "0.13.0"},
+    // Every renderer's: the outdoor models' textures corrected for perspective, off by default.
+    {"PerspectiveTextures",           RING_EXPERIMENTAL, ROLE_SETTING, NULL,           false, CAT_DISPLAY,  "0.14.0"},
     // The views HD needs: on by default for HD to work, so no preset sets them. Recorded,
     // since the original reads what is on screen, but that is the screen door every view and
     // resolution has (docs/ARCHITECTURE.md), not a change to the rules.

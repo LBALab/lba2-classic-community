@@ -43,6 +43,8 @@ TYPE_PT Obj_ListProjectedPoints[MAX_NB_POINTS];
 U8 *ObjPtrMap = 0;    // Ptr of the texture page for the current object
 U32 *PtrTextures = 0; // Ptr of texture handles
 
+S32 ObjPerspectiveTextures = FALSE; // See AFF_OBJ.H
+
 // Ptr of the object
 T_BODY_HEADER *lBody = NULL;
 
@@ -1488,6 +1490,19 @@ void InsertQuad(U8 type, T_POLY_HEADER *header, void **poly, U32 *polyOffset) {
     }
 }
 
+// The entry of Poly_Jump that draws a polygon of this one with its texture
+// corrected for perspective. A textured polygon has the same record in either
+// family, so only the type changes. Every other entry is its own answer: the
+// lines and spheres, the polygons without a texture, and the environment-mapped
+// ones, whose texture coordinates come from the normals.
+static U8 PerspectiveEntry(U8 type) {
+    const U8 polyType = type >> 2;
+    if (!(type & 0b10) && polyType >= POLY_TEXTURE_SOLID && polyType <= POLY_TEXTURE_DITHER_INC) {
+        type += (POLY_TEXTUREZ_SOLID - POLY_TEXTURE_SOLID) << 2;
+    }
+    return type;
+}
+
 S32 EntityCreation(T_BODY_HEADER *body) {
     // The nearest this body reaches, for its spheres' and lines' depth on the
     // GPU (GpuPartDepth): only a body of the 3D pass that has any.
@@ -1629,6 +1644,8 @@ S32 EntityCreation(T_BODY_HEADER *body) {
     PtrTextures = (U32 *)((U8 *)lBody + lBody->OffTextures);
     S32 *list = ListSort;
     S32 *polyInfo = ListSort + MAX_NB_POLYS;
+    // An isometric view has no perspective to correct
+    const S32 perspective = ObjPerspectiveTextures && TypeProj == TYPE_3D;
     for (int i = 0; i < Nb_Sort; i++) {
         // @@ Do_Display:
         U16 number = *list & 0xFFFF;
@@ -1639,6 +1656,9 @@ S32 EntityCreation(T_BODY_HEADER *body) {
         S32 offset = info & 0xFFFFFF;
 
         void *poly = (void *)((U8 *)lBody + offset);
+        if (perspective) {
+            type = PerspectiveEntry(type);
+        }
         Poly_Jump[type](type, poly);
         // @@Return_Display:
     }
