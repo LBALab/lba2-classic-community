@@ -181,18 +181,25 @@ static S32 PadTableHas(U32 key) {
     return FALSE;
 }
 
+/* Start opens the game menu, as Esc does on the keyboard, or a player with only a pad could
+   lose the way to the options. A file that gave it to another action keeps that, as long
+   as another button of the pad opens the menu. */
+static S32 StartTakenForMenus(void) {
+    const T_DEF_KEY *menus = &GamepadKeys[10]; // I_MENUS
+    return (menus->Key1 == 0 && menus->Key2 == 0) || !PadTableHas(K_GAMEPAD_START);
+}
+S32 Bindings_StartOpensMenu(void) {
+    return GamepadKeys[10].Key1 == K_GAMEPAD_START || GamepadKeys[10].Key2 == K_GAMEPAD_START || StartTakenForMenus();
+}
+
 /* What the pad's fixed buttons do over what they are bound to: `n` entries are in the table,
    and the new count comes back. */
 static S32 FoldFixedButtons(S32 n) {
     if (!s_menuButtons)
         return n;
 
-    /* Start opens the game menu, as Esc does on the keyboard, or a player with only a pad could
-       lose the way to the options. A file that gave it to another action keeps that, as long
-       as another button of the pad opens the menu. */
     const S32 menus = 10; // I_MENUS
-    const S32 menusHasButton = GamepadKeys[menus].Key1 != 0 || GamepadKeys[menus].Key2 != 0;
-    const S32 startOpens = !menusHasButton || !PadTableHas(K_GAMEPAD_START);
+    const S32 startOpens = StartTakenForMenus();
 
     for (S32 i = 0; i < n; i++) {
         const U32 key = CombinedInputKeys[i];
