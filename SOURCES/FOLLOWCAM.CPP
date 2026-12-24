@@ -70,9 +70,17 @@ static S32 FollowCamObstructTarget = 0;   /* obstruction clearance: what the las
 static S32 FollowCamObstructSnap = 0;     /* obstruction clearance: the next update starts settled */
 static S32 FollowCamObstructHurrying = 0; /* obstruction clearance: the hero was drawn hidden (1 while rising, 2 with the search silent) */
 static S32 FollowCamObstructFloor = 0;    /* obstruction clearance: the least extra a hidden hero has shown this spot to need */
-static S32 FollowCamObstructFloorX = 0;   /* obstruction clearance: where he stood when the floor was last raised */
+static S32 FollowCamObstructFloorX = 0;   /* obstruction clearance: where he stood when the floor was last raised, or given up */
 static S32 FollowCamObstructFloorZ = 0;
-static S32 FollowCamHiddenSeen = 0; /* camtrace: what the last render made of a hidden hero (FollowCamNoteHidden) */
+static S32 FollowCamObstructAsk = 0;     /* obstruction clearance: what the search asked for at the last update */
+static S32 FollowCamObstructClimb = 0;   /* obstruction clearance: how far the floor has been raised since he was last seen */
+static S32 FollowCamObstructFailed = -1; /* obstruction clearance: the search's ask that did not show him at this spot (-1 none) */
+static S32 FollowCamObstructFailedBeta = 0;
+static S32 FollowCamLost = FALSE;       /* hidden hero: he was hidden when last drawn */
+static U32 FollowCamLostSince = 0;      /* hidden hero: TimerRefHR when he went out of sight */
+static U32 FollowCamLostLast = 0;       /* hidden hero: TimerRefHR when he was last drawn hidden */
+static S32 FollowCamLostTurned = FALSE; /* hidden hero: the camera has been sent round behind him since */
+static S32 FollowCamHiddenSeen = 0;     /* camtrace: what the last render made of a hidden hero (FollowCamNoteHidden) */
 /* Where the isometric eye is, in world units: the hero's own position, where `FollowCamIsoGlide`
  * puts it every frame, or the tile's corner when the follow is off. Absolute rather than
  * an offset because the tile below it steps -- the follow's own step, a script, a scene load -- and
@@ -393,9 +401,10 @@ static void FollowCamBlendCut(void) {
  * owes back from a shot (1 yaw, 2 pitch, 4 on its way back; always 0 unless
  * cam_zone_return or cam_zone_anchor is on). `obs` is the pitch the obstruction
  * clearance is adding to `alpha` for the render (always 0 unless cam_obstruct
- * is on). `hid` is what the render since the last line made of the followed
- * object: 0 seen, 1 drawn fully hidden and left so, 2 hidden with the clearance
- * still on its way up, 3 hidden and recentred. `dt` is the milliseconds the
+ * is on; below 0 under a roof, where it takes the player's tilt back). `hid` is
+ * what the render since the last line made of the followed object: 0 seen, 1
+ * drawn fully hidden and left so, 2 hidden with the clearance still on its way
+ * up, 3 hidden and the camera sent back behind it. `dt` is the milliseconds the
  * Auto camera's update was paced by on this frame: 0 on a frame it did not run,
  * and on the first one after a frame without it. `tlag` is how far the look-at
  * point trails the spot ahead of the hero, in world units along the ground
@@ -627,19 +636,42 @@ static void FollowCamEaseLookAt(S32 dtMs) {
     VueOffsetZ = spotZ + FollowCamTargetLagZ;
 }
 
+/* Whether a scenery box is a roof over the hero: it covers the spot he stands
+ * on and starts above the height the search aims at. The camera sees him from
+ * the side, under it, and a steeper view only puts it between them. */
+static S32 FollowCamIsRoof(const T_DECORS *dec, const T_OBJ_3D *ptr3d) {
+    return !(dec->Body & DEC_INVISIBLE) AND dec->YMin > ptr3d->Y + 512 AND dec->XMin <= ptr3d->X AND dec->XMax >= ptr3d->X AND dec->ZMin <= ptr3d->Z AND dec->ZMax >= ptr3d->Z;
+}
+
 /* The pitch the classic obstruction search wants for the camera as it stands:
  * its march out along the boom over terrain, scenery boxes and scripted
  * objects, asked as a question. SearchCameraPos answers by writing AlphaCam,
  * the eye and the target, so each is put back. It reads AlphaCam, BetaCam and
- * VueDistance, which the caller has set to the view about to be rendered. */
+ * VueDistance, which the caller has set to the view about to be rendered.
+ *
+ * The search looks down over any box the boom passes through, and over a roof
+ * he stands under that hides him, so the roofs are left out of it. */
 static S32 FollowCamNeededPitch(T_OBJ_3D *ptr3d) {
     S32 saveAlpha = AlphaCam;
     S32 saveOffX = VueOffsetX, saveOffY = VueOffsetY, saveOffZ = VueOffsetZ;
     S32 savePosX = CamPosX, savePosY = CamPosY, savePosZ = CamPosZ;
+    T_DECORS *roofs[FOLLOW_CAM_OBSTRUCT_ROOFS_MAX];
+    S32 nbRoofs = 0;
     S32 needed;
+    S32 i;
+
+    for (i = 0; i < NbObjDecors AND nbRoofs < FOLLOW_CAM_OBSTRUCT_ROOFS_MAX; i++) {
+        if (FollowCamIsRoof(&ListDecors[i], ptr3d)) {
+            ListDecors[i].Body |= DEC_INVISIBLE;
+            roofs[nbRoofs++] = &ListDecors[i];
+        }
+    }
 
     SearchCameraPos(ptr3d->X, ptr3d->Y, ptr3d->Z, ptr3d->Beta, 1);
     needed = AlphaCam;
+
+    for (i = 0; i < nbRoofs; i++)
+        roofs[i]->Body &= ~DEC_INVISIBLE;
 
     AlphaCam = saveAlpha;
     VueOffsetX = saveOffX;
@@ -720,6 +752,14 @@ static void FollowCamWorldReturnStep(T_OBJ_3D *ptr3d, S32 consecutive) {
     AddBetaCam = (AddBetaCam + FollowCamEaseStepMs(-pan, walked, FollowCamWorldReturn,
                                                    FOLLOW_CAM_WORLD_RETURN_MIN_RATE, &FollowCamWorldReturnCarry)) &
                  4095;
+}
+
+/* What a hidden hero has taught the obstruction clearance about the spot he
+ * stands on is dropped: he has walked on, or the view was put somewhere else. */
+static void FollowCamObstructForgetSpot(void) {
+    FollowCamObstructFloor = 0;
+    FollowCamObstructClimb = 0;
+    FollowCamObstructFailed = -1;
 }
 
 /* Per-frame Auto-camera update (exterior). Extracted from the main loop:
@@ -1022,12 +1062,12 @@ void UpdateFollowCameraExt(void) {
                 /* A floor learnt from a hidden hero is about the spot he was
                  * hidden at. Once he has walked on, or the view has been cut
                  * to somewhere else, the search has the say again. */
-                if (FollowCamObstructFloor) {
+                if (FollowCamObstructFloor OR FollowCamObstructFailed >= 0) {
                     S32 dx = ptr3d->X - FollowCamObstructFloorX;
                     S32 dz = ptr3d->Z - FollowCamObstructFloorZ;
 
                     if (FollowCamObstructSnap OR dx > FOLLOW_CAM_OBSTRUCT_FLOOR_REACH OR dx<-FOLLOW_CAM_OBSTRUCT_FLOOR_REACH OR dz> FOLLOW_CAM_OBSTRUCT_FLOOR_REACH OR dz < -FOLLOW_CAM_OBSTRUCT_FLOOR_REACH)
-                        FollowCamObstructFloor = 0;
+                        FollowCamObstructForgetSpot();
                 }
 
                 {
@@ -1037,13 +1077,24 @@ void UpdateFollowCameraExt(void) {
                      * zone. A hero drawn hidden is still answered, through the
                      * floor, or he would stay hidden with the recentre stood
                      * down and nothing in its place. */
-                    FollowCamObstructTarget = FollowCamInShotBox ? 0 : FollowCamNeededPitch(ptr3d) - AlphaCam;
+                    FollowCamObstructAsk = FollowCamInShotBox ? 0 : FollowCamNeededPitch(ptr3d) - AlphaCam;
+                    /* Nor is an answer taken again that has just been given
+                     * here in full and did not show him. */
+                    if (FollowCamObstructAsk < 0 OR FollowCamObstructAsk <= FollowCamObstructFailed)
+                        FollowCamObstructAsk = 0;
+                    FollowCamObstructTarget = FollowCamObstructAsk;
                     if (FollowCamObstructTarget < FollowCamObstructFloor)
                         FollowCamObstructTarget = FollowCamObstructFloor;
                     if (AlphaCam + FollowCamObstructTarget > FOLLOW_CAM_OBSTRUCT_PITCH_MAX)
                         FollowCamObstructTarget = FOLLOW_CAM_OBSTRUCT_PITCH_MAX - AlphaCam;
                     if (FollowCamObstructTarget < 0)
                         FollowCamObstructTarget = 0;
+
+                    /* Where looking down harder has failed, less may do: under
+                     * a roof a tilt steeper than the preset is what hides him.
+                     * The preset is as low as this goes. */
+                    if (FollowCamObstructFailed >= 0 AND FollowCamObstructTarget == 0 AND AlphaCam > DefAlphaCam[VueCamera] AND AlphaCam <= FOLLOW_CAM_OBSTRUCT_PITCH_MAX)
+                        FollowCamObstructTarget = DefAlphaCam[VueCamera] - AlphaCam;
 
                     if (FollowCamObstructSnap) {
                         FollowCamObstructExtra = FollowCamObstructTarget;
@@ -1079,7 +1130,7 @@ void UpdateFollowCameraExt(void) {
             } else {
                 FollowCamObstructExtra = 0;
                 FollowCamObstructTarget = 0;
-                FollowCamObstructFloor = 0;
+                FollowCamObstructForgetSpot();
                 FollowCamObstructSnap = FALSE;
                 FollowCamObstructHurrying = FALSE;
             }
@@ -1285,7 +1336,7 @@ void FollowCamResetToView(void) {
     FollowCamGroundSettling = 0;
     FollowCamObstructExtra = 0;
     FollowCamObstructTarget = 0;
-    FollowCamObstructFloor = 0;
+    FollowCamObstructForgetSpot();
     FollowCamObstructSettle();
 }
 
@@ -1305,7 +1356,7 @@ void FollowCamObstructShotFired(void) {
      * floor a hidden hero taught it, belonged to that view. */
     FollowCamObstructExtra = 0;
     FollowCamObstructTarget = 0;
-    FollowCamObstructFloor = 0;
+    FollowCamObstructForgetSpot();
 }
 
 S32 FollowCamRenderExtraPitch(void) {
@@ -1383,34 +1434,94 @@ void FollowCamObstructSettle(void) {
         FollowCamObstructSnap = TRUE;
 }
 
+/* The hidden-hero recentre, eased. The camera comes round behind him as it does
+ * when he turns, which is where the classic recentre would have cut to; the
+ * pitch and the zoom are left as the player has them. */
+static void FollowCamTurnBehind(void) {
+    AddBetaCam = 0;
+    FollowCamWorldAnchorRebase();
+    FollowCamPlayerTook(TRUE, FALSE); /* a yaw a shot still owes would pull it away again */
+    FollowCamReengageDelay = 0;
+}
+
+void FollowCamObstructSeen(void) {
+    /* As far as a climb went, it did show him, and the next one starts afresh. */
+    FollowCamObstructClimb = 0;
+    FollowCamLost = FALSE;
+}
+
 S32 FollowCamObstructHidden(void) {
     T_OBJ_3D *ptr3d = &ListObjet[NumObjFollow].Obj;
 
-    if (!FollowCamObstructOwnsSearch())
+    /* A shot may leave a pitch from below, which counts as past straight down:
+     * there is no climb from that. */
+    if (!FollowCamObstructOwnsSearch() OR AlphaCam > FOLLOW_CAM_OBSTRUCT_PITCH_MAX)
         return FALSE;
 
-    if (FollowCamObstructExtra >= FollowCamObstructTarget) {
-        /* The clearance has given all that was asked of it and he is hidden
-         * all the same: the search does not see what is in the way here. The
-         * render does, so its word is taken and the view is raised a step,
-         * and held there for as long as he stays near. Only when there is no
-         * pitch left to give is the classic recentre the answer. */
-        S32 floor = FollowCamObstructExtra + FOLLOW_CAM_OBSTRUCT_HIDDEN_STEP;
+    /* How long he has been out of sight. The player's hand on the camera starts
+     * it again, and so does a while in which he was not drawn at all, or a
+     * clock set back. */
+    if (!FollowCamLost OR ManualCameraOrbitActive OR CheckKey(K_LBRACKET) OR CheckKey(K_RBRACKET) OR TimerRefHR - FollowCamLostLast > FOLLOW_CAM_OBSTRUCT_LOST_MS) {
+        FollowCamLost = TRUE;
+        FollowCamLostSince = TimerRefHR;
+        FollowCamLostTurned = FALSE;
+    }
+    FollowCamLostLast = TimerRefHR;
 
-        if (AlphaCam + floor > FOLLOW_CAM_OBSTRUCT_PITCH_MAX)
-            return FALSE;
+    /* A climb that failed did so from the side the camera was on. Hidden from
+     * another, he gets another. */
+    if (FollowCamObstructFailed >= 0) {
+        S32 turned = FollowCamAngleDiff(BetaCam, FollowCamObstructFailedBeta);
 
-        FollowCamObstructFloor = floor;
-        FollowCamObstructFloorX = ptr3d->X;
-        FollowCamObstructFloorZ = ptr3d->Z;
-        FollowCamObstructTarget = floor;
-        FollowCamObstructHurrying = 2;
+        if (turned > FOLLOW_CAM_OBSTRUCT_FAILED_TURN OR turned < -FOLLOW_CAM_OBSTRUCT_FAILED_TURN)
+            FollowCamObstructForgetSpot();
+    }
+
+    if (FollowCamObstructExtra < FollowCamObstructTarget) {
+        /* Drawn twice between two updates, the first draw's word stands. */
+        if (!FollowCamObstructHurrying)
+            FollowCamObstructHurrying = 1;
         FollowCamNoteHidden(2);
         return TRUE;
     }
 
-    FollowCamObstructHurrying = 1;
-    FollowCamNoteHidden(2);
+    /* The clearance has given all that was asked of it and he is hidden all the
+     * same. The search may not see what is in the way; the render does, so its
+     * word is taken and the view is raised a step, and held there for as long
+     * as he stays near. Not for long: what a short climb does not clear is not
+     * cleared by looking straight down on it either. */
+    if (FollowCamObstructAsk > FollowCamObstructFailed) {
+        S32 floor = FollowCamObstructExtra + FOLLOW_CAM_OBSTRUCT_HIDDEN_STEP;
+
+        FollowCamObstructFloorX = ptr3d->X;
+        FollowCamObstructFloorZ = ptr3d->Z;
+
+        if (FollowCamObstructClimb < FOLLOW_CAM_OBSTRUCT_CLIMB_MAX AND AlphaCam + floor <= FOLLOW_CAM_OBSTRUCT_CLIMB_PITCH) {
+            FollowCamObstructClimb += FOLLOW_CAM_OBSTRUCT_HIDDEN_STEP;
+            FollowCamObstructFloor = floor;
+            FollowCamObstructTarget = floor;
+            FollowCamObstructHurrying = 2;
+            FollowCamNoteHidden(2);
+            return TRUE;
+        }
+
+        /* It has not shown him, so the view eases back down, and stays there
+         * until he has walked on, or is hidden from another side. */
+        FollowCamObstructFailed = FollowCamObstructAsk;
+        FollowCamObstructFailedBeta = BetaCam;
+        FollowCamObstructFloor = 0;
+        FollowCamObstructTarget = 0;
+    }
+
+    /* Out of sight for a moment, he walks out again by himself more often than
+     * not, and the pan the player set is still his. For longer than that, the
+     * camera goes to him. Once: hidden there too, he is left alone until he
+     * has been seen. */
+    if (!FollowCamLostTurned AND TimerRefHR - FollowCamLostSince >= FOLLOW_CAM_OBSTRUCT_LOST_MS) {
+        FollowCamLostTurned = TRUE;
+        FollowCamTurnBehind();
+        FollowCamNoteHidden(3);
+    }
     return TRUE;
 }
 

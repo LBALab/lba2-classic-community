@@ -249,11 +249,18 @@ The classic camera asks `SearchCameraPos` once per recentre how steeply to look 
 What stands down while it is on and the Auto camera has the view outdoors:
 
 - **`CameraCenter`'s own search** no longer writes `AlphaCam` or raises `FlagCameraForcee`. After a re-aim (flags 1 and 2) or a `cam_scene_carry` arrival the extra starts settled; after a plain re-apply (flag 0, a scene seam) it eases.
-- **The hidden-hero recentre**, which would zero the player's pan. A hero drawn hidden while the extra is still rising makes it hurry (`FollowCamObstructHidden()`), by `cam_obstruct_hurry` (cfg `FollowCamObstructHurryDivisor`: the ease divisor on those frames, 1 a cut, 10 the ordinary ease and the default). If the extra has given all the search asked for and he is still hidden, the search cannot see what is in the way: the extra rises by `FOLLOW_CAM_OBSTRUCT_HIDDEN_STEP` per such frame and is held as a floor until he has walked `FOLLOW_CAM_OBSTRUCT_FLOOR_REACH` away. Only when no pitch is left does the classic recentre run.
+- **The hidden-hero recentre**, which would zero the player's pan. A hero drawn hidden while the extra is still rising makes it hurry (`FollowCamObstructHidden()`), by `cam_obstruct_hurry` (cfg `FollowCamObstructHurryDivisor`: the ease divisor on those frames, 1 a cut, 10 the ordinary ease and the default). If the extra has given all the search asked for and he is still hidden, the search cannot see what is in the way: the extra rises by `FOLLOW_CAM_OBSTRUCT_HIDDEN_STEP` per such frame and is held as a floor until he has walked `FOLLOW_CAM_OBSTRUCT_FLOOR_REACH` away.
+
+That climb is bounded. What the boxes miss is cleared within a few steps or not at all; past that the view only ends up straight above whatever hides him. So:
+
+- After `FOLLOW_CAM_OBSTRUCT_CLIMB_MAX` without a frame that showed him, or at a pitch of `FOLLOW_CAM_OBSTRUCT_CLIMB_PITCH`, the climb has failed at this spot. The extra eases back to 0, and an answer of the search no larger than the one that failed is not taken again until he has walked `FOLLOW_CAM_OBSTRUCT_FLOOR_REACH` on, or is hidden with the camera turned `FOLLOW_CAM_OBSTRUCT_FAILED_TURN` from there.
+- If he is then hidden for `FOLLOW_CAM_OBSTRUCT_LOST_MS` in a row, the camera turns round behind him (`FollowCamTurnBehind()`), where the classic recentre would cut to, by the follow's own ease and with the pitch and zoom kept. Once: hidden from there too, he is left until he has been seen. The player's hand on the camera starts the wait again.
+
+**Roofs** are left out of the search. A scenery box over the hero's head hides him from above and not from the side, and the search, which looks down over any box the boom crosses, would lift the view into it (the ferryman's pagoda in cube 97 is one). `FollowCamNeededPitch()` hides the boxes `FollowCamIsRoof()` names for the length of the call. Where he is hidden under one because the player's own tilt is steep, the extra goes below 0, as far as the preset pitch and no lower.
 
 Inside the box of a shot that has fired the search is not asked, as the classic camera never searches inside a zone, but a hidden hero is still answered through the floor. A shot starts as written: the extra and floor are dropped when it is applied (`FollowCamObstructShotFired()`). None of this applies in a cutscene.
 
-Only the pitch is taken from the search: the classic search also moves the target in toward the hero, and this does not shorten the boom. It sees what the search sees, boxes sampled every 512 units, so scenery the boxes miss still hides the hero until the floor rises.
+Only the pitch is taken from the search: the classic search also moves the target in toward the hero, and this does not shorten the boom. It sees what the search sees, boxes sampled every 512 units, so scenery the boxes miss still hides the hero until the floor rises, or until the camera has turned round behind him.
 
 ### Manual-override fade
 
@@ -330,7 +337,7 @@ The mouse and stick settings (`cam_mouse*`, `cam_stick*`, `cam_smooth`, `cam_gli
 | Ground clearance        | SOURCES/FOLLOWCAM.CPP, FOLLOWCAM_CFG.H | `FollowCamEyeLift`, `FollowCamGroundSettling`, `FollowCamGround`, `FollowCamGroundClearance`, `cam_ground*` cvars |
 | Orbit gesture state     | SOURCES/EXTFUNC.CPP        | `FollowCamAdoptAngle`, `FollowCamForgetManualGesture`, `ApplyManualCameraNudge`, `cam_glide` |
 | Camera zone dispatch    | SOURCES/OBJECT.CPP         | `SetZoneCamera`, `ZONE_ON` / `ZONE_ACTIVE` / `ZONE_OBLIGATOIRE` (COMMON.H), `AllCameras` |
-| Obstruction clearance | SOURCES/FOLLOWCAM.CPP, SOURCES/INTEXT.CPP, SOURCES/EXTFUNC.CPP, SOURCES/OBJECT.CPP | `FollowCamNeededPitch`, `FollowCamRenderExtraPitch`, `FollowCamObstructOwnsSearch`, `FollowCamObstructSettle`, `FollowCamObstructHidden`, `cam_obstruct` cvar |
+| Obstruction clearance | SOURCES/FOLLOWCAM.CPP, SOURCES/INTEXT.CPP, SOURCES/EXTFUNC.CPP, SOURCES/OBJECT.CPP | `FollowCamNeededPitch`, `FollowCamRenderExtraPitch`, `FollowCamObstructOwnsSearch`, `FollowCamObstructSettle`, `FollowCamObstructHidden`, `FollowCamObstructSeen`, `FollowCamIsRoof`, `FollowCamTurnBehind`, `cam_obstruct` cvar |
 | Camera trace            | SOURCES/FOLLOWCAM.CPP      | `FollowCamTrace`, `camtrace` / `camnudge` console commands |
 | A shot's loan | SOURCES/FOLLOWCAM.CPP, SOURCES/OBJECT.CPP | `FollowCamLendToShot`, `FollowCamPlayerTook`, `FollowCamForgetLoan`, `FollowCamInShotBox`, `FollowCamNoteShotAim`, `FollowCamHeightStep`, `cam_zone_return` / `cam_zone_anchor` / `cam_zone_height` cvars |
 | Blending into and out of a shot | SOURCES/FOLLOWCAM.CPP, SOURCES/OBJECT.CPP, SOURCES/INTEXT.CPP, SOURCES/EXTFUNC.CPP, SOURCES/PERSO.CPP | `FollowCamSetView`, `FollowCamShotTookView`, `FollowCamShotAtOnce`, `FollowCamBlending`, `FollowCamBlendFromShown`, `FollowCamBlendCut`, `cam_shot_blend_ms` cvar |

@@ -35,8 +35,9 @@ extern void UpdateFollowCameraExt(void);
 extern S32 FollowCamCarryIntoScene(void);
 
 /* For camtrace: the followed object was just drawn fully hidden, and what was
- * done about it (1 nothing, 2 the clearance hurried, 3 recentred). The largest
- * value since the last trace line is the one it prints. */
+ * done about it (1 nothing, 2 the clearance raised, 3 the camera sent back
+ * behind it: a recentre, or a turn that eases there). The largest value since
+ * the last trace line is the one it prints. */
 extern void FollowCamNoteHidden(S32 what);
 
 /* cam_obstruct. TRUE while the Auto camera's eased clearance stands in for the
@@ -91,11 +92,14 @@ extern void FollowCamObstructShotFired(void);
 extern void FollowCamObstructSettle(void);
 
 /* cam_obstruct. The hero has just been drawn fully hidden. TRUE when the eased
- * clearance knows what is in the way and is still raising the camera over it:
- * it then hurries, and the caller leaves the classic recentre out. FALSE when
- * it has no answer, or has given all of it and he is hidden still, and the
- * classic recentre is the only one left. */
+ * clearance answers for it, and the caller leaves the classic recentre out: it
+ * raises the camera over what is in the way, and where that does not show him
+ * lowers it again and turns the camera round behind him. FALSE when it has no
+ * say here, and the classic recentre is the answer. */
 extern S32 FollowCamObstructHidden(void);
+
+/* cam_obstruct. The hero has just been drawn, and some of him shows. */
+extern void FollowCamObstructSeen(void);
 
 /* One line per frame describing where the camera is and who is deciding that
  * (console `camtrace`). Called every frame from the main loop, not from the
