@@ -117,8 +117,8 @@ engine. lba2cc does not carry these over:
 - **Image** on Display and graphics: lba2cc has today's three rendering rows, Texture filter,
   Dithered shading and Scaling, in its place (open question 2). The prototype's Image sets its
   own background's scale, which lba2cc does not draw.
-- **Rows that stand in for work not done here.** Invert camera and Camera speed for the invert
-  and sensitivity rows (open question 3), Button names for the prompts #371 adds, the Console
+- **Rows that stand in for work not done here.** Invert camera and Camera speed, where lba2cc has
+  a pair of rows for each device (open question 3), Button names for the prompts #371 adds, the Console
   row's version for lba2cc's own.
 - **Its own machinery.** Its window, input and clock (lba2cc has its own), its copies of the
   game's drawing helpers (lba2cc has the originals), its settings held in memory, its game and
@@ -435,8 +435,9 @@ stands](#where-it-stands) up to date, and an open question is closed by the PR t
   until M6 (open question 14), and the Outdoors, Indoors and Movie cameras, today's Camera page
   and Advanced options' Movie camera row
   ([tests/automation/test_menu_controls.sh](../../tests/automation/test_menu_controls.sh)).
-  Button names waits for the prompts it names, and invert and sensitivity stay on More options
-  until open question 3 is settled (decided 2026-12-05).
+  Below them Invert mouse, Mouse speed, Invert stick and Stick speed (open question 3), dimmed
+  without the Auto camera, and the stick's without a gamepad.
+  Button names waits for the prompts it names (decided 2026-12-05).
   Then Fix retail bugs, Advanced and reset's first row: More options' `fix_retail`, with its
   label and today's words for its values, stepping as today's row did (Yes, No, and Custom while
   a fix is off its default), and still the first row of More options' group of the same name
@@ -1219,9 +1220,14 @@ writers persisting the player's tables while a replay has borrowed them.
    name too long for it is shortened everywhere.
 2. Settled: three rows, Texture filter, Dithered shading and Scaling, on Display and graphics,
    not one Image row (decided 2026-12-05).
-3. How many rows invert and sensitivity take: each has two axes and two devices. The prototype
-   has one of each. Until this is settled, Controls and camera has neither, and the mouse's and
-   the stick's own rows stay on More options (decided 2026-12-05).
+3. Settled: four rows, invert and speed for the mouse and for the stick (decided 2026-12-24).
+   Many a player inverts the stick and not the mouse, and the two speeds have different defaults,
+   so the prototype's one row of each for both devices does not do. Invert is Off, Up/down,
+   Left/right or Both, since a player told only Invert expects the turn to change too. A speed row sets the turn and
+   the tilt together, and shows Custom while they differ; each has its own row on More options.
+   The stick's rows dim with no gamepad connected, as all four do without the Auto camera; the
+   mouse's are hidden on a phone or a console until a mouse is used. A device whose camera is
+   switched off on More options has no rows.
 4. Whether a category page gets its own reset, as a row or as a key in the legend.
 5. Whether "Fix retail bugs" reads well to players, since "retail" is a developer's word; if it
    changes, with the M2 labels.

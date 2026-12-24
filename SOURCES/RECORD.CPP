@@ -24,8 +24,9 @@
  *
  * Records that stand outside that encoding are told apart by the flags byte being
  * above 0x1F. 0x60 is a sync marker (see below), 0x50 is a keyframe: u32 tick, u16
- * count, then count * s32, and 0x52 is the input device: u8, the new value of
- * LastInputWasKeyboard.
+ * count, then count * s32, 0x52 is the input device: u8, the new value of
+ * LastInputWasKeyboard, and 0x54 is what is connected: u8, bit0 a pad, bit1 a mouse
+ * (format 18+).
  *
  * What a new record type costs, because its length is not carried outside its payload.
  *
@@ -129,7 +130,7 @@ extern "C" {
 /* ---- live state ---------------------------------------------------------- */
 
 #define REC_MAGIC "LBA2REC"
-#define REC_VERSION 17
+#define REC_VERSION 18
 
 /* The oldest format this build still reads. Optional poll fields and additional record
    types leave older recordings readable, so an older recording reads the same as
@@ -279,6 +280,19 @@ extern "C" {
 #define REC_SPLIT 0x53
 #define REC_SPLIT_COMPARED_FROM 16
 
+/* What is connected, as one byte: bit0 a pad (JoystickIsPresent), bit1 a mouse
+ * (Mouse_IsPresent). In two halves as REC_DEVICE is, and for the same reasons: the start
+ * in the header's `input.present=`, and a record for each change.
+ *
+ * The menu's rows read it. Controls and camera dims the stick's rows without a pad and has
+ * none for a mouse that is not there, so a replay on a machine with other hardware would
+ * step past a row the session changed, or put the cursor on another. Added in format 18;
+ * an older recording leaves both to the live run, but for a pad behind a moved stick
+ * (replay_inject). */
+#define REC_PRESENT 0x54
+#define REC_PRESENT_PAD 0x01
+#define REC_PRESENT_MOUSE 0x02
+
 /* The savegames the file carries: the state the session started from, written once
  * between the header and the first record, and the state it finished at, appended when
  * it stops. Framed by RECORD_FORMAT.H, which is also where the reasoning about a torn
@@ -378,6 +392,13 @@ static S32 s_mdx = 0, s_mdy = 0, s_click = 0;
    recordings that reached it by setting the cvar from the console. */
 static S32 s_device = -1;
 static S32 s_prevDevice = 0;
+/* What is connected, as the recording says (-1: it does not) and as the writer last wrote. */
+static S32 s_present = -1;
+static S32 s_prevPresent = 0;
+
+static S32 present_now(void) {
+    return (JoystickIsPresent() ? REC_PRESENT_PAD : 0) | (Mouse_IsPresent() ? REC_PRESENT_MOUSE : 0);
+}
 /* The live value from before a replay installed the recording's, and whether there is
    one to put back. Same reasoning as the binding tables: a replay installs the file's
    and the player gets theirs back when it stops. -1 is "nothing installed", so a stop
@@ -752,6 +773,7 @@ static S32 write_mode_lines(char *out, size_t n) {
                          "mode.resolution=%ux%u\n"
                          "mode.language=%d\n"
                          "input.keyboard=%d\n"
+                         "input.present=%d\n"
                          "input.menu_suppressed=%u\n"
                          "bindings.context=%u\n"
                          "setup.snapshot=%s\n"
@@ -776,6 +798,7 @@ static S32 write_mode_lines(char *out, size_t n) {
                          (unsigned)ModeDesiredX, (unsigned)ModeDesiredY,
                          (int)Language,
                          LastInputWasKeyboard ? 1 : 0,
+                         (int)present_now(),
                          (unsigned)MenuInput_Suppressed(),
                          (unsigned)Bindings_GetContext(),
                          s_snapInline ? "(inline)" : path_leaf(s_snapshot),
@@ -1504,6 +1527,7 @@ static int record_begin(const char *path, int haveSnapshot) {
        the same number only for as long as nothing between them can move the flag.
        Nothing can today; keeping them adjacent is what makes that not need checking. */
     s_prevDevice = LastInputWasKeyboard ? 1 : 0;
+    s_prevPresent = present_now();
     {
         /* Their own lines rather than part of the mode block: they are payload a replay
            installs, not a mode a reader compares, and bindings.digest above is the
@@ -1923,6 +1947,8 @@ int Record_Stop(void) {
         LastInputWasKeyboard = s_deviceSaved;
         s_deviceSaved = -1;
     }
+    Joystick_SetReplayPresence(-1);
+    Mouse_SetReplayPresence(-1);
     Control_RestoreUncarried();
     Control_RestoreSettings();
     record_release_step();
@@ -2013,6 +2039,13 @@ static void record_poll(void) {
         if (dev != s_prevDevice) {
             s_prevDevice = dev;
             put8(REC_DEVICE);
+            put8((U8)dev);
+        }
+        /* And what is connected, unmuted for the same reason. */
+        dev = present_now();
+        if (dev != s_prevPresent) {
+            s_prevPresent = dev;
+            put8(REC_PRESENT);
             put8((U8)dev);
         }
     }
@@ -2137,6 +2170,7 @@ static int mode_line_ignored(const char *line) {
            anything -- which is every run that started its replay by typing at the
            console. */
         "input.keyboard=",
+        "input.present=", /* installed too: what is connected here is the machine's */
         "input.menu_suppressed=",
     };
     S32 i;
@@ -2425,12 +2459,15 @@ static void replay_inject(void) {
     Joystick_SetReplayState(s_padFirst, s_rsx, s_rsy);
     /* Restoring the axes is only half of it: the analog camera asks whether a pad is
        there before it reads them, so a pad session replayed on a machine with none puts
-       the values back into a run that never looks. Presence is taken from the axes
-       rather than carried in the header, because the header is written before the
-       session starts and the only thing gated on presence does nothing with a centred
-       stick, so a poll that carries no deflection and a poll with no pad behind it are
-       the same poll as far as the game is concerned. */
+       the values back into a run that never looks. From format 18 the file says whether
+       one was there, which the menu's rows ask too. An older one does not, and its pad is
+       taken from the axes: the camera does nothing with a centred stick, so for it a poll
+       that carries no deflection and a poll with no pad behind it are the same poll. */
     Joystick_SetVirtualPad(s_rsx != 0 || s_rsy != 0);
+    if (s_present >= 0) {
+        Joystick_SetReplayPresence(s_present & REC_PRESENT_PAD ? 1 : 0);
+        Mouse_SetReplayPresence(s_present & REC_PRESENT_MOUSE ? 1 : 0);
+    }
     /* Where a motion event would have put it, so ManageMouse drains it on this frame's
        own schedule. Overwrites rather than adds: a mouse moved over the window during a
        replay must not reach the game. */
@@ -2539,7 +2576,7 @@ static int replay_poll(void) {
         return 0;
     }
     if (flags > 0x1F && flags != REC_SYNC && flags != REC_KEY && flags != REC_TELE &&
-        flags != REC_DEVICE && flags != REC_SPLIT && flags != 0x40 && flags != REC_SNAP_START &&
+        flags != REC_DEVICE && flags != REC_PRESENT && flags != REC_SPLIT && flags != 0x40 && flags != REC_SNAP_START &&
         !(flags & 0x80)) {
         if (!replay_resync()) {
             s_eof = 1;
@@ -2584,6 +2621,11 @@ static int replay_poll(void) {
             if (!get8(&d))
                 return 0;
             s_device = d ? 1 : 0;
+        } else if (flags == REC_PRESENT) {
+            U8 d;
+            if (!get8(&d))
+                return 0;
+            s_present = d;
         } else if (flags == REC_SPLIT) {
             /* The tick path reads it behind its tick record; met here only after a
                resync or a stale poll, where its tick has gone by. */
@@ -3030,6 +3072,9 @@ int Record_Play(const char *path) {
         s_device = -1;
         if (RecFmt_ReadInt(s_headerBuf, "input.keyboard=", &s_device))
             s_device = s_device ? 1 : 0;
+        /* What was connected, and a recording from before format 18 does not say. */
+        if (!RecFmt_ReadInt(s_headerBuf, "input.present=", &s_present))
+            s_present = -1;
     }
 
     report_extent();
@@ -4052,6 +4097,7 @@ void Record_Report(const char *path) {
                    mode_line_ignored keeps; that one filters what a starting replay
                    warns about, and the two have never had the same contents. */
                 if (p[0] && strncmp(p, "input.keyboard=", 15) != 0 &&
+                    strncmp(p, "input.present=", 14) != 0 &&
                     !line_present(live, p)) {
                     Console_Print("rec: MISMATCH %s", p);
                     diffs++;

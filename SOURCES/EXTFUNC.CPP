@@ -2459,6 +2459,8 @@ S32 GereExtKeys(U32 key)
 
                 S32 dx = rawX * MouseCameraSensX / MouseCameraDivisor;
                 S32 dy = rawY * MouseCameraSensY / MouseCameraDivisor;
+                if (MouseCameraInvertX)
+                    dx = -dx;
                 if (MouseCameraInvertY)
                     dy = -dy;
 
@@ -2486,6 +2488,8 @@ S32 GereExtKeys(U32 key)
             JoystickGetRightStick(&rsx, &rsy);
             S32 dBeta = StickAxisToCamStep(rsx, GamepadCameraSensX, GamepadCamMaxBeta);
             S32 dAlpha = StickAxisToCamStep(rsy, GamepadCameraSensY, GamepadCamMaxAlpha);
+            if (GamepadCameraInvertX)
+                dBeta = -dBeta;
             if (GamepadCameraInvertY)
                 dAlpha = -dAlpha;
             if (dBeta != 0 OR dAlpha != 0)

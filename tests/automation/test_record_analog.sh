@@ -116,4 +116,20 @@ stickpolls="$CARRIED"
 replay "stick"
 replay "stick contested" --exec-at 40 "stick -30000 12000 20"
 
+# --- a recording from before the turn could be inverted ------------------------------
+# Its header names neither setting, and a player who inverts the turn now must still see it turn
+# the way it was played. Made here by renaming the two lines of the stick's recording.
+python3 - "$rec" <<'PY' || fail "the header does not name the settings that invert the turn"
+import sys
+d = open(sys.argv[1], "rb").read()
+for k in b"MouseInvertX", b"GamepadCameraInvertX":
+    if d.count(b"settings." + k + b"=0") != 1:
+        sys.exit(1)
+    d = d.replace(b"settings." + k + b"=0", b"settings." + k[:-1] + b"_=0")
+open(sys.argv[1], "wb").write(d)
+PY
+ctl --fixed-dt 16 --load "$SAVE" --exec "cam_mouse_invert_x 1; cam_stick_invert_x 1" --tick 2 --exit \
+    >/dev/null 2>&1 || fail "could not invert the turn ($?)" # a run of its own, as cam_follow's above
+replay "stick from before invert"
+
 pass "mouse $mousepolls polls, stick $stickpolls polls, $CHECKED ticks matched each, and the file beat a live device"

@@ -42,6 +42,10 @@ typedef enum MousePretend {
 } MousePretend;
 void Mouse_SetPretend(MousePretend pretend);
 
+/// What a recording says Mouse_IsPresent answered, over the machine's own mouse and over the
+/// pretending: 1 or 0. -1 puts the live answer back.
+void Mouse_SetReplayPresence(S32 present);
+
 // --- Initialization ----------------------------------------------------------
 void InitMouse();
 void EndMouse();
