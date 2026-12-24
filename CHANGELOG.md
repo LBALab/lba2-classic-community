@@ -116,6 +116,17 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `cam_hd`, `cam_hd_cap`, `cam_hd_pitch`, `cam_hd_dist` and `cam_hd_lean`
   settings are gone, and their lines in an `lba2.cfg` are ignored.
 
+### Gameplay
+
+- Options → Advanced options → More options has a new row, **Fix retail
+  exploits**, for bugs of the 1997 game that speedruns use. They are fixed by
+  default; set it to No and they work as in the original, with the retail
+  fixes still on. It covers one so far, the magic overflow: the Protective
+  spell could run past your last magic point and go on, with your magic far
+  over full. It now ends at the last point. `fix_exploits` in the console,
+  `ExploitFixes` in `lba2.cfg`
+  ([#926](https://github.com/LBALab/lba2-classic-community/pull/926)).
+
 ### Game data, config, and UX
 
 - A fresh install opens on the main menu, so you can set the options before the

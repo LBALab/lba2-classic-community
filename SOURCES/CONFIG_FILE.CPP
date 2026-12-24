@@ -8,6 +8,7 @@
 #include "CONTROL.H"         /* Control_Has* / Control_Get*: the per-run overrides */
 #include "DIRECTORIES.H"     /* the cfg's path */
 #include "DISTRIB.H"         /* Distrib_* : the release the data says it is */
+#include "EXPLOITFIX.H"      /* fix_exploits */
 #include "FOLLOWCAM.H"       /* the Auto camera's settings */
 #include "FOLLOWCAM_CFG.H"   /* and their defaults */
 #include "GAMEMENU.H"        /* SetDetailLevel, MenuSystemChoice */
@@ -423,6 +424,8 @@ const T_SETTING *ConfigFile_SettingTable(S32 i, S32 *count) {
         return RetailFix_Settings(count);
     case 6:
         return SceneKeep_Settings(count);
+    case 7:
+        return ExploitFix_Settings(count);
     default:
         *count = 0;
         return NULL;
@@ -566,6 +569,7 @@ void ReadConfigFile(void) {
     FollowCam_ReadConfig();
     RetailFix_ReadConfig();
     SceneKeep_ReadConfig();
+    ExploitFix_ReadConfig();
 }
 
 /*──────────────────────────────────────────────────────────────────────────*/
@@ -649,6 +653,7 @@ static void WriteOwnedConfigBody(S32 batch) {
     FollowCam_WriteConfig();
     RetailFix_WriteConfig();
     SceneKeep_WriteConfig();
+    ExploitFix_WriteConfig();
 
     if (batched) {
         DefFileBufferEndBatch();

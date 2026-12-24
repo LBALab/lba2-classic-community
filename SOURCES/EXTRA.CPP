@@ -2,6 +2,7 @@
 
 #include <stdint.h>
 #include "AMBIANCE.H"
+#include "EXPLOITFIX.H" /* ExploitFixes (the Protective spell's drain) */
 
 #define	CONE_GANT	2048
 #define	RND_BETA_BONUS	300	// Angle aléatoire rajouter
@@ -1957,7 +1958,15 @@ void	GereExtras()
 			if( ptrextra->Info==0 )
 			{
 				// regarde si l'on doit consommer de la magie
-				MagicPoint -= GetDeltaMove( &ptrextra->U.Move ) ;
+				S32	drain = GetDeltaMove( &ptrextra->U.Move ) ;
+
+				/* MagicPoint is a U8: a drain past the points left wraps
+				   round to near 255, the test below misses it and the spell
+				   goes on, the magic overflow (EXPLOITFIX.H) */
+				if( drain>MagicPoint AND ExploitFixes )
+					MagicPoint = 0 ;
+				else
+					MagicPoint -= drain ;
 
 				if( MagicPoint<=0 )
 				{
