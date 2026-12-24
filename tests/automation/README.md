@@ -27,7 +27,7 @@ times every fixture, reports the ones over their tier's budget, and keeps the ti
 Attaching the run record to a PR that touches engine behaviour is the cheapest way to show the
 suite still passes, since CI cannot say so.
 
-135 fixtures: 60 small, 55 medium, 20 big.
+136 fixtures: 60 small, 56 medium, 20 big.
 
 | Fixture | Tier | What it pins | Also needs |
 |---|---|---|---|
@@ -125,6 +125,7 @@ suite still passes, since CI cannot say so.
 | [test_projection_demo.sh](test_projection_demo.sh) | big | projection demo: capture the projection-pipeline FNV-1a digest of a 30000-tick attract-mode snapshot, byte-compare to the committed golden. | - |
 | [test_record_analog.sh](test_record_analog.sh) | medium | The analog camera survives a recording: mouse and right stick both round-trip. | - |
 | [test_record_input_device.sh](test_record_input_device.sh) | big | A recording carries which device the player was last on, so a replay saves under the name the session typed. | save fixture |
+| [test_record_present.sh](test_record_present.sh) | medium | A recording carries which of a pad and a mouse was connected, so a replay's menu has the session's rows. | save fixture |
 | [test_record_replay.sh](test_record_replay.sh) | big | Session recorder: a recording replays into the same simulation it captured. | save fixture |
 | [test_release_detection.sh](test_release_detection.sh) | small | The release line reports what the config declared and what the data measures as. | - |
 | [test_res_catalog_sweep.sh](test_res_catalog_sweep.sh) | medium | Resolution catalog sweep: boot the engine at every resolution the catalog can offer and confirm each one boots, renders the resolution sub-page, and writes a frame at exactly that size. | - |

@@ -105,6 +105,7 @@ static const Row kSoundRows[] = {
 // The mouse and the stick turn the camera only outdoors with the Auto camera. Their rows dim
 // without it, and the stick's without a pad, so that neither moves the rows under the cursor. The
 // mouse's go where there is no mouse, on a phone or a console that has not seen one move.
+// A device whose camera is switched off on More options (Mouse camera, the analog stick) has none.
 static bool AutoCamera() { return MenuSettings_Value(S_CAM_OUT) == 1; }
 static bool AutoCameraAndPad() { return AutoCamera() && Options_GameHasPad(); }
 
@@ -119,10 +120,10 @@ static const Row kControlsRows[] = {
     SETTING_ROW(S_CAM_OUT),
     SETTING_ROW(S_CAM_IN),
     SETTING_ROW(S_MOVIE_CAM),
-    {R_SETTING, NO_TEXT, S_MOUSE_INVERT, NO_TEXT, Options_GameHasMouse, AutoCamera, HELP(MENU_HELP_NEEDS_AUTO_CAMERA)},
-    {R_SETTING, NO_TEXT, S_MOUSE_SPEED, NO_TEXT, Options_GameHasMouse, AutoCamera, HELP(MENU_HELP_NEEDS_AUTO_CAMERA)},
-    {R_SETTING, NO_TEXT, S_STICK_INVERT, NO_TEXT, NULL, AutoCameraAndPad, HELP(MENU_HELP_NEEDS_PAD_AUTO_CAMERA)},
-    {R_SETTING, NO_TEXT, S_STICK_SPEED, NO_TEXT, NULL, AutoCameraAndPad, HELP(MENU_HELP_NEEDS_PAD_AUTO_CAMERA)},
+    {R_SETTING, NO_TEXT, S_MOUSE_INVERT, NO_TEXT, Options_GameMouseTurns, AutoCamera, HELP(MENU_HELP_NEEDS_AUTO_CAMERA)},
+    {R_SETTING, NO_TEXT, S_MOUSE_SPEED, NO_TEXT, Options_GameMouseTurns, AutoCamera, HELP(MENU_HELP_NEEDS_AUTO_CAMERA)},
+    {R_SETTING, NO_TEXT, S_STICK_INVERT, NO_TEXT, Options_GameStickTurns, AutoCameraAndPad, HELP(MENU_HELP_NEEDS_PAD_AUTO_CAMERA)},
+    {R_SETTING, NO_TEXT, S_STICK_SPEED, NO_TEXT, Options_GameStickTurns, AutoCameraAndPad, HELP(MENU_HELP_NEEDS_PAD_AUTO_CAMERA)},
 };
 
 // Advanced and reset, with the rows that have come over: Fix retail bugs, still the first row of

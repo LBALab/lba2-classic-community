@@ -51,7 +51,7 @@ SCRIPT="$(mktemp_ext .cfg)"
 play() {
     local walk=()
     [ -n "${2:-}" ] && walk=(--exec "$2")
-    { printf 'wait 60\n'; printf '%s' "renderer; menutrace 1; menu_system 1; $1" | awk 'BEGIN { RS = "; *" } NF'; } >"$SCRIPT"
+    { printf 'wait 60\n'; printf '%s' "renderer; devices pad none; devices mouse present; menutrace 1; menu_system 1; $1" | awk 'BEGIN { RS = "; *" } NF'; } >"$SCRIPT"
     rm -f "$LOG" "$CFG"
     timeout "$LBA2_TEST_TIMEOUT" "$LBA2_BIN" --headless --no-autosave --language English \
         --resolution 640x480 --vsync on ${NO_PACE[@]+"${NO_PACE[@]}"} --load "$(engine_path "$SAVE")" \

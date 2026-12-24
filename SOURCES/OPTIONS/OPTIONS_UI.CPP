@@ -1026,7 +1026,10 @@ void Options_GameScreen(GameScreen *out) {
     out->unfinished = ModeDesiredY > 480;
 }
 bool Options_GameCanWindow(void) { return Window_SupportsWindowedMode(); }
-bool Options_GameHasMouse(void) { return Mouse_IsPresent(); }
+extern S32 FlagMouseCamera; // GLOBAL.CPP, as DebugFps
+bool Options_GameMouseTurns(void) { return FlagMouseCamera != 0 && Mouse_IsPresent(); }
+extern S32 GamepadCameraAnalog; // GLOBAL.CPP, as DebugFps
+bool Options_GameStickTurns(void) { return GamepadCameraAnalog != 0; }
 bool Options_GameHasPad(void) { return JoystickIsPresent() != 0; }
 bool Options_GameVSync(void) { return GameMenu_VSync() != 0; }
 void Options_GameToggleVSync(void) { GameMenu_ToggleVSync(); }

@@ -39,13 +39,15 @@ trap 'rm -f "$OUT" "${shot:-}" "${today:-}" "${out:-}"; _lib_cleanup' EXIT # and
 # settled. A walk is a script of its own, for a menu one of the commands opens (`ui`): that
 # command holds the commands' script until the menu closes, and the walk steps through it.
 # MENU=0 runs today's menu instead.
+# What is connected is said here, not found: a phone has no mouse until one moves.
+DEVICES="devices pad none; devices mouse present"
 play() {
     local walkargs=()
     [ -n "${4:-}" ] && walkargs=(--exec "$4")
     rm -f "$LOG" "$CFG"
     timeout "$LBA2_TEST_TIMEOUT" "$LBA2_BIN" --headless --no-autosave --language "$2" \
         --resolution "$1" --vsync on ${NO_PACE[@]+"${NO_PACE[@]}"} --load "$(engine_path "$SAVE")" \
-        --exec-at 60 "menutrace 1; menu_system ${MENU:-1}; $3" ${walkargs[@]+"${walkargs[@]}"} --fixed-dt 16 --tick 400 --exit >"$OUT" 2>&1 \
+        --exec-at 60 "menutrace 1; menu_system ${MENU:-1}; $DEVICES; $3" ${walkargs[@]+"${walkargs[@]}"} --fixed-dt 16 --tick 400 --exit >"$OUT" 2>&1 \
         || fail "run '$3' at $1 in $2 returned non-zero"
     ! grep -q -- '--language: invalid' "$OUT" || fail "--language $2 was refused"
     [ "${MENU:-1}" = 1 ] || return 0
@@ -115,6 +117,11 @@ play 640x480 English "devices mouse none; $OPEN; key down 60; waitfor menu $PAGE
 rows=$(walk | paste -sd, -)
 want="Outdoors camera,Indoors camera,Movie camera,Invert stick,Stick speed,Keys and buttons"
 [ "$rows" = "$want" ] || fail "with no mouse the page's rows came '$rows', want '$want'"
+# A device whose camera is switched off on More options has no rows.
+play 640x480 English "cam_mouse 0; cam_stick_analog 0; $OPEN; key down 60; waitfor menu $PAGE; $BACK"
+rows=$(walk | paste -sd, -)
+want="Outdoors camera,Indoors camera,Movie camera,Keys and buttons"
+[ "$rows" = "$want" ] || fail "with neither turning the camera the page's rows came '$rows', want '$want'"
 
 # 2. Right, Left, Right on Outdoors camera, Right on Indoors camera, Enter on Movie camera.
 play 640x480 English "$OPEN; $(to down "Outdoors camera")$(step right)$(step left)$(step right)\

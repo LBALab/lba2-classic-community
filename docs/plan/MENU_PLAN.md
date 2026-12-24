@@ -1225,7 +1225,8 @@ writers persisting the player's tables while a replay has borrowed them.
    so the prototype's one row of each for both devices does not do. A speed row sets the turn and
    the tilt together, and shows Custom while they differ; each has its own row on More options.
    The stick's rows dim with no gamepad connected, as all four do without the Auto camera; the
-   mouse's are hidden on a phone or a console until a mouse is used.
+   mouse's are hidden on a phone or a console until a mouse is used. A device whose camera is
+   switched off on More options has no rows.
 4. Whether a category page gets its own reset, as a row or as a key in the legend.
 5. Whether "Fix retail bugs" reads well to players, since "retail" is a developer's word; if it
    changes, with the M2 labels.
