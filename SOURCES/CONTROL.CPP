@@ -918,6 +918,7 @@ int Control_Begin(void) {
        and WITHOUT Control_End follows the setup-failure path directly below, and for the
        same reason it gives: artifacts written from a game that never loaded are plausible
        artifacts of the wrong scene. */
+    Record_ArmedReplaySettings();
     if (!s_load_name) {
         const char *snap = NULL;
         switch (Record_ArmedReplayLoad(&snap)) {
@@ -3036,8 +3037,14 @@ static void Control_WarnRetiredSettings(const char *hdr) {
    the header carried every row has only the first case, and says so with
    SETTING_ABSENT_BEFORE (SETTINGS.H): its value from before is borrowed instead.
 
+   A replay asks before its load, which reads the settings, and again where it begins, for
+   what a console command has changed in between. A row that already has its value is
+   passed over, so the second time says nothing where nothing has changed.
+
    --replay-own-settings skips this, for the sweeps that find which settings a replay
    turns on, which work by changing one on the replay side. */
+static S32 s_retiredWarned = 0; /* once for a replay */
+
 S32 Control_InstallSettings(const char *hdr) {
     const T_SETTING *table;
     S32 count;
@@ -3057,6 +3064,8 @@ S32 Control_InstallSettings(const char *hdr) {
                 if (s->absent != SETTING_ABSENT_BEFORE)
                     continue;
                 mine = *s->value;
+                if (Settings_BorrowedAbsent(s) && mine == Settings_Coerce(s, s->before.value))
+                    continue;
                 if (!Settings_BorrowAbsent(s)) {
                     fprintf(stderr, "[rec] this recording predates %s, but its value from before could not be "
                                     "borrowed; the replay runs on yours (%d)\n",
@@ -3082,11 +3091,14 @@ S32 Control_InstallSettings(const char *hdr) {
             borrowed++;
         }
     }
-    Control_WarnRetiredSettings(hdr);
+    if (!s_retiredWarned)
+        Control_WarnRetiredSettings(hdr);
+    s_retiredWarned = 1;
     return borrowed;
 }
 
 void Control_RestoreSettings(void) {
+    s_retiredWarned = 0;
     Settings_ReturnBorrowed();
 }
 

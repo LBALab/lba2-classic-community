@@ -672,11 +672,16 @@ way it borrows the key tables, and says so as it starts, by the key the player w
 [rec] borrowed for this replay: settings.MouseSensitivityX=4 (yours: 8, given back when it ends)
 ```
 
+It borrows them before it loads the state the recording began from, because the load places the
+camera under them: with the hero behind the scenery the classic camera's search writes a steeper
+pitch over the savegame's, and the Auto camera leaves that search out. It looks again where the
+replay begins, for a setting a console command changed in between.
+
 The player's values come back when the replay ends, however it ends, and `lba2.cfg` is never
 written with a borrowed one: the cfg writer persists the value it is to give back, and on the way
 out the recorder's exit handler returns the borrow before the one that writes the cfg runs.
 `DetailLevel` re-derives rain and shadows when it is borrowed and when it is given back, because
-`MainLoop` derives them once on entry and the replay starts after that.
+`MainLoop` derives them once on entry and a `rec play` starts after that.
 
 `--replay-own-settings` replays on the live config instead, and reports the differences without
 borrowing them:
