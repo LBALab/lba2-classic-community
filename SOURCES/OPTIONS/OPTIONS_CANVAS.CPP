@@ -45,8 +45,10 @@ const Fit &Now() {
     // The canvas is in whole pixels, so the scale is fitted to it.
     const float fx = (float)sw / (float)f.w, fy = (float)sh / (float)f.h;
     f.s = fx < fy ? fx : fy;
-    f.bx = floorf(((float)sw - f.s * (float)f.w) / 2.0f);
-    f.by = floorf(((float)sh - f.s * (float)f.h) / 2.0f);
+    // 1e-2: a margin of 0 can come out just under it where products keep more digits (x87, a fused
+    // multiply), and would be a pixel off the screen.
+    f.bx = floorf(((float)sw - f.s * (float)f.w) / 2.0f + 1e-2f);
+    f.by = floorf(((float)sh - f.s * (float)f.h) / 2.0f + 1e-2f);
     const S32 k = (S32)floorf(f.s + 0.5f);
     f.whole = fabsf(f.s - (float)k) < 1e-4f ? k : 0;
     return f;
