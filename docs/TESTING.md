@@ -75,7 +75,7 @@ directory contains targeted ASM-vs-CPP tests for those low-level cases.
 
 `tests/console/test_console_state.cpp` links the `console` library and exercises `SOURCES/CONSOLE/CONSOLE_STATE.CPP`: availability strings (same contract as `console_avail_in_game_scene` in `CONSOLE_CMD.CPP`), legacy video/menu/game labels from `Console_ModeString_FromState` (for tests), and `Console_FormatStatusIslandLine_FromState` (first line of the `status` command: island, cube, chapter; raw values like `cmd_status`, not give-style scene masking). No retail `LBA2.HQR` or full engine init.
 
-`tests/console/test_console_commands.cpp` covers parser/output integration in `SOURCES/CONSOLE/CONSOLE.CPP` using host-only hooks: built-in `help` and `cmdlist`, unknown-command diagnostics, cvar set/get (`fps`), and a registered `status` command path that prints the same status headline format.
+`tests/console/test_console_commands.cpp` covers parser/output integration in `SOURCES/CONSOLE/CONSOLE.CPP` using host-only hooks: built-in `help` and `cmdlist`, unknown-command diagnostics, cvar set/get (`fps`), and a registered `status` command path that prints the same status headline format. A screenshot asked for by a path as long as `ADELINE_MAX_PATH` allows comes back whole.
 
 ### 6. Host tests — disc-image source (`tests/iso9660`, `tests/cue`, `tests/disc_image`)
 
