@@ -355,11 +355,11 @@ configure time and every surface follows.
 
 | Cache variable             | Default                         | Used by                                                    |
 |----------------------------|---------------------------------|------------------------------------------------------------|
-| `LBA2_EXECUTABLE_NAME`     | `lba2cc`                        | binary name, `.desktop` `Exec=` / `StartupWMClass`         |
-| `LBA2_PRODUCT_NAME`        | `LBA2 Classic Community`        | window title (with version), `.desktop` `Name`, AppImage   |
+| `LBA2_EXECUTABLE_NAME`     | `lba2cc`                        | binary name, `.desktop` `Exec=`                            |
+| `LBA2_PRODUCT_NAME`        | `LBA2 Classic Community`        | window title (with version), app name given to the desktop (audio mixer), `.desktop` `Name`, AppImage |
 | `LBA2_PRODUCT_NAME_DEMO`   | `LBA2 Twinsen's Odyssey Demo`   | window title when built with `-DDEMO`                      |
 | `LBA2_PRODUCT_DESCRIPTION` | (one-line fork description)     | `.desktop` `Comment`, AppStream `<summary>`                |
-| `LBA2_DESKTOP_ID`          | `lba2cc`                        | `.desktop` filename stem and `Icon=` value                 |
+| `LBA2_DESKTOP_ID`          | `lba2cc`                        | `.desktop` filename stem, `Icon=` and `StartupWMClass=`; the window's app ID |
 | `LBA2_BUNDLE_IDENTIFIER`   | `org.lbalab.lba2cc`             | macOS bundle ID, AppStream component ID and filename       |
 
 Example — produce an alternate-branded build:
@@ -376,6 +376,12 @@ binary lands at `build/SOURCES/lba2-anniv`, and the generated
 `build/packaging/lba2cc.desktop` carries the matching `Name=` and
 `Exec=` entries. The AppImage script (`scripts/packaging/make-appimage.sh`)
 sources `build/packaging/appimage_env.sh` so its outputs follow too.
+
+On Linux the window's app ID (`app_id` on Wayland, the class in `WM_CLASS`
+on X11) is `LBA2_DESKTOP_ID`, whatever the binary is called. A desktop
+looks for the `.desktop` file of that name to pick the dock or taskbar
+icon, so the one variable names both. A build that should sit beside the
+regular one as a separate app needs its own `LBA2_DESKTOP_ID`.
 
 The same variables generate `build/packaging/<bundle-id>.metainfo.xml`,
 the AppStream description of the app. `make-appimage.sh` installs it to

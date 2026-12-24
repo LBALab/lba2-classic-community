@@ -8,7 +8,7 @@
 extern S32 GfxDitherShading;
 #include "IMAGE_LOAD.H"
 
-#include "BUILD_INFO.h" /* LBA2_VERSION_STRING (for --version flag) */
+#include "BUILD_INFO.h" /* LBA2_VERSION_STRING, LBA2_PRODUCT_NAME, LBA2_DESKTOP_ID */
 #include "INITADEL.H"
 #include "DIRECTORIES.H"
 #include "DISTRIB.H"
@@ -2425,6 +2425,8 @@ int Lba2Main(int argc, char *argv[]) {
     MemoMemory = AvailableMem();       // memory at start
     MemoDosMemory = DosAvailableMem(); // Dos memory at start
 #endif
+
+    g_platform.system.set_app_metadata(LBA2_PRODUCT_NAME, LBA2_VERSION_STRING, LBA2_DESKTOP_ID);
 
     /* Filesystem services are needed before the game-data discovery pass. */
     if (!g_platform.system.init()) {

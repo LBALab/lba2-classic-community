@@ -10,7 +10,7 @@ This implements the platform-decoupling and headless-backend parts of [discussio
 
 | Group | Responsibility |
 |---|---|
-| `system` | Initialisation, wall-clock milliseconds, delay, performance counter/frequency, thread identity, CPU/RAM probes, errors, diagnostic callback |
+| `system` | The app's name, version and identifier, initialisation, wall-clock milliseconds, delay, performance counter/frequency, thread identity, CPU/RAM probes, errors, diagnostic callback |
 | `events` | Initialisation, pumping, and polling backend-neutral `PlatformEvent` values |
 | `window` | Surface lifetime and kind (software, OpenGL, GPU device), logical/window/display/drawable dimensions, coordinate mapping, fullscreen/vsync/present filter/relative mouse/mouse grab, indexed-frame presentation, the host's own GPU renderer |
 | `gl` | The OpenGL context on an OpenGL surface: create/destroy, make current, entry-point lookup, swap, swap interval |
@@ -152,6 +152,8 @@ Folder results distinguish pending, selected, cancelled, and error. SDL's worker
 Unsupported host services report failure with an explanatory error. Missing display dimensions are a normal failed query with outputs untouched; they are not invented display sizes. Backend diagnostics flow to the engine logger, while the engine's own structural log records dispatch directly and retain their severity/formatting rules.
 
 Path removal succeeds if the path is already absent. Directory removal requires an empty directory; it never recursively deletes contents.
+
+`system.set_app_metadata` comes before `system.init` and hands over the product name, version and `LBA2_DESKTOP_ID`. SDL3 takes them as its app metadata, which gives the Wayland `app_id`, the X11 `WM_CLASS` and the name in the audio mixer. SDL2 has no such call: the backend sets its app-name hint and `SDL_VIDEO_X11_WMCLASS`, which its Wayland driver reads too, and leaves a value already in the environment alone. The null and UWP backends have no use for them.
 
 `window.init` is idempotent and prepares display discovery before framebuffer sizing; the later `create` call creates the actual surface. Message-box and folder-dialog services initialise their own native prerequisites, so callers do not manage video subsystems.
 
