@@ -37,5 +37,6 @@ void GetJoys(U32 *) {}
 void TouchInput_SetGameplay(S32 gameplay) { TestTouchGameplay = gameplay; }
 void TouchInput_EndGameplayPoll(void) {}
 U32 JoystickFirstPressedScancode(void) { return 0; }
+S32 Joystick_EastConfirms(void) { return 0; }
 S32 Joystick_IsButtonScancode(U32) { return 0; }
 }

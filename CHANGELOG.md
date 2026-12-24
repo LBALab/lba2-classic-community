@@ -184,6 +184,14 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Opened from the new menu's Console row after a pad button, the console shows
   its messages without a prompt, and any key or button closes it.
 
+- On a gamepad, A confirms and B goes back in the original menu too, as in the new
+  one, and Start always opens the game menu, whatever the buttons are bound to. B
+  used to confirm there and A did nothing, and a player with only a pad could change
+  the buttons so that nothing opened the menu or picked a row. X still confirms. On a
+  Nintendo pad the button marked A confirms, in both menus; on the Vita, Circle does.
+  An `lba2.cfg` that gave Start to another action keeps it if another button opens
+  the menu.
+
 ### Developer tools
 
 - The console runs scripts. `exec <file>` runs a file of console commands

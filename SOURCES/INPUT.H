@@ -107,6 +107,8 @@ extern void ReadInputConfig(void);
 extern void WriteInputConfig(void);
 //-------------------------------------------------------------------------
 extern void MyGetInput(void);
+// MyGetInput for a menu's own loop: the pad's A confirms and B goes back (Bindings_SetMenu).
+extern void MyGetMenuInput(void);
 /* Main-loop sample; modal interfaces keep their own input context. */
 extern void MyGetGameplayInput(void);
 //-------------------------------------------------------------------------

@@ -1838,9 +1838,9 @@ S32 ChoosePlayerName(S32 mess, S32 flagflip, S32 flagnew) {
         }
 
         if (FlagMenuMouse && MenuMouse_GetRefCount() > 0) {
-            MyGetInput();
+            MyGetMenuInput();
         } else if (TimerRefHR > timeranotherkey) {
-            MyGetInput();
+            MyGetMenuInput();
         }
 
         /* This loop compares MyKey against the navigation cluster directly, so
@@ -2175,7 +2175,7 @@ S32 ChoosePlayerName(S32 mess, S32 flagflip, S32 flagnew) {
                 }
 
                 while (Input & I_FIRE OR MenuKey_NumpadToNav(MyKey) == K_ENTER)
-                    MyGetInput();
+                    MyGetMenuInput();
 
                 // Non-keyboard routing: unless the last input was a physical
                 // keyboard, the player has no practical way to type a name
@@ -2234,7 +2234,7 @@ S32 ChoosePlayerName(S32 mess, S32 flagflip, S32 flagnew) {
                     break;
                 } else {
                     while (Input & I_FIRE OR MenuKey_NumpadToNav(MyKey) == K_ENTER)
-                        MyGetInput();
+                        MyGetMenuInput();
                     if (select == nb - 1)
                         strcpy(PlayerName, NewGameTxt);
                     timerdraw = 1;
@@ -2248,7 +2248,7 @@ S32 ChoosePlayerName(S32 mess, S32 flagflip, S32 flagnew) {
                 }
                 PlayErrorSample();
                 while (Input & I_FIRE OR MenuKey_NumpadToNav(MyKey) == K_ENTER)
-                    MyGetInput();
+                    MyGetMenuInput();
             }
         }
     }
@@ -3076,7 +3076,7 @@ S32 DoGameMenu(U16 *ptrmenu) {
 
     while (TRUE) {
         ManageTime();
-        MyGetInput();
+        MyGetMenuInput();
         /* The suppress above lifts a direction only on a poll where it is not held, so a
            press that lands on this first poll is ignored until released. From here a
            press counts, which is what `waitfor title` promises a script. */
@@ -3340,7 +3340,7 @@ S32 DoGameMenu(U16 *ptrmenu) {
 
             do {
                 DrawGameMenu(ptrmenu, TRUE);
-                MyGetInput();
+                MyGetMenuInput();
             } while (MyKey OR Input OR MenuInput_Held());
 
             flag = 0;

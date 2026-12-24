@@ -292,6 +292,7 @@ PlatformInterface Interface() {
     api.input.close_gamepad = CloseGamepad;
     api.input.gamepad_name = GamepadName;
     api.input.gamepad_kind = GamepadKind;
+    api.input.gamepad_buttons_by_label = SDL_GetHintBoolean(SDL_HINT_GAMECONTROLLER_USE_BUTTON_LABELS, SDL_TRUE) == SDL_TRUE;
     api.input.gamepad_button = Button;
     api.input.gamepad_axis = Axis;
     api.host.base_path = BasePath;

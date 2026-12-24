@@ -580,7 +580,10 @@ Then the new menu's pages that rest on them:
 - **M4, the preset page** with Undo preset, and Reset settings with Undo reset (after S4
   and S7).
 - **M5, What's new in the menu**: the dots, the line, the page (after S5).
-- **M6, Keys and buttons** (after S6).
+- **M6, Keys and buttons**. It no longer waits for S6 (decided 2026-12-24): the page edits
+  today's one keyboard table and one gamepad table, saved as they are. Two keys and two buttons an
+  action, each pad's own button names. If S6 gives each kind of pad its own table, the page says
+  which one it shows.
 
 **No setting goes on by default before the game can say so** (decided 2026-12-01): until S5,
 M5 and the Menu system row are in, the run after an update has no way to name what moved
@@ -1138,15 +1141,13 @@ is an ordinary binding (`I_MENUS` in
 (decided 2026-12-01): from the build that brings it, nothing can take Start, and a file that already
 moved it keeps it, as [What an update may change](#what-an-update-may-change) asks. The menu's own
 pad buttons are fixed as its keys are: A confirms, B goes back, and the d-pad and left stick
-move. Today only the directions are fixed ([SOURCES/MENU_INPUT.CPP](../../SOURCES/MENU_INPUT.CPP)):
-the game menu confirms only on Recentre camera, Behaviour action or Enter (`DoGameMenu`), and
-opens only on Esc or Menus. Measured 2026-11-11 on main with scripted pad presses, on the
-default and `LBA2_GAMEPAD_STICK_LAYOUT` builds: moving both confirm actions off the pad leaves no
-pad button that picks a row, and clearing Menus on the pad leaves no way to open the menu. On the
-Vita layout, Circle confirms only while it stays on Dodge. A keyboard still gets out; an Xbox,
-Switch, Vita or Android TV player does not (an Android TV remote's Back does nothing). Which
-button confirms differs by device (Circle on the Vita, A on the east on Nintendo pads), so the
-fixed buttons belong in the build-time input profiles of #836. Each device's bindings have
+move. This is done, in both menus ([MENU.md](../MENU.md#the-pads-buttons)). Before it, measured
+2026-11-11 with scripted pad presses, moving both confirm actions off the pad left no button that
+picked a row in the 1997 menu, and clearing Menus left no way to open it: a keyboard still got
+out, an Xbox, Switch, Vita or Android TV player did not (an Android TV remote's Back does
+nothing). In the 1997 menu B used to confirm, as Recentre camera, and A did nothing, the reverse
+of the new menu (changed 2026-12-24). Which button confirms differs by pad: the one marked A on a
+Nintendo pad, which the pad in use says, and Circle on the Vita, which the build says. Each device's bindings have
 their own reset. Rebound movement keys (WASD, say) do not move the menu cursor, which uses fixed
 keys ([MENU.md](../MENU.md#navigation)), and a PC player who rebinds will notice. The 1997 screen
 stays.
@@ -1335,8 +1336,8 @@ writers persisting the player's tables while a replay has borrowed them.
 18. Whether pad bindings are kept per kind of pad (Xbox, PlayStation, Nintendo) or per device,
     and how a pad finds its own. Which button confirms already differs by device
     ([Controls](#controls)), and SDL reports a pad's type and an id for it. Today's pad table is
-    what every pad starts from, so no binding a player has moves. It comes before Keys and
-    buttons and readable names (#61), which both show a pad's bindings.
+    what every pad starts from, so no binding a player has moves. Keys and
+    buttons and readable names (#61) no longer wait for it (decided 2026-12-24).
 19. Where the Menu system row goes in today's menu. Settled 2026-12-24: on Options, as its last
     row. It is where a player looks for the menu itself, and it keeps Display's last row. In the
     new menu it is the last row of Language and interface.

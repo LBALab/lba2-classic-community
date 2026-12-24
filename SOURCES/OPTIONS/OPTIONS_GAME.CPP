@@ -19,8 +19,10 @@
 #include "OPTIONS_UI.H"
 #include "OPTIONS_WHATSNEW.H"
 
+#include "../INPUT.H" // Bindings_PadConfirm
 #include "../SAVELIST.H"
 
+#include <SYSTEM/KEYBOARD_KEYS.H>
 #include <SYSTEM/LIMITS.H> // ADELINE_MAX_PATH
 
 #include <stdio.h>
@@ -189,6 +191,13 @@ int MenuBindings_LegendPadFamily() { return Host_LastInputWasPad() ? 1 : 0; }
 static const char *PadName(const char *key) {
     if (!Host_LastInputWasPad())
         return key;
+    // On the Vita Circle confirms, the button at B's place; a Nintendo pad's is marked A there.
+    if (Bindings_PadConfirm() == K_GAMEPAD_B && !Bindings_EastConfirms()) {
+        if (!strcmp(key, "Enter"))
+            return "B";
+        if (!strcmp(key, "Esc"))
+            return "A";
+    }
     static const char *const kFixed[][2] = {{"Enter", "A"}, {"Esc", "B"}, {"Del", "X"}, {"Tab", "Back"}, {"Space", "Y"}};
     for (size_t i = 0; i < sizeof kFixed / sizeof kFixed[0]; i++)
         if (!strcmp(key, kFixed[i][0]))
