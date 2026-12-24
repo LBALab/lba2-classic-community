@@ -8,6 +8,30 @@ UI navigation uses fixed controls, independent of gameplay movement: the left st
 
 Keyboard navigation uses arrows and keypad 8/2/4/6. These UI controls are not configurable and have no binding editor or config entries; Options → Controls edits gameplay bindings only. See [MENU.md](MENU.md#navigation).
 
+## Which gamepad
+
+Every connected gamepad is open, up to eight, and the game follows the one last touched. A button
+on another pad takes over at once. A stick or a trigger does only from a pad with nothing held, and
+past half its travel, so a worn stick on a pad lying on the table does not. Unplugging the pad in
+use hands over to one that is still connected.
+
+A pad has a kind: `xbox`, `playstation`, `nintendo` or `other`. SDL knows it by the USB vendor and
+product, not by the name. `other` is every pad SDL has no mark for, many with an Xbox layout among
+them, and an adapter that poses as an Xbox pad reads as `xbox`. The log gives the kind beside the
+name (`Gamepad connected: ... (nintendo)`).
+
+There is always a mouse on a desktop. On a phone or a console there is one once it has moved,
+clicked or scrolled; a finger does not count.
+
+### Trying another pad than yours
+
+The console's `devices` lists what is connected. `devices pad playstation` makes the game answer as
+if that pad were there, and a real pad then plays as it; `devices pad none` hides a pad that is
+plugged in, `devices mouse none` the mouse, and `devices real` ends it. To test SDL's side with an
+Xbox pad in hand, name its vendor and product in `SDL_GAMECONTROLLERTYPE`, for example
+`SDL_GAMECONTROLLERTYPE=0x045e/0x0b13=PS5`. Neither shows how another pad's own buttons and
+wireless behave; only the pad does.
+
 ## Manual camera (Auto camera mode)
 
 In exterior scenes with Auto camera (`FollowCamera`) on, the player can orbit,

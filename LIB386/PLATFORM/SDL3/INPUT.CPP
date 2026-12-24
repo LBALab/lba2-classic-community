@@ -76,6 +76,29 @@ PlatformGamepad *SDL3_OpenGamepad(uint32_t id) {
 void SDL3_CloseGamepad(PlatformGamepad *pad) { SDL_CloseGamepad((SDL_Gamepad *)pad); }
 const char *SDL3_GamepadName(PlatformGamepad *pad) { return SDL_GetGamepadName((SDL_Gamepad *)pad); }
 
+/* SDL places a pad by its USB vendor and product, not by the name, which is "Wireless
+   Gamepad" for a Switch pad on some systems. */
+PlatformGamepadKind SDL3_GamepadKind(PlatformGamepad *pad) {
+    if (pad == NULL)
+        return PLATFORM_GAMEPAD_KIND_NONE;
+    switch (SDL_GetGamepadType((SDL_Gamepad *)pad)) {
+    case SDL_GAMEPAD_TYPE_XBOX360:
+    case SDL_GAMEPAD_TYPE_XBOXONE:
+        return PLATFORM_GAMEPAD_KIND_XBOX;
+    case SDL_GAMEPAD_TYPE_PS3:
+    case SDL_GAMEPAD_TYPE_PS4:
+    case SDL_GAMEPAD_TYPE_PS5:
+        return PLATFORM_GAMEPAD_KIND_PLAYSTATION;
+    case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_PRO:
+    case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_LEFT:
+    case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_RIGHT:
+    case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_PAIR:
+        return PLATFORM_GAMEPAD_KIND_NINTENDO;
+    default:
+        return PLATFORM_GAMEPAD_KIND_OTHER;
+    }
+}
+
 bool SDL3_GamepadButton(PlatformGamepad *pad, PlatformGamepadButton button) {
     static const SDL_GamepadButton buttons[PLATFORM_GAMEPAD_BUTTON_COUNT] = {
         SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_EAST,

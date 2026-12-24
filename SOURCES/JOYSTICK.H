@@ -24,9 +24,28 @@ void UpdateJoystick(void);
 void GetJoys(U32 *bitfield);
 void HandleEventsJoystick(const PlatformEvent *event);
 
-// True iff a gamepad is currently opened. Use this to gate gamepad-dependent
+// True iff a gamepad is connected. Use this to gate gamepad-dependent
 // code paths; there is no separate enable flag — if a pad is connected, it's on.
 S32 JoystickIsPresent(void);
+
+// The kind of pad being played with: the one last touched when several are connected.
+// NONE when there is none.
+PlatformGamepadKind JoystickGetKind(void);
+
+// The word for a kind in the log and on the console: none, xbox, playstation, nintendo, other.
+const char *Joystick_KindName(PlatformGamepadKind kind);
+
+// The pads connected, in the order they came: name (NULL past the last one), kind, and
+// whether it is the one in use.
+S32 JoystickGetCount(void);
+const char *JoystickGetInfo(S32 index, PlatformGamepadKind *kind, S32 *inUse);
+
+// The `devices` console command: answer as if a pad of this kind were connected, or, with
+// NONE, as if there were none. A real pad then plays as that kind; with NONE it plays
+// nothing. PretendOff goes back to what is connected.
+void Joystick_Pretend(PlatformGamepadKind kind);
+void Joystick_PretendOff(void);
+S32 Joystick_IsPretending(void);
 
 // Raw right-stick axes (SDL units, -32767..32767), cached each frame by
 // UpdateJoystick. Writes 0,0 when no pad is open. Used by the analog camera

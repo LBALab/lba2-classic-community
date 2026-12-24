@@ -231,6 +231,14 @@ const char *Uwp_GamepadName(PlatformGamepad *pad) {
     return "Xbox Controller";
 }
 
+PlatformGamepadKind Uwp_GamepadKind(PlatformGamepad *pad) {
+    if (!Valid(pad)) {
+        Uwp_Fail("UWP: no such gamepad");
+        return PLATFORM_GAMEPAD_KIND_NONE;
+    }
+    return PLATFORM_GAMEPAD_KIND_XBOX;
+}
+
 bool Uwp_GamepadButton(PlatformGamepad *pad, PlatformGamepadButton button) {
     if (!Valid(pad))
         return Uwp_Fail("UWP: no such gamepad");
