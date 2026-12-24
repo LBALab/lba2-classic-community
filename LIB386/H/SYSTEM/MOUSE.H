@@ -29,6 +29,19 @@ bool MouseSpriteShouldDraw(void);
 /// True when mouse has moved since last call (edge-consuming).
 bool MouseConsumeMotionFlag(void);
 
+/// True when there is a mouse to set up. A desktop always has one, a trackpad included; a
+/// phone or a console has one once it has moved, clicked or scrolled. A finger is not one.
+bool Mouse_IsPresent(void);
+
+/// What the `devices` console command makes Mouse_IsPresent answer, to try a menu as a
+/// machine with other hardware shows it. Presence only: a real mouse still points.
+typedef enum MousePretend {
+    MOUSE_PRETEND_OFF,
+    MOUSE_PRETEND_PRESENT,
+    MOUSE_PRETEND_ABSENT
+} MousePretend;
+void Mouse_SetPretend(MousePretend pretend);
+
 // --- Initialization ----------------------------------------------------------
 void InitMouse();
 void EndMouse();

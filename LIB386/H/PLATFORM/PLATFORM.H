@@ -236,6 +236,7 @@ typedef struct PlatformInput {
     PlatformGamepad *(*open_gamepad)(uint32_t id);
     void (*close_gamepad)(PlatformGamepad *pad);
     const char *(*gamepad_name)(PlatformGamepad *pad); /* borrowed while pad is open */
+    PlatformGamepadKind (*gamepad_kind)(PlatformGamepad *pad);
     bool (*gamepad_button)(PlatformGamepad *pad, PlatformGamepadButton button);
     int16_t (*gamepad_axis)(PlatformGamepad *pad, PlatformGamepadAxis axis);
 } PlatformInput;

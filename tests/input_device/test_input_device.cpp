@@ -91,6 +91,22 @@ int main() {
     PlatformEvent fingerMove = mkEvent(PLATFORM_EVENT_MOUSE_MOTION);
     fingerMove.motion.touch = true;
 
+    // A desktop has a mouse from the start; a phone or a console (and the null backend)
+    // has one once it is used. Both answers are checked, by the backend built.
+    const bool desktop = g_platform.capabilities.windowed;
+    expectBool(Mouse_IsPresent(), desktop, "a mouse before any event");
+    HandleEventsMouse(&fingerMove);
+    HandleEventsMouse(&fingerBtn);
+    expectBool(Mouse_IsPresent(), desktop, "a finger is not a mouse");
+    LastInputWasTouch = 0;
+    HandleEventsMouse(&mouseMove);
+    expectBool(Mouse_IsPresent(), true, "a mouse that moved is present");
+    Mouse_SetPretend(MOUSE_PRETEND_ABSENT);
+    expectBool(Mouse_IsPresent(), false, "pretending there is no mouse");
+    Mouse_SetPretend(MOUSE_PRETEND_OFF);
+    expectBool(Mouse_IsPresent(), true, "the pretence over");
+    LastInputWasKeyboard = 0;
+
     // Default: not a keyboard, so a touch-only phone / fresh boot routes to the
     // auto-name flow rather than a keyboard prompt nothing can fill.
     expect(LastInputWasKeyboard, 0, "default is 0 (not keyboard)");

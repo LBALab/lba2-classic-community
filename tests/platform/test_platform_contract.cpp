@@ -79,6 +79,12 @@ PlatformGamepad s_pad = {42};
 bool s_padPresent = true;
 bool s_buttons[PLATFORM_GAMEPAD_BUTTON_COUNT];
 S16 s_axes[PLATFORM_GAMEPAD_AXIS_COUNT];
+/* A second pad, away unless a test brings it. */
+PlatformGamepad s_pad2 = {43};
+bool s_pad2Present = false;
+bool s_buttons2[PLATFORM_GAMEPAD_BUTTON_COUNT];
+S16 s_axes2[PLATFORM_GAMEPAD_AXIS_COUNT];
+int s_padsOpen = 0;
 U32 s_rng = 0xDEADBEEF;
 
 U32 NextRandom() {
@@ -205,17 +211,31 @@ bool Present(const PlatformFrame *frame) {
     return converted;
 }
 U32 *Gamepads(S32 *count) {
-    *count = s_padPresent ? 1 : 0;
-    U32 *ids = (U32 *)malloc(2 * sizeof(U32));
-    ids[0] = s_pad.id;
-    ids[1] = 0;
+    U32 *ids = (U32 *)malloc(3 * sizeof(U32));
+    S32 n = 0;
+    if (s_padPresent)
+        ids[n++] = s_pad.id;
+    if (s_pad2Present)
+        ids[n++] = s_pad2.id;
+    ids[n] = 0;
+    *count = n;
     return ids;
 }
-PlatformGamepad *OpenPad(U32 id) { return s_padPresent && id == s_pad.id ? &s_pad : NULL; }
-void ClosePad(PlatformGamepad *) {}
-const char *PadName(PlatformGamepad *) { return "Fixture pad"; }
-bool Button(PlatformGamepad *, PlatformGamepadButton button) { return s_buttons[button]; }
-S16 Axis(PlatformGamepad *, PlatformGamepadAxis axis) { return s_axes[axis]; }
+PlatformGamepad *OpenPad(U32 id) {
+    PlatformGamepad *pad = s_padPresent && id == s_pad.id ? &s_pad : s_pad2Present && id == s_pad2.id ? &s_pad2
+                                                                                                      : NULL;
+    s_padsOpen += pad != NULL;
+    return pad;
+}
+void ClosePad(PlatformGamepad *) { s_padsOpen--; }
+const char *PadName(PlatformGamepad *pad) { return pad == &s_pad2 ? "Second pad" : "Fixture pad"; }
+PlatformGamepadKind PadKind(PlatformGamepad *pad) {
+    return pad == &s_pad2 ? PLATFORM_GAMEPAD_KIND_NINTENDO : PLATFORM_GAMEPAD_KIND_XBOX;
+}
+bool Button(PlatformGamepad *pad, PlatformGamepadButton button) {
+    return pad == &s_pad2 ? s_buttons2[button] : s_buttons[button];
+}
+S16 Axis(PlatformGamepad *pad, PlatformGamepadAxis axis) { return pad == &s_pad2 ? s_axes2[axis] : s_axes[axis]; }
 void PauseAudio() { s_pauseCalls++; }
 void ResumeAudio() { s_resumeCalls++; }
 void BeginPresent() { NotePresent('B'); }
@@ -294,6 +314,7 @@ PlatformInterface Fixture() {
     api.input.open_gamepad = OpenPad;
     api.input.close_gamepad = ClosePad;
     api.input.gamepad_name = PadName;
+    api.input.gamepad_kind = PadKind;
     api.input.gamepad_button = Button;
     api.input.gamepad_axis = Axis;
     api.host.free_memory = free;
@@ -829,6 +850,117 @@ static void test_gamepad_state_edges_and_hotplug() {
     ResetEvents();
 }
 
+static void PadEvent(PlatformEventType type, U32 id, S16 value = 0) {
+    PlatformEvent event = {};
+    event.type = type;
+    if (type == PLATFORM_EVENT_GAMEPAD_AXIS_MOTION) {
+        event.gaxis.which = id;
+        event.gaxis.axis = PLATFORM_GAMEPAD_AXIS_LEFTX;
+        event.gaxis.value = value;
+    } else {
+        event.gdevice.which = id;
+    }
+    ResetEvents();
+    s_events.push_back(event);
+    ManageEvents();
+    ResetEvents();
+}
+
+static void ClearPads() {
+    memset(s_buttons, 0, sizeof(s_buttons));
+    memset(s_buttons2, 0, sizeof(s_buttons2));
+    memset(s_axes, 0, sizeof(s_axes));
+    memset(s_axes2, 0, sizeof(s_axes2));
+    memset(TabKeys, 0, sizeof(TabKeys));
+}
+
+static void test_gamepad_follows_the_one_touched() {
+    ClearPads();
+    s_padPresent = s_pad2Present = true;
+    InitJoystick();
+    ASSERT_EQ_INT(2, s_padsOpen);
+    ASSERT_EQ_INT(PLATFORM_GAMEPAD_KIND_XBOX, JoystickGetKind());
+    /* The host announces the pads it already listed: nothing opens twice. */
+    PadEvent(PLATFORM_EVENT_GAMEPAD_ADDED, s_pad.id);
+    PadEvent(PLATFORM_EVENT_GAMEPAD_ADDED, s_pad2.id);
+    ASSERT_EQ_INT(2, s_padsOpen);
+    ASSERT_EQ_INT(2, JoystickGetCount());
+
+    /* A button on the other pad takes over, and that press reaches the game. */
+    s_buttons2[PLATFORM_GAMEPAD_BUTTON_SOUTH] = true;
+    PadEvent(PLATFORM_EVENT_GAMEPAD_BUTTON_DOWN, s_pad2.id);
+    UpdateJoystick();
+    ASSERT_EQ_INT(PLATFORM_GAMEPAD_KIND_NINTENDO, JoystickGetKind());
+    ASSERT_TRUE(strcmp(JoystickGetName(), "Second pad") == 0);
+    ASSERT_TRUE(CheckKey(K_GAMEPAD_A));
+    ASSERT_EQ_UINT(K_GAMEPAD_A, JoystickFirstPressedScancode());
+
+    /* A stick does not while the pad in use holds something, nor does a small move. */
+    PadEvent(PLATFORM_EVENT_GAMEPAD_AXIS_MOTION, s_pad.id, 30000);
+    ASSERT_EQ_INT(PLATFORM_GAMEPAD_KIND_NINTENDO, JoystickGetKind());
+    s_buttons2[PLATFORM_GAMEPAD_BUTTON_SOUTH] = false;
+    PadEvent(PLATFORM_EVENT_GAMEPAD_AXIS_MOTION, s_pad.id, 12000);
+    ASSERT_EQ_INT(PLATFORM_GAMEPAD_KIND_NINTENDO, JoystickGetKind());
+    PadEvent(PLATFORM_EVENT_GAMEPAD_AXIS_MOTION, s_pad.id, -30000);
+    ASSERT_EQ_INT(PLATFORM_GAMEPAD_KIND_XBOX, JoystickGetKind());
+
+    /* The other one going changes nothing; the one in use going leaves the one that stays. */
+    s_pad2Present = false;
+    PadEvent(PLATFORM_EVENT_GAMEPAD_REMOVED, s_pad2.id);
+    ASSERT_EQ_INT(PLATFORM_GAMEPAD_KIND_XBOX, JoystickGetKind());
+    ASSERT_EQ_INT(1, s_padsOpen);
+    s_pad2Present = true;
+    PadEvent(PLATFORM_EVENT_GAMEPAD_ADDED, s_pad2.id);
+    ASSERT_EQ_INT(PLATFORM_GAMEPAD_KIND_XBOX, JoystickGetKind());
+    s_buttons[PLATFORM_GAMEPAD_BUTTON_EAST] = true;
+    UpdateJoystick();
+    ASSERT_TRUE(CheckKey(K_GAMEPAD_B));
+    s_padPresent = false;
+    PadEvent(PLATFORM_EVENT_GAMEPAD_REMOVED, s_pad.id);
+    ASSERT_TRUE(!CheckKey(K_GAMEPAD_B));
+    ASSERT_EQ_INT(PLATFORM_GAMEPAD_KIND_NINTENDO, JoystickGetKind());
+    ASSERT_EQ_INT(1, JoystickGetCount());
+
+    s_padPresent = true;
+    EndJoystick();
+    ASSERT_EQ_INT(0, s_padsOpen);
+    ASSERT_EQ_INT(PLATFORM_GAMEPAD_KIND_NONE, JoystickGetKind());
+    s_pad2Present = false;
+    ClearPads();
+}
+
+static void test_gamepad_pretend() {
+    ClearPads();
+    InitJoystick();
+    s_buttons[PLATFORM_GAMEPAD_BUTTON_SOUTH] = true;
+    /* A real pad plays as the kind asked for. */
+    Joystick_Pretend(PLATFORM_GAMEPAD_KIND_PLAYSTATION);
+    UpdateJoystick();
+    ASSERT_EQ_INT(PLATFORM_GAMEPAD_KIND_PLAYSTATION, JoystickGetKind());
+    ASSERT_TRUE(CheckKey(K_GAMEPAD_A));
+    /* None: as if it were unplugged, though the session can still stand in for one. */
+    Joystick_Pretend(PLATFORM_GAMEPAD_KIND_NONE);
+    UpdateJoystick();
+    ASSERT_TRUE(!JoystickIsPresent());
+    ASSERT_TRUE(!CheckKey(K_GAMEPAD_A));
+    LastInputWasKeyboard = 1;
+    PadEvent(PLATFORM_EVENT_GAMEPAD_BUTTON_DOWN, s_pad.id);
+    PadEvent(PLATFORM_EVENT_GAMEPAD_AXIS_MOTION, s_pad.id, 30000);
+    ASSERT_EQ_INT(1, LastInputWasKeyboard);
+    Joystick_SetVirtualPad(1);
+    ASSERT_EQ_INT(PLATFORM_GAMEPAD_KIND_OTHER, JoystickGetKind());
+    Joystick_SetVirtualPad(0);
+    Joystick_PretendOff();
+    ASSERT_EQ_INT(PLATFORM_GAMEPAD_KIND_XBOX, JoystickGetKind());
+    EndJoystick();
+    /* And one that is not there at all. */
+    Joystick_Pretend(PLATFORM_GAMEPAD_KIND_NINTENDO);
+    ASSERT_TRUE(JoystickIsPresent());
+    Joystick_PretendOff();
+    ASSERT_TRUE(!JoystickIsPresent());
+    ClearPads();
+}
+
 static void test_indexed_conversion_exact_bytes() {
     U8 palette[768];
     for (int round = 0; round < 40; ++round) {
@@ -1208,6 +1340,8 @@ int main() {
     RUN_TEST(test_wall_clock_wrap_and_fixed_dt);
     RUN_TEST(test_gamepad_deadzone_defaults_and_boundaries);
     RUN_TEST(test_gamepad_state_edges_and_hotplug);
+    RUN_TEST(test_gamepad_follows_the_one_touched);
+    RUN_TEST(test_gamepad_pretend);
     RUN_TEST(test_indexed_conversion_exact_bytes);
     RUN_TEST(test_present_lock_palette_and_overlay_order);
     RUN_TEST(test_zoom_presents_only_updated_rectangles);
