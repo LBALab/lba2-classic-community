@@ -27,7 +27,7 @@ times every fixture, reports the ones over their tier's budget, and keeps the ti
 Attaching the run record to a PR that touches engine behaviour is the cheapest way to show the
 suite still passes, since CI cannot say so.
 
-142 fixtures: 62 small, 60 medium, 20 big.
+143 fixtures: 62 small, 60 medium, 21 big.
 
 | Fixture | Tier | What it pins | Also needs |
 |---|---|---|---|
@@ -108,6 +108,7 @@ suite still passes, since CI cannot say so.
 | [test_menu_font.sh](test_menu_font.sh) | medium | The new menu's Font row (MenuFont, SOURCES/OPTIONS/OPTIONS_FONT.CPP): its text in Zilla Slab Bold, drawn over the frame at the screen's resolution. | - |
 | [test_menu_game_menu.sh](test_menu_game_menu.sh) | big | The new menu's game menu (SOURCES/OPTIONS/, docs/plan/MENU_PLAN.md): the main menu, at the title and over a game, with `menu_system` on lba2cc. | - |
 | [test_menu_hub_sound.sh](test_menu_hub_sound.sh) | medium | The new menu's hub and its Sound page (SOURCES/OPTIONS/, docs/plan/MENU_PLAN.md M2), walked by their keys from play. | - |
+| [test_menu_keys.sh](test_menu_keys.sh) | big | The new menu's Keys and buttons page (SOURCES/OPTIONS/OPTIONS_KEYS.CPP, docs/plan/MENU_PLAN.md M6), walked by its keys, and by a pad's buttons, from play. | - |
 | [test_menu_language.sh](test_menu_language.sh) | medium | The new menu's Language and interface page (SOURCES/OPTIONS/, docs/plan/MENU_PLAN.md M2), walked by its keys from play. | - |
 | [test_menu_load_game.sh](test_menu_load_game.sh) | big | The new menu's Load game page (SOURCES/OPTIONS/, docs/plan/MENU_PLAN.md): the saves in the save folder, from the title, over a game and by play's Load key. | - |
 | [test_menu_logo.sh](test_menu_logo.sh) | small | The new menu's game menu has the LBA 2 logo with the cc for its title (SOURCES/OPTIONS/ OPTIONS_LOGO.CPP), painted over the frame as it is presented. | - |

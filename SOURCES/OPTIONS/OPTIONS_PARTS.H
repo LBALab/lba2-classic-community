@@ -64,6 +64,8 @@ struct PageHooks {
     int (*where)(char *buf, size_t n);
     const char *stateName; // its part of `state`, under this name
     void (*writeState)(FILE *f);
+    // The legend's entries for its own keys, after the row's and before Esc.
+    void (*legend)(const char **keys, MenuText *words, int *n);
 };
 
 struct Page {
@@ -71,7 +73,7 @@ struct Page {
     const Row *rows;
     int count;
     const PageHooks *hooks; // NULL: a list of rows
-    bool keepsReturn;       // it shows its Return row (the "original" fixture, Keys and buttons' stand-in)
+    bool keepsReturn;       // it shows its Return row (the "original" fixture)
 };
 
 // What a row shows besides its label, for the views to draw: a kind says what it shows, and
@@ -158,10 +160,10 @@ void Menu_TopRowTo(int row);
 void Menu_SyncView();
 
 // The pages: the Options pages, then Keys and buttons (its groups) and a page of each group's
-// actions, which bindings.cpp makes from its tables (MenuBindings_Pages), then More options, a row
+// actions, which OPTIONS_KEYS.CPP makes from its tables (MenuBindings_Pages), then More options, a row
 // for each of its values, which OPTIONS_MORE.CPP makes from its table (MoreOptions_Pages), then
 // the game menu and its two save lists, then What's new (whats_new.cpp).
-enum { KEY_GROUPS = 7 }; // bindings.cpp kGroups
+enum { KEY_GROUPS = 7 }; // OPTIONS_KEYS.CPP kGroups
 enum {
     P_HUB,
     P_PRESET,

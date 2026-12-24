@@ -14,6 +14,7 @@
 
 #include "../CONSOLE/CONSOLE.H" /* Console_Open */
 #include "../INPUT.H"
+#include "../JOYSTICK.H" /* JoystickGetKind */
 
 #include <SVGA/SCREEN.H>
 #include <SYSTEM/ANDROID.H> /* IsAndroidTVDevice */
@@ -22,7 +23,8 @@
 #include <SYSTEM/KEYBOARD_KEYS.H>
 #include <SYSTEM/MOUSE.H>
 #include <SYSTEM/TIMER.H>
-#include <SYSTEM/WINDOW.H> /* Window_Surface, Window_DrawableSize */
+#include <PLATFORM/PLATFORM.H> /* g_platform */
+#include <SYSTEM/WINDOW.H>     /* Window_Surface, Window_DrawableSize */
 
 #include <string.h>
 
@@ -266,6 +268,51 @@ S32 Host_Typed() {
         return code >= ' ' && code < 127 ? code : TYPED_OTHER;
     }
     return 0;
+}
+
+static bool s_watched[K_GAMEPAD_BASE + K_GAMEPAD_COUNT];
+static bool Bindable(U32 k) { return k < 256 || k >= K_GAMEPAD_BASE; }
+void Host_WatchPresses() {
+    for (U32 k = 1; k < sizeof s_watched / sizeof s_watched[0]; k++)
+        s_watched[k] = Bindable(k) && KeyDown(k);
+}
+S32 Host_NewPress() {
+    S32 first = 0;
+    for (U32 k = 1; k < sizeof s_watched / sizeof s_watched[0]; k++) {
+        const bool was = s_watched[k];
+        s_watched[k] = Bindable(k) && KeyDown(k);
+        if (s_watched[k] && !was && !first)
+            first = (S32)k;
+    }
+    return first;
+}
+void Host_TakeHeld() { Options_HostReset(); }
+const char *Host_ScancodeName(S32 code) {
+    static char name[32];
+    GetKeyScancodeName(name, sizeof name, (U32)code);
+    return name;
+}
+
+S32 Host_PadFamily() {
+    switch (JoystickGetKind()) {
+    case PLATFORM_GAMEPAD_KIND_NONE:
+        return 0;
+    case PLATFORM_GAMEPAD_KIND_PLAYSTATION:
+        return 2;
+    case PLATFORM_GAMEPAD_KIND_NINTENDO:
+        return 3;
+    default:
+        return 1;
+    }
+}
+bool Host_IsMac() { return !strncasecmp(g_platform.system.platform_name(), "mac", 3); }
+bool Host_PadByLabel() { return !Joystick_EastConfirms(); }
+
+// Elsewhere than on a desktop there is a keyboard once a key of one was pressed.
+bool Host_KeyboardSeen() {
+    static bool seen = false;
+    seen = seen || g_platform.capabilities.keyboard || (LastInputWasKeyboard && !IsAndroidTVDevice());
+    return seen;
 }
 static bool s_consoleFromRow; // the console up is the one the Console row opened
 bool Host_OpenConsole(bool readOnly) {

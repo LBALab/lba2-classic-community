@@ -1211,8 +1211,8 @@ void Menu_Draw() {
     const PageHooks *h = Menu_TopHooks();
     if (Menu_Closed()) {
         DrawClosed();
-    } else if (h && h->draw) {
-        h->draw(); // a page with its own view
+    } else if (h && h->draw && !g_menuAsking) {
+        h->draw(); // a page with its own view; a question looks the same on every page
     } else if (Menu_Wide()) {
         DrawWide();
     } else {

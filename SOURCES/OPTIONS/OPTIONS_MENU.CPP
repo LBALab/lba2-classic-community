@@ -255,6 +255,8 @@ void Menu_LegendFor(const Row *r, const char **keys, MenuText *words, int *n) {
             words[(*n)++] = LABEL(MENU_LABEL_CHOOSE);
         }
     }
+    if (Menu_TopHooks() && Menu_TopHooks()->legend)
+        Menu_TopHooks()->legend(keys, words, n);
     if (!EscGoesBack())
         return; // the first game menu: Esc has nothing to go back to
     keys[*n] = "Esc";
