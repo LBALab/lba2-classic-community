@@ -34,6 +34,7 @@ is() { # is <what> <keys> <want>
 
 # `key <code> <polls> <after>`: held for so many polls, so many polls from now.
 is "a push right that springs left" "key $RIGHT 10; key $LEFT 2 10" "stick_speed=6"
+is "a spring that comes back right" "key $RIGHT 10; key $LEFT 2 10; key $RIGHT 1 12" "stick_speed=6"
 is "a push up that leans left, onto Invert stick" "key $UP 10; key $LEFT 2 8; key $LEFT 1 10" ""
 is "a push right, then one left" "key $RIGHT 4; key $LEFT 4 12" "stick_speed=6,stick_speed=5"
 is "the d-pad, which has no spring" "key $DPAD_RIGHT 4; key $DPAD_LEFT 4 4" "stick_speed=6,stick_speed=5"

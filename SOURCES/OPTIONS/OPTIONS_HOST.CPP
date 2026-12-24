@@ -184,6 +184,10 @@ void Options_HostFrame() {
             if (key || pad)
                 s_lastPad = pad && !key;
             s_lastPointer = POINTER_NONE;
+        } else if (down && k <= KEY_RIGHT && s_stick.strayed && StickDown(k)) {
+            // Let go, perhaps: no repeat now, nor on the frame a spring comes back.
+            if (s_repeatAt[k] < now + REPEAT_NEXT_MS)
+                s_repeatAt[k] = now + REPEAT_NEXT_MS;
         } else if (down && k <= KEY_RIGHT && now >= s_repeatAt[k]) {
             s_pressed[k] = true;
             s_repeatAt[k] = now + REPEAT_NEXT_MS;

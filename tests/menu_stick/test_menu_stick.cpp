@@ -44,6 +44,10 @@ int main() {
     Want("a push down that leans left as it is let go", {{D, 440}, {D | L, 24}, {0, 400}}, "D");
     Want("the lean alone, once down has gone", {{D, 440}, {D | L, 24}, {L, 16}, {0, 400}}, "D");
     Want("a lean in the middle of a push", {{D, 200}, {D | L, 24}, {D, 200}}, "D");
+    Want("a spring that comes back to the push", {{R, 280}, {L, 24}, {R, 8}, {0, 400}}, "R");
+    Want("a dip to the centre in a held push", {{R, 200}, {0, 8}, {R, 200}, {0, 80}}, "R");
+    Want("a flick straight to the other side", {{R, 90}, {0, 16}, {L, 90}, {0, 80}}, "RL");
+    Want("a push that wavers as it turns", {{R, 90}, {L, 24}, {U | L, 16}, {L, 24}, {U | L, 24}, {0, 80}}, "RL");
     Want("two pushes the same way", {{R, 80}, {0, 80}, {R, 80}, {0, 80}}, "RR");
     Want("a push back the other way", {{R, 80}, {0, 80}, {L, 80}, {0, 80}}, "RL");
     Want("rolled round without the centre, and held there", {{D, 200}, {D | R, 40}, {R, 300}, {0, 80}}, "DR");

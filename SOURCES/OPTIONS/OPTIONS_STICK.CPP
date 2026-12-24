@@ -16,21 +16,22 @@ U32 MenuStick_Read(MenuStick *stick, U32 shows, U32 nowMs) {
         stick->strayed = false;
         return stick->way;
     }
-    if (!stick->strayed || stick->seen != shows) {
+    const bool centred = shows == 0;
+    if (!stick->strayed || stick->centred != centred) {
         stick->strayed = true;
-        stick->seen = shows;
+        stick->centred = centred;
         stick->since = nowMs;
     }
-    if (nowMs - stick->since < (U32)(shows ? STICK_TURN_MS : STICK_REST_MS))
-        return 0;
-    stick->way = OneOf(shows);
-    stick->strayed = false;
+    if (nowMs - stick->since >= (U32)(centred ? STICK_REST_MS : STICK_TURN_MS)) {
+        stick->way = OneOf(shows);
+        stick->strayed = false;
+    }
     return stick->way;
 }
 
 void MenuStick_Reset(MenuStick *stick, U32 shows) {
     stick->way = OneOf(shows);
-    stick->seen = 0;
-    stick->since = 0;
     stick->strayed = false;
+    stick->centred = false;
+    stick->since = 0;
 }

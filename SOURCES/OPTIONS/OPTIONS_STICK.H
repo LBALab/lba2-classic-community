@@ -17,17 +17,20 @@ enum {
     STICK_RIGHT = 1 << 3
 };
 
-enum { STICK_REST_MS = 40,    // at the centre this long, the push is over
-       STICK_TURN_MS = 120 }; // held another way this long, it is a push of its own
+// An Xbox pad's springs and leans were recorded at 8 to 17 ms, its player's shortest push at 91.
+enum { STICK_REST_MS = 40,   // at the centre this long, the push is over
+       STICK_TURN_MS = 50 }; // held another way this long, it is a push of its own
 
 struct MenuStick {
     U32 way;      // the direction this push is, 0 with none
-    U32 seen;     // what the stick last showed other than `way`: directions, or 0 for the centre
-    U32 since;    // when it began to show it
-    bool strayed; // it shows `seen` now, not `way`
+    bool strayed; // the stick shows something else now: a spring, or the push's end
+    bool centred; // that is the centre, not another direction
+    U32 since;    // when it began to
 };
 
 // The one direction the stick means now (0: none), from the directions it shows and the time.
+// While it strays the push goes on, so its coming back is no new press; it is not to repeat
+// meanwhile (MenuStick::strayed).
 U32 MenuStick_Read(MenuStick *stick, U32 shows, U32 nowMs);
 
 // The menu opens with the stick showing this: the push it is part of is not the menu's.
