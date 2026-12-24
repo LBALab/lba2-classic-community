@@ -22,8 +22,12 @@
  * back to the divisor. An orbit the player is driving keeps its own lerp. */
 #define FOLLOW_CAM_EASE_MS_DEFAULT 300
 #define FOLLOW_CAM_EASE_MS_MAX 5000
-#define FOLLOW_CAM_EASE_DT_MAX 100  /* the longest frame an ease is paced by (ms), so a stall is not spent in one step */
-#define FOLLOW_CAM_ROT_MIN_RATE 180 /* slowest the timed yaw ease goes (units a second): FOLLOW_CAM_ROT_MIN_STEP at 60 frames a second */
+#define FOLLOW_CAM_EASE_DT_MAX 100 /* the longest frame an ease is paced by (ms), so a stall is not spent in one step */
+/* The speed (units a second) from which the timed yaw ease brakes evenly to a
+ * stop (FollowCamEaseLength). Higher brings the camera home sooner and brakes from
+ * farther out. 400 keeps cam_ease_ms's pace: at 600 ms a quarter turn is within 5%
+ * in nine tenths of the time the divisor takes at 60 frames a second. */
+#define FOLLOW_CAM_ROT_BRAKE_RATE 400
 
 /* Look-at point ----------------------------------------------------------------*/
 /* The camera looks at a spot DISTANCE_VISEE ahead of the hero, and that spot is
@@ -33,7 +37,7 @@
  * the frame a little while he runs and the view settles after he stops. 0 pins
  * it to him again. */
 #define FOLLOW_CAM_TARGET_MS_DEFAULT 300
-#define FOLLOW_CAM_TARGET_MIN_RATE 256 /* slowest the look-at point closes on its spot (world units a second) */
+#define FOLLOW_CAM_TARGET_BRAKE_RATE 600 /* the speed from which it brakes to a stop on its spot (world units a second) */
 /* A spot that moved further than this between two updates was not walked there:
  * the hero crossed the seam between two outdoor scenes, which renumbers the
  * world under him, or was placed somewhere. What the look-at point trails by is
@@ -105,11 +109,12 @@
  * rather than by time: turning on the spot or standing still leaves it where it
  * is, and a run brings it round sooner than a walk. cam_world_return is that
  * distance, in world units walked, as a time constant is in milliseconds: about
- * 95% of the way round after three of them. Walking backwards does not pull. */
+ * 95% of the way round after two and a half of them. Walking backwards does not
+ * pull. */
 #define FOLLOW_CAM_WORLD_ANCHOR_DEFAULT 1
 #define FOLLOW_CAM_WORLD_RETURN_DEFAULT 700
 #define FOLLOW_CAM_WORLD_RETURN_MAX 20000
-#define FOLLOW_CAM_WORLD_RETURN_MIN_RATE 180 /* slowest the pull goes, in angle units per 1000 units walked, so it lands */
+#define FOLLOW_CAM_WORLD_RETURN_BRAKE_RATE 400 /* the rate from which the pull brakes to a stop, in angle units per 1000 units walked */
 
 /* Scripted shots (camera zones) --------------------------------------------*/
 /* A camera zone re-aims the view to an authored shot. The Auto camera keeps what
@@ -150,9 +155,9 @@
 #define FOLLOW_CAM_ZONE_HEIGHT_FLOOR 1500
 #define FOLLOW_CAM_ZONE_HEIGHT_MAX_LIFT 4096
 #define FOLLOW_CAM_ZONE_HEIGHT_EASE_MS 130
-#define FOLLOW_CAM_ZONE_HEIGHT_MIN_RATE 60 /* slowest the lift (world units) and the pitch (angle units) close, a second, so they land */
-#define FOLLOW_CAM_RETURN_YAW_MIN_STEP 3   /* minimum AddBetaCam step per frame of the return (units) */
-#define FOLLOW_CAM_RETURN_PITCH_MIN_STEP 1 /* minimum AlphaCam step per frame of the return (units) */
+#define FOLLOW_CAM_ZONE_HEIGHT_BRAKE_RATE 130 /* the speed from which the lift (world units) and the pitch (angle units) brake to a stop, a second */
+#define FOLLOW_CAM_RETURN_YAW_MIN_STEP 3      /* minimum AddBetaCam step per frame of the return (units) */
+#define FOLLOW_CAM_RETURN_PITCH_MIN_STEP 1    /* minimum AlphaCam step per frame of the return (units) */
 
 /* cam_shot_blend_ms: a shot taking the view from the Auto camera, and the Auto
  * camera taking it back, is a cut of every camera parameter at once: the look-at

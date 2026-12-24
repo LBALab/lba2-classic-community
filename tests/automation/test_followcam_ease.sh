@@ -2,8 +2,8 @@
 # The two eases the Auto camera paces by the game clock.
 #
 #   cam_ease_ms    the camera's turn behind the hero as a time constant in milliseconds, in
-#                  place of the per-frame lerp. The turn takes the time the setting says, lands
-#                  on its target, and takes that time whatever an update's length is.
+#                  place of the per-frame lerp. The turn takes the time the setting says, slows
+#                  to a stop on its target, and takes that time whatever an update's length is.
 #   cam_target_ms  the point the camera looks at trails the spot ahead of the hero and closes on
 #                  it, where otherwise it is pinned to him. It goes there in a straight line.
 #
@@ -60,6 +60,17 @@ turn_shape() {
             rest = d
         }
         END { print peak + 0, within * per, rest + 0, zones + 0 }'
+}
+
+# turn_end <log> -- "<updates over the last 20 units> <over the 20 before them>": whether the camera
+# is still slowing down as it arrives.
+turn_end() {
+    cam_lag "$1" | awk '
+        NR > 1 && $1 > prev + 100 { near = 0; last = 0 }
+        { prev = $1
+          if ($1 > 0 && $1 <= 20) last++
+          if ($1 > 20 && $1 <= 40) near++ }
+        END { print last + 0, near + 0 }'
 }
 
 # near <a> <b> <percent> -- whether a is within that many percent of b.
@@ -124,6 +135,12 @@ near "$ease7_ms" "$ease_ms" 10 \
 # 600 is documented as the pace the lerp has at the default step.
 near "$pace_ms" "$lerp_ms" 10 \
     || fail "with cam_ease_ms 600 the turn took $pace_ms ms against the lerp's $lerp_ms: the documented equivalent no longer is one"
+
+# It slows down all the way: the last couple of degrees take more than twice as long as the couple
+# before them. At a constant speed they take as long, and the camera stops dead.
+read -r end_last end_near <<< "$(turn_end "$work/pace.log")"
+[ "$end_near" -ge 5 ] && [ $(( end_last * 10 )) -ge $(( end_near * 18 )) ] \
+    || fail "with cam_ease_ms 600 the last 20 units took $end_last updates and the 20 before them $end_near: the turn does not slow down to its stop"
 
 # --- The look-at point ---
 
@@ -224,4 +241,4 @@ read -r seam_before seam_after seam_seen seam_zone <<< "$(awk '
 [ "$seam_after" -eq "$seam_before" ] \
     || fail "the look-at point trailed by $seam_before units before the seam and $seam_after after it"
 
-pass "turn within 5%: lerp $lerp_ms ms resting $lerp_rest short ($lerp33_ms ms at 33 ms updates), cam_ease_ms 300 $ease_ms ms on target ($ease33_ms ms at 33 with the step off, $ease7_ms at 7 ms frames), 600 $pace_ms ms; look-at point trails $trail_far units walking and closes to 0, a trail of $settle_x by $settle_z with $settle_left left on one axis when the other is home, $seam_before kept across the seam"
+pass "turn within 5%: lerp $lerp_ms ms resting $lerp_rest short ($lerp33_ms ms at 33 ms updates), cam_ease_ms 300 $ease_ms ms on target ($ease33_ms ms at 33 with the step off, $ease7_ms at 7 ms frames), 600 $pace_ms ms, its last 20 units in $end_last updates against $end_near for the 20 before; look-at point trails $trail_far units walking and closes to 0, a trail of $settle_x by $settle_z with $settle_left left on one axis when the other is home, $seam_before kept across the seam"

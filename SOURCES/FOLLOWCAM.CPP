@@ -298,9 +298,9 @@ static void FollowCamHeightStep(S32 cut) {
         return;
     }
     FollowCamHeightLift += FollowCamEaseStepMs(wantLift - FollowCamHeightLift, dt, FOLLOW_CAM_ZONE_HEIGHT_EASE_MS,
-                                               FOLLOW_CAM_ZONE_HEIGHT_MIN_RATE, &FollowCamHeightLiftCarry);
+                                               FOLLOW_CAM_ZONE_HEIGHT_BRAKE_RATE, &FollowCamHeightLiftCarry);
     FollowCamHeightPitch += FollowCamEaseStepMs(wantPitch - FollowCamHeightPitch, dt, FOLLOW_CAM_ZONE_HEIGHT_EASE_MS,
-                                                FOLLOW_CAM_ZONE_HEIGHT_MIN_RATE, &FollowCamHeightPitchCarry);
+                                                FOLLOW_CAM_ZONE_HEIGHT_BRAKE_RATE, &FollowCamHeightPitchCarry);
 }
 
 /* The view the globals describe, as the scene render sets it, with what
@@ -604,7 +604,7 @@ static void FollowCamEaseLookAt(S32 dtMs) {
             FollowCamTargetLagZ -= dz * 1000;
 
             FollowCamEaseVectorMs(&FollowCamTargetLagX, &FollowCamTargetLagY, &FollowCamTargetLagZ,
-                                  dtMs, FollowCamTargetMs, FOLLOW_CAM_TARGET_MIN_RATE);
+                                  dtMs, FollowCamTargetMs, FOLLOW_CAM_TARGET_BRAKE_RATE);
         }
         /* else the trail is held for this update, neither grown nor closed:
          * how far the hero walked across the jump is not known, and closing
@@ -712,7 +712,7 @@ static void FollowCamWorldReturnStep(T_OBJ_3D *ptr3d, S32 consecutive) {
     if (pan > 2048)
         pan -= 4096;
     AddBetaCam = (AddBetaCam + FollowCamEaseStepMs(-pan, walked, FollowCamWorldReturn,
-                                                   FOLLOW_CAM_WORLD_RETURN_MIN_RATE, &FollowCamWorldReturnCarry)) &
+                                                   FOLLOW_CAM_WORLD_RETURN_BRAKE_RATE, &FollowCamWorldReturnCarry)) &
                  4095;
 }
 
@@ -950,7 +950,7 @@ void UpdateFollowCameraExt(void) {
 
                 if (tau < FollowCamEaseMs / 3)
                     tau = FollowCamEaseMs / 3;
-                BetaCam = (BetaCam + FollowCamEaseStepMs(diff, dtMs, tau, FOLLOW_CAM_ROT_MIN_RATE, &FollowCamYawCarry)) & 4095;
+                BetaCam = (BetaCam + FollowCamEaseStepMs(diff, dtMs, tau, FOLLOW_CAM_ROT_BRAKE_RATE, &FollowCamYawCarry)) & 4095;
             } else if (diff > FOLLOW_CAM_ROT_THRESHOLD OR diff < -FOLLOW_CAM_ROT_THRESHOLD) {
                 /* Manual orbit (mouse/stick): tight lerp for responsive feel.
                                  * Auto-follow: distance-scaled inertia for cinematic drift. */
