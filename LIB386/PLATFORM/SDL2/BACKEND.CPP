@@ -226,11 +226,13 @@ PlatformInterface Interface() {
     PlatformInterface api = {};
     api.name = "sdl2";
     api.capabilities.windowed = true;
+    api.capabilities.keyboard = true;
 #ifdef __vita__
     api.capabilities.touch_recenter = true;
 #endif
 #if defined(__SWITCH__) || defined(__vita__)
     api.capabilities.windowed = false;
+    api.capabilities.keyboard = false;
 #endif
     api.system.init = Init;
     api.system.shutdown = Shutdown;

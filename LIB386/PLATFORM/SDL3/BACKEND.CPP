@@ -13,6 +13,7 @@ PlatformInterface Interface() {
     api.capabilities.touch_overlay = true;
 #else
     api.capabilities.windowed = true;
+    api.capabilities.keyboard = true;
 #endif
     api.system.init = SDL3_Init;
     api.system.shutdown = SDL_Quit;
