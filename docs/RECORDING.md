@@ -890,9 +890,10 @@ game is concerned.
 
 | Layer | What it covers |
 |---|---|
-| `tests/record_format` | Header field lookup and binding round trips. Host test, no retail data, runs in CI |
+| `tests/record_format` | Header field lookup, and binding and camera-list round trips. Host test, no retail data, runs in CI |
 | `tests/automation/test_record_replay.sh` | A real engine records and replays, with and without a tick budget, and with verbose telemetry. Needs retail data, so it does not run in CI |
 | `tests/automation/test_record_analog.sh` | The mouse and the stick round trip: the file carries the input at the poll it happened, and beats a device moving under the replay. Needs retail data and the exterior corpus save |
+| `tests/automation/test_record_camera.sh` | A session's camera from its first tick, replayed in a folder with the default settings: the Auto camera after the player zoomed it, the classic one with the hero behind the scenery, and a recording from the command line; and a file without `state.camera`. Needs retail data and the exterior corpus save |
 | `tests/automation/test_record_present.sh` | Pad and mouse presence round trip, in the header and in the stream, against a replaying machine with the opposite. Needs retail data |
 | `tests/automation/test_record_input_device.sh` | The device flag round trips in both halves, a control says the arm measures the flag rather than the screen, and a committed pre-field recording still does what it did. Needs retail data and a save fixture |
 

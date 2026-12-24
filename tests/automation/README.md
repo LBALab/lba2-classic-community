@@ -27,7 +27,7 @@ times every fixture, reports the ones over their tier's budget, and keeps the ti
 Attaching the run record to a PR that touches engine behaviour is the cheapest way to show the
 suite still passes, since CI cannot say so.
 
-141 fixtures: 62 small, 59 medium, 20 big.
+142 fixtures: 62 small, 59 medium, 21 big.
 
 | Fixture | Tier | What it pins | Also needs |
 |---|---|---|---|
@@ -128,6 +128,7 @@ suite still passes, since CI cannot say so.
 | [test_projection_corpus.sh](test_projection_corpus.sh) | medium | projection corpus: capture the per-save projection-pipeline FNV-1a digest for every committed save in tests/savegame/corpus/, byte-compare to the committed golden. | - |
 | [test_projection_demo.sh](test_projection_demo.sh) | big | projection demo: capture the projection-pipeline FNV-1a digest of a 30000-tick attract-mode snapshot, byte-compare to the committed golden. | - |
 | [test_record_analog.sh](test_record_analog.sh) | medium | The analog camera survives a recording: mouse and right stick both round-trip. | - |
+| [test_record_camera.sh](test_record_camera.sh) | big | A recording's camera replays: what it remembers between two frames is in no savegame, so the file carries it (`state.camera=`), and the settings it runs under are in place before the load that reads them (issue #642). | - |
 | [test_record_input_device.sh](test_record_input_device.sh) | big | A recording carries which device the player was last on, so a replay saves under the name the session typed. | save fixture |
 | [test_record_present.sh](test_record_present.sh) | medium | A recording carries which of a pad and a mouse was connected, so a replay's menu has the session's rows. | save fixture |
 | [test_record_replay.sh](test_record_replay.sh) | big | Session recorder: a recording replays into the same simulation it captured. | save fixture |
