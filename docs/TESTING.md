@@ -212,6 +212,7 @@ The camera is guarded in two places. CI runs `tests/camera/test_followcam_math.c
 | `followcam_recenter` | the classic camera drifts back while walking, not while standing |
 | `followcam_interrupt` | an interrupted gesture ends instead of resuming |
 | `followcam_obstruct` | with `cam_obstruct`, the tilt over a building is an extra that comes and goes with the building, the player's pitch is never rewritten, and the hero is never hidden or recentred |
+| `followcam_hidden` | where the tilt cannot show the hero, under a roof or a deck, the view never climbs to a top-down one: it comes back down, and turns behind him in steps if he stays hidden |
 | `followcam_ease` | with `cam_ease_ms`, the turn behind the hero takes the time the setting says at either update length and lands on its target; with `cam_target_ms`, the look-at point trails the hero, closes after he stops, and keeps its trail across the seam between two scenes |
 | `followcam_scene_carry` | with `cam_scene_carry`, the camera arrives behind the hero with the pitch left alone: the pan kept across an ordered change between two outdoor scenes, and sent home after a visit to a building |
 | `followcam_world_anchor` | with `cam_world_anchor`, the target holds still while the hero turns on the spot and while walking, an orbit still moves it, with `cam_hold_angle 0` it comes back behind him by the ground he walks (not during the grace, a turn on the spot, standing or backing up), and a holding shot gives back the world direction the camera had before it |
