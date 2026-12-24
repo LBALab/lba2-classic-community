@@ -751,7 +751,8 @@ opens it. Two consequences, both found by replaying a real session and both now 
 
 - Its every-frame redraw was a second present, and under `--fixed-dt` every present past the first
   steps the virtual clock, so the game clock ran at double rate while the console was open. The
-  redraw is now marked as an overlay ([TIMING.md](TIMING.md)).
+  redraw is now marked as an overlay, and in play the frame's own present carries the console, so
+  there is no second one ([TIMING.md](TIMING.md)).
 - The keys typed into it were recorded as gameplay input, because the recorder samples upstream of
   where `SOURCES/INPUT.CPP` clears them. Typing `exit` put scancodes 8, 12, 23, 27 and 40 into the
   file, two of them bound to actions in that player's config, and a replay with no console open
