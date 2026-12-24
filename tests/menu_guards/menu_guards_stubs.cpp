@@ -43,7 +43,7 @@ bool Host_LastInputWasPad() { return false; }
 bool Host_CanType() { return false; }
 void Host_StartTyping() {}
 S32 Host_Typed() { return 0; }
-S32 Ui_TextWidthAsIs(const char *) { return 0; }
+S32 Ui_GameFontWidth(const char *) { return 0; }
 bool Host_OpenConsole(bool) { return true; }
 U32 Host_LogicalH() { return 480; }
 U32 Host_LogicalW() { return 640; }
