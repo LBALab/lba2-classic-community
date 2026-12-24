@@ -895,14 +895,22 @@ static void test_gamepad_follows_the_one_touched() {
     ASSERT_TRUE(CheckKey(K_GAMEPAD_A));
     ASSERT_EQ_UINT(K_GAMEPAD_A, JoystickFirstPressedScancode());
 
-    /* A stick does not while the pad in use holds something, nor does a small move. */
+    /* A stick does not while the pad in use holds something, nor does a small move, and
+       neither counts as an input. */
+    LastInputWasKeyboard = LastInputWasTouch = 1;
     PadEvent(PLATFORM_EVENT_GAMEPAD_AXIS_MOTION, s_pad.id, 30000);
     ASSERT_EQ_INT(PLATFORM_GAMEPAD_KIND_NINTENDO, JoystickGetKind());
     s_buttons2[PLATFORM_GAMEPAD_BUTTON_SOUTH] = false;
     PadEvent(PLATFORM_EVENT_GAMEPAD_AXIS_MOTION, s_pad.id, 12000);
     ASSERT_EQ_INT(PLATFORM_GAMEPAD_KIND_NINTENDO, JoystickGetKind());
+    ASSERT_EQ_INT(1, LastInputWasKeyboard);
+    ASSERT_EQ_INT(1, LastInputWasTouch);
+    /* A worn stick on the pad in use does not hold the other one off. */
+    s_axes2[PLATFORM_GAMEPAD_AXIS_LEFTX] = 9000;
     PadEvent(PLATFORM_EVENT_GAMEPAD_AXIS_MOTION, s_pad.id, -30000);
     ASSERT_EQ_INT(PLATFORM_GAMEPAD_KIND_XBOX, JoystickGetKind());
+    ASSERT_EQ_INT(0, LastInputWasKeyboard);
+    ASSERT_EQ_INT(0, LastInputWasTouch);
 
     /* The other one going changes nothing; the one in use going leaves the one that stays. */
     s_pad2Present = false;
@@ -921,7 +929,12 @@ static void test_gamepad_follows_the_one_touched() {
     ASSERT_EQ_INT(PLATFORM_GAMEPAD_KIND_NINTENDO, JoystickGetKind());
     ASSERT_EQ_INT(1, JoystickGetCount());
 
+    /* A pad that would not open when it came is tried again when the one in use goes. */
     s_padPresent = true;
+    s_pad2Present = false;
+    PadEvent(PLATFORM_EVENT_GAMEPAD_REMOVED, s_pad2.id);
+    ASSERT_EQ_INT(PLATFORM_GAMEPAD_KIND_XBOX, JoystickGetKind());
+
     EndJoystick();
     ASSERT_EQ_INT(0, s_padsOpen);
     ASSERT_EQ_INT(PLATFORM_GAMEPAD_KIND_NONE, JoystickGetKind());

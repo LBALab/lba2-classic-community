@@ -101,7 +101,9 @@ static S32 FindOpenPad(U32 id) {
     return -1;
 }
 
-// Make an open pad the one being played with (index -1: none).
+// Make an open pad the one being played with (index -1: none). What the last one held stays
+// in TabKeys until the next poll, on purpose: some systems list one pad as two devices, and
+// each press on it then changes pad without being a second press.
 static void UsePad(S32 index) {
     s_gamepad = index >= 0 ? s_pads[index].pad : NULL;
     s_gamepadId = index >= 0 ? s_pads[index].id : 0;
@@ -149,7 +151,8 @@ static void OpenAvailableGamepads(void) {
     }
 }
 
-// Nothing held on the pad in use: no button, no stick or trigger past the deadzone.
+// Nothing held on the pad in use: no button, no stick or trigger past half way. Not the
+// deadzone: a worn stick may rest past that, and would keep its pad in use for good.
 static bool PadInUseAtRest(void) {
     for (S32 b = 0; b < PLATFORM_GAMEPAD_BUTTON_COUNT; b++) {
         if (g_platform.input.gamepad_button(s_gamepad, (PlatformGamepadButton)b))
@@ -157,7 +160,7 @@ static bool PadInUseAtRest(void) {
     }
     for (S32 a = 0; a < PLATFORM_GAMEPAD_AXIS_COUNT; a++) {
         const S32 v = g_platform.input.gamepad_axis(s_gamepad, (PlatformGamepadAxis)a);
-        if (v > JoystickDeadzone || v < -JoystickDeadzone)
+        if (v > TAKE_OVER_AXIS || v < -TAKE_OVER_AXIS)
             return false;
     }
     return true;
@@ -229,6 +232,8 @@ void HandleEventsJoystick(const PlatformEvent *event) {
         if (index >= 0) {
             Log_Info("Gamepad disconnected: %s", g_platform.input.gamepad_name(s_pads[index].pad));
             ClosePad(index);
+            // One there was no room for, or that would not open when it came.
+            OpenAvailableGamepads();
         }
     } break;
     case PLATFORM_EVENT_GAMEPAD_BUTTON_DOWN:
@@ -245,6 +250,9 @@ void HandleEventsJoystick(const PlatformEvent *event) {
             break;
         if (ev->gaxis.value > TAKE_OVER_AXIS || ev->gaxis.value < -TAKE_OVER_AXIS)
             FollowPad(ev->gaxis.which, false);
+        // A pad lying on the table is not an input, however its stick rests.
+        if (s_gamepad != NULL && ev->gaxis.which != s_gamepadId)
+            break;
         // Past-deadzone test: rest-state jitter on the sticks fires constant
         // axis events and would otherwise pin the flag forever.
         if (ev->gaxis.value > JoystickDeadzone || ev->gaxis.value < -JoystickDeadzone) {
