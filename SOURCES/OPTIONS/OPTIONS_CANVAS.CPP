@@ -334,6 +334,13 @@ void Canvas_Line(S32 x0, S32 y0, S32 x1, S32 y1, S32 colour) {
         Line(x0, y0, x1, y1, colour);
 }
 
+// The pixels of a picture that lie outside its frame's curve: three in each corner. The frame puts
+// back what was there before them, which must not count as drawn over the picture.
+static bool UnderCurve(S32 i, S32 j, S32 w, S32 h) {
+    const S32 a = i < w - 1 - i ? i : w - 1 - i, b = j < h - 1 - j ? j : h - 1 - j;
+    return a + b < 2 && a * b == 0;
+}
+
 void Canvas_Picture(S32 x, S32 y, S32 w, S32 h, const U8 *pixels) {
     if (Canvas_Plain()) {
         for (S32 j = 0; j < h; j++)
@@ -346,7 +353,7 @@ void Canvas_Picture(S32 x, S32 y, S32 w, S32 h, const U8 *pixels) {
         return;
     for (S32 j = 0; j < h; j++)
         for (S32 i = 0; i < w; i++)
-            out[(j + 1) * (w + 2) + 1 + i] = pixels[j * w + i];
+            out[(j + 1) * (w + 2) + 1 + i] = UnderCurve(i, j, w, h) ? (U16)NO_INK : pixels[j * w + i];
     Squares(it, out);
     if (!Now().whole)
         Keep(it, RoomOf(w, h));

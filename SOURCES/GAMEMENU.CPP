@@ -2923,8 +2923,8 @@ S32 GameMenu_TakeArmedCapture(void) {
                      s_menu_capture_path);
             Control_ScreenshotFrom(s_menu_capture_path, (const U8 *)Phys, (U32)ModeResX, (U32)ModeResY);
         }
-    } else
-        SavePNG(s_menu_capture_path, Phys, (S32)ModeResX, (S32)ModeResY, PtrPal);
+    } else /* with the new menu's letters and logo, painted over Phys as it is presented */
+        Control_ScreenshotFrom(s_menu_capture_path, (const U8 *)Phys, (U32)ModeResX, (U32)ModeResY);
     s_menu_capture_path[0] = '\0';
     return TRUE;
 }

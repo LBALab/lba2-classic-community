@@ -159,6 +159,33 @@ static void Between() {
     }
 }
 
+/* A picture whose frame puts back what lay outside its curve keeps its smooth form. */
+static void Framed() {
+    static const S32 kCut[3][2] = {{0, 0}, {1, 0}, {0, 1}};
+    static const U32 kScreens[][2] = {{1280, 720}, {1024, 768}, {1664, 1080}};
+    const std::vector<U8> pic(20 * 10, INK);
+    for (const auto &k : kScreens) {
+        Screen_(k[0], k[1]);
+        Canvas_Picture(100, 50, 20, 10, &pic[0]);
+        for (const auto &c : kCut)
+            for (int side = 0; side < 4; side++) {
+                const S32 x = side & 1 ? 119 - c[0] : 100 + c[0], y = side & 2 ? 59 - c[1] : 50 + c[1];
+                bool bare = true;
+                for (S32 py = Canvas_Y(y); py < Canvas_Y(y + 1); py++)
+                    for (S32 px = Canvas_X(x); px < Canvas_X(x + 1); px++) {
+                        bare = bare && frame[(size_t)(py * (S32)k[0] + px)] == 0;
+                        frame[(size_t)(py * (S32)k[0] + px)] = 0;
+                    }
+                CHECK(bare);
+            }
+        const double s = (double)Canvas_X(100) / 100;
+        CHECK(Canvas_PaintsOver());
+        const double got = Weight(Present());
+        CHECK(Canvas_PaintsOver()); /* not dropped as drawn over */
+        CHECK(std::fabs(got - 188 * s * s) < 188 * s * s * 0.03);
+    }
+}
+
 static void Goes() {
     Screen_(1280, 720);
     Draw(100, 50);
@@ -195,6 +222,7 @@ int main() {
     Tiles();
     Whole();
     Between();
+    Framed();
     Goes();
     if (failures)
         return 1;

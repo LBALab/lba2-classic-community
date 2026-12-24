@@ -44,6 +44,7 @@ class Ink {
 };
 void Canvas_Box(S32 x0, S32 y0, S32 x1, S32 y1, S32 colour);
 void Canvas_Line(S32 x0, S32 y0, S32 x1, S32 y1, S32 colour); // level or upright
+// One with the game's frame round it, a pixel outside, drawn after it.
 void Canvas_Picture(S32 x, S32 y, S32 w, S32 h, const U8 *pixels);
 
 void Canvas_BeginFrame(void); // forgets what the last frame painted over

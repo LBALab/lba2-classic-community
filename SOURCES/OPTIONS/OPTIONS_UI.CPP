@@ -181,7 +181,8 @@ void GamePieces_FireBar(S32 xmin, S32 ymin, S32 xmax, S32 ymax, S32 bank) {
     const S32 u1 = 2 * ((63 << 8) + 250) * (xmax - xmin) / (2 * COLUMN_HALF_W);
     const S32 v1 = ((63 << 8) + 250) * (ymax - ymin) / ROW_H;
     const ScreenClip clip;
-    xmin = Canvas_X(xmin), ymin = Canvas_Y(ymin), xmax = Canvas_X(xmax), ymax = Canvas_Y(ymax);
+    // The filler draws the last row and not the last column.
+    xmin = Canvas_X(xmin), ymin = Canvas_Y(ymin), xmax = Canvas_X(xmax), ymax = Canvas_Y(ymax + 1) - 1;
     Struc_Point p[4];
     p[0].Pt_XE = (S16)xmin;
     p[0].Pt_YE = (S16)ymin;
