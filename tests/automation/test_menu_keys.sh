@@ -107,6 +107,23 @@ ask reset keys|answer no|ask reset keys|answer yes|defaults Keyboard"
 cfg_has "Input0_1: 82"
 cfg_has "Gamepad0: 0"
 
+# The press that brings the question does not step its answer, however long it is held: Forward's
+# Up on Camera up, then Enter.
+play 640x480 English "$OPEN$(to up Menus)$(to up Camera)$(into Camera)$(to down "Turn camera")$(to down "Camera up")\
+$(press enter)key up 200; wait 210 polls; $(press enter)$BACK"
+want_did "a key held on the question" "device Keyboard|wait for a key|ask swap key|answer no"
+! grep '^\[INFO\] menu: cursor Yes' "$LOG" || fail "the key held on the question stepped its answer"
+# Enter and Esc in one frame: the page closes and its wait with it.
+play 640x480 English "$OPEN$(into Movement)key enter 2; key esc 2; waitfor menu Keys and buttons; $(to down Actions)\
+$(into Actions)$(to down "Talk and search")$BACK"
+want_did "Enter and Esc at once" "device Keyboard|wait for a key"
+# Enter as Game menu's second key still does what it does in the menu, and only that.
+play 640x480 English "$OPEN$(to up Menus)$(into Menus)$(press right enter enter down enter)$(into "Keys and buttons" esc)\
+$(to down Movement)$(into Movement)$(to down Back)$BACK"
+want_did "Enter on Game menu" "device Keyboard|wait for a key|ask swap key|answer yes|bind Recenter, Key 1: nothing|bind Game menu, Key 2: Enter"
+# Wide, Left held stops at the first key.
+play 1920x1080 English "$OPEN$(into Movement)$(press right)key left 120; wait 130 polls; $(to down Back)$BACK"
+
 # 3. The next run has the binding: Forward's Z is known to Back, and nothing else moved.
 DEVICES="devices pad none; devices mouse present"
 play 640x480 English "$OPEN$(into Movement)$(press enter $Z)$BACK"
@@ -137,7 +154,15 @@ DEVICES="devices pad nintendo; devices mouse present"
 play 640x480 English "key 61 3; $HUB$(into "Keys and buttons" pad-b)$(into Movement pad-b)$(press pad-b pad-y)key esc 2; waitfor menu Movement; $(into "Keys and buttons" pad-a)$OUTWARD"
 said "<X> is on Inventory, in Actions." "a Nintendo pad"
 
+# A stick is bound once held one way: not by a spring of it, nor by a push between two ways.
+DEVICES="devices pad xbox; devices mouse present"
+LSUP=1039 LSLEFT=1041 RSUP=1043 # scancodes
+play 640x480 English "$PADOPEN$(into Movement pad-a)$(press pad-a)\
+key $LSUP 1; wait 30 polls; key $LSUP 60; key $LSLEFT 60; wait 90 polls; $(press pad-start pad-a)key $RSUP 200; wait 220 polls; $(press pad-b)$PADBACK"
+want_did "a stick" "device Gamepad|wait for a button|kept|wait for a button|ask swap button|answer no (esc)"
+
 # 5. A group's page in every Text language, on the keyboard and on the pad.
+DEVICES="devices pad nintendo; devices mouse present"
 captures=0
 for spot in 640x480:EN 1920x1080:EN 640x480:FR 640x480:DE 640x480:SP 640x480:IT 640x480:PO; do
     res=${spot%%:*} lang=${spot#*:}

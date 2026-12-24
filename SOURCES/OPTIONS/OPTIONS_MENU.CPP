@@ -556,6 +556,8 @@ static bool EscGoesBack() { return !(g_menuDepth == 1 && Menu_TopPage() == P_MAI
 
 static void Pop() {
     g_menuNote = NO_TEXT; // what it said was about this page
+    if (Menu_TopHooks() && Menu_TopHooks()->left)
+        Menu_TopHooks()->left();
     if (g_menuDepth > 1) {
         Menu_Trace("close page=%s", MenuText_En(g_menuPages[Menu_TopPage()].name));
         g_menuDepth--;

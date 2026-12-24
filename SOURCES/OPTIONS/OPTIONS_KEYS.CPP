@@ -28,16 +28,15 @@
 struct Group {
     unsigned short name, help; // MENU_LABEL_*, MENU_HELP_*
 };
-#define GROUP(id) \
-    { MENU_LABEL_##id, MENU_HELP_##id }
+#define TEXTS(id) MENU_LABEL_##id, MENU_HELP_##id
 static const Group kGroups[] = {
-    GROUP(MOVEMENT),
-    GROUP(ACTIONS),
-    GROUP(BEHAVIORS),
-    GROUP(WEAPONS),
-    GROUP(MAGIC_ITEMS),
-    GROUP(CAMERA),
-    GROUP(MENUS),
+    {TEXTS(MOVEMENT)},
+    {TEXTS(ACTIONS)},
+    {TEXTS(BEHAVIORS)},
+    {TEXTS(WEAPONS)},
+    {TEXTS(MAGIC_ITEMS)},
+    {TEXTS(CAMERA)},
+    {TEXTS(MENUS)},
 };
 typedef char KeyGroupsCountsKGroups[sizeof kGroups / sizeof kGroups[0] == KEY_GROUPS ? 1 : -1];
 
@@ -45,51 +44,49 @@ struct Action {
     unsigned short name, help;
     unsigned char group, slot; // slot: the action in the binding tables, INPUT.H's order
 };
-#define ACTION(id, group, slot) \
-    { MENU_LABEL_##id, MENU_HELP_##id, group, slot }
 static const Action kActions[] = {
-    ACTION(FORWARD, 0, 0),
-    ACTION(BACK, 0, 1),
-    ACTION(TURN_LEFT, 0, 2),
-    ACTION(TURN_RIGHT, 0, 3),
-    ACTION(DODGE, 0, 13),
+    {TEXTS(FORWARD), 0, 0},
+    {TEXTS(BACK), 0, 1},
+    {TEXTS(TURN_LEFT), 0, 2},
+    {TEXTS(TURN_RIGHT), 0, 3},
+    {TEXTS(DODGE), 0, 13},
 
-    ACTION(BEHAVIOR_ACTION, 1, 7),
-    ACTION(TALK_SEARCH, 1, 8),
-    ACTION(USE_WEAPON, 1, 4),
-    ACTION(BEHAVIOR_MENU, 1, 5),
-    ACTION(INVENTORY, 1, 6),
-    ACTION(HOLOMAP, 1, 11),
+    {TEXTS(BEHAVIOR_ACTION), 1, 7},
+    {TEXTS(TALK_SEARCH), 1, 8},
+    {TEXTS(USE_WEAPON), 1, 4},
+    {TEXTS(BEHAVIOR_MENU), 1, 5},
+    {TEXTS(INVENTORY), 1, 6},
+    {TEXTS(HOLOMAP), 1, 11},
 
-    ACTION(NORMAL, 2, 14),
-    ACTION(ATHLETIC, 2, 15),
-    ACTION(AGGRESSIVE, 2, 16),
-    ACTION(DISCREET, 2, 17),
+    {TEXTS(NORMAL), 2, 14},
+    {TEXTS(ATHLETIC), 2, 15},
+    {TEXTS(AGGRESSIVE), 2, 16},
+    {TEXTS(DISCREET), 2, 17},
 
-    ACTION(WEAPON_1, 3, 25),
-    ACTION(WEAPON_2, 3, 26),
-    ACTION(WEAPON_3, 3, 27),
-    ACTION(WEAPON_4, 3, 28),
-    ACTION(WEAPON_5, 3, 29),
-    ACTION(WEAPON_6, 3, 30),
-    ACTION(WEAPON_7, 3, 31),
+    {TEXTS(WEAPON_1), 3, 25},
+    {TEXTS(WEAPON_2), 3, 26},
+    {TEXTS(WEAPON_3), 3, 27},
+    {TEXTS(WEAPON_4), 3, 28},
+    {TEXTS(WEAPON_5), 3, 29},
+    {TEXTS(WEAPON_6), 3, 30},
+    {TEXTS(WEAPON_7), 3, 31},
 
-    ACTION(PENGUIN, 4, 32),
-    ACTION(JETPACK, 4, 33),
-    ACTION(PROTECTION_SPELL, 4, 34),
-    ACTION(LIGHTNING_SPELL, 4, 35),
+    {TEXTS(PENGUIN), 4, 32},
+    {TEXTS(JETPACK), 4, 33},
+    {TEXTS(PROTECTION_SPELL), 4, 34},
+    {TEXTS(LIGHTNING_SPELL), 4, 35},
 
-    ACTION(RECENTER, 5, 9),
-    ACTION(TURN_CAMERA, 5, 22),
-    ACTION(CAMERA_UP, 5, 23),
-    ACTION(CAMERA_DOWN, 5, 24),
+    {TEXTS(RECENTER), 5, 9},
+    {TEXTS(TURN_CAMERA), 5, 22},
+    {TEXTS(CAMERA_UP), 5, 23},
+    {TEXTS(CAMERA_DOWN), 5, 24},
 
-    ACTION(GAME_MENU, 6, 10),
-    ACTION(PAUSE, 6, 12),
-    ACTION(HELP, 6, 18),
-    ACTION(SAVE, 6, 19),
-    ACTION(LOAD, 6, 20),
-    ACTION(OPTIONS, 6, 21),
+    {TEXTS(GAME_MENU), 6, 10},
+    {TEXTS(PAUSE), 6, 12},
+    {TEXTS(HELP), 6, 18},
+    {TEXTS(SAVE), 6, 19},
+    {TEXTS(LOAD), 6, 20},
+    {TEXTS(OPTIONS), 6, 21},
 };
 enum { ACTION_COUNT = sizeof kActions / sizeof kActions[0] };
 typedef char EveryActionIsHere[ACTION_COUNT == MAX_INPUT_SLOTS ? 1 : -1];
@@ -335,6 +332,7 @@ static void Bind(int action, int chip, U32 code) {
     s_swap.holderChip = holderChip;
     s_swap.code = code;
     Menu_Ask(s_device == BINDEDIT_PAD ? &kAskSwapButton : &kAskSwapKey);
+    Host_TakeHeld(); // an arrow still down would step the answer
 }
 
 // Del on the groups page puts the device in view back as the game ships it, and only that one.
@@ -402,12 +400,8 @@ static void PointChip(int chip) { ToChip(chip); }
 static void ChipKeys(const Row &) {
     if (Host_Pressed(KEY_RIGHT))
         ToChip(1);
-    if (Host_Pressed(KEY_LEFT)) {
-        if (s_chip)
-            ToChip(0);
-        else if (Menu_Wide())
-            Menu_Back(); // as on every wide page
-    }
+    if (Host_Pressed(KEY_LEFT))
+        ToChip(0);
 }
 static void PageKeys() {
     if (!Host_Pressed(KEY_TAB) || !Host_KeyboardSeen())
@@ -631,7 +625,10 @@ static void Opened() {
     s_waiting = false;
     Menu_Trace("device %s", DeviceEn(s_device));
 }
-static void GroupOpened() { s_chip = 0; }
+static void GroupOpened() {
+    s_chip = 0;
+    s_waiting = false;
+}
 static void Left() { s_waiting = false; }
 
 static const RowKind kBindingKind = {Enter, ChipKeys, Clear, NULL, RowLegend, NULL, NULL, NULL, NULL, NULL};

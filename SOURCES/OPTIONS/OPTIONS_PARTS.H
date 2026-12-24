@@ -58,7 +58,7 @@ struct PageHooks {
     void (*keys)();         // its own keys, after Up and Down and before the row's
     void (*del)();          // Del on a row whose kind takes none
     void (*chip)(int chip); // the pointer on a chip of the cursor's row (POINT_CHIP)
-    void (*left)();         // the menu went elsewhere without Esc (`open`): nothing waits
+    void (*left)();         // it comes off the stack: nothing of it waits
     // The place string, whole ("Keys and buttons | Keyboard | Movement"); returns how much
     // deeper than its place on the stack it is (1 while it waits for a key).
     int (*where)(char *buf, size_t n);

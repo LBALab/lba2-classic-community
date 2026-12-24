@@ -119,8 +119,21 @@ static U32 StickShows() {
 static bool StickDown(int k) { return k <= KEY_RIGHT && (s_stickWay >> k & 1) != 0; }
 
 // The game's Menus input (I_MENUS: Esc, a rebound menu key, the pad's menu button) goes back,
-// as it leaves today's menu.
-static bool MenusDown(int k) { return k == KEY_ESC && (Input & I_MENUS) != 0; }
+// as it leaves today's menu. Not one that is a key of the menu's own (Enter, an arrow, X): that
+// does what it does here, or a page would close on the press that opened it.
+static bool OwnKeyDown(U32 code) {
+    if (KeyDown(code))
+        for (int k = 0; k < KEY_COUNT; k++)
+            if (k != KEY_ESC && Taken(k) &&
+                (code == kKeys[k].key || code == kKeys[k].alt || code == kKeys[k].pad || code == kKeys[k].pad2))
+                return true;
+    return false;
+}
+static bool MenusDown(int k) {
+    const int menus = 10; // I_MENUS
+    return k == KEY_ESC && (Input & I_MENUS) != 0 && !OwnKeyDown(DefKeys[menus].Key1) && !OwnKeyDown(DefKeys[menus].Key2) &&
+           !OwnKeyDown(GamepadKeys[menus].Key1) && !OwnKeyDown(GamepadKeys[menus].Key2);
+}
 
 static bool s_leftHeld, s_rightHeld; // the buttons themselves, with the menu mouse off too
 
@@ -270,21 +283,39 @@ S32 Host_Typed() {
     return 0;
 }
 
-static bool s_watched[K_GAMEPAD_BASE + K_GAMEPAD_COUNT];
+// A stick or a trigger is a press once it has been held one way alone for as long as no spring lasts
+// (OPTIONS_STICK.H): let go, a stick swings past its centre, and pushed it leans to a side.
+static bool s_watched[K_GAMEPAD_BASE + K_GAMEPAD_COUNT]; // down already, and not let go since
+static U32 s_lean, s_leanSince;
 static bool Bindable(U32 k) { return k < 256 || k >= K_GAMEPAD_BASE; }
+static bool Analog(U32 k) { return k >= K_GAMEPAD_BASE && k != K_GAMEPAD_GUIDE && !Joystick_IsButtonScancode(k); }
 void Host_WatchPresses() {
     for (U32 k = 1; k < sizeof s_watched / sizeof s_watched[0]; k++)
         s_watched[k] = Bindable(k) && KeyDown(k);
+    s_lean = 0;
 }
 S32 Host_NewPress() {
-    S32 first = 0;
+    U32 first = 0, lean = 0, leans = 0;
     for (U32 k = 1; k < sizeof s_watched / sizeof s_watched[0]; k++) {
-        const bool was = s_watched[k];
-        s_watched[k] = Bindable(k) && KeyDown(k);
-        if (s_watched[k] && !was && !first)
-            first = (S32)k;
+        const bool was = s_watched[k], down = Bindable(k) && KeyDown(k);
+        if (Analog(k)) {
+            s_watched[k] = was && down;
+            if (down && !was)
+                lean = k, leans++;
+            continue;
+        }
+        s_watched[k] = down;
+        if (down && !was && !first)
+            first = k;
     }
-    return first;
+    if (leans != 1)
+        lean = 0;
+    const U32 now = Host_TimeMs();
+    if (lean != s_lean)
+        s_lean = lean, s_leanSince = now;
+    if (first)
+        return (S32)first;
+    return lean && now - s_leanSince >= (U32)STICK_TURN_MS ? (S32)lean : 0;
 }
 void Host_TakeHeld() { Options_HostReset(); }
 const char *Host_ScancodeName(S32 code) {
