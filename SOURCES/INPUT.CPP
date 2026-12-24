@@ -7,7 +7,9 @@
 #include <SYSTEM/KEYBOARD_KEYS.H> /* K_GAMEPAD_* */
 #include <SYSTEM/TIMER.H>
 
+#include "CONTROL.H" /* CONTROL_KEY_MAX_SCANCODE */
 #include "INPUT.H"
+#include "KEY_NAMES.H"
 #include "MENU_INPUT.H"
 #include "TOUCH_INPUT.H"
 
@@ -38,6 +40,35 @@ U32 LastInput = 0;
  *══════════════════════════════════════════════════════════════════════════*/
 
 //-------------------------------------------------------------------------
+/* FALSE, with `key` the default, for a value ReadConfigKey has to warn about. */
+static S32 KeyFromConfig(const char *ident, U32 def, U32 limit, U32 *key) {
+    const char *text = DefFileBufferReadString(ident);
+
+    *key = def;
+    return text == NULL || text[0] == '\0' || KeyNames_ParseValue(text, limit, key);
+}
+
+U32 ReadConfigKey(const char *ident, U32 def, U32 limit) {
+    U32 key;
+
+    if (!KeyFromConfig(ident, def, limit, &key)) {
+        const char *name = KeyNames_FromScancode(def);
+        Log_Warn("%s in the config is \"%.40s\", which is no key's name and no scancode below %u; "
+                 "using the default, %u (%s).",
+                 ident, DefFileBufferReadString(ident), (unsigned)limit, (unsigned)def,
+                 name ? name : "no name");
+    }
+    return key;
+}
+
+void WriteConfigKey(const char *ident, U32 key) {
+    char value[48];
+
+    KeyNames_FormatValue(value, sizeof(value), key);
+    DefFileBufferWriteString(ident, value);
+}
+
+//-------------------------------------------------------------------------
 void ReadInputConfig(void) {
     S32 initkeys = FALSE;
     S32 winmode;
@@ -57,10 +88,10 @@ void ReadInputConfig(void) {
 
         for (n = 0; n < MAX_INPUT_SLOTS; n++) {
             snprintf(id, sizeof(id), "Input%d_1", n);
-            DefKeys[n].Key1 = DefFileBufferReadValueDefault(id, DEFKEYSDEFAULT[n].Key1);
+            DefKeys[n].Key1 = ReadConfigKey(id, DEFKEYSDEFAULT[n].Key1, CONTROL_KEY_MAX_SCANCODE);
 
             snprintf(id, sizeof(id), "Input%d_2", n);
-            DefKeys[n].Key2 = DefFileBufferReadValueDefault(id, DEFKEYSDEFAULT[n].Key2);
+            DefKeys[n].Key2 = ReadConfigKey(id, DEFKEYSDEFAULT[n].Key2, CONTROL_KEY_MAX_SCANCODE);
 
             if (DefKeys[n].Key1 OR DefKeys[n].Key2)
                 initkeys = TRUE;
@@ -79,18 +110,22 @@ void ReadInputConfig(void) {
            the live table still holds whatever preceded it. */
         if (!initkeys) {
             for (n = 0; n < MAX_INPUT_SLOTS; n++) {
+                U32 key;
+
                 /* Defaulted exactly as ReadGamepadConfig will default them, so
                    the probe asks what the pad bindings are going to BE, not
                    what the file happens to spell out. A cfg predating gamepad
                    support has no Gamepad* keys at all and still ends up with
-                   the default pad layout. */
+                   the default pad layout. The warnings are left to it too. */
                 snprintf(id, sizeof(id), "Gamepad%d", n);
-                if (DefFileBufferReadValueDefault(id, GamepadKeysDefault[n].Key1)) {
+                KeyFromConfig(id, GamepadKeysDefault[n].Key1, CONTROL_KEY_MAX_SCANCODE, &key);
+                if (key) {
                     initkeys = TRUE;
                     break;
                 }
                 snprintf(id, sizeof(id), "Gamepad%d_2", n);
-                if (DefFileBufferReadValueDefault(id, GamepadKeysDefault[n].Key2)) {
+                KeyFromConfig(id, GamepadKeysDefault[n].Key2, CONTROL_KEY_MAX_SCANCODE, &key);
+                if (key) {
                     initkeys = TRUE;
                     break;
                 }
@@ -127,10 +162,10 @@ void WriteInputConfig(void) {
 
     for (n = 0; n < MAX_INPUT_SLOTS; n++) {
         snprintf(id, sizeof(id), "Input%d_1", n);
-        DefFileBufferWriteValue(id, DefKeys[n].Key1);
+        WriteConfigKey(id, DefKeys[n].Key1);
 
         snprintf(id, sizeof(id), "Input%d_2", n);
-        DefFileBufferWriteValue(id, DefKeys[n].Key2);
+        WriteConfigKey(id, DefKeys[n].Key2);
     }
 }
 
@@ -143,10 +178,10 @@ void ReadGamepadConfig(void) {
     for (S32 n = 0; n < MAX_INPUT_SLOTS; n++) {
         snprintf(id, sizeof(id), "Gamepad%d", n);
         GamepadKeys[n].Key1 =
-            DefFileBufferReadValueDefault(id, GamepadKeysDefault[n].Key1);
+            ReadConfigKey(id, GamepadKeysDefault[n].Key1, CONTROL_KEY_MAX_SCANCODE);
         snprintf(id, sizeof(id), "Gamepad%d_2", n);
         GamepadKeys[n].Key2 =
-            DefFileBufferReadValueDefault(id, GamepadKeysDefault[n].Key2);
+            ReadConfigKey(id, GamepadKeysDefault[n].Key2, CONTROL_KEY_MAX_SCANCODE);
     }
 
     // Fold the freshly-loaded gamepad bindings into the combined input table.
@@ -162,9 +197,9 @@ void WriteGamepadConfig(void) {
     char id[32];
     for (S32 n = 0; n < MAX_INPUT_SLOTS; n++) {
         snprintf(id, sizeof(id), "Gamepad%d", n);
-        DefFileBufferWriteValue(id, GamepadKeys[n].Key1);
+        WriteConfigKey(id, GamepadKeys[n].Key1);
         snprintf(id, sizeof(id), "Gamepad%d_2", n);
-        DefFileBufferWriteValue(id, GamepadKeys[n].Key2);
+        WriteConfigKey(id, GamepadKeys[n].Key2);
     }
 }
 
