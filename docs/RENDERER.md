@@ -547,10 +547,9 @@ applies them:
 - **Screen-affine depth.** The software Z-buffer and the type-24 fog step
   depth linearly across the screen (`Fill_CurZBuf`), not perspective-correct,
   so the shader takes the fog's depth from the affine `vZ`.
-- **Flat-lit rows.** `Filler_TextureFlat` (types 9 and 13) reads one CLUT row,
-  the batch's base row plus the polygon's colour under the Z-buffer and NZW
-  fillers (the ground's flat-lit cells, dirt and mud), and
-  `Filler_TextureZFlat` (17 and 21) the same; neither reads the vertex light.
+- **Flat-lit rows.** `Filler_TextureFlat` (types 9 and 13) and
+  `Filler_TextureZFlat` (17 and 21) read one CLUT row, the batch's base row plus
+  the polygon's colour, which is its light; neither reads the vertex light.
   `flatRow` pins that row.
 - **The fog fillers' row.** Under `Fill_Flag_Fog` (exterior bodies and
   decors) the solid, flat and trame types take their colour through
