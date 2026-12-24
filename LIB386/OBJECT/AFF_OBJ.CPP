@@ -649,9 +649,9 @@ S32 Triangle_TextureZ_Solid(U32 typePoly, void *poly) {
     S32 z3 = Obj_ListRotatedPoints[p3].Z;
 
     // Sign extend Z values from 16-bit to 32-bit
-    z1 = (z1 << 16) >> 16;
-    z2 = (z2 << 16) >> 16;
-    z3 = (z3 << 16) >> 16;
+    z1 = (S16)z1;
+    z2 = (S16)z2;
+    z3 = (S16)z3;
 
     // Add world Z position offset
     z1 += PosZWr;
