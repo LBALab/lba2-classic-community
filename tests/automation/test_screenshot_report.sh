@@ -78,6 +78,8 @@ reply menu menu.png
 lost menu menu.png "the run ended first"
 fails menu
 [ "$(cat "$tmp/long.rc")" = 2 ] || fail "long: exit $(cat "$tmp/long.rc"), not refused"
-ls "$tmp" | grep -q '^xxx' && fail "long: written under a name cut short"
+for cut in "$tmp"/xxx*; do
+    [ -e "$cut" ] && fail "long: written under a name cut short"
+done
 
 pass "a picture is there when it is said to be, and a run without one it was asked for fails"
