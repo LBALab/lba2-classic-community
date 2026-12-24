@@ -25,6 +25,10 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   game zooms up from its picture as in software. The quick save and quick load
   lists show the scene behind them again instead of black.
 
+- A movie goes on at the new size when the console's `resolution` changes it
+  while it plays. In a movie played over a scene that crashed the game; New
+  Game's intro refused the change.
+
 - The console's `framedump <folder>` writes every frame shown as a PNG, fades and
   menus included, to look at something too quick to see.
 

@@ -298,6 +298,64 @@ static void ReadNextVideoFrame(smk smkObject, U8 *destOrigin, U32 destStride, S3
     }
 }
 
+/* Where a movie's picture goes in Log, for the render size it was worked out
+   at. The size can change while the movie plays (the console's `resolution`),
+   and Res_Switch makes a new Log, so none of this outlives a switch. */
+typedef struct {
+    U32 screenW, screenH;
+    S32 dstW, dstH;
+    U8 *origin;
+} T_MOVIE_RECT;
+
+/* Cinematic framing: size and place the video rectangle once for a render
+   size, then paint the whole Log black so every band outside that rectangle
+   (letterbox/pillarbox, sidebars at widths > 640) starts and stays black, and
+   the per-frame blit only touches the video rect. The frame is written directly
+   into Log at the centred origin with proper Log row-stride; no intermediate
+   malloc'd buffer / CopyBlock (which assumes equal src/dst stride and would
+   smear at any width > 640).
+
+   VideoFullScreen selects the policy (see Video_ComputeCineRect): 0 = legacy
+   centred letterbox (fixed 2× → 640×400), 1 = scale the 320×200 source up
+   uniformly to fill the frame without distortion. Both collapse to the
+   identical 640×400 layout at 640×480.
+
+   Returns TRUE when it laid the picture out, for the first time or because the
+   render size is no longer the rectangle's: the frame showing is then to be
+   drawn. */
+static S32 LayOutMovie(T_MOVIE_RECT *rect) {
+    if (rect->screenW == ModeDesiredX && rect->screenH == ModeDesiredY)
+        return FALSE;
+
+    S32 x0, y0;
+    rect->screenW = ModeDesiredX;
+    rect->screenH = ModeDesiredY;
+    Video_ComputeCineRect((S32)ModeDesiredX, (S32)ModeDesiredY, VideoFullScreen,
+                          &rect->dstW, &rect->dstH, &x0, &y0);
+    memset(Log, 0, (size_t)ModeDesiredX * (size_t)ModeDesiredY);
+    /* (under a GPU renderer the present shows the target through Log's
+       index 0, and this picture's black would show the last 3D frame:
+       the target is cleared black under it, as the credits clear it; the
+       game draws the next frame whole after it) */
+    GpuRenderer_SetSceneClearIndex(0);
+    GpuRenderer_ClearFBO();
+    rect->origin = (U8 *)Log + (size_t)y0 * (size_t)ModeDesiredX + (size_t)x0;
+    return TRUE;
+}
+
+/* The movie's current frame into Log, and its palette. */
+static void DrawMovieFrame(smk smkObject, const T_MOVIE_RECT *rect, U8 **pal) {
+    ReadNextVideoFrame(smkObject, rect->origin, rect->screenW, rect->dstW, rect->dstH, pal);
+    if (*pal) {
+        // The video is on screen with its own palette; clear FlagBlackPal so
+        // the engine state matches (SetBlackPal at entry left it TRUE). The
+        // tail FadeToBlack() below early-returns when FlagBlackPal is set, so
+        // without this the video would cut, not fade, at its end.
+        FlagBlackPal = FALSE;
+        PaletteSync(*pal);
+    }
+}
+
 /* A movie's sound track mixes music, effects and speech, and plays at the
    sound-effect volume scaled by the master volume, as the 1997 code set it for
    Smacker: SmackVolumePan with BoundRegleTrois(0, MasterVolume, 127, SampleVolume). */
@@ -391,12 +449,17 @@ static void PushCurrentFrameVideoAudio(smk smkObject, const int *tracksToPlay, i
 
 //---------------------------------------------------------------------------
 
+static int s_playacf_playing = 0;
+
+S32 Acf_IsPlaying(void) {
+    return s_playacf_playing;
+}
+
 S32 PlayAcf(const char *name) {
     if (Control_IsVerbose())
         fprintf(stderr, "[control] modal: PlayAcf '%s' -- cutscene, blocks --exit\n", name);
 #ifdef USE_MVIDEO_SMACKER
     {
-        static int s_playacf_playing = 0;
         if (s_playacf_playing) {
             /* Re-entry guard: avoid same video starting repeatedly (e.g. track/life script every frame). */
             return 0;
@@ -541,29 +604,8 @@ S32 PlayAcf(const char *name) {
             ResumeVideoAudio();
         }
 
-        /* Cinematic framing: size and place the video rectangle once, then
-           paint the whole Log black so every band outside that rectangle
-           (letterbox/pillarbox, sidebars at widths > 640) starts and stays
-           black, and the per-frame blit only touches the video rect. The frame
-           is written directly into Log at the centred origin with proper Log
-           row-stride; no intermediate malloc'd buffer / CopyBlock (which
-           assumes equal src/dst stride and would smear at any width > 640).
-
-           VideoFullScreen selects the policy (see Video_ComputeCineRect):
-           0 = legacy centred letterbox (fixed 2× → 640×400), 1 = scale the
-           320×200 source up uniformly to fill the frame without distortion.
-           Both collapse to the identical 640×400 layout at 640×480. */
-        S32 dstW, dstH, dstX0, dstY0;
-        Video_ComputeCineRect((S32)ModeDesiredX, (S32)ModeDesiredY, VideoFullScreen,
-                              &dstW, &dstH, &dstX0, &dstY0);
-        memset(Log, 0, (size_t)ModeDesiredX * (size_t)ModeDesiredY);
-        /* (under a GPU renderer the present shows the target through Log's
-           index 0, and this picture's black would show the last 3D frame:
-           the target is cleared black under it, as the credits clear it; the
-           game draws the next frame whole after it) */
-        GpuRenderer_SetSceneClearIndex(0);
-        GpuRenderer_ClearFBO();
-        U8 *cineOrigin = (U8 *)Log + (size_t)dstY0 * (size_t)ModeDesiredX + (size_t)dstX0;
+        T_MOVIE_RECT rect = {0, 0, 0, 0, NULL};
+        LayOutMovie(&rect);
 
         U8 *pal = NULL;
         U32 videoStartTicks = 0;
@@ -581,15 +623,8 @@ S32 PlayAcf(const char *name) {
                 PushCurrentFrameVideoAudio(smkObject, tracksToPlay, numTracks, a_d, a_r, a_c, usf);
             }
 
-            ReadNextVideoFrame(smkObject, cineOrigin, ModeDesiredX, dstW, dstH, &pal);
-            if (pal) {
-                // The video is on screen with its own palette; clear FlagBlackPal so
-                // the engine state matches (SetBlackPal at entry left it TRUE). The
-                // tail FadeToBlack() below early-returns when FlagBlackPal is set, so
-                // without this the video would cut, not fade, at its end.
-                FlagBlackPal = FALSE;
-                PaletteSync(pal);
-            }
+            LayOutMovie(&rect);
+            DrawMovieFrame(smkObject, &rect, &pal);
 
             BoxStaticAdd(0, 0, (S32)(ModeDesiredX - 1), (S32)(ModeDesiredY - 1));
             BoxUpdate();
@@ -631,6 +666,16 @@ S32 PlayAcf(const char *name) {
                 ManageTime();
                 if (MyKey == K_ESC || (Input & I_MENUS))
                     goto fin_play;
+                /* A console command that poll ran may have changed the render
+                   size. Log is a new one then, so the frame showing is drawn
+                   into it at its size, held or not. */
+                if (LayOutMovie(&rect)) {
+                    if (VideoLogIsEnabled())
+                        Log_Info("[VIDEO] laid out again for %ux%u", (unsigned)rect.screenW, (unsigned)rect.screenH);
+                    DrawMovieFrame(smkObject, &rect, &pal);
+                    BoxStaticAdd(0, 0, (S32)(ModeDesiredX - 1), (S32)(ModeDesiredY - 1));
+                    BoxUpdate();
+                }
                 if (AppActive)
                     everFocused = 1;
                 /* Freeze the cinematic while the console is open or the window has

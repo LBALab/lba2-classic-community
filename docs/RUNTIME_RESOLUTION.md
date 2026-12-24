@@ -180,13 +180,14 @@ The runtime switch is gated on game state being in a "safe to tear down framebuf
 
 | Gate | Reason |
 |---|---|
-| In cinematic / Smacker playback (`FlagPlayAcf`) | Mid-decode; `dest` buffer state lost on teardown. |
 | In dialogue (`Dial_Letterbox` / `FlagDial`) | Letterbox state mid-render. |
 | In inventory (`FlagInvent`) | `ScreenAux` holds backup-angle state. |
 | In holomap (`HoloMode != -1`) | Per-globe / per-plan state in transient buffers. |
 | At a save-cancel or quit-confirm modal | Modal stack would lose its anchor. |
 
-Implementation: a single static `Res_SwitchAllowedReason()` predicate that walks the flags and returns either `NULL` (allowed) or a short user-facing reason. Both console and menu paths check it; menu greys the resolution list with a one-line tooltip; console prints "Not now: in cinematic — finish the cutscene first" and returns.
+Implementation: a single static `Res_SwitchAllowedReason()` predicate that walks the flags and returns either `NULL` (allowed) or a short user-facing reason. Both console and menu paths check it; menu greys the resolution list with a one-line tooltip; console prints the reason and returns.
+
+A cinematic is no gate: it goes on at the new size. `PlayAcf` keeps the render size its picture was laid out for (`LayOutMovie`), and when that is no longer the live one it works out the rectangle again in the new `Log` and draws the frame showing into it.
 
 ## Persistence
 
