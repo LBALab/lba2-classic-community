@@ -903,14 +903,7 @@ restartloop:
            palette-index overlay, so the write composes it over the offscreen
            target (Control_ScreenshotTo) and the capture still shows the frame
            the player sees. */
-        {
-            char shotPath[ADELINE_MAX_PATH];
-            int is_png = 0;
-            if (Console_HasPendingScreenshot(shotPath, sizeof(shotPath), &is_png) && is_png) {
-                Control_ScreenshotTo(shotPath);
-                Console_ClearPendingScreenshot();
-            }
-        }
+        Control_TakePendingScreenshot();
 
         /*-------------------------------------------------------------------------*/
         /* gestion clavier */ /* game */
@@ -3292,6 +3285,10 @@ int Lba2Main(int argc, char *argv[]) {
         }
         if (Control_UnfiredExecAt() > 0) {
             TheEnd(PROGRAM_FAIL, "control: a command from the command line never ran");
+            return 1;
+        }
+        if (Control_ScreenshotsMissing() > 0) {
+            TheEnd(PROGRAM_FAIL, "control: a screenshot was not written");
             return 1;
         }
         TheEnd(PROGRAM_OK, "");
