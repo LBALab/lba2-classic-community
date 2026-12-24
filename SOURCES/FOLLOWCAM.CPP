@@ -516,12 +516,13 @@ void FollowCamTrace(void) {
  * The timed ease lands on the target, so what is left inside the threshold is
  * still owed. But only while the lerp is free to pay it: during the grace after
  * a manual pan the camera is held off its target on purpose, and calling that
- * owed would redraw the scene on every frame the hero stood still. */
+ * owed would redraw the scene on every frame the hero stood still. An orbit is
+ * free to pay it too: it is what lands the camera where the mouse put it. */
 static S32 FollowCamCatchupOwed(S32 catchupDiff) {
     if (catchupDiff > FOLLOW_CAM_ROT_THRESHOLD OR catchupDiff < -FOLLOW_CAM_ROT_THRESHOLD)
         return TRUE;
 
-    return FollowCamEaseMs > 0 AND catchupDiff != 0 AND !ManualCameraOrbitActive AND FollowCamReengageDelay == 0;
+    return catchupDiff != 0 AND(ManualCameraOrbitActive OR(FollowCamEaseMs > 0 AND FollowCamReengageDelay == 0));
 }
 
 /* The follow camera re-renders when the hero moved or turned, the player panned,
@@ -1416,6 +1417,10 @@ S32 FollowCamObstructHidden(void) {
     FollowCamObstructHurrying = 1;
     FollowCamNoteHidden(2);
     return TRUE;
+}
+
+S32 FollowCamOrbitLag(void) {
+    return FollowCamAngleDiff(FollowCamTargetBeta, BetaCam);
 }
 
 void FollowCamSyncTarget(void) {

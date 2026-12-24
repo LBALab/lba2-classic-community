@@ -141,6 +141,7 @@ completes names.
 | `cam_mouse_invert_x` / `cam_mouse_invert` | invert mouse orbit / elevation |
 | `cam_mouse_div` | pixel-to-angle divisor |
 | `cam_smooth` | manual orbit lerp (1 = snap, higher = laggier) |
+| `cam_glide` | right stick only: % of the orbit speed kept per frame after letting go (0 = stop dead); a mouse orbit ends where the pointer put it |
 | `cam_recenter_delay` | frames before Auto cam re-centers after a manual pan |
 | `cam_recenter_drift` | re-center drift divisor (higher = gentler) |
 

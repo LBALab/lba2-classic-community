@@ -204,9 +204,10 @@ Every analog source goes through `ApplyManualCameraNudge` ([EXTFUNC.CPP](../SOUR
 
 - **Start.** The first frame of a gesture calls `FollowCamAdoptAngle`, so the delta applies from the angle on screen. Only the first frame: every frame would halve the stick's travel.
 - **Drive.** Orbiting uses a tight lerp divisor (`cam_smooth`, default 2) and re-arms `FollowCamReengageDelay` each frame.
-- **Release.** The last speed decays by `cam_glide` percent per frame and is fed back through the same nudge, so the orbit does not stop dead and `AddBetaCam` moves with it.
+- **Release, the stick.** The last speed decays by `cam_glide` percent per frame and is fed back through the same nudge, so the orbit does not stop dead and `AddBetaCam` moves with it. It suits a stick, which springs back to centre: no input means the player let go.
+- **Release, the mouse.** No motion only says that the pointer is still, so there is no follow-through. The lerp trails the pointer by about one step of its motion, so the orbit stays active until `BetaCam` is on its target (`FollowCamOrbitLag`), a few steps, and the camera has then turned by exactly what the pointer asked for.
 
-`FollowCamForgetManualGesture()` ends a gesture outright, from the per-frame check for camera zone, cutscene, interior or camera-off, and from `CameraCenter`. The follow-through suits a stick, which springs back to centre; a mouse held still reports the same "no input" while still driven (#514).
+`FollowCamForgetManualGesture()` ends a gesture outright, from the per-frame check for camera zone, cutscene, interior or camera-off, and from `CameraCenter`.
 
 The orbit lerp, the glide decay and the pan drift are a share per call of `UpdateFollowCameraExt`, which runs inside the fixed simulation step ([MOVEMENT_FRAMERATE.md](MOVEMENT_FRAMERATE.md); `FixedTimestep`, 16 ms by default), not once per rendered frame. With the step on they take the same time at any frame rate; with `fixedtimestep off` they run once per frame.
 
@@ -310,7 +311,6 @@ The mouse and stick settings (`cam_mouse*`, `cam_stick*`, `cam_smooth`, `cam_gli
 - **A render-time adjustment that does not reach the frame:** the ground lift is applied around the update's `CameraCenter(3)` and overwritten when `AffGrilleExt` sets the camera from the globals. Making it live changes what every player sees, so it is a decision of its own.
 - **Widening the manual `AlphaCam` / `FollowCamBaseDist` clamps with `k` for fine control at tall heights.
 - **Scenery occlusion and clipping:** #363.
-- **Mouse follow-through:** #514.
 - **Rebinding zoom and pan**, which read raw scancodes.
 - **A faster terrain path**, to cut the CPU cost of the per-frame `RefreshGrille`.
 
@@ -330,7 +330,7 @@ The mouse and stick settings (`cam_mouse*`, `cam_stick*`, `cam_smooth`, `cam_gli
 | FollowCamera state      | SOURCES/FOLLOWCAM.CPP      | `FollowCamera`, `FollowCamBaseDist`; `FollowCamEffectiveDist` (spring arm, private to the file) |
 | Follow cam tuning       | SOURCES/FOLLOWCAM_CFG.H    | All `FOLLOW_CAM_*` build-time constants                                             |
 | Ground clearance        | SOURCES/FOLLOWCAM.CPP, FOLLOWCAM_CFG.H | `FollowCamEyeLift`, `FollowCamGroundSettling`, `FollowCamGround`, `FollowCamGroundClearance`, `cam_ground*` cvars |
-| Orbit gesture state     | SOURCES/EXTFUNC.CPP        | `FollowCamAdoptAngle`, `FollowCamForgetManualGesture`, `ApplyManualCameraNudge`, `cam_glide` |
+| Orbit gesture state     | SOURCES/EXTFUNC.CPP        | `FollowCamAdoptAngle`, `FollowCamForgetManualGesture`, `ApplyManualCameraNudge`, `FollowCamOrbitLag`, `cam_glide` |
 | Camera zone dispatch    | SOURCES/OBJECT.CPP         | `SetZoneCamera`, `ZONE_ON` / `ZONE_ACTIVE` / `ZONE_OBLIGATOIRE` (COMMON.H), `AllCameras` |
 | Obstruction clearance | SOURCES/FOLLOWCAM.CPP, SOURCES/INTEXT.CPP, SOURCES/EXTFUNC.CPP, SOURCES/OBJECT.CPP | `FollowCamNeededPitch`, `FollowCamRenderExtraPitch`, `FollowCamObstructOwnsSearch`, `FollowCamObstructSettle`, `FollowCamObstructHidden`, `cam_obstruct` cvar |
 | Camera trace            | SOURCES/FOLLOWCAM.CPP      | `FollowCamTrace`, `camtrace` / `camnudge` console commands |

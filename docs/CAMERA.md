@@ -81,7 +81,6 @@ Indoors the view is the original isometric one, and it moves only when Twinsen n
 
 - Outside the Dome of the Slate, the camera can end up inside the Dome and look straight down.
 - The camera can clip into scenery, and scenery that the obstruction check does not see can hide Twinsen for a few frames ([#363](https://github.com/LBALab/lba2-classic-community/issues/363)).
-- Orbiting with the mouse and then holding it still stops the camera dead instead of easing ([#514](https://github.com/LBALab/lba2-classic-community/issues/514)).
 - Crossing the edge between two outdoor scenes moves Twinsen and the camera a short step forward in one frame. It comes from the original game ([#707](https://github.com/LBALab/lba2-classic-community/issues/707)).
 - At 1080 lines and above, the framing is still being tuned.
 

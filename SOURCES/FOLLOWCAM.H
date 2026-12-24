@@ -125,6 +125,10 @@ extern void FollowCamResetToView(void);
  * camera already is. This one writes the target the lerp is heading for. */
 extern void FollowCamSyncTarget(void);
 
+/* How far BetaCam still is from the target of the last update, signed, the short
+ * way round: 0 once the lerp has landed. */
+extern S32 FollowCamOrbitLag(void);
+
 /* For cam_world_anchor: AddBetaCam has just been solved against the hero's
  * facing as it is now (EXTFUNC's FollowCamAdoptAngle), so the hero's turn since
  * the last update is already in it and is not to be taken out again. */
