@@ -35,7 +35,7 @@ layout(std140, set = 3, binding = 0) uniform GpuParams {
     float uFogRow;        /* modes 2, 4: the fog fillers' palette row, -1 = none */
     float uDither;        /* 1 = the dithered Gouraud types' ordered dither */
     float uTexOffset;     /* textured modes: the texture's start in its atlas page */
-    float uGroundTile;    /* mode 0: the ground's tile size in texels, 0 = none */
+    float uGround;        /* mode 0: 1 = the ground, smoothed inside each triangle's piece */
     float uTargetH;       /* the scene target's height in pixels (fragFromFoot) */
 };
 layout(location = 0) in vec2 vTexCoord;
@@ -45,6 +45,8 @@ layout(location = 3) in float vLight;
 layout(location = 4) in float vRepMask;
 layout(location = 5) in float vZ;
 layout(location = 6) in float vZOverW;
+layout(location = 7) flat in vec4 vUVBox;   /* the ground: the triangle's box in the texture, in texels */
+layout(location = 8) flat in float vBoxHalf; /* and the half of it the triangle fills (GpuVertex.BoxHalf) */
 layout(location = 0) out vec4 FragColor;
 
 /* Look up a palette index through the CLUT, returning the final RGBA
@@ -91,6 +93,20 @@ vec4 clutLookup(float palIdx, float gouraudRow) {
     float lit = texture(uCLUT, cuv).r * 255.0;
     return texture(uPalette, vec2((lit + 0.5) / 256.0, 0.5));
 }
+/* The ground (uGround): whether a texel is in the triangle's piece of the texture. vUVBox is the box the piece is in and vBoxHalf the
+   half of it, 1 + the corner left out (1 for UMax, 2 for VMax), or 0 for the whole box. A texel is in a half when, counted from the half's
+   own square corner, the shares of the box's width and height up to the texel's nearest point come to less than one. */
+bool inPiece(vec2 t) {
+    if (t.x > max(ceil(vUVBox.z) - 1.0, floor(vUVBox.x)) || t.y > max(ceil(vUVBox.w) - 1.0, floor(vUVBox.y)))
+        return false;
+    if (vBoxHalf < 0.5)
+        return true;
+    float corner = vBoxHalf - 1.0;
+    vec2 size = vUVBox.zw - vUVBox.xy;
+    vec2 low = max(t - vUVBox.xy, 0.0) / size;
+    vec2 high = max(vUVBox.zw - t - 1.0, 0.0) / size;
+    return (mod(corner, 2.0) > 0.5 ? low.x : high.x) + (corner > 1.5 ? low.y : high.y) < 1.0;
+}
 /* Bilinear CLUT sampling: sample 4 atlas texels, CLUT each one, then
    interpolate the resulting RGBA colors.  This avoids the artifact
    where hardware bilinear on palette indices produces garbage colors. */
@@ -102,18 +118,15 @@ vec4 bilinearCLUT(vec2 tc, float widthMask, float heightMask,
     float iv = floor(v);
     float fu = u - iu;
     float fv = v - iv;
-    /* The ground's texture is in tiles of uGroundTile texels, each a triangle's whole texture: the next texel is kept in its own tile (0: any other texture). */
-    float iu1 = (uGroundTile > 0.5 && mod(iu, uGroundTile) > uGroundTile - 1.5) ? iu : iu + 1.0;
-    float iv1 = (uGroundTile > 0.5 && mod(iv, uGroundTile) > uGroundTile - 1.5) ? iv : iv + 1.0;
     /* Wrap each of the 4 texel positions */
     vec2 p00 = vec2(mod(iu, widthMask + 1.0),
                     mod(iv, heightMask + 1.0));
-    vec2 p10 = vec2(mod(iu1, widthMask + 1.0),
+    vec2 p10 = vec2(mod(iu + 1.0, widthMask + 1.0),
                     mod(iv, heightMask + 1.0));
     vec2 p01 = vec2(mod(iu, widthMask + 1.0),
-                    mod(iv1, heightMask + 1.0));
-    vec2 p11 = vec2(mod(iu1, widthMask + 1.0),
-                    mod(iv1, heightMask + 1.0));
+                    mod(iv + 1.0, heightMask + 1.0));
+    vec2 p11 = vec2(mod(iu + 1.0, widthMask + 1.0),
+                    mod(iv + 1.0, heightMask + 1.0));
     /* Sample atlas → CLUT → palette for each texel */
     float t00 = texture(uAtlas, (atlasTexel(p00) + 0.5) / 256.0).r * 255.0;
     float t10 = texture(uAtlas, (atlasTexel(p10) + 0.5) / 256.0).r * 255.0;
@@ -126,6 +139,12 @@ vec4 bilinearCLUT(vec2 tc, float widthMask, float heightMask,
     vec4 c10 = clutLookup(t10, gouraudRow);
     vec4 c01 = clutLookup(t01, gouraudRow);
     vec4 c11 = clutLookup(t11, gouraudRow);
+    /* Past the edge of a ground triangle's piece the nearest texel's colour goes on, and the texel across from it takes the two beside it. */
+    if (uGround > 0.5) {
+        if (!inPiece(vec2(iu + 1.0, iv))) c10 = c00;
+        if (!inPiece(vec2(iu, iv + 1.0))) c01 = c00;
+        if (!inPiece(vec2(iu + 1.0, iv + 1.0))) c11 = 0.5 * (c10 + c01);
+    }
     /* The colour smoothed; its alpha, the palette index the target keeps
        for a blend sprite to read back, one texel's (as GL's). */
     vec4 m = mix(mix(c00, c10, fu), mix(c01, c11, fu), fv);

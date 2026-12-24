@@ -151,7 +151,7 @@ static S32 s_barsBottom = GPU_NO_BARS_BOTTOM;
 /* ── Batch buffer ──────────────────────────────────────────────────────── */
 
 static const U32 BATCH_MAX_VERTS = 4096;
-static U8 s_batchVerts[BATCH_MAX_VERTS * 14]; /* 14 bytes per vertex */
+static U8 s_batchVerts[BATCH_MAX_VERTS * sizeof(GpuVertex)];
 static U32 s_batchVertCount = 0;
 static U32 s_batchTriCount = 0;
 
@@ -695,7 +695,7 @@ static void Common_BuildDrawParams(GpuDrawParams *out) {
     out->flatRow = -1.0f;
     out->fogRow = (s_currentTypePoly <= POLY_TEXTURE_Z_FOG) ? s_batchFogRow : -1.0f;
     out->texOffset = (s_currentTypePoly <= POLY_TEXTURE_Z_FOG) ? s_batchTexOffset : 0.0f;
-    out->groundTile = (s_currentTypePoly <= POLY_TEXTURE_Z_FOG && s_batchGroundTiles) ? 16.0f : 0.0f;
+    out->ground = (s_currentTypePoly <= POLY_TEXTURE_Z_FOG && s_batchGroundTiles) ? 1.0f : 0.0f;
     /* The dithered Gouraud types, as the software's fillers dither them: 5 and
        7 in every filler bank, the textured 11 and 15 only in the plain and fog
        banks (the Z-buffered and NZW banks take the plain Gouraud texture
@@ -1197,7 +1197,7 @@ static S32 Common_SubmitBrickQuad(S32 brickIdx, S32 x, S32 y, U16 zo) {
     if (s_batchVertCount + 6 > BATCH_MAX_VERTS) {
         GpuRenderer_FlushBatch();
     }
-    v = (GpuVertex *)(s_batchVerts + s_batchVertCount * 14);
+    v = (GpuVertex *)(s_batchVerts + s_batchVertCount * sizeof(GpuVertex));
     /* Two triangles, pixel centers at integer+0.5 land on texel centers
        when MapU runs rect.x → rect.x+w across the brick's width. */
     v[0].XE = (S16)cx0;
@@ -1322,7 +1322,7 @@ S32 GpuRenderer_DrawSprite(S32 spriteIdx, S32 x, S32 y, U16 zo,
     if (s_batchVertCount + 6 > BATCH_MAX_VERTS) {
         GpuRenderer_FlushBatch();
     }
-    v = (GpuVertex *)(s_batchVerts + s_batchVertCount * 14);
+    v = (GpuVertex *)(s_batchVerts + s_batchVertCount * sizeof(GpuVertex));
     v[0].XE = (S16)cx0;
     v[0].YE = (S16)cy0;
     v[0].MapU = (U16)u0;
@@ -1458,7 +1458,7 @@ S32 GpuRenderer_DrawScaleSprite(S32 x, S32 y, S32 factorx, S32 factory,
     if (s_batchVertCount + 6 > BATCH_MAX_VERTS) {
         GpuRenderer_FlushBatch();
     }
-    v = (GpuVertex *)(s_batchVerts + s_batchVertCount * 14);
+    v = (GpuVertex *)(s_batchVerts + s_batchVertCount * sizeof(GpuVertex));
     v[0].XE = (S16)b.xMin;
     v[0].YE = (S16)b.yMin;
     v[0].MapU = (U16)rect.x;
@@ -1588,7 +1588,7 @@ S32 GpuRenderer_DrawFlowDot(S32 x, S32 y, U8 coul, U16 zoTop, U16 zoBot) {
         S32 y1 = y0 + 1;
         U16 zo = row ? zoBot : zoTop;
 
-        v = (GpuVertex *)(s_batchVerts + s_batchVertCount * 14);
+        v = (GpuVertex *)(s_batchVerts + s_batchVertCount * sizeof(GpuVertex));
         v[0].XE = (S16)x;
         v[0].YE = (S16)y0;
         v[0].MapU = (U16)rect.x;
@@ -2030,7 +2030,7 @@ S32 GpuRenderer_DrawHudText(S32 x, S32 y, const char *str) {
     if (s_batchVertCount + 6 > BATCH_MAX_VERTS) {
         GpuRenderer_FlushBatch();
     }
-    v = (GpuVertex *)(s_batchVerts + s_batchVertCount * 14);
+    v = (GpuVertex *)(s_batchVerts + s_batchVertCount * sizeof(GpuVertex));
     v[0].XE = (S16)cx0;
     v[0].YE = (S16)cy0;
     v[0].MapU = (U16)u0;
@@ -2087,6 +2087,44 @@ static void Common_PackVertex(GpuVertex *dst, const Struc_Point *src,
             dst->Light = 14 * 256 - 1;
         } else if (dst->Light < 256) {
             dst->Light = 256;
+        }
+    }
+}
+
+/* A ground triangle's piece of the texture, for its vertices: the box its
+   texture coordinates span, and which half of the box the triangle is. It is
+   the half with its square corner, found on one of the box's (the ground's
+   coordinates stand a few hundredths of a texel off it). A triangle with no
+   such corner, or under a texel wide, gets the whole box. */
+static void Common_GroundPiece(GpuVertex *piece, const Struc_Point *points) {
+    const S32 slack = 48; /* 8.8 fixed point: 3/16 of a texel */
+    S32 u[3], v[3];
+    piece->UMin = piece->VMin = 0xFFFF;
+    piece->UMax = piece->VMax = 0;
+    piece->BoxHalf = 0;
+    for (S32 i = 0; i < 3; i++) {
+        u[i] = (U16)points[i].Pt_MapU;
+        v[i] = (U16)points[i].Pt_MapV;
+        if (u[i] < piece->UMin)
+            piece->UMin = (U16)u[i];
+        if (u[i] > piece->UMax)
+            piece->UMax = (U16)u[i];
+        if (v[i] < piece->VMin)
+            piece->VMin = (U16)v[i];
+        if (v[i] > piece->VMax)
+            piece->VMax = (U16)v[i];
+    }
+    if (piece->UMax - piece->UMin < 256 || piece->VMax - piece->VMin < 256)
+        return;
+    for (S32 i = 0; i < 3; i++) {
+        const S32 a = (i + 1) % 3, b = (i + 2) % 3;
+        if ((abs(u[i] - u[a]) <= slack && abs(v[i] - v[b]) <= slack) ||
+            (abs(u[i] - u[b]) <= slack && abs(v[i] - v[a]) <= slack)) {
+            /* The corner left out is the one across from this one. */
+            const S32 outU = u[i] - piece->UMin < piece->UMax - u[i];
+            const S32 outV = v[i] - piece->VMin < piece->VMax - v[i];
+            piece->BoxHalf = (U16)(1 + (outU ? 1 : 0) + (outV ? 2 : 0));
+            return;
         }
     }
 }
@@ -2262,14 +2300,28 @@ S32 GpuRenderer_RenderTriangleList(S32 typePoly, S32 colorPoly,
        colour under the ramp's darkest, the brightest of the ramp before. */
     const S32 saturateLight = typePoly == POLY_DITHER || typePoly == POLY_DITHER_TABLE ||
                               typePoly == POLY_TEXTURE_DITHER || typePoly == POLY_TEXTURE_INCRUST_DITHER;
+    GpuVertex piece;
+    const S32 onGround = Fill_GroundTiles && typePoly >= POLY_TEXTURE && nbPoints >= 3;
+    if (onGround) {
+        Common_GroundPiece(&piece, ptrPoints);
+    }
     for (S32 i = 1; i < nbPoints - 1; i++) {
         if (s_batchVertCount + 3 > BATCH_MAX_VERTS) {
             GpuRenderer_FlushBatch();
         }
-        GpuVertex *dst = (GpuVertex *)(s_batchVerts + s_batchVertCount * 14);
+        GpuVertex *dst = (GpuVertex *)(s_batchVerts + s_batchVertCount * sizeof(GpuVertex));
         Common_PackVertex(dst + 0, &ptrPoints[0], polyRepMask, saturateLight);
         Common_PackVertex(dst + 1, &ptrPoints[i], polyRepMask, saturateLight);
         Common_PackVertex(dst + 2, &ptrPoints[i + 1], polyRepMask, saturateLight);
+        if (onGround) {
+            for (S32 k = 0; k < 3; k++) {
+                dst[k].UMin = piece.UMin;
+                dst[k].VMin = piece.VMin;
+                dst[k].UMax = piece.UMax;
+                dst[k].VMax = piece.VMax;
+                dst[k].BoxHalf = piece.BoxHalf;
+            }
+        }
         s_batchVertCount += 3;
         s_batchTriCount++;
     }
