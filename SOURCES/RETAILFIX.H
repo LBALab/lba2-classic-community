@@ -22,7 +22,8 @@ struct T_SETTING; /* SETTINGS.H; a pointer to a table needs no more */
  *
  * A fix site asks one thing, RetailFix_On. Adding a fix is an enum entry, a row
  * in RETAILFIX.CPP and an `if` at the site. Which issues get a fix here rather
- * than an option of their own: docs/knowledge/decisions/a-retail-fix-is-a-switch-under-one-row.md. */
+ * than an option of their own: docs/knowledge/decisions/a-retail-fix-is-a-switch-under-one-row.md.
+ * A fix to a bug speedruns use goes under EXPLOITFIX.H instead. */
 
 typedef enum {
     RETAIL_FIX_FOUND_OBJ_WALK,  /* a direction held through the found-item popup sticks */
