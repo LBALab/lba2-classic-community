@@ -79,6 +79,7 @@ Indoors the view is the original isometric one, and it moves only when Twinsen n
 ## Known limitations
 
 - Outside the Dome of the Slate, the camera can end up inside the Dome and look straight down.
+- From a raised angle outside the Dome of the Slate, the sky's colour can show through the Dome's wall ([#735](https://github.com/LBALab/lba2-classic-community/issues/735)). Its model has a rectangular gap in the wall, behind the plaque beside the door, with nothing behind it: the original's angles hide it. A face of the wall also goes missing whole when one of its corners is behind the camera, as the engine drops such a polygon instead of cutting it.
 - The textures on buildings and objects bend and slide as the camera moves, the Dome's wall most of all. They are drawn as in the original, whose camera moves too little to show it. **Perspective textures** in More options corrects them (`gfx_perspective 1` in the console, `PerspectiveTextures: 1` in `lba2.cfg`).
 - The camera can clip into scenery, and scenery that the obstruction check does not see can hide Twinsen for a few frames ([#363](https://github.com/LBALab/lba2-classic-community/issues/363)).
 - Orbiting with the mouse and then holding it still stops the camera dead instead of easing ([#514](https://github.com/LBALab/lba2-classic-community/issues/514)).
