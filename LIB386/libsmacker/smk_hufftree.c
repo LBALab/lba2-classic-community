@@ -15,17 +15,17 @@
 
 /**
 	8-bit Tree node structure.
-	If b0 is non-null, this is a branch, and b1 from the union should be used.
-	If b0 is null, this is a leaf, and val / escape code from union should be used.
+	If child[0] is non-null, this is a branch: child[0] is Left, child[1] is Right.
+	If child[0] is null, this is a leaf, and value / escapecode should be used.
 */
 struct smk_huff8_t
 {
-	struct smk_huff8_t* b0;
 	union
 	{
-		struct smk_huff8_t* b1;
+		struct smk_huff8_t* child[2];
 		struct
 		{
+			struct smk_huff8_t* none;
 			unsigned short value;
 			unsigned char escapecode;
 		} leaf;
@@ -71,10 +71,10 @@ static struct smk_huff8_t* _smk_huff8_build_rec(struct smk_bit_t* bs)
 	{
 		/* Bit set: this forms a Branch node. */
 		/* Recursively attempt to build the Left branch. */
-		smk_huff8_build_rec(bs, ret->b0);
+		smk_huff8_build_rec(bs, ret->u.child[0]);
 
 		/* Everything is still OK: attempt to build the Right branch. */
-		smk_huff8_build_rec(bs, ret->u.b1);
+		smk_huff8_build_rec(bs, ret->u.child[1]);
 
 		/* return branch pointer here */
 		return ret;
@@ -85,7 +85,7 @@ static struct smk_huff8_t* _smk_huff8_build_rec(struct smk_bit_t* bs)
 	smk_bs_read_8(bs, ret->u.leaf.value);
 
 	/* smk_malloc sets entries to 0 by default */
-	/* ret->b0 = NULL; */
+	/* ret->u.child[0] = NULL; */
 	ret->u.leaf.escapecode = 0xFF;
 
 	return ret;
@@ -106,7 +106,7 @@ short _smk_huff8_lookup(struct smk_bit_t* bs, const struct smk_huff8_t* t)
 	smk_assert(bs);
 	smk_assert(t);
 
-	if (!t->b0)
+	if (!t->u.child[0])
 	{
 		/* Reached a Leaf node. Return its value. */
 		return t->u.leaf.value;
@@ -118,11 +118,11 @@ short _smk_huff8_lookup(struct smk_bit_t* bs, const struct smk_huff8_t* t)
 	if (bit)
 	{
 		/* get_bit returned Set, follow Right branch. */
-		return _smk_huff8_lookup(bs, t->u.b1);
+		return _smk_huff8_lookup(bs, t->u.child[1]);
 	}
 
 	/* follow Left branch */
-	return _smk_huff8_lookup(bs, t->b0);
+	return _smk_huff8_lookup(bs, t->u.child[0]);
 
 error:
 	return -1;
@@ -177,10 +177,10 @@ void smk_huff8_free(struct smk_huff8_t* t)
 	smk_assert(t);
 
 	/* If this is not a leaf node, free child trees first */
-	if (t->b0)
+	if (t->u.child[0])
 	{
-		smk_huff8_free(t->b0);
-		smk_huff8_free(t->u.b1);
+		smk_huff8_free(t->u.child[0]);
+		smk_huff8_free(t->u.child[1]);
 	}
 
 	/* Safe-delete tree node. */
@@ -222,10 +222,10 @@ static struct smk_huff8_t* _smk_huff16_build_rec(struct smk_bit_t* bs, const uns
 	if (bit)
 	{
 		/* Recursively attempt to build the Left branch. */
-		smk_huff16_build_rec(bs, cache, low8, hi8, ret->b0);
+		smk_huff16_build_rec(bs, cache, low8, hi8, ret->u.child[0]);
 
 		/* Recursively attempt to build the Left branch. */
-		smk_huff16_build_rec(bs, cache, low8, hi8, ret->u.b1);
+		smk_huff16_build_rec(bs, cache, low8, hi8, ret->u.child[1]);
 
 		/* return branch pointer here */
 		return ret;
@@ -236,7 +236,7 @@ static struct smk_huff8_t* _smk_huff16_build_rec(struct smk_bit_t* bs, const uns
 	smk_huff8_lookup(bs, hi8, ret->u.leaf.value);
 
 	/* Looks OK: we got low and hi values. Return a new LEAF */
-	/* ret->b0 = NULL; */
+	/* ret->u.child[0] = NULL; */
 	ret->u.leaf.value = lowval | (ret->u.leaf.value << 8);
 
 	/* Last: when building the tree, some Values may correspond to cache positions.
@@ -352,7 +352,7 @@ long _smk_huff16_lookup(struct smk_bit_t* bs, struct smk_huff16_t* big)
 	bit_num = bs->bit_num;
 
 	/* Follow the bits down to a Leaf node */
-	while (t->b0)
+	while (t->u.child[0])
 	{
 		/* don't die when running out of bits, but signal */
 		if (byte_num >= bs->size)
@@ -361,16 +361,9 @@ long _smk_huff16_lookup(struct smk_bit_t* bs, struct smk_huff16_t* big)
 			goto error;
 		}
 
-		if (bs->buffer[byte_num] & (1 << bit_num))
-		{
-			/* bit is Set, follow Right branch. */
-			t = t->u.b1;
-		}
-		else
-		{
-			/* follow Left branch */
-			t = t->b0;
-		}
+		/* Set follows the Right branch, unset the Left: picked by index, not
+			by a jump, which no CPU can predict here. */
+		t = t->u.child[(bs->buffer[byte_num] >> bit_num) & 1];
 
 		/* advance to next bit */
 		bit_num ++;
