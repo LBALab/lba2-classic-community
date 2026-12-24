@@ -116,6 +116,8 @@ MENU_LABEL_OFF	Off	Non	Aus	No	No	Não
 MENU_LABEL_ON	On	Oui	An	Sí	Sì	Sim
 MENU_LABEL_NONE	None	Aucune	Keine	Ninguna	Nessuna	Nenhuma
 MENU_LABEL_LANGUAGE_INTERFACE	Language and interface	Langue et interface	Sprache und Oberfläche	Idioma e interfaz	Lingua e interfaccia	Idioma e interface
+MENU_LABEL_FONT	Font	Police	Schrift	Fuente	Carattere	Fonte
+MENU_LABEL_GAME_DEFAULT	Game default	Celle du jeu	Die des Spiels	La del juego	Quello del gioco	A do jogo
 MENU_LABEL_BACKGROUND	Background	Arrière-plan	Hintergrund	Fondo	Sfondo	Fundo
 MENU_LABEL_PICTURE	Picture	Image	Bild	Imagen	Immagine	Imagem
 MENU_LABEL_BLUE	Blue	Bleu	Blau	Azul	Blu	Azul

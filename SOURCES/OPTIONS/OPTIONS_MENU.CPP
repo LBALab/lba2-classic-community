@@ -877,7 +877,7 @@ static void TypeName(S32 key) {
     } else if (key != TYPED_OTHER && !strchr("<>:\"|\\/", (int)key) && n < NAME_MAX_CHARS) { // IsValidChar (COMMON.H)
         g_name[n] = (char)key;
         g_name[n + 1] = 0;
-        if (Ui_TextWidthAsIs(g_name) > NAME_MAX_WIDTH)
+        if (Ui_GameFontWidth(g_name) > NAME_MAX_WIDTH)
             g_name[n] = 0;
     }
     g_menuNote = NO_TEXT;

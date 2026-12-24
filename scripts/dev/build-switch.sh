@@ -47,10 +47,10 @@ docker run --rm \
         test -s switch/lba2cc/lba2cc.nro
         test -s debug/lba2cc.elf
         touch -d "@$SOURCE_DATE_EPOCH" switch/lba2cc/lba2cc.nro \
-            switch/lba2cc/README.txt switch/lba2cc/LICENSE
+            switch/lba2cc/README.txt switch/lba2cc/LICENSE switch/lba2cc/ZillaSlab-OFL.txt
         cmake -E rm -f ../lba2cc-switch.zip
         zip -X -q ../lba2cc-switch.zip switch/lba2cc/lba2cc.nro \
-            switch/lba2cc/README.txt switch/lba2cc/LICENSE
+            switch/lba2cc/README.txt switch/lba2cc/LICENSE switch/lba2cc/ZillaSlab-OFL.txt
     ' 2>&1 | tee "$LOG"
 echo "SD-card package: $REPO_DIR/out/lba2cc-switch.zip"
 echo "Debug ELF: $REPO_DIR/out/switch/debug/lba2cc.elf"

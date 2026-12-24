@@ -162,7 +162,8 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   save, showing its name and picture, and says so when a save fails; Ask before
   overwriting, on Advanced and reset, turns that question and New Game's off), a
   Language and interface page (Text,
-  Voices, Subtitles, Background, which puts the planet Twinsun turning among
+  Voices, Subtitles, Font, the game's or Zilla Slab Bold drawn at the screen's
+  resolution, Background, which puts the planet Twinsun turning among
   twinkling stars, plain blue or black in place of the title's picture, and
   Menu system), a Display and graphics page (Resolution, Renderer,
   Fullscreen, Vsync, Frame rate and the software renderer's three rows), a

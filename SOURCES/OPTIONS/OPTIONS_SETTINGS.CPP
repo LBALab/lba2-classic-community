@@ -96,7 +96,7 @@ static const char *const kNotListed[] = {
     "snd_wave", "snd_voice", "snd_music", "snd_master", "snd_reverse_stereo", // Volume, Advanced
     "cam_follow", "cam_interior",                                             // Camera
     "menu_ask_overwrite",                                                     // Advanced and reset
-    "menu_background",                                                        // Language and interface
+    "menu_background", "menu_font",                                           // Language and interface
     "menu_system",                                                            // Language and interface, and today's Options
 };
 
@@ -239,6 +239,7 @@ static const Field kFields[] = {
     {"PictureSize",                   RING_EXPERIMENTAL, ROLE_SETTING, NULL,           false, CAT_DISPLAY,  "0.14.0"},
     {"MenuSystem",                    RING_EXPERIMENTAL, ROLE_SETTING, NULL,           false, CAT_LANG,     "0.14.0"},
     {"MenuBackground",                RING_EXPERIMENTAL, ROLE_SETTING, "MenuSystem",   false, CAT_LANG,     "0.14.0"},
+    {"MenuFont",                      RING_EXPERIMENTAL, ROLE_SETTING, "MenuSystem",   false, CAT_LANG,     "0.14.0"},
     {"AskBeforeOverwriting",          RING_EXPERIMENTAL, ROLE_SWITCH,  "MenuSystem",   false, CAT_ADVANCED, "0.14.0"},
     // The cameras: the Auto camera outdoors, in Shell (#839), and the interior follow.
     {"FollowCamera",                  RING_SHELL,        ROLE_SWITCH,  NULL,           false, CAT_CONTROLS, "0.9.0"},
@@ -571,6 +572,7 @@ static PageSetting kPageSettings[] = {
     // The Original preset sets it off (M4): the 1997 menu asked neither question.
     {S_ASK_OVERWRITE, "menu_ask_overwrite", {"ask_overwrite", LABEL(MENU_LABEL_ASK_OVERWRITE), K_TOGGLE, 1, {LABEL(MENU_LABEL_OFF), LABEL(MENU_LABEL_ON)}, 1, 0, true, HELP(MENU_HELP_ASK_OVERWRITE), NO_TEXT}},
     {S_BACKGROUND, "menu_background", {"background", LABEL(MENU_LABEL_BACKGROUND), K_CHOICE, 3, {LABEL(MENU_LABEL_PICTURE), LABEL(MENU_LABEL_BLUE), LABEL(MENU_LABEL_TWINSUN), LABEL(MENU_LABEL_OFF)}, 0, 0, false, HELP(MENU_HELP_BACKGROUND), NO_TEXT}},
+    {S_FONT, "menu_font", {"font", LABEL(MENU_LABEL_FONT), K_CHOICE, 1, {LABEL(MENU_LABEL_GAME_DEFAULT), RAW("Zilla Slab Bold")}, 0, 0, false, HELP(MENU_HELP_FONT), NO_TEXT}},
     // Today's Options has the same row. No preset sets it.
     {S_MENU_SYSTEM, "menu_system", {"menu_system", LABEL(MENU_LABEL_MENU_SYSTEM), K_CHOICE, 1, {LABEL(MENU_LABEL_ORIGINAL), RAW("lba2cc")}, 0, 0, false, HELP(MENU_HELP_MENU_SYSTEM), NO_TEXT}},
 };

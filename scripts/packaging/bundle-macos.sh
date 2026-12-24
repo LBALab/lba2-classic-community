@@ -28,6 +28,7 @@
 #   Applications -> /Applications   (drag-to-install symlink)
 #   README.txt                      (LF line endings; TextEdit-friendly)
 #   LICENSE.txt
+#   ZillaSlab-OFL.txt
 #
 # Requires macOS host (uses hdiutil; no cross-platform alternative that
 # produces a real DMG). Use scripts/dev/build-macos-release.sh as the
@@ -129,6 +130,7 @@ sed -e "s|@LBA2_PRODUCT_NAME@|${PRODUCT_NAME}|g" \
 #    alongside the .app. macOS users don't expect to dig into the bundle's
 #    Contents/Resources for the license.
 cp "$REPO_ROOT/LICENSE" "$STAGING_DIR/LICENSE.txt"
+cp "$REPO_ROOT/assets/fonts/OFL.txt" "$STAGING_DIR/ZillaSlab-OFL.txt" # the menu font's, inside the program
 
 # 5. Build the DMG. Use UDZO (zlib-compressed) for size; -srcfolder packs
 #    the entire staging dir; -volname is what shows in Finder when mounted.

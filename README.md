@@ -235,3 +235,5 @@ Use the `credits` command in the [console](docs/CONSOLE.md) to see the full orig
 
 The intellectual property is currently owned by [2.21]. Copyright [2.21]
 Originally developed by Adeline Software International in 1994
+
+The new menu's Zilla Slab font is copyright The Mozilla Foundation, under the [SIL Open Font License](assets/fonts/OFL.txt).

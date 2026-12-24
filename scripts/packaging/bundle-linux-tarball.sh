@@ -33,6 +33,7 @@
 #       README.txt      (LF line endings; populated from
 #                        scripts/packaging/linux-readme.txt.in)
 #       LICENSE.txt     (GPL-2.0 from repo root)
+#       ZillaSlab-OFL.txt
 set -euo pipefail
 
 EXE_PATH=""
@@ -110,6 +111,7 @@ sed -e "s|@LBA2_PRODUCT_NAME@|${PRODUCT_NAME}|g" \
 
 # 3. LICENSE.txt — copy from repo root as-is (LF on Linux).
 cp "$REPO_ROOT/LICENSE" "$ARTIFACT_DIR/LICENSE.txt"
+cp "$REPO_ROOT/assets/fonts/OFL.txt" "$ARTIFACT_DIR/ZillaSlab-OFL.txt" # the menu font's, inside the program
 
 # 4. Tar + gzip. Use the parent dir as base so the inner top-level folder
 #    matches ARTIFACT_NAME (mirrors the Windows ZIP layout).
