@@ -40,7 +40,10 @@ struct GameScreen {
     bool unfinished;
 };
 void Options_GameScreen(GameScreen *out);
-bool Options_GameCanWindow(void); // a window is possible here: no Fullscreen row on a phone or TV
+bool Options_GameCanWindow(void);  // a window is possible here: no Fullscreen row on a phone or TV
+bool Options_GameMouseTurns(void); // there is a mouse, and it may turn the camera (MouseCamera)
+bool Options_GameStickTurns(void); // the right stick may turn the camera (GamepadCameraAnalog)
+bool Options_GameHasPad(void);     // a gamepad is connected (JoystickIsPresent)
 bool Options_GameVSync(void);
 void Options_GameToggleVSync(void);
 // The frame count in a corner during play (DebugFps, the console's `fps`); never saved.

@@ -145,6 +145,7 @@ REC_KEY = 0x50   # keyframe: u32 tick, u16 count (v12+), then count * s32
 REC_TELE = 0x51  # verbose telemetry: u32 tick, u16 count, then count * s32
 REC_CMD = 0x40   # console command: u32 tick, u16 len, then len bytes
 REC_DEVICE = 0x52  # input device changed: u8, the new LastInputWasKeyboard
+REC_PRESENT = 0x54  # v18+: what is connected changed: u8, bit0 a pad, bit1 a mouse
 REC_SPLIT = 0x53   # v15+: u32 tick, u64 world hash, u64 view hash, behind each tick record (v16 moved the hero's drawn bits to view)
 REC_SYNC = 0x60  # sync marker: u32 magic, u32 poll, u32 tick
 SYNC_MAGIC = 0x53594E43  # "SYNC"
@@ -195,6 +196,7 @@ def parse(path):
     # (poll, value) each time LastInputWasKeyboard changed. The value the session
     # started on is in the header, not here, so an empty list means it never moved.
     devices = []
+    presents = []
     # tick -> (world, view), from format 15. Empty for an older file, which carries none.
     splits = {}
     held = None  # last analog tuple written, for the version >= 13 hold-last rule
@@ -209,7 +211,7 @@ def parse(path):
         if got is None:
             print("start snapshot at byte %d does not close; the rest is unreadable" % p)
             return (header, polls, ticks, keys, cmds, teles, syncs, snaps, analog,
-                    devices, splits)
+                    devices, splits, presents)
         snaps["start"] = got[1]
         p = got[2]
 
@@ -245,6 +247,9 @@ def parse(path):
                 teles.append((tick, vals))
             elif flags == REC_DEVICE:
                 devices.append((polls, data[p]))
+                p += 1
+            elif flags == REC_PRESENT:
+                presents.append((polls, data[p]))
                 p += 1
             elif flags == REC_SPLIT:
                 tick, world, view = struct.unpack_from("<IQQ", data, p)
@@ -313,7 +318,7 @@ def parse(path):
             print("truncated at byte %d" % start)
             break
 
-    return header, polls, ticks, keys, cmds, teles, syncs, snaps, analog, devices, splits
+    return header, polls, ticks, keys, cmds, teles, syncs, snaps, analog, devices, splits, presents
 
 
 def write_saves(path, snaps):
@@ -495,7 +500,7 @@ def main(argv):
     path = argv[1]
     what = argv[2] if len(argv) > 2 else "all"
     (header, polls, ticks, keys, cmds, teles, syncs, snaps, analog,
-     devices, splits) = parse(path)
+     devices, splits, presents) = parse(path)
 
     if what == "saves":
         write_saves(path, snaps)
@@ -509,9 +514,9 @@ def main(argv):
     # wrote one on nearly every poll.
     wrote = sum(1 for a in analog if a[7])
     print("polls=%d ticks=%d keyframes=%d telemetry=%d cmds=%d syncs=%d analog=%d "
-          "analog_held=%d devices=%d splits=%d"
+          "analog_held=%d devices=%d splits=%d presents=%d"
           % (polls, len(ticks), len(keys), len(teles), len(cmds), syncs, wrote,
-             len(analog) - wrote, len(devices), len(splits)))
+             len(analog) - wrote, len(devices), len(splits), len(presents)))
     # No end snapshot means the session did not stop cleanly, which is worth saying
     # rather than leaving to be noticed.
     print("savegames: start %s, end %s"
@@ -527,6 +532,10 @@ def main(argv):
         for poll, value in devices:
             print("  device @poll %d: %s"
                   % (poll, "keyboard" if value else "not keyboard"))
+        # As above, on top of the header's `input.present=`.
+        for poll, value in presents:
+            print("  connected @poll %d: pad %s, mouse %s"
+                  % (poll, "yes" if value & 1 else "no", "yes" if value & 2 else "no"))
 
     if what in ("all", "cmds"):
         for tick, line in cmds:

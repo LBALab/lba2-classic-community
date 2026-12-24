@@ -26,6 +26,7 @@
 #include "OPTIONS_UI.H"
 
 #include "../CONFIG_FILE.H"
+#include "../FOLLOWCAM_CFG.H" /* the camera speeds' defaults */
 #include "../MESSAGE.H"
 #include "../RETAILFIX.H"
 #include "../SETTINGS.H"
@@ -268,6 +269,7 @@ static const Field kFields[] = {
     {"MouseCameraDrag",               RING_SHELL,        ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
     {"MouseSensitivityX",             RING_SHELL,        ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
     {"MouseSensitivityY",             RING_SHELL,        ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
+    {"MouseInvertX",                  RING_SHELL,        ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.14.0"},
     {"MouseInvertY",                  RING_SHELL,        ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
     {"MouseCameraDivisor",            RING_SHELL,        ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
     {"ManualCameraSmoothing",         RING_SHELL,        ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
@@ -275,6 +277,7 @@ static const Field kFields[] = {
     {"GamepadCameraAnalog",           RING_SHELL,        ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
     {"GamepadCameraSensX",            RING_SHELL,        ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
     {"GamepadCameraSensY",            RING_SHELL,        ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
+    {"GamepadCameraInvertX",          RING_SHELL,        ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.14.0"},
     {"GamepadCameraInvertY",          RING_SHELL,        ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
     {"GamepadCamMaxBeta",             RING_SHELL,        ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
     {"GamepadCamMaxAlpha",            RING_SHELL,        ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
@@ -359,6 +362,16 @@ static const T_SETTING *TableOf(const char *cvar, S32 *count) {
                 return table;
             }
     *count = 0;
+    return NULL;
+}
+
+// The row of that console name; NULL when no table holds it.
+static const T_SETTING *RowNamed(const char *cvar) {
+    S32 n = 0;
+    const T_SETTING *table = TableOf(cvar, &n);
+    for (S32 i = 0; i < n; i++)
+        if (table[i].cvar && !strcmp(table[i].cvar, cvar))
+            return &table[i];
     return NULL;
 }
 
@@ -674,6 +687,75 @@ static void MovieCameraStep(int dir) {
     if (MovieCameraRow())
         Settings_Apply(MovieCameraRow(), MovieCameraValue() ? 0 : 1);
 }
+// The camera rows of the mouse and of the stick each stand for two settings, one for the turn and
+// one for the tilt, which are More options' rows.
+struct CameraAxes {
+    const char *turnName, *tiltName;
+    const T_SETTING *turn, *tilt;
+};
+static bool FindAxes(CameraAxes &c) {
+    if (!c.turn) {
+        c.turn = RowNamed(c.turnName);
+        c.tilt = RowNamed(c.tiltName);
+        if (!c.turn || !c.tilt)
+            Menu_Trace("problem Options: no setting is named %s or %s", c.turnName, c.tiltName);
+    }
+    return c.turn && c.tilt;
+}
+// Invert mouse and Invert stick: Off, Up/down, Left/right, Both, so the tilt is bit 0 and the
+// turn bit 1.
+static CameraAxes s_mouseInvert = {"cam_mouse_invert_x", "cam_mouse_invert", NULL, NULL};
+static CameraAxes s_stickInvert = {"cam_stick_invert_x", "cam_stick_invert", NULL, NULL};
+static int InvertValue(CameraAxes &c) {
+    if (!FindAxes(c))
+        return 0;
+    return (*c.tilt->value ? 1 : 0) | (*c.turn->value ? 2 : 0);
+}
+static void InvertStep(CameraAxes &c, int dir) {
+    if (!FindAxes(c))
+        return;
+    const int v = (InvertValue(c) + dir + 4) % 4;
+    Settings_Apply(c.tilt, v & 1);
+    Settings_Apply(c.turn, v >> 1);
+}
+static int MouseInvertValue() { return InvertValue(s_mouseInvert); }
+static void MouseInvertStep(int dir) { InvertStep(s_mouseInvert, dir); }
+static int StickInvertValue() { return InvertValue(s_stickInvert); }
+static void StickInvertStep(int dir) { InvertStep(s_stickInvert, dir); }
+// Mouse speed and Stick speed: one value for both. Custom (0 here) while the two differ; a step
+// from there gives both the turn's.
+enum { CAMERA_SPEED_CUSTOM = 0,
+       CAMERA_SPEED_MAX = 10 }; // the settings' own bounds, 1 to 10
+static CameraAxes s_mouseSpeed = {"cam_mouse_x", "cam_mouse_y", NULL, NULL};
+static CameraAxes s_stickSpeed = {"cam_stick_x", "cam_stick_y", NULL, NULL};
+static int SpeedValue(CameraAxes &c) {
+    if (!FindAxes(c) || *c.turn->value != *c.tilt->value)
+        return CAMERA_SPEED_CUSTOM;
+    return (int)*c.turn->value;
+}
+static void SpeedStep(CameraAxes &c, int dir) {
+    if (!FindAxes(c))
+        return;
+    S32 v = *c.turn->value;
+    if (SpeedValue(c) != CAMERA_SPEED_CUSTOM) // round, as every choice goes, so Enter always does something
+        v = (v - 1 + dir + CAMERA_SPEED_MAX) % CAMERA_SPEED_MAX + 1;
+    Settings_Apply(c.turn, v);
+    Settings_Apply(c.tilt, v);
+}
+static const char *SpeedText(CameraAxes &c, char *buf, size_t n, int lang) {
+    const int v = SpeedValue(c);
+    if (v == CAMERA_SPEED_CUSTOM)
+        snprintf(buf, n, "%s", InLang("Custom", lang));
+    else
+        snprintf(buf, n, "%d", v);
+    return buf;
+}
+static int MouseSpeedValue() { return SpeedValue(s_mouseSpeed); }
+static void MouseSpeedStep(int dir) { SpeedStep(s_mouseSpeed, dir); }
+static const char *MouseSpeedText(char *buf, size_t n, int lang) { return SpeedText(s_mouseSpeed, buf, n, lang); }
+static int StickSpeedValue() { return SpeedValue(s_stickSpeed); }
+static void StickSpeedStep(int dir) { SpeedStep(s_stickSpeed, dir); }
+static const char *StickSpeedText(char *buf, size_t n, int lang) { return SpeedText(s_stickSpeed, buf, n, lang); }
 // Fix retail bugs is RetailFixes, More options' fix_retail, as today's Advanced options row was
 // before More options took its place. It steps by that row's rule (RetailFix_MenuNext): Yes, No,
 // and Custom only while a fix is off its default.
@@ -715,6 +797,10 @@ static OwnSetting kOwnSettings[] = {
     {S_DITHER, DitherValue, DitherStep, NULL, NULL, false, {"dither", LABEL(MENU_LABEL_DITHERING), K_TOGGLE, 1, {LABEL(MENU_LABEL_OFF), LABEL(MENU_LABEL_ON)}, 0, 0, false, HELP(MENU_HELP_DITHERING), NO_TEXT}},
     {S_SCALING, ScalingValue, ScalingStep, NULL, NULL, false, {"scaling", LABEL(MENU_LABEL_SCALING), K_CHOICE, 2, {LABEL(MENU_LABEL_NEAREST), LABEL(MENU_LABEL_LINEAR), LABEL(MENU_LABEL_PIXEL_ART)}, 0, 0, false, HELP(MENU_HELP_SCALING), NO_TEXT}},
     {S_MOVIE_CAM, MovieCameraValue, MovieCameraStep, NULL, NULL, false, {"movie_cam", LABEL(MENU_LABEL_MOVIE_CAMERA), K_TOGGLE, 1, {LABEL(MENU_LABEL_OFF), LABEL(MENU_LABEL_ON)}, 1, 1, false, HELP(MENU_HELP_MOVIE_CAM), NO_TEXT}},
+    {S_MOUSE_INVERT, MouseInvertValue, MouseInvertStep, NULL, NULL, false, {"mouse_invert", LABEL(MENU_LABEL_INVERT_MOUSE), K_CHOICE, 3, {LABEL(MENU_LABEL_OFF), LABEL(MENU_LABEL_UP_DOWN), LABEL(MENU_LABEL_LEFT_RIGHT), LABEL(MENU_LABEL_BOTH)}, 0, 0, false, HELP(MENU_HELP_INVERT_MOUSE), NO_TEXT}},
+    {S_MOUSE_SPEED, MouseSpeedValue, MouseSpeedStep, NULL, MouseSpeedText, false, {"mouse_speed", LABEL(MENU_LABEL_MOUSE_SPEED), K_CHOICE, CAMERA_SPEED_MAX, {NO_TEXT}, MOUSE_CAM_SENS_DEFAULT, MOUSE_CAM_SENS_DEFAULT, false, HELP(MENU_HELP_MOUSE_SPEED), NO_TEXT}},
+    {S_STICK_INVERT, StickInvertValue, StickInvertStep, NULL, NULL, false, {"stick_invert", LABEL(MENU_LABEL_INVERT_STICK), K_CHOICE, 3, {LABEL(MENU_LABEL_OFF), LABEL(MENU_LABEL_UP_DOWN), LABEL(MENU_LABEL_LEFT_RIGHT), LABEL(MENU_LABEL_BOTH)}, 0, 0, false, HELP(MENU_HELP_INVERT_STICK), NO_TEXT}},
+    {S_STICK_SPEED, StickSpeedValue, StickSpeedStep, NULL, StickSpeedText, false, {"stick_speed", LABEL(MENU_LABEL_STICK_SPEED), K_CHOICE, CAMERA_SPEED_MAX, {NO_TEXT}, GAMEPAD_CAM_SENS_DEFAULT, GAMEPAD_CAM_SENS_DEFAULT, false, HELP(MENU_HELP_STICK_SPEED), NO_TEXT}},
     // Its label and value names are More options' and today's Advanced options' words; the Original
     // preset sets it to No (M4).
     {S_FIXBUGS, RetailValue, RetailStep, NULL, NULL, false, {"fix_bugs", LABEL(MENU_LABEL_MORE_GROUP_FIX_RETAIL), K_CHOICE, 2, {LABEL(MENU_LABEL_RETAIL_FIXES_NO), LABEL(MENU_LABEL_RETAIL_FIXES_YES), LABEL(MENU_LABEL_RETAIL_FIXES_CUSTOM)}, RETAIL_FIXES_YES, RETAIL_FIXES_NO, true, HELP(MENU_HELP_FIX_BUGS), NO_TEXT}},
@@ -767,15 +853,12 @@ static PageSetting *PageSettingOf(int s) {
 // The settings table row of a page's setting, found once; its fresh value is the table's
 // default. A console name no table holds is said, as More options' are.
 static const T_SETTING *TableRowOf(PageSetting &p) {
-    S32 n = 0;
-    const T_SETTING *table = TableOf(p.cvar, &n);
-    for (S32 i = 0; table && i < n; i++)
-        if (!strcmp(table[i].cvar ? table[i].cvar : "", p.cvar)) {
-            p.def.fresh = (int)table[i].def;
-            if (!p.def.presetSets)
-                p.def.original = p.def.fresh;
-            return &table[i];
-        }
+    if (const T_SETTING *t = RowNamed(p.cvar)) {
+        p.def.fresh = (int)t->def;
+        if (!p.def.presetSets)
+            p.def.original = p.def.fresh;
+        return t;
+    }
     Menu_Trace("problem Options: no setting is named %s (kPageSettings)", p.cvar);
     return NULL;
 }

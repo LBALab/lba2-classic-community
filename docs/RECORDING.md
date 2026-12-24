@@ -332,6 +332,14 @@ default: nothing in those files can recover the value, and driving them to a gue
 change what every one of them does at that screen. In practice: an older recording of a typed save
 name still writes whatever branch the operator's keyboard selects, so re-record it if that matters.
 
+### What was connected is carried too
+
+The new menu dims the stick's rows without a gamepad and leaves out the mouse's without a mouse, and
+no poll holds either. From format 18 the header's `input.present=` says what the session started with
+(1 a pad, 2 a mouse, 3 both) and a `0x54` record each change. A replay answers with those whatever is
+plugged into its machine. An older recording leaves both to the machine, except that a moved right
+stick still counts as a pad.
+
 ## Holding a recorded session to real time
 
 A pinned clock hands out its step from three places, not one: the tick advance, an extra present
@@ -406,6 +414,7 @@ wrong.
 | A keyframe of named state, every 32 ticks | The digest says *when* a replay stopped matching; this says *what* moved |
 | Every value the digest mixes, per tick, with `--record-telemetry` or `rec start verbose` | The keyframe names 23 fields. This names all of them, so a divergence in another actor or a script variable is named too |
 | Which device the player was last on | The save menu offers a text field to a keyboard and an auto-generated name to anything else, so a replay that does not know writes a differently named file |
+| Whether a pad and a mouse were connected | The menu dims or leaves out their rows, so the same presses would land on other rows |
 | The settings a replay is known to turn on | They are not in the save, and a config edited in between reads as the simulation diverging |
 | The mode the session ran in, audio included | Whether a sample driver came up decides what the simulation computes, and no save or config records it |
 
@@ -701,14 +710,16 @@ absent. Neither is a divergence; both say which settings the replay could not ch
 
 The exception is a setting added after the header carried every setting: a recording without it was
 made before it existed, so it ran on the setting's value from before, and the replay borrows that
-and says so (`SETTING_ABSENT_BEFORE` in `SETTINGS.H`). Four rows do. The terrain-seams retail fix,
+and says so (`SETTING_ABSENT_BEFORE` in `SETTINGS.H`). Six rows do. The terrain-seams retail fix,
 `RetailFixTerrainSeams`, because its depths reach rain splashes and the random stream: an older
 recording replays with the outdoor ground on the float path it was made on, whatever **Fix retail
 bugs** says. The exterior view's lock, `ExteriorFov`, because the original reads what is on
 screen: an older recording replays with the fixed focal, whatever `gfx_fov` says. The interior
 view, `InteriorView`, for the same reason: an older recording replays at the 1997 pixel scale. The
 dialogue pictures' size, `PictureSize`, because the text wraps to the picture and so decides how many
-pages the recorded keys turn: an older recording replays at the original size. For the first,
+pages the recorded keys turn: an older recording replays at the original size. The two that invert
+the camera's turn, `MouseInvertX` and `GamepadCameraInvertX`: an older recording turns the way it was
+played. For the first,
 the console reads
 
 ```
@@ -871,6 +882,7 @@ game is concerned.
 | `tests/record_format` | Header field lookup and binding round trips. Host test, no retail data, runs in CI |
 | `tests/automation/test_record_replay.sh` | A real engine records and replays, with and without a tick budget, and with verbose telemetry. Needs retail data, so it does not run in CI |
 | `tests/automation/test_record_analog.sh` | The mouse and the stick round trip: the file carries the input at the poll it happened, and beats a device moving under the replay. Needs retail data and the exterior corpus save |
+| `tests/automation/test_record_present.sh` | Pad and mouse presence round trip, in the header and in the stream, against a replaying machine with the opposite. Needs retail data |
 | `tests/automation/test_record_input_device.sh` | The device flag round trips in both halves, a control says the arm measures the flag rather than the screen, and a committed pre-field recording still does what it did. Needs retail data and a save fixture |
 
 The telemetry arm changes a game variable part-way through a replay and requires the report to name

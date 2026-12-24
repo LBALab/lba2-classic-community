@@ -47,6 +47,7 @@ static bool s_pointerIsFinger = false;
 /* A real mouse has moved, clicked or scrolled this session. */
 static bool s_mouseSeen = false;
 static MousePretend s_mousePretend = MOUSE_PRETEND_OFF;
+static S32 s_replayPresence = -1; /* Mouse_SetReplayPresence */
 
 static void MousePointerMarkActivity(void) {
     s_lastPointerActivityMs = g_platform.system.ticks_ms();
@@ -78,12 +79,16 @@ static void NotePointerSource(bool touch) {
 }
 
 bool Mouse_IsPresent(void) {
+    if (s_replayPresence >= 0)
+        return s_replayPresence != 0;
     if (s_mousePretend != MOUSE_PRETEND_OFF)
         return s_mousePretend == MOUSE_PRETEND_PRESENT;
     return g_platform.capabilities.windowed || s_mouseSeen;
 }
 
 void Mouse_SetPretend(MousePretend pretend) { s_mousePretend = pretend; }
+
+void Mouse_SetReplayPresence(S32 present) { s_replayPresence = present; }
 
 // --- Initialization ----------------------------------------------------------
 void InitMouse() {

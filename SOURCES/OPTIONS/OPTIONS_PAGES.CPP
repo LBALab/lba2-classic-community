@@ -102,17 +102,28 @@ static const Row kSoundRows[] = {
     SETTING_ROW(S_REVERSE),
 };
 
+// The mouse and the stick turn the camera only outdoors with the Auto camera. Their rows dim
+// without it, and the stick's without a pad, so that neither moves the rows under the cursor. The
+// mouse's go where there is no mouse, on a phone or a console that has not seen one move.
+// A device whose camera is switched off on More options (Mouse camera, the analog stick) has none.
+static bool AutoCamera() { return MenuSettings_Value(S_CAM_OUT) == 1; }
+static bool AutoCameraAndPad() { return AutoCamera() && Options_GameHasPad(); }
+
 // The prototype's rows but three. Keys and buttons opens today's Controller page, the 1997
 // keyboard and gamepad screens, until the page of its own comes (M6; open question 14, decided
 // 2026-12-05). Button names waits for the button prompts it names. Invert camera and Camera
-// speed stay on More options, as the mouse's and the stick's own rows, until open question 3
-// says how many rows they take.
+// speed are a pair of rows for each device (open question 3, settled 2026-12-24): many a player
+// inverts the stick and not the mouse. Each axis' own speed stays on More options.
 static const Row kControlsRows[] = {
     RETURN_ROW,
     {R_ACTION, LABEL(MENU_LABEL_KEYS_BUTTONS), A_KEYS, HELP(MENU_HELP_KEYS_BUTTONS), NULL, NULL, NO_TEXT},
     SETTING_ROW(S_CAM_OUT),
     SETTING_ROW(S_CAM_IN),
     SETTING_ROW(S_MOVIE_CAM),
+    {R_SETTING, NO_TEXT, S_MOUSE_INVERT, NO_TEXT, Options_GameMouseTurns, AutoCamera, HELP(MENU_HELP_NEEDS_AUTO_CAMERA)},
+    {R_SETTING, NO_TEXT, S_MOUSE_SPEED, NO_TEXT, Options_GameMouseTurns, AutoCamera, HELP(MENU_HELP_NEEDS_AUTO_CAMERA)},
+    {R_SETTING, NO_TEXT, S_STICK_INVERT, NO_TEXT, Options_GameStickTurns, AutoCameraAndPad, HELP(MENU_HELP_NEEDS_PAD_AUTO_CAMERA)},
+    {R_SETTING, NO_TEXT, S_STICK_SPEED, NO_TEXT, Options_GameStickTurns, AutoCameraAndPad, HELP(MENU_HELP_NEEDS_PAD_AUTO_CAMERA)},
 };
 
 // Advanced and reset, with the rows that have come over: Fix retail bugs, still the first row of
