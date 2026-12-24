@@ -10,6 +10,7 @@
 
 #include "OPTIONS_ANSWER.H"
 #include "OPTIONS_CANVAS.H"
+#include "OPTIONS_STICK.H"
 
 #include "../CONSOLE/CONSOLE.H" /* Console_Open */
 #include "../INPUT.H"
@@ -93,6 +94,19 @@ U32 Host_TimeMs() {
 
 static bool KeyDown(U32 code) { return code && CheckKey(code); }
 
+// The left stick's four, the arrows' pad2, are read as one push (OPTIONS_STICK.H).
+static MenuStick s_stick;
+static U32 s_stickWay; // the arrow it is this frame, as a bit of KEY_UP to KEY_RIGHT
+typedef char StickBitsAreTheArrows[KEY_UP == 0 && KEY_DOWN == 1 && KEY_LEFT == 2 && KEY_RIGHT == 3 ? 1 : -1];
+static U32 StickShows() {
+    U32 shows = 0;
+    for (int k = KEY_UP; k <= KEY_RIGHT; k++)
+        if (KeyDown(kKeys[k].pad2))
+            shows |= 1u << k;
+    return shows;
+}
+static bool StickDown(int k) { return k <= KEY_RIGHT && (s_stickWay >> k & 1) != 0; }
+
 // The game's Menus input (I_MENUS: Esc, a rebound menu key, the pad's menu button) goes back,
 // as it leaves today's menu.
 static bool MenusDown(int k) { return k == KEY_ESC && (Input & I_MENUS) != 0; }
@@ -157,10 +171,11 @@ void Options_HostFrame() {
     ReadPointer();
     s_raw = Options_GameKey();
     const U32 now = Host_TimeMs();
+    s_stickWay = MenuStick_Read(&s_stick, StickShows(), now);
     for (int k = 0; k < KEY_COUNT; k++) {
         const HostKey &m = kKeys[k];
         const bool key = Taken(k) && (KeyDown(m.key) || KeyDown(m.alt));
-        const bool pad = Taken(k) && (KeyDown(m.pad) || KeyDown(m.pad2));
+        const bool pad = Taken(k) && (KeyDown(m.pad) || StickDown(k));
         const bool down = key || pad || MenusDown(k); // a Menus input says nothing of keys or pad
         s_pressed[k] = false;
         if (down && !s_down[k]) {
@@ -169,6 +184,10 @@ void Options_HostFrame() {
             if (key || pad)
                 s_lastPad = pad && !key;
             s_lastPointer = POINTER_NONE;
+        } else if (down && k <= KEY_RIGHT && s_stick.strayed && StickDown(k)) {
+            // Let go, perhaps: no repeat now, nor on the frame a spring comes back.
+            if (s_repeatAt[k] < now + REPEAT_NEXT_MS)
+                s_repeatAt[k] = now + REPEAT_NEXT_MS;
         } else if (down && k <= KEY_RIGHT && now >= s_repeatAt[k]) {
             s_pressed[k] = true;
             s_repeatAt[k] = now + REPEAT_NEXT_MS;
@@ -192,9 +211,11 @@ bool Options_HostReelKey() {
 // held through the opening counts from its next press.
 void Options_HostReset() {
     MyGetInput();
+    s_stickWay = StickShows();
+    MenuStick_Reset(&s_stick, s_stickWay);
     for (int k = 0; k < KEY_COUNT; k++) {
         const HostKey &m = kKeys[k];
-        s_down[k] = KeyDown(m.key) || KeyDown(m.alt) || KeyDown(m.pad) || KeyDown(m.pad2) || MenusDown(k);
+        s_down[k] = KeyDown(m.key) || KeyDown(m.alt) || KeyDown(m.pad) || StickDown(k) || MenusDown(k);
         s_pressed[k] = false;
         s_repeatAt[k] = 0xFFFFFFFFu; // a press sets it again
     }

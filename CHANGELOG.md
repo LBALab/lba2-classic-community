@@ -173,6 +173,8 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Advanced and reset page (Fix retail bugs,
   the row that opens More options, and Console, which opens the console and
   shows the version).
+- In the new menu, letting go of the left stick no longer undoes the change you
+  made or changes the row you moved to.
 - With two or more gamepads connected, the game follows the one you pick up. It
   used to listen to the first it found until that one was unplugged. The log
   says what kind each is: xbox, playstation, nintendo or other.
