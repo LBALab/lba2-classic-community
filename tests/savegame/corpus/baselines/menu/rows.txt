@@ -1,19 +1,23 @@
 # Language and interface
-rows Text,Voices,Subtitles,Background,Menu system
+rows Text,Voices,Subtitles,Font,Background,Menu system
 ## right
 set text_lang=Français
 set voice_lang=Français
+set font=Zilla Slab Bold
 set background=Blue
 cfg Language: English -> Français
 cfg LanguageCD: English -> Français
 cfg MenuBackground: 0 -> 1
+cfg MenuFont: 0 -> 1
 ## left
 set text_lang=Portugues
 set voice_lang=None
+set font=Zilla Slab Bold
 set background=Off
 cfg Language: English -> Portugues
 cfg LanguageCD: English -> None
 cfg MenuBackground: 0 -> 3
+cfg MenuFont: 0 -> 1
 # Display and graphics
 rows Resolution,Renderer,Vsync,Frame rate,Texture filter,Dithered shading,Scaling
 ## right
