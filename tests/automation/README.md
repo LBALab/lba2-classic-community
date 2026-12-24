@@ -27,7 +27,7 @@ times every fixture, reports the ones over their tier's budget, and keeps the ti
 Attaching the run record to a PR that touches engine behaviour is the cheapest way to show the
 suite still passes, since CI cannot say so.
 
-141 fixtures: 62 small, 59 medium, 20 big.
+142 fixtures: 62 small, 60 medium, 20 big.
 
 | Fixture | Tier | What it pins | Also needs |
 |---|---|---|---|
@@ -66,6 +66,7 @@ suite still passes, since CI cannot say so.
 | [test_demo.sh](test_demo.sh) | medium | --demo: deterministic scripted-playthrough fixture. | - |
 | [test_demo_behaviour_menu.sh](test_demo_behaviour_menu.sh) | big | #358 regression: the fixed-timestep throttle must not skip a full-scene-flip frame. | - |
 | [test_devices.sh](test_devices.sh) | small | `devices` says what the game thinks is plugged in, and pretends otherwise on request. | - |
+| [test_discreet_crouch_turn.sh](test_discreet_crouch_turn.sh) | medium | Crouched in Discreet, the hero must turn while Left or Right is held, not all at once later (#423). | - |
 | [test_dodge_direction.sh](test_dodge_direction.sh) | medium | The dodge is a modifier: it changes what a direction means rather than doing anything itself. | - |
 | [test_dump.sh](test_dump.sh) | small | --dump-state: the hand-written JSON is well-formed and has the expected shape. | save fixture |
 | [test_exec.sh](test_exec.sh) | small | --exec: console commands mutate observable state. | save fixture |
