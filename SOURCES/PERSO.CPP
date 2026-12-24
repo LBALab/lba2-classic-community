@@ -1693,11 +1693,17 @@ restartloop:
                    (I_JOY) is deliberately excluded: it is held state the throttle is correct to
                    skip, and forcing a step on every walk change would defeat the frame-rate fix.
 
+                 - NewCube != -1: a cube change asked for above, as ResetCinemaMode does when the
+                   player skips an automatic scene. The object loop below ends such a frame before
+                   it is drawn (`if (NewCube != -1) goto startloop`). Without a step the frame
+                   reaches AffScene, whose tail spends the FlagFade meant for the new cube on
+                   fading the old one back in (#425).
+
                Promotes a would-skip frame to a single step; a no-op when a step already runs or
                nothing is pending, so the throttle and its --fixed-dt 16 byte-for-byte guarantee are
                otherwise untouched. */
             nSimSteps = Timer_ForceStepIfPending(nSimSteps,
-                                                 (InventoryAction >= 0) || (FirstTime == AFF_ALL_FLIP) || (((Input ^ LastInput) & I_ACTION_EDGE) != 0),
+                                                 (InventoryAction >= 0) || (FirstTime == AFF_ALL_FLIP) || (((Input ^ LastInput) & I_ACTION_EDGE) != 0) || (NewCube != -1),
                                                  TimerRefHR, FixedTimestep, &simBaseRef, &nextLastSim);
             LastSimRefHR = nextLastSim;
             if (nSimSteps <= 0) {
