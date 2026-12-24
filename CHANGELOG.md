@@ -159,7 +159,8 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Sound page (the volumes and Reverse stereo), a Controls and camera page
   (Keys and buttons, which opens today's Controller page, the Outdoors,
   Indoors and Movie cameras, and how the mouse and the stick turn the Auto
-  camera: invert, up and down or left and right, and speed for each) and an Advanced and reset page (Fix retail bugs,
+  camera: invert, up and down or left and right, and speed for each) and an
+  Advanced and reset page (Fix retail bugs,
   the row that opens More options, and Console, which opens the console and
   shows the version).
 - With two or more gamepads connected, the game follows the one you pick up. It
