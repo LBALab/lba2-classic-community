@@ -10,7 +10,7 @@ lba2.cfg key, the `renderer` console command, or More options' Graphics row
 
 `../LIB386/GPU/GPURENDERER.CPP` is the renderer's engine: it owns
 every decision that is not drawing. It resolves each polygon type into a
-`GpuDrawParams`, batches the packed 14-byte vertices, decides when to flush
+`GpuDrawParams`, batches the packed vertices, decides when to flush
 (z-buffer fill surfaces, CLUT/fog steps, offscreen-copy and high-Z passes,
 frame end), reimplements the software fill fallbacks for the batches that
 cannot take the GL path, uploads the textures on the same schedule the
@@ -78,7 +78,7 @@ compiles and cross-compiles its GLSL 450 sources in
   MSL/DXIL at build time; a device selects its format at runtime and builds
   the CLUT and present pipelines from it. It runs the same draw path as GL
   with two API differences: SDL3 GPU has no 16-bit integer vertex formats, so
-  the 14-byte packed `GpuVertex` is repacked to the float layout the shared
+  the packed `GpuVertex` is repacked to the float layout the shared
   shaders declare, and it has no separate swap call, so one command buffer per
   host frame carries the target draws, the texture uploads and the swapchain
   composite, submitting when the overlay quad is drawn. The frame's vertices
@@ -574,10 +574,14 @@ applies them:
   (`PtrMap` points into `ObjPtrMap`): the page is uploaded and the window's
   offset travels with the batch (`texOffset`), so a sample wraps inside the
   window as the software's does and never reads past the page.
-- **Ground tiles.** The ground's texture is tiles of 16 texels, one per
-  triangle (`Fill_GroundTiles`, set by `../SOURCES/3DEXT/TERRAIN.CPP` around
-  the ground passes); bilinear smoothing keeps to a texel's own tile
-  (`groundTile`), so a cell never bleeds its neighbour's tile.
+- **Ground triangles.** Each of the ground's triangles has a piece of the
+  texture to itself, half of a square 7 to 32 texels wide, and what lies past
+  it is another cell's picture or a row left dark. Around the ground passes
+  (`Fill_GroundTiles`, set by `../SOURCES/3DEXT/TERRAIN.CPP`) a vertex carries
+  the triangle's box in the texture and the half of it the triangle fills
+  (`Common_GroundPiece`), and bilinear smoothing takes no texel from outside
+  that (`inPiece`, in both CLUT shaders): past the edge the nearest texel's
+  colour goes on.
 - **Glass and trame.** `Filler_Transparent` (type 2) keeps the palette index
   under each pixel, its low nibble (its brightness) in the polygon's colour
   band. The target's alpha holds the palette index of every pixel, so GL

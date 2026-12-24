@@ -27,7 +27,7 @@ times every fixture, reports the ones over their tier's budget, and keeps the ti
 Attaching the run record to a PR that touches engine behaviour is the cheapest way to show the
 suite still passes, since CI cannot say so.
 
-138 fixtures: 61 small, 57 medium, 20 big.
+139 fixtures: 61 small, 58 medium, 20 big.
 
 | Fixture | Tier | What it pins | Also needs |
 |---|---|---|---|
@@ -84,6 +84,7 @@ suite still passes, since CI cannot say so.
 | [test_found_obj_held_walk.sh](test_found_obj_held_walk.sh) | medium | A direction held through the found-object popup must still move the hero afterwards (#747). | - |
 | [test_getascii_text_input.sh](test_getascii_text_input.sh) | medium | Typed characters come from the engine's polled sample, so an injected key reaches the screens that read them. | save fixture |
 | [test_gpu_backends_match.sh](test_gpu_backends_match.sh) | medium | OpenGL and SDL3 GPU draw the same outdoor scene: their shaders are written twice, and must agree. | - |
+| [test_gpu_ground_smoothing.sh](test_gpu_ground_smoothing.sh) | medium | Texture smoothing takes nothing from outside a ground triangle's own piece of the texture (#960). | - |
 | [test_gpu_menu_leave.sh](test_gpu_menu_leave.sh) | big | Leaving a menu for another game looks on the GPU renderers as it does on software. | - |
 | [test_gpu_polygon_rows.sh](test_gpu_polygon_rows.sh) | medium | A GPU renderer puts the polygons on the software's rows: the same outdoor scene, pixel by pixel. | - |
 | [test_gpu_ui_parity.sh](test_gpu_ui_parity.sh) | big | 2D UI over a GPU scene looks as it does on software (#883): the dialogue box, the options menu (the original and the new one, MenuSystem 1), the main menu Esc opens in play, the inventory, the cutscene bars, and a dialogue with the bars up, each captured from the window under OpenGL and SDL3 GPU and compared with software in the places the UI draws. | - |
