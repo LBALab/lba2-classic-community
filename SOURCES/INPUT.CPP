@@ -171,9 +171,11 @@ void WriteGamepadConfig(void) {
 //-------------------------------------------------------------------------
 /* What was held the last frame the console was open, so a press that comes after it opened
    closes it (Console_Pressed) and one held from before, like the Enter or pad button that chose
-   the menu's Console row, does not. Read from TabKeys, which an injected key reaches too. */
+   the menu's Console row, does not. Read from TabKeys, which an injected key reaches too.
+   Once the console is closed, the keys in here that are still down: they stay the console's
+   until they come up, so the Enter that ran a command does nothing in the game. */
 static U8 s_consoleKeysBefore[TABKEYS_NUM_KEYS];
-static int s_consoleKeysTaken;
+static int s_consoleKeysTaken; /* the console was open on the last poll */
 
 static int keys_down(const U8 *keys, U32 sc) {
     return sc < 256 ? (keys[sc] & 0x80) != 0 : (keys[256 - 32 + (sc >> 3)] & (1 << (sc & 7))) != 0;
@@ -189,7 +191,26 @@ static void console_take_presses(void) {
                 Console_Pressed(1); /* a stick or trigger past its deadzone is not a press */
     }
     memcpy(s_consoleKeysBefore, TabKeys, sizeof s_consoleKeysBefore);
-    s_consoleKeysTaken = 1;
+    s_consoleKeysTaken = Console_IsOpen();
+}
+
+/* The poll that finds the console closed takes what is down, the key that closed it included;
+   the polls after it drop what has come up. */
+static void console_keep_held(void) {
+    for (U32 i = 0; i < TABKEYS_NUM_KEYS; i++)
+        s_consoleKeysBefore[i] = s_consoleKeysTaken ? TabKeys[i] : (U8)(s_consoleKeysBefore[i] & TabKeys[i]);
+    s_consoleKeysTaken = 0;
+}
+
+S32 ConsoleHoldsKey(U32 key) {
+    return keys_down(s_consoleKeysBefore, key);
+}
+
+S32 GameKeys(U8 *keys) {
+    const int isolated = Console_InputIsolated();
+    for (U32 i = 0; i < TABKEYS_NUM_KEYS; i++)
+        keys[i] = isolated ? (U8)0 : (U8)(TabKeys[i] & ~s_consoleKeysBefore[i]);
+    return isolated || ConsoleHoldsKey((U32)Key) ? 0 : Key;
 }
 
 static void PollInput(void) {
@@ -198,7 +219,8 @@ static void PollInput(void) {
     // both keyboard and gamepad into Input through the combined table built by
     // InitInput(), so the pad honours NoRepeatInput like the keyboard does.
     GetJoys((U32 *)&TabKeys[256]);
-    GetInput(0); // no norepeat keys
+    // no norepeat keys, but for what is held while the console is open
+    GetInput(Console_IsOpen() || s_consoleKeysTaken ? ALL_INPUTS : 0);
 
     MyKey = Key;
     // Gamepad "press any key" parity: if no keyboard key was pressed this
@@ -210,6 +232,9 @@ static void PollInput(void) {
         MyKey = (S32)JoystickFirstPressedScancode();
     }
 
+    if (!Console_IsOpen())
+        console_keep_held(); /* ahead of the line below, so the toggle key is one of them */
+
     /* Reserve configured console toggle key from gameplay so toggle isn't handled twice. */
     {
         int toggle_scancode = Console_GetToggleScancode();
@@ -218,9 +243,7 @@ static void PollInput(void) {
         if (Key == toggle_scancode)
             Key = 0;
     }
-    if (!Console_IsOpen())
-        s_consoleKeysTaken = 0; /* the next opening starts from what is held then */
-    else
+    if (Console_IsOpen())
         console_take_presses();
     suppressConsole = Console_ShouldSuppressInputThisFrame();
     MenuInput_Poll(suppressConsole || Console_IsOpen());
@@ -237,6 +260,7 @@ static void PollInput(void) {
     }
     if (Console_IsOpen()) {
         TouchInput_SetGameplay(0);
+        InitWaitNoKey();
         Console_Update();
         /* While the console is open, completely isolate game input:
 		   no keys or joystick bits should be visible to gameplay or debug tools. */

@@ -89,6 +89,7 @@
 #include "CONSOLE/CONSOLE.H"
 #include "DIRECTORIES.H"
 #include "DISTRIB.H"
+#include "INPUT.H" /* GameKeys */
 #include "INPUT_BINDINGS.H"
 #include "MENU_INPUT.H"
 #include "RECORD_FORMAT.H"
@@ -1959,6 +1960,7 @@ int Record_Stop(void) {
 static void record_poll(void) {
     U8 flags = 0;
     U16 changed[TABKEYS_NUM_KEYS];
+    U8 keys[TABKEYS_NUM_KEYS];
     U16 nchg = 0;
     U16 i;
     U32 src = Timer_ClockSource();
@@ -1975,13 +1977,13 @@ static void record_poll(void) {
        keystrokes of whatever was typed at the console, and a replay -- which has no
        console open to swallow them -- presses them into the game. Measured on a real
        session: typing `exit` and Return went into the file as scancodes 8, 12, 23, 27 and
-       40, two of them bound to actions in that player's own config. */
+       40, two of them bound to actions in that player's own config. The Return outlives the
+       console, held a moment after the command it ran closed it, and is left out too. */
     mute = Console_IsOpen();
-    key = mute ? 0 : Key;
+    key = GameKeys(keys);
 
     for (i = 0; i < TABKEYS_NUM_KEYS; i++) {
-        U8 v = mute ? (U8)0 : TabKeys[i];
-        if (v != s_prevKeys[i]) {
+        if (keys[i] != s_prevKeys[i]) {
             changed[nchg++] = i;
         }
     }
@@ -2059,7 +2061,7 @@ static void record_poll(void) {
             fprintf(stderr, "[rec] warning: %u key changes in one poll, truncated\n", nchg);
         for (i = 0; i < nchg && i < 255; i++) {
             put16(changed[i]);
-            put8(mute ? (U8)0 : TabKeys[changed[i]]);
+            put8(keys[changed[i]]);
         }
     }
     if (flags & 0x02)
@@ -2081,10 +2083,7 @@ static void record_poll(void) {
     if (flags == 0)
         s_quietPolls++;
 
-    if (mute)
-        memset(s_prevKeys, 0, sizeof s_prevKeys);
-    else
-        memcpy(s_prevKeys, TabKeys, sizeof s_prevKeys);
+    memcpy(s_prevKeys, keys, sizeof s_prevKeys);
     s_prevKey = key;
     s_prevSrcDelta = delta;
     s_prevSrc = src;

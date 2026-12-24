@@ -747,7 +747,8 @@ opens it. Two consequences, both found by replaying a real session and both now 
   where `SOURCES/INPUT.CPP` clears them. Typing `exit` put scancodes 8, 12, 23, 27 and 40 into the
   file, two of them bound to actions in that player's config, and a replay with no console open
   would have pressed them into the game. The recorder now records what gameplay is given, which is
-  nothing while the console is up.
+  nothing while the console is up, and nothing of a key held as it closes until that key comes up
+  (`GameKeys` in [SOURCES/INPUT.CPP](../SOURCES/INPUT.CPP)).
 
 - A command typed at the console is written where it ran, which is the input path, so it lands
   after the last poll of the tick and before that tick's own record. The reader expected commands

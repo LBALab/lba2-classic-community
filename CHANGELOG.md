@@ -193,9 +193,6 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   undoes them. `--exec-file <file>` runs a script from the command line, and
   `--exec` and `--exec-at` take `wait` too; `--no-autoexec` skips the file.
 
-- `key` presses reach the console, so a script can open it with `key 69` (F12),
-  type a command and run it as a player does.
-
 - The console's `devices` lists the gamepads connected and the kind of each, and
   can pretend there is another kind, none, or no mouse, to try a menu as a
   machine with other hardware shows it.

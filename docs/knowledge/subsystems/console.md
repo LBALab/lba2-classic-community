@@ -47,12 +47,12 @@ The principles are structural. The contracts and the seams are read at `as_of`.
 | Discovery | `help`, `help <name>`, `cmdlist`, `varlist`, `get <cvar>`, `buildinfo`; an unknown command points at `cmdlist`. The CLI's help points here rather than repeating the verbs. |
 | Persisting a setting | Through `WriteConfigValue`, never the raw buffer write. The config a run reads is its own file with the install's layered one underneath, and a bare write is refused while that layer is attached, which is every install that ships a config. A verb that applies a setting and says nothing about failing to store it reads as persistent and is not.[^console-doc] |
 | Cheats by name | `life`, `magic`, `full`, `gold`, `speed`, `clover`, `box`, `pingouin` route through the same table the key sequences use. |
-| The toggle key is the console's | F12 by default, `ConsoleToggleKey` in `lba2.cfg`. While the console is open, every key is the console's and gameplay receives nothing, which is also what a recording sees on those polls. |
+| The toggle key is the console's | F12 by default, `ConsoleToggleKey` in `lba2.cfg`. While the console is open, every key is the console's and gameplay receives nothing, which is also what a recording sees on those polls. A key down as it closes stays the console's until it comes up, for the game, the menus and the recording alike, so the Enter that ran a command is not Center camera. |
 
 # Seams
 
 - `Console_FeedEvent`, registered as the SDL event filter, and `Console_PrePresent`, the compositor in the video layer's pre-present callback. The console draws into its own 8-bit overlay and never touches the game's `Log` buffer or the dirty boxes.[^console-doc]
-- `MyGetInput` reserves the toggle key and, while the console is open, calls `Console_Update` and returns.
+- `MyGetInput` reserves the toggle key and, while the console is open, calls `Console_Update` and returns. `ConsoleHoldsKey` answers for a key held since then, for what reads the key table past `Input` and `MyKey`; `GameKeys` gives the recorder the table without such keys.
 - `Console_Execute`, the bus. The recorder's command hook sits at its entry and captures every line but the recorder's own verb.
 - The line sink. `Console_SetLineSinkForTests` returns the sink it displaced, which is how the socket captures one command's output without clobbering a sink already installed, and how the tests read a verb's output.[^console-h]
 - The external call sites: the input path when open and the overlay mark on its redraw, the video player stalling while it is open, the main loop's filter registration and screenshot handoff, the slide show's gate, and the cheat names.[^console-doc]

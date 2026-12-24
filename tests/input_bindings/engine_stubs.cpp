@@ -32,6 +32,7 @@ void Console_Update(void) {}
 int Console_GetToggleScancode(void) { return 0; }
 void Console_Pressed(int) {}
 int Console_ShouldSuppressInputThisFrame(void) { return TestConsoleSuppress; }
+int Console_InputIsolated(void) { return TestConsoleOpen || TestConsoleSuppress; }
 
 void GetJoys(U32 *) {}
 void TouchInput_SetGameplay(S32 gameplay) { TestTouchGameplay = gameplay; }

@@ -92,7 +92,7 @@ U32 Host_TimeMs() {
     return TimerRefHR;
 }
 
-static bool KeyDown(U32 code) { return code && CheckKey(code); }
+static bool KeyDown(U32 code) { return code && CheckKey(code) && !ConsoleHoldsKey(code); }
 
 // The left stick's four, the arrows' pad2, are read as one push (OPTIONS_STICK.H).
 static MenuStick s_stick;
