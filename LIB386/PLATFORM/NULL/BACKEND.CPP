@@ -149,6 +149,10 @@ const char *PadName(PlatformGamepad *) {
     Fail("Null platform has no gamepads");
     return "";
 }
+PlatformGamepadKind PadKind(PlatformGamepad *) {
+    Fail("Null platform has no gamepads");
+    return PLATFORM_GAMEPAD_KIND_NONE;
+}
 bool PadButton(PlatformGamepad *, PlatformGamepadButton) {
     return Fail("Null platform has no gamepads");
 }
@@ -311,6 +315,7 @@ PlatformInterface Interface() {
     api.input.open_gamepad = OpenPad;
     api.input.close_gamepad = ClosePad;
     api.input.gamepad_name = PadName;
+    api.input.gamepad_kind = PadKind;
     api.input.gamepad_button = PadButton;
     api.input.gamepad_axis = PadAxis;
     api.host.base_path = HostOs_BasePath;

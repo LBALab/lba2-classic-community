@@ -44,6 +44,9 @@ static bool s_mouseMotionFlag = false;
  * clicks like a mouse, but it is already on the spot it points at, so the
  * sprite stays hidden until a real mouse moves. */
 static bool s_pointerIsFinger = false;
+/* A real mouse has moved, clicked or scrolled this session. */
+static bool s_mouseSeen = false;
+static MousePretend s_mousePretend = MOUSE_PRETEND_OFF;
 
 static void MousePointerMarkActivity(void) {
     s_lastPointerActivityMs = g_platform.system.ticks_ms();
@@ -70,8 +73,17 @@ static void NotePointerSource(bool touch) {
     if (touch)
         return;
     LastInputWasTouch = 0;
+    s_mouseSeen = true;
     MousePointerMarkActivity();
 }
+
+bool Mouse_IsPresent(void) {
+    if (s_mousePretend != MOUSE_PRETEND_OFF)
+        return s_mousePretend == MOUSE_PRETEND_PRESENT;
+    return g_platform.capabilities.windowed || s_mouseSeen;
+}
+
+void Mouse_SetPretend(MousePretend pretend) { s_mousePretend = pretend; }
 
 // --- Initialization ----------------------------------------------------------
 void InitMouse() {

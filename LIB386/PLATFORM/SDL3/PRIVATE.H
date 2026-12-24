@@ -77,6 +77,7 @@ uint32_t *SDL3_Gamepads(int32_t *count);
 PlatformGamepad *SDL3_OpenGamepad(uint32_t id);
 void SDL3_CloseGamepad(PlatformGamepad *pad);
 const char *SDL3_GamepadName(PlatformGamepad *pad);
+PlatformGamepadKind SDL3_GamepadKind(PlatformGamepad *pad);
 bool SDL3_GamepadButton(PlatformGamepad *pad, PlatformGamepadButton button);
 int16_t SDL3_GamepadAxis(PlatformGamepad *pad, PlatformGamepadAxis axis);
 

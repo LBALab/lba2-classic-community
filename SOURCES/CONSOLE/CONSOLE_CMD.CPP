@@ -1,5 +1,7 @@
 #include "../AUDIO_CONSOLE.H"
 #include <SYSTEM/INPUT_FLOW.H>
+#include <SYSTEM/MOUSE.H> // Mouse_IsPresent (devices)
+#include "../JOYSTICK.H"  // the pads connected (devices)
 #include "CONSOLE.H"
 #include "../RENDER_SWITCH.H" /* Renderer_ApplyChoice (renderer) */
 #include "CONSOLE_STATE.H"
@@ -2472,6 +2474,54 @@ static void cmd_stick(int argc, const char *argv[]) {
                   (unsigned)Control_KeyPollCount());
 }
 
+/* devices: what the game thinks is plugged in, and the pretending that lets one machine
+   show the menus of another. `none` for a pad also silences a real one, as if it were
+   unplugged. */
+static void cmd_devices(int argc, const char *argv[]) {
+    if (argc == 2 && !strcasecmp(argv[1], "real")) {
+        Joystick_PretendOff();
+        Mouse_SetPretend(MOUSE_PRETEND_OFF);
+    } else if (argc == 3 && !strcasecmp(argv[1], "pad")) {
+        if (!strcasecmp(argv[2], "real")) {
+            Joystick_PretendOff();
+        } else {
+            int kind = 0;
+            while (kind < PLATFORM_GAMEPAD_KIND_COUNT &&
+                   strcasecmp(argv[2], Joystick_KindName((PlatformGamepadKind)kind)))
+                kind++;
+            if (kind == PLATFORM_GAMEPAD_KIND_COUNT) {
+                Console_Print("devices: no pad kind '%s' (want xbox, playstation, nintendo, other, none or real)",
+                              argv[2]);
+                return;
+            }
+            Joystick_Pretend((PlatformGamepadKind)kind);
+        }
+    } else if (argc == 3 && !strcasecmp(argv[1], "mouse")) {
+        if (!strcasecmp(argv[2], "real"))
+            Mouse_SetPretend(MOUSE_PRETEND_OFF);
+        else if (!strcasecmp(argv[2], "present"))
+            Mouse_SetPretend(MOUSE_PRETEND_PRESENT);
+        else if (!strcasecmp(argv[2], "none"))
+            Mouse_SetPretend(MOUSE_PRETEND_ABSENT);
+        else {
+            Console_Print("devices: no mouse answer '%s' (want present, none or real)", argv[2]);
+            return;
+        }
+    } else if (argc != 1) {
+        Console_Print("Usage: devices | devices pad <kind|none|real> | devices mouse <present|none|real> | devices real");
+        return;
+    }
+
+    Console_Print("devices: pad %s%s, mouse %s", Joystick_KindName(JoystickGetKind()),
+                  Joystick_IsPretending() ? " (pretend)" : "", Mouse_IsPresent() ? "present" : "none");
+    PlatformGamepadKind kind;
+    S32 inUse;
+    for (S32 i = 0; i < JoystickGetCount(); i++) {
+        const char *name = JoystickGetInfo(i, &kind, &inUse);
+        Console_Print("  %s: %s%s", Joystick_KindName(kind), name, inUse ? ", in use" : "");
+    }
+}
+
 /* inputflow [reset]: the per-boundary input counters (SYSTEM/INPUT_FLOW.H).
  *
  * One line per boundary, both sides of each, because the number that matters is
@@ -3033,6 +3083,12 @@ void Console_RegisterAll(void) {
                               "reports the gap: events against polled state, polled state against "
                               "action bits, action edges against frames the simulation stepped.");
 
+    Console_RegisterCommandEx("devices", cmd_devices, "What is plugged in, or pretend otherwise",
+                              "devices | devices pad <kind|none|real> | devices mouse <present|none|real> | devices real",
+                              "Lists the gamepads connected, their kind (xbox, playstation, "
+                              "nintendo, other) and the one in use. With a kind the game answers "
+                              "as if that pad were connected, and a real pad plays as it; none "
+                              "hides the pad or the mouse. Until `real` or the game closes.");
     Console_RegisterCommandEx("stick", cmd_stick, "Hold the gamepad right stick",
                               "stick <x> <y> [polls] | stick off",
                               "SDL axis units (-32767..32767) held for N input polls, with a "

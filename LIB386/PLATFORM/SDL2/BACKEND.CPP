@@ -117,6 +117,34 @@ PlatformGamepad *OpenGamepad(uint32_t id) {
 }
 void CloseGamepad(PlatformGamepad *pad) { SDL_GameControllerClose((SDL_GameController *)pad); }
 const char *GamepadName(PlatformGamepad *pad) { return SDL_GameControllerName((SDL_GameController *)pad); }
+PlatformGamepadKind GamepadKind(PlatformGamepad *pad) {
+    if (!pad)
+        return PLATFORM_GAMEPAD_KIND_NONE;
+    switch (SDL_GameControllerGetType((SDL_GameController *)pad)) {
+    case SDL_CONTROLLER_TYPE_XBOX360:
+    case SDL_CONTROLLER_TYPE_XBOXONE:
+        return PLATFORM_GAMEPAD_KIND_XBOX;
+    case SDL_CONTROLLER_TYPE_PS3:
+    case SDL_CONTROLLER_TYPE_PS4:
+    case SDL_CONTROLLER_TYPE_PS5:
+        return PLATFORM_GAMEPAD_KIND_PLAYSTATION;
+    case SDL_CONTROLLER_TYPE_NINTENDO_SWITCH_PRO:
+    case SDL_CONTROLLER_TYPE_NINTENDO_SWITCH_JOYCON_LEFT:
+    case SDL_CONTROLLER_TYPE_NINTENDO_SWITCH_JOYCON_RIGHT:
+    case SDL_CONTROLLER_TYPE_NINTENDO_SWITCH_JOYCON_PAIR:
+        return PLATFORM_GAMEPAD_KIND_NINTENDO;
+    default:
+        break;
+    }
+    /* A console's own controls carry no USB id for SDL to know them by. */
+#if defined(__SWITCH__)
+    return PLATFORM_GAMEPAD_KIND_NINTENDO;
+#elif defined(__vita__)
+    return PLATFORM_GAMEPAD_KIND_PLAYSTATION;
+#else
+    return PLATFORM_GAMEPAD_KIND_OTHER;
+#endif
+}
 bool Button(PlatformGamepad *pad, PlatformGamepadButton button) {
     if (button < 0 || button >= PLATFORM_GAMEPAD_BUTTON_COUNT) {
         SDL_SetError("Invalid gamepad button %d", (int)button);
@@ -263,6 +291,7 @@ PlatformInterface Interface() {
     api.input.open_gamepad = OpenGamepad;
     api.input.close_gamepad = CloseGamepad;
     api.input.gamepad_name = GamepadName;
+    api.input.gamepad_kind = GamepadKind;
     api.input.gamepad_button = Button;
     api.input.gamepad_axis = Axis;
     api.host.base_path = BasePath;

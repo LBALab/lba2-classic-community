@@ -73,6 +73,7 @@ PlatformInterface Interface() {
     api.input.open_gamepad = SDL3_OpenGamepad;
     api.input.close_gamepad = SDL3_CloseGamepad;
     api.input.gamepad_name = SDL3_GamepadName;
+    api.input.gamepad_kind = SDL3_GamepadKind;
     api.input.gamepad_button = SDL3_GamepadButton;
     api.input.gamepad_axis = SDL3_GamepadAxis;
     api.host.base_path = SDL_GetBasePath;

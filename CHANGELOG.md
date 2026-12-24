@@ -165,6 +165,9 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Indoors and Movie cameras) and an Advanced and reset page (Fix retail bugs,
   the row that opens More options, and Console, which opens the console and
   shows the version).
+- With two or more gamepads connected, the game follows the one you pick up. It
+  used to listen to the first it found until that one was unplugged. The log
+  says what kind each is: xbox, playstation, nintendo or other.
 - A pad button closes the console, so a player on a pad is not left in it,
   and so does Back on Android.
   Opened from the new menu's Console row after a pad button, the console shows
@@ -178,6 +181,10 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   changes last for that run and `lba2.cfg` keeps its own, so deleting the file
   undoes them. `--exec-file <file>` runs a script from the command line, and
   `--exec` and `--exec-at` take `wait` too; `--no-autoexec` skips the file.
+
+- The console's `devices` lists the gamepads connected and the kind of each, and
+  can pretend there is another kind, none, or no mouse, to try a menu as a
+  machine with other hardware shows it.
 
 - The console's `get <cvar>` prints a setting's value and changes nothing.
   Typing a yes/no setting's name on its own switches it, and saves that, so
