@@ -61,6 +61,10 @@ compare the resulting framebuffers byte-for-byte.
 
 This is the main workflow for investigating polygon filler mismatches.
 
+The host test `test_polyreal_draws` (`tests/polyreal`) replays the same fixtures
+without the ASM: once with the fillers as the host computes them, once with their
+portable arithmetic (the x87's on x86-64), and compares the two.
+
 ### 3. Focused numerical / precision tests
 
 Some mismatches come from x87 behavior, intermediate rounding, or calling
