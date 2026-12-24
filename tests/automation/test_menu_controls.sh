@@ -10,7 +10,7 @@
 #   2. Outdoors camera steps Original, Auto and back, Indoors camera to Auto and Movie camera
 #      off, as today's Camera and Advanced options rows do, and lba2.cfg keeps each under
 #      today's keys (FollowCamera, FollowCameraInterior, AllCameras).
-#      Invert steps off and on; a speed sets both axes, goes round, shows Custom while they
+#      Invert steps through Off, Up/down, Left/right and Both; a speed sets both axes, goes round, shows Custom while they
 #      differ, and joins them on a step. The two devices keep values of their own.
 #   3. Enter on Keys and buttons opens today's Controller page, which takes the keys until Esc
 #      leaves it, back on the Controls and camera page with the cursor where it was. A capture
@@ -135,12 +135,19 @@ done
 # speed 4; the stick's axes are set apart first.
 UP="$(to up "Stick speed")"
 play 640x480 English "cam_follow 1; devices pad xbox; cam_stick_y 9; $OPEN; $UP$(step right)$(step right)\
-$(to up "Invert stick")$(step right)$(to up "Mouse speed")$(step left)$(step left)$(step left)$(step left)$(step enter)\
-$(to up "Invert mouse")$(step enter)$(step enter)$BACK"
-want="stick_speed=5,stick_speed=6,stick_invert=On,mouse_speed=3,mouse_speed=2,mouse_speed=1,mouse_speed=10,mouse_speed=1,mouse_invert=On,mouse_invert=Off"
-[ "$(sets)" = "$want" ] || fail "the mouse and stick rows set '$(sets)', want '$want'"
-for kv in "GamepadCameraSensX: 6" "GamepadCameraSensY: 6" "GamepadCameraInvertY: 1" \
-    "MouseSensitivityX: 1" "MouseSensitivityY: 1" "MouseInvertY: 0"; do
+$(to up "Invert stick")$(step right)$(step right)$(step right)$(step right)$(step left)$BACK"
+want="stick_speed=5,stick_speed=6,stick_invert=Up/down,stick_invert=Left/right,stick_invert=Both,stick_invert=Off,stick_invert=Both"
+[ "$(sets)" = "$want" ] || fail "the stick rows set '$(sets)', want '$want'"
+for kv in "GamepadCameraSensX: 6" "GamepadCameraSensY: 6" "GamepadCameraInvertX: 1" "GamepadCameraInvertY: 1" \
+    "MouseSensitivityX: 4" "MouseInvertX: 0" "MouseInvertY: 0"; do
+    cfg_has "$kv" || fail "lba2.cfg does not hold $kv"
+done
+play 640x480 English "cam_follow 1; $OPEN; $(to up "Stick speed")$(to up "Invert stick")$(to up "Mouse speed")\
+$(step left)$(step left)$(step left)$(step left)$(step enter)$(to up "Invert mouse")$(step enter)$(step enter)$BACK"
+want="mouse_speed=3,mouse_speed=2,mouse_speed=1,mouse_speed=10,mouse_speed=1,mouse_invert=Up/down,mouse_invert=Left/right"
+[ "$(sets)" = "$want" ] || fail "the mouse rows set '$(sets)', want '$want'"
+for kv in "MouseSensitivityX: 1" "MouseSensitivityY: 1" "MouseInvertX: 1" "MouseInvertY: 0" \
+    "GamepadCameraSensX: 5" "GamepadCameraInvertX: 0" "GamepadCameraInvertY: 0"; do
     cfg_has "$kv" || fail "lba2.cfg does not hold $kv"
 done
 # Dimmed they take no key: without a pad, then with one but the Original camera. A pad plugged

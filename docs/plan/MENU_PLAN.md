@@ -1222,7 +1222,8 @@ writers persisting the player's tables while a replay has borrowed them.
    not one Image row (decided 2026-12-05).
 3. Settled: four rows, invert and speed for the mouse and for the stick (decided 2026-12-24).
    Many a player inverts the stick and not the mouse, and the two speeds have different defaults,
-   so the prototype's one row of each for both devices does not do. A speed row sets the turn and
+   so the prototype's one row of each for both devices does not do. Invert is Off, Up/down,
+   Left/right or Both, since a player told only Invert expects the turn to change too. A speed row sets the turn and
    the tilt together, and shows Custom while they differ; each has its own row on More options.
    The stick's rows dim with no gamepad connected, as all four do without the Auto camera; the
    mouse's are hidden on a phone or a console until a mouse is used. A device whose camera is

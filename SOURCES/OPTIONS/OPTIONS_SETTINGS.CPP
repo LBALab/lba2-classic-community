@@ -269,6 +269,7 @@ static const Field kFields[] = {
     {"MouseCameraDrag",               RING_SHELL,        ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
     {"MouseSensitivityX",             RING_SHELL,        ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
     {"MouseSensitivityY",             RING_SHELL,        ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
+    {"MouseInvertX",                  RING_SHELL,        ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.14.0"},
     {"MouseInvertY",                  RING_SHELL,        ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
     {"MouseCameraDivisor",            RING_SHELL,        ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
     {"ManualCameraSmoothing",         RING_SHELL,        ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
@@ -276,6 +277,7 @@ static const Field kFields[] = {
     {"GamepadCameraAnalog",           RING_SHELL,        ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
     {"GamepadCameraSensX",            RING_SHELL,        ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
     {"GamepadCameraSensY",            RING_SHELL,        ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
+    {"GamepadCameraInvertX",          RING_SHELL,        ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.14.0"},
     {"GamepadCameraInvertY",          RING_SHELL,        ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
     {"GamepadCamMaxBeta",             RING_SHELL,        ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
     {"GamepadCamMaxAlpha",            RING_SHELL,        ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
@@ -566,9 +568,6 @@ static PageSetting kPageSettings[] = {
     // is the camera's ("camera|Original"), as today's page has it: feminine where camera is.
     {S_CAM_OUT, "cam_follow", {"cam_out", LABEL(MENU_LABEL_OUTDOORS_CAMERA), K_CHOICE, 1, {LABEL(MENU_LABEL_CAMERA_ORIGINAL), LABEL(MENU_LABEL_AUTO)}, 0, 0, false, HELP(MENU_HELP_CAM_OUT), NO_TEXT}},
     {S_CAM_IN, "cam_interior", {"cam_in", LABEL(MENU_LABEL_INDOORS_CAMERA), K_CHOICE, 1, {LABEL(MENU_LABEL_CAMERA_ORIGINAL), LABEL(MENU_LABEL_AUTO)}, 0, 0, false, HELP(MENU_HELP_CAM_IN), NO_TEXT}},
-    // Up and down only: nothing inverts the turn left and right.
-    {S_MOUSE_INVERT, "cam_mouse_invert", {"mouse_invert", LABEL(MENU_LABEL_INVERT_MOUSE), K_TOGGLE, 1, {LABEL(MENU_LABEL_OFF), LABEL(MENU_LABEL_ON)}, 0, 0, false, HELP(MENU_HELP_INVERT_MOUSE), NO_TEXT}},
-    {S_STICK_INVERT, "cam_stick_invert", {"stick_invert", LABEL(MENU_LABEL_INVERT_STICK), K_TOGGLE, 1, {LABEL(MENU_LABEL_OFF), LABEL(MENU_LABEL_ON)}, 0, 0, false, HELP(MENU_HELP_INVERT_STICK), NO_TEXT}},
     // The Original preset sets it off (M4): the 1997 menu asked neither question.
     {S_ASK_OVERWRITE, "menu_ask_overwrite", {"ask_overwrite", LABEL(MENU_LABEL_ASK_OVERWRITE), K_TOGGLE, 1, {LABEL(MENU_LABEL_OFF), LABEL(MENU_LABEL_ON)}, 1, 0, true, HELP(MENU_HELP_ASK_OVERWRITE), NO_TEXT}},
     {S_BACKGROUND, "menu_background", {"background", LABEL(MENU_LABEL_BACKGROUND), K_CHOICE, 3, {LABEL(MENU_LABEL_PICTURE), LABEL(MENU_LABEL_BLUE), LABEL(MENU_LABEL_TWINSUN), LABEL(MENU_LABEL_OFF)}, 0, 0, false, HELP(MENU_HELP_BACKGROUND), NO_TEXT}},
@@ -688,17 +687,13 @@ static void MovieCameraStep(int dir) {
     if (MovieCameraRow())
         Settings_Apply(MovieCameraRow(), MovieCameraValue() ? 0 : 1);
 }
-// Mouse speed and Stick speed: one value for the turn and the tilt, whose own settings are More
-// options' rows. Custom (0 here) while the two differ; a step from there gives both the turn's.
-struct CameraSpeed {
+// The camera rows of the mouse and of the stick each stand for two settings, one for the turn and
+// one for the tilt, which are More options' rows.
+struct CameraAxes {
     const char *turnName, *tiltName;
     const T_SETTING *turn, *tilt;
 };
-enum { CAMERA_SPEED_CUSTOM = 0,
-       CAMERA_SPEED_MAX = 10 }; // the settings' own bounds, 1 to 10
-static CameraSpeed s_mouseSpeed = {"cam_mouse_x", "cam_mouse_y", NULL, NULL};
-static CameraSpeed s_stickSpeed = {"cam_stick_x", "cam_stick_y", NULL, NULL};
-static bool FindSpeed(CameraSpeed &c) {
+static bool FindAxes(CameraAxes &c) {
     if (!c.turn) {
         c.turn = RowNamed(c.turnName);
         c.tilt = RowNamed(c.tiltName);
@@ -707,13 +702,39 @@ static bool FindSpeed(CameraSpeed &c) {
     }
     return c.turn && c.tilt;
 }
-static int SpeedValue(CameraSpeed &c) {
-    if (!FindSpeed(c) || *c.turn->value != *c.tilt->value)
+// Invert mouse and Invert stick: Off, Up/down, Left/right, Both, so the tilt is bit 0 and the
+// turn bit 1.
+static CameraAxes s_mouseInvert = {"cam_mouse_invert_x", "cam_mouse_invert", NULL, NULL};
+static CameraAxes s_stickInvert = {"cam_stick_invert_x", "cam_stick_invert", NULL, NULL};
+static int InvertValue(CameraAxes &c) {
+    if (!FindAxes(c))
+        return 0;
+    return (*c.tilt->value ? 1 : 0) | (*c.turn->value ? 2 : 0);
+}
+static void InvertStep(CameraAxes &c, int dir) {
+    if (!FindAxes(c))
+        return;
+    const int v = (InvertValue(c) + dir + 4) % 4;
+    Settings_Apply(c.tilt, v & 1);
+    Settings_Apply(c.turn, v >> 1);
+}
+static int MouseInvertValue() { return InvertValue(s_mouseInvert); }
+static void MouseInvertStep(int dir) { InvertStep(s_mouseInvert, dir); }
+static int StickInvertValue() { return InvertValue(s_stickInvert); }
+static void StickInvertStep(int dir) { InvertStep(s_stickInvert, dir); }
+// Mouse speed and Stick speed: one value for both. Custom (0 here) while the two differ; a step
+// from there gives both the turn's.
+enum { CAMERA_SPEED_CUSTOM = 0,
+       CAMERA_SPEED_MAX = 10 }; // the settings' own bounds, 1 to 10
+static CameraAxes s_mouseSpeed = {"cam_mouse_x", "cam_mouse_y", NULL, NULL};
+static CameraAxes s_stickSpeed = {"cam_stick_x", "cam_stick_y", NULL, NULL};
+static int SpeedValue(CameraAxes &c) {
+    if (!FindAxes(c) || *c.turn->value != *c.tilt->value)
         return CAMERA_SPEED_CUSTOM;
     return (int)*c.turn->value;
 }
-static void SpeedStep(CameraSpeed &c, int dir) {
-    if (!FindSpeed(c))
+static void SpeedStep(CameraAxes &c, int dir) {
+    if (!FindAxes(c))
         return;
     S32 v = *c.turn->value;
     if (SpeedValue(c) != CAMERA_SPEED_CUSTOM) // round, as every choice goes, so Enter always does something
@@ -721,7 +742,7 @@ static void SpeedStep(CameraSpeed &c, int dir) {
     Settings_Apply(c.turn, v);
     Settings_Apply(c.tilt, v);
 }
-static const char *SpeedText(CameraSpeed &c, char *buf, size_t n, int lang) {
+static const char *SpeedText(CameraAxes &c, char *buf, size_t n, int lang) {
     const int v = SpeedValue(c);
     if (v == CAMERA_SPEED_CUSTOM)
         snprintf(buf, n, "%s", InLang("Custom", lang));
@@ -776,7 +797,9 @@ static OwnSetting kOwnSettings[] = {
     {S_DITHER, DitherValue, DitherStep, NULL, NULL, false, {"dither", LABEL(MENU_LABEL_DITHERING), K_TOGGLE, 1, {LABEL(MENU_LABEL_OFF), LABEL(MENU_LABEL_ON)}, 0, 0, false, HELP(MENU_HELP_DITHERING), NO_TEXT}},
     {S_SCALING, ScalingValue, ScalingStep, NULL, NULL, false, {"scaling", LABEL(MENU_LABEL_SCALING), K_CHOICE, 2, {LABEL(MENU_LABEL_NEAREST), LABEL(MENU_LABEL_LINEAR), LABEL(MENU_LABEL_PIXEL_ART)}, 0, 0, false, HELP(MENU_HELP_SCALING), NO_TEXT}},
     {S_MOVIE_CAM, MovieCameraValue, MovieCameraStep, NULL, NULL, false, {"movie_cam", LABEL(MENU_LABEL_MOVIE_CAMERA), K_TOGGLE, 1, {LABEL(MENU_LABEL_OFF), LABEL(MENU_LABEL_ON)}, 1, 1, false, HELP(MENU_HELP_MOVIE_CAM), NO_TEXT}},
+    {S_MOUSE_INVERT, MouseInvertValue, MouseInvertStep, NULL, NULL, false, {"mouse_invert", LABEL(MENU_LABEL_INVERT_MOUSE), K_CHOICE, 3, {LABEL(MENU_LABEL_OFF), LABEL(MENU_LABEL_UP_DOWN), LABEL(MENU_LABEL_LEFT_RIGHT), LABEL(MENU_LABEL_BOTH)}, 0, 0, false, HELP(MENU_HELP_INVERT_MOUSE), NO_TEXT}},
     {S_MOUSE_SPEED, MouseSpeedValue, MouseSpeedStep, NULL, MouseSpeedText, false, {"mouse_speed", LABEL(MENU_LABEL_MOUSE_SPEED), K_CHOICE, CAMERA_SPEED_MAX, {NO_TEXT}, MOUSE_CAM_SENS_DEFAULT, MOUSE_CAM_SENS_DEFAULT, false, HELP(MENU_HELP_MOUSE_SPEED), NO_TEXT}},
+    {S_STICK_INVERT, StickInvertValue, StickInvertStep, NULL, NULL, false, {"stick_invert", LABEL(MENU_LABEL_INVERT_STICK), K_CHOICE, 3, {LABEL(MENU_LABEL_OFF), LABEL(MENU_LABEL_UP_DOWN), LABEL(MENU_LABEL_LEFT_RIGHT), LABEL(MENU_LABEL_BOTH)}, 0, 0, false, HELP(MENU_HELP_INVERT_STICK), NO_TEXT}},
     {S_STICK_SPEED, StickSpeedValue, StickSpeedStep, NULL, StickSpeedText, false, {"stick_speed", LABEL(MENU_LABEL_STICK_SPEED), K_CHOICE, CAMERA_SPEED_MAX, {NO_TEXT}, GAMEPAD_CAM_SENS_DEFAULT, GAMEPAD_CAM_SENS_DEFAULT, false, HELP(MENU_HELP_STICK_SPEED), NO_TEXT}},
     // Its label and value names are More options' and today's Advanced options' words; the Original
     // preset sets it to No (M4).

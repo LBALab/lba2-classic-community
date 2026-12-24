@@ -154,6 +154,9 @@ MENU_LABEL_MOVIE_CAMERA	Movie camera	Caméra cinéma	Filmkamera	Cámara de cine	
 MENU_LABEL_INVERT_MOUSE	Invert mouse	Inverser la souris	Maus umkehren	Invertir ratón	Inverti mouse	Inverter rato
 MENU_LABEL_MOUSE_SPEED	Mouse speed	Vitesse de la souris	Maustempo	Velocidad del ratón	Velocità mouse	Velocidade do rato
 MENU_LABEL_INVERT_STICK	Invert stick	Inverser le stick	Stick umkehren	Invertir stick	Inverti stick	Inverter analógico
+MENU_LABEL_UP_DOWN	Up/down	Haut/bas	Oben/unten	Arriba/abajo	Su/giù	Cima/baixo
+MENU_LABEL_LEFT_RIGHT	Left/right	Gauche/droite	Links/rechts	Izq./der.	Destra/sinistra	Esq./dir.
+MENU_LABEL_BOTH	Both	Les deux	Beide	Ambos	Entrambi	Ambos
 MENU_LABEL_STICK_SPEED	Stick speed	Vitesse du stick	Sticktempo	Velocidad del stick	Velocità stick	Velocidade do analógico
 MENU_LABEL_AUTO	Auto	Auto	Auto	Auto	Auto	Auto
 MENU_LABEL_CAMERA_ORIGINAL	camera|Original	Originale	Original	Original	Originale	Original

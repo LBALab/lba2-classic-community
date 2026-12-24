@@ -53,7 +53,7 @@ header() { head -c 4096 "$tmp/$1.rec" | LC_ALL=C tr -d '\0' | LC_ALL=C sed -n 's
 
 record with "$BOTH"
 [ "$(header with)" = 3 ] || fail "the header says input.present=$(header with), want 3 (pad and mouse)"
-[ "$(cat "$tmp/with.sets")" = "stick_speed=6,stick_invert=On,mouse_speed=5,mouse_invert=On" ] ||
+[ "$(cat "$tmp/with.sets")" = "stick_speed=6,stick_invert=Up/down,mouse_speed=5,mouse_invert=Up/down" ] ||
     fail "the session with both set '$(cat "$tmp/with.sets")'"
 replay with "$NEITHER"
 [ "$(sets)" = "$(cat "$tmp/with.sets")" ] ||
