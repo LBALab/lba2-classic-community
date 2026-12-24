@@ -27,7 +27,7 @@ times every fixture, reports the ones over their tier's budget, and keeps the ti
 Attaching the run record to a PR that touches engine behaviour is the cheapest way to show the
 suite still passes, since CI cannot say so.
 
-141 fixtures: 62 small, 59 medium, 20 big.
+142 fixtures: 63 small, 59 medium, 20 big.
 
 | Fixture | Tier | What it pins | Also needs |
 |---|---|---|---|
@@ -148,6 +148,7 @@ suite still passes, since CI cannot say so.
 | [test_scene_ownership.sh](test_scene_ownership.sh) | medium | A particle flow staged behind Twinsen stays behind him under every renderer that draws the scene itself: the class of the ferry's wake showing through its hull, without the reel. | - |
 | [test_scene_ownership_ferry.sh](test_scene_ownership_ferry.sh) | big | The ferry's wake stays behind the ferry under every renderer that draws the scene itself. | - |
 | [test_screenshot.sh](test_screenshot.sh) | small | --screenshot: writes a real PNG of the rendered frame. | save fixture |
+| [test_screenshot_report.sh](test_screenshot_report.sh) | small | What a run says about its screenshots is what is on disk (#669). | - |
 | [test_script_waitfor.sh](test_script_waitfor.sh) | medium | A script steps through a menu with waitfor and `wait <n> polls`, from inside it. | save fixture |
 | [test_skip_modals.sh](test_skip_modals.sh) | small | `skipmodals` console command: a headless run gets past a give/talk dialog instead of hanging. | - |
 | [test_spell_keys_bypass.sh](test_spell_keys_bypass.sh) | small | The spell keys reach the game without reaching Input, and this is what that costs. | - |
