@@ -244,6 +244,10 @@ invisible until someone hits it:
 - **The `.zsync` still describes the AppImage beside it** (name, length,
   SHA-1). If they drift, self-update quietly stops working for everyone who
   already has the file, and nothing else here would notice.
+- **The AppImage's binary names the commit its tag points at.** Logs and crash
+  blocks identify the source by it, and `--version` does not print it. Only the
+  AppImage of the host's own architecture can be opened, so the build workflow
+  checks both.
 
 The other three platforms are checked as far as a Linux host reaches:
 
