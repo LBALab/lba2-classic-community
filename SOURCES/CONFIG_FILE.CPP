@@ -336,6 +336,9 @@ static const T_SETTING BootSettings[] = {
     {"MenuBackground", NULL, "menu_background", &MenuBackground, SETTING_OR_DEFAULT, MENU_BACKGROUND_PICTURE,
      MENU_BACKGROUND_PICTURE, MENU_BACKGROUND_OFF, NULL, NULL, NULL, NULL,
      "Behind the new menu when no game is: 0 the 1997 picture, 1 blue, 2 Twinsun turning, 3 black", SETTING_NOT_RECORDED, SETTING_BEFORE(MENU_BACKGROUND_PICTURE)},
+    {"MenuFont", NULL, "menu_font", &MenuFont, SETTING_OR_DEFAULT, MENU_FONT_GAME,
+     MENU_FONT_GAME, MENU_FONT_ZILLA, NULL, NULL, NULL, NULL,
+     "The new menu's font: 0 the game's, 1 Zilla Slab Bold", SETTING_NOT_RECORDED, SETTING_BEFORE(MENU_FONT_GAME)},
     /* The new menu's two questions the 1997 menu did not ask (GAMEMENU.H). Recorded: with
        them, the same keys do something else. */
     {"AskBeforeOverwriting", NULL, "menu_ask_overwrite", &MenuAskOverwrite, SETTING_TRUTHY, 1, 0, 1, NULL, NULL, NULL,

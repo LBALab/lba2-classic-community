@@ -71,6 +71,8 @@ struct Item {
     S32 cx0, cy0, cx1, cy1; // the clip on the screen, the ends past it
     size_t at;              // its pixels in s_ink, as RoomFor lays them out
     U32 sum;                // Log under it when it was drawn
+    bool mask;              // Canvas_Mask's: the box is the screen's, inside the clip, and the pixels
+    U8 colour;              // are shares of this colour
 };
 enum { MAX_ITEMS = 4096 };
 Item s_items[MAX_ITEMS];
@@ -101,6 +103,10 @@ U32 SumUnder(const U8 *frame, U32 pitch, S32 x0, S32 y0, S32 x1, S32 y1) {
 
 // The part of the screen an item takes. False when it is all clipped away.
 bool Covered(const Item &it, S32 *x0, S32 *y0, S32 *x1, S32 *y1) {
+    if (it.mask) {
+        *x0 = it.x0, *y0 = it.y0, *x1 = it.x1 + 1, *y1 = it.y1 + 1;
+        return true;
+    }
     const Fit &f = Now();
     *x0 = (S32)floorf(f.bx + (float)it.x0 * f.s), *y0 = (S32)floorf(f.by + (float)it.y0 * f.s);
     *x1 = (S32)ceilf(f.bx + (float)(it.x1 + 1) * f.s), *y1 = (S32)ceilf(f.by + (float)(it.y1 + 1) * f.s);
@@ -147,6 +153,7 @@ U16 *RoomFor(S32 w, S32 h) {
 
 // The item for a box, its clip the one now. False when all of it is clipped away.
 bool Place(Item &it, S32 x0, S32 y0, S32 x1, S32 y1) {
+    it.mask = false, it.colour = 0;
     it.x0 = x0, it.y0 = y0, it.x1 = x1, it.y1 = y1;
     {
         const ScreenClip clip;
@@ -232,6 +239,22 @@ void Blend(const Item &it, U32 *argb, U32 pitch, const U8 *palette) {
             }
             const U32 half = FULL * FULL / 2;
             row[X] = 0xFF000000u | (r + half) / (FULL * FULL) << 16 | (g + half) / (FULL * FULL) << 8 | (b + half) / (FULL * FULL);
+        }
+    }
+}
+
+void BlendMask(const Item &it, U32 *argb, U32 pitch, const U8 *palette) {
+    const S32 w = it.x1 - it.x0 + 1;
+    const U8 *c = palette + it.colour * 3;
+    const U16 *shares = s_ink + it.at + (size_t)(w + 2) + 1;
+    for (S32 y = it.y0; y <= it.y1; y++, shares += w + 2) {
+        U32 *row = (U32 *)((U8 *)argb + (size_t)y * pitch) + it.x0;
+        for (S32 x = 0; x < w; x++) {
+            const U32 a = shares[x], rest = 255 - a, d = row[x];
+            if (!a)
+                continue;
+            row[x] = 0xFF000000u | (c[0] * a + (d >> 16 & 0xFF) * rest + 127) / 255 << 16 |
+                     (c[1] * a + (d >> 8 & 0xFF) * rest + 127) / 255 << 8 | (c[2] * a + (d & 0xFF) * rest + 127) / 255;
         }
     }
 }
@@ -361,6 +384,37 @@ void Canvas_Picture(S32 x, S32 y, S32 w, S32 h, const U8 *pixels) {
         Keep(it, RoomOf(w, h));
 }
 
+void Canvas_Fit(float *scale, float *x, float *y) {
+    const Fit &f = Now();
+    *scale = f.s, *x = f.bx, *y = f.by;
+}
+
+U16 *Canvas_Mask(S32 *x0, S32 *y0, S32 *x1, S32 *y1, U8 colour, size_t *stride) {
+    {
+        const ScreenClip clip;
+        *x0 = *x0 < ClipXMin ? ClipXMin : *x0, *y0 = *y0 < ClipYMin ? ClipYMin : *y0;
+        *x1 = *x1 > ClipXMax + 1 ? ClipXMax + 1 : *x1, *y1 = *y1 > ClipYMax + 1 ? ClipYMax + 1 : *y1;
+    }
+    const S32 sw = (S32)ModeDesiredX, sh = (S32)ModeDesiredY;
+    *x0 = *x0 < 0 ? 0 : *x0, *y0 = *y0 < 0 ? 0 : *y0;
+    *x1 = *x1 > sw ? sw : *x1, *y1 = *y1 > sh ? sh : *y1;
+    if (*x0 >= *x1 || *y0 >= *y1 || s_count == MAX_ITEMS)
+        return NULL;
+    const S32 w = *x1 - *x0, h = *y1 - *y0;
+    const size_t n = RoomOf(w, h);
+    U16 *out = RoomFor(w, h);
+    if (!out)
+        return NULL;
+    memset(out, 0, n * sizeof *out);
+    Item it;
+    memset(&it, 0, sizeof it);
+    it.x0 = *x0, it.y0 = *y0, it.x1 = *x1 - 1, it.y1 = *y1 - 1;
+    it.mask = true, it.colour = colour;
+    Keep(it, n);
+    *stride = (size_t)(w + 2);
+    return out + (size_t)(w + 2) + 1;
+}
+
 void Canvas_BeginFrame(void) {
     Forget();
     s_closed = false;
@@ -389,7 +443,10 @@ void Canvas_Paint(U32 *argb, U32 pitch, U32 w, U32 h, const U8 *canvas, const U8
         Covered(it, &x0, &y0, &x1, &y1);
         if (SumUnder(canvas, w, x0, y0, x1, y1) != it.sum)
             continue; // drawn over since: gone for good
-        Blend(it, argb, pitch, palette);
+        if (it.mask)
+            BlendMask(it, argb, pitch, palette);
+        else
+            Blend(it, argb, pitch, palette);
         s_items[kept++] = it;
     }
     s_count = kept;

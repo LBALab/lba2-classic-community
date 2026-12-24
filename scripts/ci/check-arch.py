@@ -46,6 +46,7 @@ VENDORED = (
     "LIB386/libsmacker/",
     "LIB386/AIL/SDL/stb_vorbis.",
     "LIB386/FILEIO/stb_image_write.h",
+    "LIB386/SVGA/stb_truetype.",
 )
 
 # --- rule 8: macro names the standard headers already own -------------------

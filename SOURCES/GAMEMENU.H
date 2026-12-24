@@ -20,6 +20,11 @@ enum MenuBackgroundKind { MENU_BACKGROUND_PICTURE, // the 1997 menu's
                           MENU_BACKGROUND_TWINSUN, // the planet, turning
                           MENU_BACKGROUND_OFF };
 extern S32 MenuBackground;
+/* The new menu's letters (MenuFont in lba2.cfg). The original menu, dialogue and the rest of the game
+   keep the game's. */
+enum MenuFontKind { MENU_FONT_GAME,
+                    MENU_FONT_ZILLA }; // Zilla Slab Bold
+extern S32 MenuFont;
 /* The title's picture is behind the menus, not a scene: where MenuBackground is drawn instead. */
 S32 GameMenu_TitleBehind(void);
 

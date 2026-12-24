@@ -2,7 +2,7 @@
 // OPTIONS_TEXT.H): the game font, the 8x8 font, today's menu's frames, shade and plasma, and
 // the menu's texts from MENU_LABELS.TSV and MENU_HELP.TSV. The menu prototype answers the same
 // headers on its bench (its src/ui.cpp, game_pieces.cpp, lang.cpp, menu_text.cpp), with a
-// screen font, a proportional scale and pad button icons of its own that lba2cc does not take:
+// proportional scale and pad button icons of its own that lba2cc does not take:
 // here a chip names its key in the 8x8 font, and the legend is drawn at whole steps.
 #include "OPTIONS_LANG.H"
 #include "OPTIONS_HOST.H"
@@ -11,6 +11,7 @@
 #include "OPTIONS_TEXT.H"
 #include "OPTIONS_TRACE.H"
 #include "OPTIONS_CANVAS.H"
+#include "OPTIONS_FONT.H"
 #include "OPTIONS_TWINSUN.H"
 #include "OPTIONS_UI.H"
 #include "OPTIONS_ANSWER.H"
@@ -393,10 +394,23 @@ static const char *TrIn(const char *s, int lang) {
 
 const char *Ui_Tr(const char *s) { return TrIn(s, s_lang); }
 
-S32 Ui_TextWidthAsIs(const char *s) { return SizeFont((char *)s); }
-S32 Ui_TextInkWidthAsIs(const char *s) { return s[0] ? SizeFont((char *)s) - InterLeave : 0; }
+// The Font row's choice, for text and small words; chips, More options' table and the console keep
+// the 8x8 font (decided 2026-11-12).
+static bool InZilla() { return MenuFont == MENU_FONT_ZILLA; }
+
+S32 Ui_GameFontWidth(const char *s) { return SizeFont((char *)s); }
+S32 Ui_TextWidthAsIs(const char *s) { return InZilla() ? Zilla_Width(s, ZILLA_CAP) : Ui_GameFontWidth(s); }
+S32 Ui_TextInkWidthAsIs(const char *s) {
+    if (InZilla())
+        return Zilla_InkWidth(s, ZILLA_CAP);
+    return s[0] ? SizeFont((char *)s) - InterLeave : 0;
+}
 
 void Ui_TextAsIs(S32 x, S32 y, const char *s, U8 colour) {
+    if (InZilla()) {
+        Zilla_Draw(x, y + ZILLA_BASELINE, s, 0, (S32)strlen(s), ZILLA_CAP, colour);
+        return;
+    }
     for (Ink ink(x, y, x + SizeFont((char *)s), y + TEXT_LINE_H); ink.Pass();) {
         ColorFont(colour);
         Font(x, y, (char *)s);
@@ -561,8 +575,15 @@ void Ui_Small(S32 x, S32 y, const char *s, U8 colour, S32 scale) {
         SmallInLog(x, y, s, colour, scale);
 }
 
-S32 Ui_WordWidth(const char *s, S32 scale) { return Ui_SmallWidth(s, scale); }
-void Ui_Word(S32 x, S32 y, const char *s, U8 colour, S32 scale) { Ui_Small(x, y, s, colour, scale); }
+S32 Ui_WordWidth(const char *s, S32 scale) {
+    return InZilla() ? Zilla_Width(s, ZILLA_SMALL_CAP * scale) : Ui_SmallWidth(s, scale);
+}
+void Ui_Word(S32 x, S32 y, const char *s, U8 colour, S32 scale) {
+    if (InZilla()) // the 8x8 font's capitals stand on its cell's seventh row
+        Zilla_Draw(x, y + ZILLA_SMALL_CAP * scale, s, 0, (S32)strlen(s), ZILLA_SMALL_CAP * scale, colour);
+    else
+        Ui_Small(x, y, s, colour, scale);
+}
 
 // The columns of s's ink in the 8x8 font, at 1x; false when it has none.
 static bool InkColumns(const char *s, S32 *left, S32 *right) {
@@ -701,7 +722,7 @@ void Ui_ChipFit(float x, float y, const char *key, float f, bool lit, int pad, i
     Ui_Chip((S32)lrintf(x), (S32)lrintf(y), key, WholeStep(f), lit, pad, roles);
 }
 
-void Ui_WordFit(S32 x, S32 y, const char *s, U8 colour, float f) { Ui_Small(x, y, s, colour, WholeStep(f)); }
+void Ui_WordFit(S32 x, S32 y, const char *s, U8 colour, float f) { Ui_Word(x, y, s, colour, WholeStep(f)); }
 
 bool Ui_KeyChip(S32 x, S32 y, S32 w, const char *name, S32 scale, ChipFill fill, bool red, int pad) {
     const S32 h = Ui_KeyChipHeight(scale);
@@ -919,6 +940,8 @@ S32 MenuVoice_Draw(const MenuVoice &v, S32 x0, S32 y0, S32 width, S32 maxLines, 
         S32 x = x0;
         const S32 y = y0 + l * TEXT_LINE_H;
         const char *line = starts[first + l];
+        char alone[300]; // the line without what follows it, whose kerning is none of its own
+        snprintf(alone, sizeof alone, "%.*s", (int)lens[first + l], line);
         for (S32 i = 0; i < lens[first + l]; i++, index++) {
             if (index >= shown)
                 return lines;
@@ -926,6 +949,13 @@ S32 MenuVoice_Draw(const MenuVoice &v, S32 x0, S32 y0, S32 width, S32 maxLines, 
             S32 age = shown - 1 - index;
             if (age > RAMP_STEPS - 1)
                 age = RAMP_STEPS - 1;
+            if (InZilla()) {
+                if (c != ' ') {
+                    Zilla_Draw(x0 + 2, y + 4 + ZILLA_BASELINE, alone, i, 1, ZILLA_CAP, INK_BLACK);
+                    Zilla_Draw(x0, y + ZILLA_BASELINE, alone, i, 1, ZILLA_CAP, (U8)(DIALOGUE_HERO * 16 + age));
+                }
+                continue;
+            }
             char one[2] = {c, 0};
             const S32 wide = SizeFont(one);
             S32 step = 0;

@@ -34,6 +34,8 @@ mkdir -p ./AppDir/bin
 cp -v ./packaging/"${LBA2_DESKTOP_ID}.png" ./AppDir/
 cp -v ./build/packaging/"${LBA2_DESKTOP_ID}.desktop" ./AppDir/
 
+cp -v ./assets/fonts/OFL.txt ./AppDir/ZillaSlab-OFL.txt # the menu font's, inside the program
+
 # AppStream metainfo. The path is fixed by convention, not by our layout: the
 # AppImageHub catalog scanner and desktop-integration tools like Gear Lever
 # look in usr/share/metainfo/ specifically, even though sharun otherwise

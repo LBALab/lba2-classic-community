@@ -112,8 +112,6 @@ engine. lba2cc does not carry these over:
   game plays and leaves the player's screen alone ([What a preset leaves
   alone](#what-a-preset-leaves-alone)), and a fresh install keeps the Auto camera off until it moves
   on by default (#839).
-- **The Font row** on Language and interface: lba2cc does not have the Zilla Slab face yet. The
-  Background row is across (below).
 - **Image** on Display and graphics: lba2cc has today's three rendering rows, Texture filter,
   Dithered shading and Scaling, in its place (open question 2). The prototype's Image sets its
   own background's scale, which lba2cc does not draw.
@@ -539,6 +537,14 @@ goes in every way there is). Twinsun is the prototype's, the holomap's planet fr
 in three minutes; its stars twinkle, where the prototype's were still (decided in play,
 2026-12-24). With a background other than the picture, the menu fades in on it at start-up, and
 the picture is not shown first. No preset sets it.
+
+**The Font row**, done: Game default (the default) or Zilla Slab Bold for the new menu's rows, titles,
+voice and small words; key names, More options' table and the console stay in the 8x8 font (decided
+2026-11-12). The letters are painted over the frame at the screen's resolution at every scale
+([SOURCES/OPTIONS/OPTIONS_FONT.CPP](../../SOURCES/OPTIONS/OPTIONS_FONT.CPP),
+[tests/automation/test_menu_font.sh](../../tests/automation/test_menu_font.sh)), so the 8-bit canvas
+does not hold them. A save's name keeps the length the 1997 menu's field has room for. No preset
+sets it.
 
 **A fresh install opening on the game menu** (decided 2026-11-16) is done, in both menus, with the
 logo's PR. It is what lets a new player set Fix retail bugs before the first game.

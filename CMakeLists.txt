@@ -409,6 +409,17 @@ if(NOT _result EQUAL 0)
 endif()
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/cmake/gen_logo.cmake
              ${CMAKE_SOURCE_DIR}/assets/logo/lba2-logo.svg ${CMAKE_SOURCE_DIR}/assets/logo/cc.svg)
+# The new menu's other font (whose licence is beside it) becomes FONT_ZILLA.H, for
+# SOURCES/OPTIONS/OPTIONS_FONT.CPP.
+execute_process(
+    COMMAND ${CMAKE_COMMAND} "-DFONT=${CMAKE_SOURCE_DIR}/assets/fonts/ZillaSlab-Bold-CP850.ttf"
+            "-DOUTPUT=${LBA2_GENERATED_DIR}/FONT_ZILLA.H" -P ${CMAKE_SOURCE_DIR}/cmake/gen_font.cmake
+    RESULT_VARIABLE _result)
+if(NOT _result EQUAL 0)
+    message(FATAL_ERROR "assets/fonts: see the error above")
+endif()
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/cmake/gen_font.cmake
+             ${CMAKE_SOURCE_DIR}/assets/fonts/ZillaSlab-Bold-CP850.ttf)
 include_directories(${LBA2_GENERATED_DIR})
 
 # Process the targets

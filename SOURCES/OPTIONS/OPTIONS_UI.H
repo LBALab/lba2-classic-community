@@ -94,6 +94,10 @@ void Ui_Steps(S32 xRight, S32 yCentre, S32 count, S32 lit, S32 *outLeft);
 // A small slider for the value column, x0..x1. Dimmed: no plasma, the filled part
 // flat in the dimmed label's grey (3:1 from the live plasma), the rest dark.
 
+// As wide as the game font draws it, whatever the Font row says: a save's name must fit the 1997
+// menu's field.
+S32 Ui_GameFontWidth(const char *s);
+
 // 8x8 font, drawn at a whole-step scale.
 S32 Ui_SmallWidth(const char *s, S32 scale);
 void Ui_Small(S32 x, S32 y, const char *s, U8 colour, S32 scale);

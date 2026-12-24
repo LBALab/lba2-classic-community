@@ -27,6 +27,7 @@
 #       README.txt          (CRLF line endings; populated from
 #                            scripts/packaging/windows-readme.txt.in)
 #       LICENSE.txt         (GPL-2.0 from repo root)
+#       ZillaSlab-OFL.txt
 set -euo pipefail
 
 EXE_PATH=""
@@ -109,6 +110,7 @@ sed -e "s|@LBA2_PRODUCT_NAME@|${PRODUCT_NAME}|g" \
 
 # 3. LICENSE.txt — copy from repo root with CRLF line endings.
 sed 's/$/\r/' "$REPO_ROOT/LICENSE" > "$ARTIFACT_DIR/LICENSE.txt"
+sed 's/$/\r/' "$REPO_ROOT/assets/fonts/OFL.txt" > "$ARTIFACT_DIR/ZillaSlab-OFL.txt" # the menu font's, inside the program
 
 # 4. Zip it up. Use the parent dir as ZIP base so the inner top-level
 #    folder matches ARTIFACT_NAME (so users unzipping into Downloads

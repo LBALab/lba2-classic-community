@@ -13,6 +13,8 @@
 
 #include <SYSTEM/ADELINE_TYPES.H>
 
+#include <stddef.h>
+
 U32 Canvas_W(void); // for the screen as it is now
 U32 Canvas_H(void);
 bool Canvas_Wide(void);  // the 960x540 composition
@@ -46,6 +48,14 @@ void Canvas_Box(S32 x0, S32 y0, S32 x1, S32 y1, S32 colour);
 void Canvas_Line(S32 x0, S32 y0, S32 x1, S32 y1, S32 colour); // level or upright
 // One with the game's frame round it, a pixel outside, drawn after it.
 void Canvas_Picture(S32 x, S32 y, S32 w, S32 h, const U8 *pixels);
+
+// Drawn at the screen's own resolution whatever the scale, over the presented frame: a box in screen
+// pixels, its ends past it, whose pixels take a share of colour each. Cuts the box to the clip and
+// gives its shares to fill in, 0 (none) to 255, a row every *stride; good until the next thing is
+// drawn. NULL: nothing of it shows.
+U16 *Canvas_Mask(S32 *x0, S32 *y0, S32 *x1, S32 *y1, U8 colour, size_t *stride);
+// The scale, and where the canvas's corner is on the screen.
+void Canvas_Fit(float *scale, float *x, float *y);
 
 void Canvas_BeginFrame(void); // forgets what the last frame painted over
 // The menu closed. fading: its last frame stays up, and what is painted over it with it, each part

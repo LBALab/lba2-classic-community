@@ -24,6 +24,7 @@ vita_create_vpk("${LBA2_EXECUTABLE_NAME}-vita.vpk" "${LBA2_VITA_TITLE_ID}"
     FILE "${CMAKE_SOURCE_DIR}/packaging/vita/template.xml" sce_sys/livearea/contents/template.xml
     FILE "${CMAKE_BINARY_DIR}/packaging/vita-README.txt" README.txt
     FILE "${CMAKE_SOURCE_DIR}/LICENSE" LICENSE
+    FILE "${CMAKE_SOURCE_DIR}/assets/fonts/OFL.txt" ZillaSlab-OFL.txt
     ${_VITA_DIAGNOSTIC_FILES})
 
 install(FILES "${CMAKE_CURRENT_BINARY_DIR}/${LBA2_EXECUTABLE_NAME}-vita.vpk"
