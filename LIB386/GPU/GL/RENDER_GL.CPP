@@ -231,6 +231,8 @@ static const char *s_clutVertSrc =
     "attribute float aLight;\n"
     "attribute float aZ;\n"
     "attribute float aRepMask;\n"
+    "attribute vec4 aUVBox;\n"
+    "attribute float aBoxHalf;\n"
     "uniform vec2 uScreenScale;\n" /* 2.0/resX, 2.0/resY */
     "uniform float uRowShift;\n"   /* GpuDrawParams.rowShift */
     /* Perspective-correct interpolation: the SW rasterizer
@@ -248,6 +250,8 @@ static const char *s_clutVertSrc =
     "varying float vRepMask;\n"
     "varying float vZ;\n"
     "varying float vZOverW;\n"
+    "varying vec4 vUVBox;\n"    /* the ground: the triangle's box in the texture, in texels */
+    "varying float vBoxHalf;\n" /* and the half of it the triangle fills (GpuVertex.BoxHalf) */
     "void main() {\n"
     "    float cx = aPos.x * uScreenScale.x - 1.0;\n"
     "    float cy = 1.0 - (aPos.y + uRowShift) * uScreenScale.y;\n"
@@ -260,6 +264,8 @@ static const char *s_clutVertSrc =
     "    vRepMask = aRepMask;\n"
     "    vZ = aZ;\n"
     "    vZOverW = aZ * invW;\n"
+    "    vUVBox = aUVBox / 256.0;\n"
+    "    vBoxHalf = aBoxHalf;\n"
     "}\n";
 
 static const char *s_clutFragSrc =
@@ -277,7 +283,7 @@ static const char *s_clutFragSrc =
     "uniform float uFogRow;\n"          /* modes 2, 4: the fog fillers' palette row, -1 = none */
     "uniform float uDither;\n"          /* 1 = the dithered Gouraud types' ordered dither */
     "uniform float uTexOffset;\n"       /* textured modes: the texture's start in its atlas page */
-    "uniform float uGroundTile;\n"      /* mode 0: the ground's tile size in texels, 0 = none */
+    "uniform float uGround;\n"          /* mode 0: 1 = the ground, smoothed inside each triangle's piece */
     "uniform sampler2D uTransDst;\n"    /* TRANS: the target under the batch, A = the palette index */
     "uniform vec2 uTransDstSize;\n"     /* its size in target pixels */
     "uniform float uScaledFogNear;\n"   /* Fill_ScaledFogNear (fog-smooth distance, mode 5) */
@@ -298,6 +304,8 @@ static const char *s_clutFragSrc =
     "varying float vRepMask;\n"
     "varying float vZ;\n"
     "varying float vZOverW;\n"
+    "varying vec4 vUVBox;\n"    /* the ground: the triangle's box in the texture, in texels */
+    "varying float vBoxHalf;\n" /* and the half of it the triangle fills (GpuVertex.BoxHalf) */
     /* Look up a palette index through the CLUT, returning the final RGBA
        color.  `palIdx` is the raw atlas texel (palette index) and
        `gouraudRow` the CLUT row selected by the gouraud intensity. */
@@ -336,6 +344,20 @@ static const char *s_clutFragSrc =
     "    float lit = texture2D(uCLUT, cuv).r * 255.0;\n"
     "    return texture2D(uPalette, vec2((lit + 0.5) / 256.0, 0.5));\n"
     "}\n"
+    /* The ground (uGround): whether a texel is in the triangle's piece of the texture. vUVBox is the box the piece is in and vBoxHalf the
+       half of it, 1 + the corner left out (1 for UMax, 2 for VMax), or 0 for the whole box. A texel is in a half when, counted from the half's
+       own square corner, the shares of the box's width and height up to the texel's nearest point come to less than one. */
+    "bool inPiece(vec2 t) {\n"
+    "    if (t.x > max(ceil(vUVBox.z) - 1.0, floor(vUVBox.x)) || t.y > max(ceil(vUVBox.w) - 1.0, floor(vUVBox.y)))\n"
+    "        return false;\n"
+    "    if (vBoxHalf < 0.5)\n"
+    "        return true;\n"
+    "    float corner = vBoxHalf - 1.0;\n"
+    "    vec2 size = vUVBox.zw - vUVBox.xy;\n"
+    "    vec2 low = max(t - vUVBox.xy, 0.0) / size;\n"
+    "    vec2 high = max(vUVBox.zw - t - 1.0, 0.0) / size;\n"
+    "    return (mod(corner, 2.0) > 0.5 ? low.x : high.x) + (corner > 1.5 ? low.y : high.y) < 1.0;\n"
+    "}\n"
     /* Bilinear CLUT sampling: sample 4 atlas texels, CLUT each one, then
        interpolate the resulting RGBA colors.  This avoids the artifact
        where hardware bilinear on palette indices produces garbage colors. */
@@ -347,18 +369,15 @@ static const char *s_clutFragSrc =
     "    float iv = floor(v);\n"
     "    float fu = u - iu;\n"
     "    float fv = v - iv;\n"
-    /* The ground's texture is in tiles of uGroundTile texels, each a triangle's whole texture: the next texel is kept in its own tile (0: any other texture). */
-    "    float iu1 = (uGroundTile > 0.5 && mod(iu, uGroundTile) > uGroundTile - 1.5) ? iu : iu + 1.0;\n"
-    "    float iv1 = (uGroundTile > 0.5 && mod(iv, uGroundTile) > uGroundTile - 1.5) ? iv : iv + 1.0;\n"
     "    /* Wrap each of the 4 texel positions */\n"
     "    vec2 p00 = vec2(mod(iu, widthMask + 1.0),\n"
     "                     mod(iv, heightMask + 1.0));\n"
-    "    vec2 p10 = vec2(mod(iu1, widthMask + 1.0),\n"
+    "    vec2 p10 = vec2(mod(iu + 1.0, widthMask + 1.0),\n"
     "                     mod(iv, heightMask + 1.0));\n"
     "    vec2 p01 = vec2(mod(iu, widthMask + 1.0),\n"
-    "                     mod(iv1, heightMask + 1.0));\n"
-    "    vec2 p11 = vec2(mod(iu1, widthMask + 1.0),\n"
-    "                     mod(iv1, heightMask + 1.0));\n"
+    "                     mod(iv + 1.0, heightMask + 1.0));\n"
+    "    vec2 p11 = vec2(mod(iu + 1.0, widthMask + 1.0),\n"
+    "                     mod(iv + 1.0, heightMask + 1.0));\n"
     "    /* Sample atlas → CLUT → palette for each texel */\n"
     "    float t00 = texture2D(uAtlas, (atlasTexel(p00) + 0.5) / 256.0).r * 255.0;\n"
     "    float t10 = texture2D(uAtlas, (atlasTexel(p10) + 0.5) / 256.0).r * 255.0;\n"
@@ -371,6 +390,12 @@ static const char *s_clutFragSrc =
     "    vec4 c10 = clutLookup(t10, gouraudRow);\n"
     "    vec4 c01 = clutLookup(t01, gouraudRow);\n"
     "    vec4 c11 = clutLookup(t11, gouraudRow);\n"
+    /* Past the edge of a ground triangle's piece the nearest texel's colour goes on, and the texel across from it takes the two beside it. */
+    "    if (uGround > 0.5) {\n"
+    "        if (!inPiece(vec2(iu + 1.0, iv))) c10 = c00;\n"
+    "        if (!inPiece(vec2(iu, iv + 1.0))) c01 = c00;\n"
+    "        if (!inPiece(vec2(iu + 1.0, iv + 1.0))) c11 = 0.5 * (c10 + c01);\n"
+    "    }\n"
     /* The colour smoothed; its alpha, the palette index the target keeps
        for a TRANS polygon to read, one texel's. */
     "    vec4 m = mix(mix(c00, c10, fu), mix(c01, c11, fu), fv);\n"
@@ -580,6 +605,8 @@ static GLint s_clut_aTexCoord = -1;
 static GLint s_clut_aLight = -1;
 static GLint s_clut_aZ = -1;
 static GLint s_clut_aRepMask = -1;
+static GLint s_clut_aUVBox = -1;
+static GLint s_clut_aBoxHalf = -1;
 static GLint s_clut_uAtlas = -1;
 static GLint s_clut_uCLUT = -1;
 static GLint s_clut_uPalette = -1;
@@ -592,7 +619,7 @@ static GLint s_clut_uFlatRow = -1;
 static GLint s_clut_uFogRow = -1;
 static GLint s_clut_uDither = -1;
 static GLint s_clut_uTexOffset = -1;
-static GLint s_clut_uGroundTile = -1;
+static GLint s_clut_uGround = -1;
 static GLint s_clut_uTransDst = -1;
 static GLint s_clut_uTransDstSize = -1;
 /* The target copied under a TRANS batch: its alpha is the palette index under
@@ -965,6 +992,8 @@ static S32 GL_CreateContext(U32 resX, U32 resY) {
     s_clut_aLight = glGetAttribLocation(s_clutProgram, "aLight");
     s_clut_aZ = glGetAttribLocation(s_clutProgram, "aZ");
     s_clut_aRepMask = glGetAttribLocation(s_clutProgram, "aRepMask");
+    s_clut_aUVBox = glGetAttribLocation(s_clutProgram, "aUVBox");
+    s_clut_aBoxHalf = glGetAttribLocation(s_clutProgram, "aBoxHalf");
     s_clut_uPerspCorrect = glGetUniformLocation(s_clutProgram, "uPerspCorrect");
     s_clut_uAtlas = glGetUniformLocation(s_clutProgram, "uAtlas");
     s_clut_uCLUT = glGetUniformLocation(s_clutProgram, "uCLUT");
@@ -978,7 +1007,7 @@ static S32 GL_CreateContext(U32 resX, U32 resY) {
     s_clut_uFogRow = glGetUniformLocation(s_clutProgram, "uFogRow");
     s_clut_uDither = glGetUniformLocation(s_clutProgram, "uDither");
     s_clut_uTexOffset = glGetUniformLocation(s_clutProgram, "uTexOffset");
-    s_clut_uGroundTile = glGetUniformLocation(s_clutProgram, "uGroundTile");
+    s_clut_uGround = glGetUniformLocation(s_clutProgram, "uGround");
     s_clut_uTransDst = glGetUniformLocation(s_clutProgram, "uTransDst");
     s_clut_uTransDstSize = glGetUniformLocation(s_clutProgram, "uTransDstSize");
     s_clut_uScaledFogNear = glGetUniformLocation(s_clutProgram, "uScaledFogNear");
@@ -1908,8 +1937,8 @@ static void GL_DrawTriangles(const GpuVertex *verts, U32 vertexCount,
         glViewport(0, 0, (GLsizei)s_texWidth, (GLsizei)s_texHeight);
     }
 
-    /* The batch's vertices go to the draw as a client array (14 bytes per
-       packed vertex): the driver takes its own copy at the draw. A frame sends
+    /* The batch's vertices go to the draw as a client array (one GpuVertex
+       each): the driver takes its own copy at the draw. A frame sends
        thousands of small batches, and rewriting one buffer for each makes the
        driver wait for the draw before it (on macOS, most of the frame). */
     glBindBuffer(GL_ARRAY_BUFFER, 0);
@@ -1932,7 +1961,7 @@ static void GL_DrawTriangles(const GpuVertex *verts, U32 vertexCount,
     glUniform1f(s_clut_uFogRow, params->fogRow);
     glUniform1f(s_clut_uDither, params->dither);
     glUniform1f(s_clut_uTexOffset, params->texOffset);
-    glUniform1f(s_clut_uGroundTile, params->groundTile);
+    glUniform1f(s_clut_uGround, params->ground);
     glUniform1f(s_clut_uScaledFogNear, params->scaledFogNear);
     glUniform1f(s_clut_uFogRowScale, params->fogRowScale);
     if (params->polyMode == 7) {
@@ -2007,31 +2036,41 @@ static void GL_DrawTriangles(const GpuVertex *verts, U32 vertexCount,
 
     glActiveTexture(GL_TEXTURE0); /* restore default */
 
-    /* Set up vertex attributes (14 bytes per vertex) */
-    /* aPos: 2 × GL_SHORT, stride=14, offset=0 */
+    /* Set up vertex attributes (GpuVertex) */
+    const GLsizei stride = (GLsizei)sizeof(GpuVertex);
+
+    /* aPos: 2 × GL_SHORT, offset=0 */
     glEnableVertexAttribArray(s_clut_aPos);
-    glVertexAttribPointer(s_clut_aPos, 2, GL_SHORT, GL_FALSE, 14,
+    glVertexAttribPointer(s_clut_aPos, 2, GL_SHORT, GL_FALSE, stride,
                           (const void *)(base + 0));
 
-    /* aTexCoord: 2 × GL_UNSIGNED_SHORT, stride=14, offset=4 */
+    /* aTexCoord: 2 × GL_UNSIGNED_SHORT, offset=4 */
     glEnableVertexAttribArray(s_clut_aTexCoord);
-    glVertexAttribPointer(s_clut_aTexCoord, 2, GL_UNSIGNED_SHORT, GL_FALSE, 14,
+    glVertexAttribPointer(s_clut_aTexCoord, 2, GL_UNSIGNED_SHORT, GL_FALSE, stride,
                           (const void *)(base + 4));
 
-    /* aLight: 1 × GL_UNSIGNED_SHORT, stride=14, offset=8 */
+    /* aLight: 1 × GL_UNSIGNED_SHORT, offset=8 */
     glEnableVertexAttribArray(s_clut_aLight);
-    glVertexAttribPointer(s_clut_aLight, 1, GL_UNSIGNED_SHORT, GL_FALSE, 14,
+    glVertexAttribPointer(s_clut_aLight, 1, GL_UNSIGNED_SHORT, GL_FALSE, stride,
                           (const void *)(base + 8));
 
-    /* aZ: 1 × GL_UNSIGNED_SHORT, stride=14, offset=10 */
+    /* aZ: 1 × GL_UNSIGNED_SHORT, offset=10 */
     glEnableVertexAttribArray(s_clut_aZ);
-    glVertexAttribPointer(s_clut_aZ, 1, GL_UNSIGNED_SHORT, GL_FALSE, 14,
+    glVertexAttribPointer(s_clut_aZ, 1, GL_UNSIGNED_SHORT, GL_FALSE, stride,
                           (const void *)(base + 10));
 
-    /* aRepMask: 1 × GL_UNSIGNED_SHORT, stride=14, offset=12 */
+    /* aRepMask: 1 × GL_UNSIGNED_SHORT, offset=12 */
     glEnableVertexAttribArray(s_clut_aRepMask);
-    glVertexAttribPointer(s_clut_aRepMask, 1, GL_UNSIGNED_SHORT, GL_FALSE, 14,
+    glVertexAttribPointer(s_clut_aRepMask, 1, GL_UNSIGNED_SHORT, GL_FALSE, stride,
                           (const void *)(base + 12));
+
+    /* The ground's: aUVBox 4 × GL_UNSIGNED_SHORT, offset=14; aBoxHalf 1, offset=22 */
+    glEnableVertexAttribArray(s_clut_aUVBox);
+    glVertexAttribPointer(s_clut_aUVBox, 4, GL_UNSIGNED_SHORT, GL_FALSE, stride,
+                          (const void *)(base + 14));
+    glEnableVertexAttribArray(s_clut_aBoxHalf);
+    glVertexAttribPointer(s_clut_aBoxHalf, 1, GL_UNSIGNED_SHORT, GL_FALSE, stride,
+                          (const void *)(base + 22));
 
     /* Depth rules resolved by the common layer (see Common_BuildDrawParams):
        GEQUAL for the terrain/bodies, ALWAYS for NZW coplanar animated polys,
@@ -2093,6 +2132,8 @@ static void GL_DrawTriangles(const GpuVertex *verts, U32 vertexCount,
     glDisableVertexAttribArray(s_clut_aLight);
     glDisableVertexAttribArray(s_clut_aZ);
     glDisableVertexAttribArray(s_clut_aRepMask);
+    glDisableVertexAttribArray(s_clut_aUVBox);
+    glDisableVertexAttribArray(s_clut_aBoxHalf);
     glBindBuffer(GL_ARRAY_BUFFER, 0);
     glUseProgram(0);
 }

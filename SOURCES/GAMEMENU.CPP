@@ -6296,7 +6296,7 @@ void EffectPcxMess(U8 numpcx, U8 *screen, U8 effect, S32 mess) {
 /*──────────────────────────────────────────────────────────────────────────*/
 
 void Introduction(void) {
-    FlagPlayAcf = TRUE; // no resolution change under it (RES_SWITCH.CPP)
+    FlagPlayAcf = TRUE; // no give or savebug under it (CONSOLE_CMD.CPP)
     PlayAcf("INTRO");
     FlagPlayAcf = FALSE;
 }

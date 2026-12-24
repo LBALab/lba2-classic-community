@@ -16,9 +16,10 @@
 #include "GAMEMENU.H"
 #include "MENU_KEYNAV.H"
 #include "MENU_INPUT.H"
-#include "INTEXT.H" /* CameraCenter, SaveCamera / RestoreCamera */
-#include "INVENT.H" /* BackupScreen / RestoreScreen / DrawCadre / ALL_ANGLES */
-#include "PERSO.H"  /* WriteConfigFile (persist on dialog Keep) */
+#include "INTEXT.H"  /* CameraCenter, SaveCamera / RestoreCamera */
+#include "INVENT.H"  /* BackupScreen / RestoreScreen / DrawCadre / ALL_ANGLES */
+#include "PERSO.H"   /* WriteConfigFile (persist on dialog Keep) */
+#include "PLAYACF.H" /* Acf_IsPlaying */
 #include "PTRFUNC.H"
 #include "RENDER_SWITCH.H" /* Renderer_NoteFellBack */
 
@@ -407,10 +408,11 @@ bool Res_LoadBootFullscreen(void) {
  *══════════════════════════════════════════════════════════════════════════*/
 
 const char *Res_SwitchAllowedReason(void) {
-    /* Refuse mid-cinematic: the Smacker decoder owns the framebuffer and
-       partial state would be lost. */
-    if (FlagPlayAcf)
-        return "Not now: a cinematic is playing - wait for it to finish.";
+    /* A cinematic goes on at the new size: PlayAcf lays its picture out again
+       when the render size is no longer the one it was laid out for. It needs
+       no scene: the first New Game plays the intro before there is one. */
+    if (Acf_IsPlaying())
+        return NULL;
     /* Refuse before the first scene loads. PtrInitGrille has nothing to
        reload, and the engine isn't in a steady main-loop state yet. */
     if (PtrScene == NULL || NumCube < 0)

@@ -170,10 +170,11 @@ extern U8 Fill_Flag_GpuOnly; ///< True while Fill_Poly_GpuOnly offers its polygo
 extern S32 Fill_Trame_Parity; ///< Parity for trame polygons
 
 extern U8 Fill_Logical_Palette[256];
-/* Non-zero while the terrain draws its ground (TERRAIN.CPP). The ground's
-   texture is in tiles of 16 texels, each a triangle's whole texture, and a GPU
-   renderer's texture smoothing keeps to a texel's own tile. The software
-   fillers never smooth and never read it. */
+/* Non-zero while the terrain draws its ground (TERRAIN.CPP), whose triangles
+   each have a piece of the texture to themselves, half of a square in it. What
+   lies past the piece is another cell's picture or a row left dark, and a GPU
+   renderer's texture smoothing keeps inside it. The software fillers never
+   smooth and never read it. */
 extern U8 Fill_GroundTiles;
 
 // -----------------------------------------------------------------------------

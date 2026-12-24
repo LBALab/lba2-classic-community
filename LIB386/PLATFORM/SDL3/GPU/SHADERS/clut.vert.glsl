@@ -4,6 +4,8 @@ layout(location = 1) in vec2 aTexCoord;
 layout(location = 2) in float aLight;
 layout(location = 3) in float aZ;
 layout(location = 4) in float aRepMask;
+layout(location = 5) in vec4 aUVBox;
+layout(location = 6) in float aBoxHalf;
 layout(std140, set = 1, binding = 0) uniform ScreenParams {
     vec2 uScreenScale;
     float uRowShift; /* GpuDrawParams.rowShift */
@@ -15,6 +17,8 @@ layout(location = 3) out float vLight;
 layout(location = 4) out float vRepMask;
 layout(location = 5) out float vZ;
 layout(location = 6) out float vZOverW;
+layout(location = 7) flat out vec4 vUVBox;
+layout(location = 8) flat out float vBoxHalf;
 void main() {
     float cx = aPos.x * uScreenScale.x - 1.0;
     float cy = 1.0 - (aPos.y + uRowShift) * uScreenScale.y;
@@ -27,4 +31,6 @@ void main() {
     vRepMask = aRepMask;
     vZ = aZ;
     vZOverW = aZ * invW;
+    vUVBox = aUVBox / 256.0;
+    vBoxHalf = aBoxHalf;
 }
