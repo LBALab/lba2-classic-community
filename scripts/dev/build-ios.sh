@@ -133,6 +133,7 @@ version="$(read_key CFBundleVersion)"
 [ "$(read_key LSSupportsOpeningDocumentsInPlace)" = true ] || fail "LSSupportsOpeningDocumentsInPlace is not set"
 [ "$(read_key MinimumOSVersion)" = "$MIN_IOS" ] || fail "MinimumOSVersion is not $MIN_IOS"
 [ -f "$APP/AppIcon.png" ] || fail "no AppIcon.png"
+[ -f "$APP/ZillaSlab-OFL.txt" ] || fail "no ZillaSlab-OFL.txt"
 echo "Bundle checks passed: $APP"
 
 if [ "$SDK" = iphoneos ] && [ -z "$TEAM" ]; then

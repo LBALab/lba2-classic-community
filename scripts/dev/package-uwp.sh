@@ -50,6 +50,7 @@ PRODUCT_DESC="${PRODUCT_DESC:-A community source port of Little Big Adventure 2}
 rm -rf "$OUT" && mkdir -p "$STAGE"
 cp "$EXE" "$REPO_DIR/tools/uwp/AppxManifest.xml" "$STAGE/"
 cp -R "$REPO_DIR/tools/uwp/Assets" "$STAGE/"
+cp "$REPO_DIR/assets/fonts/OFL.txt" "$STAGE/ZillaSlab-OFL.txt" # the menu font's, inside the program
 python3 -I - "$STAGE/AppxManifest.xml" "$PACKAGE_VERSION" "$PRODUCT_NAME" "$PRODUCT_DESC" <<'EOF'
 import re, sys
 from xml.sax.saxutils import escape

@@ -87,8 +87,11 @@ if(IOS)
     set(LBA2_IOS_BUNDLE_IDENTIFIER "${LBA2_BUNDLE_IDENTIFIER}" CACHE STRING
         "iOS bundle ID; a free Apple ID team needs one no other team has registered")
     set(_LBA2_IOS_ICON ${CMAKE_BINARY_DIR}/packaging/AppIcon.png)
-    target_sources(${LBA2_EXECUTABLE_NAME} PRIVATE ${_LBA2_IOS_ICON})
-    set_source_files_properties(${_LBA2_IOS_ICON} PROPERTIES MACOSX_PACKAGE_LOCATION "")
+    # The menu font's licence goes beside it; the font is inside the program.
+    set(_LBA2_IOS_FONT_LICENCE ${CMAKE_BINARY_DIR}/packaging/ZillaSlab-OFL.txt)
+    configure_file(${CMAKE_SOURCE_DIR}/assets/fonts/OFL.txt ${_LBA2_IOS_FONT_LICENCE} COPYONLY)
+    target_sources(${LBA2_EXECUTABLE_NAME} PRIVATE ${_LBA2_IOS_ICON} ${_LBA2_IOS_FONT_LICENCE})
+    set_source_files_properties(${_LBA2_IOS_ICON} ${_LBA2_IOS_FONT_LICENCE} PROPERTIES MACOSX_PACKAGE_LOCATION "")
     set_target_properties(${LBA2_EXECUTABLE_NAME} PROPERTIES
         MACOSX_BUNDLE TRUE
         MACOSX_BUNDLE_INFO_PLIST ${CMAKE_BINARY_DIR}/packaging/Info.plist
