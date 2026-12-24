@@ -66,6 +66,10 @@ void Joystick_SetRightStick(S16 x, S16 y);
 // reach it. A run with a real pad open reports present whatever this says.
 void Joystick_SetVirtualPad(S32 present);
 
+// What a recording says JoystickIsPresent answered, over the machine's own pad and over the
+// `devices` pretending: 1 or 0. -1 puts the live answer back.
+void Joystick_SetReplayPresence(S32 present);
+
 // Human-readable controller name for the boot log, or "not detected".
 const char *JoystickGetName(void);
 

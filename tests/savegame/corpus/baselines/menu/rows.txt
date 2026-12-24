@@ -57,21 +57,32 @@ cfg MusicVolume: 127 -> 119
 cfg ReverseStereo: 0 -> 1
 cfg WaveVolume: 127 -> 119
 # Controls and camera
-rows Keys and buttons,Outdoors camera,Indoors camera,Movie camera
+rows Keys and buttons,Outdoors camera,Indoors camera,Movie camera,Invert mouse,Mouse speed,Invert stick,Stick speed
 ## right
 set cam_out=Auto
 set cam_in=Auto
 set movie_cam=Off
+set mouse_invert=Up/down
+set mouse_speed=5
 cfg AllCameras: 1 -> 0
 cfg FollowCamera: 0 -> 1
 cfg FollowCameraInterior: 0 -> 1
+cfg MouseInvertY: 0 -> 1
+cfg MouseSensitivityX: 4 -> 5
+cfg MouseSensitivityY: 4 -> 5
 ## left
 set cam_out=Auto
 set cam_in=Auto
 set movie_cam=Off
+set mouse_invert=Both
+set mouse_speed=3
 cfg AllCameras: 1 -> 0
 cfg FollowCamera: 0 -> 1
 cfg FollowCameraInterior: 0 -> 1
+cfg MouseInvertX: 0 -> 1
+cfg MouseInvertY: 0 -> 1
+cfg MouseSensitivityX: 4 -> 3
+cfg MouseSensitivityY: 4 -> 3
 # Advanced and reset
 rows Fix retail bugs,Ask before overwriting,More options,Console
 ## right
@@ -85,7 +96,7 @@ set ask_overwrite=Off
 cfg AskBeforeOverwriting: 1 -> 0
 cfg RetailFixes: 1 -> 0
 # More options
-rows cam_recenter_delay,cam_recenter_drift,cam_scene_carry,cam_zone_skip,cam_obstruct,cam_obstruct_hurry,cam_ground,cam_ground_clear,cam_manual_hold,cam_hold_angle,cam_zone_return,cam_zone_anchor,cam_zone_height,cam_world_anchor,cam_world_return,cam_ease_ms,cam_target_ms,cam_shot_blend_ms,mouse_confine,cam_mouse,cam_mouse_drag,cam_mouse_x,cam_mouse_y,cam_mouse_invert,cam_mouse_div,cam_smooth,cam_glide,pad_deadzone,cam_stick_analog,cam_stick_x,cam_stick_y,cam_stick_invert,cam_stick_max_x,cam_stick_max_y,gfx_renderer,gpu_texfilter,quality,gpuscene,gfx_fov,gfx_iso_view,gfx_picture_size,snd_cd,scene_keep,scene_keep_indoors,fix_retail,fix_found_obj_walk,fix_terrain_seams,fix_penguin_pickups,fix_wannies_clover,fix_shared_clover,fix_jetpack_turn,fix_bazaar_holomap,fix_exploits
+rows cam_recenter_delay,cam_recenter_drift,cam_scene_carry,cam_zone_skip,cam_obstruct,cam_obstruct_hurry,cam_ground,cam_ground_clear,cam_manual_hold,cam_hold_angle,cam_zone_return,cam_zone_anchor,cam_zone_height,cam_world_anchor,cam_world_return,cam_ease_ms,cam_target_ms,cam_shot_blend_ms,mouse_confine,cam_mouse,cam_mouse_drag,cam_mouse_x,cam_mouse_y,cam_mouse_invert_x,cam_mouse_invert,cam_mouse_div,cam_smooth,cam_glide,pad_deadzone,cam_stick_analog,cam_stick_x,cam_stick_y,cam_stick_invert_x,cam_stick_invert,cam_stick_max_x,cam_stick_max_y,gfx_renderer,gpu_texfilter,quality,gpuscene,gfx_fov,gfx_iso_view,gfx_picture_size,snd_cd,scene_keep,scene_keep_indoors,fix_retail,fix_found_obj_walk,fix_terrain_seams,fix_penguin_pickups,fix_wannies_clover,fix_shared_clover,fix_jetpack_turn,fix_bazaar_holomap,fix_exploits
 ## right
 set cam_recenter_delay=65
 set cam_recenter_drift=25
@@ -109,6 +120,7 @@ set cam_mouse=Off
 set cam_mouse_drag=Free orbit
 set cam_mouse_x=5
 set cam_mouse_y=5
+set cam_mouse_invert_x=On
 set cam_mouse_invert=On
 set cam_mouse_div=5
 set cam_smooth=3
@@ -117,6 +129,7 @@ set pad_deadzone=8500
 set cam_stick_analog=Off
 set cam_stick_x=6
 set cam_stick_y=6
+set cam_stick_invert_x=On
 set cam_stick_invert=On
 set cam_stick_max_x=37
 set cam_stick_max_y=11
@@ -166,6 +179,7 @@ cfg FollowCamZoneSkip: 1 -> 0
 cfg GamepadCamMaxAlpha: 10 -> 11
 cfg GamepadCamMaxBeta: 36 -> 37
 cfg GamepadCameraAnalog: 1 -> 0
+cfg GamepadCameraInvertX: 0 -> 1
 cfg GamepadCameraInvertY: 0 -> 1
 cfg GamepadCameraSensX: 5 -> 6
 cfg GamepadCameraSensY: 5 -> 6
@@ -178,6 +192,7 @@ cfg MouseCamera: 1 -> 0
 cfg MouseCameraDivisor: 4 -> 5
 cfg MouseCameraDrag: 1 -> 0
 cfg MouseConfine: 1 -> 2
+cfg MouseInvertX: 0 -> 1
 cfg MouseInvertY: 0 -> 1
 cfg MouseSensitivityX: 4 -> 5
 cfg MouseSensitivityY: 4 -> 5
@@ -217,6 +232,7 @@ set cam_mouse=Off
 set cam_mouse_drag=Free orbit
 set cam_mouse_x=3
 set cam_mouse_y=3
+set cam_mouse_invert_x=On
 set cam_mouse_invert=On
 set cam_mouse_div=3
 set cam_smooth=1
@@ -225,6 +241,7 @@ set pad_deadzone=7500
 set cam_stick_analog=Off
 set cam_stick_x=4
 set cam_stick_y=4
+set cam_stick_invert_x=On
 set cam_stick_invert=On
 set cam_stick_max_x=35
 set cam_stick_max_y=9
@@ -273,6 +290,7 @@ cfg FollowCamZoneSkip: 1 -> 0
 cfg GamepadCamMaxAlpha: 10 -> 9
 cfg GamepadCamMaxBeta: 36 -> 35
 cfg GamepadCameraAnalog: 1 -> 0
+cfg GamepadCameraInvertX: 0 -> 1
 cfg GamepadCameraInvertY: 0 -> 1
 cfg GamepadCameraSensX: 5 -> 4
 cfg GamepadCameraSensY: 5 -> 4
@@ -285,6 +303,7 @@ cfg MouseCamera: 1 -> 0
 cfg MouseCameraDivisor: 4 -> 3
 cfg MouseCameraDrag: 1 -> 0
 cfg MouseConfine: 1 -> 0
+cfg MouseInvertX: 0 -> 1
 cfg MouseInvertY: 0 -> 1
 cfg MouseSensitivityX: 4 -> 3
 cfg MouseSensitivityY: 4 -> 3

@@ -254,6 +254,11 @@ extern void FollowCamIsoShotTookView(void);
  * true for a single frame, however long the hero stays in the box. */
 extern S32 FollowCamInShotBox;
 
+/* The mouse and the right stick turn the camera left and right the other way. Up and down are
+ * MouseCameraInvertY and GamepadCameraInvertY, C_EXTERN.H. */
+extern S32 MouseCameraInvertX;
+extern S32 GamepadCameraInvertX;
+
 /* Settings. Read from the cfg by ReadConfigFile and written back by
  * WriteConfigFile (both PERSO.CPP); most are also console cvars. Defaults in
  * FOLLOWCAM_CFG.H. */

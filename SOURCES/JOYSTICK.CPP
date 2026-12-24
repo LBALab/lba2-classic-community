@@ -40,6 +40,7 @@ static S16 s_rstickX = 0;
 static S16 s_rstickY = 0;
 /* A pad the session is standing in for: a replayed one, or the `stick` command. */
 static S32 s_virtualPad = 0;
+static S32 s_replayPresence = -1; // Joystick_SetReplayPresence
 
 //***************************************************************************
 S32 JoystickDeadzone = LBA2_GAMEPAD_DEADZONE_DEFAULT;
@@ -484,6 +485,8 @@ void Joystick_SetVirtualPad(S32 present) {
     s_virtualPad = present ? 1 : 0;
 }
 
+void Joystick_SetReplayPresence(S32 present) { s_replayPresence = present; }
+
 //***************************************************************************
 // True if a gamepad *button* was newly pressed this frame -- face buttons,
 // Start/Back/Guide, shoulders, D-pad, or a stick-click. Excludes the analog
@@ -523,12 +526,14 @@ S32 JoystickIsPresent(void) {
 //***************************************************************************
 PlatformGamepadKind JoystickGetKind(void) {
     PlatformGamepadKind kind = PLATFORM_GAMEPAD_KIND_NONE;
+    if (s_replayPresence == 0)
+        return kind;
     if (s_pretend)
         kind = s_pretendKind;
     else if (s_gamepad != NULL)
         kind = g_platform.input.gamepad_kind(s_gamepad);
     // The session's stand-in is a pad of no kind in particular.
-    if (kind == PLATFORM_GAMEPAD_KIND_NONE && s_virtualPad)
+    if (kind == PLATFORM_GAMEPAD_KIND_NONE && (s_virtualPad || s_replayPresence == 1))
         kind = PLATFORM_GAMEPAD_KIND_OTHER;
     return kind;
 }

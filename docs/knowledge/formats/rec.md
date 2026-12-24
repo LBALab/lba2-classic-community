@@ -1,7 +1,7 @@
 ---
 type: Format
 title: Session recording file (.rec)
-description: One self-framing file per session, format 17 with a read floor of 9, a text header, both savegames as framed chunks, and a binary record stream indexed by input poll.
+description: One self-framing file per session, format 18 with a read floor of 9, a text header, both savegames as framed chunks, and a binary record stream indexed by input poll.
 status: draft
 equivalence: tested
 generated: { by: claude-code/claude-fable-5-1, at: 2026-09-09T16:00:00Z }
@@ -69,6 +69,7 @@ One flags byte per record, then a payload. The file comment at the top of RECORD
 - From format 17, poll flag `0x10` adds one byte after the clock delta when UI input changes: four direction bits plus bit `0x10` for console isolation. These samples retain the physical directions that the console removes from the gameplay key stream, so replay reproduces the UI release latch through opening and closing the console.
 - A record's length is known only to a reader that knows its type. The dispatch is therefore a whitelist, and a type the reader does not know loses the stream until the next sync marker, one every 64 polls.
 - A console command is stamped with the tick already recorded, so stream order is execution order. The keyframe carries its count since version 12, and versions 9 to 11 wrote exactly 23 fields. The device record carries no count and cannot grow.
+- From format 18 a `0x54` record says what is connected when it changes, one byte: bit 0 a pad, bit 1 a mouse. The start is the header's `input.present`. The menu shows and dims rows by both.
 - From format 15 every tick record is followed by a split record, `0x53`: the tick, then the world hash and the view hash, 64-bit each also under `LBA2_REC_HASH32`. The combined hash in the tick record is unchanged and stays the verdict; the split says which side moved, so a replay under different camera settings can say whether the game itself ran the same. The view side is the camera's own fields, `FollowCamera` and, from format 16, the hero's `WAS_DRAWN` and `DRAW_SHADOW` bits; the world side is everything else, and the combined hash's first mismatch is always the earlier of the two. Format 16 changed what the split means and nothing else, so a format 15 file is read whole, its split stepped over rather than compared, and the replay says it has none to compare.[^control-cpp]
 - A new record type costs four sites, and missing one fails a different way: the whitelist and the step-over chain in `replay_poll`, and the table and the decoder in `dump_recording.py`. A type registered in the chain alone works only when it happens to follow a sync marker, so a fixture for a new type wants records on both sides of a marker. Nothing in the stream may be sized from the live build.
 
@@ -84,6 +85,7 @@ Grouped by prefix. A compared line is diffed against the live run when a replay 
 | `numeric.` | `rng`, `long_double_bits`, `digest` | compared: the arithmetic and the digest set a replay has to agree with |
 | `data.` | `master` | compared: the data lineage |
 | `input.` | `keyboard` | installed: the device the player was last on |
+| `input.` | `present` | installed: a pad (1) and a mouse (2) connected; before format 18 absent, and left to the live run |
 | `input.` | `menu_suppressed` | installed: UI directions waiting for release at the recording's first poll |
 | `setup.` | `cube` | compared: the scene the session began in, and below zero the reader's cue that it began at a fresh boot |
 | `setup.` | `snapshot`, `reloaded`, `reload_clock` | installed: how the session started, acted on rather than matched |
@@ -104,7 +106,7 @@ Three cases, kept apart on purpose.[^record-cpp]
 | adds a record type or optional poll field | `REC_VERSION` only | an older recording reads as it always did; an older build refuses the newer file outright, because it cannot step over an unknown type or payload |
 | changes what the engine computes | neither | the format still means what it meant; the `numeric.` lines report the difference per recording |
 
-Current values: `REC_VERSION` 17, `REC_VERSION_MIN` 9, `CONTROL_DIGEST_VERSION` 2. The last is the set of fields hashed, declared as `numeric.digest`; an unknown higher value is refused and every known lower one is reproduced, because fields are appended and never interleaved. Version 12 changed a meaning and left the floor at 9 on purpose: only a mouse-camera session reads differently, and no such session had ever replayed clean. Version 16 changed the split's meaning and left the floor too, because the reader tells the two apart: it compares the split only from 16 and steps over a format 15 one.
+Current values: `REC_VERSION` 18, `REC_VERSION_MIN` 9, `CONTROL_DIGEST_VERSION` 2. The last is the set of fields hashed, declared as `numeric.digest`; an unknown higher value is refused and every known lower one is reproduced, because fields are appended and never interleaved. Version 12 changed a meaning and left the floor at 9 on purpose: only a mouse-camera session reads differently, and no such session had ever replayed clean. Version 16 changed the split's meaning and left the floor too, because the reader tells the two apart: it compares the split only from 16 and steps over a format 15 one.
 
 # What it does not tell you
 

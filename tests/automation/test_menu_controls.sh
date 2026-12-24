@@ -3,11 +3,15 @@
 # its keys from play. `menu_system 1` makes Options open the hub; Controls and camera is the row
 # below Sound.
 #
-#   1. Enter opens the page; Keys and buttons, Outdoors camera, Indoors camera and Movie camera
-#      come round, each saying its help (MENU_HELP.TSV).
+#   1. Enter opens the page; Keys and buttons, the three cameras, and the invert and speed rows of
+#      the mouse and of the stick come round, each saying its help (MENU_HELP.TSV). Without the
+#      Auto camera those four say what they need and take no key; the stick's need a pad as well,
+#      and light up as one is plugged in. With no mouse, the mouse's are not there.
 #   2. Outdoors camera steps Original, Auto and back, Indoors camera to Auto and Movie camera
 #      off, as today's Camera and Advanced options rows do, and lba2.cfg keeps each under
 #      today's keys (FollowCamera, FollowCameraInterior, AllCameras).
+#      Invert steps through Off, Up/down, Left/right and Both; a speed sets both axes, goes round, shows Custom while they
+#      differ, and joins them on a step. The two devices keep values of their own.
 #   3. Enter on Keys and buttons opens today's Controller page, which takes the keys until Esc
 #      leaves it, back on the Controls and camera page with the cursor where it was. A capture
 #      armed before is taken on the Controller page: the frame shown is the frame drawn, and it
@@ -35,13 +39,15 @@ trap 'rm -f "$OUT" "${shot:-}" "${today:-}" "${out:-}"; _lib_cleanup' EXIT # and
 # settled. A walk is a script of its own, for a menu one of the commands opens (`ui`): that
 # command holds the commands' script until the menu closes, and the walk steps through it.
 # MENU=0 runs today's menu instead.
+# What is connected is said here, not found: a phone has no mouse until one moves.
+DEVICES="devices pad none; devices mouse present"
 play() {
     local walkargs=()
     [ -n "${4:-}" ] && walkargs=(--exec "$4")
     rm -f "$LOG" "$CFG"
     timeout "$LBA2_TEST_TIMEOUT" "$LBA2_BIN" --headless --no-autosave --language "$2" \
         --resolution "$1" --vsync on ${NO_PACE[@]+"${NO_PACE[@]}"} --load "$(engine_path "$SAVE")" \
-        --exec-at 60 "menutrace 1; menu_system ${MENU:-1}; $3" ${walkargs[@]+"${walkargs[@]}"} --fixed-dt 16 --tick 400 --exit >"$OUT" 2>&1 \
+        --exec-at 60 "menutrace 1; menu_system ${MENU:-1}; $DEVICES; $3" ${walkargs[@]+"${walkargs[@]}"} --fixed-dt 16 --tick 400 --exit >"$OUT" 2>&1 \
         || fail "run '$3' at $1 in $2 returned non-zero"
     ! grep -q -- '--language: invalid' "$OUT" || fail "--language $2 was refused"
     [ "${MENU:-1}" = 1 ] || return 0
@@ -89,13 +95,33 @@ events() {
 # 1. The page's rows, Down held until it comes round, and the hub's help for the page.
 play 640x480 English "$OPEN; key down 60; waitfor menu $PAGE; $BACK"
 rows=$(walk | paste -sd, -)
-want="Outdoors camera,Indoors camera,Movie camera,Keys and buttons"
+want="Outdoors camera,Indoors camera,Movie camera,Invert mouse,Mouse speed,Invert stick,Stick speed,Keys and buttons"
 [ "$rows" = "$want" ] || fail "the page's rows came '$rows', want '$want'"
 grep -qF "menu: say $(help_en MENU_HELP_CONTROLS_CAMERA)" "$LOG" || fail "the hub's row did not say MENU_HELP_CONTROLS_CAMERA"
 says "Keys and buttons" MENU_HELP_KEYS_BUTTONS
 says "Outdoors camera" MENU_HELP_CAM_OUT
 says "Indoors camera" MENU_HELP_CAM_IN
 says "Movie camera" MENU_HELP_MOVIE_CAM
+says "Invert mouse" MENU_HELP_NEEDS_AUTO_CAMERA
+# Mouse speed and Stick speed need the same: the line stays up, and is not said again.
+says "Invert stick" MENU_HELP_NEEDS_PAD_AUTO_CAMERA
+# With the Auto camera the mouse's rows say what they do, and with a pad the stick's.
+play 640x480 English "cam_follow 1; $OPEN; key down 60; waitfor menu $PAGE; $BACK"
+says "Invert mouse" MENU_HELP_INVERT_MOUSE
+says "Mouse speed" MENU_HELP_MOUSE_SPEED
+says "Invert stick" MENU_HELP_NEEDS_PAD_AUTO_CAMERA
+play 640x480 English "cam_follow 1; devices pad nintendo; $OPEN; key down 60; waitfor menu $PAGE; $BACK"
+says "Invert stick" MENU_HELP_INVERT_STICK
+says "Stick speed" MENU_HELP_STICK_SPEED
+play 640x480 English "devices mouse none; $OPEN; key down 60; waitfor menu $PAGE; $BACK"
+rows=$(walk | paste -sd, -)
+want="Outdoors camera,Indoors camera,Movie camera,Invert stick,Stick speed,Keys and buttons"
+[ "$rows" = "$want" ] || fail "with no mouse the page's rows came '$rows', want '$want'"
+# A device whose camera is switched off on More options has no rows.
+play 640x480 English "cam_mouse 0; cam_stick_analog 0; $OPEN; key down 60; waitfor menu $PAGE; $BACK"
+rows=$(walk | paste -sd, -)
+want="Outdoors camera,Indoors camera,Movie camera,Keys and buttons"
+[ "$rows" = "$want" ] || fail "with neither turning the camera the page's rows came '$rows', want '$want'"
 
 # 2. Right, Left, Right on Outdoors camera, Right on Indoors camera, Enter on Movie camera.
 play 640x480 English "$OPEN; $(to down "Outdoors camera")$(step right)$(step left)$(step right)\
@@ -105,6 +131,33 @@ want="cam_out=Auto,cam_out=Original,cam_out=Auto,cam_in=Auto,movie_cam=Off"
 for kv in "FollowCamera: 1" "FollowCameraInterior: 1" "AllCameras: 0"; do
     cfg_has "$kv" || fail "lba2.cfg does not hold $kv"
 done
+# The camera rows, from the bottom of the page up. Stick speed is 5 on a fresh install, Mouse
+# speed 4; the stick's axes are set apart first.
+UP="$(to up "Stick speed")"
+play 640x480 English "cam_follow 1; devices pad xbox; cam_stick_y 9; $OPEN; $UP$(step right)$(step right)\
+$(to up "Invert stick")$(step right)$(step right)$(step right)$(step right)$(step left)$BACK"
+want="stick_speed=5,stick_speed=6,stick_invert=Up/down,stick_invert=Left/right,stick_invert=Both,stick_invert=Off,stick_invert=Both"
+[ "$(sets)" = "$want" ] || fail "the stick rows set '$(sets)', want '$want'"
+for kv in "GamepadCameraSensX: 6" "GamepadCameraSensY: 6" "GamepadCameraInvertX: 1" "GamepadCameraInvertY: 1" \
+    "MouseSensitivityX: 4" "MouseInvertX: 0" "MouseInvertY: 0"; do
+    cfg_has "$kv" || fail "lba2.cfg does not hold $kv"
+done
+play 640x480 English "cam_follow 1; $OPEN; $(to up "Stick speed")$(to up "Invert stick")$(to up "Mouse speed")\
+$(step left)$(step left)$(step left)$(step left)$(step enter)$(to up "Invert mouse")$(step enter)$(step enter)$BACK"
+want="mouse_speed=3,mouse_speed=2,mouse_speed=1,mouse_speed=10,mouse_speed=1,mouse_invert=Up/down,mouse_invert=Left/right"
+[ "$(sets)" = "$want" ] || fail "the mouse rows set '$(sets)', want '$want'"
+for kv in "MouseSensitivityX: 1" "MouseSensitivityY: 1" "MouseInvertX: 1" "MouseInvertY: 0" \
+    "GamepadCameraSensX: 5" "GamepadCameraInvertX: 0" "GamepadCameraInvertY: 0"; do
+    cfg_has "$kv" || fail "lba2.cfg does not hold $kv"
+done
+# Dimmed they take no key: without a pad, then with one but the Original camera. A pad plugged
+# in on the open page lights the stick's rows, and one pulled out dims them.
+play 640x480 English "cam_follow 1; $OPEN; $UP$(step right)$(step enter)devices pad playstation; $(step right)\
+devices pad none; $(step right)$BACK"
+[ "$(sets)" = "stick_speed=6" ] || fail "Stick speed with a pad coming and going set '$(sets)', want 'stick_speed=6'"
+play 640x480 English "cam_follow 0; devices pad xbox; $OPEN; $UP$(step right)$(to up "Invert stick")$(step right)\
+$(to up "Mouse speed")$(step right)$(to up "Invert mouse")$(step enter)$BACK"
+[ -z "$(sets)" ] || fail "with the Original camera the mouse and stick rows set '$(sets)'"
 
 # 3. Enter on Keys and buttons, with a capture armed, and Down to Configure keyboard: the
 #    Controller page takes the capture and closes, as Esc would. Then Down on Controls and
@@ -153,4 +206,4 @@ for spot in 640x480:EN 1920x1080:EN 1920x1080:FR 1920x1080:DE 1920x1080:SP 1920x
     captures=$((captures + 1))
 done
 
-pass "the page's rows come round saying their help, the camera rows step and lba2.cfg keeps them, Keys and buttons opens today's Controller page and comes back, $captures captures"
+pass "the page's rows come round saying their help, the camera, mouse and stick rows step and lba2.cfg keeps them, dimmed ones take no key, Keys and buttons opens today's Controller page and comes back, $captures captures"
