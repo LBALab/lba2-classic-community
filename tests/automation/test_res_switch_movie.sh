@@ -7,7 +7,9 @@
 #
 #   1. A movie previewed over a scene at 640x480 and switched to 1280x720 shows, frame for frame,
 #      what it shows when the game runs at 1280x720 from the start, and play goes on after it.
-#   2. New Game's intro takes the change too.
+#   2. Changed and changed back between two frames, the size is the same but Log is not: the movie
+#      goes on in the new one.
+#   3. New Game's intro takes the change too.
 #
 # Local-only: needs retail data with its movies and a build; skips cleanly otherwise.
 # Tier: medium
@@ -38,12 +40,22 @@ movie switched 640x480 "resolution 1280x720" \
     || fail "changing the size while the movie played ended the run: $(tail -1 "$tmp/switched.out")"
 grep -q "^\[control\] Resolution: 1280x720" "$tmp/switched.out" || fail "the movie refused the change"
 frames=0
-for f in "$tmp/plain"/*.png; do
-    [ -f "$f" ] || fail "no frame of the movie was dumped"
-    cmp -s "$f" "$tmp/switched/$(basename "$f")" \
-        || fail "frame $(basename "$f") after the change is not the one the movie shows at 1280x720"
-    frames=$((frames + 1))
-done
+# same <name> <plain name> <size>: every frame of the one movie is the other's.
+same() {
+    for f in "$tmp/$2"/*.png; do
+        [ -f "$f" ] || fail "no frame of the movie was dumped"
+        cmp -s "$f" "$tmp/$1/$(basename "$f")" \
+            || fail "$1: frame $(basename "$f") after the change is not the one the movie shows at $3"
+        frames=$((frames + 1))
+    done
+}
+same switched plain 1280x720
+
+movie small 640x480 status || fail "the movie at 640x480 from the start failed: $(tail -1 "$tmp/small.out")"
+movie back 640x480 "resolution 1280x720; resolution 640x480" \
+    || fail "changing the size and back while the movie played ended the run: $(tail -1 "$tmp/back.out")"
+grep -q "^\[control\] Resolution: 640x480" "$tmp/back.out" || fail "the movie refused the change back"
+same back small 640x480
 
 mkdir -p "$tmp/fresh"
 seed_menu_save_dir "$tmp/fresh" fresh
@@ -56,4 +68,4 @@ grep -q "modal: PlayAcf 'INTRO'" "$tmp/intro.out" || fail "New Game played no in
 grep -q "^\[control\] Resolution: 1280x720" "$tmp/intro.out" \
     || fail "New Game's intro refused the change: $(grep -m1 'Not now' "$tmp/intro.out")"
 
-pass "$frames frames after the change are the ones at 1280x720, and New Game's intro takes it too"
+pass "$frames frames after a change are the ones a movie shows at that size, and New Game's intro takes it too"

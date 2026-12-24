@@ -300,8 +300,11 @@ static void ReadNextVideoFrame(smk smkObject, U8 *destOrigin, U32 destStride, S3
 
 /* Where a movie's picture goes in Log, for the render size it was worked out
    at. The size can change while the movie plays (the console's `resolution`),
-   and Res_Switch makes a new Log, so none of this outlives a switch. */
+   and Res_Switch makes a new Log, so none of this outlives a switch. The Log
+   is kept as well as the size: a change there and back, or one that failed and
+   was undone, leaves a new Log at the old size. */
 typedef struct {
+    U8 *log;
     U32 screenW, screenH;
     S32 dstW, dstH;
     U8 *origin;
@@ -321,13 +324,14 @@ typedef struct {
    identical 640×400 layout at 640×480.
 
    Returns TRUE when it laid the picture out, for the first time or because the
-   render size is no longer the rectangle's: the frame showing is then to be
-   drawn. */
+   render size or Log is no longer the rectangle's: the frame showing is then to
+   be drawn. */
 static S32 LayOutMovie(T_MOVIE_RECT *rect) {
-    if (rect->screenW == ModeDesiredX && rect->screenH == ModeDesiredY)
+    if (rect->log == (U8 *)Log && rect->screenW == ModeDesiredX && rect->screenH == ModeDesiredY)
         return FALSE;
 
     S32 x0, y0;
+    rect->log = (U8 *)Log;
     rect->screenW = ModeDesiredX;
     rect->screenH = ModeDesiredY;
     Video_ComputeCineRect((S32)ModeDesiredX, (S32)ModeDesiredY, VideoFullScreen,
@@ -604,7 +608,7 @@ S32 PlayAcf(const char *name) {
             ResumeVideoAudio();
         }
 
-        T_MOVIE_RECT rect = {0, 0, 0, 0, NULL};
+        T_MOVIE_RECT rect = {NULL, 0, 0, 0, 0, NULL};
         LayOutMovie(&rect);
 
         U8 *pal = NULL;
