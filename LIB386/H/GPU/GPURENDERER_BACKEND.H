@@ -90,10 +90,10 @@ typedef struct GpuDrawParams {
     // page, a byte offset. An object's texture is a window inside its page
     // (PtrMap = page + offset); a texel is page[offset + wrapped index].
     float texOffset;
-    // The ground's texture is in tiles of this many texels (16), each a
-    // triangle's whole texture, and the smoothing keeps to a texel's own
-    // tile; 0 for any other texture.
-    float groundTile;
+    // 1 for the ground's textured triangles: the smoothing keeps inside each
+    // one's piece of the texture, which its vertices carry (GpuVertex UMin to
+    // BoxHalf); 0 for any other polygon, whose vertices leave those unset.
+    float ground;
     // Rows (engine pixels) the vertices are drawn below their YE: a half for
     // Fill_Poly's polygons (GPU_POLY_ROW_SHIFT in GPURENDERER.CPP); 0 for a
     // quad laid round the pixels it covers.
@@ -101,10 +101,10 @@ typedef struct GpuDrawParams {
 } GpuDrawParams;
 
 //──────────────────────────────────────────────────────────────────────────
-// Packed per-vertex payload the common layer builds for a batch. Matches the
-// 14-byte stride the GL backend consumes: XE, YE, MapU, MapV, Light, ZO,
-// RepMask (Pt_W and the realigned RepMask layout of Struc_Point are folded
-// away by the packer).
+// Packed per-vertex payload the common layer builds for a batch, consumed as
+// it is by the GL backend: XE, YE, MapU, MapV, Light, ZO, RepMask (Pt_W and
+// the realigned RepMask layout of Struc_Point are folded away by the packer),
+// then a ground triangle's piece of the texture.
 #pragma pack(push, 1)
 typedef struct GpuVertex {
     S16 XE;      ///< Screen coordinate X
@@ -114,6 +114,14 @@ typedef struct GpuVertex {
     U16 Light;   ///< Intensity (0.8.0)
     U16 ZO;      ///< Normalized Z (GET_ZO)
     U16 RepMask; ///< Texture repeat mask
+    // Set in a ground batch only (GpuDrawParams.ground), the same in a
+    // triangle's three vertices: the box its texture coordinates span, in
+    // MapU's units, and the half of the box the triangle fills.
+    U16 UMin;
+    U16 VMin;
+    U16 UMax;
+    U16 VMax;
+    U16 BoxHalf; ///< 0 the whole box; 1 to 4 the half without the corner at UMin VMin, UMax VMin, UMin VMax, UMax VMax
 } GpuVertex;
 #pragma pack(pop)
 

@@ -8,10 +8,10 @@
 // time from the GLSL sources in SHADERS/; the embedded blobs are
 // catalogued below and the matching format is selected per device.
 //
-// Vertex data arrives packed as the GL backend's 14-byte GpuVertex. SDL3 GPU
+// Vertex data arrives packed as the GL backend's GpuVertex. SDL3 GPU
 // has no 16-bit integer vertex formats, so the frame's fresh vertices are
-// repacked to the 28-byte float layout the shaders declare (vec2/vec2/
-// float/float/float) and appended to a CPU arena. The batches are uploaded in
+// repacked to the float layout the shaders declare (vec2/vec2/float/float/
+// float/vec4/float) and appended to a CPU arena. The batches are uploaded in
 // one copy pass and replayed in one render pass when a texture upload or the
 // present closes the target pass; uploading per batch instead would recycle
 // the vertex buffer on every copy pass and make SDL allocate GPU buffers
@@ -90,7 +90,8 @@ static const S3ShaderBlob s3Dxil[] = {
 // Layout constants
 //──────────────────────────────────────────────────────────────────────────
 #define S3_BATCH_MAX_VERTS 4096
-#define S3_VERTEX_STRIDE 28 /* 7 floats: pos.xy, uv, light, z, repmask */
+#define S3_VERTEX_FLOATS 12 /* pos.xy, uv, light, z, repmask, uv box, box half */
+#define S3_VERTEX_STRIDE (S3_VERTEX_FLOATS * 4)
 
 #define S3_CLUT_PIPELINE_COUNT 12 /* 3 depth-test modes x 2 writes x 2 blends */
 
@@ -119,13 +120,13 @@ typedef struct S3GpuParams {
     float blendLogH;
     float blendDstW;
     float blendDstH;
-    float flatRow;    /* mode 0: >= 0 pins the CLUT row, -1 = light-derived */
-    float fogRow;     /* modes 2, 4: the fog fillers' palette row, -1 = none */
-    float dither;     /* 1 = the dithered Gouraud types' ordered dither */
-    float texOffset;  /* textured modes: the texture's start in its atlas page */
-    float groundTile; /* mode 0: the ground's tile size in texels, 0 = none */
-    float targetH;    /* the scene target's height, for the dither's and TRAME's rows */
-    float padEnd[2];  /* struct size stays a 16-byte multiple for SDL */
+    float flatRow;   /* mode 0: >= 0 pins the CLUT row, -1 = light-derived */
+    float fogRow;    /* modes 2, 4: the fog fillers' palette row, -1 = none */
+    float dither;    /* 1 = the dithered Gouraud types' ordered dither */
+    float texOffset; /* textured modes: the texture's start in its atlas page */
+    float ground;    /* mode 0: 1 = the ground, smoothed inside each triangle's piece */
+    float targetH;   /* the scene target's height, for the dither's and TRAME's rows */
+    float padEnd[2]; /* struct size stays a 16-byte multiple for SDL */
 } S3GpuParams;
 
 /* Present params. Must match the std140 PresentParams block in
@@ -392,7 +393,7 @@ static SDL_GPUGraphicsPipeline *S3_CreateClutPipeline(SDL_GPUShader *vs,
                                                       S32 depthTest,
                                                       S32 depthWrite, S32 blend) {
     SDL_GPUVertexBufferDescription vbd;
-    SDL_GPUVertexAttribute attrs[5];
+    SDL_GPUVertexAttribute attrs[7];
     SDL_GPUVertexInputState vin;
     SDL_GPUColorTargetBlendState blendState;
     SDL_GPUColorTargetDescription ctd;
@@ -429,12 +430,20 @@ static SDL_GPUGraphicsPipeline *S3_CreateClutPipeline(SDL_GPUShader *vs,
     attrs[4].buffer_slot = 0;
     attrs[4].format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT; /* RepMask */
     attrs[4].offset = 24;
+    attrs[5].location = 5;
+    attrs[5].buffer_slot = 0;
+    attrs[5].format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4; /* UMin to VMax */
+    attrs[5].offset = 28;
+    attrs[6].location = 6;
+    attrs[6].buffer_slot = 0;
+    attrs[6].format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT; /* BoxHalf */
+    attrs[6].offset = 44;
 
     SDL_zero(vin);
     vin.vertex_buffer_descriptions = &vbd;
     vin.num_vertex_buffers = 1;
     vin.vertex_attributes = attrs;
-    vin.num_vertex_attributes = 5;
+    vin.num_vertex_attributes = 7;
 
     S3_FillBlendState(&blendState, blend);
     /* The color target's alpha carries the destination palette index (the
@@ -1857,7 +1866,7 @@ static S32 S3_EnsureFrameVerts(U32 extra) {
     while (cap < need) {
         cap *= 2;
     }
-    grown = (float *)realloc(s_frameVerts, (size_t)cap * 7 * sizeof(float));
+    grown = (float *)realloc(s_frameVerts, (size_t)cap * S3_VERTEX_STRIDE);
     if (grown == NULL) {
         return FALSE;
     }
@@ -2163,12 +2172,12 @@ static void S3_DrawTriangles(const GpuVertex *verts, U32 vertexCount,
         return;
     }
 
-    /* Repack the 14-byte packed vertex into the float layout the shaders
+    /* Repack the packed vertex into the float layout the shaders
        consume (SDL3 GPU has no 16-bit integer vertex formats). */
     first = s_frameVertCount;
     for (i = 0; i < vertexCount; i++) {
         const GpuVertex *v = &verts[i];
-        float *o = &s_frameVerts[(first + i) * 7];
+        float *o = &s_frameVerts[(first + i) * S3_VERTEX_FLOATS];
         o[0] = (float)v->XE;
         o[1] = (float)v->YE;
         o[2] = (float)v->MapU;
@@ -2176,6 +2185,11 @@ static void S3_DrawTriangles(const GpuVertex *verts, U32 vertexCount,
         o[4] = (float)v->Light;
         o[5] = (float)v->ZO;
         o[6] = (float)v->RepMask;
+        o[7] = (float)v->UMin;
+        o[8] = (float)v->VMin;
+        o[9] = (float)v->UMax;
+        o[10] = (float)v->VMax;
+        o[11] = (float)v->BoxHalf;
     }
     s_frameVertCount += vertexCount;
 
@@ -2213,7 +2227,7 @@ static void S3_DrawTriangles(const GpuVertex *verts, U32 vertexCount,
     cmd->params.fogRow = params->fogRow;
     cmd->params.dither = params->dither;
     cmd->params.texOffset = params->texOffset;
-    cmd->params.groundTile = params->groundTile;
+    cmd->params.ground = params->ground;
     cmd->params.targetH = (float)s_targetH;
     cmd->params.padEnd[0] = 0.0f;
     cmd->params.padEnd[1] = 0.0f;

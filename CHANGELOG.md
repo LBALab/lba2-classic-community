@@ -25,6 +25,12 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   game zooms up from its picture as in software. The quick save and quick load
   lists show the scene behind them again instead of black.
 
+- With texture smoothing on, the OpenGL and SDL3 GPU renderers no longer draw
+  near-black specks and thin lines at the edges of the outdoor ground's cells,
+  most seen in the Desert's sand. The ground's textures are smoothed evenly too,
+  where a hard step showed every sixteenth texel
+  ([#960](https://github.com/LBALab/lba2-classic-community/issues/960)).
+
 - The console's `framedump <folder>` writes every frame shown as a PNG, fades and
   menus included, to look at something too quick to see.
 
