@@ -1420,7 +1420,7 @@ void InsertTriangle(U8 type, T_POLY_HEADER *header, void **poly, U32 *polyOffset
             // | ZFar | Poly Number |
             Off_Sort[0] = (zFar << 16) | (Nb_Sort & 0xFFFF);
 
-            U32 polyType = header->TypePoly << 26;
+            U32 polyType = (U32)header->TypePoly << 26;
             if (type == 2) {
                 polyType |= 0b10 << 24; // Bit environment
             }
@@ -1454,11 +1454,11 @@ void InsertQuad(U8 type, T_POLY_HEADER *header, void **poly, U32 *polyOffset) {
         if (TestVisible(poly3)) {
             STRUC_POLY4_LIGHT *poly4 = (STRUC_POLY4_LIGHT *)*poly;
 
-            S16 zFar = TestZFar4(poly3);
+            U32 zFar = TestZFar4(poly3);
 
             TYPE_PT p4 = Obj_ListProjectedPoints[poly4->P4];
             if (p4.X != -0x8000 || p4.Y != -0x8000) {
-                U32 polyType = (header->TypePoly << 26);
+                U32 polyType = ((U32)header->TypePoly << 26);
                 if (type == 2) {
                     polyType |= (0b11 << 24); // Bit quad+environment
                 } else {
