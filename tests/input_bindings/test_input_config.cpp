@@ -29,6 +29,11 @@
  *   - The pad half of both. The guard reasons about what ReadGamepadConfig is
  *     going to install, so it is only sound while that prediction holds and
  *     while a pad binding written out is the one that comes back.
+ *
+ *   - Keys by name (KEY_NAMES.H). A binding may name its key; the file is
+ *     written with the number first and the name in a comment, so a reader of
+ *     numbers alone gets the same keys out of it. A value that is no key warns
+ *     and gives the default, as a missing one does.
  */
 #include <cstdio>
 #include <cstdlib>
@@ -41,6 +46,7 @@
 #include <SYSTEM/INPUT.H> // Input, GetInput, ClearNoRepeatInput
 #include <SYSTEM/KEYBOARD.H>
 #include <SYSTEM/KEYBOARD_KEYS.H> // K_*
+#include <SYSTEM/LOG.H>
 #include <SYSTEM/TIMER.H>
 
 #include "INPUT.H" // SOURCES/INPUT.H
@@ -383,6 +389,133 @@ void CheckEmbeddedGamepadDefaults(void) {
     for (unsigned n = 0; n < sizeof(slots) / sizeof(slots[0]); ++n)
         CHECK(GamepadKeys[slots[n]].Key1 == overrides[n], "explicit slot %d overrides the compiled layout", slots[n]);
     CHECK(GamepadKeys[13].Key2 == K_GAMEPAD_RSTICK_BTN, "explicit secondary dodge override survives loading");
+}
+
+// --- 6. Keys by name ---------------------------------------------------------
+int g_warnings = 0;
+std::string g_lastWarning;
+
+void CountWarnings(const char *line, LogSeverity sev, LogLineKind) {
+    if (sev == LOG_WARN) {
+        g_warnings++;
+        g_lastWarning = line;
+    }
+}
+
+void LoadPad(void) {
+    ScribblePad();
+    ReadGamepadConfig();
+}
+
+std::string CfgContents(void) {
+    std::string contents;
+    FILE *f = std::fopen(kCfgPath, "rb");
+    if (f) {
+        char chunk[4096];
+        size_t count;
+        while ((count = std::fread(chunk, 1, sizeof chunk, f)) > 0)
+            contents.append(chunk, count);
+        std::fclose(f);
+    }
+    return contents;
+}
+
+void CheckKeysByName(void) {
+    g_warnings = 0;
+    LoadCfg("WinMode: 1\n"
+            "Input0_1: W\nInput0_2: kp_8\n"
+            "Input3_1: 79\nInput3_2: NONE\n"
+            "Input7_1: ENTER ; a comment of the player's\n"
+            "Input8_1= 26 ; UP\n"
+            "Input25_1: 2\nInput26_1: KEY_2\n"
+            "Gamepad7: PAD_LSTICK_UP\nGamepad8: 1025\nGamepad8_2: pad-x\nGamepad13: NONE\n");
+    LoadPad();
+    CHECK(DefKeys[0].Key1 == K_W && DefKeys[0].Key2 == K_NUMPAD_8, "keyboard names are read");
+    CHECK(DefKeys[3].Key1 == K_RIGHT && DefKeys[3].Key2 == 0, "a number and NONE are read side by side");
+    CHECK(DefKeys[7].Key1 == K_ENTER, "a comment after a name is no part of it");
+    CHECK(DefKeys[8].Key1 == 26, "the value decides, not the name in the comment");
+    CHECK(DefKeys[25].Key1 == 2 && DefKeys[26].Key1 == K_2, "a digit is a scancode, KEY_2 the key");
+    CHECK(DefKeys[1].Key1 == DefKeysDefault95[1].Key1, "a key the file does not hold keeps its default");
+    CHECK(GamepadKeys[7].Key1 == K_GAMEPAD_LSTICK_UP && GamepadKeys[8].Key1 == K_GAMEPAD_B &&
+              GamepadKeys[8].Key2 == K_GAMEPAD_X && GamepadKeys[13].Key1 == 0,
+          "pad names are read");
+    CHECK(InputFromHolding(K_W) == (I_UP | I_ACTION_ALWAYS), "a named key reaches the folded table");
+    CHECK(g_warnings == 0, "nothing here is wrong, yet: %s", g_lastWarning.c_str());
+
+    // Out again, over the player's own spelling, and in once more.
+    T_DEF_KEY keys[MAX_INPUT_SLOTS], pad[MAX_INPUT_SLOTS];
+    std::memcpy(keys, DefKeys, sizeof keys);
+    std::memcpy(pad, GamepadKeys, sizeof pad);
+    DefFileBufferBeginBatch();
+    WriteInputConfig();
+    WriteGamepadConfig();
+    DefFileBufferEndBatch();
+    const std::string contents = CfgContents();
+    CHECK(contents.find("Input0_1: 26 ; W\r\n") != std::string::npos, "the number comes first, then the name");
+    CHECK(contents.find("Input3_2: 0 ; NONE\r\n") != std::string::npos, "an unbound key says so");
+    CHECK(contents.find("Input25_1: 2\r\n") != std::string::npos, "a scancode with no name is a number alone");
+    CHECK(contents.find("Gamepad7: 1039 ; PAD_LSTICK_UP\r\n") != std::string::npos, "the pad's are written alike");
+
+    OpenCfg();
+    ScribbleBindings();
+    ReadInputConfig();
+    LoadPad();
+    CHECK(!std::memcmp(keys, DefKeys, sizeof keys) && !std::memcmp(pad, GamepadKeys, sizeof pad),
+          "bindings by name survive the write/read round trip");
+
+    // What a build from before the names does with the file: every key as an integer.
+    for (int n = 0; n < MAX_INPUT_SLOTS; n++) {
+        CHECK((U32)DefFileBufferReadValue(Line("Input%d_1", n).c_str()) == keys[n].Key1 &&
+                  (U32)DefFileBufferReadValue(Line("Input%d_2", n).c_str()) == keys[n].Key2 &&
+                  (U32)DefFileBufferReadValue(Line("Gamepad%d", n).c_str()) == pad[n].Key1 &&
+                  (U32)DefFileBufferReadValue(Line("Gamepad%d_2", n).c_str()) == pad[n].Key2,
+              "slot %d: a reader of numbers gets other keys out of the file", n);
+    }
+}
+
+// --- 7. Values that are no key ------------------------------------------------
+void CheckBadKeyValues(void) {
+    const char *const bad[] = {"SPACEBAR", "-1", "1280", "99999", "0x52", "82x"};
+    for (unsigned i = 0; i < sizeof(bad) / sizeof(bad[0]); i++) {
+        g_warnings = 0;
+        LoadCfg(Line("WinMode: 1\nInput7_1: %s\nInput7_2: 0\nInput0_1: W\nGamepad7_2: %s\n", bad[i], bad[i]));
+        LoadPad();
+        CHECK(DefKeys[7].Key1 == DefKeysDefault95[7].Key1 && DefKeys[7].Key2 == 0 && DefKeys[0].Key1 == K_W,
+              "\"%s\" gives that key's default and no other", bad[i]);
+        CHECK(GamepadKeys[7].Key2 == GamepadKeysDefault[7].Key2, "\"%s\" gives the pad key's default", bad[i]);
+        CHECK(g_warnings == 2, "\"%s\": %d warnings for two bad values", bad[i], g_warnings);
+        CHECK(g_lastWarning.find("Gamepad7_2") != std::string::npos && g_lastWarning.find(bad[i]) != std::string::npos,
+              "the warning names the key and its value: %s", g_lastWarning.c_str());
+    }
+
+    // An empty value is a missing one, as it always was.
+    g_warnings = 0;
+    LoadCfg("WinMode: 1\nInput7_1:\nInput7_2: ; NONE\n");
+    CHECK(DefKeys[7].Key1 == DefKeysDefault95[7].Key1 && DefKeys[7].Key2 == DefKeysDefault95[7].Key2 && !g_warnings,
+          "an empty value is the default, without a warning");
+
+    // A limit of the caller's own: the console's key has to be a keyboard key.
+    LoadCfg("ConsoleToggleKey: PAD_START\n");
+    CHECK(ReadConfigKey("ConsoleToggleKey", K_F12, PLATFORM_SCANCODE_COUNT) == K_F12 && g_warnings == 1,
+          "a key past the caller's limit is refused");
+    LoadCfg("ConsoleToggleKey: GRAVE\n");
+    CHECK(ReadConfigKey("ConsoleToggleKey", K_F12, PLATFORM_SCANCODE_COUNT) == K_CARRE && g_warnings == 1,
+          "the console's key by name");
+
+    // The guard against a layout with no key at all counts a name as a key, on the pad
+    // too, and leaves the warning about a bad one to the reader of the pad's keys.
+    std::string noKeys = "WinMode: 1\n";
+    for (int n = 0; n < MAX_INPUT_SLOTS; n++)
+        noKeys += Line("Input%d_1: NONE\nInput%d_2: NONE\nGamepad%d: %s\nGamepad%d_2: NONE\n", n, n, n,
+                       n == 8 ? "PAD_A" : n == 7 ? "PAD_ACTION"
+                                                 : "NONE",
+                       n);
+    g_warnings = 0;
+    LoadCfg(noKeys);
+    CHECK(DefKeys[0].Key1 == 0 && !g_warnings, "a pad-only layout by name stands, with nothing said twice");
+    LoadPad();
+    CHECK(GamepadKeys[8].Key1 == K_GAMEPAD_A && GamepadKeys[7].Key1 == GamepadKeysDefault[7].Key1 && g_warnings == 1,
+          "the pad's own read warns, once");
 }
 
 void ResetMenuInput(void) {
@@ -731,12 +864,17 @@ void CheckPausedMenuRelease(void) {
 } // namespace
 
 int main() {
+    Log_Init();
+    Log_AddSink(Log_MakeCallbackSink(CountWarnings, LOG_WARN));
+
     CheckRoundTrip();
     CheckFirstExitCreatesFile();
     CheckAllZeroGuard();
     CheckWinModeAbsentTakesDefaults();
     CheckGamepadRoundTrip();
     CheckEmbeddedGamepadDefaults();
+    CheckKeysByName();
+    CheckBadKeyValues();
     CheckMenuDirections();
     CheckMenuRebindIsolation();
     CheckMenuSuppression();
