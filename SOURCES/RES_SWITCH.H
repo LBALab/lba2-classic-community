@@ -25,9 +25,9 @@ extern "C" {
 bool Res_Switch(U32 newW, U32 newH);
 
 /* Safety gate. Returns NULL if it's safe to call Res_Switch right now, else
-   a short user-facing reason string. Refuses while a cinematic is playing
-   (FlagPlayAcf), no scene is loaded, or the holomap is open (HoloMode). The
-   string is a static literal — do not free. */
+   a short user-facing reason string. Refuses while no scene is loaded, unless
+   a cinematic is playing: that follows the switch. The string is a static
+   literal — do not free. */
 const char *Res_SwitchAllowedReason(void);
 
 /* Begin the keep-or-revert countdown after a successful Res_Switch. The

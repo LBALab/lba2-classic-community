@@ -25,6 +25,10 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   game zooms up from its picture as in software. The quick save and quick load
   lists show the scene behind them again instead of black.
 
+- A movie goes on at the new size when the console's `resolution` changes it
+  while it plays. In a movie played over a scene that crashed the game; New
+  Game's intro refused the change.
+
 - With texture smoothing on, the OpenGL and SDL3 GPU renderers no longer draw
   near-black specks and thin lines at the edges of the outdoor ground's cells,
   most seen in the Desert's sand. The ground's textures are smoothed evenly too,
