@@ -38,8 +38,10 @@ S32 Options_RunLoadGame(void);
 // Save game alone, over the game, for play's Save key: TRUE when a save was made, FALSE when the
 // player went back.
 S32 Options_RunSaveGame(void);
-// Where on screen the page's save picture was; left as given if the screen's size changed since.
-void Options_PicturePlace(S32 *x, S32 *y);
+// Play, or a picture over the whole screen, is next: nothing of the menu stays painted over it.
+void Options_NothingLeft(void);
+// Where on screen the save's picture was; left as given if the screen's size changed since.
+void Options_PicturePlace(S32 *x, S32 *y, S32 *w, S32 *h);
 
 // The More options page alone, from today's Advanced options; the screen is left as a page of
 // today's menu leaves it for the page under it.

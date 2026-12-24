@@ -3,11 +3,13 @@
 // header with a host of its own (its src/host.cpp); OPTIONS_MENU.CPP and OPTIONS_DRAW.CPP do
 // not know which one they run on.
 //
-// What the new menu draws, it draws 1:1 into Log at ModeDesiredX x ModeDesiredY, as today's
-// menu does, so the logical screen and the physical one are the same here.
+// The menu is laid out on a canvas of its own size, drawn as large as the screen holds
+// (OPTIONS_CANVAS.H): the logical screen is that canvas, the physical one ModeDesiredX x
+// ModeDesiredY.
 #include "OPTIONS_HOST.H"
 
 #include "OPTIONS_ANSWER.H"
+#include "OPTIONS_CANVAS.H"
 
 #include "../CONSOLE/CONSOLE.H" /* Console_Open */
 #include "../INPUT.H"
@@ -248,25 +250,22 @@ bool Options_ConsoleFromRow() {
 }
 void Options_ConsoleClosed() { s_consoleFromRow = false; }
 int Host_LastPointer() { return s_lastPointer; }
-void Host_Pointer(HostPointer *out) { *out = s_ptr; }
+void Host_Pointer(HostPointer *out) {
+    *out = s_ptr;
+    Canvas_FromScreen(&out->x, &out->y);
+}
 
-// The canvas is the framebuffer (UI_LAYOUT.H centres today's 640x480 menu in it).
-U32 Host_LogicalW() { return (U32)ModeDesiredX; }
-U32 Host_LogicalH() { return (U32)ModeDesiredY; }
+U32 Host_LogicalW() { return Canvas_W(); }
+U32 Host_LogicalH() { return Canvas_H(); }
 U32 Host_PhysW() { return (U32)ModeDesiredX; }
 U32 Host_PhysH() { return (U32)ModeDesiredY; }
 
-// The prototype's rule at a whole step of 1: a screen 3:2 or wider that holds 960x540 takes
-// the wide composition.
-bool Host_RuleChoseWide() {
-    const U32 w = Host_LogicalW(), h = Host_LogicalH();
-    return w * 2 >= h * 3 && w >= 960 && h >= 540;
-}
+bool Host_RuleChoseWide() { return Canvas_Wide(); }
 
 // Host_Fullscreen and Host_DrawBackground read the game's settings: OPTIONS_UI.CPP answers them.
 
-// The prototype's picture modes and proportional scale are the bench's: lba2cc draws the
-// menu at the framebuffer's size, the one mode there is.
+// The prototype's picture modes, and its ways to scale, are the bench's: lba2cc has the one its
+// maintainer settled on there (OPTIONS_CANVAS.H).
 void Host_SetPropScale(int mode) { (void)mode; }
 void Host_SetBackgroundRes(int mode) { (void)mode; }
 int Host_BackgroundRes() { return 1; }

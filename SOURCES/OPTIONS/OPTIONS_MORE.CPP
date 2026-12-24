@@ -1,4 +1,5 @@
 #include "OPTIONS_MORE.H"
+#include "OPTIONS_CANVAS.H"
 
 #include "OPTIONS_PIECES.H"
 #include "OPTIONS_HOST.H"
@@ -363,8 +364,8 @@ static void DrawTable(S32 px0, S32 px1, S32 py0, S32 py1) {
     }
 
     // The status line under a groove, as the 1997 screen's status box.
-    Line(px0 + 8, statusTop, px1 - 8, statusTop, COUL_DOWN_BLUE);
-    Line(px0 + 8, statusTop + 1, px1 - 8, statusTop + 1, COUL_UP_BLUE);
+    Canvas_Line(px0 + 8, statusTop, px1 - 8, statusTop, COUL_DOWN_BLUE);
+    Canvas_Line(px0 + 8, statusTop + 1, px1 - 8, statusTop + 1, COUL_UP_BLUE);
     g_helpCut = false;
     g_helpShown[0] = 0;
     if (cursorRow >= 0 && cursorRow < Tuning_Count()) {

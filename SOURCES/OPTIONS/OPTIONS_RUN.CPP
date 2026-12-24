@@ -4,6 +4,7 @@
 #include "OPTIONS_RUN.H"
 
 #include "OPTIONS_ANSWER.H"
+#include "OPTIONS_CANVAS.H"
 
 #include "OPTIONS.H"
 #include "OPTIONS_INTERNAL.H"
@@ -88,6 +89,7 @@ static void KeysFrame() {
         return;
     Menu_Trace("controller page");
     s_gamePage = 1;
+    Canvas_BeginFrame(); // today's page is drawn next: nothing of this one over it
     Options_GameControllerPage();
     s_gamePage = 0;
     Menu_Back();
@@ -231,6 +233,7 @@ static void RunOn(int page, bool onMenuSystem = false) {
 S32 Options_Run(S32 switched) {
     s_instead = 0;
     RunOn(P_HUB, switched != FALSE);
+    Canvas_MenuClosed(false);
     return s_instead != 0;
 }
 
@@ -247,8 +250,11 @@ S32 Options_RunGameMenu(S32 inGame) {
     // title. Over a game, play is back at once.
     const bool backToPlay = inGame && (choice == GAME_CHOICE_RESUME || choice == GAME_CHOICE_BACK);
     Logo_MenuClosed(!s_instead && !backToPlay);
+    Canvas_MenuClosed(!s_instead && !backToPlay);
     return choice;
 }
+
+void Options_NothingLeft(void) { Canvas_MenuClosed(false); }
 
 S32 Options_RunLoadGame(void) {
     Options_GameReadSaves();
@@ -256,18 +262,22 @@ S32 Options_RunLoadGame(void) {
         return FALSE;
     s_instead = 0;
     RunOn(P_LOAD);
-    return Options_GameMenuEnd() == GAME_CHOICE_LOAD_TAKEN;
+    const bool taken = Options_GameMenuEnd() == GAME_CHOICE_LOAD_TAKEN;
+    Canvas_MenuClosed(taken); // the load fades the page out
+    return taken;
 }
 
 S32 Options_RunSaveGame(void) {
     s_instead = 0;
     RunOn(P_SAVE);
+    Canvas_MenuClosed(false);
     Options_GameMenuEnd();
     return Options_GameSavedFromPlay();
 }
 
 void Options_RunMore(void) {
     RunOn(P_MORE);
+    Canvas_MenuClosed(false);
     CopyScreen(Screen, Log);
     BoxStaticAdd(0, 0, (S32)ModeDesiredX - 1, (S32)ModeDesiredY - 1);
     WaitNoInput();

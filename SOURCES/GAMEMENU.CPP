@@ -4132,8 +4132,12 @@ static void SwapScreens(U8 *a, U8 *b) {
     }
 }
 
-void ZoomSavedGame(S32 x, S32 y) {
-    S32 x0 = x, y0 = y, x1 = x + SCREEN_SAVE_WIDTH - 1, y1 = y + SCREEN_SAVE_HEIGHT - 1;
+static void ZoomPicture(S32 x, S32 y, S32 w, S32 h);
+void ZoomSavedGame(S32 x, S32 y) { ZoomPicture(x, y, SCREEN_SAVE_WIDTH, SCREEN_SAVE_HEIGHT); }
+
+/* From a picture w x h on screen at x, y: the new menu's is drawn larger on a large screen. */
+static void ZoomPicture(S32 x, S32 y, S32 w, S32 h) {
+    S32 x0 = x, y0 = y, x1 = x + w - 1, y1 = y + h - 1;
     S32 time, savetimer;
     S32 flag = FALSE;
     S32 overTarget;
@@ -4157,9 +4161,9 @@ void ZoomSavedGame(S32 x, S32 y) {
         time = TimerRefHR - savetimer;
 
         x0 = RegleTrois(x, 0, TIME_ZOOM_SAVE, time);
-        x1 = RegleTrois(x + SCREEN_SAVE_WIDTH - 1, (S32)ModeDesiredX - 1, TIME_ZOOM_SAVE, time);
+        x1 = RegleTrois(x + w - 1, (S32)ModeDesiredX - 1, TIME_ZOOM_SAVE, time);
         y0 = RegleTrois(y, 0, TIME_ZOOM_SAVE, time);
-        y1 = RegleTrois(y + SCREEN_SAVE_HEIGHT - 1, (S32)ModeDesiredY - 1, TIME_ZOOM_SAVE, time);
+        y1 = RegleTrois(y + h - 1, (S32)ModeDesiredY - 1, TIME_ZOOM_SAVE, time);
 
         if (x0 <= 0 OR y0 <= 0 OR x1 >= (S32)ModeDesiredX - 1 OR y1 >= (S32)ModeDesiredY - 1) {
             flag = TRUE;
@@ -4171,6 +4175,7 @@ void ZoomSavedGame(S32 x, S32 y) {
     }
 
     CopyScreen(Screen, Log);
+    Options_NothingLeft();
     PaletteSync(PtrPal);
     BoxStaticFullflip();
 
@@ -4673,11 +4678,11 @@ void GameMenu_SaveFromPlay(void) {
 /* ZoomSavedGame from where the save's picture was: on the new menu's page, or in today's list, whose
    row is y. Asked once the game is loaded, since loading can change the screen's size. */
 void GameMenu_ZoomLoaded(S32 y) {
-    S32 x = SAVE_THUMB_X;
+    S32 x = SAVE_THUMB_X, w = SCREEN_SAVE_WIDTH, h = SCREEN_SAVE_HEIGHT;
     if (s_loadFromPage)
-        Options_PicturePlace(&x, &y);
+        Options_PicturePlace(&x, &y, &w, &h);
     s_loadFromPage = FALSE;
-    ZoomSavedGame(x, y);
+    ZoomPicture(x, y, w, h);
 }
 
 /*──────────────────────────────────────────────────────────────────────────*/
@@ -4795,6 +4800,7 @@ S32 MainGameMenu(S32 load, S32 resumeInGame) {
 
                 FlagShadeMenu = TRUE;
                 s_titleBehind = FALSE;
+                Options_NothingLeft();
 
                 /* Menu mouse is for menu UI only; do not composite it during MainLoop (gameplay). */
                 MenuMouseRelease();
@@ -4975,8 +4981,10 @@ S32 MainGameMenu(S32 load, S32 resumeInGame) {
                     BoxReset(); // pas de flip
 
                     // Zoom starts from the floated preview box (must match the
-                    // SAVE_THUMB_X, 10 + UI_VCENTER_OFS draw site above).
-                    ZoomSavedGame(SAVE_THUMB_X, 10 + UI_VCENTER_OFS);
+                    // SAVE_THUMB_X, 10 + UI_VCENTER_OFS draw site above), or
+                    // the new menu's.
+                    s_loadFromPage = MenuSystemChoice == MENU_SYSTEM_LBA2CC;
+                    GameMenu_ZoomLoaded(10 + UI_VCENTER_OFS);
 
                     HQ_ResumeSamples();
                     RestoreTimer();
