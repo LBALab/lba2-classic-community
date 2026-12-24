@@ -1,0 +1,203 @@
+/* The new menu's canvas: its size on every screen, where its pixels fall, and what is captured at 1x
+ * and enlarged.
+ *
+ *   - 960x540 on a screen 3:2 or wider that holds it, 640x480 on any other, as large as it fits;
+ *   - a canvas's pixels tile the screen: no gap, no overlap, and the pointer finds its own;
+ *   - at a whole scale each captured pixel is a square of Log, and nothing is painted over;
+ *   - between, Log is left alone, the ink painted over covers scale x scale screen pixels for each
+ *     of its own, and stays inside the clip;
+ *   - drawn over, an item is gone; the menu closed, all go with the palette's return or at once. */
+#include "OPTIONS_CANVAS.H"
+
+#include <SVGA/CLIP.H>
+#include <SVGA/SCREEN.H>
+
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <vector>
+
+/* What the canvas takes of LIB386. */
+extern "C" {
+void *Log;
+U32 TabOffLine[ADELINE_MAX_Y_RES];
+U32 ModeDesiredX, ModeDesiredY;
+S32 ClipXMin, ClipYMin, ClipXMax, ClipYMax;
+void Box(S32 x0, S32 y0, S32 x1, S32 y1, S32 col) {
+    for (S32 y = y0 < ClipYMin ? ClipYMin : y0; y <= y1 && y <= ClipYMax; y++)
+        for (S32 x = x0 < ClipXMin ? ClipXMin : x0; x <= x1 && x <= ClipXMax; x++)
+            ((U8 *)Log)[TabOffLine[y] + x] = (U8)col;
+}
+void Line(S32 x0, S32 y0, S32 x1, S32 y1, S32 col) { Box(x0, y0, x1, y1, col); }
+}
+
+static int failures;
+#define CHECK(ok)                                                                               \
+    do {                                                                                        \
+        if (!(ok)) {                                                                            \
+            printf("%s:%d: %s (%ux%u)\n", __FILE__, __LINE__, #ok, ModeDesiredX, ModeDesiredY); \
+            failures++;                                                                         \
+        }                                                                                       \
+    } while (0)
+
+static std::vector<U8> frame;
+static void Screen_(U32 w, U32 h) {
+    ModeDesiredX = w, ModeDesiredY = h;
+    for (U32 y = 0; y < h; y++)
+        TabOffLine[y] = y * w;
+    frame.assign((size_t)w * h, 0);
+    Log = &frame[0];
+    ClipXMin = ClipYMin = 0, ClipXMax = (S32)w - 1, ClipYMax = (S32)h - 1;
+    Canvas_BeginFrame();
+}
+
+enum { INK = 200 };
+static U8 palette[768];
+typedef std::vector<U32> Frame;
+static Frame Present(S32 light = 256) {
+    Frame f(frame.size(), 0xff000000u);
+    Canvas_Paint(&f[0], ModeDesiredX * 4, ModeDesiredX, ModeDesiredY, &frame[0], palette, light);
+    return f;
+}
+/* How many whole pixels' worth of ink a frame holds. */
+static double Weight(const Frame &f) {
+    double sum = 0;
+    for (size_t i = 0; i < f.size(); i++)
+        sum += (f[i] & 0xff) / 255.0;
+    return sum;
+}
+
+static void Sizes() {
+    static const struct {
+        U32 w, h, cw, ch;
+        bool wide, plain;
+    } kSizes[] = {
+        {640, 480, 640, 480, false, true},
+        {768, 480, 768, 480, false, true}, /* wide, but too short for the wide composition */
+        {960, 540, 960, 540, true, true},
+        {1280, 720, 960, 540, true, false},
+        {1920, 1080, 960, 540, true, false},
+        {1024, 768, 640, 480, false, false},
+        {1440, 900, 960, 600, true, false},
+        {1920, 800, 1296, 540, true, false}, /* 21:9: the width it has */
+    };
+    for (const auto &k : kSizes) {
+        Screen_(k.w, k.h);
+        CHECK(Canvas_W() == k.cw && Canvas_H() == k.ch);
+        CHECK(Canvas_Wide() == k.wide);
+        CHECK(Canvas_Plain() == k.plain);
+    }
+}
+
+static void Tiles() {
+    static const U32 kScreens[][2] = {{640, 480}, {800, 600}, {1024, 768}, {1280, 720}, {1280, 800}, {1366 / 8 * 8, 768}, {1440, 900}, {1600, 900}, {1664, 1080}, {1680, 1050}, {1920, 800}, {1920, 1080}};
+    for (const auto &k : kScreens) {
+        Screen_(k[0], k[1]);
+        CHECK(Canvas_X(0) == 0 && Canvas_X((S32)Canvas_W()) == (S32)k[0]);
+        CHECK(Canvas_Y(0) == 0 && Canvas_Y((S32)Canvas_H()) == (S32)k[1]);
+        bool rising = true, found = true;
+        for (S32 x = 0; x < (S32)Canvas_W(); x++) {
+            rising = rising && Canvas_X(x + 1) > Canvas_X(x);
+            S32 px = (Canvas_X(x) + Canvas_X(x + 1)) / 2, py = 0;
+            Canvas_FromScreen(&px, &py);
+            found = found && px == x;
+        }
+        for (S32 y = 0; y < (S32)Canvas_H(); y++) {
+            rising = rising && Canvas_Y(y + 1) > Canvas_Y(y);
+            S32 px = 0, py = (Canvas_Y(y) + Canvas_Y(y + 1)) / 2;
+            Canvas_FromScreen(&px, &py);
+            found = found && py == y;
+        }
+        CHECK(rising);
+        CHECK(found);
+    }
+}
+
+/* Three pixels in an L. */
+static void Draw(S32 x, S32 y) {
+    for (Ink ink(x - 2, y - 2, x + 4, y + 4); ink.Pass();) {
+        Box(x, y, x, y + 1, INK);
+        Box(x + 1, y + 1, x + 1, y + 1, INK);
+    }
+}
+
+static void Whole() {
+    Screen_(1920, 1080);
+    Draw(100, 50);
+    int n = 0;
+    for (size_t i = 0; i < frame.size(); i++)
+        n += frame[i] == INK;
+    CHECK(n == 3 * 4);
+    CHECK(frame[100 * 1920 + 200] == INK && frame[103 * 1920 + 203] == INK && frame[100 * 1920 + 202] == 0);
+    CHECK(!Canvas_PaintsOver());
+}
+
+static void Between() {
+    static const U32 kScreens[][2] = {{1280, 720}, {1024, 768}, {1440, 900}, {1664, 1080}};
+    for (const auto &k : kScreens) {
+        Screen_(k[0], k[1]);
+        const std::vector<U8> before = frame;
+        Draw(101, 53);
+        CHECK(frame == before);
+        CHECK(Canvas_PaintsOver());
+        const double s = (double)k[0] / Canvas_W() < (double)k[1] / Canvas_H() ? (double)k[0] / Canvas_W() : (double)k[1] / Canvas_H();
+        CHECK(std::fabs(Weight(Present()) - 3 * s * s) < 0.15);
+
+        /* Ink up to the edges of its box keeps their soft pixels. */
+        Canvas_BeginFrame();
+        for (Ink ink(101, 53, 103, 54); ink.Pass();)
+            Box(101, 53, 103, 54, INK);
+        CHECK(std::fabs(Weight(Present()) - 6 * s * s) < 0.15);
+
+        Canvas_BeginFrame();
+        /* The clip cuts it on the screen: its left column is two of the three. */
+        ClipXMax = 101;
+        Draw(101, 53);
+        const Frame cut = Present();
+        CHECK(Weight(cut) > 0 && Weight(cut) < 2 * s * s + 0.15);
+        ClipXMax = (S32)k[0] - 1;
+    }
+}
+
+static void Goes() {
+    Screen_(1280, 720);
+    Draw(100, 50);
+    Draw(300, 50);
+    const double both = Weight(Present());
+    frame[(size_t)Canvas_Y(50) * 1280 + Canvas_X(100)] = 9; /* something over the first */
+    CHECK(std::fabs(Weight(Present()) - both / 2) < 0.1);
+    frame[(size_t)Canvas_Y(50) * 1280 + Canvas_X(100)] = 0;
+    CHECK(std::fabs(Weight(Present()) - both / 2) < 0.1); /* and it does not come back */
+
+    Canvas_MenuClosed(true);
+    CHECK(Weight(Present(200)) > 0);
+    CHECK(Weight(Present(100)) > 0);
+    CHECK(Weight(Present(180)) == 0); /* the palette is coming back: what is next has begun */
+    CHECK(!Canvas_PaintsOver());
+
+    Canvas_BeginFrame();
+    Draw(100, 50);
+    Canvas_MenuClosed(false);
+    CHECK(!Canvas_PaintsOver());
+
+    Canvas_BeginFrame();
+    Draw(100, 50);
+    ModeDesiredX = 640, ModeDesiredY = 480; /* the screen changed under it */
+    Frame small(640 * 480, 0xff000000u);
+    std::vector<U8> now(640 * 480, 0);
+    Canvas_Paint(&small[0], 640 * 4, 640, 480, &now[0], palette, 256);
+    CHECK(Weight(small) == 0);
+}
+
+int main() {
+    memset(palette + INK * 3, 255, 3);
+    Sizes();
+    Tiles();
+    Whole();
+    Between();
+    Goes();
+    if (failures)
+        return 1;
+    printf("test_menu_canvas: ok\n");
+    return 0;
+}
