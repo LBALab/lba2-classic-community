@@ -342,6 +342,13 @@ resolved version is suffixed with `-dirty`. So:
 | Dev clone with uncommitted changes | `0.9.0-dev-dirty` |
 | At a release commit (file says `0.9.0`) | `0.9.0` |
 
+The same step writes `LBA2_COMMIT_STRING`, the first 12 characters of the
+commit, which the boot banner and crash blocks name. It is git's `HEAD`;
+where git cannot tell, set `LBA2_BUILD_COMMIT` in the build's
+environment to the commit's hash, or it reads `unknown`. The AppImage workflow
+sets it, because its container has no git when the source is checked out and
+gets an archive with no `.git`.
+
 The maintainer bumps the `VERSION` file as part of cutting a release
 (see step 2 in the recipe above). After the bump-and-commit lands on
 `main`, `./lba2cc --version` reports the real semver.
