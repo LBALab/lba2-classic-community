@@ -1,6 +1,7 @@
 // The view: draws the page the loop says is up, in the one column or wide, and records
 // what it drew (DrawnRow) and where the pointer can go (MenuPoint).
 #include "OPTIONS.H"
+#include "OPTIONS_CANVAS.H"
 
 #include "OPTIONS_INTERNAL.H"
 
@@ -90,7 +91,7 @@ void Menu_NewDot(S32 cx, S32 yc, S32 r) {
             while ((w + 1) * (w + 1) + dy * dy <= r * r + r)
                 w++;
             const S32 d = pass ? 0 : 1;
-            Box(cx - w + d, yc + dy + d, cx + w + d, yc + dy + d, pass ? ink : (U8)INK_BLACK);
+            Canvas_Box(cx - w + d, yc + dy + d, cx + w + d, yc + dy + d, pass ? ink : (U8)INK_BLACK);
         }
 }
 // The dot after text ending at textEnd. Returns its right edge, for the fit checks.
@@ -128,7 +129,7 @@ static void DrawBar(S32 x0, S32 y0, S32 x1, S32 y1, int at, int max) {
     GamePieces_BackupCorners(x0, y0, x1, y1);
     GamePieces_FireBar(x0, y0, x1, y1, PLASMA_SLIDER);
     if (x2 < x1)
-        Box(x2, y0, x1, y1, FILL_SELECTED);
+        Canvas_Box(x2, y0, x1, y1, FILL_SELECTED);
     GamePieces_Frame(x0, y0, x1, y1);
 }
 
@@ -144,7 +145,7 @@ static void DrawTypingMark(S32 textEnd, S32 yc) {
         return;
     for (int pass = 0; pass < 2; pass++) { // its shadow, then the mark
         const S32 d = pass ? 0 : 2;
-        Box(textEnd + 3 + d, yc - 13 + d, textEnd + 5 + d, yc + 13 + d, pass ? INK_WHITE : INK_BLACK);
+        Canvas_Box(textEnd + 3 + d, yc - 13 + d, textEnd + 5 + d, yc + 13 + d, pass ? INK_WHITE : INK_BLACK);
     }
 }
 
@@ -285,17 +286,17 @@ void Menu_DrawScrollBar(S32 x0, S32 y0, S32 y1, int first, int visible, int tota
     // ScrollBarReview: 12 wide, thumb inset 2, in the margin.
     S32 x1 = x0 + 11;
     GamePieces_Shade(x0 + 1, y0 + 1, x1 - 1, y1 - 1, MENU_SHADE_LVL);
-    Line(x0, y0, x1, y0, COUL_DOWN_BLUE);
-    Line(x0, y0, x0, y1, COUL_DOWN_BLUE);
-    Line(x1, y0, x1, y1, COUL_UP_BLUE);
-    Line(x0, y1, x1, y1, COUL_UP_BLUE);
+    Canvas_Line(x0, y0, x1, y0, COUL_DOWN_BLUE);
+    Canvas_Line(x0, y0, x0, y1, COUL_DOWN_BLUE);
+    Canvas_Line(x1, y0, x1, y1, COUL_UP_BLUE);
+    Canvas_Line(x0, y1, x1, y1, COUL_UP_BLUE);
     S32 h = y1 - y0 - 4;
     S32 ty0 = y0 + 2 + h * first / total, ty1 = y0 + 2 + h * (first + visible) / total - 1;
-    Box(x0 + 2, ty0, x1 - 2, ty1, FILL_SELECTED);
-    Line(x0 + 2, ty0, x1 - 2, ty0, COUL_UP_BLUE);
-    Line(x0 + 2, ty0, x0 + 2, ty1, COUL_UP_BLUE);
-    Line(x1 - 2, ty0, x1 - 2, ty1, COUL_DOWN_BLUE);
-    Line(x0 + 2, ty1, x1 - 2, ty1, COUL_DOWN_BLUE);
+    Canvas_Box(x0 + 2, ty0, x1 - 2, ty1, FILL_SELECTED);
+    Canvas_Line(x0 + 2, ty0, x1 - 2, ty0, COUL_UP_BLUE);
+    Canvas_Line(x0 + 2, ty0, x0 + 2, ty1, COUL_UP_BLUE);
+    Canvas_Line(x1 - 2, ty0, x1 - 2, ty1, COUL_DOWN_BLUE);
+    Canvas_Line(x0 + 2, ty1, x1 - 2, ty1, COUL_DOWN_BLUE);
     const ScrollBarInfo bar = {true, x0, y0, x1, y1, ty0, ty1, first, visible, total};
     g_menuBar = bar;
     // The target reaches past the groove into the margin, 12 px being thin for a finger;
@@ -1069,7 +1070,7 @@ void Menu_DrawFoot(const char **keysGiven, const MenuText *wordsGiven, int nk) {
 // names its value in the note.
 static void DrawTopLine(const char *s, U8 ink) {
     const S32 w = Ui_SmallWidth(s, 1), x = (S32)Host_LogicalW() / 2 - w / 2, y = 4;
-    Box(x - 4, y - 3, x + w + 3, y + 10, 0);
+    Canvas_Box(x - 4, y - 3, x + w + 3, y + 10, 0);
     Ui_Small(x, y, s, ink, 1);
 }
 
@@ -1098,7 +1099,7 @@ static void DrawConsole() {
     if (h < 9 * 4)
         h = 9 * 4;
     GamePieces_Shade(0, 0, W - 1, h - 1, 15);
-    Line(0, h - 1, W - 1, h - 1, INK_WHITE);
+    Canvas_Line(0, h - 1, W - 1, h - 1, INK_WHITE);
     g_menuConsoleBottom = h - 1;
     S32 n = (S32)(sizeof kConsoleLines / sizeof kConsoleLines[0]);
     S32 lines = h / 9 - 1; // one is the prompt's
@@ -1150,7 +1151,7 @@ static void DrawClosed() {
     int n;
     S32 y0;
     if (Game_QuitShown()) {
-        Box(0, 0, W - 1, H - 1, 0);
+        Canvas_Box(0, 0, W - 1, H - 1, 0);
         lines[0] = Ui_Tr("The game would close here.");
         lines[1] = Ui_Tr("<ENTER> starts it again. <ESC> quits.");
         n = 2;

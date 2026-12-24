@@ -27,7 +27,7 @@ times every fixture, reports the ones over their tier's budget, and keeps the ti
 Attaching the run record to a PR that touches engine behaviour is the cheapest way to show the
 suite still passes, since CI cannot say so.
 
-133 fixtures: 59 small, 54 medium, 20 big.
+134 fixtures: 59 small, 55 medium, 20 big.
 
 | Fixture | Tier | What it pins | Also needs |
 |---|---|---|---|
@@ -110,6 +110,7 @@ suite still passes, since CI cannot say so.
 | [test_menu_more_options.sh](test_menu_more_options.sh) | medium | More options, the new menu's first page (SOURCES/OPTIONS/, docs/plan/MENU_PLAN.md M1), walked by its keys from play. | - |
 | [test_menu_save_game.sh](test_menu_save_game.sh) | big | The new menu's Save game page (SOURCES/OPTIONS/, docs/plan/MENU_PLAN.md), from the game menu and by play's Save key. | - |
 | [test_menu_scroll.sh](test_menu_scroll.sh) | medium | The new menu's window over a list longer than the screen (SOURCES/OPTIONS/, docs/plan/MENU_PLAN.md M2, #738), walked by its keys and the mouse wheel from play. | - |
+| [test_menu_size.sh](test_menu_size.sh) | medium | The new menu grows with the screen (SOURCES/OPTIONS/OPTIONS_CANVAS.CPP): a 960x540 composition on a screen 3:2 or wider, the 640x480 column on any other, as large as it fits. | - |
 | [test_menu_system_row.sh](test_menu_system_row.sh) | medium | The Menu system row (docs/plan/MENU_PLAN.md, open question 19): the last row of today's Options and of the new menu's Language and interface. | - |
 | [test_mouse_capture.sh](test_mouse_capture.sh) | small | The mouse camera's relative mode must end when the camera stops asking for it. | - |
 | [test_move_framerate.sh](test_move_framerate.sh) | small | High-frame-rate movement invariance (issue #358). | save fixture |

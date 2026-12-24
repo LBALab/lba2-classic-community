@@ -1058,14 +1058,15 @@ Not a promise; the direction the steps above should not close off. The prototype
    turns). Zilla Slab is drawn at the scale. The prototype draws this (decided 2026-11-16, from
    EPmager's proposal).
    This is part of finishing HD ([WIDESCREEN.md, Phase 7](../WIDESCREEN.md#phase-7-native-hd):
-   the UI is an unscaled 640x480 block there today, and its bitmap fonts item), so it waits on
-   the same work. The font between whole steps needs a full-colour text layer drawn over the
-   paletted frame before it is shown, as parked HD UI work built for Zilla Slab (a `UI_TEXT`
-   layer in the pre-present hook, not published); the menu would be its first user, and dialogue,
-   inventory and holomap text can share it. Until that layer exists the menu scales in whole
-   steps only: the largest whole step the composition fits, 1280x720 to 1680x1050 then at 1x
-   with a border. Also needs a scaled `Font()` (it blits 1:1 today) and scaled plasma; sprites
-   already have `ScaleSprite`. A UI scale row (Auto, 1x, 2x,
+   the UI is an unscaled 640x480 block there today, and its bitmap fonts item).
+   **Done for the new menu** ([SOURCES/OPTIONS/OPTIONS_CANVAS.CPP](../../SOURCES/OPTIONS/OPTIONS_CANVAS.CPP),
+   [tests/automation/test_menu_size.sh](../../tests/automation/test_menu_size.sh)). There is no
+   scaled canvas to blit: fills (shade, plasma, boxes, the save's picture) are drawn at their size
+   into the frame, over a backdrop at the screen's own resolution, and what is drawn in lines a
+   pixel wide (letters, frames, arrows) is captured at 1x and enlarged, into the frame at a whole
+   step and over it as it is presented between. Dialogue, inventory and holomap text could share
+   it. Today's menu, the Controller page it lends the new one included, stays at 640x480. Not done:
+   a UI scale row (Auto, 1x, 2x,
    3x) lets the player choose, and Auto can use the display's content scale where the platform
    reports one (SDL3 has `SDL_GetDisplayContentScale`). A handheld shows why the row is not
    enough alone: a 7-inch 1280x800 screen gets the composition at 1.33x (1x with whole steps
