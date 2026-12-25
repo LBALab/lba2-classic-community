@@ -16,6 +16,7 @@
 #include "../DISTRIB.H"
 #include "../EXPLOITFIX.H"          // fix_exploits
 #include "../FOLLOWCAM.H"           // cam_* cvars and the camtrace toggle
+#include "../OBJ_INTERP.H"          // a teleport is not drawn between two steps
 #include "../OPTIONS/OPTIONS_RUN.H" // Options_RegisterCommands (menutrace)
 #include "../PLAYACF.H"
 #include "../RETAILFIX.H" // fix_* cvars
@@ -2049,32 +2050,6 @@ static void cmd_fixedtimestep(int argc, const char *argv[]) {
     }
 }
 
-/* renderinterp [on|off|toggle]: issue #412. Draw objects between sim steps every rendered frame so
-   held movement is smooth on a display faster than the ~60 Hz sim, instead of staircasing. Render-only
-   (the sim stays byte-exact); a no-op under --fixed-dt 16 and when FixedTimestep is off. Default off;
-   persists to lba2.cfg (RenderInterp key). Phase 2 covers the hero. See docs/RENDER_INTERP_PLAN.md. */
-static void cmd_renderinterp(int argc, const char *argv[]) {
-    if (argc >= 2) {
-        const char *arg = argv[1];
-        if (!strcasecmp(arg, "on") || !strcmp(arg, "1")) {
-            RenderInterp = TRUE;
-        } else if (!strcasecmp(arg, "off") || !strcmp(arg, "0")) {
-            RenderInterp = FALSE;
-        } else if (!strcasecmp(arg, "toggle")) {
-            RenderInterp = RenderInterp ? FALSE : TRUE;
-        } else {
-            Console_Print("renderinterp: bad arg '%s' (use on|off|toggle).", arg);
-            return;
-        }
-        DefFileBufferWriteValue("RenderInterp", RenderInterp);
-    }
-
-    Console_Print("RenderInterp: %s", RenderInterp ? "ON" : "OFF");
-    if (argc < 2) {
-        Console_Print("Usage: renderinterp <on|off|toggle>");
-    }
-}
-
 /* teleport <x> <y> <z> [beta] | teleport actor <n>: reposition the hero in the current cube.
    Sets ListObjet[NUM_PERSO].Obj coords directly; the next simulated frame re-runs zone detection and
    collision from the new spot. `teleport actor <n>` jumps onto actor n -- the quick way to reach a
@@ -2093,6 +2068,7 @@ static void cmd_teleport(int argc, const char *argv[]) {
         hero->Obj.Y = t->Obj.Y;
         hero->Obj.Z = t->Obj.Z;
         SetAnim(NUM_PERSO, GEN_ANIM_RIEN); // stop the carried walk anim
+        ObjInterp_Snap(NUM_PERSO);         /* not drawn on the way there */
         Console_Print("teleport: hero -> actor %d at (%d,%d,%d)", n, (int)hero->Obj.X, (int)hero->Obj.Y,
                       (int)hero->Obj.Z);
         return;
@@ -2105,6 +2081,7 @@ static void cmd_teleport(int argc, const char *argv[]) {
         if (argc >= 5)
             hero->Obj.Beta = (S16)atoi(argv[4]);
         SetAnim(NUM_PERSO, GEN_ANIM_RIEN);
+        ObjInterp_Snap(NUM_PERSO);
         Console_Print("teleport: hero -> (%d,%d,%d) beta=%d", (int)hero->Obj.X, (int)hero->Obj.Y,
                       (int)hero->Obj.Z, (int)hero->Obj.Beta);
         return;
@@ -2782,6 +2759,14 @@ static int parse_and_schedule_seq(const char *spec, int frameBased) {
     return n;
 }
 
+/* rendertrace <0|1>: one log line per RENDERED frame, throttle-skipped ones included, with where the
+   hero is drawn, in the world and on the screen, beside where the simulation has him (CONTROL.CPP). */
+static void cmd_rendertrace(int argc, const char *argv[]) {
+    int on = (argc >= 2) ? atoi(argv[1]) : 1;
+    Control_RenderTrace(on);
+    Console_Print("rendertrace: %s", on ? "on" : "off");
+}
+
 /* input <flags> [ticks] | input seq <t:flags:dur[/...]> | input fseq <f:flags:dur[/...]>
    | input trace <0|1> | input off
    Drive the hero headlessly. seq durations are SIM ticks (docs/plan/INPUT_SIM_PLAN.md) so a hold means
@@ -2793,16 +2778,6 @@ static int parse_and_schedule_seq(const char *spec, int frameBased) {
      input seq 0:up:60/60:up+throw:30  walk 60 ticks, then walk+fire 30 ticks
      input fseq 3:action:4           press action on rendered frames 3-6 (a skip frame at high refresh)
      input trace 1                   log injected mask + hero anim/pos each sim tick */
-/* rendertrace <0|1>: issue #412. Log the hero's drawn world position once per RENDERED frame (even
-   throttle-skipped ones) to the debug log, so the high-refresh judder staircase -- and later its
-   removal by render interpolation -- is observable per frame. --dump-state cannot show it (it reports
-   the sim position). See docs/RENDER_INTERP_PLAN.md. */
-static void cmd_rendertrace(int argc, const char *argv[]) {
-    int on = (argc >= 2) ? atoi(argv[1]) : 1;
-    Control_RenderTrace(on);
-    Console_Print("rendertrace: %s", on ? "on" : "off");
-}
-
 static void cmd_input(int argc, const char *argv[]) {
     if (argc < 2) {
         Console_Print("Usage: input <flags> [ticks] | input seq <t:flags:dur[/...]>");
@@ -3063,13 +3038,6 @@ void Console_RegisterAll(void) {
                               "movement speeding up or freezing above 60 fps (vsync off, high-refresh). "
                               "Default on; persists to lba2.cfg (FixedTimestep key).");
 
-    Console_RegisterCommandEx("renderinterp", cmd_renderinterp,
-                              "Interpolate object motion between sim steps (smooth high-refresh)",
-                              "renderinterp [on|off|toggle]",
-                              "Draws objects between their last two ~60 Hz sim positions every rendered "
-                              "frame, so held movement stops juddering on faster displays. Render-only; "
-                              "default off; persists to lba2.cfg (RenderInterp key). See docs/RENDER_INTERP_PLAN.md.");
-
     Console_RegisterCommandEx("teleport", cmd_teleport, "Reposition the hero in the current cube",
                               "teleport <x> <y> <z> [beta] | teleport actor <n>",
                               "Sets the hero's coords directly; next frame re-runs zones/collision. "
@@ -3174,11 +3142,11 @@ void Console_RegisterAll(void) {
                               "inside a modal that has not opened yet: a menu masks whatever was "
                               "already held when it opened.");
     Console_RegisterCommandEx("rendertrace", cmd_rendertrace,
-                              "Trace the hero's drawn position per rendered frame (#412 judder probe)",
+                              "Trace where the hero is drawn, once per rendered frame",
                               "rendertrace <0|1>",
-                              "Logs the hero's about-to-be-drawn world position every rendered frame "
-                              "(including throttle-skipped ones), so the high-refresh judder staircase is "
-                              "observable. --dump-state shows only the sim position. See docs/RENDER_INTERP_PLAN.md.");
+                              "Logs one line per rendered frame, those between two simulation steps "
+                              "included: the clock, where the hero is drawn and where the simulation has "
+                              "him, his place on the screen and that of a point standing still in the world.");
     Console_RegisterCommandEx("zonelist", cmd_zonelist, "List the cube's scene zones (boxes+type)",
                               "zonelist [type]",
                               "Prints each ListZone box, Type (cube/camera/scenaric/giver/message/...), "

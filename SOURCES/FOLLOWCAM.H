@@ -58,6 +58,46 @@ extern S32 FollowCamRenderExtraPitch(void);
  * exactly the globals, with cam_obstruct's extra pitch added. */
 extern void FollowCamSetView(void);
 
+/* --- A view between the last two simulation steps (gfx_interp, OBJ_INTERP.H) ---
+ *
+ * The Auto camera moves once a simulation step, and so does the interior follow. With every actor
+ * drawn between his last two steps on a frame that has none of its own, the view has to be drawn
+ * between its last two as well, or he shakes against the ground.
+ *
+ * Only the picture gets that view. Outside AffScene the camera, the projection and everything here
+ * are what they are with the setting off, whatever the last frame was drawn with, so nothing the
+ * game asks of the camera changes. AffScene puts the picture's view in place for as long as it draws
+ * (FollowCamSceneBegin, FollowCamSceneEnd): a frame that draws the actors alone draws them through
+ * the view the ground under them was drawn with, a message box over a stopped game included. */
+
+/* After each simulation step: note the view it left. `cut` is a step the followed object was put
+ * somewhere in, and is not drawn across. */
+extern void FollowCamBetweenStep(S32 cut);
+
+/* The view for this frame, num/den of the way between those two. With num equal to den the frame is
+ * not between two steps, and the view is the simulation's. `redraw` says the frame draws the ground
+ * anyway. Returns whether it has to: with `redraw`, or when the ground on screen was drawn with
+ * another view. The followed object is read where the frame draws it. */
+extern S32 FollowCamBetweenPlace(U32 num, U32 den, S32 redraw);
+
+/* The frame is drawn: what is drawn next is not placed by the call above. */
+extern void FollowCamBetweenDone(void);
+
+/* Forget both views: a scene change, a load, the setting switched on. */
+extern void FollowCamBetweenReset(void);
+
+/* The view was put somewhere while the frame was drawn: nothing until the next step is between. */
+extern void FollowCamBetweenHold(void);
+
+/* AffGrilleExt's camera: the view FollowCamBetweenPlace chose, or FollowCamSetView. After
+ * FollowCamSceneAgain the next one is the view the ground on screen already has. */
+extern void FollowCamSetSceneView(void);
+extern void FollowCamSceneAgain(void);
+
+/* Around everything AffScene draws, and around a rebuild of the room or the ground behind a menu. */
+extern void FollowCamSceneBegin(void);
+extern void FollowCamSceneEnd(void);
+
 /* Set the exterior camera back to the view the last scene render showed, with no
  * side effects: for code that borrows the 3D camera mid-frame (a 3D icon) and
  * puts it back. On a frame with no simulation step the terrain is not redrawn,

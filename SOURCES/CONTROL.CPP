@@ -14,6 +14,7 @@
 #include "DIRECTORIES.H"
 #include "DISTRIB.H"     /* Distrib_Name, for the state description */
 #include "FOLLOWCAM.H"   /* Auto-camera state in the --dump-state report */
+#include "OBJ_INTERP.H"  /* rendertrace: the simulated place of a hero drawn between two steps */
 #include "RES_CATALOG.H" /* RES_MIN_W / RES_MAX_W / RES_MIN_H / RES_MAX_H bounds */
 #include "RES_SWITCH.H"  /* Res_Switch for --res-switch-test */
 #include "SAVEGAME.H"    /* Save_SetAutoDisabled for --no-autosave */
@@ -3423,23 +3424,30 @@ static void render_trace_project(S32 x, S32 y, S32 z, S32 *sx, S32 *sy) {
    `beta` his facing as drawn, `sim` him as simulated, `scr` where that is on the screen, and `ground`
    the same for a point that stands still in the world (its number first; a new number is a new
    point), which is how the view itself is seen to move. */
-void Control_RenderTraceFrame(const S32 *sim) {
+void Control_RenderTraceFrame(void) {
     if (s_render_trace) {
         T_OBJ_3D *hero = &ListObjet[NUM_PERSO].Obj;
-        S32 dx = sim[0] - s_render_ground[0], dz = sim[2] - s_render_ground[2];
+        S32 sim[3] = {hero->X, hero->Y, hero->Z};
         S32 hx, hy, gx, gy;
 
+        ObjInterp_TruePos(NUM_PERSO, sim);
+
+        S32 dx = sim[0] - s_render_ground[0], dz = sim[2] - s_render_ground[2];
+
         if (!s_render_ground_num OR s_render_ground_cube != NumCube OR dx > RENDER_TRACE_GROUND_REACH
-                OR dx < -RENDER_TRACE_GROUND_REACH OR dz > RENDER_TRACE_GROUND_REACH
-                    OR dz < -RENDER_TRACE_GROUND_REACH) {
+                                                                                OR dx<-RENDER_TRACE_GROUND_REACH OR dz>
+                                                                                    RENDER_TRACE_GROUND_REACH
+                                                                                        OR dz < -RENDER_TRACE_GROUND_REACH) {
             s_render_ground[0] = sim[0];
             s_render_ground[1] = sim[1];
             s_render_ground[2] = sim[2];
             s_render_ground_num++;
             s_render_ground_cube = NumCube;
         }
+        FollowCamSceneBegin(); /* through the view the frame was drawn with */
         render_trace_project(hero->X, hero->Y, hero->Z, &hx, &hy);
         render_trace_project(s_render_ground[0], s_render_ground[1], s_render_ground[2], &gx, &gy);
+        FollowCamSceneEnd();
         Log_Info("[rendertrace] frame %u t=%u step=%u pos=(%d,%d,%d) beta=%d sim=(%d,%d,%d) scr=(%d,%d) "
                  "ground=(%d,%d,%d)",
                  (unsigned)s_render_frame, (unsigned)TimerRefHR, (unsigned)LastSimRefHR, (int)hero->X,

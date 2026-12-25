@@ -5,9 +5,10 @@
 #include <GPU/RENDER_GL.H>   // GpuScene
 
 #include "DEMO_SEED.H"
-#include "FOLLOWCAM.H" /* FollowCamera: camera zones re-aim the Auto camera; the interior follow's cuts */
-#include "RECORD.H"    /* Record_SeedHook: the boot scene load's seed on a replay */
-#include "RETAILFIX.H" /* RetailFix_On (DoDir: the Super Jetpack's turn coming down) */
+#include "FOLLOWCAM.H"  /* FollowCamera: camera zones re-aim the Auto camera; the interior follow's cuts */
+#include "OBJ_INTERP.H" /* the picture between two simulation steps */
+#include "RECORD.H"     /* Record_SeedHook: the boot scene load's seed on a replay */
+#include "RETAILFIX.H"  /* RetailFix_On (DoDir: the Super Jetpack's turn coming down) */
 #include "SAVEGAME.H"
 #include "SCENEKEEP.H" /* SceneKeep, SCENE_KEEP_MAX: scenes kept as they were left (#538) */
 #include "ZONE_GEOM.H" // ZonePointInBox -- single source of truth for the zone box test
@@ -1664,6 +1665,8 @@ void ChangeCube() {
     MemoMove = ptrobj->Move;
     LastCubeMode = CubeMode;
 
+    ObjInterp_Reset(); /* nothing of the scene left is drawn into the new one */
+
     oldcube = NumCube;
     NumCube = NewCube;
     oldpalette = IdxPalette;
@@ -2781,6 +2784,7 @@ void PosObjetAroundAnother(U8 numsrc, U8 numtopos) {
     zb = objsrc->Obj.Z;
 
     objtopos->Obj.Y = objsrc->Obj.Y;
+    ObjInterp_Snap(numtopos);
 
     dist = ade_max(objsrc->XMin, objsrc->XMax);
     dist = ade_max(dist, objsrc->ZMin);
@@ -5513,7 +5517,9 @@ S32 AffOneObject(T_SORT *pt) {
         if (GpuSceneHoldsBodies()) {
             GpuRenderer_Begin3DPass();
         }
+        ObjInterp_PoseApply(numobj);
         aff = ObjectDisplay(&ptrobj->Obj);
+        ObjInterp_PoseRestore(numobj);
         if (GpuSceneHoldsBodies()) {
             GpuRenderer_End3DPass();
         }
@@ -5571,7 +5577,8 @@ S32 AffOneObject(T_SORT *pt) {
                                           AND TestNumObjFollow // protec boucle infinie
                                               AND !CameraZone
                                                   AND !FollowCamBlending()
-                                                      AND !FollowCamObstructHidden()) {
+                                                      AND !FollowCamObstructHidden()
+                                                          AND !ObjInterp_NoteHidden()) {
                             TestNumObjFollow = FALSE;
                             FollowCamNoteHidden(3);
                             {
@@ -6191,6 +6198,9 @@ void AffScene(S32 flagflip) {
     S32 typeobj;
 
     char string[256];
+
+    /* The view the ground on screen was drawn with, until this frame draws it anew. */
+    FollowCamSceneBegin();
 /*------------------------------------------------------------------------*/
 startaffscene:
 
@@ -6479,8 +6489,18 @@ startaffscene:
                 } else {
                     PtrGetShadow(x, y, z);
 
-                    if (n == NUM_PERSO)
+                    if (n == NUM_PERSO) {
+                        S32 pos[3];
+
                         ShadowYHero = ShadowY;
+                        /* The jetpack flies at a height over it: it is read under where he is, not
+                           under where this frame draws him. */
+                        if (ObjInterp_TruePos(NUM_PERSO, pos)) {
+                            PtrGetShadow(pos[0], pos[1], pos[2]);
+                            ShadowYHero = ShadowY;
+                            PtrGetShadow(x, y, z);
+                        }
+                    }
 
                     if (x == ShadowX AND y == ShadowY AND z == ShadowZ) {
                         ptrobj->WorkFlags |= DRAW_SHADOW;
@@ -7124,6 +7144,8 @@ startaffscene:
         UnlockTimer();
         break;
     }
+
+    FollowCamSceneEnd();
 
     if (FlagChgCube) {
         // Autosave on every scene (cube) transition, as the retail game did --
