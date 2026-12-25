@@ -163,6 +163,7 @@ static S32 FollowCamShownLive = FALSE;   /* FollowCamShown is the Auto camera's,
 static S32 FollowCamCutThisStep = FALSE; /* the view was put somewhere with a cut in this simulation step */
 static S32 FollowCamShotHadView = FALSE; /* a shot was applied and the update has not run since */
 static T_FOLLOW_CAM_VIEW FollowCamBlendFrom;
+static S32 FollowCamBlendTurned = 0; /* the yaw from there to the camera's own, on the side the blend goes round */
 static S32 FollowCamBlendOn = FALSE;
 static U32 FollowCamBlendStart = 0; /* TimerRefHR */
 static S32 FollowCamBlendDur = 0;
@@ -345,7 +346,8 @@ static void FollowCamShownView(T_FOLLOW_CAM_VIEW *v) {
     v->Y = FollowCamBlendValue(FollowCamBlendFrom.Y, v->Y, w);
     v->Z = FollowCamBlendValue(FollowCamBlendFrom.Z, v->Z, w);
     v->Alpha = FollowCamBlendValue(FollowCamBlendFrom.Alpha, v->Alpha, w);
-    v->Beta = FollowCamBlendAngle(FollowCamBlendFrom.Beta, v->Beta, w);
+    FollowCamBlendTurned = FollowCamBlendTurn(FollowCamBlendFrom.Beta, v->Beta, FollowCamBlendTurned);
+    v->Beta = (FollowCamBlendFrom.Beta + FollowCamBlendValue(0, FollowCamBlendTurned, w)) & 4095;
     v->Gamma = FollowCamBlendAngle(FollowCamBlendFrom.Gamma, v->Gamma, w);
     v->Dist = FollowCamBlendValue(FollowCamBlendFrom.Dist, v->Dist, w);
 }
@@ -364,6 +366,7 @@ static void FollowCamBlendFromShown(void) {
     FollowCamBlendFrom = FollowCamShown;
     FollowCamBlendStart = TimerRefHR;
     FollowCamBlendDur = FollowCamShotBlendMs;
+    FollowCamBlendTurned = 0;
     FollowCamBlendOn = TRUE;
 }
 
