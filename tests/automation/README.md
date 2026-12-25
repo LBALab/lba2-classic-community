@@ -101,6 +101,7 @@ suite still passes, since CI cannot say so.
 | [test_jump_hold_repress.sh](test_jump_hold_repress.sh) | small | A jump survives Up being held through it, and ends on the frame Up is re-pressed. | - |
 | [test_jump_takeoff_foot.sh](test_jump_takeoff_foot.sh) | small | The running jump takes off from whichever foot is down, and the press frame decides which. | - |
 | [test_load.sh](test_load.sh) | small | --load: restore a save before the loop, then advance and dump. | save fixture |
+| [test_lock_on.sh](test_lock_on.sh) | medium | Lock-on (#851): with lock_on 1, holding lock_on_key takes the nearest enemy in front of Twinsen, and he keeps turning to it while the player moves him. | - |
 | [test_melee_throttle.sh](test_melee_throttle.sh) | small | The fixed-timestep throttle must not drop the hero's melee press EDGE (#407 case 1). | - |
 | [test_menu_advanced.sh](test_menu_advanced.sh) | medium | The new menu's Advanced and reset page (SOURCES/OPTIONS/, docs/plan/MENU_PLAN.md M2), walked by its keys from play. | - |
 | [test_menu_background.sh](test_menu_background.sh) | medium | The new menu's Background (MenuBackground, SOURCES/OPTIONS/): it takes the place of the title's picture, and never of a scene. | - |
