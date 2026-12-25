@@ -19,7 +19,8 @@ extern void ReadConfigFile(void);
 
 /* Persist the current settings. Also called mid-run by the options menu and by
  * a resolution switch, so it rewrites rather than appends. Values a per-run
- * override is currently forcing are written back at their stored preference. */
+ * override is currently forcing are written back at their stored preference, and
+ * values the game data's own config gave are left out (Settings_WriteConfig). */
 extern void WriteConfigFile(void);
 
 /* WriteConfigFile from outside the game's own flow, the app being suspended:
@@ -30,6 +31,12 @@ extern S32 WriteConfigFileAside(void);
 
 /* Persist one key without rewriting the rest. */
 extern S32 WriteConfigValue(const char *ident, S32 value);
+
+/* Stack the game data's config, when it has one, under the player's file the
+ * config reader has open. For the few keys boot reads on its own, before the
+ * window: a value the install gives has to count there too, since it is never
+ * copied into the player's file for the next boot to find. */
+extern void ConfigFile_StackDataConfig(void);
 
 /* autoexec.cfg's settings last only for the run (CONFIG_OVERLAY.H): installs the
  * write filter and the console script's line hook that feeds it. Called from
