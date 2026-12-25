@@ -197,6 +197,18 @@ static U32 FollowCamHeightTime = 0;
 static S32 FollowCamHeightLiftCarry = 0; /* FollowCamEaseStepMs: thousandths not yet moved */
 static S32 FollowCamHeightPitchCarry = 0;
 
+/* The lift, the pitch and their carries as the clock's last reading left them,
+ * and how long before this reading that was. The view can be set more than once
+ * at one reading, and only the last one reaches the frame: a script's CAM_FOLLOW
+ * sets one in the middle of a step, about the tile of the object to follow, and
+ * the Auto camera's update replaces it. Each starts from here, so a view nobody
+ * sees leaves nothing behind. */
+static struct {
+    S32 Lift, Pitch, LiftCarry, PitchCarry;
+} FollowCamHeightWas;
+static S32 FollowCamHeightDt = 0;
+static S32 FollowCamHeightAtOnce = FALSE; /* no glide at this reading: a cut, or a clock that jumped */
+
 void FollowCamNoteShotAim(S32 lookX, S32 lookY, S32 lookZ) {
     S32 lift = 0;
 
@@ -253,15 +265,31 @@ static S32 FollowCamHeightPitchFor(S32 lx, S32 ly, S32 lz, S32 feetY, S32 alpha,
     return need;
 }
 
-/* Once per shown frame: what cam_zone_height wants added now, eased in time so
+/* For each view set: what cam_zone_height wants added now, eased in time so
  * it reads the same at any frame rate. `cut` puts it there at once. */
 static void FollowCamHeightStep(S32 cut) {
     S32 wantLift = 0, wantPitch = 0;
     S32 lent = FollowCamZoneHeight AND FollowCamLoan AND !CameraZone;
     U32 now = TimerRefHR;
-    S32 dt = (S32)(now - FollowCamHeightTime);
+    S32 dt;
 
-    FollowCamHeightTime = now;
+    if (now != FollowCamHeightTime) {
+        FollowCamHeightDt = (S32)(now - FollowCamHeightTime);
+        FollowCamHeightAtOnce = FollowCamHeightDt > 250;
+        FollowCamHeightTime = now;
+        FollowCamHeightWas.Lift = FollowCamHeightLift;
+        FollowCamHeightWas.Pitch = FollowCamHeightPitch;
+        FollowCamHeightWas.LiftCarry = FollowCamHeightLiftCarry;
+        FollowCamHeightWas.PitchCarry = FollowCamHeightPitchCarry;
+    } else {
+        FollowCamHeightLift = FollowCamHeightWas.Lift;
+        FollowCamHeightPitch = FollowCamHeightWas.Pitch;
+        FollowCamHeightLiftCarry = FollowCamHeightWas.LiftCarry;
+        FollowCamHeightPitchCarry = FollowCamHeightWas.PitchCarry;
+    }
+    dt = FollowCamHeightDt;
+    if (cut)
+        FollowCamHeightAtOnce = TRUE;
 
     /* Aim high only while the pitch on screen is still the shot's: it was
      * written for a view about a raised point. And only as far as the eye
@@ -290,16 +318,15 @@ static void FollowCamHeightStep(S32 cut) {
             wantPitch = 0;
     }
 
-    if (cut OR dt <= 0 OR dt > 250) {
-        /* A cut, the first frame, or a clock that jumped: no glide across it. */
-        if (cut OR dt > 250) {
-            FollowCamHeightLift = wantLift;
-            FollowCamHeightPitch = wantPitch;
-            FollowCamHeightLiftCarry = 0;
-            FollowCamHeightPitchCarry = 0;
-        }
+    if (FollowCamHeightAtOnce) {
+        FollowCamHeightLift = wantLift;
+        FollowCamHeightPitch = wantPitch;
+        FollowCamHeightLiftCarry = 0;
+        FollowCamHeightPitchCarry = 0;
         return;
     }
+    if (dt <= 0)
+        return; /* a clock set back */
     FollowCamHeightLift += FollowCamEaseStepMs(wantLift - FollowCamHeightLift, dt, FOLLOW_CAM_ZONE_HEIGHT_EASE_MS,
                                                FOLLOW_CAM_ZONE_HEIGHT_MIN_RATE, &FollowCamHeightLiftCarry);
     FollowCamHeightPitch += FollowCamEaseStepMs(wantPitch - FollowCamHeightPitch, dt, FOLLOW_CAM_ZONE_HEIGHT_EASE_MS,
