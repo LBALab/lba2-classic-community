@@ -1,8 +1,14 @@
-#include "C_EXTERN.H"
+#include "FOLLOWCAM_NEAR.H"
 
+#include "3DEXT/LBA_EXT.H" /* T_DECORS */
+#include "3DEXT/VAR_EXT.H" /* the camera, the scenery and its bodies */
+#include "COMMON.H"        /* CLIP_NEAR */
 #include "EXTFOV.H"
 #include "FOLLOWCAM_CFG.H"
-#include "FOLLOWCAM_NEAR.H"
+
+#include <OBJECT/AFF_OBJ.H>
+#include <SVGA/SCREEN.H> /* ModeDesiredX, ModeDesiredY */
+#include <SYSTEM/HQRRESS.H>
 
 /* See FOLLOWCAM_NEAR.H. */
 
