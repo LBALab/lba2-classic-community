@@ -96,6 +96,9 @@ int main() {
     ACCEPT("full harness line", "--headless", "--no-autosave", "--fixed-dt", "16",
            "--load", "021 Palace", "--exec", "cube 154", "--tick", "60", "--exit");
 
+    ACCEPT("a picture of another game's body", "--game", "lba1", "--game-dir", "/lba1", "--body",
+           "1", "--screenshot", "body.png");
+
     /* A negative number is a value, not a flag: only "--" prefixes are flags, so this must
        still reach the flag's own parser (which does its own range checking). */
     ACCEPT("negative value is not a flag", "--fixed-dt", "-1");
@@ -115,6 +118,7 @@ int main() {
     REJECT("typo'd flag with no value", "--headles");
     REJECT("missing value at end of line", "--tick");
     REJECT("missing value, one-value flag", "--headless", "--load");
+    REJECT("--game and --body name something", "--game", "--body", "1");
     REJECT("missing second value of two-value flag", "--exec-at", "5");
     REJECT("flag swallowed as a value", "--exec-at", "5", "--tick", "30");
     REJECT("flag swallowed as a one-value flag's value", "--load", "--tick", "30");
