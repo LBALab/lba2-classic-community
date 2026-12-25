@@ -21,7 +21,7 @@ import scene_asm  # noqa: E402
 import scene_disasm as disasm  # noqa: E402
 
 TRACK, LIFE = 0, 1
-ANIM_3DS = 1 << 18
+SPRITE_3D, ANIM_3DS = 1 << 10, 1 << 18
 
 HERO_TRACK = bytes([
     9, 0,               #  0 LABEL label=0
@@ -48,18 +48,28 @@ OTHER_LIFE = bytes([
 PATCHES = [(4, 0, TRACK, 7), (1, 0, LIFE, 0), (2, 1, TRACK, 5)]
 
 
-def record(scripts, patches, checksum=1234, flags=(0, ANIM_3DS), zones=(b"Z" * 60,)):
+def fields(flags, sheet, body=0, anim=1, sprite=7, at=(100, 200, 300), force=5, options=48, beta=1024,
+           srot=30, move=0, info=(-2, 9, 10, 11), bonus=12, colour=13, num3ds=14, fps=24, armure=16, life=17):
+    """An object's record, as LoadScene reads it."""
+    out = struct.pack("<IhBHhhhhBhhhBhhhhhB", flags, sheet, body, anim, sprite, *at, force, options, beta,
+                      srot, move, *info, bonus, colour)
+    if flags & ANIM_3DS:
+        out += struct.pack("<Ih", num3ds, fps)
+    return out + bytes([armure, life])
+
+
+def record(scripts, patches, checksum=1234, flags=(0, SPRITE_3D | ANIM_3DS), zones=(b"Z" * 60,),
+           records=()):
     """A scene (LoadScene, DISKFUNC.CPP) with two points. scripts is a (Track, Life) for each
     object, patches (size, object, Track or Life, offset in it), flags those of the even
-    objects and of the odd ones. The hero has the sheets 0 to 13 in RESS.HQR, object 1 has 14."""
+    objects and of the odd ones, records what fields() has for the objects that are to have
+    others. The hero has the sheets 0 to 13 in RESS.HQR, object 1 has 14."""
     out, starts = bytearray(range(62)), {}
     for obj, pair in enumerate(scripts):
         if obj == 1:
             out += struct.pack("<H", len(scripts))
         if obj:
-            # The fields of a 3DS animation are 6 bytes longer.
-            out += struct.pack("<Ih", flags[obj % 2], 13 + obj)
-            out += bytes([obj]) * (38 if flags[obj % 2] & ANIM_3DS else 32)
+            out += dict(records).get(obj) or fields(flags[obj % 2], 13 + obj, move=7 if obj == 1 else 0)
         for kind, script in enumerate(pair):
             out += struct.pack("<H", len(script))
             starts[obj, kind] = len(out)
@@ -104,7 +114,145 @@ def without_checksum(scene):
     return scene[:at] + scene[at + 4:], scene[at:at + 4]
 
 
+GUARD = """
+== object 2
+-- record
+flags = CHECK_OBJ_COL | CHECK_BRICK_COL|OBJ_FALLABLE   ; walks and falls
+sheet=31 x=-1 y=0
+z=32767
+-- track
+ANGLE beta=0
+END
+"""
+
+
 class SceneAsm(unittest.TestCase):
+    def test_a_record_is_listed_whole(self):
+        for numbers, flags, options, anim, move in (
+                (False, "SPRITE_CLIP|ANIM_3DS|OBJ_IN_WATER|16777216", "EXTRA_GIVE_MONEY|EXTRA_GIVE_LIFE|2",
+                 "GEN_ANIM_MARCHE", "PINGOUIN"), (True, 1 << 3 | 1 << 18 | 1 << 21 | 1 << 24, 50, 1, "PINGOUIN")):
+            scene = record([(b"\0", b"\0")] * 2, [], records={1: fields(
+                1 << 3 | 1 << 18 | 1 << 21 | 1 << 24, 14, options=50, move=7)})
+            self.assertEqual(re.findall(r"-- record\n(.*?)\n--", text_of(scene, numbers), re.S), [
+                "  x=14648 y=15162 z=15676",
+                f"  flags={flags}\n  sheet=14 body=0 anim={anim} sprite=7\n  x=100 y=200 z=300\n"
+                f"  force=5 options={options}\n  beta=1024 srot=30 move={move}\n"
+                "  info=-2 info1=9 info2=10 info3=11\n  bonus=12 colour=13\n  num3ds=14 fps=24\n"
+                "  armure=16 life=17"])
+            self.assertEqual(scene_asm.assemble(text_of(scene, numbers), "t", 0, scene), scene)
+        self.assertIn("\n; points 0 ({0} {0} {0})  1 ({0} {0} {0})\n".format(0x50505050), text_of(scene))
+
+    def test_a_field_changes_alone(self):
+        """In a scene whose object 1 has a 3DS animation, and in one where it gets or loses one."""
+        def change(text, before, after):
+            scenes = [record([(HERO_TRACK, HERO_LIFE), (OTHER_TRACK, OTHER_LIFE)], PATCHES,
+                             records={1: fields(sheet=14, move=7, **of)}) for of in (before, after)]
+            got = scene_asm.assemble(f"== object 1\n-- record\n{text}", "t", 0, scenes[0])
+            self.assertEqual(without_checksum(got)[0], without_checksum(scenes[1])[0])
+            self.assertNotEqual(without_checksum(got)[1], without_checksum(scenes[0])[1])
+
+        change("life=200 x=5", {"flags": ANIM_3DS}, {"flags": ANIM_3DS, "life": 200, "at": (5, 200, 300)})
+        change("flags=1", {"flags": ANIM_3DS}, {"flags": 1})
+        change("flags=ANIM_3DS|1 num3ds=3 fps=4", {"flags": 2}, {"flags": ANIM_3DS | 1, "num3ds": 3, "fps": 4})
+        got = scene_asm.assemble("== object 0\n-- record\ny=-5", "t", 0, SCENE)
+        self.assertEqual(got[:62], SCENE[:58] + b"\xfb\xff" + SCENE[60:62])
+
+    def test_a_new_object(self):
+        """Behind the others, with what hangs on the count and the offsets following."""
+        old = [(HERO_TRACK, HERO_LIFE), (OTHER_TRACK, OTHER_LIFE)]
+        usual = {"body": 0, "anim": 0, "force": 0, "options": 0, "beta": 0, "info": (-1, -1, -1, -1),
+                 "bonus": 0, "colour": 0, "armure": 51, "life": 255}
+        guard = fields(1 | 2 | 1 << 11, 31, sprite=0, at=(-1, 0, 32767), srot=40, **usual)
+        want = record([*old, (bytes([7, 0, 0, 0]), b"\0")], PATCHES + [(2, 2, TRACK, 1)], records={2: guard})
+        got = scene_asm.assemble(GUARD, "t", 0, SCENE)
+        self.assertEqual(without_checksum(got)[0], without_checksum(want)[0])
+        self.assertNotEqual(without_checksum(got)[1], without_checksum(SCENE)[1])
+        self.assertEqual(scene_asm.assemble(text_of(got), "t", 0, got), got)
+
+        # A sprite and one with an animation, named by a script of an object the scene had
+        text = """DOOR = 3
+== object 1
+-- life
+SET_TRACK_OBJ obj=DOOR track Open
+END
+== object 2
+-- record
+flags=SPRITE_3D sprite=100 x=1 y=2 z=3
+== object 3
+-- record
+flags=SPRITE_3D|ANIM_3DS sprite=4 num3ds=5 fps=6 x=1 y=2 z=3 life=9
+-- track
+STOP
+Open:
+END
+"""
+        flat = dict(usual, sheet=-1, srot=0, at=(1, 2, 3))
+        want = record([(HERO_TRACK, bytes([0])), (OTHER_TRACK, bytes([24, 3, 1, 0, 0])), (b"\0", b"\0"),
+                       (bytes([11, 0]), b"\0")], [(4, 0, TRACK, 7), (2, 1, TRACK, 5)], records={
+            2: fields(SPRITE_3D, sprite=100, **flat),
+            3: fields(SPRITE_3D | ANIM_3DS, sprite=4, num3ds=5, fps=6, **{**flat, "life": 9})})
+        got = scene_asm.assemble(text + "== object 0\n-- life\nEND\n", "t", 0, SCENE)
+        self.assertEqual(without_checksum(got)[0], without_checksum(want)[0])
+
+        # The first behind the hero, whose count is all there is behind his scripts
+        alone = record([(HERO_TRACK, b"\0")], PATCHES[:1])
+        got = scene_asm.assemble("== object 1\n-- record\nflags=0 sheet=14 x=0 y=0 z=0 move=PINGOUIN", "t", 0, alone)
+        want = record([(HERO_TRACK, b"\0"), (b"\0", b"\0")], PATCHES[:1], records={
+            1: fields(0, 14, sprite=0, at=(0, 0, 0), srot=40, move=7, **usual)})
+        self.assertEqual(without_checksum(got)[0], without_checksum(want)[0])
+
+    def test_errors_of_records(self):
+        def errors(text, scene=SCENE):
+            with self.assertRaises(scene_asm.AsmError) as caught:
+                scene_asm.assemble(text, "t", 0, scene)
+            return str(caught.exception).splitlines()
+
+        new = "== object {}\n-- record\nflags=0 sheet=1 x=0 y=0 z=0\n"
+        for obj, want in (
+                (3, "cube 0 has objects 0 to 1, so a new one is object 2, not 3"),
+                (100, "a scene has 100 objects at most, 0 to 99, so there can be no object 100")):
+            self.assertEqual(errors(new.format(obj)), [f"t:2: {want}"])
+        self.assertEqual(errors(new.format(2) + new.format(4)),
+                         ["t:5: cube 0 has objects 0 to 2, so a new one is object 3, not 4"])
+        full = "".join(new.format(obj) for obj in range(2, 100))
+        self.assertEqual(len(disasm.scripts_of(scene_asm.assemble(full, "t", 0, SCENE))), 100)
+        self.assertEqual(errors("== object 2\n-- track\nEND\n-- life\nEND"),
+                         ["t:2: cube 0 has no object 2, and a new one needs a `-- record`"])
+        alone = record([(b"\0", b"\0")], [])
+        penguin = "object 1 is the Meca-Penguin's place, so its move is PINGOUIN"
+        self.assertEqual(errors(new.format(1), alone), [f"t:2: {penguin}"])
+        self.assertEqual(errors("== object 1\n-- record\nmove=TRACK"), [f"t:2: {penguin}"])
+        other = record([(b"\0", b"\0")] * 2, [], records={1: fields(0, 14, options=-1)})  # as it was: no word
+        self.assertEqual(scene_asm.assemble(text_of(other), "t", 0, other), other)
+        for line, want in (
+                ("x=1", "object 2's record lacks flags, sheet, y, z"),
+                ("flags=SPRITE_3D sheet=1 x=0 y=0 z=0", "object 2's record lacks sprite"),
+                ("flags=ANIM_3DS|SPRITE_3D sprite=1 x=0 y=0 z=0", "object 2's record lacks num3ds, fps"),
+                ("flags=0 sheet=1 x=0 y=0 z=0 fps=1", "object 2's record has fps, which only go with ANIM_3DS")):
+            self.assertEqual(errors(f"== object 2\n-- record\n{line}"), [f"t:2: {want}"])
+        names = "flags, sheet, body, anim, sprite, x, y, z, force, options, beta, srot, move, info, info1, " \
+                "info2, info3, bonus, colour, num3ds, fps, armure, life"
+        for line, want in (
+                ("armor=5", f"object 1's record has no field armor, only {names}"),
+                ("GUARD = 5", f"object 1's record has no field GUARD, only {names}"),
+                ("x=1 x=1", "object 1's record has x twice"),
+                ("x=32768", "object 1's record: x is -32768 to 32767, not 32768"),
+                ("life=-1", "object 1's record: life is 0 to 255, not -1"),
+                ("flags=SOLID", "object 1's record: there is no flag SOLID"),
+                ("flags=EXTRA_GIVE_LIFE", "object 1's record: there is no flag EXTRA_GIVE_LIFE"),
+                ("life=1|2", "object 1's record: life is one number"),
+                ("move=RUN", "object 1's record: there is no move RUN"),
+                ("STOP", "object 1's record takes fields such as x=512, not 'STOP'"),
+                ("x=1 y=", "object 1's record takes fields such as x=512, not 'y='"),
+                ("x=1,2", "object 1's record takes fields such as x=512, not 'x=1,2'")):
+            with self.subTest(line):
+                self.assertEqual(errors(f"== object 1\n-- record\nbeta=0\n{line}"), [f"t:4: {want}"])
+        self.assertEqual(errors("== object 0\n-- record\nlife=1"),
+                         ["t:3: object 0's record has no field life, only x, y, z"])
+        self.assertEqual(errors("== object 1\n-- record\n-- record"),
+                         ["t:3: object 1's record is in the text twice"])
+        self.assertEqual(errors("-- record"), ["t:1: `-- record` needs a line `== object N` above it"])
+
     def test_unchanged_text_gives_the_same_scene(self):
         self.assertEqual(scene_asm.assemble(text_of(SCENE), "t", 0, SCENE), SCENE)
         alone = record([(HERO_TRACK, bytes([13, 0, 0, 1, 6, 0, 0]))], PATCHES[:2])
@@ -166,8 +314,9 @@ END
         self.assertEqual(scene_asm.assemble(named, "t", 0, empty), scene)
 
         def plain(text):
-            """A listing without its offsets and with L for its one label."""
-            return re.sub(r"L_\d+", "L", re.sub(r"(?m)^ *\d+  |  track .*bytes$|^; .*\n\n", "", text))
+            """A listing without its records and offsets and with L for its one label."""
+            text = re.sub(r"-- record\n(  .*\n)+", "", text)
+            return re.sub(r"L_\d+", "L", re.sub(r"(?m)^ *\d+  |  track .*bytes$|^(; .*\n)+\n", "", text))
 
         self.assertEqual(plain(text_of(scene)).split("\n== object 1")[0], named)
         self.assertEqual(plain(text_of(scene, numbers=True)).split("\n== object 1")[0], numbers)
@@ -311,7 +460,7 @@ END
         self.assertEqual(errors(more="-- life\nEND"), ["t.txt:8: object 0's life is in the text twice"])
         self.assertEqual(errors(more="== object 1\nSTOP\n-- track\nSTOP"),
                          ["t.txt:9: 'STOP' is in no script: a line `-- track` or `-- life` starts one",
-                          "t.txt:10: cube 0 has no object 1",
+                          "t.txt:10: cube 0 has no object 1, and a new one needs a `-- record`",
                           "t.txt:10: object 1's track does not end with END"])
         # All of them at once, not the first alone
         self.assertEqual(len(errors(track="ANIM", life="IF COL")), 2)

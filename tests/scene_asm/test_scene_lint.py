@@ -244,7 +244,7 @@ class SceneLint(unittest.TestCase):
 
             text_path.write_text(text.format(0, "POS_POINT point=9"))
             self.assertEqual(said(scene_asm, "--cube", 0, text_path, "-o", out)[1],
-                             ["cube 0's own listing:16: warning: IF: no script of the scene sets cube variable 1, "
+                             ["cube 0's own listing:29: warning: IF: no script of the scene sets cube variable 1, "
                               "so it is always 0"])
             text_path.write_text(text.format(0, "SET_VAR_CUBE var=1 value=1\nPOS_POINT point=9\nPOS_POINT point=8"))
             self.assertEqual(said(scene_asm, "--cube", 0, text_path, "-o", out)[1],
