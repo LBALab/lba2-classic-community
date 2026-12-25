@@ -34,6 +34,7 @@ typedef enum {
     RETAIL_FIX_JETPACK_TURN,    /* the Super Jetpack can't turn coming down to its float height */
     RETAIL_FIX_BAZAAR_HOLOMAP,  /* the holomap bought at the Desert bazaar never works (RETAILSCRIPT.H) */
     RETAIL_FIX_STAIR_WALL,      /* between a stairway and the wall, Twinsen doesn't slide along the wall */
+    RETAIL_FIX_OUTDOOR_CORNER,  /* outdoors, Twinsen catches on the corners of decor and along cliffs */
     RETAIL_FIX_COUNT
 } T_RETAIL_FIX;
 
