@@ -408,6 +408,61 @@ void CalculeDebComportement(T_MENU_COMP *ptrmcomp) {
 }
 
 /*══════════════════════════════════════════════════════════════════════════*/
+
+/* Around a panel of 2D over the frozen scene, within x0,y0..x1,y1, such as the
+   behaviour menu's: one that shades Log through the CLUT and paints intentional
+   index-0 strokes (DrawCadreBox colour 0, empty life/magic bars). Under a GPU
+   backend Log holds zeros for the FBO composite outside 2D content, so
+   ShadeBoxBlk would darken holes to a flat shade and index 0 would present as
+   transparent instead of black. Pin the UI rect and put the software plate
+   into Log the same way MenuInventory does: AFF_ALL leaves Screen zeros
+   where the scene is in the target, so the exterior rebuilds the terrain
+   plate and a GpuScene interior the room plate, and the plate is copied
+   into Log within the panel's rect. Backed up first, so ScreenAux keeps the
+   gameplay Screen and RestoreScreen does not put the plate back over the
+   target's bodies; an interior without GpuScene keeps the Log it had, actors
+   and all. */
+static void PanelBegin(S32 x0, S32 y0, S32 x1, S32 y1) {
+    BackupScreen(TRUE); // Screen => ScreenAux
+
+    /* Better than the plate: the scene itself, actors included, into Log and
+       Screen (after the backup, so RestoreScreen puts back the window onto
+       the target). The pinned rect and the plate are the way when no copy
+       can be made. */
+    const S32 flattened = GpuRenderer_IsActive() &&
+                          GpuRenderer_FlattenScene(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
+    if (!flattened)
+        GpuRenderer_SetOverlayOpaqueRect(x0, y0, x1, y1);
+    if (!flattened && GpuRenderer_IsActive()) {
+        /* (the plate draws with the terrain's or the room's textures and leaves
+           them current: the panel's bodies are drawn with the bodies' page) */
+        /* (into Log only where the panel draws over it: elsewhere Log keeps
+           what it held -- index 0 where the scene lives in the target, the
+           HUD -- so the frozen scene round the panel keeps its actors, as
+           the software path, which shades only the panel's rect, has them) */
+        if (CubeMode == CUBE_EXTERIEUR) {
+            AffGrilleExt_BuildScreenPlate();
+            CopyBlock(x0, y0, x1, y1, Screen, x0, y0, Log);
+        } else if (GpuRenderer_IsSceneInterior()) {
+            AffGrille_BuildScreenPlate();
+            CopyBlock(x0, y0, x1, y1, Screen, x0, y0, Log);
+        }
+        PtrMap = ObjPtrMap = BufferTexture;
+        RepMask = 0xFFFF;
+    }
+}
+
+/* Back to the gameplay frame: index 0 is a transparent window onto the
+   3D target again once the panel owns nothing. Clear before RestoreScreen
+   so its AffScene present is not forced opaque over the whole frame. */
+static void PanelEnd(void) {
+    GpuRenderer_SetOverlayOpaqueRect(0, 0, 0, 0);
+    GpuRenderer_FlattenEnd(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
+
+    RestoreScreen();
+}
+
+/*══════════════════════════════════════════════════════════════════════════*/
 // parametre release: TRUE si on désire laisser le menu comportement actif
 // si on lache rapidement la touche <CTRL>
 
@@ -517,45 +572,7 @@ void MenuComportement(S32 affone) {
 
     InitMove(&RealRot, -1024);
 
-    /* The behaviour modal is a full-2D overlay: DrawMenuComportement shades
-       Log through the CLUT and paints intentional index-0 strokes (DrawCadreBox
-       colour 0, empty life/magic bars). Under a GPU backend Log holds zeros
-       for the FBO composite outside 2D content, so ShadeBoxBlk would darken
-       holes to a flat shade and index 0 would present as transparent instead
-       of black. Pin the UI rect (frame + info bar) and put the software plate
-       into Log the same way MenuInventory does: AFF_ALL leaves Screen zeros
-       where the scene is in the target, so the exterior rebuilds the terrain
-       plate and a GpuScene interior the room plate, and the plate is copied
-       into Log within the menu's rect. Backed up first, so ScreenAux keeps the gameplay Screen and
-       RestoreScreen does not put the plate back over the target's bodies; an
-       interior without GpuScene keeps the Log it had, actors and all. */
-    BackupScreen(TRUE); // Screen => ScreenAux
-
-    /* Better than the plate: the scene itself, actors included, into Log and
-       Screen (after the backup, so RestoreScreen puts back the window onto
-       the target). The pinned rect and the plate are the way when no copy
-       can be made. */
-    const S32 flattened = GpuRenderer_IsActive() &&
-                          GpuRenderer_FlattenScene(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
-    if (!flattened)
-        GpuRenderer_SetOverlayOpaqueRect(CTRL_X0, CTRL_Y0, CTRL_X1, CTRL_Y1 + 90);
-    if (!flattened && GpuRenderer_IsActive()) {
-        /* (the plate draws with the terrain's or the room's textures and leaves
-           them current: Twinsen's four poses are drawn with the bodies' page) */
-        /* (into Log only where the menu draws over it: elsewhere Log keeps
-           what it held -- index 0 where the scene lives in the target, the
-           HUD -- so the frozen scene round the panels keeps its actors, as
-           the software path, which shades only the menu's rect, has them) */
-        if (CubeMode == CUBE_EXTERIEUR) {
-            AffGrilleExt_BuildScreenPlate();
-            CopyBlock(CTRL_X0, CTRL_Y0, CTRL_X1, CTRL_Y1 + 90, Screen, CTRL_X0, CTRL_Y0, Log);
-        } else if (GpuRenderer_IsSceneInterior()) {
-            AffGrille_BuildScreenPlate();
-            CopyBlock(CTRL_X0, CTRL_Y0, CTRL_X1, CTRL_Y1 + 90, Screen, CTRL_X0, CTRL_Y0, Log);
-        }
-        PtrMap = ObjPtrMap = BufferTexture;
-        RepMask = 0xFFFF;
-    }
+    PanelBegin(CTRL_X0, CTRL_Y0, CTRL_X1, CTRL_Y1 + 90);
 
     memoisland = Island;
     Island = 255;
@@ -684,13 +701,7 @@ void MenuComportement(S32 affone) {
     if (CubeMode == CUBE_INTERIEUR)
         CameraCenter(0);
 
-    /* Back to the gameplay frame: index 0 is a transparent window onto the
-       3D target again once the modal owns nothing. Clear before RestoreScreen
-       so its AffScene present is not forced opaque over the whole frame. */
-    GpuRenderer_SetOverlayOpaqueRect(0, 0, 0, 0);
-    GpuRenderer_FlattenEnd(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
-
-    RestoreScreen();
+    PanelEnd();
 
     RestoreTimer();
 
