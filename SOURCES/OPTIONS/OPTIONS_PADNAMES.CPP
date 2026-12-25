@@ -2,6 +2,8 @@
 
 #include <SYSTEM/KEYBOARD_KEYS.H>
 
+#include <stddef.h>
+
 PadFamily PadNames_Family(S32 chosen, PlatformGamepadKind kind) {
     if (chosen >= PADS_XBOX && chosen <= PADS_NINTENDO)
         return (PadFamily)chosen;
