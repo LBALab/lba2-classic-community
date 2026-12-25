@@ -217,6 +217,7 @@ The camera is guarded in two places. CI runs `tests/camera/test_followcam_math.c
 | `followcam_tracking` | the camera orbits at the speed asked for |
 | `followcam_recenter` | the classic camera drifts back while walking, not while standing |
 | `followcam_interrupt` | an interrupted gesture ends instead of resuming |
+| `followcam_world_leash` | with `cam_world_leash`, the camera turns toward where the hero is heading while he runs across the view, on both sides, sooner the higher the value, and at one pace at either update length; it holds while he runs along the view, turns on the spot, stands or backs up, and after an orbit until the grace is over |
 | `followcam_obstruct` | with `cam_obstruct`, the tilt over a building is an extra that comes and goes with the building, the player's pitch is never rewritten, and the hero is never hidden or recentred |
 | `followcam_ease` | with `cam_ease_ms`, the turn behind the hero takes the time the setting says at either update length and lands on its target; with `cam_target_ms`, the look-at point trails the hero, closes after he stops, and keeps its trail across the seam between two scenes |
 | `followcam_scene_carry` | with `cam_scene_carry`, the camera arrives behind the hero with the pitch left alone: the pan kept across an ordered change between two outdoor scenes, and sent home after a visit to a building |

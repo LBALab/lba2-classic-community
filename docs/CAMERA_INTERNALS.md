@@ -194,6 +194,15 @@ The zoom is per session: `FollowCamBaseDist` is neither persisted nor a cvar. On
 
 With the anchor on and `cam_hold_angle 0`, the pan drift is replaced by a pull paced by distance: each update the pan closes on behind him by the ground covered since the last one. `cam_world_return` (cfg `FollowCamWorldReturn`, 700, 0 for none) is that distance in world units, about 95% of the way round after three of them. Turning on the spot, standing and walking backwards do not pull; sliding along a wall does. The pull waits out the grace after the player moved the camera, and stands down while a shot's yaw is owed and across a teleport or a scene seam.
 
+`cam_world_leash` (cfg `FollowCamWorldLeash`, 0, up to 500) puts the camera on a leash in place of that pull. `FollowCamLeashStep()` in [FOLLOWCAM_MATH.H](../SOURCES/FOLLOWCAM_MATH.H) turns the pan toward the direction he moves in by the sideways part of his motion over the leash's length, which is `FollowCamEffectiveDist` at 100 and a third of it at 300. The two differ in where they aim and how fast they go: the pull closes a share of whatever is left toward his back, so it is fastest when he runs straight at the camera; the leash turns the view by what crosses it, so it is fastest when he runs across and does nothing when he runs along it. Only one of them runs, and the leash keeps the pull's rules: the grace after an orbit, a shot's loan, no turn from backing up, and none across a teleport or a seam. After an orbit it starts from the angle the player left.
+
+| After a quarter turn of his, at a run (2840 units a second), at the resting arm | fastest turn, degrees a second | halfway round | within ten degrees |
+|---|---|---|---|
+| `cam_world_leash 0`, the pull | 160 | 0.5 s | 1.0 s |
+| 100 | 13 | 4.3 s | 11.8 s |
+| 300 | 35 | 1.8 s | 3.9 s |
+| 500 | 56 | 1.3 s | 2.7 s |
+
 The turn is taken out only across consecutive updates: after a frame without one (a holding shot, a cutscene, a building) or a cut, the offset is taken as it stands. `FollowCamAdoptAngle` tells the anchor the turn so far is already in the offset. With `cam_zone_return` on, what a shot owes for the yaw is a world direction too, so leaving the box restores where the camera faced before the shot. Inside a latching shot's box the anchor holds the shot's angle, as `cam_zone_anchor` does.
 
 ### Orbit gestures (mouse drag, right stick)
