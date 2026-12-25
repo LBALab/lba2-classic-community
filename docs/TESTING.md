@@ -224,6 +224,7 @@ The camera is guarded in two places. CI runs `tests/camera/test_followcam_math.c
 | `camzone_hold` | both cameras leave an authored shot in the same place |
 | `camzone_return` | with `cam_zone_return` or `cam_zone_anchor` on, a shot's yaw and pitch come back on leaving its box, the player's own stay, and a latching shot holds its world angle |
 | `camzone_blend` | with `cam_shot_blend_ms`, the frame blends into a shot and out of it over the time the setting says, starting on the view on screen and ending on the camera's own, with the camera's own state as it is with the setting at 0; Center camera in the middle of one is still a cut |
+| `camzone_sign` | with `cam_sign_blend_ms`, the view a sign showed is given back over that length and a zone's shot still over `cam_shot_blend_ms`, in both directions; at 0, as shipped, the sign takes the zones' length; the camera's own state is the same either way |
 | `followcam_center` | with `cam_center_blend_ms`, Center camera by Enter or by the middle button is a blend from the view on screen to the camera's own, held or pressed twice too, with the hero turning in front of the camera, at 16 and 33 ms frames; it is a cut at 0, as shipped |
 | `camzone_height` | with `cam_zone_height`, a lent shot's eye stays off the ground: the demo's flat beach shot aims higher, a turn under the Emerald Moon shot tilts up over the hill, the harbour shot aimed far off is left alone, and only the frame changes |
 

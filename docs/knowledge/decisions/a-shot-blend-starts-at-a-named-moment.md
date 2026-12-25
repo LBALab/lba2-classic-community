@@ -30,6 +30,12 @@ sources:
   - id: center-test
     resource: ../../../tests/automation/test_followcam_center.sh
     title: The Center camera fixture
+  - id: issue-sign
+    resource: https://github.com/LBALab/lba2-classic-community/issues/729
+    title: Separate blend lengths for sign shots and zone shots
+  - id: sign-test
+    resource: ../../../tests/automation/test_camzone_sign.sh
+    title: The sign fixture
 ---
 
 # Context
@@ -47,6 +53,8 @@ Center camera is a third named moment, behind a setting of its own (`cam_center_
 
 A blend toward a view that cannot keep moving is wrong, and the first exception arrived after merge: a sign that names a shot draws one frame and holds it under the message, so a blend in showed its first instant, the old view, for the whole message. That shot is applied whole (`FollowCamShotAtOnce`, after `SetZoneCamera` in `GereZoneMessage`), and closing the message still blends back.[^pr-sign][^object]
 
+That way back can have a length of its own (`cam_sign_blend_ms`, 0 as shipped, which is the shots' length).[^issue-sign] In a play test the covered bridge, walked through, was best at about 1600 ms, and a sign, whose reader waits for the view to come back, at 600. Which of the two a shot is comes from the moment again and not from the zone, since a sign can name a zone that holds the view by itself: a blend that starts by the update of the step after a sign's is the sign's.[^followcam][^sign-test]
+
 # Non-goals
 
 - **Smoothing a cutscene, a scene change or a recentre the player did not ask for.** They are cuts on purpose.
@@ -61,3 +69,5 @@ A blend toward a view that cannot keep moving is wrong, and the first exception 
 [^blend-test]: [tests/automation/test_camzone_blend.sh](../../../tests/automation/test_camzone_blend.sh), the comparison against the run at 0.
 [^issue-center]: Issue 361 on origin, and its comment of 2026-10-18 that lists what the blend left to do.
 [^center-test]: [tests/automation/test_followcam_center.sh](../../../tests/automation/test_followcam_center.sh), the length, the ends and the comparison against the run at 0.
+[^issue-sign]: Issue 729 on origin, the play test's lengths.
+[^sign-test]: [tests/automation/test_camzone_sign.sh](../../../tests/automation/test_camzone_sign.sh), a sign and the covered bridge in one walk, at two lengths.
