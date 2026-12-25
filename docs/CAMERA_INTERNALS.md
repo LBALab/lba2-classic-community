@@ -62,7 +62,7 @@ When the hero projects outside the screen clip bounds (`MainLoop` in [PERSO.CPP]
 
 ### Manual controls
 
-- **Enter (`I_RETURN`):** `CameraCenter(1)`, a full reorient behind the hero (`MainLoop` in [PERSO.CPP](../SOURCES/PERSO.CPP)). With the Auto camera on it goes through `FollowCamCenterView(TRUE)`, which calls `FollowCamResetToView` as well. The mouse's middle button (`GereExtKeys`) is `FollowCamCenterView(FALSE)`: it leaves the zoom, and asks again on every step it is down. Both are cuts unless `cam_center_blend_ms` is on ([below](#blending-into-and-out-of-a-shot)).
+- **Enter (`I_RETURN`):** `CameraCenter(1)`, a full reorient behind the hero (`MainLoop` in [PERSO.CPP](../SOURCES/PERSO.CPP)). With the Auto camera on it goes through `FollowCamCenterView(TRUE)`, which calls `FollowCamResetToView` as well. The mouse's middle button (`GereExtKeys`) is `FollowCamCenterView(FALSE)`: it leaves the zoom, and asks again on every step it is down. Both are cuts unless `cam_center_blend_ms` is on ([below](#blending-into-and-out-of-a-shot)). Inside a shot's box both can [release the shot](#releasing-a-shot).
 - **Camera cycle (`I_CAMERA`):** rotates `AddBetaCam` by 1024. Classic: `CameraCenter(2)` (preset `AlphaCam` / `VueDistance`). Auto camera: recomputes `VueOffset*` / `BetaCam` from the hero and `AddBetaCam`, then `CameraCenter(3)`, so zoom and tilt are kept.
 - **`GereExtKeys`:** keyboard tilt, zoom and pan ([SOURCES/EXTFUNC.CPP](../SOURCES/EXTFUNC.CPP)).
 
@@ -105,13 +105,13 @@ The dispatch fires when the hero is `NumObjFollow` and `ZONE_ON` is set, and the
 
 - **The hidden-hero recovery.** When the hero is fully masked, the engine recentres, unless `CameraZone` is set ([OBJECT.CPP](../SOURCES/OBJECT.CPP)): an authored shot is assumed deliberate.
 - **The follow update, for that frame.** `UpdateFollowCameraExt` runs inside `if (!CameraZone)` ([PERSO.CPP](../SOURCES/PERSO.CPP)), so on the frame a zone claims the view its writes reach the screen untouched.
-- **The recentre input.** `I_RETURN` does nothing inside a zone.
+- **The camera's controls.** `I_RETURN` does nothing inside a zone, and `GereExtKeys`, which reads the tilt and zoom keys, the mouse and the right stick, is not called. With `cam_zone_release` on, Center camera is let through ([below](#releasing-a-shot)).
 
 `FlagCameraForcee` outlives the zone: the off-screen path clears it and restores `AlphaCam` / `GammaCam` / `VueDistance` to the `VueCamera` presets, which is how the classic camera gives a forced shot's parameters back.
 
 ### Interaction with the Auto camera
 
-A zone writes `BetaCam` directly, so it calls `FollowCamAdoptAngle` to keep its angle. Five settings decide what a shot does to the Auto camera, each described below: `cam_zone_skip` (a latching shot is passed over while the player steers), `cam_zone_return` (the angle and pitch are given back on leaving the box), `cam_zone_height` (a lent shot's eye is kept off the ground), `cam_shot_blend_ms` (taking the view and giving it back are blends) and `cam_scene_carry` (under [Scene changes](#scene-changes)).
+A zone writes `BetaCam` directly, so it calls `FollowCamAdoptAngle` to keep its angle. Six settings decide what a shot does to the Auto camera, each described below: `cam_zone_skip` (a latching shot is passed over while the player steers), `cam_zone_return` (the angle and pitch are given back on leaving the box), `cam_zone_height` (a lent shot's eye is kept off the ground), `cam_zone_release` (Center camera takes the view back from a shot), `cam_shot_blend_ms` (taking the view and giving it back are blends) and `cam_scene_carry` (under [Scene changes](#scene-changes)).
 
 With those off, what survives a shot is `cam_hold_angle`'s decision: on, the shot's angle is held until the player orbits or a recentre; off, the pan drift hands it back as the hero walks. What is held is the offset, not the shot: the zone's world yaw becomes a pan from the hero's facing on the frame it fired, so his first turn loses the authored direction. The pitch stays as authored, because the exterior Auto camera skips the path that restores the presets.
 
@@ -151,6 +151,18 @@ Both ease in and out with a 130 ms time constant (`FOLLOW_CAM_ZONE_HEIGHT_EASE_M
 
 Everything `CameraZone` gates stays on, so a shot authored for a spot where the hero is hidden no longer covers it and the hidden-hero recovery fires there instead. A door that lands in a latching zone becomes an arrival with no shot; `cam_scene_carry` makes that arrival clean.
 
+### Releasing a shot
+
+`cam_zone_release` (cfg `FollowCamZoneRelease`, experimental, off by default): Center camera, asked for in the box of a shot that has fired, gives the view back to the Auto camera behind the hero, and the shot stays released until he leaves its box. `FollowCamCenterView()` does it, from Enter or the pad's B, and from the middle button, which `MainLoop` reads itself while a shot holds the view.
+
+- **What says so is a flag of the zone's.** Every camera zone with `ZONE_ACTIVE` gets `ZONE_RELEASED` in `Info7`, and `CheckZoneSce` asks `FollowCamShotReleased()` before it applies one. The flag counts only beside `ZONE_ACTIVE`, so whatever arms a zone again ends the release: leaving the box, a Life script, a scene change. `Info7` is in the savegame, so a save made in a released shot loads with the view it was made with, and a recording, which starts from a save, replays the same. An executable without the setting ignores the flag.
+- **A released zone still shadows** the camera zones after it in the list, as one passed over does. A zone beside it that the hero walks into is another shot, and takes the view.
+- **The view is the Auto camera's in every way.** `CameraZone` and `FollowCamInShotBox` are clear, so the orbit, the zoom, the hidden-hero recovery and `cam_obstruct` act as they do outside. Nothing of the loan is owed: Center camera ends it.
+- **It is a blend**, over `cam_center_blend_ms`, or over `cam_shot_blend_ms` while that is 0, so a shot that glides in glides out.
+- **The button has to go down in the box.** Held from outside it does not release the shot he walks into.
+- **What the mouse did under the shot is dropped.** Nothing reads its motion while a shot holds the view, so it adds up, and in free orbit (`cam_mouse_drag 0`) it would turn the camera away on the first update.
+- **In a cutscene, and with the Auto camera or the setting off,** a released shot is applied again and is released no longer.
+
 ### Blending into and out of a shot
 
 `cam_shot_blend_ms` (cfg `FollowCamShotBlendMs`, default 900, 0 for the cut) blends the frame from the view on screen to the new one over that many milliseconds, eased in and out. Both ends are named moments, not guessed from the size of a jump: the zone about to write its shot (`FollowCamShotTookView()`, from `SetZoneCamera`), and the first Auto camera update after one. Each parameter (look-at point, distance, yaw, pitch, roll) blends on its own, the angles the short way round, toward the view as it is on each frame, since the Auto camera's own view keeps moving. The yaw keeps to the side it took (`FollowCamBlendTurn`): half a turn from the start the short way round changes sides, and a view part of the way there would jump.
@@ -164,7 +176,7 @@ Code that borrows the 3D camera mid-frame (a 3D icon such as the holomap globe, 
 - **A hero hidden mid-blend is not answered.** The hidden-hero recovery and `cam_obstruct`'s reply wait for the blend to end.
 - **It never runs across a cut.** A blend starts only from a view the Auto camera showed of the same scene with nothing else having had the view since, and ends at once at Center camera (unless `cam_center_blend_ms` is on), every other `CameraCenter(1)` or `(2)`, the quarter-turn key, a scene change, a building, a cutscene, a load or the Auto camera switched off. A shot over a door that fires on arrival is therefore a cut; walking out of it blends.
 - **A sign's shot is shown at once.** A sign that names a camera zone (`GereZoneMessage`) applies the shot, draws one frame and holds it still under the message. A blend in would freeze its first instant, so that shot is applied whole (`FollowCamShotAtOnce()`); closing the message blends back out.
-- **Center camera, held or pressed again.** The middle button asks on every step it is down, which is one blend that goes on, not one started over on each step. A second press during the blend starts a new one from the view on screen. A shot that takes the view during it, or a press while a shot is being left, blends on from the view on screen as well. Center camera does nothing while a shot holds the view.
+- **Center camera, held or pressed again.** The middle button asks on every step it is down, which is one blend that goes on, not one started over on each step. A second press during the blend starts a new one from the view on screen. A shot that takes the view during it, or a press while a shot is being left, blends on from the view on screen as well. Center camera does nothing while a shot holds the view, unless it [releases it](#releasing-a-shot).
 - **From one shot straight into another**, the blend runs between the two shots' views. Between zones 31 and 32 in cube 90 (US disc) that is a 175-degree swing in 0.6 s with the hero hidden for 0.3 s in the middle, which the recentre leaves alone until the blend ends; played and kept.
 - **A shot that fires once** (under `cam_zone_skip 0`, or for a scripted hero) has one frame, so the blend runs from the view before it toward the Auto camera's, which has adopted the shot's yaw.
 - A console `teleport` within a scene is not a cut.
@@ -333,6 +345,7 @@ The mouse and stick settings (`cam_mouse*`, `cam_stick*`, `cam_smooth`, `cam_gli
 | Ground clearance        | SOURCES/FOLLOWCAM.CPP, FOLLOWCAM_CFG.H | `FollowCamEyeLift`, `FollowCamGroundSettling`, `FollowCamGround`, `FollowCamGroundClearance`, `cam_ground*` cvars |
 | Orbit gesture state     | SOURCES/EXTFUNC.CPP        | `FollowCamAdoptAngle`, `FollowCamForgetManualGesture`, `ApplyManualCameraNudge`, `cam_glide` |
 | Camera zone dispatch    | SOURCES/OBJECT.CPP         | `SetZoneCamera`, `ZONE_ON` / `ZONE_ACTIVE` / `ZONE_OBLIGATOIRE` (COMMON.H), `AllCameras` |
+| Releasing a shot | SOURCES/FOLLOWCAM.CPP, SOURCES/OBJECT.CPP, SOURCES/PERSO.CPP | `FollowCamCenterView`, `FollowCamCanRelease`, `FollowCamShotReleased`, `ZONE_RELEASED` (COMMON.H), `cam_zone_release` cvar |
 | Obstruction clearance | SOURCES/FOLLOWCAM.CPP, SOURCES/INTEXT.CPP, SOURCES/EXTFUNC.CPP, SOURCES/OBJECT.CPP | `FollowCamNeededPitch`, `FollowCamRenderExtraPitch`, `FollowCamObstructOwnsSearch`, `FollowCamObstructSettle`, `FollowCamObstructHidden`, `cam_obstruct` cvar |
 | Camera trace            | SOURCES/FOLLOWCAM.CPP      | `FollowCamTrace`, `camtrace` / `camnudge` console commands |
 | A shot's loan | SOURCES/FOLLOWCAM.CPP, SOURCES/OBJECT.CPP | `FollowCamLendToShot`, `FollowCamPlayerTook`, `FollowCamForgetLoan`, `FollowCamInShotBox`, `FollowCamNoteShotAim`, `FollowCamHeightStep`, `cam_zone_return` / `cam_zone_anchor` / `cam_zone_height` cvars |
