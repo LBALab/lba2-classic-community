@@ -64,9 +64,10 @@ lba2.cfg stores user preferences and last-save info. Read at startup, written at
 | MusicVolume | int | 0–127 | 127 | Music/jingle volume (stored as JingleVolume in code) |
 | CDVolume | int | 0–127 | 66 | CD audio volume (no-op when no CD); still supported in config but no longer shown in the in-game volume submenu |
 | MasterVolume | int | 0–127 | 127 | Master volume, scales samples, music and the movies' sound |
-| Input0_1..Input35_2 | int | Key scancodes | DefKeysDefault95 | 36 inputs × 2 keys each (`MAX_INPUT_SLOTS` in INPUT_BINDINGS.H). Only read when WinMode=1 |
+| Input0_1..Input35_2 | key | A scancode or a key's name; 0 or NONE=unbound. See [Key names](#key-names) | DefKeysDefault95 | 36 inputs × 2 keys each (`MAX_INPUT_SLOTS` in INPUT_BINDINGS.H). Only read when WinMode=1. A value that is no key → that key's default, with a warning in the log |
 | WinMode | int | 0, 1 | 0 | 0=ignore Input* keys, use defaults; 1=read Input* keys. WriteInputConfig always writes WinMode=1 |
-| Gamepad0..Gamepad35, Gamepad0_2..Gamepad35_2 | int | Virtual scancodes; 0=unbound | GamepadKeysDefault in [INPUT_BINDINGS.CPP](../SOURCES/INPUT_BINDINGS.CPP) | The embedded seed leaves forward/backward, Return and dodge bindings unset so fresh profiles inherit the compiled layout. Explicit user or game-data values still override it; existing configurations are not migrated |
+| Gamepad0..Gamepad35, Gamepad0_2..Gamepad35_2 | key | A virtual scancode or its name (`PAD_A`); 0 or NONE=unbound. See [Key names](#key-names) | GamepadKeysDefault in [INPUT_BINDINGS.CPP](../SOURCES/INPUT_BINDINGS.CPP) | The embedded seed leaves forward/backward, Return and dodge bindings unset so fresh profiles inherit the compiled layout. Explicit user or game-data values still override it; existing configurations are not migrated |
+| ConsoleToggleKey | key | A keyboard scancode or its name | 69 (F12) | Opens and closes the console ([CONSOLE.md](CONSOLE.md)). See [Key names](#key-names). 0, and a value that is no keyboard key → F12 |
 | GamepadDeadzone | int | 0–32767 | 13107 on Vita; 8000 elsewhere | Shared by both sticks and the analog camera. Vita defaults to 40% of the axis range; other builds use about 24%. Explicit profile or game-data values override the compiled default; the built-in template leaves this key unset |
 | CompressSave | int | 0, 1 | 1 | 0=uncompressed saves, 1=compressed |
 | Version | int | 0–5, distributor ID | 0 (UNKNOWN_VERSION) | Which publisher's edition this is (`DistribVersion`): Activision, EA, Virgin, regional variants. Installer-written; set via the `distrib` console command. See [VERSIONS.md](VERSIONS.md) |
@@ -87,6 +88,51 @@ lba2.cfg stores user preferences and last-save info. Read at startup, written at
 | FixedTimestep | int | 0–100 (ms) | 16 | Sim throttle, so movement is frame-rate independent above 60 fps; 0 restores the historical per-frame simulation. Set by the `fixedtimestep` console verb; `--fixed-timestep` overrides for one run without persisting. See [MOVEMENT_FRAMERATE.md](MOVEMENT_FRAMERATE.md) |
 | VSync | int | 0, 1 | 1 | Cap the frame rate to the display refresh. Invalid values → 1. Set by the Display submenu's toggle and the `vsync` console verb; `--vsync <on\|off>` overrides for one run without persisting. The Display submenu prints it, so a UI capture has to pin it; see [CONTROL.md](CONTROL.md#environmental-hygiene) |
 | DitherShading | int | 0, 1 | 0 | Ordered dither on Gouraud shade rows, softening the 16-step ramp banding. See [GFX_OPTIONS.md](GFX_OPTIONS.md) |
+
+### Key names
+
+`Input<n>_1`, `Input<n>_2`, `Gamepad<n>`, `Gamepad<n>_2` and `ConsoleToggleKey` take a key by its
+number (an SDL scancode, or 1024 and up for the pad) or by its name:
+
+```
+Input0_1: W                  ; walk forward on W
+Input25_1: KEY_1             ; the 1 key. A plain 1 is scancode 1, not that key
+Input10_2: NONE              ; no second key for the menus
+Gamepad7: PAD_X
+ConsoleToggleKey: GRAVE      ; the key left of 1
+```
+
+Capitals or not is all one, and so are `-` and `_`. A name stands for the key's place on a US
+keyboard, as the number does: `Q` is the key left of `W` there, the one an AZERTY keyboard prints
+an A on.
+
+| Keys | Names |
+|------|-------|
+| None (unbound) | `NONE` |
+| Letters, the digit row | `A` to `Z`, `KEY_1` to `KEY_9`, `KEY_0` |
+| Function keys | `F1` to `F24` |
+| Arrows and the block above them | `UP` `DOWN` `LEFT` `RIGHT` `INSERT` `DELETE` `HOME` `END` `PAGEUP` `PAGEDOWN` `PRINTSCREEN` `SCROLLLOCK` `PAUSE` |
+| Around the letters | `ESCAPE` (or `ESC`) `RETURN` (or `ENTER`) `TAB` `SPACE` `BACKSPACE` `CAPSLOCK` `GRAVE` `MINUS` `EQUALS` `LEFTBRACKET` `RIGHTBRACKET` `BACKSLASH` `SEMICOLON` `APOSTROPHE` `COMMA` `PERIOD` `SLASH` `NONUSHASH` `NONUSBACKSLASH` (beside the left Shift on ISO keyboards) |
+| Modifiers | `LSHIFT` `RSHIFT` `LCTRL` `RCTRL` `LALT` `RALT` `LGUI` `RGUI` (the Windows or Command keys) `APPLICATION` `POWER` |
+| Keypad | `KP_0` to `KP_9` `KP_ENTER` `KP_PLUS` `KP_MINUS` `KP_MULTIPLY` `KP_DIVIDE` `KP_PERIOD` `KP_DECIMAL` `KP_EQUALS` `KP_LESS` `NUMLOCKCLEAR` (or `NUMLOCK`) |
+| Pad buttons, by place: `PAD_A` is the lower one, whatever is printed on it | `PAD_A` (lower) `PAD_B` (right) `PAD_X` (left) `PAD_Y` (upper) `PAD_START` `PAD_BACK` `PAD_GUIDE` `PAD_LSHOULDER` `PAD_RSHOULDER` `PAD_LTRIGGER` `PAD_RTRIGGER` `PAD_LSTICK_BTN` `PAD_RSTICK_BTN` |
+| Pad directions | `PAD_DPAD_UP` `_DOWN` `_LEFT` `_RIGHT`, and the same after `PAD_LSTICK` and `PAD_RSTICK` |
+
+**The engine writes both**, the number first and the name in a comment:
+
+```
+Input0_1: 26 ; W
+Gamepad7: 1026 ; PAD_X
+```
+
+**What is before the `;` counts**, a number or a name; the comment is never read. So to change a key
+by hand, replace the number: `Input0_1: Z`. The next save turns that into `29 ; Z`. The number stays
+in front for the builds from before the names. They read a name as 0, which is no key, and write
+that 0 back when they close.
+
+**A value that is no key** (a name not in the list, a number below 0 or past the last key) gives that
+one key its default, as a missing line does, and the log says which line it was. The next save writes
+the default over it. The console's `key` command takes the same names.
 
 ### Original keys (Adeline)
 
@@ -228,6 +274,7 @@ loaded the values rather than inside it.
 | Per-module tables | [FOLLOWCAM.CPP](../SOURCES/FOLLOWCAM.CPP) | `FollowCamSettings`, `FollowCam_ReadConfig`, `FollowCam_WriteConfig` |
 | Volume persistence | AMBIANCE.CPP              | ReadVolumeSettings, WriteVolumeSettings                    |
 | Input persistence  | INPUT.CPP                 | ReadInputConfig, WriteInputConfig                          |
+| Key names          | [KEY_NAMES.CPP](../SOURCES/KEY_NAMES.CPP) | `KeyNames_ParseValue`, `KeyNames_FormatValue`      |
 | Config path        | DIRECTORIES.CPP           | GetCfgPath, GetDefaultCfgPath                              |
 | DefFile API        | LIB386/SYSTEM/DEFFILE.CPP | DefFileBufferInit, DefFileBufferRead*, DefFileBufferWrite* |
 
