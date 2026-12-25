@@ -31,6 +31,13 @@
 
 #include "INPUT_BINDINGS.H" /* T_DEF_KEY, MAX_INPUT_SLOTS */
 
+/* What a header line is read back with: a longer one, its newline included, would be taken for two. */
+#define RECFMT_LINE_MAX 640
+
+/* How many values the `state.camera=` line has room for: as many of the longest numbers as fit in
+ * RECFMT_LINE_MAX. */
+#define RECFMT_CAMERA_MAX 52
+
 /* Writes `<key>=k1:k2,k1:k2,...\n` covering `slots` pairs from `tab`.
  * Returns 1 on success, 0 if `out` was too small to hold the whole table, in which
  * case what was written must not be used: a truncated table parses as a shorter one. */
