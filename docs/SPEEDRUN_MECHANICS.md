@@ -10,7 +10,8 @@ working tree; re-grep before relying on an exact one.
 **This doubles as a specification.** Every behaviour below is depended on by people, so it is
 regression surface. Several are original bugs, and the comments prove the 1997 team knew.
 [BIT_EXACTNESS.md](BIT_EXACTNESS.md) decides what may change in this port. For the movement
-techniques, sections 1 to 6, the answer is nothing: they stay as they are. A bug that is fixed even
+techniques, sections 1 to 6, the answer is nothing: they stay as they are, but for the running jump
+a scene change or a load loses (section 2), a retail fix with its own switch. A bug that is fixed even
 though runs use it, section 7, is fixed under a switch that gives it back: **Fix retail exploits**,
 in Options → Advanced options → More options. It is on by default. **Set it to No for a run**
 (`fix_exploits 0` in the console, `ExploitFixes: 0` in `lba2.cfg`), and the trick works as in the
@@ -110,6 +111,14 @@ Two consequences follow, and the second is the useful one:
   on frame rate. The window therefore moves relative to wall-clock as frame rate changes. This is
   the most likely explanation for jumps being picky on some setups and not others, and it means a
   run's movement tech is not portable across frame rates. See section 6.
+
+**A scene change and a load lose the foot.** Both put the walk back at the frame it was on through
+`InitAnim`, which clears the two flags. The original gives the plain jump until the walk reaches its
+next foot, up to 0.4 s into the new scene. A save does not hold the wind-up state below, which is set
+only on the walk's first frame, so in a run held through a load from the title, or from standing,
+every jump is the plain one until Twinsen stops. The plain jump goes 1919 units, the running one
+3063. **Fix retail bugs** keeps the running jump over both; `fix_running_jump 0`, or the row set to
+No, gives the original's.
 
 There is also a wind-up state. `Jumping = 1024` is set when a jump is being primed from a walk,
 and the low bits carry the variant:
