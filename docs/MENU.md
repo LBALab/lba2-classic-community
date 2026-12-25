@@ -92,6 +92,10 @@ Inventory uses `WaitNoMenuInput` to drain UI directions in its own timer-save br
 - `BuildGameMainMenu()` builds the visible entries. With no save, as on a fresh install, they are New Game, Options Menu and Quit; the 1997 game went straight into the intro instead
 - Plasma background, `InitPlasmaMenu()`, `FlagShadeMenu`
 
+### Logo screens
+
+A start shows the publisher's screen (`DistribLogo`, when the release declares one, see [VERSIONS.md](VERSIONS.md)) and Adeline's (`AdelineLogo`), then the title. A build of the 1997 demo has its bumper after them. With `community_splash` on (off by default) the port's own screen comes last ([SOURCES/COMMUNITY_SPLASH.CPP](../SOURCES/COMMUNITY_SPLASH.CPP)): the project's name, and under it, in the player's language, that it is a community port. It is one screen more, never in the place of another: the 1997 ones go from the publisher to the maker to the edition, and the port is the last hand on the game. For a start with it and no publisher's screen, `distrib logo off`. `ShowLogo` shows it as it does the publisher's, so it fades in and out, and any key, a pad's button or a click ends it. What skips the logos skips it too. Its picture is in the program, from [assets/splash](../assets/splash/README.md), which says how to put in another; nothing in it is the game's.
+
 ## Main menu structure
 
 The main menu uses a template → build → drive flow:
@@ -228,7 +232,6 @@ Ideas that stay in the spirit of the original design:
 - **Config saved when leaving Options** – Currently written only at exit; saving on Options back would avoid loss on crash.
 - **Additional Options entries** – Structure supports it; extend `GameOptionMenu` and add handlers.
 - **Resolution scaling** – Scale layout for higher res while preserving the plasma/font look.
-- **Open-source / community distributor logo** – A logo for community builds (engine branding, not game rebranding). Add a `DistribVersion` value for community builds; show the logo only when that value is set. The logo asset must be created and licensed as open-source (e.g. CC0, MIT) and live in the repo. Does not replace or obscure the original game identity; analogous to ScummVM/OpenMW splash screens. Game assets (GOG/Steam, etc.) remain under their original licenses.
 
 ## Historical notes
 
