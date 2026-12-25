@@ -49,7 +49,7 @@ When a default changes, an `lba2.cfg` written by an earlier version moves to it 
 | Console | `lba2.cfg` key | Default | What it does | Off gives |
 | --- | --- | --- | --- | --- |
 | `cam_follow` | `FollowCamera` | 0 | The Auto camera itself | the classic camera |
-| `cam_hold_angle` | `FollowCamHoldAngle` | 0 | 1: keeps the angle you orbit to until you press Enter | comes back behind Twinsen as he walks |
+| `cam_hold_angle` | `FollowCamHoldAngle` | 0 | 1: keeps the angle you orbit to until you press Enter | comes back behind Twinsen as he walks, paced by `cam_world_return` |
 | `cam_ease_ms` | `FollowCamEaseMs` | 300 | How quickly the camera comes round behind Twinsen, in milliseconds (600 is the earlier pace) | 0: the earlier per-frame follow, which can stop up to a degree short |
 | `cam_target_ms` | `FollowCamTargetMs` | 300 | How far the view trails Twinsen, in milliseconds | 0: the view pinned to him |
 | `cam_shot_blend_ms` | `FollowCamShotBlendMs` | 900 | Glide into and out of a scripted shot, in milliseconds (indoors too, with the interior follow) | 0: a cut |
@@ -60,6 +60,7 @@ When a default changes, an `lba2.cfg` written by an earlier version moves to it 
 | `cam_obstruct` | `FollowCamObstruct` | 1 | Tilts over scenery only while it is in the way | a steep tilt can stay after it is clear |
 | `cam_ground` | `FollowCamGround` | 1 | Rises over hills between the camera and Twinsen | a hill can hide him |
 | `cam_world_anchor` | `FollowCamWorldAnchor` | 1 | Holds a direction in the world: Twinsen turns, the camera does not. With `cam_hold_angle 0` it comes back behind him as he walks, paced by `cam_world_return` (700) | the camera turns with Twinsen |
+| `cam_world_return` | `FollowCamWorldReturn` | 700 | How much ground Twinsen covers before the camera is back behind him: nearly there after three times this many world units. At a run, a quarter turn takes about 1.3 seconds at 700, 2 at 1400 and 3.6 at 2800. Works only with `cam_world_anchor 1` and `cam_hold_angle 0` | 0: the camera stays where it is until you turn it or press Enter |
 | `cam_zone_anchor` | `FollowCamZoneAnchor` | 0 | **Experimental.** Inside a shot that fires once, holds the shot's angle as Twinsen turns | |
 
 `settings_before cam_` in the console switches off, at once, every behaviour added since the Auto camera first shipped: the rows from `cam_ease_ms` to `cam_obstruct`, `cam_world_anchor` and the experimental `cam_zone_anchor`. The finer tuning values (`cam_ground_clear`, `cam_obstruct_hurry`, `cam_manual_hold`, `cam_recenter_*`) are described in [CAMERA_INTERNALS.md](CAMERA_INTERNALS.md), and `help <name>` in the console explains any of them.
