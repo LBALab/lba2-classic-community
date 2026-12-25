@@ -642,8 +642,9 @@ S32 PlayAcf(const char *name) {
                Either way it is written before the fade-to-black at fin_play. */
             if (s_video_capture_path[0] && c >= 25u) {
                 if (!Control_ScreenshotWindow(s_video_capture_path))
-                    SavePNG(s_video_capture_path, Log, (S32)ModeDesiredX,
-                            (S32)ModeDesiredY, pal ? pal : PtrPal);
+                    Control_NoteScreenshot(s_video_capture_path,
+                                           SavePNG(s_video_capture_path, Log, (S32)ModeDesiredX,
+                                                   (S32)ModeDesiredY, pal ? pal : PtrPal));
                 s_video_capture_path[0] = '\0';
                 goto fin_play;
             }

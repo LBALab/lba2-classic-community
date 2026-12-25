@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <SYSTEM/LIMITS.H> /* ADELINE_MAX_PATH */
 
 /* What Console_Execute keeps of a line (CONSOLE.CPP's CONSOLE_LINE_MAX). A longer
    command is refused here rather than cut there, so a key walk cannot lose its
@@ -35,7 +36,7 @@ typedef struct {
 static T_SCRIPT_RUN s_runs[CONSOLE_SCRIPT_MAX_RUNS];
 static unsigned long s_seq = 0;
 static T_SCRIPT_RUN *s_current = NULL; /* the run whose command is executing */
-static char s_dir[512] = "";
+static char s_dir[ADELINE_MAX_PATH] = "";
 static Console_ScriptLineHook s_hook = NULL;
 static Console_ScriptCondition s_condition = NULL;
 static Console_ScriptFailHook s_fail = NULL;

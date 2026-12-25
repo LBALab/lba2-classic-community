@@ -552,13 +552,17 @@ static void unique_shoot_path(const char *prefix, const char *ext, T_CAPTURE_SEQ
 static void cmd_screenshot(int argc, const char *argv[]) {
     static T_CAPTURE_SEQ seq = {0, 0};
     char path[ADELINE_MAX_PATH];
+    char line[ADELINE_MAX_PATH + 64];
 
     if (argc >= 2 && argv[1][0])
         snprintf(path, sizeof(path), "%s", argv[1]);
     else
         unique_shoot_path("shot", "png", &seq, path, ADELINE_MAX_PATH);
+    Console_FormatScreenshotLine(line, sizeof(line), path);
+    Console_Print("%s", line);
+    /* One can wait at a time, and a driver may be counting on the one before. */
+    Control_DropPendingScreenshot("another took its place");
     Console_RequestScreenshot(path, 1); /* 1 = PNG, composed by Control_ScreenshotTo in game */
-    Console_Print("Screenshot (no console): %s", path);
 }
 
 #ifdef ENABLE_POLY_RECORDING
@@ -1615,6 +1619,8 @@ static void cmd_exit(int argc, const char *argv[]) {
     (void)argc;
     (void)argv;
     /* Immediate clean exit requested from console. */
+    if (Control_ScreenshotsMissing() > 0)
+        TheEnd(PROGRAM_FAIL, "Exit from console: a screenshot was not written");
     TheEnd(PROGRAM_OK, "Exit from console");
 }
 
@@ -2966,7 +2972,8 @@ void Console_RegisterAll(void) {
     Console_RegisterCommandEx("status", cmd_status, "Print island, cube, chapter, objs, FPS, pos", "(no args)",
                               "Snapshot of current game state.");
     Console_RegisterCommandEx("screenshot", cmd_screenshot, "Save next frame as PNG (no console)", "[path]",
-                              "PNG under shoot/, or at path; console closes first.");
+                              "PNG under shoot/, or at path; console closes first. The reply says it "
+                              "is queued; \"Screenshot saved\" follows once the file is there.");
 #ifdef ENABLE_POLY_RECORDING
     Console_RegisterCommandEx("polyrec", cmd_polyrec, "Record the next frame's polygon draw calls",
                               "polyrec [path]",
