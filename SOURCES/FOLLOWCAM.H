@@ -73,8 +73,9 @@ extern void FollowCamShotTookView(void);
 
 /* cam_shot_blend_ms. The shot just applied is to be shown whole on the next
  * frame, with no blend into it: a sign's shot, drawn once and then held still
- * under its message. The blend out of it, when the Auto camera takes the view
- * back, is unaffected. */
+ * under its message. The blend out of it, when the Auto camera or the zone the
+ * hero stands in takes the view back, runs as from any shot, over
+ * cam_sign_blend_ms when that is set. */
 extern void FollowCamShotAtOnce(void);
 
 /* TRUE while a blend runs (cam_shot_blend_ms, cam_center_blend_ms). The scene is
@@ -291,6 +292,7 @@ extern S32 FollowCamWorldReturn;          /* cam_world_anchor with cam_hold_angl
 extern S32 FollowCamEaseMs;               /* time constant of the yaw's ease behind the hero, ms; 0 = per-frame lerp (cvar cam_ease_ms) */
 extern S32 FollowCamTargetMs;             /* time constant of the look-at point's ease, ms; 0 = pinned to the hero (cvar cam_target_ms) */
 extern S32 FollowCamShotBlendMs;          /* blend into and out of a scripted shot, ms; 0 = cut (cvar cam_shot_blend_ms) */
+extern S32 FollowCamSignBlendMs;          /* blend back from a sign's shot, ms; 0 = as cam_shot_blend_ms (cvar cam_sign_blend_ms) */
 extern S32 FollowCamCenterBlendMs;        /* blend behind the hero on Center camera, ms; 0 = cut (cvar cam_center_blend_ms) */
 
 /* Live state other TUs read or write. The rest of the smoothing state is

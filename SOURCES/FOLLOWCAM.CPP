@@ -43,6 +43,7 @@ S32 FollowCamWorldReturn = FOLLOW_CAM_WORLD_RETURN_DEFAULT;
 S32 FollowCamEaseMs = FOLLOW_CAM_EASE_MS_DEFAULT;
 S32 FollowCamTargetMs = FOLLOW_CAM_TARGET_MS_DEFAULT;
 S32 FollowCamShotBlendMs = FOLLOW_CAM_SHOT_BLEND_MS_DEFAULT;
+S32 FollowCamSignBlendMs = FOLLOW_CAM_SIGN_BLEND_MS_DEFAULT;
 S32 FollowCamCenterBlendMs = FOLLOW_CAM_CENTER_BLEND_MS_DEFAULT;
 
 /* Console `camtrace`. */
@@ -152,8 +153,8 @@ static S32 FollowCamWasIndoors = FALSE; /* the last simulated frame was in an in
 static S32 FollowCamWasCinema = FALSE;  /* the last simulated frame was in a cutscene */
 
 /* The view the frame last showed (FollowCamSetView), and the blend from it that a
- * shot taking the view, or giving it back, starts (cam_shot_blend_ms), or Center
- * camera (cam_center_blend_ms). */
+ * shot taking the view, or giving it back, starts (cam_shot_blend_ms, or for a
+ * sign's cam_sign_blend_ms), or Center camera (cam_center_blend_ms). */
 typedef struct {
     S32 X, Y, Z; /* look-at point */
     S32 Alpha, Beta, Gamma;
@@ -164,6 +165,7 @@ static S32 FollowCamShownCube = -1;
 static S32 FollowCamShownLive = FALSE;   /* FollowCamShown is the Auto camera's, outdoors, with nothing else having had the view since */
 static S32 FollowCamCutThisStep = FALSE; /* the view was put somewhere with a cut in this simulation step */
 static S32 FollowCamShotHadView = FALSE; /* a shot was applied and the update has not run since */
+static U32 FollowCamSignUntil = 0;       /* up to this FollowCamFrame the view given back is a sign's */
 static S32 FollowCamCentered = FALSE;    /* Center camera is to be blended and the update has not run since */
 static U32 FollowCamCenteredFrame = 0;   /* FollowCamFrame when Center camera was last asked for */
 static T_FOLLOW_CAM_VIEW FollowCamBlendFrom;
@@ -378,6 +380,15 @@ static void FollowCamBlendFromShown(S32 ms) {
     FollowCamBlendTurned = 0;
 }
 
+/* How long the blend of a shot that takes the view or gives it back is. After a
+ * sign it is the one back from its shot, to the Auto camera or to the shot of a
+ * zone the hero stands in, and has a length of its own (cam_sign_blend_ms). */
+static S32 FollowCamShotMs(void) {
+    if (FollowCamSignBlendMs > 0 AND FollowCamFrame <= FollowCamSignUntil)
+        return FollowCamSignBlendMs;
+    return FollowCamShotBlendMs;
+}
+
 /* The camera was put somewhere on purpose: no blend runs across it. */
 static void FollowCamBlendCut(void) {
     FollowCamBlendOn = FALSE;
@@ -413,8 +424,9 @@ static void FollowCamBlendCut(void) {
  * point trails the spot ahead of the hero, in world units along the ground
  * (always 0 with cam_target_ms 0, and on a frame the update did not run).
  * `vx` `vy` `vz` are the look-at point. `blend` is the milliseconds left of a
- * blend into or out of a scripted shot (never with cam_shot_blend_ms 0) or on
- * Center camera (never with cam_center_blend_ms 0), 0 when none runs, and
+ * blend into or out of a scripted shot (never with cam_shot_blend_ms and
+ * cam_sign_blend_ms 0) or on Center camera (never with cam_center_blend_ms 0),
+ * 0 when none runs, and
  * `sbeta` `salpha` `sdist` `sx` `sy` `sz` are the view the frame shows, which
  * differs from the ones before only while one runs; the shown pitch includes
  * `obs`. `fobj` is the object the camera follows (0 is
@@ -773,7 +785,7 @@ void UpdateFollowCameraExt(void) {
      * back, from a shot that held it while the hero stood in its box, or from
      * one that fired once on the step before. Or the first since Center camera. */
     if (FollowCamShotHadView)
-        FollowCamBlendFromShown(FollowCamShotBlendMs);
+        FollowCamBlendFromShown(FollowCamShotMs());
     else if (FollowCamCentered)
         FollowCamBlendFromShown(FollowCamCenterBlendMs);
     FollowCamShotHadView = FALSE;
@@ -1408,12 +1420,16 @@ void FollowCamApplyShownView(void) {
 }
 
 void FollowCamShotTookView(void) {
-    FollowCamBlendFromShown(FollowCamShotBlendMs);
+    FollowCamBlendFromShown(FollowCamShotMs());
     FollowCamShotHadView = TRUE;
 }
 
 void FollowCamShotAtOnce(void) {
     FollowCamBlendOn = FALSE;
+    /* The sign is read in one step's zone check, and its shot is given back in the
+     * next step: to a zone's shot in the zone check, or to the Auto camera in its
+     * update. By that update FollowCamNoteFrame has counted twice. */
+    FollowCamSignUntil = FollowCamFrame + 2;
 }
 
 S32 FollowCamBlending(void) {
@@ -2092,6 +2108,9 @@ static const T_SETTING FollowCamSettings[] = {
     {"FollowCamShotBlendMs", NULL, "cam_shot_blend_ms", &FollowCamShotBlendMs, SETTING_CLAMP,
      FOLLOW_CAM_SHOT_BLEND_MS_DEFAULT, 0, FOLLOW_CAM_SHOT_BLEND_MS_MAX, NULL, NULL, NULL, NULL,
      "Auto cam and interior follow: blend into and out of a scripted shot or camera zone over this many ms (0 = cut)", SETTING_RECORDED, SETTING_BEFORE(0)},
+    {"FollowCamSignBlendMs", NULL, "cam_sign_blend_ms", &FollowCamSignBlendMs, SETTING_CLAMP,
+     FOLLOW_CAM_SIGN_BLEND_MS_DEFAULT, 0, FOLLOW_CAM_SHOT_BLEND_MS_MAX, NULL, NULL, NULL, NULL,
+     "Auto cam: blend back from the shot a sign shows over this many ms (0 = as cam_shot_blend_ms)", SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
     {"FollowCamCenterBlendMs", NULL, "cam_center_blend_ms", &FollowCamCenterBlendMs, SETTING_CLAMP,
      FOLLOW_CAM_CENTER_BLEND_MS_DEFAULT, 0, FOLLOW_CAM_SHOT_BLEND_MS_MAX, NULL, NULL, NULL, NULL,
      "Auto cam: glide behind the hero over this many ms on Center camera (0 = cut)", SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},

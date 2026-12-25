@@ -126,7 +126,7 @@ done
 # More options again, further down (scancode 78 is Page Down): groups with no experimental row,
 # the mouse and the gamepad, and the head that carries the tag for all of its own, Graphics.
 capture "More options, further down" 50,274,541,13 "$(page_keys "${PAGES[5]}"); key 78 2; \
-waitfor cursor mouse_confine; key 78 2; waitfor cursor gpu_texfilter; $(to down quality)$(to down gpuscene)$(to down gfx_fov)wait 4 polls" "$UI/menu_new_more_options_tags.png"
+waitfor cursor cam_center_blend_ms; key 78 2; waitfor cursor gfx_renderer; $(to down gpu_texfilter)$(to down quality)$(to down gpuscene)$(to down gfx_fov)wait 4 polls" "$UI/menu_new_more_options_tags.png"
 
 # 2. What each page's rows write.
 : >"$GOT"
