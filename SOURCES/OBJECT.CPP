@@ -6,6 +6,7 @@
 
 #include "DEMO_SEED.H"
 #include "FOLLOWCAM.H" /* FollowCamera: camera zones re-aim the Auto camera; the interior follow's cuts */
+#include "LOCKON.H"    /* LockOn: Twinsen keeps turned to an enemy (LockOnUpdate, LockOnTurn) */
 #include "RECORD.H"    /* Record_SeedHook: the boot scene load's seed on a replay */
 #include "RETAILFIX.H" /* RetailFix_On (DoDir: the Super Jetpack's turn coming down) */
 #include "SAVEGAME.H"
@@ -29,6 +30,8 @@
 #include "AMBIANCE.H"
 
 extern S32 FlagAnimWhoSpeak; // MESSAGE.CPP
+
+static T_LOCKON HeroLock = {LOCKON_NONE, LOCKON_NONE, 0, TRUE, FALSE}; // LOCKON.H
 
 // The scene's bodies and sprites draw into the GPU target: outdoors, and in a
 // room that itself lives there (GpuScene, its bricks on the brick page). A room
@@ -1975,6 +1978,7 @@ void ChangeCube() {
     ptrobj->CarryBy = -1;
 
     SceneFreeze_NewScene();
+    LockOn_Reset(&HeroLock);
 }
 
 /*══════════════════════════════════════════════════════════════════════════*
@@ -4409,6 +4413,13 @@ findoanim:
 
 //▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
 void ManualRealAngle(T_OBJET *ptrobj) {
+    if (HeroLock.target != LOCKON_NONE AND ptrobj == &ListObjet[NUM_PERSO]) {
+        // Son angle est celui de LockOnTurn(). En chute, comme en saut, il ne tourne pas
+        if (ptrobj->WorkFlags & FALLING)
+            RestartMove(&ptrobj->BoundAngle.Move);
+        return;
+    }
+
     if (Input & I_LEFT)
         ChangeSpeedMove(&ptrobj->BoundAngle.Move, 1024);
     else if (Input & I_RIGHT)
@@ -4430,6 +4441,194 @@ void ClearRealAngle(T_OBJET *ptrobj) {
                        0,
                        ptrobj->Obj.Beta,
                        ptrobj->Obj.Beta);
+}
+
+//▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+/*──────────────────────────────────────────────────────────────────────────*/
+// Turns an object to face another, at its own speed: MOVE_FOLLOW, and Twinsen's lock.
+static void TurnToObj(T_OBJET *ptrobj, S32 num) {
+    S32 angle = GetAngle2D(ptrobj->Obj.X,
+                           ptrobj->Obj.Z,
+                           ListObjet[num].Obj.X,
+                           ListObjet[num].Obj.Z);
+
+    angle &= 4095;
+
+    if (ptrobj->Flags & SPRITE_3D
+                            OR !ptrobj->SRot) // Pour qu'un objet s'oriente
+                                              // violement vers un autre
+    {
+        ptrobj->Obj.Beta = angle;
+    } else {
+        if (!(ptrobj->WorkFlags & TRACK_MASTER_ROT)) // cf TM_ANGLE_RND
+        {
+            ChangeSpeedBoundAngleMove(&ptrobj->BoundAngle,
+                                      ptrobj->SRot,
+                                      angle);
+        }
+    }
+}
+
+/*──────────────────────────────────────────────────────────────────────────*/
+// The lock-on's object tests (LOCKON.H). One he can lock on: there, alive, and with less
+// than the armour nothing goes through (HitObj). That is his own penguin too, while it is out.
+static S32 LockOnHittable(S32 num) {
+    const T_OBJET *ptrobj = &ListObjet[num];
+
+    if (num == NUM_PERSO OR ptrobj->Obj.Body.Num == -1)
+        return FALSE;
+    if (ptrobj->LifePoint <= 0 OR ptrobj->WorkFlags & OBJ_DEAD)
+        return FALSE;
+    if (ptrobj->Flags & (INVISIBLE | SPRITE_3D | NO_CHOC))
+        return FALSE;
+    return ptrobj->Armure < 51;
+}
+
+/*──────────────────────────────────────────────────────────────────────────*/
+static S32 LockOnReaches(const T_OBJET *ptrobj, S32 range, S32 *dist) {
+    const T_OBJET *hero = &ListObjet[NUM_PERSO];
+
+    *dist = Distance2D(hero->Obj.X, hero->Obj.Z, ptrobj->Obj.X, ptrobj->Obj.Z);
+
+    return *dist <= range AND abs(ptrobj->Obj.Y - hero->Obj.Y) < LOCKON_HEIGHT;
+}
+
+/*──────────────────────────────────────────────────────────────────────────*/
+// Nothing of the scenery between the top of Twinsen and the top of an object. The step
+// is half a brick; the brick test and the outdoor one are what stops a thrown ball.
+static S32 LockOnSees(S32 num, S32 dist) {
+    const T_OBJET *hero = &ListObjet[NUM_PERSO];
+    const T_OBJET *ptrobj = &ListObjet[num];
+    const S32 y0 = hero->Obj.Y + hero->YMax;
+    const S32 dx = ptrobj->Obj.X - hero->Obj.X;
+    const S32 dy = ptrobj->Obj.Y + ptrobj->YMax - y0;
+    const S32 dz = ptrobj->Obj.Z - hero->Obj.Z;
+    const S32 steps = dist / (SIZE_BRICK_XZ / 2) + 1;
+    S32 i;
+
+    for (i = 1; i < steps; i++) {
+        if (PtrWorldColBrick(hero->Obj.X + dx * i / steps,
+                             y0 + dy * i / steps,
+                             hero->Obj.Z + dz * i / steps))
+            return FALSE;
+    }
+    return TRUE;
+}
+
+/*──────────────────────────────────────────────────────────────────────────*/
+S32 LockOnTest(S32 num, S32 *dist) {
+    const T_OBJET *hero = &ListObjet[NUM_PERSO];
+    const T_OBJET *ptrobj = &ListObjet[num];
+    S32 angle;
+
+    if (!LockOnHittable(num))
+        return LOCKON_NEVER;
+    if (!LockOnReaches(ptrobj, LOCKON_RANGE_TAKE, dist))
+        return LOCKON_TOO_FAR;
+
+    angle = GetAngle2D(hero->Obj.X, hero->Obj.Z, ptrobj->Obj.X, ptrobj->Obj.Z);
+    if (((angle - hero->Obj.Beta + MAX_ANGLE / 4) & (MAX_ANGLE - 1)) > MAX_ANGLE / 2)
+        return LOCKON_BEHIND;
+    if (!LockOnSees(num, *dist))
+        return LOCKON_HIDDEN;
+
+    return LOCKON_CAN;
+}
+
+S32 LockOnTarget(void) {
+    return HeroLock.target;
+}
+
+/*──────────────────────────────────────────────────────────────────────────*/
+// Whether Twinsen can hold a lock: the player has him, on foot and in a behaviour that
+// fights.
+static S32 LockOnAllowed(void) {
+    const T_OBJET *hero = &ListObjet[NUM_PERSO];
+
+    if (hero->Move != MOVE_MANUAL OR CinemaMode)
+        return FALSE;
+    if (hero->LifePoint <= 0 OR hero->Obj.Body.Num == -1)
+        return FALSE;
+    if (FlagClimbing OR hero->WorkFlags & SKATING)
+        return FALSE;
+    if (Comportement == C_PROTOPACK OR Comportement == C_JETPACK)
+        return FALSE;
+    return (PtrComportement->Flags & CF_WEAPON) != 0;
+}
+
+static S32 LockOnKeyHeld(S32 key) {
+    return key AND CheckKey((U32)key) AND !ConsoleHoldsKey((U32)key);
+}
+
+/*──────────────────────────────────────────────────────────────────────────*/
+// One step of the lock, whatever Twinsen is doing: who he is locked on, if anyone.
+static void LockOnUpdate(T_OBJET *ptrobj) {
+    const S32 before = HeroLock.target;
+    S32 wanted;
+    S32 dist;
+
+    if (!LockOn AND before == LOCKON_NONE)
+        return;
+
+    wanted = LockOn_Press(&HeroLock,
+                          LockOnKeyHeld(LockOnKey) OR LockOnKeyHeld(LockOnPad),
+                          TimerRefHR);
+
+    if (!LockOn OR !LockOnAllowed()) {
+        LockOn_Lose(&HeroLock);
+    } else if (wanted) {
+        S32 nums[MAX_OBJETS];
+        S32 dists[MAX_OBJETS];
+        S32 count = 0;
+        S32 n;
+
+        for (n = 0; n < NbObjets; n++) {
+            if (LockOnTest(n, &dist) == LOCKON_CAN) {
+                nums[count] = n;
+                dists[count++] = dist;
+            }
+        }
+        LockOn_Take(&HeroLock, nums, dists, count, TimerRefHR);
+    } else if (HeroLock.target != LOCKON_NONE) {
+        if (!LockOnHittable(HeroLock.target)
+                OR !LockOnReaches(&ListObjet[HeroLock.target], LOCKON_RANGE_KEEP, &dist))
+            LockOn_Lose(&HeroLock);
+    }
+
+    // The turn goes back to the player's. A script that took him has set its own.
+    if (before != LOCKON_NONE AND HeroLock.target == LOCKON_NONE AND ptrobj->Move == MOVE_MANUAL)
+        InitMove(&ptrobj->BoundAngle.Move, 0);
+}
+
+/*──────────────────────────────────────────────────────────────────────────*/
+// The locked Twinsen's turn, a step of MOVE_FOLLOW's: what the last step asked for,
+// then the angle for this one. As with the player's Left and Right, an animation that
+// has the turn to itself keeps it, and a jump goes straight. The sidesteps have it too,
+// but turn him nowhere: he turns through those, and so goes round his target.
+static void LockOnTurn(T_OBJET *ptrobj) {
+    const S32 sidestep = ptrobj->GenAnim == GEN_ANIM_ESQUIVE_GAUCHE OR ptrobj->GenAnim == GEN_ANIM_ESQUIVE_DROITE;
+
+    ptrobj->BoundAngle.Cur = ptrobj->Obj.Beta;
+
+    if (Jumping & 1023 OR(ptrobj->WorkFlags & ANIM_MASTER_ROT AND !sidestep)) {
+        RestartMove(&ptrobj->BoundAngle.Move);
+    } else {
+        ptrobj->Obj.Beta = GetBoundAngleMove(&ptrobj->BoundAngle) & 4095;
+    }
+
+    TurnToObj(ptrobj, HeroLock.target);
+
+    // Left and Right have nothing to turn. On their own they are the sidestep, which
+    // starts from standing; with a step or a weapon they are nothing.
+    if (Input & (I_LEFT | I_RIGHT) AND !(Input & I_ESQUIVE)) {
+        if (Input & (I_UP | I_DOWN | I_FIRE)) {
+            Input &= ~(I_LEFT | I_RIGHT);
+        } else {
+            Input |= I_ESQUIVE;
+            if (ptrobj->GenAnim == GEN_ANIM_GAUCHE OR ptrobj->GenAnim == GEN_ANIM_DROITE)
+                InitAnim(GEN_ANIM_RIEN, ANIM_REPEAT, NUM_PERSO);
+        }
+    }
 }
 
 //▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
@@ -4561,9 +4760,11 @@ TRACK_ATTACK
 void DoDir(U8 numobj) {
     T_OBJET *ptrobj;
     S32 info3;
-    S32 angle;
 
     ptrobj = &ListObjet[numobj];
+
+    if (numobj == NUM_PERSO)
+        LockOnUpdate(ptrobj);
 
     if (ptrobj->Obj.Body.Num == -1)
         return;
@@ -4594,6 +4795,9 @@ void DoDir(U8 numobj) {
     switch (ptrobj->Move) {
         /*-------------------------------------------------------------------------*/
     case MOVE_MANUAL:
+
+        if (numobj == NUM_PERSO AND HeroLock.target != LOCKON_NONE)
+            LockOnTurn(ptrobj);
 
         if ((Input & I_ACTION_ALWAYS)
                 AND !(ptrobj->WorkFlags & ANIM_MASTER_GRAVITY)
@@ -5106,28 +5310,7 @@ void DoDir(U8 numobj) {
 
         /*-------------------------------------------------------------------------*/
     case MOVE_FOLLOW:
-        info3 = ptrobj->Info3; /* num obj to follow */
-
-        angle = GetAngle2D(ptrobj->Obj.X,
-                           ptrobj->Obj.Z,
-                           ListObjet[info3].Obj.X,
-                           ListObjet[info3].Obj.Z);
-
-        angle &= 4095;
-
-        if (ptrobj->Flags & SPRITE_3D
-                                OR !ptrobj->SRot) // Pour qu'un objet s'oriente
-                                                  // violement vers un autre
-        {
-            ptrobj->Obj.Beta = angle;
-        } else {
-            if (!(ptrobj->WorkFlags & TRACK_MASTER_ROT)) // cf TM_ANGLE_RND
-            {
-                ChangeSpeedBoundAngleMove(&ptrobj->BoundAngle,
-                                          ptrobj->SRot,
-                                          angle);
-            }
-        }
+        TurnToObj(ptrobj, ptrobj->Info3); /* num obj to follow */
         break;
 
         /*-------------------------------------------------------------------------*/
