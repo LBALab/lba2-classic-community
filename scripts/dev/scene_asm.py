@@ -326,7 +326,9 @@ def main():
     g.add_argument("--cube", type=int, help="the scene the text is for")
     g.add_argument("--check", action="store_true", help="put every scene through text and back")
     ap.add_argument("-o", "--out", help="the SCENE.HQR to write")
-    a = ap.parse_args()
+    # Intermixed: the text's name may follow --cube, which a plain parse refuses for an
+    # optional positional on Python 3.12 and older.
+    a = ap.parse_intermixed_args()
     if a.check:
         return cmd_check(a.hqr, a.out)
     if not a.scripts or not a.out:
