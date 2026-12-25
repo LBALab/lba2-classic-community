@@ -24,6 +24,12 @@ sources:
   - id: blend-test
     resource: ../../../tests/automation/test_camzone_blend.sh
     title: The blend fixture
+  - id: issue-center
+    resource: https://github.com/LBALab/lba2-classic-community/issues/361
+    title: Blend the manual Center camera instead of cutting
+  - id: center-test
+    resource: ../../../tests/automation/test_followcam_center.sh
+    title: The Center camera fixture
 ---
 
 # Context
@@ -37,11 +43,13 @@ A scripted shot writes the whole camera in one frame, and the Auto camera takes 
 - **Never across a cut.** A blend starts only from a view the Auto camera showed of the same scene with nothing else having had the view since, and every cut ends it at once.[^followcam]
 - **What reads the frame waits.** The hidden-hero recentre reads what was drawn, so a view on its way between two others could hide the hero for a reason nobody chose. It and `cam_obstruct`'s reply are held off until the blend ends, and the fixture compares the camera's own trace fields against a run at 0.[^blend-test]
 
+Center camera is a third named moment, behind a setting of its own (`cam_center_blend_ms`, 0 as shipped, which is the cut).[^issue-center] It is a press, so the player waits for the view, and a length that suits a shot does not suit it. The blend is the same one: it starts from the view on screen on the first update after the press, and changes only the view drawn.[^followcam][^center-test] The recentres nobody pressed a key for (the hidden-hero recentre, a script's camera order) stay cuts.
+
 A blend toward a view that cannot keep moving is wrong, and the first exception arrived after merge: a sign that names a shot draws one frame and holds it under the message, so a blend in showed its first instant, the old view, for the whole message. That shot is applied whole (`FollowCamShotAtOnce`, after `SetZoneCamera` in `GereZoneMessage`), and closing the message still blends back.[^pr-sign][^object]
 
 # Non-goals
 
-- **Smoothing Center camera, a cutscene or a scene change.** They are cuts on purpose.
+- **Smoothing a cutscene, a scene change or a recentre the player did not ask for.** They are cuts on purpose.
 - **Gliding out into a sign's shot.** It would delay every sign's text by the blend; left for the maintainer to decide.
 - **Changing what a shot does to the camera's state.** That is `cam_zone_return`'s, and the blend is measured to leave it alone.
 
@@ -51,3 +59,5 @@ A blend toward a view that cannot keep moving is wrong, and the first exception 
 [^followcam]: [SOURCES/FOLLOWCAM.CPP](../../../SOURCES/FOLLOWCAM.CPP), `FollowCamShotTookView`, `FollowCamSetView`, `FollowCamShotAtOnce`, `FollowCamSyncTarget` and `FollowCamForgetLoan`.
 [^object]: [SOURCES/OBJECT.CPP](../../../SOURCES/OBJECT.CPP), `SetZoneCamera` and `GereZoneMessage`.
 [^blend-test]: [tests/automation/test_camzone_blend.sh](../../../tests/automation/test_camzone_blend.sh), the comparison against the run at 0.
+[^issue-center]: Issue 361 on origin, and its comment of 2026-10-18 that lists what the blend left to do.
+[^center-test]: [tests/automation/test_followcam_center.sh](../../../tests/automation/test_followcam_center.sh), the length, the ends and the comparison against the run at 0.
