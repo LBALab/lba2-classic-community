@@ -625,6 +625,18 @@ S32 Filler_TextureGouraudZBuf(U32 nbLines, U32 fillCurXMin, U32 fillCurXMax) {
         Fill_CurZBufMin += Fill_ZBuf_LeftSlope;
     }
 
+    /* What a pixel needs, held in locals: a byte written to the screen can alias any global, so the compiler would load each
+       of these again after every pixel. */
+    U16 *const zBuf = GTEX_PtrZBufferPatch;
+    U8 *const log = GTEX_PtrLog;
+    const U8 *const map = GTEX_PtrMapPatch;
+    const U8 *const clut = GTEX_PtrCLUT;
+    const U32 repMask = GTEX_RepMaskPatch;
+    const U32 stepU = GTEX_DecMapU, stepV_Z = GTEX_DecMapV_IntZBuf, stepZ_Gour = GTEX_DecZBuf_Gour;
+    const U32 stepIntU = GTEX_IntMapU & 0xFF, stepIntV = GTEX_IntMapV & 0xFF;
+    const S32 dither = GfxDitherShading;
+    const bool plain = !dither && PolyTexFilter == POLY_TEX_FILTER_OFF;
+
     U32 scanline_idx_TGZB = 0;
     while (1) {
         U32 diffX = (fillCurXMax >> 16) - (fillCurXMin >> 16);
@@ -674,7 +686,6 @@ S32 Filler_TextureGouraudZBuf(U32 nbLines, U32 fillCurXMin, U32 fillCurXMax) {
             /* Dither coordinates come from the framebuffer offset rather than
                Fill_CurY, which is advanced past the whole span before the loop
                starts and would give every scanline the same row. */
-            const S32 dither = GfxDitherShading;
             const U32 ditherRow = offset / ScreenPitch;
             U32 ditherCol = offset - ditherRow * ScreenPitch;
 
@@ -687,61 +698,81 @@ S32 Filler_TextureGouraudZBuf(U32 nbLines, U32 fillCurXMin, U32 fillCurXMax) {
             decV_intZ |= Fill_CurZBufMin >> 8;
 
             decZ_gour = (decZ_gour >> 8) | (Fill_CurZBufMin << 24); // edx
-            U32 colorIndex = 0;                                     // ebx
-            colorIndex = (colorIndex & 0xFFFF00FF) |
-                         GTEX_ShadeRow(dither, decZ_gour, ditherCol, ditherRow);
-
-            do {
-                if (GTEX_PtrZBufferPatch[offset] >= (decV_intZ & 0xFFFF)) {
-                    colorIndex = (colorIndex & 0xFFFFFF00) | (GTEX_PtrMapPatch[mask] & 0xFF);
-                    GTEX_PtrZBuffer1[offset] = (decV_intZ & 0xFFFF);
-                    colorIndex = (colorIndex & 0xFFFFFF00) | GTEX_PtrCLUT[colorIndex];
-                    U8 outIdx = (U8)(colorIndex & 0xFF);
-                    if (PolyTexFilter != POLY_TEX_FILTER_OFF) {
-                        /* Shade each tap through the CLUT first, then blend the
-                           resulting display-palette indices. gour is the light
-                           row already selected in the high byte. */
-                        const U32 gour = colorIndex & 0xFF00;
-                        const U32 qu = ((decU >> 24) & 0xFF) >> 6;
-                        const U32 iU = ((mask & 0xFF00) | ((mask + 1) & 0xFF)) &
-                                       GTEX_RepMaskPatch;
-                        const U8 bU = GTEX_PtrCLUT[gour | GTEX_PtrMapPatch[iU]];
-                        outIdx = POLY_BLEND(outIdx, bU, qu);
-                        if (PolyTexFilter == POLY_TEX_FILTER_BILINEAR) {
-                            const U32 iV = (((mask + 0x100) & 0xFF00) | (mask & 0xFF)) &
-                                           GTEX_RepMaskPatch;
-                            const U32 iUV = ((iV & 0xFF00) | (iU & 0xFF)) & GTEX_RepMaskPatch;
-                            const U8 aV = GTEX_PtrCLUT[gour | GTEX_PtrMapPatch[iV]];
-                            const U8 bV = GTEX_PtrCLUT[gour | GTEX_PtrMapPatch[iUV]];
-                            const U8 lower = POLY_BLEND(aV, bV, qu);
-                            const U32 qv = ((decV_intZ >> 24) & 0xFF) >> 6;
-                            outIdx = POLY_BLEND(outIdx, lower, qv);
-                        }
+            if (plain) {
+                /* The loop below without the dither and the filter: the same sums and the same carries. */
+                do {
+                    const U16 z = (U16)decV_intZ;
+                    if (zBuf[offset] >= z) {
+                        zBuf[offset] = z;
+                        log[offset] = clut[(decZ_gour & 0xFF00) | map[mask]];
                     }
-                    GTEX_PtrLog[offset] = outIdx;
-                }
+                    offset++;
 
-                U8 carry = ((U64)decU + (U64)GTEX_DecMapU) > 0xFFFFFFFF;
-                decU += GTEX_DecMapU;
-
-                mask = (mask & 0xFFFFFF00) | (((GTEX_IntMapU & 0xFF) + carry + (mask & 0xFF)) & 0xFF);
-
-                carry = ((U64)decZ_gour + (U64)GTEX_DecZBuf_Gour) > 0xFFFFFFFF;
-                decZ_gour += GTEX_DecZBuf_Gour;
-
-                U8 carry2 = ((U64)decV_intZ + (U64)GTEX_DecMapV_IntZBuf + carry) > 0xFFFFFFFF;
-                decV_intZ += carry + GTEX_DecMapV_IntZBuf;
-
-                offset++;
-
-                mask = (mask & 0xFFFF00FF) | (((((mask >> 8) & 0xFF) + (GTEX_IntMapV & 0xFF) + carry2) & 0xFF) << 8);
-
-                ditherCol++;
+                    decU += stepU;
+                    const U32 lowU = (mask + stepIntU + (decU < stepU)) & 0xFF;
+                    decZ_gour += stepZ_Gour;
+                    const U64 sumV = (U64)decV_intZ + stepV_Z + (decZ_gour < stepZ_Gour);
+                    decV_intZ = (U32)sumV;
+                    const U32 lowV = ((mask >> 8) + stepIntV + (U32)(sumV >> 32)) & 0xFF;
+                    mask = ((lowV << 8) | lowU) & repMask;
+                } while (--diffX);
+            } else {
+                U32 colorIndex = 0; // ebx
                 colorIndex = (colorIndex & 0xFFFF00FF) |
                              GTEX_ShadeRow(dither, decZ_gour, ditherCol, ditherRow);
-                mask &= GTEX_RepMaskPatch;
-                --diffX;
-            } while (diffX);
+
+                do {
+                    if (GTEX_PtrZBufferPatch[offset] >= (decV_intZ & 0xFFFF)) {
+                        colorIndex = (colorIndex & 0xFFFFFF00) | (GTEX_PtrMapPatch[mask] & 0xFF);
+                        GTEX_PtrZBuffer1[offset] = (decV_intZ & 0xFFFF);
+                        colorIndex = (colorIndex & 0xFFFFFF00) | GTEX_PtrCLUT[colorIndex];
+                        U8 outIdx = (U8)(colorIndex & 0xFF);
+                        if (PolyTexFilter != POLY_TEX_FILTER_OFF) {
+                            /* Shade each tap through the CLUT first, then blend the
+                               resulting display-palette indices. gour is the light
+                               row already selected in the high byte. */
+                            const U32 gour = colorIndex & 0xFF00;
+                            const U32 qu = ((decU >> 24) & 0xFF) >> 6;
+                            const U32 iU = ((mask & 0xFF00) | ((mask + 1) & 0xFF)) &
+                                           GTEX_RepMaskPatch;
+                            const U8 bU = GTEX_PtrCLUT[gour | GTEX_PtrMapPatch[iU]];
+                            outIdx = POLY_BLEND(outIdx, bU, qu);
+                            if (PolyTexFilter == POLY_TEX_FILTER_BILINEAR) {
+                                const U32 iV = (((mask + 0x100) & 0xFF00) | (mask & 0xFF)) &
+                                               GTEX_RepMaskPatch;
+                                const U32 iUV = ((iV & 0xFF00) | (iU & 0xFF)) & GTEX_RepMaskPatch;
+                                const U8 aV = GTEX_PtrCLUT[gour | GTEX_PtrMapPatch[iV]];
+                                const U8 bV = GTEX_PtrCLUT[gour | GTEX_PtrMapPatch[iUV]];
+                                const U8 lower = POLY_BLEND(aV, bV, qu);
+                                const U32 qv = ((decV_intZ >> 24) & 0xFF) >> 6;
+                                outIdx = POLY_BLEND(outIdx, lower, qv);
+                            }
+                        }
+                        GTEX_PtrLog[offset] = outIdx;
+                    }
+
+                    U8 carry = ((U64)decU + (U64)GTEX_DecMapU) > 0xFFFFFFFF;
+                    decU += GTEX_DecMapU;
+
+                    mask = (mask & 0xFFFFFF00) | (((GTEX_IntMapU & 0xFF) + carry + (mask & 0xFF)) & 0xFF);
+
+                    carry = ((U64)decZ_gour + (U64)GTEX_DecZBuf_Gour) > 0xFFFFFFFF;
+                    decZ_gour += GTEX_DecZBuf_Gour;
+
+                    U8 carry2 = ((U64)decV_intZ + (U64)GTEX_DecMapV_IntZBuf + carry) > 0xFFFFFFFF;
+                    decV_intZ += carry + GTEX_DecMapV_IntZBuf;
+
+                    offset++;
+
+                    mask = (mask & 0xFFFF00FF) | (((((mask >> 8) & 0xFF) + (GTEX_IntMapV & 0xFF) + carry2) & 0xFF) << 8);
+
+                    ditherCol++;
+                    colorIndex = (colorIndex & 0xFFFF00FF) |
+                                 GTEX_ShadeRow(dither, decZ_gour, ditherCol, ditherRow);
+                    mask &= GTEX_RepMaskPatch;
+                    --diffX;
+                } while (diffX);
+            }
         }
         // @@EndScanLine:
         if (!--count)

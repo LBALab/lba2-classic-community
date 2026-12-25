@@ -38,9 +38,10 @@
 /*
  * X87Fistp rounds by the current rounding mode, as fistp does. The polygon
  * fillers in LIB386/pol_work draw each triangle under truncation (the ASM's
- * fldcw [Status_Int]), so they use it instead of X87Round, whose inline
- * rounding is right only in round-to-nearest: under truncation it would floor
- * a negative value instead of truncating it.
+ * fldcw [Status_Int]), so they use it (as PolyFistp, POLYGON/POLYREAL.H, except
+ * on 64-bit x86) instead of X87Round, whose inline rounding is right only in
+ * round-to-nearest: under truncation it would floor a negative value instead of
+ * truncating it.
  */
 
 #include <float.h>

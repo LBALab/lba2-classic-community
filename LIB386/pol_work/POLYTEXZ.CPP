@@ -25,7 +25,7 @@
 #include <SVGA/SCREEN.H>
 #include <SYSTEM/UTILS.H>
 #include <SYSTEM/DEBUG_TRACES.H>
-#include <3D/X87REAL.H>
+#include <POLYGON/POLYREAL.H>
 
 PTR_U16 POLYTEXZ_PtrZBuffer1 = NULL;
 PTR_U16 POLYTEXZ_PtrZBuffer2 = NULL;
@@ -57,14 +57,14 @@ static PerspectiveWStack_t PerspectiveWStack = {{0}, 0, 0};
  * rounds by the FPU's mode: truncation, which Draw_Triangle sets for the
  * whole triangle.
  *
- * In C we keep it in volatile X87_REAL (3D/X87REAL.H) and round with
- * X87Fistp, which honours the current mode as fistp does.
+ * In C we keep it in volatile POLY_REAL (POLYGON/POLYREAL.H) and round with
+ * PolyFistp, which honours the current mode as fistp does.
  *
  * The ASM loads F_256 as a 32-bit float (DWORD), so we must use float
  * for the constant to ensure the same representation.
  */
 
-static volatile X87_REAL PerspectiveInvW;
+static volatile POLY_REAL PerspectiveInvW;
 
 /* Queue operations — FIFO to match ASM hardware stack behavior */
 static void PerspectiveWStack_clear(void) {
@@ -97,8 +97,8 @@ static U32 PerspectiveWStack_size(void) {
 }
 
 static S32 persp_eval(S32 val) {
-    volatile X87_REAL product = (X87_REAL)val * PerspectiveInvW;
-    return X87Fistp(product);
+    volatile POLY_REAL product = (POLY_REAL)val * PerspectiveInvW;
+    return PolyFistp(product);
 }
 
 // ╔═════════════════════════════════════════════════════════════╗
@@ -115,7 +115,7 @@ static void Fill_Init_Perspective_Impl(S32 lineU, S32 lineV, U32 fillWidth) {
     Fill_Cur_MapUOverW = lineU;
     Fill_Cur_MapVOverW = lineV;
     S32 wXSlope = Fill_W_XSlope << PERSP_SHIFT;
-    PerspectiveInvW = (X87_REAL)256.0f / (X87_REAL)w;
+    PerspectiveInvW = (POLY_REAL)256.0f / (POLY_REAL)w;
 
     PerspectiveWStack_clear();
     U32 stackLength = fillWidth + PERSP_VALUE - 1;
@@ -135,7 +135,7 @@ static void Fill_Init_Perspective_Impl(S32 lineU, S32 lineV, U32 fillWidth) {
 
     Fill_Cur_MapU = persp_eval(Fill_Cur_MapUOverW);
     Fill_Cur_MapV = persp_eval(Fill_Cur_MapVOverW);
-    PerspectiveInvW = (X87_REAL)256.0f / (X87_REAL)Fill_Cur_W;
+    PerspectiveInvW = (POLY_REAL)256.0f / (POLY_REAL)Fill_Cur_W;
 }
 
 // ╔═════════════════════════════════════════════════════════════╗
@@ -151,7 +151,7 @@ static void Fill_Loop_Perspective_Impl(U32 fillWidth) {
     if (fillWidth > PERSP_VALUE) {
         Fill_Next_W = PerspectiveWStack_top();
         PerspectiveWStack_pop();
-        PerspectiveInvW = (X87_REAL)256.0f / (X87_REAL)Fill_Next_W;
+        PerspectiveInvW = (POLY_REAL)256.0f / (POLY_REAL)Fill_Next_W;
     }
 }
 

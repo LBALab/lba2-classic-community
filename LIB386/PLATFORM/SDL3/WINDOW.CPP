@@ -29,9 +29,7 @@ bool s_vsync = true;
 void (*s_presentationProbe)(SDL_Renderer *) = NULL;
 bool (*s_fullscreenProbe)(SDL_Window *, bool) = NULL;
 #endif
-#if defined(__ANDROID__) || defined(LBA2_SDL3_TEST_STAGING)
 StagingBuffer s_staging = {NULL, 0, 0};
-#endif
 
 void HideGameCursor(void) {
     SDL_HideCursor();
@@ -212,9 +210,7 @@ bool AttachSoftwarePresent(uint32_t width, uint32_t height) {
 }
 
 void DetachSoftwarePresent(void) {
-#if defined(__ANDROID__) || defined(LBA2_SDL3_TEST_STAGING)
     StagingBufferFree(&s_staging);
-#endif
     if (s_texture) {
         SDL_DestroyTexture(s_texture);
         s_texture = NULL;
@@ -583,32 +579,38 @@ bool SDL3_Present(const PlatformFrame *frame) {
 #if defined(__ANDROID__) || defined(LBA2_SDL3_TEST_STAGING)
     /* MTE can invalidate SDL_LockTexture's storage between frames. Persistent
        owned memory plus an upload keeps the write pointer's tag stable. */
-    pixels = StagingBufferEnsure(&s_staging, frame->width, frame->height);
-    if (pixels == NULL) {
-        SDL_SetError("Unable to allocate presentation staging buffer");
-        Platform_Log(PLATFORM_LOG_ERROR, "%s", SDL_GetError());
-        return false;
-    }
-    pitch = frame->width * sizeof(uint32_t);
+    const bool staged = true;
 #else
-    int texturePitch = 0;
-    if (!SDL_LockTexture(s_texture, NULL, &pixels, &texturePitch)) {
-        Platform_Log(PLATFORM_LOG_ERROR, "Unable to lock presentation texture: %s", SDL_GetError());
-        return false;
-    }
-    pitch = (uint32_t)texturePitch;
+    /* An overlay blends over the frame, so it reads the pixels back. A locked texture
+       is for writing: Direct3D 11, 12 and Vulkan map it in memory the CPU does not
+       cache, where reading a frame takes tens of milliseconds. */
+    const bool staged = frame->overlay != NULL;
 #endif
+    if (staged) {
+        pixels = StagingBufferEnsure(&s_staging, frame->width, frame->height);
+        if (pixels == NULL) {
+            SDL_SetError("Unable to allocate presentation staging buffer");
+            Platform_Log(PLATFORM_LOG_ERROR, "%s", SDL_GetError());
+            return false;
+        }
+        pitch = frame->width * sizeof(uint32_t);
+    } else {
+        int texturePitch = 0;
+        if (!SDL_LockTexture(s_texture, NULL, &pixels, &texturePitch)) {
+            Platform_Log(PLATFORM_LOG_ERROR, "Unable to lock presentation texture: %s", SDL_GetError());
+            return false;
+        }
+        pitch = (uint32_t)texturePitch;
+    }
     bool converted = Platform_ConvertIndexedFrame(frame, (uint32_t *)pixels, pitch);
     if (converted && frame->overlay)
         frame->overlay((uint32_t *)pixels, pitch, frame->width, frame->height, frame->palette_rgb);
-#if defined(__ANDROID__) || defined(LBA2_SDL3_TEST_STAGING)
-    if (converted && !SDL_UpdateTexture(s_texture, NULL, pixels, (int)pitch)) {
+    if (!staged) {
+        SDL_UnlockTexture(s_texture);
+    } else if (converted && !SDL_UpdateTexture(s_texture, NULL, pixels, (int)pitch)) {
         Platform_Log(PLATFORM_LOG_ERROR, "Unable to upload presentation texture: %s", SDL_GetError());
         return false;
     }
-#else
-    SDL_UnlockTexture(s_texture);
-#endif
     return converted && PresentTexture();
 }
 

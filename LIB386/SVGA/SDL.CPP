@@ -221,6 +221,12 @@ static void ApplyOverlays(U32 *pixels, U32 pitch, U32, U32, const U8 *palette) {
         s_overlayPrePresent(pixels, pitch, ModeResX, ModeResY, palette);
 }
 
+/* Whether an overlay draws on this frame. One registered without the question draws on every
+   frame. */
+static bool OverlayDraws(PrePresentFn overlay, PrePresentNeedsArgbFn draws) {
+    return overlay != NULL && (draws == NULL || draws());
+}
+
 static bool GpuOwnsPresent(void) { return s_gpuPresent != NULL && s_gpuIsActive != NULL && s_gpuIsActive(); }
 
 /* A GPU backend composes the frame over its own picture, palette index 0 the
@@ -305,9 +311,10 @@ static void PresentFrame() {
     }
     /* Log can hold an offscreen destination while only a growing zoom
        rectangle is copied to Phys. Pixels outside that rectangle stay visible. */
+    const bool overlays = OverlayDraws(s_prePresent, s_prePresentNeedsArgb) ||
+                          OverlayDraws(s_overlayPrePresent, s_overlayPrePresentNeedsArgb);
     PlatformFrame frame = {
-        (const U8 *)Phys, ModeResX, ModeResY, VideoSurfacePitch(), framePalette,
-        (s_prePresent || s_overlayPrePresent) ? ApplyOverlays : NULL};
+        (const U8 *)Phys, ModeResX, ModeResY, VideoSurfacePitch(), framePalette, overlays ? ApplyOverlays : NULL};
     g_platform.window.present(&frame);
 }
 

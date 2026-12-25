@@ -16,6 +16,7 @@ uint8_t s_keyboard[PLATFORM_SCANCODE_COUNT] = {};
 bool Fail(const char *message) { return HostOs_Fail("%s", message); }
 bool Ready() { return true; }
 void Noop() {}
+void AppMetadata(const char *, const char *, const char *) {}
 void LogOutput(PlatformLogFn, void *) {}
 
 const char *PlatformName() {
@@ -256,6 +257,7 @@ bool NoGLInterval(int32_t) { return Fail("Null platform has no OpenGL context");
 PlatformInterface Interface() {
     PlatformInterface api = {};
     api.name = "null";
+    api.system.set_app_metadata = AppMetadata;
     api.system.init = Ready;
     api.system.shutdown = WindowEnd;
     api.system.set_headless = Ready;
