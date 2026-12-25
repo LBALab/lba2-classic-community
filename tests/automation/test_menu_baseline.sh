@@ -47,12 +47,18 @@ trap 'rm -f "$OUT" "$GOT" "$WALKCFG" "$SCRIPT"; _lib_cleanup' EXIT # and lib.sh'
 # and one --exec-at holds at most 1023. A walk is a second script, for a menu a command of the
 # first opens: that command holds its own script until the menu closes, and the walk steps
 # through the menu meanwhile, at its polls.
+#
+# The profile starts out naming the keys GOG's own lba2.cfg names and a row here steps: a key
+# left to the install's config has no line in the profile until it changes, and a step is told by
+# comparing two profiles.
 SCRIPT="$(mktemp_ext .cfg)"
 play() {
     local walk=()
     [ -n "${2:-}" ] && walk=(--exec "$2")
     { printf 'wait 60\n'; printf '%s' "renderer; devices pad none; devices mouse present; menutrace 1; menu_system 1; $1" | awk 'BEGIN { RS = "; *" } NF'; } >"$SCRIPT"
-    rm -f "$LOG" "$CFG"
+    rm -f "$LOG"
+    printf '%s\n' 'Language: English' 'LanguageCD: English' 'WaveVolume: 127' 'MusicVolume: 127' \
+        'MasterVolume: 127' 'CDVolume: 66' 'ReverseStereo: 0' 'AllCameras: 1' >"$CFG"
     timeout "$LBA2_TEST_TIMEOUT" "$LBA2_BIN" --headless --no-autosave --language English \
         --resolution 640x480 --vsync on ${NO_PACE[@]+"${NO_PACE[@]}"} --load "$(engine_path "$SAVE")" \
         --exec-file "$(engine_path "$SCRIPT")" ${walk[@]+"${walk[@]}"} --fixed-dt 16 --tick 200 --exit \

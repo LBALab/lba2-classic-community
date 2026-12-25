@@ -10,6 +10,7 @@
 #include "ANIMTEX.H"     /* InitPlasmaMenu, DoTextureAnimation (plasma fire bar) */
 #include "RES_CATALOG.H" /* RES_MIN_W / RES_MAX_W / RES_MIN_H / RES_MAX_H bounds */
 #include "C_EXTERN.H"
+#include "CONFIG_FILE.H" /* ConfigFile_StackDataConfig */
 #include "CONTROL.H"     /* Control_HasResolution / Get */
 #include "DIRECTORIES.H" /* CFG_NAME */
 #include "FLOW.H"
@@ -388,12 +389,14 @@ bool Res_LoadBootFullscreen(void) {
        and it remains the authoritative path for the in-game menu toggle.
 
        Default fullscreen, matching ReadConfigFile's DisplayFullScreen default
-       (TRUE) and its <0/>1 clamp; keep the two in sync. */
-    if (PathConfigFile[0] != '\0' && ExistsFileOrDir(PathConfigFile)) {
+       (TRUE) and its <0/>1 clamp; keep the two in sync. With no file of the
+       player's yet, the game data's answers, as it does there. */
+    if (PathConfigFile[0] != '\0') {
         static char tmpCfgBuf[RES_BOOT_CFG_BUFSZ];
         T_DEFFILE_STATE savedDef;
         DefFileBufferSaveState(&savedDef);
         if (DefFileBufferInit(PathConfigFile, tmpCfgBuf, (S32)sizeof tmpCfgBuf)) {
+            ConfigFile_StackDataConfig();
             const long fs = DefFileBufferReadValueDefault("DisplayFullScreen", 1);
             DefFileBufferRestoreState(&savedDef);
             return fs == 1;

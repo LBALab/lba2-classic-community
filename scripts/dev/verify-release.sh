@@ -8,7 +8,7 @@
 # GitHub *serves* (post-upload, post-download) runs on a fresh system, with
 # the executable bit preserved and the static linking claim holding.
 #
-# Four metadata checks ride along, because each failure mode is silent
+# Five metadata checks ride along, because each failure mode is silent
 # until a user hits it:
 #
 #   * `--version` agrees with the version in the filename, so a
@@ -20,6 +20,8 @@
 #     app presents itself in software centres and the AppImageHub catalog.
 #   * The .zsync control file still describes the AppImage it was published
 #     with, so self-update works for people who already have the file.
+#   * The AppImage's binary names the commit the release was built from,
+#     which is what a log or crash report has to identify its source by.
 #
 # The Windows ZIP is checked too. Under WSL a Windows .exe launched from
 # Linux runs as a Windows process, so the shipped binary answers `--version`
@@ -112,6 +114,11 @@ REPO_SLUG="$(cd "$REPO_ROOT" && gh repo view --json nameWithOwner -q .nameWithOw
 
 WORK_DIR="$(mktemp -d -t lba2-verify-release.XXXXXX)"
 trap 'rm -rf "$WORK_DIR"' EXIT
+
+# The commit behind the tag, as short as cmake/write_version.cmake writes it.
+# gh prints an API error on stdout, so a failed call has to clear the value.
+EXPECT_COMMIT="$( gh api "repos/$REPO_SLUG/commits/refs/tags/$TAG" --jq .sha 2>/dev/null )" || EXPECT_COMMIT=""
+EXPECT_COMMIT="${EXPECT_COMMIT:0:12}"
 
 echo "[verify-release] tag:     $TAG"
 echo "[verify-release] workdir: $WORK_DIR"
@@ -263,6 +270,22 @@ check_zsync() {
     fi
 }
 
+# The commit is in the log banner and in crash blocks, and neither can be had
+# here: `--version` leaves it out, and the banner needs game data. It is a
+# plain string in the binary though, so look for the release's own commit in
+# the extracted tree. A build that says "unknown" doesn't hold it, nor does
+# one made from another commit.
+check_commit() {
+    local label="$1" tree="$2"
+    if [[ -z "$EXPECT_COMMIT" ]]; then
+        skip_row "$label" "could not resolve the commit of tag $TAG"
+    elif grep -a -r -q -F "$EXPECT_COMMIT" "$tree"; then
+        pass_row "$label" "commit=$EXPECT_COMMIT"
+    else
+        fail_row "$label" "does not name commit $EXPECT_COMMIT, which $TAG points at"
+    fi
+}
+
 run_check() {
     local label="$1" platform="$2" mount_mode="$3" cmd="$4" expected="$5"
     local out rc version note=""
@@ -376,6 +399,7 @@ for aimg in "${APPIMAGES[@]}"; do
     else
         fail_row "appimage $stem" "no usr/share/metainfo/*.metainfo.xml in the AppDir"
     fi
+    check_commit "appimage $stem" "$WORK_DIR/$extract_dir/squashfs-root"
 
     run_check \
         "appimage $stem" \

@@ -94,6 +94,66 @@ S32 RecFmt_ParseBindings(const char *hdr, const char *key, T_DEF_KEY *tab, S32 s
 }
 
 //-------------------------------------------------------------------------
+S32 RecFmt_WriteList(char *out, size_t n, const S32 *v, S32 count, const char *key) {
+    size_t at;
+    S32 i;
+
+    if (out == NULL OR n == 0 OR v == NULL OR key == NULL OR count <= 0)
+        return 0;
+
+    out[0] = 0;
+    at = (size_t)snprintf(out, n, "%s", key);
+    if (at >= n)
+        return 0;
+
+    for (i = 0; i < count; i++) {
+        size_t room = n - at;
+        int wrote = snprintf(out + at, room, "%s%d", i ? "," : "", (int)v[i]);
+        if (wrote < 0)
+            return 0;
+        if ((size_t)wrote >= room)
+            return 0;
+        at += (size_t)wrote;
+    }
+
+    if (at + 1 >= n)
+        return 0;
+    out[at] = '\n';
+    out[at + 1] = 0;
+    return 1;
+}
+
+//-------------------------------------------------------------------------
+S32 RecFmt_ReadList(const char *hdr, const char *key, S32 *v, S32 max) {
+    const char *p = field(hdr, key);
+    S32 i;
+
+    if (p == NULL OR v == NULL)
+        return 0;
+
+    for (i = 0; i < max; i++) {
+        int one = 0;
+        int used = 0;
+        char c = *p;
+
+        /* %d steps over white space, the end of the line included, and would take the
+           next line's number for a value missing here. */
+        if ((c < '0' OR c > '9') AND c != '-')
+            return 0;
+        if (sscanf(p, "%d%n", &one, &used) != 1)
+            return 0;
+        v[i] = (S32)one;
+        p += used;
+        c = *p++;
+        if (c == '\n' OR c == '\r' OR c == 0)
+            return i + 1;
+        if (c != ',')
+            return 0;
+    }
+    return i;
+}
+
+//-------------------------------------------------------------------------
 S32 RecFmt_ReadBindingContext(const char *hdr, U32 *out) {
     const char *p = field(hdr, "bindings.context=");
     if (p == NULL)

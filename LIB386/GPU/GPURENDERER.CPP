@@ -811,12 +811,9 @@ static void Common_BuildDrawParams(GpuDrawParams *out) {
     out->fogRowScale = s_batchFogRowScale;
     out->bilinear = s_bilinearCLUT;
 
-    /* SW parity: Filler_TextureFlat (types 9/13) reads the CLUT only at the
-       batch base row -- base + the poly's colour byte under the Z-buffer and
-       NZW tables, where Jmp_TextureFlatZBuf points it at PtrCLUTGouraud +
-       colour * 256 (the exterior ground's flat-lit cells) -- and
-       Filler_TextureZFlat (17/21) at base + the colour byte. Neither ever
-       looks at Pt_Light, so a light-derived row
+    /* SW parity: Filler_TextureFlat (types 9/13) and Filler_TextureZFlat
+       (17/21) read the CLUT only at the batch base row + the poly's colour
+       byte, its light. Neither ever looks at Pt_Light, so a light-derived row
        repaints them with fog steps the software path never applies and with
        rows that sweep as the interpolated vertex light moves. Pin those
        rows; mode 0 keeps the light-derived row for every other textured
@@ -830,12 +827,9 @@ static void Common_BuildDrawParams(GpuDrawParams *out) {
         }
         if (sFlatParity) {
             if (s_currentTypePoly == POLY_TEXTURE_FLAT ||
-                s_currentTypePoly == POLY_TEXTURE_INCRUST_FLAT) {
-                out->flatRow = (s_batchZBuffer || s_batchNZW)
-                                   ? out->clutBaseRow + (float)(s_currentColorPoly & 0xFF)
-                                   : out->clutBaseRow;
-            } else if (s_currentTypePoly == POLY_TEXTURE_Z_FLAT ||
-                       s_currentTypePoly == POLY_TEXTURE_Z_INCRUST_FLAT) {
+                s_currentTypePoly == POLY_TEXTURE_INCRUST_FLAT ||
+                s_currentTypePoly == POLY_TEXTURE_Z_FLAT ||
+                s_currentTypePoly == POLY_TEXTURE_Z_INCRUST_FLAT) {
                 out->flatRow =
                     out->clutBaseRow + (float)(s_currentColorPoly & 0xFF);
             }

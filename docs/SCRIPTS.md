@@ -7,11 +7,12 @@ including switching the object's Track. `DoTrack` (`SOURCES/GERETRAK.CPP`) and
 `DoLife` (`SOURCES/GERELIFE.CPP`) run them once per object per frame.
 
 Adeline compiled the scripts with an external tool, `COMPILATOR`, which did not
-ship. This page describes the compiled form, read off the interpreter, and
-[`scripts/dev/scene_disasm.py`](../scripts/dev/scene_disasm.py) decodes it. It
-is Phase 0 and the disassembler of Phase 1 in
-[#181](https://github.com/LBALab/lba2-classic-community/issues/181); there is no
-assembler yet.
+ship. This page describes the compiled form, read off the interpreter.
+[`scripts/dev/scene_disasm.py`](../scripts/dev/scene_disasm.py) turns it into
+text and [`scripts/dev/scene_asm.py`](../scripts/dev/scene_asm.py) turns the text
+back into a `SCENE.HQR` the game runs; see [Editing a script](#editing-a-script).
+They are Phases 0 to 3 of
+[#181](https://github.com/LBALab/lba2-classic-community/issues/181).
 
 ```sh
 scripts/dev/scene_disasm.py <data>/SCENE.HQR --cube 0             # one cube's scripts
@@ -19,6 +20,8 @@ scripts/dev/scene_disasm.py <data>/SCENE.HQR --check              # decode and v
 scripts/dev/scene_disasm.py <data>/SCENE.HQR --find LM_PCX TM_LOOP
 scripts/dev/scene_disasm.py <data>/SCENE.HQR --sweep              # what --check can catch
 scripts/dev/scene_disasm.py --table                               # the tables below
+scripts/dev/scene_asm.py <data>/SCENE.HQR --cube 0 cube0.txt -o NEW.HQR
+scripts/dev/scene_asm.py <data>/SCENE.HQR --check                 # every scene to text and back
 ```
 
 `--game lba1` reads LBA1's scenes instead; see [LBA1](#lba1).
@@ -47,7 +50,24 @@ s16, `GenBody` s8, `GenAnim` s16, `Sprite` s16, X Y Z s16, `HitForce` s8,
 `OptionFlags` s16, `Beta` s16, `SRot` s16, `Move` s8, `Info` to `Info3` s16,
 `NbBonus` s16, `CoulObj` s8), 6 more when `Flags` has `ANIM_3DS` (1 << 18), then
 `Armure` and `LifePoint` (s8), then its Track and its Life, each a u16 length
-and the script. Zones, points and the rest of the scene follow the objects.
+and the script. After the objects:
+
+| Bytes | Field |
+|---|---|
+| 4 | `Checksum` (u32), another number in each shipped scene. The engine only compares it: a save whose number is another starts the scene afresh ([SAVEGAME.md](SAVEGAME.md#checksum-scenestartx-and-flaginit)) |
+| 2 + 60n | zones: a u16 count, then 60 bytes each |
+| 2 + 12n | track points: a u16 count, then X Y Z s32 each |
+| 4 + 4n | patches: a u32 count, then a size and an offset (s16 each) of script bytes a save keeps |
+
+The **patches** are where the interpreters write into the scripts as they run (see
+"Runtime state" below), as offsets from the start of the entry. In all 222 scenes
+the table is exactly these places, in the order of the scripts: in Track, the
+timers of the four `WAIT_NB_SECOND` and `WAIT_NB_DIZIEME` forms, the counter of
+`WAIT_NB_ANIM`, the state of `ANGLE_RND` and `FACE_TWINSEN`, and `ANGLE`'s own
+angle, whose top bit marks a turn begun; in Life, the opcode byte of `SWIF` and
+`ONEIF`. A script that changes length moves every patch behind it. `scene_asm.py`
+writes the table by the same rule, and gives one to the counter of `LOOP`, which no
+shipped script uses.
 
 Life and Track come only from here: `LoadScene` is the one place that points an
 object at its scripts. Two other compiled command streams live in `RESS.HQR`:
@@ -99,6 +119,60 @@ else.
   does not occur in the shipped data, and `LM_REM`, `LM_NOP`, `LM_ENDIF`,
   `LM_SPY`, `LM_DEBUG`, `LM_DEBUG_OBJ` have no case in `DoLife` and do not occur
   either.
+
+## Editing a script
+
+```sh
+scripts/dev/scene_disasm.py SCENE.HQR --cube 0 > cube0.txt
+# edit cube0.txt
+scripts/dev/scene_asm.py SCENE.HQR --cube 0 cube0.txt -o NEW.HQR
+```
+
+Then run the game with the new file as `SCENE.HQR` in a copy of the game data. The
+text is the disassembler's listing:
+
+```
+== object 0  track 44 bytes  life 366 bytes
+-- track
+L_0027:
+     27  LABEL label=1
+     29  ANIM anim=1
+     32  GOTO_POINT point=0
+         GOTO_POINT point=1
+```
+
+- One instruction to a line, its operands in the order and form the listing has
+  them; the [tables](#opcode-tables) list them all. The number in front is where
+  the instruction was. It is ignored, so a new line needs none, and so are the
+  sizes in the `==` lines. `;` starts a comment.
+- A place in a script is a label on a line of its own, `L_0027:` or any other
+  word. Jumps name one in their own script. `SET_TRACK`, `SET_TRACK_OBJ` and
+  `SET_COMPORTEMENT_OBJ` name one in the Track or Life they hand over to.
+  `LABEL label=1` is something else: the number `LF_L_TRACK` reads back, which a
+  Track may use twice.
+- A script left out of the text stays as the scene has it and still follows the
+  labels of the ones that are there, so `== object 0`, `-- track` and the
+  instructions make a whole file. It is an error to leave out a label that another
+  script names.
+- What is wrong is reported with its line, all of it at once, and no file is
+  written.
+
+The assembler moves what hangs on the scripts: jumps, the offsets handed between
+scripts, the lengths, the patches, and entry 0 when the scene is now the largest.
+The scene is stored uncompressed, which the engine reads as well; the other entries
+keep their bytes.
+
+- **Saves.** A save holds offsets into the scripts of the scene it was made in. A
+  scene whose scripts change gets a new `Checksum`, so an older save made there
+  starts it afresh, from the scene's own start position, and does not go on in the
+  middle of another instruction. The same text always gives the same number.
+- **Fixes to retail scripts** (`SOURCES/RETAILSCRIPT.CPP`) find their instruction
+  by object, offset and bytes. An edit that moves it leaves that fix off.
+- **Limits.** A script is 32,767 bytes at most, a scene has 500 patches at most, and
+  they have to lie in its first 32,768 bytes. The largest shipped ones are 1,731,
+  317 and 20,447 (the whole scene).
+- Objects, zones and points cannot be added or changed, and LBA1's scenes can only
+  be read.
 
 ## Opcode tables
 
@@ -396,6 +470,14 @@ Never used by any shipped script, so checked against the source only:
   `RESTORE_COMPORTEMENT_OBJ`, `SAMPLE_RND`, `SNIF`, `SUB_FUEL`, `SUB_MAGIC_POINT`.
 - Track: `AFF_TIMER`, `DO`, `LOOP`, `NOP`, `PLAY_ACF`, `SAMPLE_RND`, `SET_FRAME_3DS`.
 - Conditions: `CDROM`, `COL_DECORS_OBJ`, `ECHELLE`, `FUEL`, `MAGIC_LEVEL`, `MAGIC_POINT`.
+
+`scene_asm.py --check` puts every scene through text and back. All 222 come back
+byte for byte, patches included, in the GOG data and on the US CD, and again from an
+archive with every scene written anew.
+[`tests/automation/test_scene_asm.sh`](../tests/automation/test_scene_asm.sh) does
+that and runs an edited opening scene in the engine;
+[`tests/scene_asm`](../tests/scene_asm/test_scene_asm.py) covers the opcodes the data
+never uses, and needs no game data.
 
 ## What the data says
 

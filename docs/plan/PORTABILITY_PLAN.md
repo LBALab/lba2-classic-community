@@ -120,9 +120,10 @@ what ScummVM does with its global section.
 The payoff is a per-profile manifest recording `gameDir`, `disc`, `distrib` and `language`, after
 which `--profile ea-cd` is a complete launch: one word selects data, saves and config together.
 
-Two constraints. `ADELINE_MAX_PATH` is 256, and `profiles/<name>/save/` costs around twenty
-characters on top of a user profile path that is already long on Windows, so profile resolution needs
-a length check with a clear error rather than a silent truncation. And every `Get*Path` caches into a
+Two constraints. Windows opens no path longer than 259 characters (`ADELINE_MAX_PATH`, 1024, lies
+above that), and `profiles/<name>/save/` costs around twenty characters on top of a user profile path
+that is already long there, so profile resolution needs a length check with a clear error rather than
+a silent truncation. And every `Get*Path` caches into a
 function-local static, so profile selection is boot-time only, the same rule `DistribVersion` already
 follows.
 
