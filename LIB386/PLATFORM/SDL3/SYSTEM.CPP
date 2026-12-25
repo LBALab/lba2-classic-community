@@ -27,6 +27,10 @@ void SDLCALL LogOutput(void *, int, SDL_LogPriority priority, const char *messag
 
 extern "C" {
 
+void SDL3_SetAppMetadata(const char *name, const char *version, const char *identifier) {
+    if (!SDL_SetAppMetadata(name, version, identifier))
+        Platform_Log(PLATFORM_LOG_WARN, "Unable to set the app metadata: %s", SDL_GetError());
+}
 bool SDL3_Init(void) { return SDL_Init(0); }
 void SDL3_ClearError(void) { SDL_ClearError(); }
 

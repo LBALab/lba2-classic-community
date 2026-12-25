@@ -80,6 +80,15 @@ static void test_complete_backend_and_key_identity() {
         ASSERT_EQ_UINT(i < count && native[i] ? 1 : 0, state[i]);
 }
 
+static void test_app_metadata_given_before_init() {
+    const char *name = SDL_GetAppMetadataProperty(SDL_PROP_APP_METADATA_NAME_STRING);
+    const char *version = SDL_GetAppMetadataProperty(SDL_PROP_APP_METADATA_VERSION_STRING);
+    const char *identifier = SDL_GetAppMetadataProperty(SDL_PROP_APP_METADATA_IDENTIFIER_STRING);
+    ASSERT_TRUE(name != NULL && strcmp(name, "PAL fixture") == 0);
+    ASSERT_TRUE(version != NULL && strcmp(version, "1.2-fixture") == 0);
+    ASSERT_TRUE(identifier != NULL && strcmp(identifier, "pal-fixture") == 0);
+}
+
 static void test_window_and_audio_initialization_ownership() {
     ASSERT_TRUE(g_platform.window.initialized());
     ASSERT_TRUE(InitWindow("SDL3 PAL fixture"));
@@ -884,11 +893,13 @@ int main() {
     TEST_SDL_MAIN_READY();
     SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, "dummy", SDL_HINT_OVERRIDE);
     SDL_SetHintWithPriority(SDL_HINT_AUDIO_DRIVER, "dummy", SDL_HINT_OVERRIDE);
+    g_platform.system.set_app_metadata("PAL fixture", "1.2-fixture", "pal-fixture");
     if (!g_platform.system.set_headless() || !g_platform.system.init() ||
         !g_platform.events.init() || !InitWindow("SDL3 PAL fixture")) {
         fprintf(stderr, "Platform init failed: %s\n", g_platform.system.get_error());
         return 1;
     }
+    RUN_TEST(test_app_metadata_given_before_init);
     RUN_TEST(test_complete_backend_and_key_identity);
     RUN_TEST(test_window_and_audio_initialization_ownership);
     RUN_TEST(test_event_translation_exact_fields);
