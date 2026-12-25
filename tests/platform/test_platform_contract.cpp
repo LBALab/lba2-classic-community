@@ -1061,6 +1061,23 @@ static void test_present_lock_palette_and_overlay_order() {
     }
     UnlockVideoSurface();
     ASSERT_EQ_INT(2, s_presentCalls);
+
+    /* With both queries registered, a frame neither draws on carries no overlay, and one
+       of them drawing brings both callbacks. */
+    SetPrePresentNeedsArgb(GpuNeedsArgb);
+    SetOverlayPrePresentNeedsArgb(GpuNeedsArgb);
+    for (int draws = 0; draws < 2; ++draws) {
+        s_gpuNeedsArgb = draws ? TRUE : FALSE;
+        s_orderLength = 0;
+        s_presentOrder[0] = '\0';
+        LockVideoSurface();
+        CopyVideoArea(Phys, Log, TabOffPhysLine, &area);
+        UnlockVideoSurface();
+        ASSERT_TRUE(strcmp(s_presentOrder, draws ? "BMOPE" : "BPE") == 0);
+    }
+    s_gpuNeedsArgb = FALSE;
+    SetPrePresentNeedsArgb(NULL);
+    SetOverlayPrePresentNeedsArgb(NULL);
     SetPrePresentCallback(NULL);
     SetOverlayPrePresentCallback(NULL);
     SetPresentTimingCallbacks(NULL, NULL);
