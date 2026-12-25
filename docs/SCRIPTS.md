@@ -10,13 +10,15 @@ Adeline compiled the scripts with an external tool, `COMPILATOR`, which did not
 ship. This page describes the compiled form, read off the interpreter.
 [`scripts/dev/scene_disasm.py`](../scripts/dev/scene_disasm.py) turns it into
 text and [`scripts/dev/scene_asm.py`](../scripts/dev/scene_asm.py) turns the text
-back into a `SCENE.HQR` the game runs; see [Editing a script](#editing-a-script).
+back into a `SCENE.HQR` the game runs; see [Editing a script](#editing-a-script) and
+[Adding an object](#adding-an-object).
 [`scripts/dev/scene_lint.py`](../scripts/dev/scene_lint.py) looks for mistakes in the
-scripts; see [Warnings](#warnings). They are Phases 0 to 3 and part of Phase 4 of
-[#181](https://github.com/LBALab/lba2-classic-community/issues/181).
+scripts; see [Warnings](#warnings). They are Phases 0 to 4 of
+[#181](https://github.com/LBALab/lba2-classic-community/issues/181), but for an `#include`
+in the text and one command in place of the three.
 
 ```sh
-scripts/dev/scene_disasm.py <data>/SCENE.HQR --cube 0             # one cube's scripts
+scripts/dev/scene_disasm.py <data>/SCENE.HQR --cube 0             # one cube's objects and their scripts
 scripts/dev/scene_disasm.py <data>/SCENE.HQR --check              # decode and verify all of them
 scripts/dev/scene_disasm.py <data>/SCENE.HQR --find LM_PCX TM_LOOP
 scripts/dev/scene_disasm.py <data>/SCENE.HQR --sweep              # what --check can catch
@@ -47,12 +49,8 @@ little-endian:
 | 2 + n | hero Life: u16 length, then the script |
 | 2 | `NbObjets`, counting the hero |
 
-Each object after the hero then has 36 bytes of fields (`Flags` u32, 3D file
-s16, `GenBody` s8, `GenAnim` s16, `Sprite` s16, X Y Z s16, `HitForce` s8,
-`OptionFlags` s16, `Beta` s16, `SRot` s16, `Move` s8, `Info` to `Info3` s16,
-`NbBonus` s16, `CoulObj` s8), 6 more when `Flags` has `ANIM_3DS` (1 << 18), then
-`Armure` and `LifePoint` (s8), then its Track and its Life, each a u16 length
-and the script. After the objects:
+Each object after the hero then has its [record](#an-objects-record), 38 bytes or 44,
+then its Track and its Life, each a u16 length and the script. After the objects:
 
 | Bytes | Field |
 |---|---|
@@ -81,6 +79,34 @@ object at its scripts. Two other compiled command streams live in `RESS.HQR`:
   sheet lists an object's bodies and animations, and each animation carries
   commands (`F_HIT`, `F_SAMPLE`, `F_THROW`, `F_IMPACT` and others) fired on given
   frames by `GereAnimAction` (`SOURCES/FICHE.CPP`). Nothing decodes these yet.
+
+### An object's record
+
+What an object is when the scene starts, in this order in the file. The names are the
+fields in the listing. The last column is what a new object gets for a field its text
+leaves out, which is what most shipped objects have.
+
+| Field | Bytes | In the engine | What it is | Left out |
+|---|---|---|---|---|
+| `flags` | u32 | `Flags` | what it collides with and how it is drawn, by the names under `/* Flags */` in `COMMON.H` | needed |
+| `sheet` | s16 | `IndexFile3D` | its bodies and animations: a number in `RESS_FILE3D`. A sprite has -1 | needed, but for a sprite |
+| `body` | u8 | `GenBody` | the body, a number in the sheet. 255 is none | 0 |
+| `anim` | u16 | `GenAnim` | the animation it starts with, a number in the sheet | 0 |
+| `sprite` | s16 | `Sprite` | with `SPRITE_3D`, its picture: up to 99 in `SPRIRAW.HQR`, from 100 in `SPRITES.HQR`, with `ANIM_3DS` as well in `ANIM3DS.HQR` | needed for a sprite |
+| `x` `y` `z` | s16 each | `Obj.X` to `Obj.Z` | where it starts. A brick is 512 wide and 256 high | needed |
+| `force` | u8 | `HitForce` | how hard a sprite hits what it runs into | 0 |
+| `options` | s16 | `OptionFlags` | what it may leave when it is beaten, by the names `EXTRA_GIVE_*` | 0 |
+| `beta` | s16 | `Obj.Beta` | which way it faces: 0 is +z, 1024 +x, 4096 a full turn | 0 |
+| `srot` | s16 | `SRot` | how long a quarter turn takes, in fiftieths of a second. For a sprite, its speed | 40, a sprite 0 |
+| `move` | u8 | `Move` | as `SET_DIR` sets it | `NO_MOVE` |
+| `info` `info1` `info2` `info3` | s16 each | `Info` to `Info3` | by the move and the flags: the clip box of a door (`SPRITE_CLIP`), or in `info3` the object `FOLLOW` and `SAME_XZ` go by and the track point `CIRCLE` goes round | -1 |
+| `bonus` | s16 | `NbBonus` | how much of it `options` gives | 0 |
+| `colour` | u8 | `CoulObj` | the colour it speaks in, 0 to 15 | 0 |
+| `num3ds` `fps` | u32, s16 | `Coord.A3DS.Num`, `SizeSHit` | in the file with `ANIM_3DS` only: the animation in `ANIM3DS.HQR` and its speed | needed with `ANIM_3DS` |
+| `armure` | u8 | `Armure` | the force it takes to hurt it. From 51 on nothing does, though it is still hit | 51 |
+| `life` | u8 | `LifePoint` | its life points | 255 |
+
+The hero has none. His `x`, `y` and `z` in the listing are where the scene starts him.
 
 ## Encoding
 
@@ -137,6 +163,8 @@ text is the disassembler's listing:
 GARDEN = 1
 
 == object 0  track 44 bytes  life 366 bytes
+-- record
+  x=10496 y=2048 z=4352
 -- track
 L_0027:
      27  LABEL label=1
@@ -159,25 +187,111 @@ L_0027:
   labels of the ones that are there, so `== object 0`, `-- track` and the
   instructions make a whole file. It is an error to leave out a label that another
   script names.
+- Under `-- record` stand the fields of the object's [record](#an-objects-record), any
+  number to a line and in any order. One the text leaves out stays as it is. `|` joins
+  flags: `flags=CHECK_ZONE|OBJ_FALLABLE`.
 - What is wrong is reported with its line, all of it at once, and no file is
   written. What only looks wrong is a [warning](#warnings), and the file is.
 
-The assembler moves what hangs on the scripts: jumps, the offsets handed between
-scripts, the lengths, the patches, and entry 0 when the scene is now the largest.
+The assembler moves what hangs on the objects: their count, jumps, the offsets handed
+between scripts, the lengths, the patches, and entry 0 when the scene is now the largest.
 The scene is stored uncompressed, which the engine reads as well; the other entries
 keep their bytes.
 
 - **Saves.** A save holds offsets into the scripts of the scene it was made in. A
-  scene whose scripts change gets a new `Checksum`, so an older save made there
+  scene whose objects change gets a new `Checksum`, so an older save made there
   starts it afresh, from the scene's own start position, and does not go on in the
   middle of another instruction. The same text always gives the same number.
 - **Fixes to retail scripts** (`SOURCES/RETAILSCRIPT.CPP`) find their instruction
   by object, offset and bytes. An edit that moves it leaves that fix off.
 - **Limits.** A script is 32,767 bytes at most, a scene has 500 patches at most, and
   they have to lie in its first 32,768 bytes. The largest shipped ones are 1,731,
-  317 and 20,447 (the whole scene).
-- Objects, zones and points cannot be added or changed, and LBA1's scenes can only
-  be read.
+  317 and 20,447 (the whole scene). A scene has 100 objects at most, the hero among
+  them; the fullest shipped one has 66.
+- Zones and points cannot be added or changed, and LBA1's scenes can only be read.
+
+### Adding an object
+
+An object with the number after the scene's last is a new one. The numbers have to go on
+without a gap, since scripts name objects by them, and for the same reason none can be
+taken out. Object 1 is the Meca-Penguin's place in every scene.
+
+This one is a guest in Twinsen's house. Once Zoe has gone out he walks to and fro between
+two of the scene's track points. He stops to greet Twinsen when Twinsen speaks to him, and
+complains when Twinsen hits him:
+
+```
+; guest.txt
+GUEST_HIT = 70  ; a cube variable no script of the scene uses
+
+== object 6
+-- record
+  flags=CHECK_OBJ_COL|CHECK_BRICK_COL|CHECK_ZONE|OBJ_FALLABLE
+  sheet=103 colour=13 x=9000 y=2048 z=2800 beta=1024
+-- track
+walk:
+  LABEL label=1
+  ANIM anim=GEN_ANIM_MARCHE
+  GOTO_POINT point=2
+  GOTO_POINT point=3
+  GOTO to walk
+turn:
+  LABEL label=2
+  ANIM anim=GEN_ANIM_RIEN
+  FACE_TWINSEN state=-1
+  LABEL label=3
+  STOP
+  END
+-- life
+  IF VAR_GAME(FLAG_SCAPHANDRE) >= 2 else wait  ; Zoe has gone out
+  SET_TRACK track walk
+  SET_COMPORTEMENT life stroll
+wait:
+  END_COMPORTEMENT
+stroll:
+  SWIF ACTION == 1 else hit
+  IF DISTANCE(0) < 1200 else hit
+  SET_TRACK track turn
+  SET_COMPORTEMENT life greet
+hit:
+  IF HIT_BY == 0 else on
+  ADD_VAR_CUBE var=GUEST_HIT value=1
+  MESSAGE text=41
+on:
+  END_COMPORTEMENT
+greet:
+  IF L_TRACK == 3 else turning  ; he faces Twinsen
+  MESSAGE_OBJ obj=0 text=100
+  MESSAGE text=600
+  SET_TRACK track walk
+  SET_COMPORTEMENT life stroll
+turning:
+  END_COMPORTEMENT
+  END
+```
+
+```sh
+scripts/dev/scene_asm.py <data>/SCENE.HQR --cube 0 guest.txt -o NEW.HQR
+```
+
+- **The number** is one more than the last `== object` line of the listing has.
+- **The flags** here are those of somebody who walks: he bumps into others and into
+  walls, sets off zones and falls. `SPRITE_3D` makes an object a picture instead of a body.
+- **The sheet** is what he looks like. The quickest way to one is another scene's listing:
+  find an object there and take its `sheet` and `body`. A sheet has the animations its
+  shipped objects need, and the assembler warns of one it does not have.
+- **The place.** The listing's `; points` lines have the scene's track points, where its
+  own objects walk. In the game the [console](CONSOLE.md)'s `status` shows where Twinsen
+  stands.
+- **The Track** does not start by itself: the Life sets it. `walk` never ends and needs no
+  wait, since it goes between two points.
+- **The Life** runs once a frame, from the start of its behaviour to `END_COMPORTEMENT`.
+  `SET_COMPORTEMENT` says where it starts from the next frame on. `SWIF` is true only in
+  the frame its condition becomes so, `IF` in each. Object 0 is Twinsen. `L_TRACK` is the
+  last `LABEL` the Track has passed.
+- **The texts** are the island's own, by their numbers in `TEXT.HQR`. For the first island
+  `scripts/dev/text_dump.py <data>/TEXT.HQR --bank 000` lists them. He speaks in his
+  record's `colour`.
 
 ### Names
 
@@ -228,6 +342,9 @@ them. It warns of
   waits, and `GOTO_POINT` and `ANGLE` do not wait for a point or an angle the object
   has already: a loop needs two different ones, or something else to wait for. Life
   never waits, so a jump back needs a way out
+- in a record, the same numbers, a sheet or sprite that is not there, a start outside the
+  scene, no life points, a bit the engine has no flag for, and `SPRITE_CLIP` or `ANIM_3DS`
+  without `SPRITE_3D`
 
 What the script cannot get to is not looked at any further. The samples, films, texts
 and sheets come from `SAMPLES.HQR`, `RESS.HQR` and `TEXT.HQR` beside `SCENE.HQR`; what
@@ -532,10 +649,11 @@ Never used by any shipped script, so checked against the source only:
 
 `scene_asm.py --check` puts every scene through text and back, with the engine's names
 and with bare numbers. All 222 come back
-byte for byte, patches included, in the GOG data and on the US CD, and again from an
-archive with every scene written anew.
+byte for byte, records and patches included, in the GOG data and on the US CD, and again
+from an archive with every scene written anew.
 [`tests/automation/test_scene_asm.sh`](../tests/automation/test_scene_asm.sh) does
-that and runs an edited opening scene in the engine;
+that and runs an edited opening scene in the engine, and then the guest of
+[Adding an object](#adding-an-object), read from this page;
 [`tests/scene_asm`](../tests/scene_asm/test_scene_asm.py) covers the opcodes the data
 never uses and the warnings, and needs no game data.
 
@@ -544,8 +662,8 @@ never uses and the warnings, and needs no game data.
 - No shipped script asks for the venetian-blind picture reveal: all 32 `LM_PCX`
   and `LM_PCX_MESS_OBJ` uses pass effect 0, the fade, so `EffectPcx`'s
   `PCX_V_SHADE` branch is reachable only from a modified scene.
-- `scene_lint.py` gives 79 warnings, the same ones in the GOG data and on the US CD,
-  20 of them in the [demo scenes](SCENES.md#demo-scenes-193-221). None of them is a loop
+- `scene_lint.py` gives 83 warnings, the same ones in the GOG data and on the US CD,
+  22 of them in the [demo scenes](SCENES.md#demo-scenes-193-221). None of them is a loop
   that hangs, and no script uses a variable, inventory slot or sample that does not
   exist. Most look like leftovers of what a scene once had:
 
@@ -562,10 +680,16 @@ never uses and the warnings, and needs no game data.
   | track point 255 | 2 | 188 (12, 14) |
   | a text that is not there | 2 | 113 (0); 196 (6) |
   | a film that is not in the list, `CRASHZEL` | 1 | 53 (0) |
+  | a body or an animation its sheet does not have, in a record, so it starts with number 0 | 4 | 12, 100 (13); 214, 220 (13) |
 
   In scene 188 the instruction behind an end is the `USE_ONE_LITTLE_KEY` of a door,
   which opens and leaves Twinsen the key. 368 behaviours and Track labels are ones
-  nothing goes to; `--unused` lists them.
+  nothing goes to; `--unused` lists them. In scenes 57, 59, 69 and 70 the object that is
+  not there is number 6, the next free one. An object added there makes that comparison,
+  of what carries Twinsen, come alive.
+- Object 1 is the Meca-Penguin in all 222 scenes, switched off until Twinsen puts it down.
+  No record has a flag without a name in `COMMON.H`, a sheet or a sprite that is not there,
+  or a start outside its scene.
 
 ## LBA1
 
