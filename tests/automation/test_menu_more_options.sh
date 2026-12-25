@@ -22,6 +22,10 @@
 #   8. Right on the Graphics group's renderer row switches the live renderer. A renderer that
 #      cannot start (headless has no window for OpenGL, and usually no GPU device) is stepped
 #      past, so the row ends on the renderer that runs, and lba2.cfg's Renderer says it.
+#   9. A boot from Renderer: 1 that falls back to software: the row and gfx_renderer say
+#      Software, and lba2.cfg keeps the 1 unless the run sets the row, to Software included.
+#  10. Where OpenGL starts under --headless-gpu: Right picks it and lba2.cfg says it, and a boot
+#      LBA2_GPU_RENDERER put on it reads so on the row, over a Renderer: 0 that stays.
 #
 # No run may trace a "problem" line: a console name in More options' own lists that names no
 # setting, a row left out because the page is full, or a row's help cut short of its end (the
@@ -33,6 +37,7 @@
 TESTNAME=menu_more_options
 . "$(dirname "$0")/lib.sh"
 precheck
+software_renderer
 
 SAVE="$REPO/tests/savegame/corpus/saves/steam_classic_2023/Anon1.LBA"
 [ -f "$SAVE" ] || skip "fixture save missing: $SAVE"
@@ -43,6 +48,8 @@ OUT="$(mktemp_ext .txt)"
 SCRIPT="$(mktemp_ext .cfg)"
 trap 'rm -f "$OUT" "$SCRIPT"; _lib_cleanup' EXIT # and lib.sh's, which this one replaces
 
+# RENDERER is what lba2.cfg's Renderer says before the run (none: no lba2.cfg), and MODE the run's
+# mode in place of --headless.
 # play <resolution> <language> <console commands> [walk]: the commands run once the save has
 # settled, from a script of one per line behind a `wait 60`: a walk to a row far down the page
 # is longer than the 1023 characters one --exec-at holds. A walk is a script of its own, for a menu one of the commands opens (`ui`): that
@@ -52,7 +59,8 @@ play() {
     [ -n "${4:-}" ] && walkargs=(--exec "$4")
     { printf 'wait 60\n'; printf '%s' "menutrace 1; ${MENU_SYSTEM-menu_system 1; }$3" | awk 'BEGIN { RS = "; *" } NF'; } >"$SCRIPT"
     rm -f "$LOG" "$CFG"
-    timeout "$LBA2_TEST_TIMEOUT" "$LBA2_BIN" --headless --no-autosave --language "$2" \
+    [ -z "${RENDERER:-}" ] || printf 'Renderer: %s\n' "$RENDERER" >"$CFG"
+    timeout "$LBA2_TEST_TIMEOUT" "$LBA2_BIN" "${MODE:---headless}" --no-autosave --language "$2" \
         --resolution "$1" --vsync on ${NO_PACE[@]+"${NO_PACE[@]}"} --load "$(engine_path "$SAVE")" \
         --exec-file "$(engine_path "$SCRIPT")" ${walkargs[@]+"${walkargs[@]}"} --fixed-dt 16 --tick "${TICKS:-300}" --exit >"$OUT" 2>&1 \
         || fail "run '$3' at $1 in $2 returned non-zero"
@@ -204,4 +212,45 @@ if [ "$last" = Software ]; then
     done
 fi
 
-pass "$n rows walked, the group help said in English and French, steps written, a fix moves the master to Custom, 7 captures, opened twice from today's menu, F10 leaves, a held key waits, the renderer row ends on a renderer that runs ($steps)"
+# 9. Headless has no window for OpenGL, so a boot from Renderer: 1 draws in software. Left
+# alone, the row reads that and lba2.cfg keeps the 1 for the next start.
+reads() { # reads <value> <what for>: the run's `get gfx_renderer` printed it
+    local got
+    got=$(sed -n 's/^\[control\] gfx_renderer = //p' "$OUT" | tr -d '\r' | tail -n 1)
+    [ "$got" = "$1" ] || fail "gfx_renderer reads '$got' $2, want $1"
+}
+READ="renderer; get gfx_renderer; "
+RENDERER=1 run 640x480 English "$READ$keys"
+is_software "$OUT" || fail "the boot from Renderer: 1 did not fall back: $(grep -m1 'Renderer:' "$OUT")"
+reads 0 "after a boot that fell back to software"
+cfg_has 'Renderer: 1' || fail "a run that never touched the renderer changed lba2.cfg's Renderer from 1"
+# Right goes on from Software, so OpenGL/ES is the first it tries. What the row ends on is saved.
+RENDERER=1 run 640x480 English "$keys$(step right)"
+tried=$(sed -n 's/^\[INFO\] menu: refused gfx_renderer=//p' "$LOG" | head -n 1)
+[ "$tried" = OpenGL/ES ] || fail "after a boot that fell back, Right tried '$tried' first, not OpenGL/ES: the row did not show Software"
+[ "$(sed -n 's/^\[INFO\] menu: set gfx_renderer=//p' "$LOG" | tail -n 1)" = "$last" ] || fail "Right after a fallback did not end on $last"
+cfg_has "Renderer: $want" || fail "$last set on the row after a fallback was not saved"
+# Software set in the console is a choice too: by the command, and by the cvar, also where a
+# runonly set the same just before.
+RENDERER=1 play 640x480 English "renderer software"
+cfg_has 'Renderer: 0' || fail "'renderer software' after a fallback was not kept"
+RENDERER=1 play 640x480 English "runonly gfx_renderer 0; gfx_renderer 0"
+cfg_has 'Renderer: 0' || fail "gfx_renderer 0 after a runonly of it was not kept"
+
+# 10. The same row where OpenGL has a window to draw in.
+gpu=""
+if timeout "$LBA2_TEST_TIMEOUT" "$LBA2_BIN" --headless-gpu --no-autosave --tick 1 --exit >"$OUT" 2>&1; then
+    MODE=--headless-gpu RENDERER=0 run 640x480 English "$keys$(step right)$READ"
+    if grep -q 'renderer active: opengl' "$OUT"; then
+        reads 1 "after Right picked OpenGL/ES"
+        cfg_has 'Renderer: 1' || fail "OpenGL/ES picked on the row was not saved"
+        LBA2_GPU_RENDERER=opengl MODE=--headless-gpu RENDERER=0 run 640x480 English "$READ$keys"
+        grep -q '^\[control\] Renderer: opengl' "$OUT" || fail "LBA2_GPU_RENDERER=opengl did not start OpenGL"
+        reads 1 "while LBA2_GPU_RENDERER has OpenGL draw"
+        cfg_has 'Renderer: 0' || fail "LBA2_GPU_RENDERER changed lba2.cfg's Renderer from 0"
+        gpu=", OpenGL picked and put on for one run"
+    fi
+fi
+[ -n "$gpu" ] || echo "note: OpenGL did not start here under --headless-gpu, 10 not checked"
+
+pass "$n rows walked, the group help said in English and French, steps written, a fix moves the master to Custom, 7 captures, opened twice from today's menu, F10 leaves, a held key waits, the renderer row ends on a renderer that runs ($steps), a fallback at boot shows and is not saved$gpu"
