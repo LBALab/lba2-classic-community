@@ -8,7 +8,7 @@
 #include <SVGA/SCREEN.H>
 #include <SYSTEM/UTILS.H>
 #include <SYSTEM/DEBUG_TRACES.H>
-#include <3D/X87REAL.H>
+#include <POLYGON/POLYREAL.H>
 
 // External variables from POLY.CPP
 extern U32 Fill_Fog_Factor;
@@ -24,9 +24,9 @@ static S32 Fill_Next_ZBuf;
 #define POLYTZF_PERSP_VALUE 32
 #define POLYTZF_PERSP_SHIFT 5
 
-/* Perspective inverse W — kept in X87_REAL, the x87 width where long double
- * is the x87 and double elsewhere (3D/X87REAL.H). */
-static volatile X87_REAL POLYTZF_PerspInvW;
+/* Perspective inverse W — the ASM keeps it on the FPU stack; here it is a
+ * POLY_REAL (POLYGON/POLYREAL.H). */
+static volatile POLY_REAL POLYTZF_PerspInvW;
 
 /* W queue for POLYTZF — ASM fills ascending on the hardware stack then
  * reads via pop (FIFO: first stored = first consumed).  We replicate this
@@ -54,13 +54,13 @@ static void POLYTZF_WStack_pop(void) {
 static U32 POLYTZF_WStack_size(void) { return POLYTZF_WStack.write_index - POLYTZF_WStack.read_index; }
 
 static S32 tzf_persp_eval(S32 val) {
-    volatile X87_REAL product = (X87_REAL)val * POLYTZF_PerspInvW;
-    return X87Fistp(product);
+    volatile POLY_REAL product = (POLY_REAL)val * POLYTZF_PerspInvW;
+    return PolyFistp(product);
 }
 
 static S32 tzf_persp_eval_zbuf(S32 val) {
-    volatile X87_REAL product = (X87_REAL)val * POLYTZF_PerspInvW * 256.0f;
-    return X87Fistp(product);
+    volatile POLY_REAL product = (POLY_REAL)val * POLYTZF_PerspInvW * 256.0f;
+    return PolyFistp(product);
 }
 
 static void POLYTZF_Init_Perspective(S32 lineU, S32 lineV, U32 fillWidth) {
@@ -74,7 +74,7 @@ static void POLYTZF_Init_Perspective(S32 lineU, S32 lineV, U32 fillWidth) {
     Fill_Cur_MapVOverW = lineV;
     S32 wXSlope = Fill_W_XSlope << POLYTZF_PERSP_SHIFT;
 
-    POLYTZF_PerspInvW = (X87_REAL)256.0f / (X87_REAL)w;
+    POLYTZF_PerspInvW = (POLY_REAL)256.0f / (POLY_REAL)w;
 
     POLYTZF_WStack_clear();
     U32 stackLength = fillWidth + POLYTZF_PERSP_VALUE - 1;
@@ -94,7 +94,7 @@ static void POLYTZF_Init_Perspective(S32 lineU, S32 lineV, U32 fillWidth) {
     Fill_Cur_MapV = tzf_persp_eval(Fill_Cur_MapVOverW);
     Fill_CurZBuf = tzf_persp_eval_zbuf(POLYTZF_Cur_ZBufOverW);
 
-    POLYTZF_PerspInvW = (X87_REAL)256.0f / (X87_REAL)Fill_Cur_W;
+    POLYTZF_PerspInvW = (POLY_REAL)256.0f / (POLY_REAL)Fill_Cur_W;
 }
 
 static void POLYTZF_Loop_Perspective(U32 fillWidth) {
@@ -109,7 +109,7 @@ static void POLYTZF_Loop_Perspective(U32 fillWidth) {
     if (fillWidth > POLYTZF_PERSP_VALUE) {
         Fill_Next_W = POLYTZF_WStack_top();
         POLYTZF_WStack_pop();
-        POLYTZF_PerspInvW = (X87_REAL)256.0f / (X87_REAL)Fill_Next_W;
+        POLYTZF_PerspInvW = (POLY_REAL)256.0f / (POLY_REAL)Fill_Next_W;
     }
 }
 
@@ -316,6 +316,15 @@ S32 Filler_TextureZFogSmoothZBuf(U32 nbLines, U32 fillCurXMin, U32 fillCurXMax) 
         Fill_CurZBufMin += Fill_ZBuf_LeftSlope;
     }
 
+    /* What a pixel needs, held in locals: a byte written to the screen can alias any of the statics, so the compiler would load
+       each again after every pixel. */
+    U16 *const zBuf = ZBuf_PtrZBuf;
+    U8 *const log = ZBuf_PtrLog;
+    const U8 *const map = ZBuf_PtrMapPatch;
+    const U8 *const clut = ZBuf_PtrCLUT;
+    const U32 repMask = ZBuf_RepMaskPatch, decZ = ZBuf_DecZ, intZ = ZBuf_IntZ;
+    const S32 filter = PolyTexFilter;
+
     while (1) {
         PTR_U8 line = Fill_CurOffLine;
         U32 xStart = fillCurXMin >> 16;
@@ -389,50 +398,50 @@ S32 Filler_TextureZFogSmoothZBuf(U32 nbLines, U32 fillCurXMin, U32 fillCurXMax) 
                 U32 zRot = ((U32)Fill_CurZBuf >> 8) | ((U32)Fill_CurZBuf << 24);
 
                 U32 spanLen = (remaining > 32) ? 32 : remaining;
-                U32 pixOfs = (U32)(line - ZBuf_PtrLog);
+                U32 pixOfs = (U32)(line - log);
 
                 for (U32 px = 0; px < spanLen; px++) {
                     U16 zComp = (U16)zRot;
 
-                    if (ZBuf_PtrZBuf[pixOfs] >= zComp) {
-                        ZBuf_PtrZBuf[pixOfs] = zComp;
+                    if (zBuf[pixOfs] >= zComp) {
+                        zBuf[pixOfs] = zComp;
 
                         U32 U_int = (uvCur >> 8) & 0xFF;
                         U32 V_int = (uvCur >> 24) & 0xFF;
                         U32 mapIndex = (V_int << 8) | U_int;
-                        mapIndex &= ZBuf_RepMaskPatch;
-                        U8 outIdx = ZBuf_PtrCLUT[fogRow + ZBuf_PtrMapPatch[mapIndex]];
-                        if (PolyTexFilter != POLY_TEX_FILTER_OFF) {
+                        mapIndex &= repMask;
+                        U8 outIdx = clut[fogRow + map[mapIndex]];
+                        if (filter != POLY_TEX_FILTER_OFF) {
                             /* Sea and sky stretch one 128x128 page over a whole
                                world-sized quad, so their texels are the coarsest
                                in the renderer. Fog row is per-pixel here, so each
                                tap has to go through the CLUT before blending. */
                             const U32 uNext = (U_int + 1) & 0xFF;
                             const U32 qu = (uvCur & 0xFF) >> 6;
-                            const U32 iU = ((V_int << 8) | uNext) & ZBuf_RepMaskPatch;
-                            const U8 bU = ZBuf_PtrCLUT[fogRow + ZBuf_PtrMapPatch[iU]];
+                            const U32 iU = ((V_int << 8) | uNext) & repMask;
+                            const U8 bU = clut[fogRow + map[iU]];
                             outIdx = POLY_BLEND(outIdx, bU, qu);
-                            if (PolyTexFilter == POLY_TEX_FILTER_BILINEAR) {
+                            if (filter == POLY_TEX_FILTER_BILINEAR) {
                                 const U32 vNext = (V_int + 1) & 0xFF;
-                                const U32 iV = ((vNext << 8) | U_int) & ZBuf_RepMaskPatch;
-                                const U32 iUV = ((vNext << 8) | uNext) & ZBuf_RepMaskPatch;
-                                const U8 aV = ZBuf_PtrCLUT[fogRow + ZBuf_PtrMapPatch[iV]];
-                                const U8 bV = ZBuf_PtrCLUT[fogRow + ZBuf_PtrMapPatch[iUV]];
+                                const U32 iV = ((vNext << 8) | U_int) & repMask;
+                                const U32 iUV = ((vNext << 8) | uNext) & repMask;
+                                const U8 aV = clut[fogRow + map[iV]];
+                                const U8 bV = clut[fogRow + map[iUV]];
                                 const U8 lower = POLY_BLEND(aV, bV, qu);
                                 const U32 qv = ((uvCur >> 16) & 0xFF) >> 6;
                                 outIdx = POLY_BLEND(outIdx, lower, qv);
                             }
                         }
-                        ZBuf_PtrLog[pixOfs] = outIdx;
+                        log[pixOfs] = outIdx;
                     }
 
                     uvCur += uvInc;
 
                     /* Z interpolation: add/adc matching ASM */
                     U32 oldZ = zRot;
-                    zRot += ZBuf_DecZ;
+                    zRot += decZ;
                     U32 carry = (zRot < oldZ) ? 1 : 0;
-                    zRot += ZBuf_IntZ + carry;
+                    zRot += intZ + carry;
 
                     pixOfs++;
                 }
