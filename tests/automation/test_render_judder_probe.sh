@@ -1,71 +1,81 @@
 #!/usr/bin/env bash
-# Render interpolation, Phases 0 + 2 (docs/RENDER_INTERP_PLAN.md). The fixed-timestep sim (#358)
-# re-presents a frozen pose on throttle-skip frames, so held movement staircases above ~60 Hz. The
-# `rendertrace` probe logs the hero's drawn position every rendered frame; at --fixed-dt 4 (240 Hz
-# emulation) ~3 of every 4 frames repeat it. Render interpolation (RenderInterp, #412) draws the hero
-# between its last two sim-step positions so nearly every frame advances -- and it is render-only, so
-# the SIM position (what --dump-state reports) is byte-identical with the flag on or off.
+# Movement on a display faster than the simulation is smoother with gfx_interp, and only the picture changes.
 #
-# Asserts: (baseline) the staircase is present with interp off; (fix) interp on drops the zero-delta
-# fraction well below it; (safety) the end-of-run sim position is identical on vs off at both
-# --fixed-dt 4 (interp active -> Apply/Restore leaves the sim byte-exact) and --fixed-dt 16 (no skip
-# frames -> a pure no-op). A restore bug would diverge the sim dumps.
+# With the setting on, the frames between two simulation steps draw the actors, and the view that
+# follows one, between where the last two steps left them. Without it they show the last picture again.
 #
-# Local-only: needs retail data + a build + the tracked steam_classic_2023 corpus; skips otherwise.
+# The simulation moves in steps of 16 ms (docs/MOVEMENT_FRAMERATE.md). At --fixed-dt 4, a display of
+# 240 frames a second, three frames in four have no step of their own, so a hero who runs stands still
+# on them and then moves by a whole step.
+#
+# Two things are claimed, and each has its control here:
+#
+#   - The picture is smoother, under the classic camera and under the Auto camera. Under the Auto
+#     camera the ground moves under him, so it has to go between two steps with him: drawing him alone
+#     that way makes him shake against it more than he does with the setting off. Hence the reading of
+#     him, of the ground, and of the one against the other. The control is the run with the setting off,
+#     which has to show the staircase.
+#   - Nothing but the picture changes. The state at the end of the run is the same to the value with
+#     the setting on or off, at frames of 4, 7, 16 and 17 ms. And at 16, where every frame has a step
+#     (a recording, a replay), the picture is the same too.
+#
+# What is not a movement, and must not be drawn as one, is test_render_interp_cuts.sh.
+#
+# Local-only: needs retail data, a build and the tracked corpus save.
+# Tier: medium
 TESTNAME=render_judder_probe
 . "$(dirname "$0")/lib.sh"
-precheck
+. "$(dirname "$0")/interplib.sh"
+interp_precheck "V Jump"
 
-SAVE="$REPO/tests/savegame/corpus/saves/steam_classic_2023/V Jump.LBA"
-[ -f "$SAVE" ] || skip "no V Jump corpus save"
+work="$(mktemp -d -t lba2-render-judder-XXXXXX)"
+trap 'rm -rf "$work"' EXIT
 
-# "zerofrac moved frames" for a forward glide at --fixed-dt 4 with the given exec prefix.
-zerofrac() {
-    local sv home log; sv="$(mktemp --suffix=.LBA)"; home="$(mktemp -d)"; cp "$SAVE" "$sv"
-    XDG_DATA_HOME="$home" ctl_headless --load "$sv" --fixed-dt 4 --log-level debug \
-        --exec "${1}rendertrace 1;input up 100000" --tick 400 --exit >/dev/null 2>&1
-    log="$home/Twinsen/LBA2/adeline.log"
-    python3 - "$log" <<'PY'
-import sys, re, math
-pts = [tuple(int(g) for g in m.groups())
-       for ln in open(sys.argv[1], errors='ignore')
-       for m in [re.search(r'\[rendertrace\] frame \d+ pos=\((-?\d+),(-?\d+),(-?\d+)\)', ln)] if m]
-w = pts[40:]
-if len(w) < 20:
-    print("0 0 0"); sys.exit()
-d = [math.dist(w[i], w[i - 1]) for i in range(1, len(w))]
-z = sum(1 for x in d if x == 0)
-print(f"{100 * z // len(d)} {int(math.dist(w[-1], w[0]))} {len(d)}")
-PY
-    rm -rf "$sv" "$home"
-}
+CLASSIC="cam_follow 0; behaviour 1"
+AUTO="cam_follow 1; behaviour 1"
 
-# End-of-run hero SIM position (--dump-state reports the true sim position, not the drawn one).
-sim_pos() { # fixedtimestep-ms exec-prefix
-    local sv d; sv="$(mktemp --suffix=.LBA)"; d="$(mktemp)"; cp "$SAVE" "$sv"
-    ctl_headless --load "$sv" --fixed-dt "$1" --exec "${2}input up 100000" --tick 300 --dump-state "$d" --exit >/dev/null 2>&1
-    python3 -c "import json,sys;h=json.load(open(sys.argv[1]))['hero'];print(h['x'],h['y'],h['z'])" "$d" 2>/dev/null
-    rm -f "$sv" "$d"
-}
-
-off="$(zerofrac "")"
-on="$(zerofrac "renderinterp 1;")"
-off_zf="$(echo "$off" | awk '{print $1}')"; off_moved="$(echo "$off" | awk '{print $2}')"; off_n="$(echo "$off" | awk '{print $3}')"
-on_zf="$(echo "$on" | awk '{print $1}')"; on_n="$(echo "$on" | awk '{print $3}')"
-
-[ -n "$off_n" ] && [ "$off_n" -gt 0 ] && [ -n "$on_n" ] && [ "$on_n" -gt 0 ] || fail "no rendertrace output (probe broken?)"
-[ "$off_moved" -gt 500 ] || fail "hero barely moved ($off_moved); bad fixture"
-
-# Baseline: the staircase is present with interpolation off (a strong majority of frames repeat).
-[ "$off_zf" -ge 60 ] || fail "expected the staircase with interp off; got ${off_zf}% zero-delta"
-# Fix: interpolation drops the zero-delta fraction well below the staircase (measured ~11% vs ~77%).
-[ "$on_zf" -lt 30 ] || fail "interpolation did not smooth motion: ${on_zf}% zero-delta (off is ${off_zf}%)"
-
-# Safety: render-only, so the SIM position is byte-identical on vs off, both where interp is active
-# (--fixed-dt 4) and where it is a no-op (--fixed-dt 16). A restore bug diverges these.
-for fdt in 4 16; do
-    a="$(sim_pos "$fdt" "")"; b="$(sim_pos "$fdt" "renderinterp 1;")"
-    [ -n "$a" ] && [ "$a" = "$b" ] || fail "sim diverged at --fixed-dt $fdt: off='$a' on='$b' (restore bug)"
+# 1. Smoother: a run over open ground, from the frame he is at full speed.
+for cam in classic auto; do
+    cmds="$CLASSIC"; [ "$cam" = auto ] && cmds="$AUTO"
+    for on in 0 1; do
+        interp_run "$work/$cam$on" "V Jump" "$on" "$cmds; input up 400" --resolution 1920x1080 --fixed-dt 4 --tick 500
+    done
+    read -r off_same off_hero off_ground off_rel off_step <<< "$(interp_ask smooth "$work/${cam}0" 150 500)"
+    read -r on_same on_hero on_ground on_rel on_step <<< "$(interp_ask smooth "$work/${cam}1" 150 500)"
+    echo "  $cam: frames that repeat his place $off_same% -> $on_same%, shake (1/100 px) of the hero $off_hero -> $on_hero," \
+        "the ground $off_ground -> $on_ground, him against it $off_rel -> $on_rel"
+    [ "$off_step" -gt 40 ] && [ "$off_step" -lt 200 ] && [ "$off_step" -eq "$on_step" ] \
+        || fail "$cam: the longest step he makes is $off_step units off and $on_step on, not a run's: this place no longer has him running"
+    [ "$off_same" -ge 70 ] \
+        || fail "$cam: with the setting off $off_same% of the frames repeat his place, not three in four: there is nothing here to smooth"
+    [ "$on_same" -le 5 ] || fail "$cam: with the setting on $on_same% of the frames still repeat his place"
+    [ $((on_rel * 100)) -le $((off_rel * 70)) ] \
+        || fail "$cam: he shakes against the ground by $on_rel hundredths of a pixel with the setting on, $off_rel with it off"
+    [ "$on_hero" -le "$off_hero" ] \
+        || fail "$cam: he shakes on the screen by $on_hero hundredths of a pixel with the setting on, $off_hero with it off"
+    if [ "$cam" = auto ]; then
+        [ "$off_ground" -ge 50 ] || fail "auto: the ground moves too little ($off_ground) to say anything about the camera"
+        [ $((on_ground * 100)) -le $((off_ground * 60)) ] \
+            || fail "auto: the ground shakes by $on_ground hundredths of a pixel with the setting on, $off_ground with it off: the view is not drawn between two steps"
+    fi
 done
 
-pass "interp smooths the glide (zero-delta ${off_zf}% -> ${on_zf}%) and the sim stays byte-exact on/off"
+# 2. The simulation is the same: running, turning, jumping, throwing the ball.
+MOVES="input seq 5:up:40/45:up+left:15/60:up:30/90:action:4/100:up+right:25/125:up+throw:10/140:up:100"
+for dt in 4 7 16 17; do
+    for on in 0 1; do
+        interp_run "$work/sim$dt-$on" "V Jump" "$on" "$AUTO; weapon 1; $MOVES" --fixed-dt "$dt" --tick $((2400 / dt))
+    done
+    got="$(interp_ask state "$work/sim$dt-0" "$work/sim$dt-1")"
+    [ "$got" = same ] || fail "the simulation differs at --fixed-dt $dt: $got"
+    between="$(interp_ask between "$work/sim$dt-1")"
+    if [ "$dt" = 16 ]; then
+        got="$(interp_ask trace "$work/sim$dt-0" "$work/sim$dt-1")"
+        [ "$got" = same ] || fail "the picture differs at --fixed-dt 16, where every frame has a step: $got"
+        [ "$between" -eq 0 ] || fail "$between frames are drawn between two steps at --fixed-dt 16"
+    else
+        [ "$between" -ge 20 ] || fail "only $between frames are drawn between two steps at --fixed-dt $dt: the comparison proves nothing"
+    fi
+done
+
+pass "smoother under both cameras, and the same simulation at 4, 7, 16 and 17 ms a frame"
