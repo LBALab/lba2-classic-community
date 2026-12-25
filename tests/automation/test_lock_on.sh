@@ -18,6 +18,8 @@
 # 4. His own penguin, always object 1: not before it is out, then yes, and he can blow it up, here
 #    with the sabre, before it does so by itself after five seconds. The lock goes with it, and the
 #    next one out can be taken at once.
+# 5. With lock_on_toggle 1 a press locks him on the crab and he keeps to it with the key up, as far
+#    round it as in 1. The next press lets go, and nothing but a press takes it again.
 #
 # Local-only: needs retail data + a build + the tracked steam_classic_2023 corpus; skips cleanly
 # otherwise.
@@ -178,4 +180,25 @@ print(*[[a['life'] for a in json.load(open('%s/%s.json' % (sys.argv[1], t)))['ac
 read -r before after <<<"$blown"
 [ "$before" -gt 0 ] && [ "$after" = 0 ] || fail "the sabre did not blow the penguin up: its life went from $before to $after"
 
-pass "$went of 4096 round the crab and at most $worst off it; anyone below armour 51 can be taken, the penguin too"
+# --- 5. pressed, not held --------------------------------------------------------------------
+play toggle 240 960 <<END
+$crab
+2 lock_on 1; lock_on_toggle 1
+100 key $Q 10
+225 lockon
+230 key left 600
+830 lockon
+840 key $Q 10
+860 lockon
+925 lockon
+930 key $Q 10
+945 lockon
+END
+got="$(targets toggle)"
+[ "$got" = "5 5 -1 -1 5 " ] || fail "with lock_on_toggle wanted the crab locked until the second press and from the third, got '$got'"
+rm "$tmp/toggle"/08[4-9]*.json "$tmp/toggle"/09*.json
+read -r toggled off_it _ <<<"$(round toggle 5)"
+[ "${toggled:-0}" -ge 4096 ] && [ "${off_it:-4096}" -le 683 ] \
+    || fail "with the key up he went $toggled of 4096 round the crab and was up to $off_it off it"
+
+pass "$went of 4096 round the crab and at most $worst off it; anyone below armour 51 can be taken, the penguin too; with lock_on_toggle $toggled round it on one press"

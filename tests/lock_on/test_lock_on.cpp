@@ -7,6 +7,7 @@
  *   - A press is the key going down. It waits for a target as long as the key is held, and takes
  *     one. A key that is down at a new scene or a load is no press until it has come up, nor is
  *     one still down when its target is lost.
+ *   - With LockOnToggle a press locks and the next one lets go, and the key may come up.
  *
  * The object tests and the turn need the game: tests/automation/test_lock_on.sh.
  */
@@ -36,6 +37,7 @@ static void release(U32 now) {
 }
 
 static void fresh(void) {
+    LockOnToggle = FALSE;
     LockOn_Reset(&s_lock);
     release(0);
 }
@@ -130,6 +132,46 @@ static void test_a_press_is_an_edge(void) {
     ASSERT_EQ_INT(4, press(nums, dists, 1, 80));
 }
 
+static void test_toggled(void) {
+    static const S32 nums[] = {4, 7};
+    static const S32 dists[] = {3000, 1200};
+
+    fresh();
+    LockOnToggle = TRUE;
+    ASSERT_EQ_INT(7, press(nums, dists, 2, 1000));
+    release(1010); /* the key is up and the lock stays */
+    ASSERT_EQ_INT(7, s_lock.target);
+    ASSERT_EQ_INT(LOCKON_NONE, press(nums, dists, 2, 3000));
+    ASSERT_EQ_INT(LOCKON_NONE, press(nums, dists, 2, 3010)); /* held on, it takes nobody */
+    release(3020);
+    ASSERT_EQ_INT(4, press(nums, dists, 2, 3200)); /* two quick presses: the next one */
+    release(3210);
+
+    /* Its target gone, the next press is one that locks. */
+    LockOn_Lose(&s_lock);
+    ASSERT_EQ_INT(7, press(nums, dists, 2, 9000));
+    release(9010);
+    ASSERT_EQ_INT(LOCKON_NONE, press(nums, dists, 2, 12000));
+    release(12010);
+
+    /* With nobody there it waits while the key is down, and no longer. */
+    ASSERT_EQ_INT(LOCKON_NONE, press(NULL, NULL, 0, 20000));
+    ASSERT_EQ_INT(7, press(nums, dists, 2, 20010));
+    release(20020);
+    ASSERT_EQ_INT(LOCKON_NONE, press(nums, dists, 2, 30000));
+    release(30010);
+    ASSERT_EQ_INT(LOCKON_NONE, press(NULL, NULL, 0, 40000));
+    release(40010);
+    ASSERT_EQ_INT(FALSE, LockOn_Press(&s_lock, FALSE, 40020));
+
+    /* Held again, a lock whose key is up goes. */
+    ASSERT_EQ_INT(7, press(nums, dists, 2, 50000));
+    release(50010);
+    LockOnToggle = FALSE;
+    release(50020);
+    ASSERT_EQ_INT(LOCKON_NONE, s_lock.target);
+}
+
 int main(void) {
     RUN_TEST(test_the_nearest);
     RUN_TEST(test_the_next_one);
@@ -137,6 +179,7 @@ int main(void) {
     RUN_TEST(test_the_last_one_back);
     RUN_TEST(test_a_press_waits);
     RUN_TEST(test_a_press_is_an_edge);
+    RUN_TEST(test_toggled);
     TEST_SUMMARY();
     return test_failures != 0;
 }

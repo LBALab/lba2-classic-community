@@ -5,14 +5,14 @@
 
 struct T_SETTING; /* SETTINGS.H; a pointer to a table needs no more */
 
-/* Lock-on (#851): while its key is held, Twinsen keeps turning to one enemy and
+/* Lock-on (#851): while he is locked on an enemy, Twinsen keeps turning to it and
  * the player moves him.
  *
  * Pressing the key takes the nearest enemy in front of him, or, with none there, the
- * first to come while it is held. Letting go drops it. A second press right after
- * takes another. He turns as an object the scripts make follow another does
- * (MOVE_FOLLOW), so Left and Right, which have nothing left to turn, sidestep.
- * Everything else is as it is without a lock.
+ * first to come while it is held. Letting go drops it, or, with LockOnToggle, the next
+ * press does. A press right after that takes another. He turns as an object the scripts
+ * make follow another does (MOVE_FOLLOW), so Left and Right, which have nothing left to
+ * turn, sidestep. Everything else is as it is without a lock.
  *
  * The data has no word for "enemy", but it says who cannot be hurt: armour 51, which no
  * blow gets through (HitObj). Friends have it, and people Twinsen only talks to. An enemy
@@ -20,8 +20,8 @@ struct T_SETTING; /* SETTINGS.H; a pointer to a table needs no more */
  * changes the armour changes this too. His own penguin is below it, so he can lock on
  * to it and blow it up.
  *
- * This file is what needs nothing of the game: the setting and its two keys, and which
- * object a press takes. The object tests and the turn are in OBJECT.CPP, beside
+ * This file is what needs nothing of the game: the settings, what a press does and which
+ * object it takes. The object tests and the turn are in OBJECT.CPP, beside
  * MOVE_FOLLOW's (LockOnUpdate, LockOnTurn).
  *
  * A change to play, so it is off by default. Its keys are settings too, and none is
@@ -29,9 +29,10 @@ struct T_SETTING; /* SETTINGS.H; a pointer to a table needs no more */
  * key tables are all taken (docs/knowledge/subsystems/input.md). As settings they
  * are in a recording's header, and a replay holds the same key. */
 
-extern S32 LockOn;    /* 0 off, 1 on */
-extern S32 LockOnKey; /* the scancode of a keyboard key; 0 none */
-extern S32 LockOnPad; /* that of a pad button or stick direction; 0 none */
+extern S32 LockOn;       /* 0 off, 1 on */
+extern S32 LockOnKey;    /* the scancode of a keyboard key; 0 none */
+extern S32 LockOnPad;    /* that of a pad button or stick direction; 0 none */
+extern S32 LockOnToggle; /* 0 the lock lasts while the key is held, 1 until its next press */
 
 /* The cfg keys, the console cvars and the table, for the surfaces that serve every
    setting (CONFIG_FILE.CPP, CONSOLE_CMD.CPP), as RETAILFIX.H's are. */
@@ -73,7 +74,8 @@ extern void LockOn_Lose(T_LOCKON *lock);
 
 /* The key as this step finds it. TRUE from a press until it has its target or the key is
  * up: look for one. A target lost under a key still down is not looked for again. A key
- * that comes up lets go of the target, remembering it for a press right after. */
+ * that comes up lets go of the target, remembering it for a press right after. With
+ * LockOnToggle a press does that when there is a target, and the key may come up. */
 extern S32 LockOn_Press(T_LOCKON *lock, S32 down, U32 now);
 
 /* Take one of the `count` objects of `nums`, in their order in the scene, `dists` away:

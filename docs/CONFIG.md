@@ -111,8 +111,9 @@ lba2.cfg stores user preferences and last-save info. Read at startup, written at
 | MenuSystem | int | 0, 1 | 0 | Which menu the game shows, for the main menu, Load game, Save game and Options: 0 = original (today's menu), 1 = lba2cc (the new menu; it lists the pages that have come over so far: Language and interface, Display and graphics, Sound, Controls and camera, and Advanced and reset with Fix retail bugs and More options). The Menu system row, on Options in today's menu and on Language and interface in the new one; console `menu_system`. No preset sets it. See [MENU_PLAN.md](plan/MENU_PLAN.md#todays-menu-and-the-new-menu) |
 | SceneKeep | int | 0–4 | 0 | How many outdoor scenes left across an outdoor scene's edge are kept, to resume as they were left on the way back in the same way (cvar `scene_keep`): 0 starts every scene afresh, the original; 1 keeps the scene just left. A kept scene starts afresh after all if a game variable its scripts read, or the buggy's place, changed while it was away. Out of range is treated as 0. Not saved: after a load every scene starts afresh once. See [SCENEKEEP.H](../SOURCES/SCENEKEEP.H) (#538) |
 | SceneKeepIndoors | bool | 0/1 | 0 | With `SceneKeep` above 0, scenes left or entered through a door (an interior on either side) are kept and resumed too (cvar `scene_keep_indoors`). Off, a door works as in the original: the room, or the street outside, starts afresh. See [SCENEKEEP.H](../SOURCES/SCENEKEEP.H) (#538) |
-| LockOn | bool | 0/1 | 0 | Lock-on: holding its key keeps Twinsen turned to an enemy (cvar `lock_on`). See [Lock-on](#lock-on) (#851) |
+| LockOn | bool | 0/1 | 0 | Lock-on: its key keeps Twinsen turned to an enemy (cvar `lock_on`). See [Lock-on](#lock-on) (#851) |
 | LockOnKey, LockOnPad | key | A scancode or a key's name; 0 or NONE=none | 0 | Lock-on's keyboard key and its pad button (cvars `lock_on_key`, `lock_on_pad`). See [Key names](#key-names); written back as the number alone |
+| LockOnToggle | bool | 0/1 | 0 | How that key works (cvar `lock_on_toggle`): 0 = the lock lasts while it is held, 1 = until it is pressed again. See [Lock-on](#lock-on) |
 | TextureFilter | int | 0–2 | 0 | Filtered texture sampling in the software fillers. 0=off (unchanged output), 1=horizontal 2-tap, 2=bilinear 4-tap. `LBA2_TEXFILTER` overrides for one run without persisting. See [GFX_OPTIONS.md](GFX_OPTIONS.md) |
 | PresentFilter | int | 0–2 | 0 | Filter that stretches the frame to the window. 0=nearest (unchanged output), 1=linear, 2=pixelart (SDL 3.4 or newer; otherwise nearest, with a warning). `LBA2_PRESENT_FILTER` overrides for one run without persisting. See [GFX_OPTIONS.md](GFX_OPTIONS.md) |
 | FixedTimestep | int | 0–100 (ms) | 16 | Sim throttle, so movement is frame-rate independent above 60 fps; 0 restores the historical per-frame simulation. Set by the `fixedtimestep` console verb; `--fixed-timestep` overrides for one run without persisting. See [MOVEMENT_FRAMERATE.md](MOVEMENT_FRAMERATE.md) |
@@ -209,7 +210,7 @@ the default over it. The console's `key` command takes the same names.
 | RetailFixJetpackTurn | Coming down from a height to its float level (off a cliff or a rooftop), the Super Jetpack can't turn until it is level again. 1 (default) turns as it does flying level. Console cvar `fix_jetpack_turn`. Applies only while `RetailFixes` is 2 | RetailFix_ReadConfig / RetailFix_WriteConfig | Options → Advanced options → More options |
 | RetailFixBazaarHolomap | The holomap bought at the White Leaf Desert bazaar can't be opened, and the stall has it for sale again on the next visit. 1 (default) makes the bought holomap work, as the one in Twinsen's house and the Citadel shop's do. Kept once bought, even if the fix is switched off. Console cvar `fix_bazaar_holomap`. Applies only while `RetailFixes` is 2 | RetailFix_ReadConfig / RetailFix_WriteConfig | Options → Advanced options → More options |
 | ExploitFixes | Fix retail exploits: 0 no, 1 yes (default). Not under `RetailFixes`. Console cvar `fix_exploits`. See "Exploit fixes" below | ExploitFix_ReadConfig / ExploitFix_WriteConfig | Options → Advanced options → More options |
-| LockOn, LockOnKey, LockOnPad | Lock-on, off by default, and its two keys, none by default. Console cvars `lock_on`, `lock_on_key` and `lock_on_pad`. See "Lock-on" below | LockOn_ReadConfig / LockOn_WriteConfig | None yet |
+| LockOn, LockOnKey, LockOnPad, LockOnToggle | Lock-on, off by default, its two keys, none by default, and whether they are held (the default) or pressed. Console cvars `lock_on`, `lock_on_key`, `lock_on_pad` and `lock_on_toggle`. See "Lock-on" below | LockOn_ReadConfig / LockOn_WriteConfig | None yet |
 
 ### Retail fixes
 
@@ -257,8 +258,9 @@ It is recorded. A recording made before the setting existed replays with the exp
 ### Lock-on
 
 With `LockOn` on, holding its key locks Twinsen on the nearest enemy in front of him: he keeps
-turning to it while you move him, until you let go (#851). It changes play, so it is off by default,
-and no key is set for it. For example, on Q and on a click of the right stick:
+turning to it while you move him, until you let go (#851). With `LockOnToggle` on too, one press locks
+and the next one lets go, and the key needn't be held. It changes play, so it is off by default, and no
+key is set for it. For example, on Q and on a click of the right stick:
 
 ```
 LockOn: 1
@@ -272,8 +274,9 @@ Gamepad13_2: NONE            ; which is the dodge's second button by default
   speed an enemy that follows him has, so one close to him can get ahead of him for a moment, and as
   without a lock he does not turn in the air.
 - **Which enemy.** The nearest within 6000 units (about a dozen bricks) in the half in front of him,
-  with no scenery between them. Letting go and pressing again within a second takes another one.
-  With nobody there yet, the key held waits for the first.
+  with no scenery between them. Letting go and pressing again within a second takes another one, so
+  with `LockOnToggle` two quick presses go on to the next. With nobody there yet, the key held waits
+  for the first.
 - **Who is an enemy.** Anyone who can be hurt, whether they have noticed him yet or not. Friends
   and most people he only talks to have armour 51, which no blow gets through, and are never
   locked. His own Nitro-meca-penguin can be, to blow it up.
@@ -284,7 +287,7 @@ Gamepad13_2: NONE            ; which is the dodge's second button by default
 The camera does nothing for it. The Auto camera comes round behind him as ever, which has the enemy
 ahead of him in view; the original camera stays where it is.
 
-The console's `lockon` lists who can be locked and why the others can't. The three settings are
+The console's `lockon` lists who can be locked and why the others can't. The four settings are
 recorded, and a replay holds the same lock. A recording made before them replays with it off.
 
 ## How a key is declared

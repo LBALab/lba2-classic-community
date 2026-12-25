@@ -98,7 +98,7 @@ static const char *const kNotListed[] = {
     "menu_ask_overwrite",                                                     // Advanced and reset
     "menu_background", "menu_font",                                           // Language and interface
     "menu_system",                                                            // Language and interface, and today's Options
-    "lock_on", "lock_on_key", "lock_on_pad",                                  // with the keys page, where its key can be set
+    "lock_on", "lock_on_key", "lock_on_pad", "lock_on_toggle",                // with the keys page, where its key can be set
 };
 
 // What the settings tables do not say. A row not named here is a switch when its values are
@@ -286,10 +286,11 @@ static const Field kFields[] = {
     // Scenes kept as they were left: a change to the game's rules.
     {"SceneKeep",                     RING_EXPERIMENTAL, ROLE_SWITCH,  NULL,           true,  CAT_ADVANCED, "0.14.0"},
     {"SceneKeepIndoors",              RING_EXPERIMENTAL, ROLE_SWITCH,  "SceneKeep",    true,  CAT_ADVANCED, "0.14.0"},
-    // Lock-on: a change to how Twinsen is played, with its two keys.
+    // Lock-on: a change to how Twinsen is played, with its two keys and how they work.
     {"LockOn",                        RING_EXPERIMENTAL, ROLE_SWITCH,  NULL,           true,  CAT_CONTROLS, "0.14.0"},
     {"LockOnKey",                     RING_EXPERIMENTAL, ROLE_SETTING, "LockOn",       false, CAT_CONTROLS, "0.14.0"},
     {"LockOnPad",                     RING_EXPERIMENTAL, ROLE_SETTING, "LockOn",       false, CAT_CONTROLS, "0.14.0"},
+    {"LockOnToggle",                  RING_EXPERIMENTAL, ROLE_SETTING, "LockOn",       false, CAT_CONTROLS, "0.14.0"},
 };
 // clang-format on
 
