@@ -4,6 +4,7 @@
 #include "FOLLOWCAM.H"
 #include "FOLLOWCAM_CFG.H"
 #include "FOLLOWCAM_MATH.H"
+#include "FOLLOWCAM_NEAR.H"
 #include "INTEXT.H" /* SetIsoCamera: placing the isometric eye, water clip and all */
 #include "SETTINGS.H"
 #include "INPUT.H"
@@ -652,6 +653,23 @@ static S32 FollowCamNeededPitch(T_OBJ_3D *ptr3d) {
     return needed;
 }
 
+/* The pitch, no lower than `alpha`, that shows the scenery beside the camera
+ * whole. Not where looking down that steeply would put something between the eye
+ * and the hero: a cut building off to one side is the lesser harm. */
+static S32 FollowCamNearPitch(T_OBJ_3D *ptr3d, S32 alpha) {
+    S32 saveAlpha = AlphaCam;
+    S32 whole = FollowCamWholePitch(alpha);
+
+    if (whole > alpha) {
+        AlphaCam = whole;
+        if (FollowCamNeededPitch(ptr3d) > whole)
+            whole = alpha;
+        AlphaCam = saveAlpha;
+    }
+
+    return whole;
+}
+
 /* cam_world_anchor. The update aims behind the hero, offset by AddBetaCam, so a
  * turn of his moves the target by as much. With the setting on, the turn he has
  * made since the last update is taken back out of the offset, which leaves the
@@ -1044,6 +1062,8 @@ void UpdateFollowCameraExt(void) {
                         FollowCamObstructTarget = FOLLOW_CAM_OBSTRUCT_PITCH_MAX - AlphaCam;
                     if (FollowCamObstructTarget < 0)
                         FollowCamObstructTarget = 0;
+                    if (!FollowCamInShotBox)
+                        FollowCamObstructTarget = FollowCamNearPitch(ptr3d, AlphaCam + FollowCamObstructTarget) - AlphaCam;
 
                     if (FollowCamObstructSnap) {
                         FollowCamObstructExtra = FollowCamObstructTarget;

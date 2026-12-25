@@ -258,6 +258,11 @@
 #define FOLLOW_CAM_OBSTRUCT_HURRY_DEFAULT 10
 #define FOLLOW_CAM_OBSTRUCT_MIN_STEP 4     /* minimum change per eased frame (AlphaCam units) */
 #define FOLLOW_CAM_OBSTRUCT_PITCH_MAX 1000 /* never render steeper than this; 1024 is straight down */
+/* Scenery beside the camera that the near clip cuts open (FOLLOWCAM_NEAR.H) is
+ * looked down on until it is whole, as far as FOLLOW_CAM_ALPHA_MAX: what needs a
+ * steeper view than the player can ask for stays as it is. */
+#define FOLLOW_CAM_NEAR_MARGIN 64   /* world units in front of the clip that count as past it */
+#define FOLLOW_CAM_NEAR_SHARE 0.003 /* of the picture: a piece of scenery missing no more than this is let be */
 /* Where the search finds nothing and the hero is drawn hidden all the same, the
  * render's word is taken over the search's: the extra is raised by a step for
  * each such frame, and that floor holds until he has walked this far from where
