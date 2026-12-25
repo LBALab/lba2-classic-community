@@ -77,8 +77,9 @@ extern void FollowCamShotTookView(void);
  * back, is unaffected. */
 extern void FollowCamShotAtOnce(void);
 
-/* cam_shot_blend_ms. TRUE while a blend runs. The scene is redrawn whole on
- * every frame of one, since the view moves whether or not the hero does. */
+/* TRUE while a blend runs (cam_shot_blend_ms, cam_center_blend_ms). The scene is
+ * redrawn whole on every frame of one, since the view moves whether or not the
+ * hero does. */
 extern S32 FollowCamBlending(void);
 
 /* cam_obstruct. A scripted shot has just been applied. It starts as written:
@@ -115,6 +116,13 @@ extern void FollowCamTrace(void);
  * re-synced: a cube transition using it would reset every player's zoom on every
  * scene change. */
 extern void FollowCamResetToView(void);
+
+/* Center camera, asked for by the player with the Auto camera on: CameraCenter(1),
+ * and with `zoom` the re-sync above, which puts his zoom back as well (the key and
+ * the pad's button; the mouse's leaves it). With cam_center_blend_ms on, the frame
+ * then blends to the new view from the one on screen, from the next update on. At
+ * 0, and indoors, it is a cut. */
+extern void FollowCamCenterView(S32 zoom);
 
 /* Adopt the current BetaCam as the rotation target, for a caller that has just
  * set BetaCam itself (the quarter-turn camera key). Skipping this leaves the
@@ -283,6 +291,7 @@ extern S32 FollowCamWorldReturn;          /* cam_world_anchor with cam_hold_angl
 extern S32 FollowCamEaseMs;               /* time constant of the yaw's ease behind the hero, ms; 0 = per-frame lerp (cvar cam_ease_ms) */
 extern S32 FollowCamTargetMs;             /* time constant of the look-at point's ease, ms; 0 = pinned to the hero (cvar cam_target_ms) */
 extern S32 FollowCamShotBlendMs;          /* blend into and out of a scripted shot, ms; 0 = cut (cvar cam_shot_blend_ms) */
+extern S32 FollowCamCenterBlendMs;        /* blend behind the hero on Center camera, ms; 0 = cut (cvar cam_center_blend_ms) */
 
 /* Live state other TUs read or write. The rest of the smoothing state is
  * private to FOLLOWCAM.CPP. */

@@ -29,6 +29,7 @@ RING_SAVE="$REPO/tests/savegame/corpus/saves/steam_classic_2023/Wannies fragment
 # left out because it is a switch of its own, the interior camera's, and does not tune the
 # Auto camera; test_camera_interior_follow.sh covers it.
 RING_FLIPS=(
+    cam_center_blend_ms=400
     cam_ease_ms=0
     cam_glide=0
     cam_ground=0
@@ -86,7 +87,8 @@ ring_check_rows() {
 #   latch90   a shot that latches (cube 90), walked in and out twice, turning inside its box once
 #   forced97  a shot that is forced (cube 97), walked through
 #   orbit97   the camera turned by the console, a stick and a mouse (cube 97), sideways
-#             and up and down, then a walk long enough for a recentre to start
+#             and up and down, then a walk long enough for a recentre to start, and Center
+#             camera
 #   hd97      orbit97 at 1920x1080
 #   seam42    a walk over the seam into the next outdoor scene (cube 42 into 43)
 #   door131   a door into an interior and out (cube 131)
@@ -115,7 +117,8 @@ ring_scene() { # ring_scene <name>: sets SCENE_TICKS, SCENE_RES, SCENE_CFG and S
         SCENE_ARGS=(--exec-at 20 "key up 250" --exec-at 60 "key left 40"
             --exec-at 80 "camnudge 40 10 30" --exec-at 130 "stick 15000 -14000 60"
             --exec-at 200 "mouse -40 -40 30" --exec-at 232 "mouse 40 0 6 0"
-            --exec-at 240 "key right 30" --exec-at 275 "key down 100")
+            --exec-at 240 "key right 30" --exec-at 275 "key down 100"
+            --exec-at 340 "key enter 2")
         [ "$1" = hd97 ] && SCENE_RES=1920x1080
         [ "$1" = orbit97r ] && SCENE_CFG="FollowCamHoldAngle: 0
 FollowCamWorldAnchor: 1" ;;

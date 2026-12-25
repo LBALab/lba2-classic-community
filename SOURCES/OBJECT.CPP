@@ -5552,8 +5552,8 @@ S32 AffOneObject(T_SORT *pt) {
                          * still raising the view over what hides him, it is told
                          * to hurry and the recentre is left out.
                          *
-                         * Neither while a blend into or out of a scripted shot
-                         * runs (cam_shot_blend_ms): the view drawn is on its way
+                         * Neither while a blend runs (cam_shot_blend_ms,
+                         * cam_center_blend_ms): the view drawn is on its way
                          * between two others for a fraction of a second, and
                          * where it passes is no reason to put the camera
                          * anywhere. Tested before the clearance, which would
