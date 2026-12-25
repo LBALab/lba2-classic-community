@@ -65,7 +65,7 @@ present-only, deliberately not `BoxUpdate` -- see the object-layer-wipe class be
 | `SetBlackPal()` | Force the hardware palette to all-black immediately (no ramp) and set `FlagBlackPal`. |
 | `FadePalToPal(a,b)` | Cross-fade palette `a` to `b` (used by `FadeToPalIndex` / the `LM_FADE_TO_PAL` script opcode for a lit-to-lit change). Presents each step via `BoxBlit`, like `FadePal` (#418). |
 | `WhiteFade` / `FadeWhiteToPal` | White-flash variants (special effects, not the normal transition path). |
-| `ChoicePalette()` | Load the cube's `.XPL` palette and re-point `PtrPal` to it. **Does not sync the hardware palette** and does not set `FlagPal`; the reveal that follows is expected to sync it. |
+| `ChoicePalette()` | Load the cube's `.XPL` palette and re-point `PtrPal` to it. **Does not sync the hardware palette** and does not set `FlagPal`; the reveal that follows is expected to sync it, or `ChangeCube` where no reveal follows and the palette is another one. |
 
 The `AndSamples` variants deliberately time the *visual* fade on `TimerSystemHR`
 and only use the audio sample-fade return value to ramp SFX volume, so audio state
