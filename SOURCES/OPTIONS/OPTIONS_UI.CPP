@@ -1062,12 +1062,12 @@ bool Options_GameMouseTurns(void) { return FlagMouseCamera != 0 && Mouse_IsPrese
 extern S32 GamepadCameraAnalog; // GLOBAL.CPP, as DebugFps
 bool Options_GameStickTurns(void) { return GamepadCameraAnalog != 0; }
 bool Options_GameHasPad(void) { return JoystickIsPresent() != 0; }
-int Options_GamePadFamily(void) { return PadNames_Family(0, JoystickGetKind()); }
+int Options_GamePadFamily(void) { return PadNames_Family(MenuButtonNames, JoystickGetKind()); }
 const char *Options_GamePadButtonName(U32 button) {
     // A pad the console's `devices` pretends gives places, whatever SDL does with a real one.
     const bool byLabel = g_platform.input.gamepad_buttons_by_label && !Joystick_IsPretending() &&
                          JoystickGetKind() == PLATFORM_GAMEPAD_KIND_NINTENDO;
-    return PadNames_Button(PadNames_Family(0, JoystickGetKind()), byLabel, button);
+    return PadNames_Button(PadNames_Family(MenuButtonNames, JoystickGetKind()), byLabel, button);
 }
 bool Options_GameVSync(void) { return GameMenu_VSync() != 0; }
 void Options_GameToggleVSync(void) { GameMenu_ToggleVSync(); }

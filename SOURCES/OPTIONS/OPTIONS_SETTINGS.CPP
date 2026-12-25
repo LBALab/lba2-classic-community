@@ -95,6 +95,7 @@ static const char *const kNotListed[] = {
     "menu_mouse",                                                             // lba2.cfg only
     "snd_wave", "snd_voice", "snd_music", "snd_master", "snd_reverse_stereo", // Volume, Advanced
     "cam_follow", "cam_interior",                                             // Camera
+    "menu_button_names",                                                      // Controls and camera
     "menu_ask_overwrite",                                                     // Advanced and reset
     "menu_background", "menu_font",                                           // Language and interface
     "menu_system",                                                            // Language and interface, and today's Options
@@ -240,6 +241,7 @@ static const Field kFields[] = {
     {"MenuSystem",                    RING_EXPERIMENTAL, ROLE_SETTING, NULL,           false, CAT_LANG,     "0.14.0"},
     {"MenuBackground",                RING_EXPERIMENTAL, ROLE_SETTING, "MenuSystem",   false, CAT_LANG,     "0.14.0"},
     {"MenuFont",                      RING_EXPERIMENTAL, ROLE_SETTING, "MenuSystem",   false, CAT_LANG,     "0.14.0"},
+    {"MenuButtonNames",               RING_EXPERIMENTAL, ROLE_SETTING, "MenuSystem",   false, CAT_CONTROLS, "0.14.0"},
     {"AskBeforeOverwriting",          RING_EXPERIMENTAL, ROLE_SWITCH,  "MenuSystem",   false, CAT_ADVANCED, "0.14.0"},
     // The cameras: the Auto camera outdoors, in Shell (#839), and the interior follow.
     {"FollowCamera",                  RING_SHELL,        ROLE_SWITCH,  NULL,           false, CAT_CONTROLS, "0.9.0"},
@@ -565,6 +567,8 @@ static PageSetting kPageSettings[] = {
     {S_VOICES, "snd_voice", {"voices", HQR(20), K_SLIDER, 127, {NO_TEXT}, 0, 0, false, HELP(MENU_HELP_VOICES), NO_TEXT}},
     {S_MUSIC, "snd_music", {"music", HQR(21), K_SLIDER, 127, {NO_TEXT}, 0, 0, false, HELP(MENU_HELP_MUSIC), NO_TEXT}},
     {S_REVERSE, "snd_reverse_stereo", {"reverse_stereo", LABEL(MENU_LABEL_REVERSE_STEREO), K_TOGGLE, 1, {LABEL(MENU_LABEL_OFF), LABEL(MENU_LABEL_ON)}, 0, 0, false, HELP(MENU_HELP_REVERSE_STEREO), NO_TEXT}},
+    // No preset sets it: it goes with the pad in the player's hands.
+    {S_PADNAMES, "menu_button_names", {"button_names", LABEL(MENU_LABEL_BUTTON_NAMES), K_CHOICE, 3, {LABEL(MENU_LABEL_AUTO), RAW("Xbox"), RAW("PlayStation"), RAW("Nintendo")}, 0, 0, false, HELP(MENU_HELP_BUTTON_NAMES), NO_TEXT}},
     // Today's Camera page's two switches, the Auto camera and the interior camera. Their Original
     // is the camera's ("camera|Original"), as today's page has it: feminine where camera is.
     {S_CAM_OUT, "cam_follow", {"cam_out", LABEL(MENU_LABEL_OUTDOORS_CAMERA), K_CHOICE, 1, {LABEL(MENU_LABEL_CAMERA_ORIGINAL), LABEL(MENU_LABEL_AUTO)}, 0, 0, false, HELP(MENU_HELP_CAM_OUT), NO_TEXT}},

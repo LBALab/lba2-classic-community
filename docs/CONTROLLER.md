@@ -21,7 +21,8 @@ them, and an adapter that poses as an Xbox pad reads as `xbox`. The log gives th
 name (`Gamepad connected: ... (nintendo)`).
 
 The new menu's prompts call the buttons what a pad of that kind has on them: the bottom one is
-A, Cross or B, and an `other` pad's is A.
+A, Cross or B, and an `other` pad's is A. For a pad that is marked otherwise than it says, Button
+names on Controls and camera (`MenuButtonNames`) holds one kind's names.
 
 There is always a mouse on a desktop. On a phone or a console there is one once it has moved,
 clicked or scrolled; a finger does not count.

@@ -84,6 +84,7 @@ S32 MenuSystemChoice = MENU_SYSTEM_ORIGINAL;
 S32 MenuAskOverwrite = 1;
 S32 MenuBackground = MENU_BACKGROUND_PICTURE;
 S32 MenuFont = MENU_FONT_GAME;
+S32 MenuButtonNames = MENU_BUTTON_NAMES_AUTO;
 
 /* What is behind the menus: the title's picture, or a scene. Not FlagShadeMenu, which a game sets for
    good: the reel, and the end of the game, put the picture back after one. */

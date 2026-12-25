@@ -3,10 +3,10 @@
 # its keys from play. `menu_system 1` makes Options open the hub; Controls and camera is the row
 # below Sound.
 #
-#   1. Enter opens the page; Keys and buttons, the three cameras, and the invert and speed rows of
-#      the mouse and of the stick come round, each saying its help (MENU_HELP.TSV). Without the
-#      Auto camera those four say what they need and take no key; the stick's need a pad as well,
-#      and light up as one is plugged in. With no mouse, the mouse's are not there.
+#   1. Enter opens the page; Keys and buttons, Button names, the three cameras, and the invert and
+#      speed rows of the mouse and of the stick come round, each saying its help (MENU_HELP.TSV).
+#      Without the Auto camera those four say what they need and take no key; the stick's need a
+#      pad as well, and light up as one is plugged in. With no mouse, the mouse's are not there.
 #   2. Outdoors camera steps Original, Auto and back, Indoors camera to Auto and Movie camera
 #      off, as today's Camera and Advanced options rows do, and lba2.cfg keeps each under
 #      today's keys (FollowCamera, FollowCameraInterior, AllCameras).
@@ -94,12 +94,13 @@ events() {
 }
 
 # 1. The page's rows, Down held until it comes round, and the hub's help for the page.
-play 640x480 English "$OPEN; key down 60; waitfor menu $PAGE; $BACK"
+play 640x480 English "$OPEN; key down 70; waitfor menu $PAGE; $BACK"
 rows=$(walk | paste -sd, -)
-want="Outdoors camera,Indoors camera,Movie camera,Invert mouse,Mouse speed,Invert stick,Stick speed,Keys and buttons"
+want="Button names,Outdoors camera,Indoors camera,Movie camera,Invert mouse,Mouse speed,Invert stick,Stick speed,Keys and buttons"
 [ "$rows" = "$want" ] || fail "the page's rows came '$rows', want '$want'"
 grep -qF "menu: say $(help_en MENU_HELP_CONTROLS_CAMERA)" "$LOG" || fail "the hub's row did not say MENU_HELP_CONTROLS_CAMERA"
 says "Keys and buttons" MENU_HELP_KEYS_BUTTONS
+says "Button names" MENU_HELP_BUTTON_NAMES
 says "Outdoors camera" MENU_HELP_CAM_OUT
 says "Indoors camera" MENU_HELP_CAM_IN
 says "Movie camera" MENU_HELP_MOVIE_CAM
@@ -107,25 +108,25 @@ says "Invert mouse" MENU_HELP_NEEDS_AUTO_CAMERA
 # Mouse speed and Stick speed need the same: the line stays up, and is not said again.
 says "Invert stick" MENU_HELP_NEEDS_PAD_AUTO_CAMERA
 # With the Auto camera the mouse's rows say what they do, and with a pad the stick's.
-play 640x480 English "cam_follow 1; $OPEN; key down 60; waitfor menu $PAGE; $BACK"
+play 640x480 English "cam_follow 1; $OPEN; key down 70; waitfor menu $PAGE; $BACK"
 says "Invert mouse" MENU_HELP_INVERT_MOUSE
 says "Mouse speed" MENU_HELP_MOUSE_SPEED
 says "Invert stick" MENU_HELP_NEEDS_PAD_AUTO_CAMERA
-play 640x480 English "cam_follow 1; devices pad nintendo; $OPEN; key down 60; waitfor menu $PAGE; $BACK"
+play 640x480 English "cam_follow 1; devices pad nintendo; $OPEN; key down 70; waitfor menu $PAGE; $BACK"
 says "Invert stick" MENU_HELP_INVERT_STICK
 says "Stick speed" MENU_HELP_STICK_SPEED
-play 640x480 English "devices mouse none; $OPEN; key down 60; waitfor menu $PAGE; $BACK"
+play 640x480 English "devices mouse none; $OPEN; key down 70; waitfor menu $PAGE; $BACK"
 rows=$(walk | paste -sd, -)
-want="Outdoors camera,Indoors camera,Movie camera,Invert stick,Stick speed,Keys and buttons"
+want="Button names,Outdoors camera,Indoors camera,Movie camera,Invert stick,Stick speed,Keys and buttons"
 [ "$rows" = "$want" ] || fail "with no mouse the page's rows came '$rows', want '$want'"
 # A device whose camera is switched off on More options has no rows.
-play 640x480 English "cam_mouse 0; cam_stick_analog 0; $OPEN; key down 60; waitfor menu $PAGE; $BACK"
+play 640x480 English "cam_mouse 0; cam_stick_analog 0; $OPEN; key down 70; waitfor menu $PAGE; $BACK"
 rows=$(walk | paste -sd, -)
-want="Outdoors camera,Indoors camera,Movie camera,Keys and buttons"
+want="Button names,Outdoors camera,Indoors camera,Movie camera,Keys and buttons"
 [ "$rows" = "$want" ] || fail "with neither turning the camera the page's rows came '$rows', want '$want'"
 
 # 2. Right, Left, Right on Outdoors camera, Right on Indoors camera, Enter on Movie camera.
-play 640x480 English "$OPEN; $(to down "Outdoors camera")$(step right)$(step left)$(step right)\
+play 640x480 English "$OPEN; $(to down "Button names")$(to down "Outdoors camera")$(step right)$(step left)$(step right)\
 $(to down "Indoors camera")$(step right)$(to down "Movie camera")$(step enter)$BACK"
 want="cam_out=Auto,cam_out=Original,cam_out=Auto,cam_in=Auto,movie_cam=Off"
 [ "$(sets)" = "$want" ] || fail "the camera rows set '$(sets)', want '$want'"
@@ -165,12 +166,12 @@ $(to up "Mouse speed")$(step right)$(to up "Invert mouse")$(step enter)$BACK"
 #    camera, Esc to the hub and Esc out.
 shot="$(mktemp_ext .png)"
 play 640x480 English "ui menu-options $(engine_path "$shot")" "$HUB; $KEYS; $(to down "Configure keyboard")\
-waitfor menu $PAGE; $(to down "Outdoors camera")$BACK"
+waitfor menu $PAGE; $(to down "Button names")$BACK"
 got=$(events | paste -sd, -)
 want="open page=Keys and buttons,controller page,close page=Keys and buttons,close page=Controls and camera,close options"
 [ "$got" = "$want" ] || { rm -f "$shot"; fail "Enter on Keys and buttons traced '$got', want '$want'"; }
-[ "$(walk | head -1)" = "Outdoors camera" ] \
-    || { rm -f "$shot"; fail "back from the Controller page, Down did not go from Keys and buttons to Outdoors camera"; }
+[ "$(walk | head -1)" = "Button names" ] \
+    || { rm -f "$shot"; fail "back from the Controller page, Down did not go from Keys and buttons to Button names"; }
 # Back from it, Keys and buttons' help is still there, whole: nothing is said again before the
 # cursor moves.
 resaid=$(awk '/^\[INFO\] menu: controller page/ { back = 1; next } back && /^\[INFO\] menu: cursor / { exit }

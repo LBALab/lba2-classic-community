@@ -3,8 +3,9 @@
 # on it or when it opened the menu, and the keys once a key is pressed.
 #
 # Which prompts a row has is host-tested (tests/menu_prompts); this is what the menu draws of them,
-# as `menutrace` says it ("menu: legend [A] Open  [B] Back"). A pad is
-# walked with the buttons the prompts name, so a name on the wrong button fails here too.
+# as `menutrace` says it ("menu: legend [A] Open  [B] Back"). Button names, on Controls and camera,
+# holds one kind's names for a pad that is marked otherwise than it says. A pad is walked with the
+# buttons the prompts name, so a name on the wrong button fails here too.
 # Tier: small
 TESTNAME=menu_prompts
 . "$(dirname "$0")/lib.sh"
@@ -16,8 +17,8 @@ LOG="$(user_dir)/adeline.log"
 mkdir -p "$(user_dir)/save"
 cp "$SAVES/Anon1.LBA" "$SAVES/Pearl.LBA" "$(user_dir)/save/"
 
-# K_GAMEPAD_DPAD_UP, _DOWN, K_GAMEPAD_A, _B, _START
-UP=1035 DOWN=1036 SOUTH=1024 EAST=1025 START=1030
+# K_GAMEPAD_DPAD_UP, _DOWN, _RIGHT, K_GAMEPAD_A, _B, _START
+UP=1035 DOWN=1036 RIGHT=1038 SOUTH=1024 EAST=1025 START=1030
 SHOWN="wait 4 polls"
 
 prompts() { # prompts <what> <script> <want, a prompt line each>: the lines the menu drew, in order
@@ -57,5 +58,20 @@ prompts "the pad's Start opens the menu, and the pad walks it" \
     "[Cross] Load  [Square] Delete  [Circle] Back" \
     "[Cross] Open  [Circle] Resume" \
     "[Enter] Choose  [Esc] Resume"
+
+HUB="key $UP 2; waitfor cursor Quit; key $UP 2; waitfor cursor Options Menu; $SHOWN; key $SOUTH 2; waitfor menu Options"
+for row in "Display and graphics" Sound "Controls and camera"; do HUB="$HUB; key $DOWN 2; waitfor cursor $row"; done
+prompts "Button names set to PlayStation, for a pad that says it is an Xbox one" \
+    "devices pad xbox; key $START 2; $GAME_MENU; $HUB; key $SOUTH 2; waitfor menu Controls and camera; $SHOWN;
+     key $DOWN 2; waitfor cursor Button names; $SHOWN; key $RIGHT 2; $SHOWN; key $RIGHT 2; $SHOWN;
+     key $EAST 2; waitfor menu Options; $SHOWN; key $EAST 2; $GAME_MENU; key $EAST 2; waitfor play" \
+    "[A] Choose  [B] Resume" \
+    "[A] Open  [B] Resume" \
+    "[A] Open  [B] Back" \
+    "[<>/A] Change  [B] Back" \
+    "[<>/Cross] Change  [Circle] Back" \
+    "[Cross] Open  [Circle] Back" \
+    "[Cross] Open  [Circle] Resume"
+tr -d '\r' <"$(user_dir)/lba2.cfg" | grep -qx 'MenuButtonNames: 2' || fail "lba2.cfg does not hold MenuButtonNames: 2"
 
 pass "the prompts name the keys, or the pad's own buttons, by what was used last"

@@ -110,14 +110,15 @@ static const Row kSoundRows[] = {
 static bool AutoCamera() { return MenuSettings_Value(S_CAM_OUT) == 1; }
 static bool AutoCameraAndPad() { return AutoCamera() && Options_GameHasPad(); }
 
-// The prototype's rows but three. Keys and buttons opens today's Controller page, the 1997
+// The prototype's rows but two. Keys and buttons opens today's Controller page, the 1997
 // keyboard and gamepad screens, until the page of its own comes (M6; open question 14, decided
-// 2026-12-05). Button names waits for the button prompts it names. Invert camera and Camera
+// 2026-12-05). Button names is what the legend calls the pad's buttons. Invert camera and Camera
 // speed are a pair of rows for each device (open question 3, settled 2026-12-24): many a player
 // inverts the stick and not the mouse. Each axis' own speed stays on More options.
 static const Row kControlsRows[] = {
     RETURN_ROW,
     {R_ACTION, LABEL(MENU_LABEL_KEYS_BUTTONS), A_KEYS, HELP(MENU_HELP_KEYS_BUTTONS), NULL, NULL, NO_TEXT},
+    SETTING_ROW(S_PADNAMES),
     SETTING_ROW(S_CAM_OUT),
     SETTING_ROW(S_CAM_IN),
     SETTING_ROW(S_MOVIE_CAM),

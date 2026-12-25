@@ -116,8 +116,7 @@ engine. lba2cc does not carry these over:
   Dithered shading and Scaling, in its place (open question 2). The prototype's Image sets its
   own background's scale, which lba2cc does not draw.
 - **Rows that stand in for work not done here.** Invert camera and Camera speed, where lba2cc has
-  a pair of rows for each device (open question 3), Button names for the prompts #371 adds, the Console
-  row's version for lba2cc's own.
+  a pair of rows for each device (open question 3), the Console row's version for lba2cc's own.
 - **Button icons.** The prototype's legend draws a pad's buttons as the pad shows them; lba2cc's
   names them in its key chips (#371).
 - **Its own machinery.** Its window, input and clock (lba2cc has its own), its copies of the
@@ -437,7 +436,9 @@ stands](#where-it-stands) up to date, and an open question is closed by the PR t
   ([tests/automation/test_menu_controls.sh](../../tests/automation/test_menu_controls.sh)).
   Below them Invert mouse, Mouse speed, Invert stick and Stick speed (open question 3), dimmed
   without the Auto camera, and the stick's without a gamepad.
-  Button names waits for the prompts it names (decided 2026-12-05).
+  Button names, under Keys and buttons, says whose names the legend calls the pad's buttons by:
+  Auto goes by the pad's kind, and Xbox, PlayStation and Nintendo are for a pad that says it is
+  another ([tests/automation/test_menu_prompts.sh](../../tests/automation/test_menu_prompts.sh)).
   Then Fix retail bugs, Advanced and reset's first row: More options' `fix_retail`, with its
   label and today's words for its values, stepping as today's row did (Yes, No, and Custom while
   a fix is off its default), and still the first row of More options' group of the same name
