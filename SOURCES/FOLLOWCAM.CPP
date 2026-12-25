@@ -176,6 +176,12 @@ static S32 FollowCamBlendDur = 0;
  * beside it stays. */
 static S32 FollowCamOwnAlpha = -1;
 
+/* The classic camera or a load had the view last, so the next update starts from
+ * the camera's own pitch: AlphaCam may hold one of the two above. Not among the
+ * values a recording carries (FollowCamUnsaved): a recording and its replay both
+ * begin with a load. */
+static S32 FollowCamTakesOver = TRUE;
+
 /* cam_world_anchor: the hero's facing AddBetaCam was last measured from. */
 static S32 FollowCamAnchorHeroBeta = 0;
 static S32 FollowCamWorldReturnCarry = 0; /* thousandths of a unit the return has earned and not yet moved */
@@ -774,6 +780,15 @@ void UpdateFollowCameraExt(void) {
         FollowCamTargetBeta = BetaCam;
         FollowCamPrevBaseDist = FollowCamBaseDist;
         FollowCamPrevAlphaCam = AlphaCam;
+    }
+
+    if (FollowCamTakesOver) {
+        FollowCamTakesOver = FALSE;
+        /* A shot that has fired since has lent that pitch already, and gives it back. */
+        if (FollowCamOwnAlpha >= 0 AND !(FollowCamLoan & FOLLOW_CAM_LOAN_PITCH))
+            AlphaCam = FollowCamOwnAlpha;
+        /* What the place needs above it is there at once, as after a door. */
+        FollowCamObstructSettle();
     }
 
     /* --- A scripted shot's loan ---
@@ -1906,6 +1921,45 @@ S32 FollowCamOwnPitch(void) {
     return FollowCamOwnAlpha;
 }
 
+/* How far a saved pitch may be from what the search gives for the same view and
+ * still be its answer. The Steam Classic's saves are up to 16 units off. */
+#define FOLLOW_CAM_SEARCH_MATCH 20
+
+/* The search answers the same for the same view, so a pitch it wrote can be told
+ * by asking it again. A tilt of the player's that happens to be its answer is
+ * lost, but not from the picture: cam_obstruct adds the same clearance there. */
+static S32 FollowCamPitchIsSearched(S32 preset) {
+    S32 saved = AlphaCam;
+    S32 needed;
+
+    if (CubeMode != CUBE_EXTERIEUR)
+        return FALSE;
+
+    AlphaCam = preset;
+    needed = FollowCamNeededPitch(&ListObjet[NumObjFollow].Obj);
+    AlphaCam = saved;
+
+    return needed != preset AND abs(needed - saved) <= FOLLOW_CAM_SEARCH_MATCH;
+}
+
+void FollowCamNoteLoadedPitch(void) {
+    S32 preset = DefAlphaCam[VueCamera >= 0 AND VueCamera < NB_VUE_CAMERA ? VueCamera : 0];
+    S32 players = (AlphaCam >= FOLLOW_CAM_ALPHA_MIN AND AlphaCam <= FOLLOW_CAM_ALPHA_MAX);
+    S32 n;
+
+    /* A camera zone stays active while the hero is in its box. */
+    for (n = 0; n < NbZones; n++) {
+        if (ListZone[n].Type == 1 AND(ListZone[n].Info7 & ZONE_ACTIVE) AND ListZone[n].Info3 == AlphaCam)
+            players = FALSE;
+    }
+
+    if (players AND FollowCamPitchIsSearched(preset))
+        players = FALSE;
+
+    FollowCamOwnAlpha = players ? AlphaCam : preset;
+    FollowCamTakesOver = TRUE;
+}
+
 void FollowCamPlayerTook(S32 yaw, S32 pitch) {
     if (yaw)
         FollowCamLoan &= ~FOLLOW_CAM_LOAN_YAW;
@@ -1926,6 +1980,9 @@ void FollowCamForgetLoan(void) {
 }
 
 void FollowCamNoteFrame(void) {
+    if (!FollowCamera)
+        FollowCamTakesOver = TRUE; /* it has the classic camera's view when it is switched on */
+
     FollowCamFrame++;
     FollowCamEaseDt = 0;
     /* After this step's zone check, which is the last thing a cut has to keep

@@ -151,10 +151,16 @@ extern void FollowCamNoteShotAim(S32 lookX, S32 lookY, S32 lookZ);
 extern void FollowCamPlayerTook(S32 yaw, S32 pitch);
 
 /* The pitch the Auto camera rests at when nobody else has it. A recentre tells
- * it the preset it has just set, before the obstruction search can replace it,
- * and a load tells it the saved one. A shot's loan is taken out against this
- * and returned to it, in place of whatever AlphaCam held when the shot fired. */
+ * it the preset it has just set, before the obstruction search can replace it.
+ * A shot's loan is taken out against this and returned to it, in place of
+ * whatever AlphaCam held when the shot fired, and the Auto camera starts from
+ * it when it takes the view over from the classic one or after a load. */
 extern void FollowCamNoteOwnPitch(S32 alpha);
+
+/* The same after a load, once the scene, its zones and the view are the file's.
+ * A save holds the pitch that was on screen and not who set it: it is taken for
+ * the player's tilt unless it is a shot's or the obstruction search's. */
+extern void FollowCamNoteLoadedPitch(void);
 
 /* That pitch, or -1 while none is known. For a caller whose recentre is the
  * engine's doing and not the player's, to put back what CameraCenter noted. */

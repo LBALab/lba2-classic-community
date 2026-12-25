@@ -87,5 +87,5 @@ void CameraCenter(S32) {}
 void ChoicePalette(void) {}
 void HQ_StopSample() {}
 void FollowCamForgetLoan(void) {}
-void FollowCamNoteOwnPitch(S32) {}
+void FollowCamNoteLoadedPitch(void) {}
 void InitRain(void) {}
