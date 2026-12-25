@@ -111,6 +111,8 @@ lba2.cfg stores user preferences and last-save info. Read at startup, written at
 | MenuSystem | int | 0, 1 | 0 | Which menu the game shows, for the main menu, Load game, Save game and Options: 0 = original (today's menu), 1 = lba2cc (the new menu; it lists the pages that have come over so far: Language and interface, Display and graphics, Sound, Controls and camera, and Advanced and reset with Fix retail bugs and More options). The Menu system row, on Options in today's menu and on Language and interface in the new one; console `menu_system`. No preset sets it. See [MENU_PLAN.md](plan/MENU_PLAN.md#todays-menu-and-the-new-menu) |
 | SceneKeep | int | 0–4 | 0 | How many outdoor scenes left across an outdoor scene's edge are kept, to resume as they were left on the way back in the same way (cvar `scene_keep`): 0 starts every scene afresh, the original; 1 keeps the scene just left. A kept scene starts afresh after all if a game variable its scripts read, or the buggy's place, changed while it was away. Out of range is treated as 0. Not saved: after a load every scene starts afresh once. See [SCENEKEEP.H](../SOURCES/SCENEKEEP.H) (#538) |
 | SceneKeepIndoors | bool | 0/1 | 0 | With `SceneKeep` above 0, scenes left or entered through a door (an interior on either side) are kept and resumed too (cvar `scene_keep_indoors`). Off, a door works as in the original: the room, or the street outside, starts afresh. See [SCENEKEEP.H](../SOURCES/SCENEKEEP.H) (#538) |
+| DPadItems | bool | 0/1 | 0 | The four item shortcuts, on the D-pad and on C, J, F and N by default, use items of the player's choice (cvar `dpad_items`). Off, the original's four. See [Items on the D-pad](#items-on-the-d-pad) (#370) |
+| DPadItemUp, DPadItemDown, DPadItemLeft, DPadItemRight | int | -1–39 | 39, 12, 19, 14 | With `DPadItems` on, the item on each, by its number in the inventory; -1 = none (cvars `dpad_item_up`, `dpad_item_down`, `dpad_item_left`, `dpad_item_right`). The defaults are the original's four. Out of range is treated as the default. Set in the inventory |
 | TextureFilter | int | 0–2 | 0 | Filtered texture sampling in the software fillers. 0=off (unchanged output), 1=horizontal 2-tap, 2=bilinear 4-tap. `LBA2_TEXFILTER` overrides for one run without persisting. See [GFX_OPTIONS.md](GFX_OPTIONS.md) |
 | PresentFilter | int | 0–2 | 0 | Filter that stretches the frame to the window. 0=nearest (unchanged output), 1=linear, 2=pixelart (SDL 3.4 or newer; otherwise nearest, with a warning). `LBA2_PRESENT_FILTER` overrides for one run without persisting. See [GFX_OPTIONS.md](GFX_OPTIONS.md) |
 | FixedTimestep | int | 0–100 (ms) | 16 | Sim throttle, so movement is frame-rate independent above 60 fps; 0 restores the historical per-frame simulation. Set by the `fixedtimestep` console verb; `--fixed-timestep` overrides for one run without persisting. See [MOVEMENT_FRAMERATE.md](MOVEMENT_FRAMERATE.md) |
@@ -198,6 +200,7 @@ the default over it. The console's `key` command takes the same names.
 | InteriorView | The interior view at the current resolution: 0 the 1997 pixel scale, so a taller frame shows more room; 1 (default) scales the room by the height over 480, so the frame shows the 1997 view; 2 the same in whole steps (2 at 1080). Not under `GpuScene`. Console cvar `gfx_iso_view`. Recorded. See [GFX_OPTIONS.md](GFX_OPTIONS.md) | ReadConfigFile / WriteConfigFile | Options → Advanced options → More options (Graphics) |
 | PictureSize | Size of the pictures shown with dialogue and the slideshow's (#429): 0 original size, 640x480 and centred; 1 (default) fit to screen, scaled as large as fits without distortion. The text keeps inside the picture. The same at 640x480. Console cvar `gfx_picture_size`. Recorded: the text wraps to the picture. See [GFX_OPTIONS.md](GFX_OPTIONS.md) | ReadConfigFile / WriteConfigFile | Options → Advanced options → More options |
 | SceneKeep, SceneKeepIndoors | Outdoor scenes kept as they were left and resumed on the way back in across their edge (#538); doors too with `SceneKeepIndoors`. Both off by default: an enhancement, not under `RetailFixes`. Console cvars `scene_keep` and `scene_keep_indoors` | SceneKeep_ReadConfig / SceneKeep_WriteConfig | Options → Advanced options → More options; in the new menu also Advanced and reset |
+| DPadItems, DPadItemUp, DPadItemDown, DPadItemLeft, DPadItemRight | Items of the player's choice on the four item shortcuts, off by default, and the four items. Console cvars `dpad_items` and `dpad_item_up` to `dpad_item_right`. See "Items on the D-pad" below | DPadItems_ReadConfig / DPadItems_WriteConfig | `DPadItems`: Options → Advanced options → More options (Item shortcuts); the four: the inventory |
 | RetailFixes | Fix retail bugs: 0 no, 1 yes (default), 2 custom. Console cvar `fix_retail`. See "Retail fixes" below | RetailFix_ReadConfig / RetailFix_WriteConfig | Options → Advanced options → More options; in the new menu also Advanced and reset |
 | RetailFixFoundObjWalk | A direction held through a found-item popup still moves Twinsen afterwards. 1 (default) on. Console cvar `fix_found_obj_walk`. Applies only while `RetailFixes` is 2 | RetailFix_ReadConfig / RetailFix_WriteConfig | Options → Advanced options → More options |
 | RetailFixPenguinPickups | Some Meca-Penguins found lying about set your count to one instead of adding one: the Temple of Bú's, the one backstage at Otringal's bar (not on the US CD, which has no penguin there) and the one in the Emperor's room on Island CX. 1 (default) adds one. Console cvar `fix_penguin_pickups`. Applies only while `RetailFixes` is 2 | RetailFix_ReadConfig / RetailFix_WriteConfig | Options → Advanced options → More options |
@@ -250,6 +253,29 @@ the spell ends. How runs do it is in
 [SPEEDRUN_MECHANICS.md](SPEEDRUN_MECHANICS.md#7-the-magic-points-wrap-round-when-the-protective-spell-overdraws-them).
 
 It is recorded. A recording made before the setting existed replays with the exploits working.
+
+### Items on the D-pad
+
+The game has four shortcuts to an item: the protective spell, the Protopack, the lightning spell and
+the Nitro-Meca-Penguin. They are on the D-pad's up, down, left and right, and on C, J, F and N. With
+`DPadItems` on, each uses the item you put on it instead (#370).
+
+- **Putting one on.** In the inventory, hold the weapon button (Left Alt, the right shoulder button)
+  and press a direction, or one of the four keys: the item under the cursor goes on it. An item is on
+  one shortcut at a time, so a second one takes it from the first, and the same one again takes it
+  off. The item's box shows the direction, or the key when the keyboard opened the inventory.
+- **Using it.** In play, the direction uses the item as choosing it in the inventory does, wherever
+  the inventory can be opened: a weapon goes in Twinsen's hand, the holomap opens, and someone who
+  waits for an object gets it. An item the inventory would refuse, such as a spell without the magic
+  for it, is refused by the same sound. One he doesn't have, or no longer has, does nothing.
+- **The keys.** The shortcuts are the last four rows of the key pages (`Input32_1` to `Input35_2`,
+  `Gamepad32` to `Gamepad35_2`). The pages still name them by the original's items.
+- **Saves.** The four items are your setup, not part of a game: they are in `lba2.cfg`, no save holds
+  them, and two games share them. In a game where Twinsen has yet to find one, its direction does
+  nothing until he does.
+
+The five settings are recorded, so a recording replays the same on a setup with other items, and gives
+those back at its end. A recording made before the setting existed replays with it off.
 
 ## How a key is declared
 

@@ -8,6 +8,14 @@ UI navigation uses fixed controls, independent of gameplay movement: the left st
 
 Keyboard navigation uses arrows and keypad 8/2/4/6. These UI controls are not configurable and have no binding editor or config entries; Options → Controls edits gameplay bindings only. See [MENU.md](MENU.md#navigation).
 
+## Items on the D-pad
+
+In play, with the left stick doing the walking, the D-pad's four directions are the shortcuts to the
+protective spell (up), the Protopack (down), the lightning spell (left) and the Nitro-Meca-Penguin
+(right). With `dpad_items` on (Options → Advanced options → More options, off by default) they use
+items of your choice: in the inventory, hold the right shoulder button and press a direction to put
+the item under the cursor on it. See [CONFIG.md](CONFIG.md#items-on-the-d-pad).
+
 ## Which gamepad
 
 Every connected gamepad is open, up to eight, and the game follows the one last touched. A button

@@ -58,6 +58,7 @@ static const GroupDef kGroups[] = {
     {"quality", {LABEL(MENU_LABEL_MORE_GROUP_GRAPHICS), HELP(MENU_HELP_MORE_GROUP_GRAPHICS), true}},
     {"snd_cd", {LABEL(MENU_LABEL_MORE_GROUP_SOUND), HELP(MENU_HELP_MORE_GROUP_SOUND), true}},
     {"scene_keep", {LABEL(MENU_LABEL_MORE_GROUP_SCENES), HELP(MENU_HELP_MORE_GROUP_SCENES), true}},
+    {"dpad_items", {LABEL(MENU_LABEL_MORE_GROUP_ITEMS), HELP(MENU_HELP_MORE_GROUP_ITEMS), true}},
     {"fix_retail", {LABEL(MENU_LABEL_MORE_GROUP_FIX_RETAIL), HELP(MENU_HELP_MORE_GROUP_FIX_RETAIL), true}},
     {"fix_exploits", {LABEL(MENU_LABEL_MORE_GROUP_FIX_EXPLOITS), HELP(MENU_HELP_MORE_GROUP_FIX_EXPLOITS), true}},
 };
@@ -98,6 +99,7 @@ static const char *const kNotListed[] = {
     "menu_ask_overwrite",                                                     // Advanced and reset
     "menu_background", "menu_font",                                           // Language and interface
     "menu_system",                                                            // Language and interface, and today's Options
+    "dpad_item_up", "dpad_item_down", "dpad_item_left", "dpad_item_right",    // set in the inventory
 };
 
 // What the settings tables do not say. A row not named here is a switch when its values are
@@ -285,6 +287,13 @@ static const Field kFields[] = {
     // Scenes kept as they were left: a change to the game's rules.
     {"SceneKeep",                     RING_EXPERIMENTAL, ROLE_SWITCH,  NULL,           true,  CAT_ADVANCED, "0.14.0"},
     {"SceneKeepIndoors",              RING_EXPERIMENTAL, ROLE_SWITCH,  "SceneKeep",    true,  CAT_ADVANCED, "0.14.0"},
+    // The four item shortcuts with the player's own items on them, which the inventory sets.
+    // What an item does is the same, so no change to the rules.
+    {"DPadItems",                     RING_EXPERIMENTAL, ROLE_SWITCH,  NULL,           false, CAT_CONTROLS, "0.14.0"},
+    {"DPadItemUp",                    RING_EXPERIMENTAL, ROLE_SETTING, "DPadItems",    false, CAT_CONTROLS, "0.14.0"},
+    {"DPadItemDown",                  RING_EXPERIMENTAL, ROLE_SETTING, "DPadItems",    false, CAT_CONTROLS, "0.14.0"},
+    {"DPadItemLeft",                  RING_EXPERIMENTAL, ROLE_SETTING, "DPadItems",    false, CAT_CONTROLS, "0.14.0"},
+    {"DPadItemRight",                 RING_EXPERIMENTAL, ROLE_SETTING, "DPadItems",    false, CAT_CONTROLS, "0.14.0"},
 };
 // clang-format on
 

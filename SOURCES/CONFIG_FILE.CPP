@@ -8,6 +8,7 @@
 #include "CONTROL.H"         /* Control_Has* / Control_Get*: the per-run overrides */
 #include "DIRECTORIES.H"     /* the cfg's path */
 #include "DISTRIB.H"         /* Distrib_* : the release the data says it is */
+#include "DPADITEMS.H"       /* dpad_items (#370) */
 #include "EXPLOITFIX.H"      /* fix_exploits */
 #include "FOLLOWCAM.H"       /* the Auto camera's settings */
 #include "FOLLOWCAM_CFG.H"   /* and their defaults */
@@ -439,6 +440,8 @@ const T_SETTING *ConfigFile_SettingTable(S32 i, S32 *count) {
         return SceneKeep_Settings(count);
     case 7:
         return ExploitFix_Settings(count);
+    case 8:
+        return DPadItems_Settings(count);
     default:
         *count = 0;
         return NULL;
@@ -650,6 +653,7 @@ void ReadConfigFile(void) {
     RetailFix_ReadConfig();
     SceneKeep_ReadConfig();
     ExploitFix_ReadConfig();
+    DPadItems_ReadConfig();
 
     NoteHandKeys();
 }
@@ -732,6 +736,7 @@ static void WriteOwnedConfigBody(S32 batch) {
     RetailFix_WriteConfig();
     SceneKeep_WriteConfig();
     ExploitFix_WriteConfig();
+    DPadItems_WriteConfig();
 
     if (batched) {
         DefFileBufferEndBatch();
