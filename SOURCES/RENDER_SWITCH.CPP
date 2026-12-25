@@ -17,8 +17,8 @@
 #include <GPU/RENDER_GL.H> /* RenderQuality (the GPU scale to replay) */
 #include <SVGA/SCREEN.H>   /* ModeDesiredX/Y — the framebuffer the engine runs at */
 
-/* The renderer the player chose (0 = software). Values match GpuRendererBackendId
-   so the cfg row and the menu agree without a mapping table. */
+/* The renderer that runs (0 = software). Values match GpuRendererBackendId so the
+   cfg row and the menu agree without a mapping table. */
 S32 DisplayRenderer = GPU_RENDERER_BACKEND_NONE;
 
 /* Scratch-buffer size for the transient, heap-free boot read of lba2.cfg below,
@@ -44,9 +44,9 @@ GpuRendererBackendId Renderer_LoadBootChoice(void) {
     /* Same transient, heap-free cfg read as Res_LoadBootDimensions /
        Res_LoadBootFullscreen: this must run before InitGraphics, which is before
        the engine heap and ScreenAux exist. The later ReadConfigFile ->
-       Settings_ReadConfig pass reads the same key into DisplayRenderer; agreeing
-       with it here keeps the run's choice and the player's stored preference the
-       same value. With no file of the player's yet, the game data's answers. */
+       Settings_ReadConfig pass reads the same key as the player's stored
+       preference, and has to read what is read here. With no file of the
+       player's yet, the game data's answers. */
     if (PathConfigFile[0] != '\0') {
         static char tmpCfgBuf[RENDER_BOOT_CFG_BUFSZ];
         T_DEFFILE_STATE savedDef;
