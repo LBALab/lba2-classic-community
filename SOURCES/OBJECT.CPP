@@ -4556,6 +4556,16 @@ TRACK_ATTACK
 // Valeur récupérée dans Animit pour l'anim marche du SuperJetPack
 #define HEIGHT_JETPACK 543
 
+/* Twinsen flying the Protopack or the Super Jetpack by the keys. Both fly in the
+   walk's animation; the Super Jetpack has another for coming down to its level. */
+static S32 FliesPack(const T_OBJET *ptrobj) {
+    if (ptrobj->Move != MOVE_MANUAL)
+        return FALSE;
+    if (Comportement == C_JETPACK)
+        return ptrobj->GenAnim == GEN_ANIM_MARCHE OR ptrobj->GenAnim == GEN_ANIM_ARRIMAGE;
+    return Comportement == C_PROTOPACK AND ptrobj->GenAnim == GEN_ANIM_MARCHE;
+}
+
 //▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
 void DoDir(U8 numobj) {
     T_OBJET *ptrobj;
@@ -4568,7 +4578,7 @@ void DoDir(U8 numobj) {
         return;
 
     if (numobj == NUM_PERSO)
-        JetHover_Steer();
+        JetHover_Steer(FliesPack(ptrobj), TimerProto);
 
     /*-------------------------------------------------------------------------*/
     if (ptrobj->WorkFlags & FALLING

@@ -1,8 +1,8 @@
-#include "C_EXTERN.H"
-
-#include "INPUT.H"
 #include "JETHOVER.H"
+#include "INPUT.H" /* I_ACTION_M, I_UP, I_ESQUIVE */
 #include "SETTINGS.H"
+
+#include <SYSTEM/INPUT.H> /* Input */
 
 /* See JETHOVER.H. */
 
@@ -38,7 +38,7 @@ static S32 OnTheSpot = FALSE;
    Input the code below has changed. */
 static S32 ActionDown = TRUE;
 static S32 ActionTaken = FALSE; /* the press being held switched the hover */
-static S32 LastProto = 0;       /* TimerProto as the last step had it */
+static S32 LastProto = 0;       /* protoTimer as the last step had it */
 
 void JetHover_Reset(void) {
     Hovering = FALSE;
@@ -47,17 +47,7 @@ void JetHover_Reset(void) {
     ActionTaken = FALSE;
 }
 
-/* The two packs fly in the walk's animation; the Super Jetpack has another for
-   coming down to its level. */
-static S32 Flying(const T_OBJET *ptrobj) {
-    if (ptrobj->Move != MOVE_MANUAL)
-        return FALSE;
-    if (Comportement == C_JETPACK)
-        return ptrobj->GenAnim == GEN_ANIM_MARCHE OR ptrobj->GenAnim == GEN_ANIM_ARRIMAGE;
-    return Comportement == C_PROTOPACK AND ptrobj->GenAnim == GEN_ANIM_MARCHE;
-}
-
-void JetHover_Steer(void) {
+void JetHover_Steer(S32 flying, S32 protoTimer) {
     S32 action = (Input & I_ACTION_M) != 0;
 
     if (!JetpackHover) {
@@ -67,14 +57,14 @@ void JetHover_Steer(void) {
 
     OnTheSpot = FALSE;
 
-    /* A screen opened in flight sets TimerProto as it closes. The key that closed
+    /* A screen opened in flight sets the timer as it closes. The key that closed
        it can still be down (Space leaves the pause), and is no press here. */
-    if (TimerProto != LastProto) {
-        LastProto = TimerProto;
+    if (protoTimer != LastProto) {
+        LastProto = protoTimer;
         ActionDown = TRUE;
     }
 
-    if (!Flying(&ListObjet[NUM_PERSO])) {
+    if (!flying) {
         Hovering = FALSE;
     } else if (action AND !ActionDown) {
         Hovering = !Hovering;

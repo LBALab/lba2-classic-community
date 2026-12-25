@@ -29,8 +29,9 @@ struct T_SETTING; /* SETTINGS.H; a pointer to a table needs no more */
 
 extern S32 JetpackHover;
 
-/* DoDir, for Twinsen, before Input is acted on. */
-extern void JetHover_Steer(void);
+/* DoDir, for Twinsen, before Input is acted on: whether he flies one of the packs
+   by the keys, and TimerProto. */
+extern void JetHover_Steer(S32 flying, S32 protoTimer);
 /* GereObjAnim, for Twinsen: whether this step's flight stays over the same spot.
    One answer for each JetHover_Steer. */
 extern S32 JetHover_OnTheSpot(void);
