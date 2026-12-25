@@ -51,7 +51,9 @@ def sheets(*of):
 # Bodies and animations. The hero has 14 sheets, the guard is object 1.
 HERO, HERO_13, GUARD = ([0], [0, 1]), ([0, 1], [0, 40]), ([0, 146], [0, 1, 300])
 FILES = {
-    "RESS.HQR": hqr({44: sheets(*[HERO] * 13, HERO_13, GUARD, HERO), 48: b"INTRO.SMK\r\nBALDINO.SMK\0"}),
+    # Sprites 0 to 149, 0 to 9 of those below 100, and 0 to 7 of the 3DS animations
+    "RESS.HQR": hqr({5: b"\0" * 16 * 150, 8: b"\0" * 16 * 10, 43: b"\0" * 16 * 8,
+                     44: sheets(*[HERO] * 13, HERO_13, GUARD, HERO, ([], [0])), 48: b"INTRO.SMK\r\nBALDINO.SMK\0"}),
     "samples.hqr": hqr({0: b"a", 2: b"c"}),  # some releases have them in lower case
     # Bank 5, island 2, in the first language
     "TEXT.HQR": hqr({10: struct.pack("<2H", 7, 9), 11: struct.pack("<3H", 6, 9, 12) + b"\0A\0" * 2}),
@@ -72,7 +74,8 @@ class SceneLint(unittest.TestCase):
         (without its offset): the warning". scripts: (object, track or life, text)."""
         empty = made_up.record([(NOTHING, NOTHING)] * 3, [], **{"flags": (0, 0), **scene})
         empty = b"\2" + empty[1:]  # the island
-        text = "".join(f"== object {obj}\n-- {kind}\n{code}\nEND\n" for obj, kind, code in scripts)
+        text = "".join(f"== object {obj}\n-- {kind}\n{code}\n" + "END\n" * (kind != "record")
+                       for obj, kind, code in scripts)
         lines = {}
         new = scene_asm.assemble(text, "t", 0, empty, lines)
         text = text.splitlines()
@@ -146,6 +149,43 @@ class SceneLint(unittest.TestCase):
                                        (1, "life", "MESSAGE text=8\nPOS_POINT point=9"), data=none),
                          ["POS_POINT point=9: there is no track point 9, the scene has 0 to 1"])
 
+    def test_records(self):
+        def said(line, obj=2):
+            return self.warnings((obj, "record", line))
+
+        sprite, both = "flags=SPRITE_3D", "flags=SPRITE_3D|ANIM_3DS num3ds=0 fps=1"
+        for line in ("flags=CHECK_ZONE|OBJ_IN_WATER options=EXTRA_GIVE_MONEY|1 body=255 move=FOLLOW info3=1",
+                     "sheet=15 anim=1 move=CIRCLE info3=1", f"{sprite} sprite=149 sheet=-1 anim=77", f"{sprite} sprite=-1",
+                     f"{sprite}|SPRITE_CLIP sprite=9", f"{both} sprite=7", "x=0 z=32767 move=TRACK info3=77"):
+            self.assertEqual(said(line), [])
+        for line, want in (
+                ("sheet=17 body=9", "there is no sheet 17, only 0 to 16 (RESS.HQR)"),
+                ("sheet=-1", "there is no sheet -1, only 0 to 16 (RESS.HQR)"),
+                ("sheet=16 body=0 anim=0", "object 2 has no body 0 (RESS.HQR)"),
+                ("body=1", "object 2 has no body 1 (RESS.HQR), so the engine gives it body 0"),
+                ("anim=40", "object 2 has no animation 40 (RESS.HQR), so the engine gives it animation 0"),
+                (f"{sprite} sprite=150", "there is no sprite 150, only 0 to 149 (RESS.HQR)"),
+                (f"{sprite} sprite=10", "there is no sprite 10, only 0 to 9 (RESS.HQR)"),
+                (f"{both} sprite=8", "there is no sprite 8, only 0 to 7 (RESS.HQR)"),
+                ("y=-1", "this is outside the scene, which is 0 to 32767"),
+                ("flags=5|256|33554432", "the engine has nothing for 33554688 in it"),
+                ("options=EXTRA_GIVE_LIFE|2", "the engine has nothing for 2 in it"),
+                ("flags=SPRITE_CLIP", "SPRITE_CLIP only goes with SPRITE_3D"),
+                ("flags=ANIM_3DS num3ds=0 fps=1", "ANIM_3DS only goes with SPRITE_3D"),
+                ("life=0", "the object is dead when the scene starts"),
+                ("move=14", "there is no move 14"),
+                ("move=FOLLOW info3=-1", "there is no object -1, the scene has 0 to 2"),
+                ("move=SAME_XZ info3=3", "there is no object 3, the scene has 0 to 2"),
+                ("move=CIRCLE info3=2", "there is no track point 2, the scene has 0 to 1")):
+            with self.subTest(line):
+                self.assertEqual(said(line), [f"{line}: {want}"])
+        self.assertEqual(said("z=-1", 0), ["z=-1: this is outside the scene, which is 0 to 32767"])
+        # What a script gives an object that is a sprite
+        script = (2, "track", "SPRITE sprite=150")
+        self.assertEqual(self.warnings(script), [])
+        self.assertEqual(self.warnings(script, flags=(1 << 10, 0)),
+                         ["SPRITE sprite=150: there is no sprite 150, only 0 to 149 (RESS.HQR)"])
+
     def test_dead_code(self):
         unused = "nothing that runs sets this behaviour"
         self.assertEqual(self.warnings(
@@ -180,7 +220,7 @@ class SceneLint(unittest.TestCase):
             self.assertIn(got, ([], ["GOTO to Loop: this loop can go round without a wait, and then the game hangs"]))
             return bool(got)
 
-        sprite, clip, anim_3ds = 1 << 10, 1 << 3, 1 << 18
+        sprite, clip, anim_3ds = 1 << 10, 1 << 10 | 1 << 3, 1 << 10 | 1 << 18
         for track, flags in (
                 ("NOP", 0),
                 ("Again:\nLOOP count=3 counter=0 to Again", 0),
@@ -259,6 +299,18 @@ class SceneLint(unittest.TestCase):
                               "cube 0 object 1 life @0: POS_POINT point=8  "
                               "; there is no track point 8, the scene has 0 to 1",
                               "scenes: 1, warnings: 2, behaviours and labels nothing goes to: 0"])
+            # An object the scene gets: with its line, and the scene's own warnings stay out of it
+            new = "== object 2\n-- record\nflags=0\nsheet=15 x=0 y=0\nz=0 move=CIRCLE info3=2\n-- life\nPOS_POINT point=7\nEND\n"
+            text_path.write_text(new)
+            out_text, warned = said(scene_asm, "--cube", 0, text_path, "-o", out)
+            self.assertEqual(warned, [
+                f"{text_path}:7: warning: POS_POINT: there is no track point 7, the scene has 0 to 1",
+                f"{text_path}:5: warning: info3=2: there is no track point 2, the scene has 0 to 1"])
+            self.assertRegex(out_text[0], r"^cube 0: \d+ -> \d+ bytes; object 2 is new$")
+            hqr_path.write_bytes(made_up.archive(scene_asm.assemble(
+                text.format(0, "SET_LIFE_POINT_OBJ obj=9 points=1"), "t", 0, old)))
+            text_path.write_text(new.replace("point=7", "point=1").replace("info3=2", "info3=1"))
+            self.assertEqual(said(scene_asm, "--cube", 0, text_path, "-o", out)[1], [])
             # A scene with a script that does not decode: said, and replaced without a word
             hqr_path.write_bytes(made_up.archive(made_up.record([(b"\xfe\0", NOTHING)], [])))
             self.assertEqual(said(scene_lint)[0][0],

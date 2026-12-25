@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Look for mistakes in the Life and Track scripts of SCENE.HQR.
+"""Look for mistakes in the objects of SCENE.HQR, in their Life and Track scripts and records.
 
 Usage:
   scene_lint.py <SCENE.HQR>             every scene
@@ -11,13 +11,16 @@ a scene. A warning is one of these:
 
   - a number of something that is not there: an object, track point, zone, cube variable,
     inventory slot or Track label of the scene; an animation or body the object's sheet
-    (RESS.HQR) does not have; a sample (SAMPLES.HQR), film (RESS.HQR) or text (TEXT.HQR)
+    (RESS.HQR) does not have; a sheet, sprite or film (RESS.HQR), a sample (SAMPLES.HQR) or a
+    text (TEXT.HQR)
   - a cube variable the scene tests and never sets
   - instructions behind an end or a jump, which nothing gets to
   - a loop that never waits, in which the game hangs
+  - a record that starts its object dead or outside the scene, or with flags the engine does
+    not have or that do not go together
 
-Only what can run is looked at. RESS.HQR, SAMPLES.HQR and TEXT.HQR are read where they lie
-beside SCENE.HQR, and what needs a missing one is left out.
+Of the scripts only what can run is looked at. RESS.HQR, SAMPLES.HQR and TEXT.HQR are read
+where they lie beside SCENE.HQR, and what needs a missing one is left out.
 """
 import argparse
 import collections
@@ -31,8 +34,7 @@ import hqr_inspect  # noqa: E402
 import scene_disasm as disasm  # noqa: E402
 import text_dump  # noqa: E402
 
-# Object flags, COMMON.H
-SPRITE_CLIP, SPRITE_3D, ANIM_3DS = 1 << 3, 1 << 10, 1 << 18
+SPRITE_CLIP, SPRITE_3D, ANIM_3DS = (disasm.FLAGS[f] for f in ("SPRITE_CLIP", "SPRITE_3D", "ANIM_3DS"))
 
 # The type of the zones an instruction or a condition works on (GERELIFE.CPP), and its name in
 # docs/ZONES.md. They are found by Num, but type 0 by Info4.
@@ -53,7 +55,7 @@ JUMPS = {"ELSE", "BREAK", "OFFSET", "NEVERIF", "SNIF", "GOTO"}
 IDLE = ENDS | JUMPS | {"END_SWITCH", "DEFAULT", "REM", "NOP", "LABEL"}
 
 # at: the instruction's offset in the script, name and args: what it is, unused: the text says
-# that no script goes there
+# that no script goes there. For a record at is the field and name the field with its value.
 Warn = collections.namedtuple("Warn", "obj kind at name args text unused")
 
 
@@ -64,7 +66,7 @@ class GameData:
         folder = os.path.dirname(os.path.abspath(scene_path))
         self.files = {f.lower(): os.path.join(folder, f) for f in os.listdir(folder)}
         self.banks = {}
-        self.samples = self.sheets = self.films = None
+        self.samples = self.sheets = self.sprites = self.films = None
         if "samples.hqr" in self.files:
             entries, _ = hqr_inspect.entries(self.files["samples.hqr"])
             self.samples = {i for i, _, size, _, _ in entries if size is not None}
@@ -75,6 +77,9 @@ class GameData:
             starts = struct.unpack_from(f"<{struct.unpack_from('<I', file3d)[0] // 4}I", file3d)
             self.sheets = [sheet(file3d, start) for start in starts if start < len(file3d)]
             self.films = {film_name(f.decode("latin-1")) for f in re.findall(rb"[!-\xff]+", films)}
+            # How many, by the list of their boxes, 16 bytes each.
+            self.sprites = {name: (entries[disasm.DEFS[name]][2] or 0) // 16
+                            for name in ("RESS_ANIM3DS_GPC", "RESS_GOODIES_GPC", "RESS_GOODRAW_GPC")}
 
     def texts(self, island):
         """The ids of the island's texts (InitDial, MESSAGE.CPP), in any language."""
@@ -113,23 +118,15 @@ class Scene:
         if broken:
             raise disasm.DecodeError("a script does not decode, see scene_disasm.py --check")
         self.island = sc[0]
-        self.flags, self.sheets = [0], [None]  # of each object; the hero has none here
-        end = 0
-        for obj, pos, track, life in disasm.scripts_of(sc):
-            if obj:
-                # Behind the hero's scripts comes the object count.
-                flags, sheet_number = struct.unpack_from("<Ih", sc, end + (2 if obj == 1 else 0))
-                self.flags.append(flags)
-                self.sheets.append(sheet_number)
-            end = pos + 4 + len(track) + len(life)
-        if len(objs) == 1:
-            end += 2
+        self.records = [record for _, record, *_ in disasm.scene_objects(sc)]
+        self.flags = [record.get("flags", 0) for record in self.records]  # the hero has none here
+        end = disasm.objects_end(sc)
         count, = struct.unpack_from("<H", sc, end + 4)  # behind the checksum
         self.zones = collections.defaultdict(set)
         for at in range(end + 6, end + 6 + 60 * count, 60):
             info4, zone_type, num = struct.unpack_from("<i12xhh", sc, at + 40)
             self.zones[zone_type].add(num if zone_type else info4)
-        self.points, = struct.unpack_from("<H", sc, end + 6 + 60 * count)
+        self.points = len(disasm.track_points(sc))
         self.code = {(obj, kind): {at: (name, args) for at, name, args in ins}
                      for obj, pair in objs.items() for kind, ins in enumerate(pair)}
         self.next = {key: dict(zip(code, list(code)[1:])) for key, code in self.code.items()}
@@ -177,10 +174,15 @@ class Scene:
                 if test and test[0] in ("==", "!="):
                     yield disasm.ANSWER.get(func), test[1], param if param_name == "obj" else obj, func, True
             elif field == "info3":
-                move = disasm.MOVE_BY_NUM[args[-2][1]]
-                yield "point" if move.startswith("CIRCLE") else "obj", value, obj, name, False
+                yield leads(args[-2][1]), value, obj, name, False
             else:
                 yield disasm.meaning(name, field), value, about, name, False
+
+
+def leads(move):
+    """What an object with this move goes by, whose number is in its Info3 (DoDir, OBJECT.CPP)."""
+    name = disasm.MOVE_BY_NUM.get(move, "")
+    return "point" if name.startswith("CIRCLE") else "obj" if name.startswith(("FOLLOW", "SAME_XZ")) else None
 
 
 def lint(sc, data):
@@ -202,7 +204,32 @@ def lint(sc, data):
             warn((obj, kind, at), hangs(scene, (obj, kind), at))
         for at, text, unused in dead(scene, obj, kind):
             warn((obj, kind, at), text, unused)
+    for obj, record in enumerate(scene.records):
+        words = disasm.record_words(obj, record)
+        out += [Warn(obj, 2, field, words[field], [], text, False)
+                for field, text in check_record(scene, data, obj, record) if text]
     return sorted(out, key=lambda w: w[:3])
+
+
+def check_record(scene, data, obj, record):
+    """What is wrong with an object's record, as (field, text or None)."""
+    for field in "xyz":
+        if record[field] < 0:
+            yield field, "this is outside the scene, which is 0 to 32767"
+    if obj == 0:
+        return
+    for field in ("flags", "options"):
+        if unknown := record[field] & ~sum(disasm.NUM_BY_NAME[field].values()):
+            yield field, f"the engine has nothing for {unknown} in it"
+    for flag, name in ((SPRITE_CLIP, "SPRITE_CLIP"), (ANIM_3DS, "ANIM_3DS")):
+        if record["flags"] & (flag | SPRITE_3D) == flag:
+            yield "flags", f"{name} only goes with SPRITE_3D"
+    if record["life"] == 0:
+        yield "life", "the object is dead when the scene starts"
+    fields = ("sprite",) if record["flags"] & SPRITE_3D else ("sheet", "body", "anim")
+    for field in (*fields, "move", "info3"):
+        what = leads(record["move"]) if field == "info3" else field
+        yield field, missing(scene, data, set(), what, record[field], obj, "record", False)
 
 
 def missing(scene, data, is_set, what, value, about, where, compared):
@@ -241,6 +268,15 @@ def missing(scene, data, is_set, what, value, about, where, compared):
         return f"there is no sample {value} (SAMPLES.HQR)"
     if what == "name" and data.films is not None and film_name(value) not in data.films:
         return f"the list of films has no {value} (RESS.HQR)"
+    if what == "move" and value and value not in disasm.MOVE_BY_NUM:
+        return f"there is no move {value}"
+    if what == "sheet" and data.sheets is not None and not 0 <= value < len(data.sheets):
+        return f"there is no sheet {value}, only 0 to {len(data.sheets) - 1} (RESS.HQR)"
+    if what == "sprite" and data.sprites is not None and scene.flags[about] & SPRITE_3D and value != -1:
+        ress = ("RESS_ANIM3DS_GPC" if scene.flags[about] & ANIM_3DS  # InitSprite, OBJECT.CPP
+                else "RESS_GOODIES_GPC" if value >= 100 else "RESS_GOODRAW_GPC")
+        if not 0 <= value < data.sprites[ress]:
+            return f"there is no sprite {value}, only 0 to {data.sprites[ress] - 1} (RESS.HQR)"
     if what in ("body", "anim") and about < len(scene.flags):
         return missing_model(scene, data, what, value, about, compared)
     return None
@@ -253,12 +289,18 @@ def missing_model(scene, data, what, value, about, compared):
     if data.sheets is None or what == "body" and value == disasm.DEFS["NO_BODY"]:
         return None
     # The hero has a sheet for each of his behaviours (LoadFicPerso, OBJECT.CPP).
-    sheets = data.sheets[scene.sheets[about]:][:1] if about else data.sheets[:disasm.DEFS["MAX_COMPORTEMENTS"]]
+    sheets = data.sheets[:disasm.DEFS["MAX_COMPORTEMENTS"]]
+    if about:
+        number = scene.records[about]["sheet"]
+        if not 0 <= number < len(data.sheets):
+            return None  # the record has a warning of its own
+        sheets = data.sheets[number:][:1]
     if any(value in sheet[what] for sheet in sheets):
         return None
     of = {"body": "body", "anim": "animation"}[what]
     return (f"object {about} has no {of} {value} (RESS.HQR)"
-            + ("" if compared else f", so the engine gives it {of} 0"))
+            + (f", so the engine gives it {of} 0" if not compared and any(0 in sheet[what] for sheet in sheets)
+               else ""))
 
 
 def hangs(scene, key, at):
@@ -346,8 +388,8 @@ def dead(scene, obj, kind):
 def added(old, new, data):
     """The warnings for a scene that it did not have as it was. If one it had comes more
     often now, all of them."""
-    def key(w):
-        return w.obj, w.kind, w.name, w.text
+    def key(w):  # without how many the scene has, which a new object changes
+        return w.obj, w.kind, w.name, w.text.partition(", the scene has")[0]
 
     try:
         had = collections.Counter(map(key, lint(old, data)))
