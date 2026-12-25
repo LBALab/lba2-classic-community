@@ -12,7 +12,7 @@ Use the directory that contains `LBA2.HQR` (and the other `.hqr` files, `music/`
 
 **Sibling scan:** If the fixed paths above fail, the engine looks at siblings of the parent of the current working directory (for example the folder that contains both your clone and a retail install). For each immediate subdirectory, it tries that folder and the `Common/` under it. Only bounded scans (entry and directory-count limits); see `TryParentSiblingScan` in `SOURCES/RES_DISCOVERY.CPP`.
 
-This is the one probe that boots an install nobody named: it enumerates the parent and takes what it finds. That is wanted for a clone sitting beside a retail copy, and unwanted when the folder you launched from is itself an install this build cannot read, such as a demo next to a retail one. Discovery cannot tell those apart, so it stays a fallback and logs a warning naming the install it settled on. An unexpected `Assets:` line with that warning above it means the folder you ran from had nothing usable in it.
+This is the one probe that boots an install nobody named: it enumerates the parent and takes what it finds. That is wanted for a clone sitting beside a retail copy, and unwanted when the folder you launched from is itself an install this build cannot read, such as a demo next to a retail one. Discovery cannot tell those apart, so it stays a fallback and logs a warning naming the install it settled on. An unexpected `Assets:` line with that warning above it means the folder you ran from had nothing usable in it. What each probe is for, and why it is kept, is under [Why each probe is there](#why-each-probe-is-there).
 
 ## Overrides (highest priority first)
 
@@ -23,7 +23,7 @@ This is the one probe that boots an install nobody named: it enumerates the pare
 | Persisted choice | `last_game_dir.txt` in the user-prefs folder, written automatically the first time you pick a folder via the launch dialog (see [First-launch folder picker](#first-launch-folder-picker) below) |
 | Discovery | See [SOURCES/RES_DISCOVERY.CPP](../SOURCES/RES_DISCOVERY.CPP): the folder an AppImage was launched from and a `Common/` under it, SDL binary directory and a `Common/` under it, current working directory and a `Common/` under it, parents of cwd, `./data`, `../LBA2`, `../game`, sibling scan of parent-of-cwd |
 
-Every root the engine probes also tries a `Common/` inside it, because that is where a retail install keeps the HQRs. So `--game-dir` and `LBA2_GAME_DIR` work pointed at either the install root or the data folder, and running the binary from inside an install root finds the data without any flag.
+A folder you name, the folder the AppImage or the binary is in, the working directory and each neighbour the sibling scan looks at are also tried with a `Common/` inside them, because that is where a retail install keeps the HQRs. The parents of the working directory and the fixed paths (`./data`, `../LBA2`, `../game`) are not. So `--game-dir` and `LBA2_GAME_DIR` work pointed at either the install root or the data folder, and running the binary from inside an install root finds the data without any flag.
 
 **The AppImage build looks in the folder you put the `.AppImage` file in.** It runs from a read-only mount under `/tmp`, so the binary's own directory is never the install; the file's location is taken from `$APPIMAGE`, which the AppImage runtime sets. Dropping the AppImage into your game folder is therefore enough, however you launch it. The variable is only believed when the running executable is inside the matching `$APPDIR` mount, because the AppImage runtime exports it to every child process and an ordinary build launched from an AppImage terminal would otherwise inherit a path to an unrelated application.
 
@@ -41,6 +41,39 @@ Assets: /home/user/LBA2-GOG/                  (sibling scan)
 ```
 
 The probes run silently and in priority order, so without this a run that picks an unexpected folder for a good reason (a forgotten `LBA2_GAME_DIR`, a stale `last_game_dir.txt`) looks the same as one that is simply broken. The label is the difference between reading a bug report and guessing at one. Labels name the mechanism, not the code: `--game-dir`, `LBA2_GAME_DIR`, `last_game_dir.txt`, `next to the AppImage`, `next to the binary`, `working directory`, `parent walk`, `sibling scan`, `first-launch picker`, and the Android storage roots. A root that matched through a subfolder names it too, as in `next to the AppImage, Common/`.
+
+## Why each probe is there
+
+When no probe matches, a desktop player gets the folder picker, once: the answer is remembered. So a probe is kept only where it finds the data in a setup people really have, and it is the picker's job to find the rest. In the order they run:
+
+| Probe | The setup it is for | Folders it tries, at most |
+|---|---|---|
+| `--game-dir`, `LBA2_GAME_DIR` | The one stable way to name an install, for players, scripts and the control harness. The Switch and Vita builds set the variable, the Xbox build passes the flag. Wrong is an error, not a hint | 2 |
+| `last_game_dir.txt` | Makes the picker a question asked once, and holds the install a named profile is bound to | 1 |
+| Next to the AppImage | The AppImage dropped into the game's folder. The program itself runs from a read-only mount, so nothing else can find that folder unless it is the working directory | 4 |
+| Next to the binary | The program dropped into the game's folder, which is what the README in the Windows and Linux archives says to do, or a portable folder with the data in `data/` or `game/` | 4 |
+| Working directory | Running from inside an install, and how Steam starts a program added to it. The iOS build works from its Documents folder, so this is its only way in | 2 |
+| Android folders | The only way in for a player on Android, where there is no flag to type and no picker. They name nothing elsewhere | 5 |
+| Parent walk | A release archive unpacked inside a GOG install. The archive holds a folder of its own, so the data is one level above the program, or two when the unpacker adds a folder. A clone made inside an install is found from its build folder in the same way, five levels up for `out/build/<preset>/SOURCES` | 8 |
+| `./data`, `../LBA2`, `../game` | The [developer layouts](#developer-layout), run from the root of the clone. `make run` and the save corpus script look in the same three | 3 |
+| Sibling scan | A release archive unpacked inside a Steam install, whose `Common/` is then the folder next door, and a clone beside an install whatever it is called. It is also what finds `../LBA2` when that is a Steam install | 48 |
+
+**The parent walk stays at eight levels.** All of them contain the folder the game was run from, so a deeper walk is not a wider guess, and it never enters the folders beside them. Eight covers the deepest setup above with room to spare, and a level less saves nine calls to the file system, a few milliseconds.
+
+**The sibling scan looks in `Common/` and under no other name.** Every known release that does not keep the HQRs loose has them there. `CommonClassic/`, which sits beside it in the Steam release, holds pictures, texts and voices and no HQR.
+
+**What a search that finds nothing costs.** From a deep folder with 24 neighbours, on Windows: 69 folders, about 420 calls to the file system, 0.1 s on a local disk and 0.4 s through a file share on the same machine. With 2,000 files in each of those folders it is 0.4 s and 0.8 s. The scan is about three quarters of that and the parent walk most of the rest. With 10 ms added to every call, as a slow network drive might, it is 4.4 s. It is paid only until a folder has been picked or named.
+
+Where a guess can land on an install you did not mean:
+
+- **Two installs next door.** The scan takes the first one the file system lists. That is usually alphabetical on Windows and can be any order on Linux. The warning names the one it took.
+- **More than 24 folders next door**, as in a large Steam library, or more than 256 entries of any kind, as in a downloads folder. The scan stops there, so it can miss the install, and the picker opens.
+- **A clone inside an install.** The parent walk comes before `./data`, so the install around the clone wins over the data in it.
+- **A mod in a folder of its own.** With a full copy of the data, `LBA2.HQR` included, it is found when the game is run from it. With only the changed files it is not game data, and the original beside it or around it boots without the mod.
+
+In each case `--game-dir` or `LBA2_GAME_DIR` settles it for one run, and `--pick-game-dir` for good: a picked folder comes before every guess.
+
+**What would reopen this.** The parent walk and the sibling scan are kept on the setups above, not on reports: the labels have been in the banner since 0.13.0, and up to December 2026 no player's report in the issue tracker carries either label. A report with `(parent walk)` or `(sibling scan)` after an install the player did not mean would be the reason to narrow that probe, or to ask with the picker when more than one install matches. A release that keeps `LBA2.HQR` under another folder name would be the reason to add that name.
 
 ## First-launch folder picker
 
@@ -229,7 +262,7 @@ Or no flags at all: put the executable in the folder with the `.bin` and `.cue` 
 folder the binary sits in, and the folder you run from, are both checked for a disc image as well
 as for extracted files. The folder picker accepts one too, so browsing to a rip on first launch
 works. What is *not* checked for an image is the rest of the discovery sweep (parents of the
-working directory, sibling folders): those are guesses, there are up to 160 of them, and opening
+working directory, sibling folders): those are guesses, there are dozens of them, and opening
 every file in each to look for an image is the kind of thing that hangs a machine rather than
 helping it.
 
