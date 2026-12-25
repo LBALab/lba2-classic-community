@@ -28,7 +28,8 @@ extern S32 Dial_Letterbox;
 
 /* Where the text of a script's picture goes (EffectPcxMess), a setting
    (lba2.cfg PictureText): 0 over the picture, where the text's own attribute
-   puts it, as in the 1997 game, 1 in a box under it (#946). */
+   puts it, as in the 1997 game, 1 in a box under it (#946). In a frame 480 rows
+   high, which the picture fills at its own size, always over it. */
 extern S32 PictureText;
 
 /* Non-zero while EffectPcxMess shows its text under the picture: the dialog

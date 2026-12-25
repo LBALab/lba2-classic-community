@@ -6260,10 +6260,12 @@ void EffectPcxMess(U8 numpcx, U8 *screen, U8 effect, S32 mess) {
        at the end clears the cinematic and the restore returns to gameplay
        dialog framing.
        With PictureText the dialog goes under the picture instead, in a box as
-       wide as the frame, and the picture above it, whole (#946). */
+       wide as the frame, and the picture above it, whole (#946). Not in a frame
+       of the picture's own height: there it is shown pixel for pixel, and making
+       room under it would cost it that. */
     S32 memoDialLetterbox = Dial_Letterbox;
     Dial_Letterbox = 1;
-    Dial_UnderPicture = PictureText;
+    Dial_UnderPicture = PictureText AND ModeDesiredY > IMAGE_AUTHORED_HEIGHT;
 
     /* A cutscene's bars narrow the clip window, which the box is placed by and
        the text is cut to; there are none over a picture. */

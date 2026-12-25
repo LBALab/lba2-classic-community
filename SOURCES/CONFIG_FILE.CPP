@@ -334,7 +334,7 @@ static const T_SETTING BootSettings[] = {
        under the picture it has other pages than over it. A recording without it
        predates the setting and replays with the text over the picture. */
     {"PictureText", NULL, "gfx_picture_text", &PictureText, SETTING_OR_DEFAULT, 0, 0, 1, NULL, NULL, NULL, NULL,
-     "Text of the pictures shown with dialogue: 0 over the picture, 1 in a box under it",
+     "Text of the pictures shown with dialogue: 0 over the picture, 1 in a box under it (over it at 640x480)",
      SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
     /* The port's own clock, part of the core: 0, the 1997 per-frame clock,
        breaks the game at high refresh rates, so it has no value from before. */

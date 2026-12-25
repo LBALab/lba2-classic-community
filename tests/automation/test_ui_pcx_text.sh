@@ -8,12 +8,13 @@
 #
 # The pictures here are Citadel's "Cross-section of Twinsun" (pcx 18, text 226: the script's
 # pcx_mess_obj(18, 0, 0, 226)) over Anon1's Citadel text bank, and the same picture with
-# another text of that bank (65, long enough for three pages of the box). The checks:
-#   1. At 640x480, 1280x720 and 1920x1080, and at 1280x720 with the picture at its own size:
-#      the picture is where it belongs with black round it, a part the golden has no text
-#      on is the golden scaled, the rows above the box are the same whatever the text, so
-#      none of it is over the picture, and the box holds the legend's four lines.
-#   2. The box has other pages than the text over the picture, so the setting is recorded: a
+# another text of that bank (595, long enough for two pages of the box). The checks:
+#   1. At 1280x720 and 1920x1080, and at 1280x720 with the picture at its own size: the
+#      picture is where it belongs with black round it, a part the golden has no text on is
+#      the golden scaled, the rows above the box are the same whatever the text, so none of
+#      it is over the picture, and the box holds the legend's four lines.
+#   2. At 640x480 the picture fills the frame at its own size, so the setting changes nothing.
+#   3. The box has other pages than the text over the picture, so the setting is recorded: a
 #      recording made with it on replays on a config with it off, and one from before it
 #      existed replays with the text over the picture on a config with it on. On the
 #      config's own value (--replay-own-settings) the first does not reproduce.
@@ -52,12 +53,14 @@ capture() { # capture <resolution> <PictureText> <PictureSize> <text> <name>
     [ -s "$WORK/$name.png" ] || fail "no capture written at $res ($name): $(tail -3 "$dir/out.txt")"
 }
 
-for res in 640x480 1280x720 1920x1080; do
+for res in 1280x720 1920x1080; do
     capture "$res" 1 1 226 "fit-$res"
-    capture "$res" 1 1 65 "fit-$res-other"
+    capture "$res" 1 1 595 "fit-$res-other"
 done
 capture 1280x720 1 0 226 orig-1280x720
-capture 1280x720 1 0 65 orig-1280x720-other
+capture 1280x720 1 0 595 orig-1280x720-other
+capture 640x480 1 1 226 on-640x480
+capture 640x480 0 1 226 off-640x480
 
 problems="$(python3 - "$GOLDEN" "$WORK" <<'EOF'
 import sys
@@ -109,25 +112,26 @@ def check(name, picture):
             out.append(f'{name}: line {line + 1} of the legend is not in the box ({lit} lit pixels)')
 
 
-check('fit-640x480', (117, 0, 405, 304))
 check('fit-1280x720', (277, 0, 725, 544))
 check('fit-1920x1080', (357, 0, 1205, 904))
 check('orig-1280x720', (320, 32, 640, 480))
+if load('on-640x480').tobytes() != load('off-640x480').tobytes():
+    out.append('at 640x480 the setting changes the picture')
 print('\n'.join(out))
 EOF
 )"
 [ -z "$problems" ] || fail "the text under a picture:
 $problems"
 
-# Text 65 is one page over the picture and three in the box at 640x480. Each run gives it one
-# key press for each of its pages, then a walk, which starts at another tick if a page more or
-# fewer took a key.
+# Text 4 is one page over the picture and four in the box at 1280x1024. Each run gives it one
+# key press for each of its pages, a while after the page is written, then a walk, which starts
+# at another tick if a page more or fewer took a key.
 record() { # record <PictureText> <pages> <name>
     local dir="$WORK/$3" keys="" n
     user "$dir" "$1" 1
-    for ((n = 0; n < $2; n++)); do keys="${keys}waitfor dialog; key enter 3; "; done
-    LBA2_USER_DIR="$dir/user" ctl_headless --load "$(engine_path "$dir/s.LBA")" --record "$(engine_path "$dir/s.rec")" \
-        --exec-at 30 "ui pcx-message 36 65 -; input up 40" --exec "${keys}waitfor play" \
+    for ((n = 0; n < $2; n++)); do keys="${keys}waitfor dialog; wait 200 polls; key enter 3; "; done
+    LBA2_USER_DIR="$dir/user" ctl_headless_at 1280x1024 --load "$(engine_path "$dir/s.LBA")" --record "$(engine_path "$dir/s.rec")" \
+        --exec-at 30 "ui pcx-message 36 4 -; input up 40" --exec "${keys}waitfor play" \
         --fixed-dt 16 --tick 160 --exit >"$dir/out.txt" 2>&1 ||
         fail "recording with PictureText $1 returned non-zero: $(tail -3 "$dir/out.txt")"
     [ -s "$dir/s.rec" ] || fail "no recording written with PictureText $1"
@@ -138,13 +142,13 @@ record() { # record <PictureText> <pages> <name>
 replay() {
     local rec="$1" dir="$WORK/$3"
     user "$dir" "$2" 1
-    LBA2_USER_DIR="$dir/user" ctl_headless --load "$(engine_path "$dir/s.LBA")" --replay "$(engine_path "$rec")" \
+    LBA2_USER_DIR="$dir/user" ctl_headless_at 1280x1024 --load "$(engine_path "$dir/s.LBA")" --replay "$(engine_path "$rec")" \
         --fixed-dt 16 --tick 300 "${@:4}" --exit >"$dir/out.txt" 2>&1
     VERDICT="$(grep -m1 'replay ended' "$dir/out.txt")"
 }
 reproduced() { printf '%s\n' "$VERDICT" | grep -q 'first hash mismatch -1'; }
 
-record 1 3 rec-on
+record 1 4 rec-on
 replay "$WORK/rec-on/s.rec" 0 replay-on
 reproduced || fail "a recording made with the text under the picture, on a config with it over the picture: ${VERDICT:-no summary}"
 replay "$WORK/rec-on/s.rec" 0 replay-own --replay-own-settings
@@ -166,4 +170,4 @@ grep -q 'predates PictureText: replaying at its value from before, 0' "$WORK/rep
     fail "a recording without the setting is not replayed at its value from before"
 reproduced || fail "a recording from before the setting, on a config with it on: ${VERDICT:-no summary}"
 
-pass "the picture is whole above the box at 640x480, 1280x720 and 1920x1080; recordings replay with the layout they were made with"
+pass "the picture is whole above the box at 1280x720 and 1920x1080, and as it was at 640x480; recordings replay with the layout they were made with"
