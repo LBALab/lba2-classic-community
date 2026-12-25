@@ -14,7 +14,8 @@ techniques, sections 1 to 6, the answer is nothing: they stay as they are. A bug
 though runs use it, section 7, is fixed under a switch that gives it back: **Fix retail exploits**,
 in Options → Advanced options → More options. It is on by default. **Set it to No for a run**
 (`fix_exploits 0` in the console, `ExploitFixes: 0` in `lba2.cfg`), and the trick works as in the
-original with every other fix still on.
+original with every other fix still on. Section 8 is not a trick, and has a row under **Fix retail
+bugs**.
 
 **Attribution.** The French comments quoted below are from the original Adeline codebase and
 reflect the 1990s team, not this community, following the practice in
@@ -287,6 +288,17 @@ were not run on the 1997 builds; the clips on #926 show the Holomap one in the C
 the Save menu one in the Activision Windows build. The overflow itself is held both ways by
 [tests/automation/test_exploit_magic_overflow.sh](../tests/automation/test_exploit_magic_overflow.sh),
 which reaches it with long frames, not with either method's timing.
+
+## 8. A crossing between outdoor scenes covers a brick for free
+
+**Kept by `fix_outdoor_crossing` set to 0**, or by Fix retail bugs set to No.
+
+The original holds Twinsen half a brick inside the edge of an outdoor scene (`DoAnimExt` in
+[SOURCES/EXTFUNC.CPP](../SOURCES/EXTFUNC.CPP)) and puts him half a brick inside the next one
+(`GereZoneChangeCube` in [SOURCES/OBJECT.CPP](../SOURCES/OBJECT.CPP)). The brick between, 512
+units, takes no time. **Fix retail bugs** has him walk it, and a crossing at a Sporty run then takes a
+sixth of a second longer. The original also takes him up to a brick to the side at eight of the edges, and
+between scenes 97 and 99 it moves him up or down too; with the fix he keeps his place.
 
 ## What is here that is not on the internet
 

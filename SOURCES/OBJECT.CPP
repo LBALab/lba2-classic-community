@@ -7,7 +7,7 @@
 #include "DEMO_SEED.H"
 #include "FOLLOWCAM.H" /* FollowCamera: camera zones re-aim the Auto camera; the interior follow's cuts */
 #include "RECORD.H"    /* Record_SeedHook: the boot scene load's seed on a replay */
-#include "RETAILFIX.H" /* RetailFix_On (DoDir: the Super Jetpack's turn coming down) */
+#include "RETAILFIX.H" /* RetailFix_On (DoDir: the Super Jetpack's turn coming down; the edge between outdoor scenes) */
 #include "SAVEGAME.H"
 #include "SCENEKEEP.H" /* SceneKeep, SCENE_KEEP_MAX: scenes kept as they were left (#538) */
 #include "ZONE_GEOM.H" // ZonePointInBox -- single source of truth for the zone box test
@@ -7424,6 +7424,15 @@ S32 GereZoneChangeCube(T_OBJET *ptrobj, T_ZONE *ptrz) {
                 NewPosX = ptrz->Info0 + X0;
             if (flagz)
                 NewPosZ = ptrz->Info2 + Z0;
+
+            /* fix_outdoor_crossing (#707): the scene over the edge lies beside this
+               one, and he keeps his place in the world. The zone's own arrival is
+               half a brick in, and on eight of the edges up to a brick to the side. */
+            if ((!flagx OR !flagz)AND RetailFix_On(RETAIL_FIX_OUTDOOR_CROSSING)) {
+                NewPosX = flagx ? x : HeroOutX;
+                NewPosY = y;
+                NewPosZ = flagz ? z : HeroOutZ;
+            }
 
             ptrobj->Obj.Beta += newbeta;
             ptrobj->Obj.Beta &= 4095;

@@ -12,6 +12,11 @@
 extern S32 FlagHeroOutX; // Twinsen sort du cube en X
 extern S32 FlagHeroOutZ; // Twinsen sort du cube en Z
 
+/* fix_outdoor_crossing (#707): where the step past that edge ends in the scene
+   beyond it. Set with the flag. */
+extern S32 HeroOutX;
+extern S32 HeroOutZ;
+
 /*──────────────────────────────────────────────────────────────────────────*/
 // Game
 //▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀

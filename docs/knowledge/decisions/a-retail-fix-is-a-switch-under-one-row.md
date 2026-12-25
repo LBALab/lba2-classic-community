@@ -56,7 +56,7 @@ A port bug (the original was right and the port broke it) and a port difference 
 - **Undoing what a fix wrote.** A fix that sets game state leaves it in the save; switching the fix off changes the rules from then on.
 - **Removing a retail fix's switch.** Baking a fix in would make the original unreachable for that bug, which is a change to Principle 3 to make on its own, not a tidy-up.
 
-What could reopen it: a fix whose original path cannot be kept alive next to the new one at reasonable cost, such as a large second code path (the outdoor crossing, #707), or a player-facing request for per-fix control in the menu.
+What could reopen it: a fix whose original path cannot be kept alive next to the new one at reasonable cost, such as a large second code path, or a player-facing request for per-fix control in the menu.
 
 [^issue]: Issue 760 on origin, the five questions and the shape agreed in its comments.
 [^pr]: Pull request 759 on origin, `DoFoundObj` in INVENT.CPP and its fixture.
