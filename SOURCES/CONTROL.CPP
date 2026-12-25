@@ -928,6 +928,7 @@ int Control_Begin(void) {
        and WITHOUT Control_End follows the setup-failure path directly below, and for the
        same reason it gives: artifacts written from a game that never loaded are plausible
        artifacts of the wrong scene. */
+    Record_ArmedReplaySettings();
     if (!s_load_name) {
         const char *snap = NULL;
         switch (Record_ArmedReplayLoad(&snap)) {
@@ -3036,6 +3037,64 @@ static void uncarried_set(S32 i, S32 v) {
     }
 }
 
+/* The camera has more of it, on one line known by position: whether something other than
+   the player set its pitch, whether it has already been recentred for the hidden hero, and
+   what the Auto camera eases from (FollowCam_UnsavedState). None of it is in the digest,
+   and all of it decides the angles that are: a load gives the replay the recording's view,
+   and without these the first frame drawn after it moves that view another way.
+
+   Apart from the table above because a recording may have the five and not these. Then
+   nothing is installed and the camera starts from this run's.
+
+   CAMERA_MAX of the longest numbers have to fit the 640 characters a header line is read
+   back with. */
+#define CAMERA_KEY "state.camera="
+#define CAMERA_MAX 48
+static S32 s_cameraSaved[CAMERA_MAX];
+static S32 s_cameraHeld = 0; /* how many of them */
+
+static S32 *camera_slot(S32 i) {
+    switch (i) {
+    case 0:
+        return &FlagCameraForcee;
+    case 1:
+        return &TestNumObjFollow;
+    default:
+        return i < CAMERA_MAX ? FollowCam_UnsavedState(i - 2) : NULL;
+    }
+}
+
+static S32 camera_write(char *out, size_t n) {
+    S32 v[CAMERA_MAX];
+    S32 count;
+
+    for (count = 0; camera_slot(count) != NULL; count++)
+        v[count] = *camera_slot(count);
+    return RecFmt_WriteList(out, n, v, count, CAMERA_KEY);
+}
+
+static void camera_install(const char *hdr) {
+    S32 want[CAMERA_MAX];
+    S32 count, i;
+
+    if (s_cameraHeld)
+        return;
+    count = RecFmt_ReadList(hdr, CAMERA_KEY, want, CAMERA_MAX);
+    for (i = 0; i < count && camera_slot(i) != NULL; i++) {
+        s_cameraSaved[i] = *camera_slot(i);
+        *camera_slot(i) = want[i];
+    }
+    s_cameraHeld = i;
+}
+
+static void camera_restore(void) {
+    S32 i;
+
+    for (i = 0; i < s_cameraHeld; i++)
+        *camera_slot(i) = s_cameraSaved[i];
+    s_cameraHeld = 0;
+}
+
 S32 Control_WriteUncarried(char *out, size_t n) {
     size_t at = 0;
     S32 i;
@@ -3047,13 +3106,14 @@ S32 Control_WriteUncarried(char *out, size_t n) {
             return 0;
         at += (size_t)wrote;
     }
-    return 1;
+    return camera_write(out + at, n - at);
 }
 
 S32 Control_InstallUncarried(const char *hdr) {
     S32 want[UNCARRIED_COUNT];
     S32 i;
 
+    camera_install(hdr);
     if (s_uncarriedHeld)
         return 1;
     /* All or nothing. A file from before these lines existed carries none of them, and
@@ -3075,6 +3135,7 @@ S32 Control_InstallUncarried(const char *hdr) {
 void Control_RestoreUncarried(void) {
     S32 i;
 
+    camera_restore();
     if (!s_uncarriedHeld)
         return;
     for (i = 0; i < UNCARRIED_COUNT; i++)
@@ -3122,8 +3183,14 @@ static void Control_WarnRetiredSettings(const char *hdr) {
    the header carried every row has only the first case, and says so with
    SETTING_ABSENT_BEFORE (SETTINGS.H): its value from before is borrowed instead.
 
+   A replay asks before its load, which reads the settings, and again where it begins, for
+   what a console command has changed in between. A row that already has its value is
+   passed over, so the second time says nothing where nothing has changed.
+
    --replay-own-settings skips this, for the sweeps that find which settings a replay
    turns on, which work by changing one on the replay side. */
+static S32 s_retiredWarned = 0; /* once for a replay */
+
 S32 Control_InstallSettings(const char *hdr) {
     const T_SETTING *table;
     S32 count;
@@ -3143,6 +3210,8 @@ S32 Control_InstallSettings(const char *hdr) {
                 if (s->absent != SETTING_ABSENT_BEFORE)
                     continue;
                 mine = *s->value;
+                if (Settings_BorrowedAbsent(s) && mine == Settings_Coerce(s, s->before.value))
+                    continue;
                 if (!Settings_BorrowAbsent(s)) {
                     fprintf(stderr, "[rec] this recording predates %s, but its value from before could not be "
                                     "borrowed; the replay runs on yours (%d)\n",
@@ -3168,11 +3237,14 @@ S32 Control_InstallSettings(const char *hdr) {
             borrowed++;
         }
     }
-    Control_WarnRetiredSettings(hdr);
+    if (!s_retiredWarned)
+        Control_WarnRetiredSettings(hdr);
+    s_retiredWarned = 1;
     return borrowed;
 }
 
 void Control_RestoreSettings(void) {
+    s_retiredWarned = 0;
     Settings_ReturnBorrowed();
 }
 
@@ -3223,7 +3295,9 @@ S32 Control_DescribeState(char *out, size_t n) {
    borrowing happens once and is restored on the one path.
 
    Measured, a save restores everything the state digest covers except the position and
-   heading of actors that were moving, which are re-derived from their scripts on load. */
+   heading of actors that were moving, which are re-derived from their scripts on load. What
+   the camera's angles become on the first frame after the load is not only the save's to
+   say (Control_WriteUncarried). */
 /* The save context is the player's name, the path and the format version. Writing a
    save anywhere but "here" means borrowing all three, and so does driving a load, so the
    borrow lives in one place with one saved copy. Not reentrant on purpose: nothing here

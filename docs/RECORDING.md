@@ -419,6 +419,7 @@ wrong.
 | UI release latch | `input.menu_suppressed` carries directions suppressed until release, so starting replay does not discard an unsuppressed first UI press |
 | UI input samples | From format 17, poll flag `0x10` carries one byte when fixed UI directions or console isolation change. This preserves held directions hidden from the gameplay key stream while the console is open, including its closing frame; replay keeps them suppressed until release |
 | A savegame at each end | Where the session started, and where it finished. Both inside the file |
+| What no savegame holds of the state it began in | The `state.` lines: the open modal's, the fade's, and what the camera remembers between two frames |
 | An FNV-1a digest of simulation state, per tick | Scene, hero, camera, the other actors, the open modal, and all 336 script variables |
 | A keyframe of named state, every 32 ticks | The digest says *when* a replay stopped matching; this says *what* moved |
 | Every value the digest mixes, per tick, with `--record-telemetry` or `rec start verbose` | The keyframe names 23 fields. This names all of them, so a divergence in another actor or a script variable is named too |
@@ -624,13 +625,18 @@ passed. A replay made to diverge deliberately reports the same divergence either
 
 The limits below are unaffected by it.
 
-**A deep exterior save can diverge at tick 0, and `--load` is not what decides it.** The camera
-fields the digest mixes -- `BetaCam` and `VueOffsetX/Y/Z` -- come out differently from the
-recorder's own deferred reload than from a cold load of the same savegame bytes, so a recording
-made mid-session in a deep exterior scene reports a tick 0 mismatch in them and never converges
-(issue #642). It fires whether or not the replay is given a `--load`, and an early-game save does
-not show it, which is why the shipped fixtures never see it. Nothing in the file is wrong: the same
-bytes read two ways.
+**The camera remembers what no savegame holds, so the file carries it.** A load gives a replay the
+recording's view, and the first frame after it works on from there with what the camera remembered
+from before the load: whether something other than the player set its pitch, whether it has already
+been recentred for a hero hidden behind the scenery, and what the Auto camera eases from (the
+player's zoom, the yaw it is turning to, the ground lift, the last view it showed). A replay that
+starts on its own turns the same view another way: at tick 0 in `AlphaCam` and `VueOffsetX/Y/Z` with
+the hero behind something, or some dozens of ticks in, by the unit an ease had left over (issue
+#642). The world hash matches throughout, since all of this is the view's.
+
+The header's `state.camera` line holds those values, and a replay installs them where it begins and
+gives the run its own back when it ends. A recording made before that line has none of them and is
+replayed on this run's, so its view hash can differ where nothing else does.
 
 **Some settings have to match, and they are not in the save, so a replay borrows them.** Left to
 the live config, a setting edited between recording and replay reads as the simulation diverging.
@@ -681,11 +687,16 @@ way it borrows the key tables, and says so as it starts, by the key the player w
 [rec] borrowed for this replay: settings.MouseSensitivityX=4 (yours: 8, given back when it ends)
 ```
 
+It borrows them before it loads the state the recording began from, because the load places the
+camera under them: with the hero behind the scenery the classic camera's search writes a steeper
+pitch over the savegame's, and the Auto camera leaves that search out. It looks again where the
+replay begins, for a setting a console command changed in between.
+
 The player's values come back when the replay ends, however it ends, and `lba2.cfg` is never
 written with a borrowed one: the cfg writer persists the value it is to give back, and on the way
 out the recorder's exit handler returns the borrow before the one that writes the cfg runs.
 `DetailLevel` re-derives rain and shadows when it is borrowed and when it is given back, because
-`MainLoop` derives them once on entry and the replay starts after that.
+`MainLoop` derives them once on entry and a `rec play` starts after that.
 
 `--replay-own-settings` replays on the live config instead, and reports the differences without
 borrowing them:
@@ -890,9 +901,10 @@ game is concerned.
 
 | Layer | What it covers |
 |---|---|
-| `tests/record_format` | Header field lookup and binding round trips. Host test, no retail data, runs in CI |
+| `tests/record_format` | Header field lookup, and binding and camera-list round trips. Host test, no retail data, runs in CI |
 | `tests/automation/test_record_replay.sh` | A real engine records and replays, with and without a tick budget, and with verbose telemetry. Needs retail data, so it does not run in CI |
 | `tests/automation/test_record_analog.sh` | The mouse and the stick round trip: the file carries the input at the poll it happened, and beats a device moving under the replay. Needs retail data and the exterior corpus save |
+| `tests/automation/test_record_camera.sh` | A session's camera from its first tick, replayed in a folder with the default settings: the Auto camera after the player zoomed it, the classic one with the hero behind the scenery, and a recording from the command line; and a file without `state.camera`. Needs retail data and the exterior corpus save |
 | `tests/automation/test_record_present.sh` | Pad and mouse presence round trip, in the header and in the stream, against a replaying machine with the opposite. Needs retail data |
 | `tests/automation/test_record_input_device.sh` | The device flag round trips in both halves, a control says the arm measures the flag rather than the screen, and a committed pre-field recording still does what it did. Needs retail data and a save fixture |
 
