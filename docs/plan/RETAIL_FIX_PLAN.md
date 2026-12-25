@@ -19,10 +19,10 @@ bug. Evidence for "the original does this" comes from a 90s build or the 1997 so
   its default, or when the cfg says Custom.
 - Yes and No never overwrite the per-fix settings, so going back to Custom brings them back.
 - Recordings carry the row and every fix's setting.
-- No setting for: #511 (it restored retail behaviour), #745 (goes back to the CD release's
-  behaviour), fixes that only change what is seen or heard, and fixes where the original had no
-  defined result to go back to (memory corruption). See "What the backlog needs" for where that
-  line falls.
+- No setting for: #511 (it restored retail behaviour), #745's slide along forbidden ground (goes
+  back to the CD release's behaviour), fixes that only change what is seen or heard, and fixes
+  where the original had no defined result to go back to (memory corruption). See "What the
+  backlog needs" for where that line falls.
 - The "Retail rules" watermark and presets are later work (presets with #733).
 
 ## Where it fits
@@ -84,6 +84,8 @@ booting anything.
 | `RetailFixSharedClover` | `fix_shared_clover` | TRUTHY | 1 | 0..1 | 0 | yes | retail fix: permanent (#751, added later) |
 | `RetailFixJetpackTurn` | `fix_jetpack_turn` | TRUTHY | 1 | 0..1 | 0 | yes | retail fix: permanent (#748, added later) |
 | `RetailFixBazaarHolomap` | `fix_bazaar_holomap` | TRUTHY | 1 | 0..1 | 0 | yes | retail fix: permanent (the Desert bazaar's holomap, added later) |
+| `RetailFixStairWall` | `fix_stair_wall` | TRUTHY | 1 | 0..1 | 0 | yes | retail fix: permanent (#818, added later) |
+| `RetailFixOutdoorCorner` | `fix_outdoor_corner` | TRUTHY | 1 | 0..1 | 0 | yes | retail fix: permanent (#745, added later) |
 | `RetailFixes` | `fix_retail` | OR_DEFAULT | 1 | 0..2 | 0 | yes | master: permanent |
 
 - cfg keys follow the cfg's CamelCase and cvars the console's prefix_snake, as every other row
@@ -210,6 +212,7 @@ alone does not decide it.
 | #746 | running jump lost after a scene change or load | fix | one check, once the cause is known |
 | #748 | Super Jetpack cannot turn while descending | fix | one check: the descent anim (`GEN_ANIM_ARRIMAGE`) turns despite its `ANIM_MASTER_ROT` |
 | - | the magic overflow: the Protective spell's drain wraps the magic points round | exploit fix (decided 2026-12-23) | one check: the drain stops at 0 (EXTRA.CPP), under `fix_exploits` |
+| #818 | stuck between an indoor stairway and the wall | fix | one check in DoAnim: a step into the wall from a slope goes along it. The strip stays reachable; pushing Twinsen out of it (the issue's solution B) would be an exploit fix |
 | #423 | Discreet mode: rotation snaps on release | fix | one check; either suggested fix changes heading, so changes play |
 | #749 | some penguin pickups set the count to 1 | fix | game-data fix, below: an override at the opcode (RETAILSCRIPT.CPP) |
 | #750 | Wannie mines clover box respawns | fix | game-data fix, below: an override at the opcode (RETAILSCRIPT.CPP) |
@@ -218,7 +221,7 @@ alone does not decide it.
 | #600 | Distance2D/3D overflow | port bug | not retail: restore the original, no setting (below) |
 | #707 | one-brick skip at an outdoor scene boundary | fix (decided 2026-10-19) | two code paths, below |
 | #538 | NPCs respawn on every outdoor crossing | enhancement (decided 2026-10-19) | two code paths, below: `scene_keep` |
-| #745 | catching on wall corners | port difference | the 1997 CD release does not catch; lba2cc follows the 2022 release's regression, so the fix restores the original, no setting |
+| #745 | catching on wall corners | port bug and fix | the slide along forbidden ground was a port bug (#786), restored with no setting; at the corners of decor and along cliffs the 1997 code catches too: a step refused in DoAnimExt is taken along one axis (EXTFUNC.CPP) |
 | #735, #144 | texture swim, terrain seams | display option | not `fix_` |
 | #498, #59 | the bat's path, lava rock collision | unknown | no confirmed cause or retail check yet |
 
@@ -316,7 +319,7 @@ at, and docs/CONFIG.md gets a "Retired settings" section.
 
 ## Out of scope
 
-- #745 (no setting; the CD release's behaviour), #511 (restored retail).
+- #745's slide along forbidden ground (no setting; the CD release's behaviour), #511 (restored retail).
 - The watermark (EPmager's point 4), and presets (#733, which will reuse the same "show the
   match, or Custom" idea). A later Original preset is `settings_before` over everything, with
   this master at No.

@@ -143,8 +143,10 @@ suite still passes, since CI cannot say so.
 | [test_res_switch_dialog.sh](test_res_switch_dialog.sh) | small | Resolution confirmation: timeout reverts; held D-pad navigation cannot activate jetpack or advance gameplay time after confirmation. | save fixture |
 | [test_res_switch_movie.sh](test_res_switch_movie.sh) | medium | A movie goes on at the new size when `resolution` changes it while it plays. | save fixture |
 | [test_retail_bazaar_holomap.sh](test_retail_bazaar_holomap.sh) | medium | The holomap bought at the White Leaf Desert bazaar must work, and stay sold. | - |
+| [test_retail_outdoor_corner.sh](test_retail_outdoor_corner.sh) | medium | Outdoors, Twinsen must slide past the corners of decor and along cliffs, not catch on them (#745). | - |
 | [test_retail_penguin_pickups.sh](test_retail_penguin_pickups.sh) | medium | Three Meca-Penguins found lying about must add one to the count, not set it to one (#749). | - |
 | [test_retail_shared_clover.sh](test_retail_shared_clover.sh) | medium | The clover boxes in the hideout under Celebration and in Island CX's secret passage must each be had once (#751). | - |
+| [test_retail_stair_wall.sh](test_retail_stair_wall.sh) | medium | Between an indoor stairway and the wall, Twinsen must slide along the wall as on the stairs' other side (#818). | - |
 | [test_ring_off_is_gone.sh](test_ring_off_is_gone.sh) | big | With the Auto camera off, none of its settings changes anything: the game, the camera or the picture. | - |
 | [test_ring_watch_not_play.sh](test_ring_watch_not_play.sh) | big | With the Auto camera on, flipping any of its settings changes how a run is seen, never what happens in it. | - |
 | [test_save_auto_name_refresh.sh](test_save_auto_name_refresh.sh) | big | Overwriting a save with an automatic name gives it a fresh one. | save fixture |
