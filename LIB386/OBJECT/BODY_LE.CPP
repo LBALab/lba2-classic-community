@@ -19,7 +19,7 @@ static S32 SectionFits(S32 off, S32 count, S32 recsize, S32 size) {
     return off >= BODY_HEADER_SIZE && count >= 0 && count <= (size - off) / recsize;
 }
 
-static S32 PolyRecordSize(U16 type) {
+S32 ObjectPolySize(U16 type) {
     if (type & (1 << 14)) // environment mapped
         return 16;
     if ((type & 0xFF) <= 7) // flat, gouraud, dither and the like
@@ -63,7 +63,7 @@ void ObjectBodyFromLE(void *body, S32 size) {
         const S32 nb = ReadLE_U16(b + off + 2);
         FromLE16InPlace(b + off, 2);
         FromLE32InPlace(b + off + 4, 1);
-        const S32 bytes = nb * PolyRecordSize(type);
+        const S32 bytes = nb * ObjectPolySize(type);
         off += 8;
         if (bytes > end - off)
             return;
