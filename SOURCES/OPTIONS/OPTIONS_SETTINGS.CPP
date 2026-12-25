@@ -260,6 +260,7 @@ static const Field kFields[] = {
     {"FollowCamZoneReturn",           RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.13.0"},
     {"FollowCamZoneAnchor",           RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.13.0"},
     {"FollowCamZoneHeight",           RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.14.0"},
+    {"FollowCamZoneRelease",          RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.14.0"},
     {"FollowCamWorldAnchor",          RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.13.0"},
     {"FollowCamWorldReturn",          RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.13.0"},
     {"FollowCamEaseMs",               RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.13.0"},

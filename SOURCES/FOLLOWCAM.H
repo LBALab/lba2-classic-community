@@ -121,8 +121,22 @@ extern void FollowCamResetToView(void);
  * and with `zoom` the re-sync above, which puts his zoom back as well (the key and
  * the pad's button; the mouse's leaves it). With cam_center_blend_ms on, the frame
  * then blends to the new view from the one on screen, from the next update on. At
- * 0, and indoors, it is a cut. */
+ * 0, and indoors, it is a cut.
+ *
+ * In the box of a scripted shot it also releases the shot, where
+ * FollowCamCanRelease says so. One that holds the view and is not released keeps
+ * it, and the call does nothing. */
 extern void FollowCamCenterView(S32 zoom);
+
+/* cam_zone_release. TRUE while the followed object is in the box of a scripted
+ * shot that has fired and Center camera would take the view back from it. */
+extern S32 FollowCamCanRelease(void);
+
+/* cam_zone_release. Whether the camera zone with these Info7 flags is one Center
+ * camera took the view back from: it is passed over until he leaves its box, or a
+ * script arms it again. FALSE with the setting off, and wherever the Auto camera
+ * does not have the view outdoors. */
+extern S32 FollowCamShotReleased(S32 flags);
 
 /* Adopt the current BetaCam as the rotation target, for a caller that has just
  * set BetaCam itself (the quarter-turn camera key). Skipping this leaves the
@@ -286,6 +300,7 @@ extern S32 FollowCamHoldAngle;            /* hold manual rotation, no auto-recen
 extern S32 FollowCamZoneReturn;           /* give a shot's yaw and pitch back on leaving its box (cvar cam_zone_return) */
 extern S32 FollowCamZoneAnchor;           /* hold a latching shot's world yaw while inside its box (cvar cam_zone_anchor) */
 extern S32 FollowCamZoneHeight;           /* keep a lent shot's eye height: aim above the hero, floor under the eye (cvar cam_zone_height) */
+extern S32 FollowCamZoneRelease;          /* Center camera takes the view back from a shot until he leaves its box (cvar cam_zone_release) */
 extern S32 FollowCamWorldAnchor;          /* hold the camera's world yaw while the hero turns (cvar cam_world_anchor) */
 extern S32 FollowCamWorldReturn;          /* cam_world_anchor with cam_hold_angle 0: units walked that pace the return behind the hero (cvar cam_world_return) */
 extern S32 FollowCamEaseMs;               /* time constant of the yaw's ease behind the hero, ms; 0 = per-frame lerp (cvar cam_ease_ms) */

@@ -7505,11 +7505,16 @@ void CheckZoneSce(T_OBJET *ptrobj, U8 numobj) {
                          * It still counts as found, and shadows the camera zones
                          * after it in the list as it does when it fires. */
                         S32 steering = FollowCamZoneSkip AND FollowCamera AND !CinemaMode AND ptrobj->Move == MOVE_MANUAL;
+                        /* cam_zone_release: so is one Center camera took the
+                         * view back from, of either kind, and it counts as
+                         * found for the same reason. */
+                        S32 released = FollowCamShotReleased(ptrz->Info7);
 
-                        if (((ptrz->Info7 & ZONE_OBLIGATOIRE)
-                                 OR(CubeMode == CUBE_INTERIEUR)
-                                     OR(!(ptrz->Info7 & ZONE_ACTIVE) AND AllCameras AND !steering))) {
+                        if (!released AND((ptrz->Info7 & ZONE_OBLIGATOIRE)
+                                              OR(CubeMode == CUBE_INTERIEUR)
+                                                  OR(!(ptrz->Info7 & ZONE_ACTIVE) AND AllCameras AND !steering))) {
                             SetZoneCamera(ptrz);
+                            ptrz->Info7 &= ~(ZONE_RELEASED);
                             ptrz->Info7 |= ZONE_ACTIVE;
                         }
 
@@ -7518,8 +7523,9 @@ void CheckZoneSce(T_OBJET *ptrobj, U8 numobj) {
                          * applied, which for a zone that fires once is the
                          * first one; this says it for as long as he stays. A
                          * zone left unfired because scenario cameras are off
-                         * never becomes active, so it does not count. */
-                        if (ptrz->Info7 & ZONE_ACTIVE)
+                         * never becomes active, so it does not count. Nor does
+                         * a released one: the view there is the Auto camera's. */
+                        if ((ptrz->Info7 & ZONE_ACTIVE) AND !released)
                             FollowCamInShotBox = TRUE;
 
                         foundcamera = TRUE;

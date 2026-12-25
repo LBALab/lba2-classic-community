@@ -38,6 +38,7 @@ extern S32 GfxDitherShading;
 
 #include <SVGA/SCREEN.H>
 #include <SYSTEM/KEYBOARD_KEYS.H>
+#include <SYSTEM/MOUSE.H>
 #include "FOLLOWCAM.H"
 #include "FOLLOWCAM_CFG.H"  /* the *_DEFAULT tunables, read and written by the cfg below */
 #include "FOLLOWCAM_MATH.H" /* FollowCamIsoStep: one frame of the interior follow */
@@ -1582,7 +1583,8 @@ restartloop:
 
             if (Input & I_RETURN) /* recentre sur perso */
             {
-                if (!CameraZone /* si pas camera forcée */
+                if ((!CameraZone /* si pas camera forcée */
+                         OR FollowCamCanRelease())
                         AND !CinemaMode) {
                     SaveTimer();
 
@@ -1960,6 +1962,13 @@ restartloop:
          * zones and whose houses are interiors. */
         if (CinemaMode OR !FollowCamera)
             FollowCamForgetLoan();
+
+        /* The mouse's Center camera button, while a shot holds the view.
+         * GereExtKeys reads it otherwise, and is not called then. */
+        if (CameraZone AND FlagMouseCamera AND(Click & 4) AND FollowCamCanRelease()) {
+            FollowCamCenterView(FALSE);
+            FirstTime = AFF_ALL_FLIP;
+        }
 
         if (!CameraZone) {
             if (!CinemaMode) {
