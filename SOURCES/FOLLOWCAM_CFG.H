@@ -249,6 +249,12 @@
  * outdoors, and so does the hidden-hero recentre for as long as the extra is
  * still on its way up. On by default. cvar cam_obstruct. */
 #define FOLLOW_CAM_OBSTRUCT_DEFAULT 1
+/* The search tests the boxes round the scenery, and most of the box round a lamp
+ * post, a palm or a thin tower is air. Its answer for scenery is followed only
+ * where the scenery itself covers more of the hero than this (FOLLOWCAM_COVER.H),
+ * in percent, or would were he a third of his width to either side: a wall he is
+ * about to go behind is looked over before it hides him. */
+#define FOLLOW_CAM_COVER_SHARE 50
 #define FOLLOW_CAM_OBSTRUCT_EASE 10 /* extra-pitch lerp divisor (higher = lazier ease) */
 /* The same while the hero is drawn fully hidden (cvar cam_obstruct_hurry). Lower
  * shows him sooner and tilts harder to do it, and 1 is a cut. The default is

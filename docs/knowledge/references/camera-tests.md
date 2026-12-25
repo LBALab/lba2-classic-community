@@ -15,6 +15,9 @@ sources:
   - id: camlib
     resource: ../../../tests/automation/camlib.sh
     title: camlib.sh, the trace table and CAM_PLAIN
+  - id: cover-test
+    resource: ../../../tests/camera/test_followcam_cover.cpp
+    title: How much of the hero scenery stands in front of
   - id: model
     resource: ../../../tests/automation/test_camzone_model.sh
     title: The two shapes of a camera zone
@@ -32,6 +35,7 @@ In CI, no retail data:
 
 - `tests/camera/test_followcam_math.cpp` covers the arithmetic in `FOLLOWCAM_MATH.H`: the angle rule and its inverse, the shortest-way-round difference, the per-update lerp, the clock-paced ease step and the blend weights.[^math-test]
 - `scripts/ci/check-settings-before.py` refuses a `cam_` setting row that does not say its value from before; it checks the source, not behaviour.[^check]
+- `tests/camera/test_followcam_cover.cpp` covers the geometry in `FOLLOWCAM_COVER.H`: a post half as wide as the hero never covers enough of him to be looked over, a wall does, and the spots a polygon covers agree with its outline in the picture.[^cover-test]
 
 Local, a real engine headless, retail data required, in no CI workflow: the `test_*cam*.sh` fixtures in `tests/automation`, listed with what each pins in [docs/TESTING.md](../../TESTING.md) section 8. `camlib.sh` turns a run's `camtrace` into a per-frame table so a fixture asserts on the shape of a motion, and most start from `CAM_PLAIN` and switch on the behaviour they measure.[^testing][^camlib] Two of them are cited as evidence by concepts here:
 
@@ -44,6 +48,7 @@ What none of them pins: feel. The camera's later behaviours were each judged by 
 
 [^math-test]: [tests/camera/test_followcam_math.cpp](../../../tests/camera/test_followcam_math.cpp), the test functions.
 [^check]: [scripts/ci/check-settings-before.py](../../../scripts/ci/check-settings-before.py), the file comment.
+[^cover-test]: [tests/camera/test_followcam_cover.cpp](../../../tests/camera/test_followcam_cover.cpp), the test functions.
 [^testing]: [docs/TESTING.md](../../TESTING.md), "8. Camera fixtures".
 [^camlib]: [tests/automation/camlib.sh](../../../tests/automation/camlib.sh), `CAM_PLAIN`.
 [^model]: [tests/automation/test_camzone_model.sh](../../../tests/automation/test_camzone_model.sh), the header comment.

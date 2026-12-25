@@ -82,6 +82,7 @@ suite still passes, since CI cannot say so.
 | [test_followcam_recenter.sh](test_followcam_recenter.sh) | small | The classic camera (cam_hold_angle 0) drifts back behind the hero after a manual pan, but only once he is walking and only after a grace window. | - |
 | [test_followcam_release.sh](test_followcam_release.sh) | small | Letting go of the stick should ease the camera to a stop, not halt it from full speed. | - |
 | [test_followcam_scene_carry.sh](test_followcam_scene_carry.sh) | medium | Arriving in an outdoor scene: with cam_scene_carry on, the Auto camera starts behind the hero with the pitch the player had, and with his pan unless he came out of a building. | - |
+| [test_followcam_thin.sh](test_followcam_thin.sh) | medium | With cam_obstruct on, the Auto camera looks over a building the hero goes behind, and not over a street lamp that leaves him in plain sight. | - |
 | [test_followcam_tracking.sh](test_followcam_tracking.sh) | medium | What the player asks the camera for is what the camera should do: hold the stick at a given orbit speed and, once the lerp has caught up, the camera turns at that speed. | - |
 | [test_followcam_world_anchor.sh](test_followcam_world_anchor.sh) | big | cam_world_anchor: the Auto camera holds a direction in the world instead of an offset from the hero's facing. | - |
 | [test_found_obj_held_walk.sh](test_found_obj_held_walk.sh) | medium | A direction held through the found-object popup must still move the hero afterwards (#747). | - |
