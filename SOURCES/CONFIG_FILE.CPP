@@ -14,6 +14,7 @@
 #include "GAMEMENU.H"        /* SetDetailLevel, MenuSystemChoice */
 #include "GAMEMENU_MOUSE.H"  /* MenuMouse_Changed */
 #include "KEY_NAMES.H"
+#include "MESSAGE.H"       /* PictureText, where the dialogue pictures' text goes */
 #include "INPUT.H"         /* Read/WriteInputConfig, Read/WriteGamepadConfig, ReadConfigKey */
 #include "JOYSTICK.H"      /* JoystickDeadzone */
 #include "MOUSE_CAPTURE.H" /* MouseConfine */
@@ -328,6 +329,12 @@ static const T_SETTING BootSettings[] = {
        size. */
     {"PictureSize", NULL, "gfx_picture_size", &PictureSize, SETTING_OR_DEFAULT, 1, 0, 1, NULL, NULL, NULL, NULL,
      "Size of the pictures shown with dialogue: 0 original size (640x480, centred), 1 fit to screen",
+     SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
+    /* Where the text of a script's picture goes (MESSAGE.H, #946). Recorded:
+       under the picture it has other pages than over it. A recording without it
+       predates the setting and replays with the text over the picture. */
+    {"PictureText", NULL, "gfx_picture_text", &PictureText, SETTING_OR_DEFAULT, 0, 0, 1, NULL, NULL, NULL, NULL,
+     "Text of the pictures shown with dialogue: 0 over the picture, 1 in a box under it",
      SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
     /* The port's own clock, part of the core: 0, the 1997 per-frame clock,
        breaks the game at high refresh rates, so it has no value from before. */

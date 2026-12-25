@@ -61,8 +61,11 @@ U32 Image_LoadCentered(const char *file, void *dest, S32 index);
    centred at 0, exactly as Image_LoadCentered; at 1, scaled nearest-neighbour
    by the largest uniform factor that fits the frame, then centred. Pixels
    outside that rectangle are left untouched, as Image_LoadCentered leaves
-   them. At 640x480 both are byte-identical to Image_LoadCentered. */
-U32 Image_LoadFitted(const char *file, void *dest, S32 index, S32 fitToFrame);
+   them. At 640x480 both are byte-identical to Image_LoadCentered. The frame
+   here is the first <rows> rows of <dest>, ModeDesiredY for all of it: a
+   picture with its text under it has only those above the text
+   (Dial_PictureRows). */
+U32 Image_LoadFitted(const char *file, void *dest, S32 index, S32 fitToFrame, S32 rows);
 
 /* Same as Image_LoadCentered but nearest-neighbour stretches the 640x480
    content to fill the entire (ModeDesiredX, ModeDesiredY) area of <dest>. */

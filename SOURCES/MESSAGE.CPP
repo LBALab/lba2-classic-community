@@ -109,6 +109,11 @@ U8 *PalOrg;
 #define INTER_LEAVE 2
 #define CODE_HARD_SPACE 42 // Space with unchangable size (7)
 
+/* The box under a script's picture (PictureWinDial). A line more than the
+   regular one's three: the museum's legend, a title and three names, is on one
+   page. */
+#define PICTURE_TEXT_LINES 4
+
 #define TIME_DELTA_CAR 20
 
 #define MAX_STACK 100 // ex 32!!!
@@ -131,6 +136,10 @@ static S32 DialMaxSize = ((623 - 8) - (16 + 8));
    black sidebars. Zero during normal gameplay → dialog uses the full width. */
 S32 Dial_Letterbox = 0;
 
+/* See MESSAGE.H. */
+S32 PictureText = 0;
+S32 Dial_UnderPicture = 0;
+
 /* See MESSAGE.H. Test-only override for GereFlagDial. */
 S32 Dial_ForceFlag = 0;
 
@@ -143,7 +152,7 @@ S32 Dial_ForceFlag = 0;
 static S32 DialLetterboxInset(void) {
     int w, h, x0, y0;
 
-    if (!Dial_Letterbox)
+    if (!Dial_Letterbox OR Dial_UnderPicture)
         return 0;
     Video_ComputePictureRect((int)ModeDesiredX, (int)ModeDesiredY, (int)PictureSize, &w, &h, &x0, &y0);
     return (S32)x0;
@@ -160,7 +169,7 @@ static S32 DialLetterboxInset(void) {
 static S32 DialLetterboxInsetY(void) {
     int w, h, x0, y0;
 
-    if (!Dial_Letterbox)
+    if (!Dial_Letterbox OR Dial_UnderPicture)
         return 0;
     Video_ComputePictureRect((int)ModeDesiredX, (int)ModeDesiredY, (int)PictureSize, &w, &h, &x0, &y0);
     return (S32)y0;
@@ -1530,6 +1539,22 @@ void NormalWinDial() {
     DialMaxSize = ((Dial_X1 - 8) - (Dial_X0 + 8));
 }
 /*-------------------------------------------------------------------------*/
+/* The box under a script's picture (Dial_UnderPicture): NormalWinDial's, taller
+   by the lines it has more. */
+static void PictureWinDial() {
+    NormalWinDial();
+    Dial_Y0 -= (PICTURE_TEXT_LINES - MaxLineDial) * INTER_LINE;
+    MaxLineDial = PICTURE_TEXT_LINES;
+}
+/*-------------------------------------------------------------------------*/
+/* See MESSAGE.H. */
+S32 Dial_PictureRows(void) {
+    if (!Dial_UnderPicture)
+        return (S32)ModeDesiredY;
+    PictureWinDial();
+    return Dial_Y0;
+}
+/*-------------------------------------------------------------------------*/
 void DemoWinDial() {
     S32 inset = DialLetterboxInset();
     Dial_X0 = inset - 6; // demo dialog bleeds 6 px past each edge of the active region
@@ -1639,6 +1664,12 @@ S32 GereFlagDial(S32 text) {
     if (FlagDial & DIAL_FUL) // FullScreen Message
     {
         BigWinDial();
+        FlagMessageShade = FALSE;
+    }
+
+    if (Dial_UnderPicture) // on the black: a picture's palette has no shades to draw a box with
+    {
+        PictureWinDial();
         FlagMessageShade = FALSE;
     }
 
@@ -1849,6 +1880,14 @@ void OpenDial(S32 text) {
 #endif
 }
 /*-------------------------------------------------------------------------*/
+/* The texts shown over a picture are laid out for the whole screen, with empty
+   lines ('@' on its own) between their paragraphs and before the first. In the
+   box under it they would take a page's lines, or a page of their own. */
+static void SkipEmptyLines() {
+    while (*PtDial == ' ' OR(*PtDial == '@' AND * (PtDial + 1) != 'P'))
+        PtDial++;
+}
+/*-------------------------------------------------------------------------*/
 void GetNextLine() {
     S32 dx, dd;
     S32 flag;
@@ -1858,6 +1897,9 @@ void GetNextLine() {
     *BufLine = 0;
     SizeSpace = INTER_SPACE;
     flag = 1; //     Justifie
+
+    if (Dial_UnderPicture)
+        SkipEmptyLines();
 
     //----- Retrait du texte si vignette Baldino ou Zoe en Radio...
     //      if (( FlagDial & DIAL_BIG ) AND ( FlagDial & DIAL_RAD ))
@@ -1914,6 +1956,9 @@ void GetNextLine() {
             break;
         PtDial++;
     }
+
+    if (Dial_UnderPicture) // the page ends with its last line, not an empty one
+        SkipEmptyLines();
 
     if (NbSpace)
         NbSpace--; // Ne doit jamais arrive :-]

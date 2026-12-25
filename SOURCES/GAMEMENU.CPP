@@ -5664,7 +5664,7 @@ S32 SlideShow(void) {
         // stale pixels (FadeToBlack only fades the palette). No-op at 640x480.
         // Fitted to the frame or at its own size (PictureSize, #429).
         memset(Log, 0, (size_t)ModeDesiredX * (size_t)ModeDesiredY);
-        Image_LoadFitted(tmpScrshotFilePath, Log, (n * 2), PictureSize);
+        Image_LoadFitted(tmpScrshotFilePath, Log, (n * 2), PictureSize, (S32)ModeDesiredY);
 
         // on peut pas afficher le logo LBA2 car il est dans la palette
         // du jeu
@@ -6139,6 +6139,10 @@ void EffectPcx(U8 numpcx, U8 *screen, U8 effect, U8 flagbcl) {
     S32 memoDialLetterbox = Dial_Letterbox;
     Dial_Letterbox = 1;
 
+    /* The rows the picture is put in: the whole frame's, or those above its
+       text (EffectPcxMess, PictureText). */
+    const S32 rows = Dial_PictureRows();
+
     SaveTimer();
 
     numpcx *= 2; // car il y a les palettes intercalées
@@ -6167,7 +6171,7 @@ void EffectPcx(U8 numpcx, U8 *screen, U8 effect, U8 flagbcl) {
            picture is fitted to the frame, or left at its own size
            (PictureSize, #429). */
         memset(Log, 0, (size_t)ModeDesiredX * (size_t)ModeDesiredY);
-        if (!Image_LoadFitted(tmpFilePath, Log, numpcx, PictureSize))
+        if (!Image_LoadFitted(tmpFilePath, Log, numpcx, PictureSize, rows))
             TheEndCheckFile(tmpFilePath);
 
         BoxStaticFullflip();
@@ -6184,8 +6188,8 @@ void EffectPcx(U8 numpcx, U8 *screen, U8 effect, U8 flagbcl) {
         S32 sy, r, top, next;
         int picW, picH, xOff, yOff;
 
-        Video_ComputePictureRect((int)ModeDesiredX, (int)ModeDesiredY, (int)PictureSize, &picW, &picH, &xOff, &yOff);
-        if (!Image_LoadFitted(tmpFilePath, screen, numpcx, PictureSize))
+        Video_ComputePictureRect((int)ModeDesiredX, (int)rows, (int)PictureSize, &picW, &picH, &xOff, &yOff);
+        if (!Image_LoadFitted(tmpFilePath, screen, numpcx, PictureSize, rows))
             TheEndCheckFile(tmpFilePath);
 
         PaletteSync(PalettePcx);
@@ -6254,9 +6258,19 @@ void EffectPcxMess(U8 numpcx, U8 *screen, U8 effect, S32 mess) {
        inside the centred PCX picture instead of bleeding into the black
        sidebars at wider framebuffers. Encompasses EffectPcx + Dial; AffScene
        at the end clears the cinematic and the restore returns to gameplay
-       dialog framing. */
+       dialog framing.
+       With PictureText the dialog goes under the picture instead, in a box as
+       wide as the frame, and the picture above it, whole (#946). */
     S32 memoDialLetterbox = Dial_Letterbox;
     Dial_Letterbox = 1;
+    Dial_UnderPicture = PictureText;
+
+    /* A cutscene's bars narrow the clip window, which the box is placed by and
+       the text is cut to; there are none over a picture. */
+    const S32 clipXMin = ClipWindowXMin, clipYMin = ClipWindowYMin;
+    const S32 clipXMax = ClipWindowXMax, clipYMax = ClipWindowYMax;
+    if (Dial_UnderPicture)
+        UnsetClipWindow();
 
     SaveTimer();
 
@@ -6283,9 +6297,12 @@ void EffectPcxMess(U8 numpcx, U8 *screen, U8 effect, S32 mess) {
     FadeToBlack(PalettePcx);
     RestoreTimer();
     FlagFade = FALSE;
+    if (Dial_UnderPicture)
+        SetClipWindow(clipXMin, clipYMin, clipXMax, clipYMax);
     AffScene(AFF_ALL_FLIP);
     FlagFade = TRUE;
 
+    Dial_UnderPicture = 0;
     Dial_Letterbox = memoDialLetterbox;
 }
 

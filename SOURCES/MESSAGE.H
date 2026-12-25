@@ -26,6 +26,20 @@ extern S32 Dial_Y1;
    caller's responsibility. */
 extern S32 Dial_Letterbox;
 
+/* Where the text of a script's picture goes (EffectPcxMess), a setting
+   (lba2.cfg PictureText): 0 over the picture, where the text's own attribute
+   puts it, as in the 1997 game, 1 in a box under it (#946). */
+extern S32 PictureText;
+
+/* Non-zero while EffectPcxMess shows its text under the picture: the dialog
+   opens in that box whatever the text's attribute, as wide as the frame whatever
+   Dial_Letterbox says, and its empty lines are left out. */
+extern S32 Dial_UnderPicture;
+
+/* The frame's rows a script's picture is put in: those above the box while
+   Dial_UnderPicture is set, all of them otherwise. */
+extern S32 Dial_PictureRows(void);
+
 /* Test-only override for GereFlagDial. When non-zero, replaces the FlagDial
    the dialog text encodes (its first byte) so the harness can force a
    specific WinDial mode (BigWinDial, NormalWinDial, …) without needing to
