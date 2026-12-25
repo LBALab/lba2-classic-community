@@ -1,4 +1,5 @@
 #include "C_EXTERN.H"
+#include "ACHIEVE.H" /* Achieve_NoteCheat */
 #include "CONSOLE/CONSOLE.H"
 #include "CONTROL.H"
 #include "DIRECTORIES.H"
@@ -524,6 +525,7 @@ S32 TricheInventory(S32 ret) {
 
     if (Key == K_A) //	for All objects
     {
+        Achieve_NoteCheat();
         for (i = 0; i < MAX_BOX_INVENTORY; i++) {
 #ifdef LBA_EDITOR
             ListVarGame[i].Value = 1;

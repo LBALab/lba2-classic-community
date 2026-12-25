@@ -1,5 +1,6 @@
 #include "C_EXTERN.H"
 
+#include "ACHIEVE.H" /* the achievements' setting */
 #include "CONFIG_FILE.H"
 #include "CONFIG_OVERLAY.H"         /* autoexec.cfg: settings for the run only */
 #include "CONSOLE/CONSOLE_SCRIPT.H" /* the line hook that feeds it */
@@ -439,6 +440,8 @@ const T_SETTING *ConfigFile_SettingTable(S32 i, S32 *count) {
         return SceneKeep_Settings(count);
     case 7:
         return ExploitFix_Settings(count);
+    case 8:
+        return Achieve_Settings(count);
     default:
         *count = 0;
         return NULL;
@@ -650,6 +653,7 @@ void ReadConfigFile(void) {
     RetailFix_ReadConfig();
     SceneKeep_ReadConfig();
     ExploitFix_ReadConfig();
+    Achieve_ReadConfig();
 
     NoteHandKeys();
 }
@@ -732,6 +736,7 @@ static void WriteOwnedConfigBody(S32 batch) {
     RetailFix_WriteConfig();
     SceneKeep_WriteConfig();
     ExploitFix_WriteConfig();
+    Achieve_WriteConfig();
 
     if (batched) {
         DefFileBufferEndBatch();

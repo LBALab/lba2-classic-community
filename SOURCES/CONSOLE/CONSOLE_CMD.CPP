@@ -8,6 +8,7 @@
 #include "CONSOLE_GIVE.H"
 #include "CONSOLE_SCRIPT.H" // exec, wait
 #include "../C_EXTERN.H"
+#include "../ACHIEVE.H" // ach, and what a command changes is no achievement
 #include "../COMMON.H"
 #include "../CHEATCOD.H"  // TryExecuteCheatByName, the one verb claim the console offers
 #include "../ZONE_GEOM.H" // ZonePointInBox (zonelist shares the engine's zone box test)
@@ -139,6 +140,7 @@ static void cmd_cube(int argc, const char *argv[]) {
     }
 
     Console_Close();
+    Achieve_NoteCheat();
     NewCube = (S32)cube;
     Console_Print("Cube %d (change on next frame)", NewCube);
 }
@@ -1125,6 +1127,7 @@ static void cmd_give(int argc, const char *argv[]) {
         }
     }
     Console_Close();
+    Achieve_NoteCheat();
 
     if (index < (S32)MAX_INVENTORY) {
         const char *tabwhy = console_give_tabinv_not_ready_reason(index);
@@ -2056,6 +2059,8 @@ static void cmd_fixedtimestep(int argc, const char *argv[]) {
 static void cmd_teleport(int argc, const char *argv[]) {
     T_OBJET *hero = &ListObjet[NUM_PERSO];
 
+    if (argc >= 3) /* either form below */
+        Achieve_NoteCheat();
     if (argc >= 3 && !strcasecmp(argv[1], "actor")) {
         int n = atoi(argv[2]);
         if (n < 0 || n >= (int)NbObjets) {
@@ -2125,8 +2130,10 @@ static void cmd_varcube(int argc, const char *argv[]) {
         Console_Print("varcube: index %d out of range (0..%d)", n, MAX_VARS_CUBE - 1);
         return;
     }
-    if (argc >= 3)
+    if (argc >= 3) {
+        Achieve_NoteCheat();
         ListVarCube[n] = (U8)atoi(argv[2]);
+    }
     Console_Print("varcube[%d] = %d", n, (int)ListVarCube[n]);
 }
 
@@ -2140,8 +2147,10 @@ static void cmd_vargame(int argc, const char *argv[]) {
         Console_Print("vargame: index %d out of range (0..%d)", n, MAX_VARS_GAME - 1);
         return;
     }
-    if (argc >= 3)
+    if (argc >= 3) {
+        Achieve_NoteCheat();
         ListVarGame[n] = (S16)atoi(argv[2]);
+    }
     /* Name the index when the game names it, from the table `give` already resolves
        against: reading `vargame[30] = 1` tells you nothing on its own. The formatting
        is a pure function with a test on it, because the line is parsed and the name
@@ -2230,6 +2239,7 @@ static void cmd_behaviour(int argc, const char *argv[]) {
             Console_Print("behaviour: %d out of range (0..%d)", n, MAX_COMPORTEMENTS - 1);
             return;
         }
+        Achieve_NoteCheat();
         SetComportement((U8)n);
     }
     Console_Print("behaviour = %d", (int)Comportement);
@@ -2239,8 +2249,10 @@ static void cmd_behaviour(int argc, const char *argv[]) {
    FLAG_SARBACANE, ...). Sets Weapon only; a weapon that is ammo- or inventory-gated may also need its
    ListVarGame flag (use `vargame`). For reaching the various fire paths in a headless test. */
 static void cmd_weapon(int argc, const char *argv[]) {
-    if (argc >= 2)
+    if (argc >= 2) {
+        Achieve_NoteCheat();
         Weapon = (U8)atoi(argv[1]);
+    }
     Console_Print("weapon = %d", (int)Weapon);
 }
 
@@ -2285,6 +2297,7 @@ static void cmd_useitem(int argc, const char *argv[]) {
         return;
     }
     if (argc >= 2) {
+        Achieve_NoteCheat();
         DbgUseItemInject = atoi(argv[1]);
         DbgUseItemInjectN = (argc >= 3) ? atoi(argv[2]) : 1;
         DbgUseItemInjectDelay = (argc >= 4) ? atoi(argv[3]) : 0;
@@ -3071,6 +3084,7 @@ void Console_RegisterAll(void) {
                               "Logs island + from -> to cube on each ChangeCube, tracing the game's "
                               "cube-to-cube flow across a playthrough or the demo reel.");
     FollowCam_RegisterCommands();
+    Achieve_RegisterCommands();
     Options_RegisterCommands();
     Console_RegisterCommandEx("inputflow", cmd_inputflow, "Per-boundary input flow counters",
                               "inputflow | inputflow reset",
@@ -3170,6 +3184,7 @@ void Console_RegisterAll(void) {
     RetailFix_RegisterCvars();
     SceneKeep_RegisterCvars();
     ExploitFix_RegisterCvars();
+    Achieve_RegisterCvars();
     ConfigFile_RegisterCvars();
     Audio_RegisterCvars();
 }

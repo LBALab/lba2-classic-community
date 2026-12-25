@@ -4,6 +4,7 @@
 #include <GPU/GPURENDERER.H> // GpuRenderer_BeginFrame: per-frame filter latch
 #include <GPU/RENDER_GL.H>   // GpuScene
 
+#include "ACHIEVE.H" /* Achieve_Notice */
 #include "DEMO_SEED.H"
 #include "FOLLOWCAM.H" /* FollowCamera: camera zones re-aim the Auto camera; the interior follow's cuts */
 #include "RECORD.H"    /* Record_SeedHook: the boot scene load's seed on a replay */
@@ -6006,6 +6007,31 @@ void AffNbFps(void) {
     }
 }
 
+/* The achievements' notice, at the top of the picture and under the cutscene bar, as
+   the behaviour's name is drawn (INCRUST_SYS_TEXT). */
+static void AffAchievement(void) {
+    const char *text = Achieve_Notice(TimerRefHR);
+    S32 dx, x, y;
+
+    if (!text)
+        return;
+    dx = SizeFont((char *)text) + 2; // the shadow
+    x = ((S32)ModeDesiredX - dx) / 2;
+    y = ClipWindowYMin + 10;
+
+    SetClip(x, y, x + dx, y + 48);
+    if (ClipXMin <= ClipXMax AND ClipYMin <= ClipYMax) {
+        ColorFont(BLACK);
+        if (!TryGpuIncrustText(x + 2, y + 4, text))
+            Font(x + 2, y + 4, text);
+        ColorFont(LBAWHITE);
+        if (!TryGpuIncrustText(x, y, text))
+            Font(x, y, text);
+        BoxMovingAdd(ClipXMin, ClipYMin, ClipXMax, ClipYMax);
+    }
+    UnsetClip();
+}
+
 //▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
 /*──────────────────────────────────────────────────────────────────────────*/
 /* Scene knockout and the scene list (OBJECT.H). */
@@ -7038,6 +7064,8 @@ startaffscene:
             break;
         }
     }
+
+    AffAchievement();
 
     /*------------------------------------------------------------------------*/
     //DrawZonesDec()	;

@@ -162,3 +162,28 @@ MENU_LABEL_BOTH	Both	Les deux	Beide	Ambos	Entrambi	Ambos
 MENU_LABEL_STICK_SPEED	Stick speed	Vitesse du stick	Sticktempo	Velocidad del stick	Velocità stick	Velocidade do analógico
 MENU_LABEL_AUTO	Auto	Auto	Auto	Auto	Auto	Auto
 MENU_LABEL_CAMERA_ORIGINAL	camera|Original	Originale	Original	Original	Originale	Original
+
+# The achievements (ACHIEVE.CPP): the notice when one is earned, or several at once, and
+# their names. Stand-in translations, not yet reviewed by native speakers.
+MENU_LABEL_ACHIEVEMENT	Achievement: %s	Succès : %s	Erfolg: %s	Logro: %s	Obiettivo: %s	Conquista: %s
+MENU_LABEL_ACHIEVEMENTS	Achievements: %d	Succès : %d	Erfolge: %d	Logros: %d	Obiettivi: %d	Conquistas: %d
+MENU_LABEL_ACH_RAINMAN	Rainman	Rainman	Rainman	Rainman	Rainman	Rainman
+MENU_LABEL_ACH_DINO_BUDDY	Dino-buddy	Dino-copain	Dino-Kumpel	Dino-amigo	Dino-amico	Dino-amigo
+MENU_LABEL_ACH_ITS_MAGIC	It's magic!	C'est magique !	Das ist Magie!	¡Es magia!	È magia!	É mágica!
+MENU_LABEL_ACH_FREE_JOE	Free Joe	Libérez Joe	Befreit Joe	Liberad a Joe	Liberate Joe	Libertem o Joe
+MENU_LABEL_ACH_BALL_OF_SENDELL	Ball of Sendell	Boule de Sendell	Kugel von Sendell	Bola de Sendell	Boccia di Sendell	Bola de Sendell
+MENU_LABEL_ACH_MOONLANDER	Moonlander	Alunissage	Mondlandung	Alunizaje	Allunaggio	Alunissagem
+MENU_LABEL_ACH_OP	OP	OP	OP	OP	OP	OP
+MENU_LABEL_ACH_SUPER_UPGRADE	Super Upgrade	Super amélioration	Super-Aufrüstung	Supermejora	Super potenziamento	Superaprimoramento
+MENU_LABEL_ACH_PROTECTION	Protection	Protection	Schutz	Protección	Protezione	Proteção
+MENU_LABEL_ACH_FERRYMAN_SONG	Ferryman Song	Chanson du passeur	Lied des Fährmanns	Canción del barquero	Canzone del traghettatore	Canção do barqueiro
+MENU_LABEL_ACH_GAZOGEM_SECRETS	Gazogem secrets	Secrets du gazogem	GazoGem-Geheimnisse	Secretos del gazogem	Segreti del gazogem	Segredos do gasógeno
+MENU_LABEL_ACH_ISLAND_CX	Go..To..C..X..	Aller..à..C..X..	Geh..zu..C..X..	Ir..a..C..X..	Vai..a..C..X..	Ir..a..C..X..
+MENU_LABEL_ACH_TRUTH_SEEKER	Truth Seeker	En quête de vérité	Wahrheitssucher	En busca de la verdad	In cerca della verità	Em busca da verdade
+MENU_LABEL_ACH_CRANE_DRIVER	Crane Driver	Grutier	Kranführer	Gruista	Gruista	Operador de guindaste
+MENU_LABEL_ACH_PRINCE_CHARMING	Prince Charming	Prince charmant	Märchenprinz	Príncipe azul	Principe azzurro	Príncipe encantado
+MENU_LABEL_ACH_TIME_COMMANDO	Time Commando	Time Commando	Time Commando	Time Commando	Time Commando	Time Commando
+MENU_LABEL_ACH_DOGS_OUT	Who let the dogs out?	Qui a lâché les chiens ?	Wer ließ die Hunde raus?	¿Quién soltó a los perros?	Chi ha liberato i cani?	Quem soltou os cachorros?
+MENU_LABEL_ACH_ON_TRACK	On track!	En piste !	Auf Kurs!	¡En la pista!	In pista!	Na pista!
+MENU_LABEL_ACH_GOT_YOUR_BACK	I've got your back	J'assure tes arrières	Ich halte dir den Rücken frei	Te cubro las espaldas	Ti copro le spalle	Protejo as suas costas
+MENU_LABEL_ACH_KASH_COW	Kash Cow	Vache à Kashes	Kash-Kuh	Vaca de Kashes	Mucca da Kashes	Vaca de Kashes
