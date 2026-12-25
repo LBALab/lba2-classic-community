@@ -3,6 +3,7 @@
 #include "CONSOLE/CONSOLE.H" /* Console_RegisterCvar, for this module's own cvars */
 #include "FOLLOWCAM.H"
 #include "FOLLOWCAM_CFG.H"
+#include "FOLLOWCAM_COVER.H"
 #include "FOLLOWCAM_MATH.H"
 #include "INTEXT.H" /* SetIsoCamera: placing the isometric eye, water clip and all */
 #include "SETTINGS.H"
@@ -722,6 +723,25 @@ static void FollowCamWorldReturnStep(T_OBJ_3D *ptr3d, S32 consecutive) {
                  4095;
 }
 
+/* The pitch the update asks for: the search's, with the scenery left out of it
+ * where it covers too little of the hero to be worth looking over. The search
+ * tests the boxes round the scenery, and with a lamp post or a palm between them
+ * he is in plain sight. What the scenery covers is seen at the pitch everything
+ * else needs, since that is the view he would have if it were left out. */
+static S32 FollowCamClearPitch(T_OBJ_3D *ptr3d) {
+    const T_OBJET *obj = &ListObjet[NumObjFollow];
+    const S32 decors = NbObjDecors;
+    S32 needed;
+
+    NbObjDecors = 0;
+    needed = FollowCamNeededPitch(ptr3d);
+    NbObjDecors = decors;
+    if (FollowCamSceneryCover(ptr3d->X, ptr3d->Y, ptr3d->Z, (obj->XMax - obj->XMin) / 2, obj->YMax, needed) > FOLLOW_CAM_COVER_SHARE)
+        needed = FollowCamNeededPitch(ptr3d);
+
+    return needed;
+}
+
 /* Per-frame Auto-camera update (exterior). Extracted from the main loop:
  * spring-arm zoom, lazy orbit + pan drift, terrain occlusion
  * clearance, and the manual-override fade. Reads/writes the FollowCam* globals
@@ -1037,7 +1057,7 @@ void UpdateFollowCameraExt(void) {
                      * zone. A hero drawn hidden is still answered, through the
                      * floor, or he would stay hidden with the recentre stood
                      * down and nothing in its place. */
-                    FollowCamObstructTarget = FollowCamInShotBox ? 0 : FollowCamNeededPitch(ptr3d) - AlphaCam;
+                    FollowCamObstructTarget = FollowCamInShotBox ? 0 : FollowCamClearPitch(ptr3d) - AlphaCam;
                     if (FollowCamObstructTarget < FollowCamObstructFloor)
                         FollowCamObstructTarget = FollowCamObstructFloor;
                     if (AlphaCam + FollowCamObstructTarget > FOLLOW_CAM_OBSTRUCT_PITCH_MAX)
