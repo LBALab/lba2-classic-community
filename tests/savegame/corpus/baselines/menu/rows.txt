@@ -61,8 +61,9 @@ cfg MusicVolume: 127 -> 119
 cfg ReverseStereo: 0 -> 1
 cfg WaveVolume: 127 -> 119
 # Controls and camera
-rows Keys and buttons,Outdoors camera,Indoors camera,Movie camera,Invert mouse,Mouse speed,Invert stick,Stick speed
+rows Keys and buttons,Button names,Outdoors camera,Indoors camera,Movie camera,Invert mouse,Mouse speed,Invert stick,Stick speed
 ## right
+set button_names=Xbox
 set cam_out=Auto
 set cam_in=Auto
 set movie_cam=Off
@@ -71,10 +72,12 @@ set mouse_speed=5
 cfg AllCameras: 1 -> 0
 cfg FollowCamera: 0 -> 1
 cfg FollowCameraInterior: 0 -> 1
+cfg MenuButtonNames: 0 -> 1
 cfg MouseInvertY: 0 -> 1
 cfg MouseSensitivityX: 4 -> 5
 cfg MouseSensitivityY: 4 -> 5
 ## left
+set button_names=Nintendo
 set cam_out=Auto
 set cam_in=Auto
 set movie_cam=Off
@@ -83,6 +86,7 @@ set mouse_speed=3
 cfg AllCameras: 1 -> 0
 cfg FollowCamera: 0 -> 1
 cfg FollowCameraInterior: 0 -> 1
+cfg MenuButtonNames: 0 -> 3
 cfg MouseInvertX: 0 -> 1
 cfg MouseInvertY: 0 -> 1
 cfg MouseSensitivityX: 4 -> 3

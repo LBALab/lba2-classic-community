@@ -77,6 +77,8 @@ The control harness's `key <scancode> <polls> <delay>` injector drives the same 
 
 Inventory uses `WaitNoMenuInput` to drain UI directions in its own timer-save bracket. Resolution confirmation uses the same wait before restoring its modal timer. Waiting for release does not advance gameplay time or wait for unrelated gameplay controls such as RT.
 
+The new menu says what it takes in the legend, at the bottom right of every page: the keys the row under the cursor and its page take now, each with what it does (`Menu_LegendFor` in [OPTIONS_MENU.CPP](../SOURCES/OPTIONS/OPTIONS_MENU.CPP), which asks the row's kind). After a press on a pad, or once a pad's button opened the menu, it names the pad's button for each of those keys instead, from the host's own table of them (`Options_HostPadButton`) in the pad's names ([OPTIONS_PADNAMES.CPP](../SOURCES/OPTIONS/OPTIONS_PADNAMES.CPP)). `menutrace 1` logs it, and [the fixture](../tests/automation/test_menu_prompts.sh) reads that.
+
 ## Terms
 
 | Term | Definition |

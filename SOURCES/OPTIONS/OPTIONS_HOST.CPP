@@ -10,6 +10,7 @@
 
 #include "OPTIONS_ANSWER.H"
 #include "OPTIONS_CANVAS.H"
+#include "OPTIONS_PADNAMES.H"
 #include "OPTIONS_STICK.H"
 
 #include "../CONSOLE/CONSOLE.H" /* Console_Open */
@@ -71,6 +72,8 @@ static const HostKey kKeys[KEY_COUNT] = {
     {K_HOME, 0, 0, 0},
     {K_END, 0, 0, 0},
 };
+
+U32 Options_HostPadButton(int key) { return kKeys[key].pad; }
 
 // The prototype's composition switches (F1 to F12, the digits) are the bench's own: lba2cc's
 // menu takes none of them, so a key there does nothing.
@@ -206,6 +209,20 @@ bool Options_HostReelKey() {
     return CheckKey(K_D) && (CheckKey(K_SHIFT) || CheckKey(K_SHIFT_LEFT) || CheckKey(K_SHIFT_RIGHT));
 }
 
+// A button of the pad, not a stick: one may rest off its centre on a pad nobody holds.
+static bool PadButtonHeld() {
+    for (U32 k = K_GAMEPAD_BASE; k < K_GAMEPAD_BASE + K_GAMEPAD_COUNT; k++)
+        if ((k < K_GAMEPAD_LSTICK_UP || k > K_GAMEPAD_RSTICK_RIGHT) && KeyDown(k))
+            return true;
+    return false;
+}
+
+static bool s_keyboardSeen;
+bool Host_KeyboardSeen() {
+    s_keyboardSeen = s_keyboardSeen || LastInputWasKeyboard;
+    return s_keyboardSeen || Options_GameCanWindow(); // where there are windows there is a keyboard
+}
+
 // Keys held as the menu opens (the Enter or the button that opened it) do not press.
 // Nor do they repeat: as today's menu waits for them to be let go (InitWaitNoInput), a key
 // held through the opening counts from its next press.
@@ -219,6 +236,8 @@ void Options_HostReset() {
         s_pressed[k] = false;
         s_repeatAt[k] = 0xFFFFFFFFu; // a press sets it again
     }
+    const MenuDevices devices = {LastInputWasKeyboard != 0, PadButtonHeld(), Host_KeyboardSeen(), Options_GameHasPad()};
+    s_lastPad = PadNames_AtOpening(devices, s_lastPad);
     memset(&s_ptr, 0, sizeof s_ptr);
     s_rightHeld = (Click & 2) != 0;
     s_ptr.x = (S32)MouseX;

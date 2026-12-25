@@ -345,6 +345,9 @@ static const T_SETTING BootSettings[] = {
     {"MenuFont", NULL, "menu_font", &MenuFont, SETTING_OR_DEFAULT, MENU_FONT_GAME,
      MENU_FONT_GAME, MENU_FONT_ZILLA, NULL, NULL, NULL, NULL,
      "The new menu's font: 0 the game's, 1 Zilla Slab Bold", SETTING_NOT_RECORDED, SETTING_BEFORE(MENU_FONT_GAME)},
+    {"MenuButtonNames", NULL, "menu_button_names", &MenuButtonNames, SETTING_OR_DEFAULT, MENU_BUTTON_NAMES_AUTO,
+     MENU_BUTTON_NAMES_AUTO, MENU_BUTTON_NAMES_NINTENDO, NULL, NULL, NULL, NULL,
+     "What the new menu calls a pad's buttons: 0 as the pad is marked, 1 Xbox, 2 PlayStation, 3 Nintendo", SETTING_NOT_RECORDED, SETTING_BEFORE(MENU_BUTTON_NAMES_XBOX)},
     /* The new menu's two questions the 1997 menu did not ask (GAMEMENU.H). Recorded: with
        them, the same keys do something else. */
     {"AskBeforeOverwriting", NULL, "menu_ask_overwrite", &MenuAskOverwrite, SETTING_TRUTHY, 1, 0, 1, NULL, NULL, NULL,

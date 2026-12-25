@@ -25,6 +25,13 @@ extern S32 MenuBackground;
 enum MenuFontKind { MENU_FONT_GAME,
                     MENU_FONT_ZILLA }; // Zilla Slab Bold
 extern S32 MenuFont;
+/* Whose names the new menu's prompts call a pad's buttons by (MenuButtonNames in lba2.cfg): the
+   pad's own, or a kind's for a pad that says it is another. */
+enum MenuButtonNamesKind { MENU_BUTTON_NAMES_AUTO,
+                           MENU_BUTTON_NAMES_XBOX,
+                           MENU_BUTTON_NAMES_PLAYSTATION,
+                           MENU_BUTTON_NAMES_NINTENDO };
+extern S32 MenuButtonNames;
 /* The title's picture is behind the menus, not a scene: where MenuBackground is drawn instead. */
 S32 GameMenu_TitleBehind(void);
 

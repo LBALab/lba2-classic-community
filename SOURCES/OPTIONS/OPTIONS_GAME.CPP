@@ -182,17 +182,22 @@ bool MenuBindings_ActionPressed(const char *action) {
     (void)action;
     return false;
 }
-int MenuBindings_LegendPadFamily() { return Host_LastInputWasPad() ? 1 : 0; }
+int MenuBindings_LegendPadFamily() { return Host_LastInputWasPad() ? Options_GamePadFamily() : 0; }
 
-// After a pad press, the legend names the pad's buttons for the menu's fixed keys (A Enter,
-// B Esc, X Del, Back Tab, Y Space), as the host maps them.
+// After a pad press, the legend names the button each of the menu's keys is on the pad, as the
+// host maps them, in the pad's own names.
 static const char *PadName(const char *key) {
     if (!Host_LastInputWasPad())
         return key;
-    static const char *const kFixed[][2] = {{"Enter", "A"}, {"Esc", "B"}, {"Del", "X"}, {"Tab", "Back"}, {"Space", "Y"}};
-    for (size_t i = 0; i < sizeof kFixed / sizeof kFixed[0]; i++)
-        if (!strcmp(key, kFixed[i][0]))
-            return kFixed[i][1];
+    static const struct {
+        const char *name;
+        UiKey key;
+    } kNamed[] = {{"Enter", KEY_ENTER}, {"Esc", KEY_ESC}, {"Del", KEY_DEL}, {"Tab", KEY_TAB}, {"Space", KEY_MORE}};
+    for (size_t i = 0; i < sizeof kNamed / sizeof kNamed[0]; i++)
+        if (!strcmp(key, kNamed[i].name)) {
+            const char *button = Options_GamePadButtonName(Options_HostPadButton(kNamed[i].key));
+            return button ? button : key;
+        }
     return key;
 }
 
