@@ -2217,6 +2217,9 @@ static S32 *const FollowCamUnsaved[] = {
     &FollowCamShown.Dist,
     &FollowCamShownCube,
     &FollowCamShownLive,
+    &FollowCamShownIsland,
+    &FollowCamShownMapX,
+    &FollowCamShownMapY,
 };
 
 S32 *FollowCam_UnsavedState(S32 i) {
