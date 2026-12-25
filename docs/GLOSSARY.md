@@ -87,6 +87,7 @@ take one name for every surface.
 | Interior follow | Indoors: Auto / Original | `FollowCameraInterior` | `cam_interior` | `FollowCamInterior` |
 | Fix retail bugs | Fix retail bugs: Yes / No / Custom | `RetailFixes` | `fix_retail` | `RetailFixes` |
 | Fix retail exploits | Fix retail exploits: Yes / No | `ExploitFixes` | `fix_exploits` | `ExploitFixes` |
+| Items on the D-pad | Item shortcuts | `DPadItems`, `DPadItemUp`, `DPadItemDown`, `DPadItemLeft`, `DPadItemRight` | `dpad_items`, `dpad_item_up`, `dpad_item_down`, `dpad_item_left`, `dpad_item_right` | `DPadItems`, `DPadItem` |
 | Menu system | Menu system: Original / lba2cc | `MenuSystem` | `menu_system` | `MenuSystemChoice` (enum `MenuSystem`) |
 | Window fullscreen | Fullscreen / Windowed | `DisplayFullScreen` | `gfx_fullscreen` | `DisplayFullScreen` |
 | Movie camera | Movie camera: On / Off | `AllCameras` | `movie_camera` | `AllCameras` |

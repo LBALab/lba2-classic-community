@@ -1,9 +1,12 @@
 #include "C_EXTERN.H"
 #include "CONSOLE/CONSOLE.H"
 #include "CONTROL.H"
+#include "CONFIG.H" /* GetKeyText */
 #include "DIRECTORIES.H"
+#include "DPADITEMS.H" /* the items on the four shortcuts (#370) */
 #include "INPUT.H"
 #include "MENU_INPUT.H"
+#include "RECORD.H"    /* Record_IsReplaying */
 #include "RETAILFIX.H" /* RetailFix_On (DoFoundObj) */
 #include "IMAGE_LOAD.H"
 #include "UI_LAYOUT.H" /* UI_VCENTER_OFS */
@@ -518,6 +521,29 @@ void InitTabIndir() //	NEW
     }
 }
 /*──────────────────────────────────────────────────────────────────────────*/
+S32 Inv_ItemToUse(S32 item) {
+    if (item == DPAD_ITEM_NONE)
+        return DPAD_ITEM_NONE;
+
+    InitTabIndir(); // what can be used now, as when the inventory opens
+
+    // Twinsen doesn't have it, or its box shows another one
+#ifdef LBA_EDITOR
+    if (ListVarGame[item].Value <= 0)
+#else
+    if (ListVarGame[item] <= 0)
+#endif
+        return DPAD_ITEM_NONE;
+    if (TabIndir[TabInv[item].Box] != item)
+        return DPAD_ITEM_NONE;
+
+    if (TabInv[item].FlagInv & FLAG_INV_UNUSABLE) {
+        PlayErrorSample();
+        return DPAD_ITEM_NONE;
+    }
+    return item;
+}
+/*──────────────────────────────────────────────────────────────────────────*/
 #ifdef DEBUG_TOOLS
 S32 TricheInventory(S32 ret) {
     U32 i;
@@ -638,6 +664,61 @@ void RestoreBackground() {
 }
 /*──────────────────────────────────────────────────────────────────────────*/
 S32 XObj0, YObj0, XObj1, YObj1, LFactor, MemoLFactor;
+/*──────────────────────────────────────────────────────────────────────────*/
+
+/* With dpad_items on, an item on a shortcut has its mark in the top left corner of its box:
+   the D-pad with that direction lit or, with the keyboard in use when the inventory opened
+   or a pad button that is no direction, the key's name. */
+#define DPAD_MARK_ARM 5 // a direction's length and width
+#define DPAD_MARK_X 6   // from the box's corner, clear of its frame
+#define DPAD_MARK_Y 6
+#define DPAD_MARK_DIM (COUL_PERSO * 16 + 8) // the blue of the item's name, darker
+#define DPAD_MARK_LIT LBAWHITE
+
+static S32 s_marksForKeyboard = FALSE;
+
+/* An arm or the middle of the cross, by its place in the 3 x 3 of them. */
+static void DrawDPadPart(S32 x, S32 y, S32 col, S32 row, S32 border, S32 coul) {
+    x += col * DPAD_MARK_ARM;
+    y += row * DPAD_MARK_ARM;
+    Box(x - border, y - border, x + DPAD_MARK_ARM - 1 + border, y + DPAD_MARK_ARM - 1 + border, coul);
+}
+
+static void DrawDPadMark(S32 x0, S32 y0, S32 x1, S32 shortcut) {
+    static const U32 keys[4] = {K_GAMEPAD_DPAD_UP, K_GAMEPAD_DPAD_LEFT, K_GAMEPAD_DPAD_RIGHT, K_GAMEPAD_DPAD_DOWN};
+    static const S32 parts[5][2] = {{1, 0}, {0, 1}, {2, 1}, {1, 2}, {1, 1}}; // the same four, and the middle
+    const T_DEF_KEY *kbd = &DefKeys[DPAD_ITEMS_FIRST_SLOT + shortcut];
+    const T_DEF_KEY *pad = &GamepadKeys[DPAD_ITEMS_FIRST_SLOT + shortcut];
+    U32 kbdkey = kbd->Key1 ? kbd->Key1 : kbd->Key2;
+    U32 key = pad->Key1 ? pad->Key1 : pad->Key2;
+    S32 x = x0 + DPAD_MARK_X;
+    S32 y = y0 + DPAD_MARK_Y;
+    char name[KEY_STRING_LEN];
+    S32 i, room;
+
+    if (kbdkey AND(s_marksForKeyboard OR !key))
+        key = kbdkey;
+    if (!key)
+        return; // the shortcut has none
+
+    if (key >= K_GAMEPAD_DPAD_UP AND key <= K_GAMEPAD_DPAD_RIGHT) {
+        for (i = 0; i < 5; i++)
+            DrawDPadPart(x, y, parts[i][0], parts[i][1], 1, BLACK);
+        for (i = 0; i < 5; i++)
+            DrawDPadPart(x, y, parts[i][0], parts[i][1], 0,
+                         i < 4 AND keys[i] == key ? DPAD_MARK_LIT : DPAD_MARK_DIM);
+        return;
+    }
+
+    GetKeyText(name, key);
+    room = (x1 - DPAD_MARK_X - x) / (S32)SizeChar;
+    if ((S32)strlen(name) > room)
+        name[room] = 0;
+    CoulText(BLACK, -1);
+    AffString(x + 1, y + 1, name);
+    CoulText(DPAD_MARK_LIT, -1);
+    AffString(x, y, name);
+}
 /*──────────────────────────────────────────────────────────────────────────*/
 
 U32 DrawOneInventory(S32 numbox) {
@@ -811,6 +892,16 @@ U32 DrawOneInventory(S32 numbox) {
 
         // Affiche 1 sprite barrant l'objet inventaire
         AffGraph(0, x0 + (x1 - x0) / 2, y0 + (y1 - y0) / 2, HQR_Get(HQRPtrSprite, SYS_SPRITE_INV));
+    }
+
+#ifdef LBA_EDITOR
+    if (DPadItems AND(FlagZoomed < 4) AND(ListVarGame[numinv].Value > 0)) {
+#else
+    if (DPadItems AND(FlagZoomed < 4) AND(ListVarGame[numinv] > 0)) {
+#endif
+        S32 shortcut = DPadItems_ShortcutOf(numinv);
+        if (shortcut != DPAD_ITEM_NONE)
+            DrawDPadMark(x0, y0, x1, shortcut);
     }
 
     if (numinv == Weapon)
@@ -1060,6 +1151,36 @@ static void Inv_PlateInsideOnly(void) {
     }
 }
 
+/* Put the item under the cursor on the shortcut just pressed, or take it off (DPADITEMS.H),
+   and redraw its box and that of the item that had the shortcut. */
+static void GiveShortcut(S32 shortcut) {
+    S32 item = TabIndir[InvSelect];
+    S32 had = DPadItem[shortcut];
+
+#ifdef LBA_EDITOR
+    if (ListVarGame[item].Value <= 0)
+#else
+    if (ListVarGame[item] <= 0)
+#endif
+    {
+        PlayErrorSample();
+        return;
+    }
+
+    DPadItems_Give(shortcut, item, Record_IsReplaying());
+
+    // It keeps the angle it has turned to, and starts from its box again
+    TabInv[item].BetaObj += (TimerRefHR - TimerRot);
+    TimerRot = TimerRefHR;
+    FlagZoomed = 0;
+
+    // Its own box first, which is empty while the item is zoomed, and all of them shown at once
+    BoxStaticAdd(INV_START_X, INV_START_Y, INV_END_X, INV_END_Y);
+    DrawOneInventory(InvSelect);
+    if (had != DPAD_ITEM_NONE AND had != item)
+        DrawOneInventory(TabInv[had].Box);
+}
+
 void MenuInventory(U32 tempo) {
     if (Control_IsVerbose())
         fprintf(stderr, "[control] modal: MenuInventory (tempo=%u, DemoSlide=%d) -- "
@@ -1205,6 +1326,8 @@ void MenuInventory(U32 tempo) {
         }
     }
 
+    s_marksForKeyboard = LastInputWasKeyboard;
+
     OpenInventory(); // draw all
 
     InitDial(2); // game divers txt
@@ -1260,6 +1383,18 @@ void MenuInventory(U32 tempo) {
 
         if ((MyKey == K_ESC) OR(myinput & (I_INVENTORY | I_MENUS))) {
             break;
+        }
+
+        /* The weapon button does nothing else in here, and while it is held a direction moves
+           nothing: with dpad_items on, it and a shortcut's key put the item under the cursor
+           on that shortcut. */
+        if ((Input & I_THROW) AND(FlagZoomed < 4)) {
+            S32 shortcut = DPadItems_Pressed();
+            if (shortcut != DPAD_ITEM_NONE) {
+                GiveShortcut(shortcut);
+                navigation = 0;
+                flagname = 1;
+            }
         }
 
         if ((FlagZoomed != 4) AND(FlagZoomed != 6)) {

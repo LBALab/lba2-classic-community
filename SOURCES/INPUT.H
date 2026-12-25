@@ -112,6 +112,9 @@ extern void MyGetGameplayInput(void);
 /* TRUE for a key held since the console was open: it is the console's until it comes up. For
    what reads CheckKey; Input and MyKey leave such a key out. */
 extern S32 ConsoleHoldsKey(U32 key);
+/* TRUE while a key of binding slot `n` is held, keyboard or pad, that is not the console's.
+   For the four slots past the Input word's 32. */
+extern S32 SlotKeyDown(S32 n);
 /* What this poll gives the game, for the recorder: TabKeys (all of it) and Key without the
    console's. Both are empty while the console has the input. */
 extern S32 GameKeys(U8 *keys);

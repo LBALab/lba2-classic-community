@@ -73,6 +73,10 @@ extern S32 InvSelect;
 extern void InitInventory(void);
 /*--------------------------------------------------------------------------*/
 extern void InitTabIndir(void);
+/* `item` if the inventory would use it now, by the checks its own Return makes, or
+   DPAD_ITEM_NONE (DPADITEMS.H). One it refuses gets the refusal's sound; for one it
+   doesn't show nothing happens. */
+extern S32 Inv_ItemToUse(S32 item);
 /*--------------------------------------------------------------------------*/
 extern S32 TricheInventory(S32 ret);
 /*--------------------------------------------------------------------------*/

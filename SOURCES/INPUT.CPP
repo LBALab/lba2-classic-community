@@ -10,6 +10,7 @@
 
 #include "CONFIG_OVERLAY.H"
 #include "CONTROL.H" /* CONTROL_KEY_MAX_SCANCODE */
+#include "DPADITEMS.H"
 #include "INPUT.H"
 #include "KEY_NAMES.H"
 #include "MENU_INPUT.H"
@@ -320,6 +321,29 @@ S32 ConsoleHoldsKey(U32 key) {
     return keys_down(s_consoleKeysBefore, key);
 }
 
+static S32 GameKeyDown(U32 key) {
+    return CheckKey(key) AND !ConsoleHoldsKey(key);
+}
+
+// Both tables are read: the pad's D-pad is its own input source rather than an alias of
+// the left stick (issue #360).
+S32 SlotKeyDown(S32 n) {
+    return GameKeyDown(DefKeys[n].Key1) OR GameKeyDown(DefKeys[n].Key2)
+        OR GameKeyDown(GamepadKeys[n].Key1) OR GameKeyDown(GamepadKeys[n].Key2);
+}
+
+/* The presses of the four shortcuts, for the items the player put on them (DPADITEMS.H). */
+static void PollDPadItems(S32 isolated) {
+    U32 held = 0;
+    S32 n;
+
+    for (n = 0; n < DPAD_ITEMS_COUNT; n++) {
+        if (SlotKeyDown(DPAD_ITEMS_FIRST_SLOT + n))
+            held |= 1U << n;
+    }
+    DPadItems_Poll(held, isolated);
+}
+
 S32 GameKeys(U8 *keys) {
     const int isolated = Console_InputIsolated();
     for (U32 i = 0; i < TABKEYS_NUM_KEYS; i++)
@@ -363,6 +387,7 @@ static void PollInput(S32 framePresents) {
         console_take_presses();
     suppressConsole = Console_ShouldSuppressInputThisFrame();
     MenuInput_Poll(suppressConsole || Console_IsOpen());
+    PollDPadItems(suppressConsole || Console_IsOpen());
     /* When we just closed the console, suppress all game input for one frame so the toggle key doesn't trigger camera etc. */
     if (suppressConsole) {
         TouchInput_SetGameplay(0);

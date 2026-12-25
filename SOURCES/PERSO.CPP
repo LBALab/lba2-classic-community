@@ -12,6 +12,7 @@ extern S32 GfxDitherShading;
 #include "INITADEL.H"
 #include "DIRECTORIES.H"
 #include "DISTRIB.H"
+#include "DPADITEMS.H" /* the items on the four shortcuts (#370) */
 #include "HQR_NAMES.H"
 #include "RES_DISCOVERY.H"
 #include "RES_PICKER.H"
@@ -25,6 +26,7 @@ extern S32 GfxDitherShading;
 #include "OPTIONS/OPTIONS_RUN.H" /* Options_PaintOver */
 #include "EXIT_SCREEN.H"
 #include "PERFTRACE.H"
+#include "MENU_INPUT.H"
 #include "TOUCH_INPUT.H"
 #include <SYSTEM/CUE.H>
 #include <SYSTEM/DISCIMG.H>
@@ -488,19 +490,23 @@ U8 WaitNoKey35 = FALSE;
 
 /*──────────────────────────────────────────────────────────────────────────*/
 
-static S32 SpellKeyHeld(U32 key) {
-    return CheckKey(key) AND !ConsoleHoldsKey(key);
-}
-
 // True if the keyboard (DefKeys) OR gamepad (GamepadKeys) binding for input
 // slot n is held. The four spell/gadget slots (32-35) sit outside the Input
 // bitfield (INPUT_TABLE_SLOTS == 32, and a 1<<i mask can't reach them), so both
-// sources are polled directly here. Reading GamepadKeys too is what lets the
-// pad's D-pad bindings actually cast, now that the D-pad is its own input
-// source rather than an alias of the left stick (issue #360).
+// sources are polled directly. Never with dpad_items on: the four then use the
+// player's own items (DPADITEMS.H), through the inventory's code in MainLoop.
 static S32 SpellKeyDown(S32 n) {
-    return SpellKeyHeld(DefKeys[n].Key1) OR SpellKeyHeld(DefKeys[n].Key2)
-        OR SpellKeyHeld(GamepadKeys[n].Key1) OR SpellKeyHeld(GamepadKeys[n].Key2);
+    return !DPadItems AND SlotKeyDown(n);
+}
+
+/*──────────────────────────────────────────────────────────────────────────*/
+
+// The inventory can be opened, and an item be used without it.
+static S32 InventoryAllowed(T_OBJET *ptrobj) {
+    return (PtrComportement->Flags & CF_INVENTORY)
+        AND(ptrobj->Obj.Body.Num != -1)
+            AND !(ptrobj->WorkFlags & SKATING)
+                AND(ptrobj->Move == MOVE_MANUAL);
 }
 
 /*──────────────────────────────────────────────────────────────────────────*/
@@ -512,6 +518,8 @@ S32 MainLoop() {
     T_OBJET *ptrobj;
     U8 i;
     S32 pansample;
+    S32 shortcut; // the one pressed this frame, with dpad_items on
+    S32 dpaditem; // and the item it uses
 
     // Cap on sub-steps per rendered frame (spiral-of-death guard). Below ~8 fps the sim
     // stops fully catching up and slows in a bounded way rather than freezing on catch-up.
@@ -676,6 +684,8 @@ restartloop:
         LastInput = Input;
 
         MyGetGameplayInput();
+        /* Taken here: a screen that opens later in this frame polls for itself. */
+        shortcut = DPadItems_Pressed();
 
         // Harness input timeline (docs/plan/INPUT_SIM_PLAN.md): OR the currently-held injected bits into
         // this frame's Input so the harness drives the hero without a keyboard. A `seq` hold is
@@ -930,7 +940,7 @@ restartloop:
         const U32 screenInputs = I_HELP | I_MENUS | I_OPTIONS | I_SAVE | I_LOAD | I_PAUSE |
                                  I_INVENTORY | I_COMPORTEMENT | I_HOLOMAP;
         if (!FlagFade && FirstTime == AFF_ALL_FLIP &&
-            ((Input & screenInputs) || MyKey == K_ESC || MyKey == K_G)) {
+            ((Input & screenInputs) || MyKey == K_ESC || MyKey == K_G || shortcut != DPAD_ITEM_NONE)) {
             AffScene(AFF_ALL_FLIP);
         }
 
@@ -1214,15 +1224,23 @@ restartloop:
                 }
             }
 
-            if ((Input & I_INVENTORY)
-                    AND(PtrComportement->Flags & CF_INVENTORY)
-                        AND(ptrobj->Obj.Body.Num != -1)
-                            AND !(ptrobj->WorkFlags & SKATING)
-                                AND(ptrobj->Move == MOVE_MANUAL)) {
+            /* An item on a shortcut is used by the code below, as if chosen in the inventory. */
+            dpaditem = DPAD_ITEM_NONE;
+            if (shortcut != DPAD_ITEM_NONE AND !(Input & I_INVENTORY) AND InventoryAllowed(ptrobj))
+                dpaditem = Inv_ItemToUse(DPadItem[shortcut]);
+
+            if (((Input & I_INVENTORY) AND InventoryAllowed(ptrobj)) OR dpaditem != DPAD_ITEM_NONE) {
                 SaveTimer();
                 StopSpeak();
                 BackupScreen(TRUE);
-                MenuInventory(0);
+                if (dpaditem == DPAD_ITEM_NONE) {
+                    MenuInventory(0);
+                } else {
+                    /* The key is still down: what the item opens waits for it to come up. */
+                    MenuInput_Suppress(MENU_INPUT_ALL);
+                    InitWaitNoKey();
+                    InventoryAction = dpaditem;
+                }
 
                 switch (InventoryAction) {
                 case FLAG_HOLOMAP: // holomap

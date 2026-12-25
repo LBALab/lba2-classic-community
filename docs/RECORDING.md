@@ -730,7 +730,7 @@ absent. Neither is a divergence; both say which settings the replay could not ch
 
 The exception is a setting added after the header carried every setting: a recording without it was
 made before it existed, so it ran on the setting's value from before, and the replay borrows that
-and says so (`SETTING_ABSENT_BEFORE` in `SETTINGS.H`). Six rows do. The terrain-seams retail fix,
+and says so (`SETTING_ABSENT_BEFORE` in `SETTINGS.H`). Seven rows do. The terrain-seams retail fix,
 `RetailFixTerrainSeams`, because its depths reach rain splashes and the random stream: an older
 recording replays with the outdoor ground on the float path it was made on, whatever **Fix retail
 bugs** says. The exterior view's lock, `ExteriorFov`, because the original reads what is on
@@ -739,7 +739,8 @@ view, `InteriorView`, for the same reason: an older recording replays at the 199
 dialogue pictures' size, `PictureSize`, because the text wraps to the picture and so decides how many
 pages the recorded keys turn: an older recording replays at the original size. The two that invert
 the camera's turn, `MouseInvertX` and `GamepadCameraInvertX`: an older recording turns the way it was
-played. For the first,
+played. The items on the D-pad, `DPadItems`: an older recording's shortcuts use the original's four.
+For the first,
 the console reads
 
 ```
