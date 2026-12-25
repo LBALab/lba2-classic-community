@@ -66,6 +66,8 @@ static inline U32 DosAvailableMem(void) { return 0; }
 #include <unistd.h>
 #include "AMBIANCE.H"
 
+#include "OBJ_INTERP.H" // the picture between two simulation steps
+
 /*#ifndef DEMO
 #define THOMAS  1
 #endif
@@ -2124,6 +2126,10 @@ restartloop:
 
         /*-------------------------------------------------------------------------*/
 
+        /* Where this step left everything (OBJ_INTERP.H): the picture may be drawn between two of
+           them. Once per simulated step, never on a frame that skips it. */
+        ObjInterp_Step(ListObjet, NbObjets, NumObjFollow, FlagChgCube != 0);
+
         if (FixedTimestep > 0 && ++simStep < nSimSteps)
             goto sim_step; // run the next fixed sub-step of this frame
         if (FixedTimestep > 0) {
@@ -2159,9 +2165,20 @@ restartloop:
         if (GpuRenderer_SnapshotStale() AND(CubeMode == CUBE_EXTERIEUR OR GpuRenderer_IsSceneInterior()))
             FirstTime = AFF_ALL_FLIP;
 
-        Perftrace_PhaseBegin(PERFTRACE_PHASE_SCENE);
-        AffScene(FirstTime);
-        Perftrace_PhaseEnd(PERFTRACE_PHASE_SCENE);
+        {
+            /* gfx_interp draws the actors, and the view that follows one, between the last two steps.
+               The redraw a moving view needs is passed on here and never through FirstTime, which
+               plans the simulation too. With the setting off this is AffScene(FirstTime). */
+            S32 flagflip = ObjInterp_Apply(ListObjet, NbObjets, NumObjFollow, FixedTimestep, FirstTime);
+
+            do {
+                Perftrace_PhaseBegin(PERFTRACE_PHASE_SCENE);
+                AffScene(flagflip);
+                Perftrace_PhaseEnd(PERFTRACE_PHASE_SCENE);
+
+                Control_RenderTraceFrame(); /* before he is put back: it reads both places */
+            } while (ObjInterp_Restore(&flagflip));
+        }
 
         if ((FirstLoop OR RestartMusic)
                 AND !PLAY_THE_END) {

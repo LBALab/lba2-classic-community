@@ -6,6 +6,7 @@
 #include "FOLLOWCAM_MATH.H"
 #include "INTEXT.H" /* SetIsoCamera: placing the isometric eye, water clip and all */
 #include "SETTINGS.H"
+#include <3D/RENDERINTERP.H> /* the view between two steps */
 #include "INPUT.H"
 #include <SYSTEM/KEYBOARD_KEYS.H>
 #include <SYSTEM/DEFFILE.H>
@@ -166,6 +167,21 @@ static T_FOLLOW_CAM_VIEW FollowCamBlendFrom;
 static S32 FollowCamBlendOn = FALSE;
 static U32 FollowCamBlendStart = 0; /* TimerRefHR */
 static S32 FollowCamBlendDur = 0;
+
+/* gfx_interp: the view after the step before the last, after the last one, and the one the ground on
+ * screen is drawn with while that is not FollowCamShown. */
+static T_FOLLOW_CAM_VIEW FollowCamStepPrev;
+static T_FOLLOW_CAM_VIEW FollowCamStepCur;
+static S32 FollowCamStepKnown = FALSE; /* FollowCamStepCur is a view a frame showed */
+static S32 FollowCamStepMoved = FALSE; /* the two are one movement of the camera, not a cut */
+static T_FOLLOW_CAM_VIEW FollowCamSceneView;
+static S32 FollowCamSceneApart = FALSE;
+static S32 FollowCamScenePlaced = FALSE; /* this frame is drawn with FollowCamSceneView, indoors with the pan below */
+static S32 FollowCamSceneDepth = 0;      /* inside FollowCamSceneBegin */
+static S32 FollowCamIsoApartX = 0;       /* the pan the bricks on screen are drawn with, less FollowCamIsoPanApplied* */
+static S32 FollowCamIsoApartY = 0;
+static S32 FollowCamIsoPlacedX = 0; /* the same for the frame being drawn */
+static S32 FollowCamIsoPlacedY = 0;
 
 /* The pitch the Auto camera rests at when nobody else has it: the player's own
  * tilt if they set one, the preset a recentre put there if not. -1 until one of
@@ -1321,6 +1337,8 @@ S32 FollowCamRenderExtraPitch(void) {
 void FollowCamSetView(void) {
     T_FOLLOW_CAM_VIEW v;
 
+    FollowCamScenePlaced = FALSE; /* a view set from here on is the one to draw */
+
     if (!FollowCamBlendApplies()) {
         FollowCamBlendOn = FALSE;
         FollowCamShownLive = FALSE;
@@ -1350,7 +1368,130 @@ void FollowCamSetView(void) {
     FollowCamShownLive = TRUE;
 }
 
+/* A step of the view longer than this, in world units or in angle units, is not one the camera
+ * travelled: 4000 units and 45 degrees in 16 ms. */
+#define FOLLOW_CAM_BETWEEN_JUMP 1000
+#define FOLLOW_CAM_BETWEEN_TURN 512
+
+static void view_set(const T_FOLLOW_CAM_VIEW *v) {
+    SetFollowCamera(v->X, v->Y, v->Z, v->Alpha, v->Beta, v->Gamma, v->Dist);
+}
+
+static S32 view_same(const T_FOLLOW_CAM_VIEW *a, const T_FOLLOW_CAM_VIEW *b) {
+    return a->X == b->X AND a->Y == b->Y AND a->Z == b->Z AND a->Alpha == b->Alpha AND a->Beta == b->Beta AND a->Gamma == b->Gamma AND a->Dist == b->Dist;
+}
+
+static S32 view_far(S32 from, S32 to, S32 reach) {
+    return to - from > reach OR from - to > reach;
+}
+
+static S32 view_jumped(const T_FOLLOW_CAM_VIEW *a, const T_FOLLOW_CAM_VIEW *b) {
+    return view_far(a->X, b->X, FOLLOW_CAM_BETWEEN_JUMP) OR view_far(a->Y, b->Y, FOLLOW_CAM_BETWEEN_JUMP)
+        OR view_far(a->Z, b->Z, FOLLOW_CAM_BETWEEN_JUMP) OR view_far(a->Dist, b->Dist, FOLLOW_CAM_BETWEEN_JUMP)
+            OR view_far(0, FollowCamAngleDiff(a->Alpha & 4095, b->Alpha & 4095), FOLLOW_CAM_BETWEEN_TURN)
+                OR view_far(0, FollowCamAngleDiff(a->Beta & 4095, b->Beta & 4095), FOLLOW_CAM_BETWEEN_TURN)
+                    OR view_far(0, FollowCamAngleDiff(a->Gamma & 4095, b->Gamma & 4095), FOLLOW_CAM_BETWEEN_TURN);
+}
+
+/* FollowCamShown is the view this scene is shown with, outdoors by the Auto camera. */
+static S32 view_live(void) {
+    return FollowCamBlendApplies() AND FollowCamShownLive AND FollowCamShownCube == NumCube;
+}
+
+void FollowCamBetweenStep(S32 cut) {
+    if (!view_live()) {
+        FollowCamStepKnown = FALSE;
+        FollowCamStepMoved = FALSE;
+        return;
+    }
+
+    FollowCamStepPrev = FollowCamStepCur;
+    /* A frame may run more than one step and shows the view of the last: the ones before it are read
+     * here. A step that asked for no redraw left the view where it was. */
+    if (FirstTime == AFF_ALL_FLIP)
+        FollowCamShownView(&FollowCamStepCur);
+
+    /* One movement: the Auto camera's update ran on this step and the one before it, or a blend into
+     * or out of a shot is on. Everything else that moves the view is a cut. */
+    FollowCamStepMoved = FollowCamStepKnown AND !cut AND !FollowCamCutThisStep AND(FollowCamEaseDt > 0 OR FollowCamBlendOn)
+        AND !view_jumped(&FollowCamStepPrev, &FollowCamStepCur);
+}
+
+/* FollowCamBetweenPlace outdoors. */
+static S32 view_place(U32 num, U32 den, S32 redraw) {
+    if (redraw)
+        FollowCamSetView(); /* what this frame's AffGrilleExt would do */
+
+    if (view_live()) {
+        FollowCamStepCur = FollowCamShown;
+        FollowCamStepKnown = TRUE;
+    } else {
+        FollowCamStepKnown = FALSE;
+        FollowCamStepMoved = FALSE;
+        /* The classic camera's view, or a cutscene's: the globals', which FollowCamSetView set. With no
+         * redraw asked for, what is left to do is to bring the ground back to the view the camera has. */
+        if (redraw OR !FollowCamSceneApart)
+            return redraw;
+    }
+
+    T_FOLLOW_CAM_VIEW v = FollowCamShown;
+
+    if (FollowCamStepMoved) {
+        v.X = Render_LerpCoord(FollowCamStepPrev.X, v.X, num, den);
+        v.Y = Render_LerpCoord(FollowCamStepPrev.Y, v.Y, num, den);
+        v.Z = Render_LerpCoord(FollowCamStepPrev.Z, v.Z, num, den);
+        v.Alpha = Render_LerpAngle(FollowCamStepPrev.Alpha, v.Alpha, num, den);
+        v.Beta = Render_LerpAngle(FollowCamStepPrev.Beta, v.Beta, num, den);
+        v.Gamma = Render_LerpAngle(FollowCamStepPrev.Gamma, v.Gamma, num, den);
+        v.Dist = Render_LerpCoord(FollowCamStepPrev.Dist, v.Dist, num, den);
+    }
+
+    if (!redraw AND view_same(&v, FollowCamSceneApart ? &FollowCamSceneView : &FollowCamShown))
+        return FALSE;
+
+    FollowCamSceneView = v;
+    FollowCamScenePlaced = TRUE;
+    return TRUE;
+}
+
+void FollowCamSetSceneView(void) {
+    if (!FollowCamScenePlaced) {
+        FollowCamSetView();
+        FollowCamSceneApart = FALSE;
+        return;
+    }
+    view_set(&FollowCamSceneView);
+    FollowCamSceneApart = !view_same(&FollowCamSceneView, &FollowCamShown);
+}
+
+void FollowCamSceneAgain(void) {
+    FollowCamScenePlaced = FollowCamSceneApart;
+}
+
+void FollowCamBetweenDone(void) {
+    FollowCamScenePlaced = FALSE;
+}
+
+void FollowCamBetweenHold(void) {
+    FollowCamStepMoved = FALSE;
+}
+
+void FollowCamBetweenReset(void) {
+    FollowCamStepKnown = FALSE;
+    FollowCamStepMoved = FALSE;
+    FollowCamSceneApart = FALSE;
+    FollowCamScenePlaced = FALSE;
+    FollowCamIsoApartX = 0;
+    FollowCamIsoApartY = 0;
+}
+
 void FollowCamApplyShownView(void) {
+    /* A 3D icon drawn by AffScene itself: back to the view the rest of the frame has. */
+    if (FollowCamSceneDepth > 0 AND FollowCamSceneApart AND CubeMode == CUBE_EXTERIEUR) {
+        view_set(&FollowCamSceneView);
+        return;
+    }
+
     if (FollowCamBlendApplies() AND FollowCamShownLive AND FollowCamShownCube == NumCube) {
         SetFollowCamera(FollowCamShown.X, FollowCamShown.Y, FollowCamShown.Z,
                         FollowCamShown.Alpha, FollowCamShown.Beta, FollowCamShown.Gamma,
@@ -1682,6 +1823,78 @@ void FollowCamIsoCentre(S32 baseX, S32 baseY) {
     SetIsoProjection(baseX + FollowCamIsoPanAppliedX, baseY + FollowCamIsoPanAppliedY);
 }
 
+/* The pan the picture is drawn with, on top of the one FollowCamIsoCentre keeps, and off again. The
+ * water's clip line goes with it, as in iso_view_apply_pan. */
+static void iso_view_shift_pan(S32 dx, S32 dy) {
+    if (!dx AND !dy)
+        return;
+    FollowCamIsoPanAppliedX += dx;
+    FollowCamIsoPanAppliedY += dy;
+    SetIsoProjection(FollowCamIsoCentreX + FollowCamIsoPanAppliedX, FollowCamIsoCentreY + FollowCamIsoPanAppliedY);
+    if (FlagWater)
+        FlagWater += dy;
+}
+
+/* FollowCamBetweenPlace indoors: the eye is on the followed object, so it goes where he is drawn. The
+ * tile, the owner and the blend are the glide's, which has run on this frame already.
+ *
+ * The pan is in pixels of the screen here, where iso_view_pan_wanted's is in the original's, scaled: at
+ * 1080 lines that is two or three pixels at a time under a hero who moves by one, and he would shake
+ * with every frame there is between two steps. */
+static S32 iso_view_place_between(S32 between, S32 redraw) {
+    S32 dx = 0, dy = 0;
+
+    if (between AND iso_view_owned() AND FollowCamIsoViewSet) {
+        const S32 eyeX = FollowCamIsoViewX, eyeY = FollowCamIsoViewY, eyeZ = FollowCamIsoViewZ;
+        S32 tx, ty, tz, sx, sy, sz;
+
+        iso_view_eye(&FollowCamIsoViewX, &FollowCamIsoViewY, &FollowCamIsoViewZ);
+        iso_view_tile(&tx, &ty, &tz);
+        if (FollowCamIsoBlendOn OR iso_view_near(tx, ty, tz)) {
+            iso_view_shown(&sx, &sy, &sz);
+            sx -= tx;
+            sy -= ty;
+            sz -= tz;
+            dx = (S32)(((S64)(3 * (sz - sx)) * IsoScale) >> (6 + ISO_SCALE_SHIFT)) - FollowCamIsoPanAppliedX;
+            dy = (S32)(((S64)(15 * sy - 6 * (sx + sz)) * IsoScale) >> (8 + ISO_SCALE_SHIFT)) - FollowCamIsoPanAppliedY;
+        }
+        iso_view_place(eyeX, eyeY, eyeZ);
+    }
+
+    if (!redraw AND dx == FollowCamIsoApartX AND dy == FollowCamIsoApartY)
+        return FALSE;
+
+    FollowCamIsoPlacedX = dx;
+    FollowCamIsoPlacedY = dy;
+    FollowCamScenePlaced = TRUE;
+    return TRUE;
+}
+
+S32 FollowCamBetweenPlace(U32 num, U32 den, S32 redraw) {
+    if (CubeMode == CUBE_INTERIEUR)
+        return iso_view_place_between(num < den, redraw);
+    return view_place(num, den, redraw);
+}
+
+void FollowCamSceneBegin(void) {
+    if (FollowCamSceneDepth++ > 0)
+        return;
+    if (CubeMode == CUBE_INTERIEUR)
+        iso_view_shift_pan(FollowCamIsoApartX, FollowCamIsoApartY);
+    else if (FollowCamSceneApart)
+        view_set(&FollowCamSceneView);
+}
+
+void FollowCamSceneEnd(void) {
+    if (--FollowCamSceneDepth > 0)
+        return;
+    FollowCamScenePlaced = FALSE;
+    if (CubeMode == CUBE_INTERIEUR)
+        iso_view_shift_pan(-FollowCamIsoApartX, -FollowCamIsoApartY);
+    else if (FollowCamSceneApart)
+        view_set(&FollowCamShown);
+}
+
 /* Put the projection centre on the pan the view wants, and note the view as the one on screen: the
  * caller is about to draw the bricks with it. Returns TRUE when the pan moved, which is a frame the
  * whole scene must be redrawn on. */
@@ -1716,8 +1929,12 @@ static S32 iso_view_apply_pan(void) {
 }
 
 void FollowCamIsoBricksRedrawn(void) {
-    if (CubeMode == CUBE_INTERIEUR)
+    if (CubeMode == CUBE_INTERIEUR) {
         iso_view_apply_pan();
+        FollowCamIsoApartX = FollowCamScenePlaced ? FollowCamIsoPlacedX : 0;
+        FollowCamIsoApartY = FollowCamScenePlaced ? FollowCamIsoPlacedY : 0;
+        iso_view_shift_pan(FollowCamIsoApartX, FollowCamIsoApartY);
+    }
 }
 
 /* A CUT THE FOLLOW OWNS PUTS ITS TILE UNDER THE HERO. A scene load and the centre key aim the

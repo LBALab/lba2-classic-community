@@ -503,7 +503,7 @@ One command per line in; that command's console output back verbatim, terminated
 reading `<<END>>`. Anything the engine logs while the command runs lands in the response
 too, since the log fans out to the console. `stream on` additionally pushes every log
 record as it happens, each prefixed `! `, which is how the trace verbs (`objtrace`,
-`lifetrace`, `cubetrace`, `camtrace`, `menutrace`, `input trace`) reach a driver live rather than only
+`lifetrace`, `cubetrace`, `camtrace`, `menutrace`, `rendertrace`, `input trace`) reach a driver live rather than only
 `adeline.log`. The reply to `screenshot` comes before the picture is taken, so the stream is also
 where `Screenshot saved: <path>` arrives. One client at a time; `exit` shuts the engine down
 and is the last command a connection gets an answer to.

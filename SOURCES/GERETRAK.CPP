@@ -4,6 +4,7 @@
 #include <SYSTEM/LE.H>
 #include <stdint.h>
 #include "AMBIANCE.H"
+#include "OBJ_INTERP.H" /* an actor set on a point is not drawn on the way there */
 
 /*══════════════════════════════════════════════════════════════════════════*
 	  █▀▀▀▀ █▀▀▀▀ █▀▀▀█ █▀▀▀▀       ▀▀█▀▀ █▀▀▀█ █▀▀▀█ █▀▀▀▀ █  ▄▀
@@ -659,6 +660,7 @@ void DoTrack(U8 numobj) {
             ptrobj->Obj.X = X0;
             ptrobj->Obj.Y = Y0;
             ptrobj->Obj.Z = Z0;
+            ObjInterp_Snap(numobj);
 
             // Pour vérifier si l'objet à suivre se trouve dans une
             // zone caméra

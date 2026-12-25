@@ -16,6 +16,7 @@
 #include "../DISTRIB.H"
 #include "../EXPLOITFIX.H"          // fix_exploits
 #include "../FOLLOWCAM.H"           // cam_* cvars and the camtrace toggle
+#include "../OBJ_INTERP.H"          // a teleport is not drawn between two steps
 #include "../OPTIONS/OPTIONS_RUN.H" // Options_RegisterCommands (menutrace)
 #include "../PLAYACF.H"
 #include "../RETAILFIX.H" // fix_* cvars
@@ -2067,6 +2068,7 @@ static void cmd_teleport(int argc, const char *argv[]) {
         hero->Obj.Y = t->Obj.Y;
         hero->Obj.Z = t->Obj.Z;
         SetAnim(NUM_PERSO, GEN_ANIM_RIEN); // stop the carried walk anim
+        ObjInterp_Snap(NUM_PERSO);         /* not drawn on the way there */
         Console_Print("teleport: hero -> actor %d at (%d,%d,%d)", n, (int)hero->Obj.X, (int)hero->Obj.Y,
                       (int)hero->Obj.Z);
         return;
@@ -2079,6 +2081,7 @@ static void cmd_teleport(int argc, const char *argv[]) {
         if (argc >= 5)
             hero->Obj.Beta = (S16)atoi(argv[4]);
         SetAnim(NUM_PERSO, GEN_ANIM_RIEN);
+        ObjInterp_Snap(NUM_PERSO);
         Console_Print("teleport: hero -> (%d,%d,%d) beta=%d", (int)hero->Obj.X, (int)hero->Obj.Y,
                       (int)hero->Obj.Z, (int)hero->Obj.Beta);
         return;
@@ -2756,6 +2759,14 @@ static int parse_and_schedule_seq(const char *spec, int frameBased) {
     return n;
 }
 
+/* rendertrace <0|1>: one log line per RENDERED frame, throttle-skipped ones included, with where the
+   hero is drawn, in the world and on the screen, beside where the simulation has him (CONTROL.CPP). */
+static void cmd_rendertrace(int argc, const char *argv[]) {
+    int on = (argc >= 2) ? atoi(argv[1]) : 1;
+    Control_RenderTrace(on);
+    Console_Print("rendertrace: %s", on ? "on" : "off");
+}
+
 /* input <flags> [ticks] | input seq <t:flags:dur[/...]> | input fseq <f:flags:dur[/...]>
    | input trace <0|1> | input off
    Drive the hero headlessly. seq durations are SIM ticks (docs/plan/INPUT_SIM_PLAN.md) so a hold means
@@ -3130,6 +3141,12 @@ void Console_RegisterAll(void) {
                               "pad-start pad-a pad-b pad-x pad-y. Use [delay] to land a press "
                               "inside a modal that has not opened yet: a menu masks whatever was "
                               "already held when it opened.");
+    Console_RegisterCommandEx("rendertrace", cmd_rendertrace,
+                              "Trace where the hero is drawn, once per rendered frame",
+                              "rendertrace <0|1>",
+                              "Logs one line per rendered frame, those between two simulation steps "
+                              "included: the clock, where the hero is drawn and where the simulation has "
+                              "him, his place on the screen and that of a point standing still in the world.");
     Console_RegisterCommandEx("zonelist", cmd_zonelist, "List the cube's scene zones (boxes+type)",
                               "zonelist [type]",
                               "Prints each ListZone box, Type (cube/camera/scenaric/giver/message/...), "

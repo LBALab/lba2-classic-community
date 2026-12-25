@@ -136,6 +136,8 @@ suite still passes, since CI cannot say so.
 | [test_record_present.sh](test_record_present.sh) | medium | A recording carries which of a pad and a mouse was connected, so a replay's menu has the session's rows. | save fixture |
 | [test_record_replay.sh](test_record_replay.sh) | big | Session recorder: a recording replays into the same simulation it captured. | save fixture |
 | [test_release_detection.sh](test_release_detection.sh) | small | The release line reports what the config declared and what the data measures as. | - |
+| [test_render_interp_cuts.sh](test_render_interp_cuts.sh) | medium | What gfx_interp must never draw as a movement. | - |
+| [test_render_judder_probe.sh](test_render_judder_probe.sh) | medium | Movement on a display faster than the simulation is smoother with gfx_interp, and only the picture changes. | - |
 | [test_res_catalog_sweep.sh](test_res_catalog_sweep.sh) | medium | Resolution catalog sweep: boot the engine at every resolution the catalog can offer and confirm each one boots, renders the resolution sub-page, and writes a frame at exactly that size. | - |
 | [test_res_switch.sh](test_res_switch.sh) | small | Runtime resolution switch: load a save, fire Res_Switch mid-session via the `--res-switch-test WxH@TICK` harness flag, run more ticks, dump state. | save fixture |
 | [test_res_switch_cfg.sh](test_res_switch_cfg.sh) | small | Persistence: lba2.cfg's ResolutionX / ResolutionY are read at boot. | save fixture |

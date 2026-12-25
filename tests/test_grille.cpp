@@ -111,6 +111,10 @@ void FollowCamIsoPan(S32 *x, S32 *y) {
     *y = 0;
 }
 
+/* Around the plate's redraw, the view of a frame between two steps (FOLLOWCAM.CPP). There is none here. */
+void FollowCamSceneBegin(void) {}
+void FollowCamSceneEnd(void) {}
+
 S32 AdjustShadowObjects(S32 xw, S32 zw, S32 y0, S32 y1) {
     (void)xw;
     (void)zw;

@@ -17,6 +17,7 @@
 #include "INPUT.H"         /* Read/WriteInputConfig, Read/WriteGamepadConfig, ReadConfigKey */
 #include "JOYSTICK.H"      /* JoystickDeadzone */
 #include "MOUSE_CAPTURE.H" /* MouseConfine */
+#include "OBJ_INTERP.H"    /* RenderInterp */
 #include "RES_SWITCH.H"
 #include "RETAILFIX.H"         /* the retail fixes' settings */
 #include "SCENEKEEP.H"         /* scene_keep (#538) */
@@ -334,6 +335,10 @@ static const T_SETTING BootSettings[] = {
     {"FixedTimestep", NULL, NULL, &FixedTimestep, SETTING_OR_DEFAULT, 16, 0, 100,
      &StoredFixedTimestep, ForcedFixedTimestep, NULL, &SourceFixedTimestep, NULL, SETTING_NOT_RECORDED,
      SETTING_BEFORE_NONE},
+    /* Not recorded: it changes the picture alone (OBJ_INTERP.H). */
+    {"RenderInterp", NULL, "gfx_interp", &RenderInterp, SETTING_OR_DEFAULT, FALSE, 0, 1, NULL, NULL, NULL, NULL,
+     "Draw movement between two simulation steps (a display faster than 60 Hz)", SETTING_NOT_RECORDED,
+     SETTING_BEFORE(FALSE)},
     /* Which menu Options opens (GAMEMENU.H). Experimental, and no preset
        sets it: switching menus changes no other value. */
     {"MenuSystem", NULL, "menu_system", &MenuSystemChoice, SETTING_OR_DEFAULT, MENU_SYSTEM_ORIGINAL,

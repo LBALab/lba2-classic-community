@@ -324,8 +324,9 @@ void AffGrilleExt() {
     /* The camera for the frame is set here, from the globals, whatever was
      * applied since the last one. cam_obstruct's extra pitch is not in AlphaCam
      * and has to be added at this point to be drawn at all, and a blend into or
-     * out of a scripted shot is only ever in the frame. */
-    FollowCamSetView();
+     * out of a scripted shot is only ever in the frame. gfx_interp may place it
+     * between two steps. */
+    FollowCamSetSceneView();
 
     SetLightVector(AlphaLight, BetaLight, 0);
 
@@ -378,7 +379,10 @@ void AffGrilleExt_BuildScreenPlate(void) {
        FBO it must not disturb. Log is cleared afterward so the present
        composite still shows the GPU frame under the overlay. */
     GpuRenderer_SetSoftwarePolys(1);
+    FollowCamSceneBegin();
+    FollowCamSceneAgain(); /* the plate is of the ground as it stands on screen */
     AffGrilleExt();
+    FollowCamSceneEnd();
     GpuRenderer_SetSoftwarePolys(0);
     memset(Log, 0, (size_t)ModeDesiredX * (size_t)ModeDesiredY);
 }
