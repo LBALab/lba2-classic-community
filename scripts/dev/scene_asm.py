@@ -15,13 +15,17 @@ an instruction is where it was: it is ignored, and a new line needs none. A plac
 script is named by a label on a line of its own, any word and a colon. A script the text
 leaves out stays as the scene has it. `;` starts a comment.
 
+Where an operand is a number, one of the engine's names for it does as well, as the listing
+has them, and so does a name of the text's own, which a line `NAME = number` above it makes.
+
 Everything in the scene that hangs on the scripts follows them: jumps, the offsets
 scripts hand to each other, the lengths, the table of script bytes a save keeps, the
 checksum that tells an older save the scene has changed, and entry 0, the size of the
 largest scene. docs/SCRIPTS.md has the format.
 
---check fails (exit 1) unless every scene comes back byte for byte, and again out of an
-archive with every scene written anew; -o keeps that archive.
+--check fails (exit 1) unless every scene comes back byte for byte, from the listing with
+the engine's names and from the one with bare numbers, and again out of an archive with
+every scene written anew; -o keeps that archive.
 """
 import argparse
 import os
@@ -34,6 +38,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import hqr_inspect  # noqa: E402
 import scene_disasm as disasm  # noqa: E402
 
+NUMBER = r"-?\d+|[A-Za-z_]\w*"  # a number or a name for one
 TESTS = {sym: disasm.DEFS["LT_" + name] for name, sym in disasm.TEST_SYM.items()}
 MAX_SCRIPT = 0x7FFF  # lengths and jumps are s16
 MAX_PATCHES = 500    # SOURCES/PATCH.H
@@ -46,8 +51,9 @@ class AsmError(Exception):
 class Script:
     """One Track or Life being assembled."""
 
-    def __init__(self, obj, kind, where):
+    def __init__(self, obj, kind, where, names):
         self.obj, self.kind, self.where = obj, kind, where
+        self.names = names  # the text's own: name -> number
         self.code = bytearray()
         self.labels = {}   # name -> offset
         self.offsets = []  # (position in code, (object, kind), label, the line it is on)
@@ -76,8 +82,11 @@ class Script:
             rest = rest[m.end():]
             return m
 
-        def number(field, t, text):
-            bits, value = 8 * disasm.SIZE[t], int(text)
+        def number(field, t, text, what=None):
+            known = {**self.names, **disasm.NUM_BY_NAME.get(what, {})}
+            if not re.fullmatch(r"-?\d+", text) and text not in known:
+                raise AsmError(f"{name}: there is no {field} {text}")
+            bits, value = 8 * disasm.SIZE[t], known[text] if text in known else int(text)
             low = -(1 << bits - 1) if t in "bh" else 0
             if not low <= value < low + (1 << bits):
                 raise AsmError(f"{name}: {field} is {low} to {low + (1 << bits) - 1}, not {value}")
@@ -85,7 +94,7 @@ class Script:
             code.extend(struct.pack(disasm.FMT[t], value))
 
         def function():
-            m = take(r"([A-Z]\w*)(?:\((\d+)\))?", "a condition")
+            m = take(r"([A-Z]\w*)(?:\((\w+)\))?", "a condition")
             if m[1] not in disasm.FUNC:
                 raise AsmError(f"{m[1]} is not a condition")
             param = disasm.FUNC[m[1]][0]
@@ -93,14 +102,15 @@ class Script:
                 raise AsmError(f"{m[1]} takes " + (f"its {param}: {m[1]}(0)" if param else "nothing in brackets"))
             code.append(disasm.DEFS["LF_" + m[1]])
             if param:
-                number(param, "B", m[2])
+                number(param, "B", m[2], disasm.meaning(m[1], param))
             return m[1]
 
         def test(func):
-            m = take(r"(==|!=|<=|>=|<|>)\s*(-?\d+)", "a comparison such as == 1")
+            m = take(rf"(==|!=|<=|>=|<|>)\s*({NUMBER})", "a comparison such as == 1")
             code.append(TESTS[m[1]])
             wide = disasm.FUNC[func][1] == 2
-            number(func, "h" if wide else "B" if func in disasm.FUNC_U8 else "b", m[2])
+            number(func, "h" if wide else "B" if func in disasm.FUNC_U8 else "b", m[2],
+                   disasm.ANSWER.get(func))
 
         for field, t in spec[name]:
             # The offset another script is entered at is a plain s16 in the tables.
@@ -130,14 +140,13 @@ class Script:
                 code.extend(name_text.encode("latin-1") + b"\0")
             elif t == "M":
                 move = take(rf"{field}=(\w+)", f"{field}=")[1]
-                if not move.isdigit() and "MOVE_" + move not in disasm.DEFS:
-                    raise AsmError(f"{name}: there is no move {move}")
-                number(field, "B", move if move.isdigit() else disasm.DEFS["MOVE_" + move])
+                number(field, "B", str(disasm.DEFS.get("MOVE_" + move, move)), "move")
                 if args[-1][1] in disasm.MOVE_WITH_ARG:
-                    number("info3", "B", take(r"info3=(-?\d+)", "info3=")[1])
+                    number("info3", "B", take(rf"info3=({NUMBER})", "info3=")[1])
             else:
                 at = start + len(code)
-                number(field, t, take(rf"{field}=(-?\d+)", f"{field}=")[1])
+                number(field, t, take(rf"{field}=({NUMBER})", f"{field}=")[1],
+                       disasm.meaning(name, field))
                 if self.kind == 0 and (field in ("timer", "counter", "state") or name == "ANGLE"):
                     patches.append((disasm.SIZE[t], at))
         if rest:
@@ -152,20 +161,24 @@ class Script:
 
 def read_text(text, source, errors):
     """The scripts in a listing as {(object, 0 Track or 1 Life): Script}."""
-    scripts, obj, script = {}, None, None
+    scripts, names, obj, script = {}, {}, None, None
     for n, line in enumerate(text.splitlines(), 1):
         where = f"{source}:{n}"
         line = re.match(r'(?:[^;"]|"[^"]*")*"?', line)[0].strip()
         if not line:
             continue
         try:
-            if m := re.fullmatch(r"== object (\d+)\b.*", line):
+            if m := re.fullmatch(r"([A-Za-z_]\w*)\s*=\s*(-?\d+)", line):
+                if m[1] in names or any(m[1] in known for known in disasm.NUM_BY_NAME.values()):
+                    raise AsmError(f"{m[1]} is a name for something already")
+                names[m[1]] = int(m[2])
+            elif m := re.fullmatch(r"== object (\d+)\b.*", line):
                 obj, script = int(m[1]), None
             elif m := re.fullmatch(r"-- (track|life)", line):
                 if obj is None:
                     raise AsmError(f"`{line}` needs a line `== object N` above it")
                 kind = disasm.KINDS.index(m[1])
-                script = Script(obj, kind, where)
+                script = Script(obj, kind, where, names)
                 if (obj, kind) in scripts:
                     raise AsmError(f"{script} is in the text twice")
                 scripts[obj, kind] = script
@@ -194,10 +207,10 @@ def assemble(text, source, cube, scene):
     if any(at not in scripts for at in there):
         # What the text leaves out: from the scene, through its own listing, so that it
         # follows the labels of the scripts that did change.
-        lines, broken = disasm.cube_listing(cube, scene)
+        own, broken = disasm.cube_listing(cube, scene)
         if broken:
             raise AsmError(f"cube {cube}: a script does not decode, see scene_disasm.py --check")
-        scripts = {**read_text("\n".join(lines), f"cube {cube}'s own listing", errors), **scripts}
+        scripts = {**read_text("\n".join(own), f"cube {cube}'s own listing", errors), **scripts}
     for script in scripts.values():
         if script.last != "END":
             errors.append(f"{script.where}: {script} does not end with END")
@@ -271,8 +284,11 @@ def cmd_check(path, out):
     bad = 0
     for cube, scene in scenes:
         try:
-            lines, _ = disasm.cube_listing(cube, scene)
-            new = assemble("\n".join(lines), f"cube {cube}'s listing", cube, scene)
+            for numbers in (True, False):
+                lines, _ = disasm.cube_listing(cube, scene, numbers)
+                new = assemble("\n".join(lines), f"cube {cube}'s listing", cube, scene)
+                if new != scene:
+                    break
         except (AsmError, disasm.DecodeError) as e:
             print(f"FAIL cube {cube}: {e}")
             bad += 1
