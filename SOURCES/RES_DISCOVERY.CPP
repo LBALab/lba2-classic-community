@@ -411,8 +411,10 @@ void Res_SetDiscoverySource(const char *label) {
 
 const char *Res_GetDiscoverySource(void) { return s_discoverySource; }
 
-bool ResolveGameDataDir(char *outDir, U16 outMax, int *argc, char **argv) {
-    char tried[kMaxTried][ADELINE_MAX_PATH];
+/* The probes of ResolveGameDataDir, in order. \p tried holds kMaxTried rows and
+   belongs to the caller. */
+static bool ProbeGameDataDirs(char *outDir, U16 outMax, int *argc, char **argv,
+                              char tried[][ADELINE_MAX_PATH]) {
     int triedCount = 0;
     char cliPath[ADELINE_MAX_PATH];
     char persisted[ADELINE_MAX_PATH];
@@ -685,6 +687,22 @@ bool ResolveGameDataDir(char *outDir, U16 outMax, int *argc, char **argv) {
 
     LogFailure(tried, triedCount);
     return false;
+}
+
+bool ResolveGameDataDir(char *outDir, U16 outMax, int *argc, char **argv) {
+    /* Allocated, because kMaxTried whole paths are more than belongs on the stack of a
+       thread whose size the platform chooses. A row is as wide as any path: AlreadyTried
+       compares them, and would take two folders with the same long beginning for one. */
+    char(*tried)[ADELINE_MAX_PATH] =
+        (char(*)[ADELINE_MAX_PATH])malloc((size_t)kMaxTried * ADELINE_MAX_PATH);
+    if (tried == NULL) {
+        Log_Error("RES_DISCOVERY: no memory for the list of folders tried");
+        return false;
+    }
+
+    const bool found = ProbeGameDataDirs(outDir, outMax, argc, argv, tried);
+    free(tried);
+    return found;
 }
 
 #ifdef __cplusplus
