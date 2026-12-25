@@ -63,8 +63,9 @@ U32 TabInputBit[MAX_INPUT_SLOTS * 2 + 1];
 // mid-frame GetInput() rebuild. Only the first 32 slots map to Input bits; four
 // keys per slot (keyboard Key1/Key2 + gamepad Key1/Key2) => 32 * 4 entries.
 #define INPUT_TABLE_SLOTS 32
-static U32 CombinedInputKeys[INPUT_TABLE_SLOTS * 4];
-static U32 CombinedInputMasks[INPUT_TABLE_SLOTS * 4];
+// Three more for the pad's fixed buttons: Start, confirm and back.
+static U32 CombinedInputKeys[INPUT_TABLE_SLOTS * 4 + 3];
+static U32 CombinedInputMasks[INPUT_TABLE_SLOTS * 4 + 3];
 
 T_DEF_KEY GamepadKeys[MAX_INPUT_SLOTS];
 
@@ -130,17 +131,87 @@ static S32 s_modalCircle = 0;
 static S32 s_gameplay = 0;
 static S32 s_circleSuppressed = 0;
 
+// The pad's menu buttons (Bindings_SetMenu). A recording from before them replays without.
+static S32 s_menuButtons = 1;
+static S32 s_menu = 0;
+static S32 s_eastConfirms = 0;
+static S32 s_southHeld = 0, s_eastHeld = 0; // held since before the menu opened or closed
+static S32 s_southWas = 0, s_eastWas = 0;   // down on the poll before
+
 U32 Bindings_GetContext(void) {
     return (s_modalCircle ? BINDINGS_CONTEXT_MODAL_CIRCLE : 0) |
            (s_gameplay ? BINDINGS_CONTEXT_GAMEPLAY : 0) |
-           (s_circleSuppressed ? BINDINGS_CONTEXT_CIRCLE_SUPPRESSED : 0);
+           (s_circleSuppressed ? BINDINGS_CONTEXT_CIRCLE_SUPPRESSED : 0) |
+           (s_menuButtons ? BINDINGS_CONTEXT_MENU_BUTTONS : 0) |
+           (s_menu ? BINDINGS_CONTEXT_MENU : 0) |
+           (s_southHeld ? BINDINGS_CONTEXT_SOUTH_HELD : 0) |
+           (s_eastHeld ? BINDINGS_CONTEXT_EAST_HELD : 0);
 }
 
 void Bindings_SetContext(U32 context) {
     s_modalCircle = (context & BINDINGS_CONTEXT_MODAL_CIRCLE) != 0;
     s_gameplay = (context & BINDINGS_CONTEXT_GAMEPLAY) != 0;
     s_circleSuppressed = (context & BINDINGS_CONTEXT_CIRCLE_SUPPRESSED) != 0;
+    s_menuButtons = (context & BINDINGS_CONTEXT_MENU_BUTTONS) != 0;
+    s_menu = (context & BINDINGS_CONTEXT_MENU) != 0;
+    s_southHeld = (context & BINDINGS_CONTEXT_SOUTH_HELD) != 0;
+    s_eastHeld = (context & BINDINGS_CONTEXT_EAST_HELD) != 0;
     InitInput();
+}
+
+//-------------------------------------------------------------------------
+S32 Bindings_HasMenuButtons(void) { return s_menuButtons; }
+S32 Bindings_EastConfirms(void) { return s_eastConfirms; }
+
+U32 Bindings_PadConfirm(void) {
+    return s_menuButtons && (s_eastConfirms || s_modalCircle) ? K_GAMEPAD_B : K_GAMEPAD_A;
+}
+U32 Bindings_PadBack(void) { return Bindings_PadConfirm() == K_GAMEPAD_A ? K_GAMEPAD_B : K_GAMEPAD_A; }
+
+static S32 HeldFromBefore(U32 key) {
+    return (key == K_GAMEPAD_A && s_southHeld) || (key == K_GAMEPAD_B && s_eastHeld);
+}
+
+S32 Bindings_MenuButtonDown(U32 key) { return !HeldFromBefore(key) && CheckKey(key); }
+
+static S32 PadTableHas(U32 key) {
+    for (S32 i = 0; i < MAX_INPUT_SLOTS; i++)
+        if (GamepadKeys[i].Key1 == key || GamepadKeys[i].Key2 == key)
+            return TRUE;
+    return FALSE;
+}
+
+/* What the pad's fixed buttons do over what they are bound to: `n` entries are in the table,
+   and the new count comes back. */
+static S32 FoldFixedButtons(S32 n) {
+    if (!s_menuButtons)
+        return n;
+
+    /* Start opens the game menu, as Esc does on the keyboard, or a player with only a pad could
+       lose the way to the options. A file that gave it to another action keeps that, as long
+       as another button of the pad opens the menu. */
+    const S32 menus = 10; // I_MENUS
+    const S32 menusHasButton = GamepadKeys[menus].Key1 != 0 || GamepadKeys[menus].Key2 != 0;
+    const S32 startOpens = !menusHasButton || !PadTableHas(K_GAMEPAD_START);
+
+    for (S32 i = 0; i < n; i++) {
+        const U32 key = CombinedInputKeys[i];
+        if ((startOpens && key == K_GAMEPAD_START) || HeldFromBefore(key) ||
+            (s_menu && (key == K_GAMEPAD_A || key == K_GAMEPAD_B)))
+            CombinedInputMasks[i] = 0;
+    }
+    if (startOpens) {
+        CombinedInputKeys[n] = K_GAMEPAD_START;
+        CombinedInputMasks[n++] = 1u << menus;
+    }
+    if (s_menu) {
+        const U32 confirm = Bindings_PadConfirm(), back = Bindings_PadBack();
+        CombinedInputKeys[n] = confirm;
+        CombinedInputMasks[n++] = HeldFromBefore(confirm) ? 0 : 1u << 9; // I_RETURN
+        CombinedInputKeys[n] = back;
+        CombinedInputMasks[n++] = HeldFromBefore(back) ? 0 : 1u << menus;
+    }
+    return n;
 }
 
 //-------------------------------------------------------------------------
@@ -172,6 +243,7 @@ void InitInput(void) {
         }
     }
 
+    n = FoldFixedButtons(n);
     NbInput = (U32)n;
 
     DefineInputKeys(n, CombinedInputKeys, CombinedInputMasks);
@@ -191,6 +263,35 @@ void Bindings_SetGameplay(S32 gameplay) {
         s_circleSuppressed = suppressed;
         InitInput();
     }
+}
+
+void Bindings_SetMenu(S32 menu) {
+    if (!s_menuButtons)
+        return;
+    menu = menu != 0;
+    const S32 turned = s_menu != menu;
+    s_southWas = CheckKey(K_GAMEPAD_A) != 0;
+    s_eastWas = CheckKey(K_GAMEPAD_B) != 0;
+    const S32 south = (turned || s_southHeld) && s_southWas ? 1 : 0;
+    const S32 east = (turned || s_eastHeld) && s_eastWas ? 1 : 0;
+    if (turned || south != s_southHeld || east != s_eastHeld) {
+        s_menu = menu;
+        s_southHeld = south;
+        s_eastHeld = east;
+        InitInput();
+    }
+}
+
+void Bindings_SetEastConfirms(S32 east) {
+    east = east != 0;
+    if (s_eastConfirms == east)
+        return;
+    s_eastConfirms = east;
+    /* One down since before the change was pressed as the other thing. The press that brought
+       the pad in is new, and counts. */
+    s_southHeld |= s_southWas;
+    s_eastHeld |= s_eastWas;
+    InitInput();
 }
 
 //-------------------------------------------------------------------------

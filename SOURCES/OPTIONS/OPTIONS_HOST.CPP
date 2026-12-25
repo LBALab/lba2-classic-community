@@ -94,6 +94,15 @@ U32 Host_TimeMs() {
 
 static bool KeyDown(U32 code) { return code && CheckKey(code) && !ConsoleHoldsKey(code); }
 
+// The pad's button for a key: Enter and Esc are its A and B wherever the pad in use has them.
+static bool PadDown(int k) {
+    if (k == KEY_ENTER)
+        return Bindings_MenuButtonDown(Bindings_PadConfirm()) != 0;
+    if (k == KEY_ESC)
+        return Bindings_MenuButtonDown(Bindings_PadBack()) != 0;
+    return KeyDown(kKeys[k].pad);
+}
+
 // The left stick's four, the arrows' pad2, are read as one push (OPTIONS_STICK.H).
 static MenuStick s_stick;
 static U32 s_stickWay; // the arrow it is this frame, as a bit of KEY_UP to KEY_RIGHT
@@ -167,7 +176,7 @@ static void ReadPointer() {
 }
 
 void Options_HostFrame() {
-    MyGetInput();
+    MyGetMenuInput();
     ReadPointer();
     s_raw = Options_GameKey();
     const U32 now = Host_TimeMs();
@@ -175,7 +184,7 @@ void Options_HostFrame() {
     for (int k = 0; k < KEY_COUNT; k++) {
         const HostKey &m = kKeys[k];
         const bool key = Taken(k) && (KeyDown(m.key) || KeyDown(m.alt));
-        const bool pad = Taken(k) && (KeyDown(m.pad) || StickDown(k));
+        const bool pad = Taken(k) && (PadDown(k) || StickDown(k));
         const bool down = key || pad || MenusDown(k); // a Menus input says nothing of keys or pad
         s_pressed[k] = false;
         if (down && !s_down[k]) {
@@ -210,12 +219,12 @@ bool Options_HostReelKey() {
 // Nor do they repeat: as today's menu waits for them to be let go (InitWaitNoInput), a key
 // held through the opening counts from its next press.
 void Options_HostReset() {
-    MyGetInput();
+    MyGetMenuInput();
     s_stickWay = StickShows();
     MenuStick_Reset(&s_stick, s_stickWay);
     for (int k = 0; k < KEY_COUNT; k++) {
         const HostKey &m = kKeys[k];
-        s_down[k] = KeyDown(m.key) || KeyDown(m.alt) || KeyDown(m.pad) || StickDown(k) || MenusDown(k);
+        s_down[k] = KeyDown(m.key) || KeyDown(m.alt) || PadDown(k) || StickDown(k) || MenusDown(k);
         s_pressed[k] = false;
         s_repeatAt[k] = 0xFFFFFFFFu; // a press sets it again
     }
