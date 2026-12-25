@@ -87,6 +87,7 @@ take one name for every surface.
 | Interior follow | Indoors: Auto / Original | `FollowCameraInterior` | `cam_interior` | `FollowCamInterior` |
 | Fix retail bugs | Fix retail bugs: Yes / No / Custom | `RetailFixes` | `fix_retail` | `RetailFixes` |
 | Fix retail exploits | Fix retail exploits: Yes / No | `ExploitFixes` | `fix_exploits` | `ExploitFixes` |
+| Lock-on | -- | `LockOn`, `LockOnKey`, `LockOnPad` | `lock_on`, `lock_on_key`, `lock_on_pad` | `LockOn`, `LockOnKey`, `LockOnPad` |
 | Menu system | Menu system: Original / lba2cc | `MenuSystem` | `menu_system` | `MenuSystemChoice` (enum `MenuSystem`) |
 | Window fullscreen | Fullscreen / Windowed | `DisplayFullScreen` | `gfx_fullscreen` | `DisplayFullScreen` |
 | Movie camera | Movie camera: On / Off | `AllCameras` | `movie_camera` | `AllCameras` |
