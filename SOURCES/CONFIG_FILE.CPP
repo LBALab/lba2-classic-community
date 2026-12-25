@@ -524,9 +524,11 @@ static void NoteHandKeys(void) {
 
 static void WriteHandKey(S32 k) {
     const char *value = HandKeyValue(k);
-    if (HandKeyInherited[k] AND !strcmp(value, HandKeyGiven[k])
-            AND DefFileBufferKeyOrigin(HandKeys[k]) == DEFFILE_ORIGIN_ABSENT)
+    if (HandKeyInherited[k] AND !strcmp(ConfigOverlay_Lasting(HandKeys[k], value), HandKeyGiven[k])
+            AND DefFileBufferKeyOrigin(HandKeys[k]) == DEFFILE_ORIGIN_ABSENT) {
+        ConfigOverlay_LeaveOut(HandKeys[k], value);
         return;
+    }
     DefFileBufferWriteString(HandKeys[k], value);
 }
 
@@ -780,7 +782,17 @@ static S32 OverlayLineCaptured = FALSE;
    after it, so it is said once a run. */
 static S32 OverlayOverflowSaid = FALSE;
 
+/* The rows that keep where their value came from, and what they said before the
+   command. It sets values for the run and chooses none: a row it set to what the
+   game data gives would otherwise pass for the player's choice of it. */
+static T_SETTING_SOURCE *const TrackedSources[] = {&SourceTexFilter, &SourcePresentFilter, &SourceFixedTimestep,
+                                                   &SourceVSync};
+#define TRACKED_SOURCE_COUNT (sizeof(TrackedSources) / sizeof(TrackedSources[0]))
+static T_SETTING_SOURCE SourcesBefore[TRACKED_SOURCE_COUNT];
+
 static void OverlayLineBegin(void) {
+    for (U32 n = 0; n < TRACKED_SOURCE_COUNT; n++)
+        SourcesBefore[n] = *TrackedSources[n];
     OverlayLineCaptured = CaptureConfig(0);
     ConfigOverlay_Suppress(1);
     OverlayLineOpen = TRUE;
@@ -789,6 +801,8 @@ static void OverlayLineBegin(void) {
 static void OverlayLineEnd(void) {
     ConfigOverlay_Suppress(0);
     OverlayLineOpen = FALSE;
+    for (U32 n = 0; n < TRACKED_SOURCE_COUNT; n++)
+        *TrackedSources[n] = SourcesBefore[n];
     if (!OverlayLineCaptured OR !CaptureConfig(1)) {
         Console_Print("%s: no memory to hold its settings back; lba2.cfg may save them", OverlayLabel);
         return;

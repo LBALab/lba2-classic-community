@@ -48,6 +48,9 @@ lba2.cfg stores user preferences and last-save info. Read at startup, written at
     layout over half of another install's could put two actions on one key.
   - A key derived from another is the run's: an install with `DetailLevel: 1` and no `Shadow` leaves
     `Shadow: 2` in the player's file.
+  - What `autoexec.cfg` or a `runonly` set is asked about as it was before the command: none of the
+    install's values is saved for it, a whole key layout included, and a value the player had chosen
+    stays theirs when the command sets the install's again.
   - A profile written before this rule holds its first install's values. Nothing in the file tells
     them from the player's, so they stay.
   - The keys read on their own before the window (`Renderer`, `RenderQuality`, `DisplayFullScreen`)

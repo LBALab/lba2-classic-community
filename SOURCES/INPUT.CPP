@@ -1,12 +1,15 @@
 #include "C_EXTERN.H"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
+#include <SYSTEM/ITOA.H>
 #include <SYSTEM/KEYBOARD.H>
 #include <SYSTEM/KEYBOARD_KEYS.H> /* K_GAMEPAD_* */
 #include <SYSTEM/TIMER.H>
 
+#include "CONFIG_OVERLAY.H"
 #include "INPUT.H"
 #include "MENU_INPUT.H"
 #include "TOUCH_INPUT.H"
@@ -73,11 +76,33 @@ static void NoteBindingsRead(T_INSTALL_BINDINGS *table, const T_DEF_KEY *live, S
 }
 
 /* TRUE when a write leaves the table out: every key is still the one the install
-   gave, and the player's own file, the only one open during a write, has no line of
-   it, from this run or an earlier one. */
+   gave, or was before a run-only command changed it, and the player's own file, the
+   only one open during a write, has no line of it, from this run or an earlier one. */
 static S32 BindingsStillInstalls(const T_INSTALL_BINDINGS *table, const T_DEF_KEY *live) {
-    return table->fromInstall AND !memcmp(table->keys, live, sizeof(table->keys))
-               AND BindingsOrigin(table) == DEFFILE_ORIGIN_ABSENT;
+    char id[32];
+
+    if (!table->fromInstall OR BindingsOrigin(table) != DEFFILE_ORIGIN_ABSENT)
+        return FALSE;
+    for (S32 n = 0; n < MAX_INPUT_SLOTS * 2; n++) {
+        const T_DEF_KEY *given = &table->keys[n / 2], *now = &live[n / 2];
+
+        snprintf(id, sizeof(id), table->line[n & 1], (int)(n / 2));
+        if ((U32)atoi(ConfigOverlay_Lasting(id, Itoa((n & 1) ? now->Key2 : now->Key1))) !=
+            ((n & 1) ? given->Key2 : given->Key1))
+            return FALSE;
+    }
+    return TRUE;
+}
+
+/* One line of a table, `installs` when the whole of it is left out. A table written
+   goes in whole, so a key a run-only command changed is written as it was before. */
+static void WriteBindingLine(const char *id, U32 key, S32 installs) {
+    const char *value = Itoa(key);
+
+    if (installs)
+        ConfigOverlay_LeaveOut(id, value);
+    else
+        DefFileBufferWriteString(id, ConfigOverlay_Lasting(id, value));
 }
 
 /*══════════════════════════════════════════════════════════════════════════*
@@ -173,20 +198,19 @@ void WriteInputConfig(void) {
        file anyway, so a rebind made in the first session vanished. The writes
        below create the file like any other. */
 
-    if (BindingsStillInstalls(&InstallKeys, DefKeys))
-        return;
+    const S32 installs = BindingsStillInstalls(&InstallKeys, DefKeys);
 
-    DefFileBufferWriteValue("WinMode", TRUE);
+    WriteBindingLine("WinMode", TRUE, installs);
 
     // On peut identifier chaque input avec un tableau de chaine,
     // mais bon, bof !!!
 
     for (n = 0; n < MAX_INPUT_SLOTS; n++) {
         snprintf(id, sizeof(id), "Input%d_1", n);
-        DefFileBufferWriteValue(id, DefKeys[n].Key1);
+        WriteBindingLine(id, DefKeys[n].Key1, installs);
 
         snprintf(id, sizeof(id), "Input%d_2", n);
-        DefFileBufferWriteValue(id, DefKeys[n].Key2);
+        WriteBindingLine(id, DefKeys[n].Key2, installs);
     }
 }
 
@@ -216,15 +240,13 @@ void ReadGamepadConfig(void) {
 void WriteGamepadConfig(void) {
     /* Same as WriteInputConfig above: no file yet is the ordinary first-exit
        state of a fresh profile, not a reason to drop the pad bindings. */
-    if (BindingsStillInstalls(&InstallPad, GamepadKeys))
-        return;
-
+    const S32 installs = BindingsStillInstalls(&InstallPad, GamepadKeys);
     char id[32];
     for (S32 n = 0; n < MAX_INPUT_SLOTS; n++) {
         snprintf(id, sizeof(id), "Gamepad%d", n);
-        DefFileBufferWriteValue(id, GamepadKeys[n].Key1);
+        WriteBindingLine(id, GamepadKeys[n].Key1, installs);
         snprintf(id, sizeof(id), "Gamepad%d_2", n);
-        DefFileBufferWriteValue(id, GamepadKeys[n].Key2);
+        WriteBindingLine(id, GamepadKeys[n].Key2, installs);
     }
 }
 

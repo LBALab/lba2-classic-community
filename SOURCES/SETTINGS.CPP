@@ -1,10 +1,13 @@
 /* No C_EXTERN.H: nothing here touches engine state but through the rows it is handed,
    and without it tests/settings links this file on its own. */
 #include "SETTINGS.H"
+#include "CONFIG_OVERLAY.H"
 #include "CONSOLE/CONSOLE.H"
 #include <SYSTEM/DEFFILE.H>
+#include <SYSTEM/ITOA.H>
 #include <SYSTEM/LOG.H>
 
+#include <stdlib.h>
 #include <string.h>
 
 /* Rows the game data's config gave, with the value each came to hold. Every row's
@@ -58,11 +61,14 @@ static void note_inherited(const T_SETTING *s, S32 inherited) {
  * file, the only one open during a write, does not name it. A row with no `source`
  * has only the value to tell by, so one set to the value it already had, or changed
  * and changed back, stays the game data's. The file's own line decides over both: a
- * change an earlier write recorded is followed, not left at what it said then. */
+ * change an earlier write recorded is followed, not left at what it said then.
+ *
+ * A value a run-only command set is not the row's to go by: what counts is the one
+ * from before it, as it is for the file. */
 static S32 still_inherited(const T_SETTING *s, S32 value) {
     const T_SETTING_INHERITED *in = find_inherited(s);
 
-    if (in == NULL || in->value != value)
+    if (in == NULL || in->value != atoi(ConfigOverlay_Lasting(s->key, Itoa(value))))
         return 0;
     if (s->source != NULL && *s->source != SETTING_FROM_DATA)
         return 0;
@@ -218,8 +224,10 @@ void Settings_WriteConfig(const T_SETTING *table, S32 count) {
                         ? Settings_ValueToPersistFrom(value, *s->stored, s->forced(), *s->source)
                         : Settings_ValueToPersist(value, *s->stored, s->forced());
         }
-        if (still_inherited(s, value))
+        if (still_inherited(s, value)) {
+            ConfigOverlay_LeaveOut(s->key, Itoa(value));
             continue;
+        }
         DefFileBufferWriteValue(s->key, value);
     }
 }
