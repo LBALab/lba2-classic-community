@@ -110,7 +110,7 @@
 #include <GPU/GPURENDERER.H> /* GpuRenderer_Shutdown, before exit() */
 #include <SYSTEM/PLATFORM.H> /* Sys_PlatformName, so this file carries no #ifdef chain */
 #include <SYSTEM/RANDOM.H>   /* Rnd_StreamName for the numeric contract in the header */
-#include <SYSTEM/STRING.H>   /* ade_strcasestr, for the .rec suffix test */
+#include <SYSTEM/STRING.H>   /* ade_strcasestr for the .rec suffix test, ade_strncasecmp for `rec` */
 #include <SYSTEM/TIMER.H>
 
 /* Named here rather than taken from C_EXTERN.H, which this file does not include and
@@ -3920,7 +3920,7 @@ void Record_ExecHook(void) {
 void Record_CommandHook(const char *line) {
     if (!s_recording || !line || !line[0])
         return;
-    if (!strncmp(line, "rec", 3) && (line[3] == 0 || line[3] == ' '))
+    if (!ade_strncasecmp(line, "rec", 3) && (line[3] == 0 || line[3] == ' '))
         return;
     {
         /* Written where it happens, so the stream order is the execution order:

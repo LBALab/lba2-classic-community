@@ -79,6 +79,14 @@ int main(void) {
     n = Console_CompletePrefix("ge", out, sizeof out, m, 64);
     CHECK(n == 1 && strcmp(out, "get") == 0); /* built-in */
 
+    /* A prefix matches in any case and completes to the name as registered. */
+    n = Console_CompletePrefix("Cu", out, sizeof out, m, 64);
+    CHECK(n == 1 && strcmp(out, "cube") == 0);
+    n = Console_CompletePrefix("LO", out, sizeof out, m, 64);
+    CHECK(n == 2 && strcmp(out, "load") == 0);
+    n = Console_CompletePrefix("Ge", out, sizeof out, m, 64);
+    CHECK(n == 1 && strcmp(out, "get") == 0); /* built-in */
+
     /* No match leaves out empty and returns 0. */
     n = Console_CompletePrefix("zzz", out, sizeof out, m, 64);
     CHECK(n == 0);
@@ -87,6 +95,12 @@ int main(void) {
     /* Empty prefix matches every candidate: 5 cmds + 1 cvar + 4 built-ins. */
     n = Console_CompletePrefix("", out, sizeof out, m, 64);
     CHECK(n == 5 + 1 + 4);
+
+    /* The common prefix of names that differ in case is never shorter than what was typed. */
+    Console_RegisterCommand("Zoom", cmd_noop, "");
+    Console_RegisterCommand("zoology", cmd_noop, "");
+    n = Console_CompletePrefix("zo", out, sizeof out, m, 64);
+    CHECK(n == 2 && strcmp(out, "Zoo") == 0);
 
     if (g_failures == 0)
         printf("test_console_complete: OK\n");

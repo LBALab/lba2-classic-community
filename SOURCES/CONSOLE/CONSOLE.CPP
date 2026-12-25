@@ -10,6 +10,7 @@
 #include <SYSTEM/ADELINE_TYPES.H>
 #include <SYSTEM/KEYBOARD_KEYS.H>
 #include <SYSTEM/LIMITS.H> /* ADELINE_MAX_PATH */
+#include <SYSTEM/STRING.H> /* ade_strcasecmp for command and cvar names */
 #include <SYSTEM/WINDOW.H> /* WindowToSurfaceCoords for mouse selection */
 #include <PLATFORM/PLATFORM.H>
 
@@ -732,7 +733,7 @@ static void complete_consider(const char *name, const char *prefix, size_t plen,
                               char *out, size_t outsz, const char **matches, int max,
                               int *count, int *have_first) {
     size_t k;
-    if (strncmp(name, prefix, plen) != 0)
+    if (ade_strncasecmp(name, prefix, plen) != 0)
         return;
     if (matches && *count < max)
         matches[*count] = name;
@@ -741,7 +742,7 @@ static void complete_consider(const char *name, const char *prefix, size_t plen,
         out[outsz - 1] = '\0';
         *have_first = 1;
     } else {
-        for (k = 0; out[k] && name[k] && out[k] == name[k]; k++)
+        for (k = 0; out[k] && name[k] && ade_strncasecmp(&out[k], &name[k], 1) == 0; k++)
             ;
         out[k] = '\0';
     }
@@ -1678,7 +1679,7 @@ static int console_verb_is_script_control(const char *line) {
         line++;
     for (i = 0; i < sizeof verbs / sizeof verbs[0]; i++) {
         size_t n = strlen(verbs[i]);
-        if (!strncmp(line, verbs[i], n) && (unsigned char)line[n] <= ' ')
+        if (!ade_strncasecmp(line, verbs[i], n) && (unsigned char)line[n] <= ' ')
             return 1;
     }
     return 0;
@@ -1743,12 +1744,13 @@ static void console_execute_body(const char *line) {
     if (s_verb_claim != NULL && s_verb_claim(argv[0]))
         return;
 
-    /* Built-in: help, cmdlist, varlist */
-    if (strcmp(argv[0], "help") == 0) {
+    /* Built-in: help, cmdlist, varlist. Names match in any case, here and below: an
+       on-screen keyboard may start the line with a capital. Arguments go on as typed. */
+    if (ade_strcasecmp(argv[0], "help") == 0) {
         if (argc >= 2 && argv[1][0]) {
             const char *topic = argv[1];
             for (i = 0; i < s_cmd_count; i++) {
-                if (strcmp(s_cmds[i].name, topic) == 0) {
+                if (ade_strcasecmp(s_cmds[i].name, topic) == 0) {
                     Console_Print("%s - %s", s_cmds[i].name, s_cmds[i].help ? s_cmds[i].help : "");
                     if (s_cmds[i].usage && s_cmds[i].usage[0])
                         Console_Print("  Usage: %s", s_cmds[i].usage);
@@ -1758,7 +1760,7 @@ static void console_execute_body(const char *line) {
                 }
             }
             for (i = 0; i < s_cvar_count; i++) {
-                if (strcmp(s_cvars[i].name, topic) == 0) {
+                if (ade_strcasecmp(s_cvars[i].name, topic) == 0) {
                     Console_Print("cvar %s - %s", s_cvars[i].name, s_cvars[i].help ? s_cvars[i].help : "");
                     if (s_cvars[i].type == CONSOLE_CVAR_INT)
                         Console_Print("  Usage: %s <integer>", s_cvars[i].name);
@@ -1768,7 +1770,7 @@ static void console_execute_body(const char *line) {
                     return;
                 }
             }
-            if (strcmp(topic, "get") == 0) {
+            if (ade_strcasecmp(topic, "get") == 0) {
                 Console_Print("get - print a cvar's value without changing it");
                 Console_Print("  Usage: get <cvar> [cvar...]");
                 return;
@@ -1790,7 +1792,7 @@ static void console_execute_body(const char *line) {
         Console_Print("Use: help <name> for usage and context. Try: cmdlist, varlist, get <cvar>");
         return;
     }
-    if (strcmp(argv[0], "cmdlist") == 0) {
+    if (ade_strcasecmp(argv[0], "cmdlist") == 0) {
         int idx[CONSOLE_MAX_CMDS];
         int n = s_cmd_count;
         if (n > CONSOLE_MAX_CMDS)
@@ -1802,7 +1804,7 @@ static void console_execute_body(const char *line) {
             Console_Print("  %s", s_cmds[idx[i]].name);
         return;
     }
-    if (strcmp(argv[0], "varlist") == 0) {
+    if (ade_strcasecmp(argv[0], "varlist") == 0) {
         int idx[CONSOLE_MAX_CVARS];
         int n = s_cvar_count;
         if (n > CONSOLE_MAX_CVARS)
@@ -1819,7 +1821,7 @@ static void console_execute_body(const char *line) {
 
     /* get: read a cvar without changing it. A bare name toggles a bool, and the
        toggle persists like any other write. */
-    if (strcmp(argv[0], "get") == 0) {
+    if (ade_strcasecmp(argv[0], "get") == 0) {
         int a;
         if (argc < 2) {
             Console_Print("Usage: get <cvar> [cvar...]  (prints each value, changes nothing)");
@@ -1833,7 +1835,7 @@ static void console_execute_body(const char *line) {
         }
         for (a = 1; a < argc; a++) {
             for (i = 0; i < s_cvar_count; i++)
-                if (strcmp(s_cvars[i].name, argv[a]) == 0)
+                if (ade_strcasecmp(s_cvars[i].name, argv[a]) == 0)
                     break;
             if (i < s_cvar_count)
                 cvar_print(&s_cvars[i]);
@@ -1846,7 +1848,7 @@ static void console_execute_body(const char *line) {
     }
 
     for (i = 0; i < s_cmd_count; i++) {
-        if (strcmp(s_cmds[i].name, argv[0]) == 0) {
+        if (ade_strcasecmp(s_cmds[i].name, argv[0]) == 0) {
             s_cmds[i].fn(argc, argv);
             return;
         }
@@ -1854,7 +1856,7 @@ static void console_execute_body(const char *line) {
 
     /* Cvar get/set: "name" or "name value"; empty value => show current. */
     for (i = 0; i < s_cvar_count; i++) {
-        if (strcmp(s_cvars[i].name, argv[0]) != 0)
+        if (ade_strcasecmp(s_cvars[i].name, argv[0]) != 0)
             continue;
         if (argc >= 2 && argv[1][0] != '\0') {
             if (s_cvars[i].set != NULL) {
