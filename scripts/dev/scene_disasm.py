@@ -6,7 +6,7 @@ SOURCES/GERELIFE.CPP for Life, DoTrack and SearchOffsetTrack in
 SOURCES/GERETRAK.CPP for Track. Opcode numbers, and the names the listing gives
 game variables, animations and behaviours, are parsed from SOURCES/COMMON.H and
 SOURCES/DEFINES.H. The format is written up in docs/SCRIPTS.md. scene_asm.py turns
-the --cube listing back into bytes.
+the --cube listing back into bytes, scene_lint.py looks for mistakes in the scripts.
 
 --game lba1 reads LBA1's SCENE.HQR instead. Its tables come from the released
 LBA1 source at the commit that matches the GOG build (lba1-classic 7404567:

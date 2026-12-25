@@ -23,6 +23,9 @@ scripts hand to each other, the lengths, the table of script bytes a save keeps,
 checksum that tells an older save the scene has changed, and entry 0, the size of the
 largest scene. docs/SCRIPTS.md has the format.
 
+What scene_lint.py finds in the scene that was not there before is printed as a warning,
+with its line. The file is written all the same.
+
 --check fails (exit 1) unless every scene comes back byte for byte, from the listing with
 the engine's names and from the one with bare numbers, and again out of an archive with
 every scene written anew; -o keeps that archive.
@@ -37,6 +40,7 @@ import zlib
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import hqr_inspect  # noqa: E402
 import scene_disasm as disasm  # noqa: E402
+import scene_lint  # noqa: E402
 
 NUMBER = r"-?\d+|[A-Za-z_]\w*"  # a number or a name for one
 TESTS = {sym: disasm.DEFS["LT_" + name] for name, sym in disasm.TEST_SYM.items()}
@@ -55,6 +59,7 @@ class Script:
         self.obj, self.kind, self.where = obj, kind, where
         self.names = names  # the text's own: name -> number
         self.code = bytearray()
+        self.lines = {}    # offset of an instruction -> the line it is on
         self.labels = {}   # name -> offset
         self.offsets = []  # (position in code, (object, kind), label, the line it is on)
         self.patches = []  # (size, offset) of the bytes the engine rewrites as it runs
@@ -153,6 +158,7 @@ class Script:
             raise AsmError(f"{name}: {rest!r} is left over")
         if self.kind == 1 and name in ("SWIF", "SNIF", "ONEIF", "NEVERIF"):
             patches.append((1, start))  # the opcode itself
+        self.lines[start] = where
         self.code += code
         self.offsets += offsets
         self.patches += patches
@@ -197,8 +203,9 @@ def read_text(text, source, errors):
     return scripts
 
 
-def assemble(text, source, cube, scene):
-    """The scene with the scripts the text has. AsmError if anything is wrong with them."""
+def assemble(text, source, cube, scene, lines=None):
+    """The scene with the scripts the text has. AsmError if anything is wrong with them.
+    lines, if given, gets the line of each instruction: (object, kind, offset) -> line."""
     errors = []
     scripts = read_text(text, source, errors)
     there = [(obj, kind) for obj, _, _, _ in disasm.scripts_of(scene) for kind in (0, 1)]
@@ -225,6 +232,9 @@ def assemble(text, source, cube, scene):
                 struct.pack_into("<H", script.code, pos, scripts[target].labels[label] & 0xFFFF)
     if errors:
         raise AsmError("\n".join(errors))
+    if lines is not None:
+        lines.update({(*at, start): where for at, script in scripts.items()
+                      for start, where in script.lines.items()})
     new = rebuild(scene, scripts, cube)
     # The disassembler has the last word on what a sound scene is.
     broken = disasm.decode_cube(new)[1]
@@ -318,10 +328,13 @@ def cmd_cube(path, cube, text_path, out):
         text = f.read()
     # Windows PowerShell's > writes UTF-16
     text = text.decode("utf-16" if text[:2] == b"\xff\xfe" else "utf-8-sig", "replace")
+    lines = {}
     try:
-        new = assemble(text, text_path, cube, scene)
+        new = assemble(text, text_path, cube, scene, lines)
     except (AsmError, disasm.DecodeError) as e:
         sys.exit(str(e))
+    for w in scene_lint.added(scene, new, scene_lint.GameData(path)):
+        print(f"{lines[w.obj, w.kind, w.at]}: warning: {w.name}: {w.text}", file=sys.stderr)
     with open(path, "rb") as f:
         data = f.read()
     data = put_scene(data, cube, new)
