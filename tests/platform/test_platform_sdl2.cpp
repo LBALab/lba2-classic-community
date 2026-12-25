@@ -658,13 +658,26 @@ static void test_host_services_and_diagnostics() {
     Platform_SetLogOutput(NULL, NULL);
 }
 
+static void test_app_metadata_names_app_and_window_class() {
+    const char *name = SDL_GetHint(SDL_HINT_APP_NAME);
+    const char *windowClass = SDL_getenv("SDL_VIDEO_X11_WMCLASS");
+    ASSERT_TRUE(name != NULL && strcmp(name, "PAL fixture") == 0);
+    ASSERT_TRUE(windowClass != NULL && strcmp(windowClass, "pal-fixture") == 0);
+    /* A class already in the environment is the player's own. */
+    g_platform.system.set_app_metadata("PAL fixture", "1.2-fixture", "another-id");
+    windowClass = SDL_getenv("SDL_VIDEO_X11_WMCLASS");
+    ASSERT_TRUE(windowClass != NULL && strcmp(windowClass, "pal-fixture") == 0);
+}
+
 int main() {
     SDL_SetMainReady();
     SDL_SetHintWithPriority(SDL_HINT_VIDEODRIVER, "dummy", SDL_HINT_OVERRIDE);
     ASSERT_TRUE(strcmp(g_platform.name, "sdl2") == 0);
+    g_platform.system.set_app_metadata("PAL fixture", "1.2-fixture", "pal-fixture");
     ASSERT_TRUE(g_platform.system.set_headless());
     ASSERT_TRUE(g_platform.system.init());
     ASSERT_TRUE(g_platform.events.init());
+    RUN_TEST(test_app_metadata_names_app_and_window_class);
     RUN_TEST(test_window_frames_modes_and_lifetime);
     RUN_TEST(test_present_filter_and_surface_recreation);
     RUN_TEST(test_event_payloads_and_borrowed_text);
