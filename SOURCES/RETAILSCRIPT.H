@@ -10,7 +10,7 @@
  * retail fixes (RETAILFIX.H). The bug is in the game data, not the engine: a
  * pickup that sets a count where it should add to it, a clover box that never
  * sets the flag it tests, two clover boxes that share one flag, a holomap sold
- * without the flag that makes it work.
+ * without the flag that makes it work, a line whose text does not exist.
  *
  * Each override names the scene, the object whose life script it is, the
  * instruction's offset in that script and the instruction's bytes as the data
@@ -24,9 +24,10 @@
  * fix is not affected. */
 
 typedef enum {
-    RETAIL_SCRIPT_ADD,    /* SET_VAR_GAME adds its value instead of setting it */
-    RETAIL_SCRIPT_VAR,    /* the game variable read or written is Var instead */
-    RETAIL_SCRIPT_SET_TOO /* INC_CLOVER_BOX or FOUND_OBJECT also sets game variable Var to 1 */
+    RETAIL_SCRIPT_ADD,     /* SET_VAR_GAME adds its value instead of setting it */
+    RETAIL_SCRIPT_VAR,     /* the game variable read or written is Var instead */
+    RETAIL_SCRIPT_SET_TOO, /* INC_CLOVER_BOX or FOUND_OBJECT also sets game variable Var to 1 */
+    RETAIL_SCRIPT_TEXT     /* MESSAGE says text Var instead */
 } T_RETAIL_SCRIPT_ACTION;
 
 #define RETAIL_SCRIPT_BYTES 4
@@ -37,8 +38,8 @@ typedef struct {
     S16 Offset; /* the instruction's offset in the object's life script */
     T_RETAIL_FIX Fix;
     T_RETAIL_SCRIPT_ACTION Action;
-    S16 Var;
-    U8 Len; /* how many of Bytes the instruction must start with */
+    S16 Var; /* a game variable, or RETAIL_SCRIPT_TEXT's text id */
+    U8 Len;  /* how many of Bytes the instruction must start with */
     U8 Bytes[RETAIL_SCRIPT_BYTES];
 } T_RETAIL_SCRIPT;
 
