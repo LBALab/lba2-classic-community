@@ -45,17 +45,17 @@ extern void FollowCamNoteHidden(S32 what);
  * writes a pitch into AlphaCam that the player did not set. */
 extern S32 FollowCamObstructOwnsSearch(void);
 
-/* cam_obstruct. The pitch to add to AlphaCam wherever the exterior camera is
- * set from the globals: CameraCenter and the scene render. 0 unless the setting
- * is on and the Auto camera has the view outdoors, so those callers are
- * unchanged without it. */
+/* cam_obstruct and cam_ground. The pitch to add to AlphaCam wherever the
+ * exterior camera is set from the globals: CameraCenter and the scene render. 0
+ * unless one of them is on and the Auto camera has the view outdoors, so those
+ * callers are unchanged without them. */
 extern S32 FollowCamRenderExtraPitch(void);
 
 /* Set the exterior camera for the frame from the globals: CameraCenter and the
  * scene render call this instead of SetFollowCamera. With cam_shot_blend_ms on
  * and a scripted shot having just taken the view or given it back, it sets the
  * blend between the view before and the one the globals describe; otherwise
- * exactly the globals, with cam_obstruct's extra pitch added. */
+ * exactly the globals, with the extra pitch added (FollowCamRenderExtraPitch). */
 extern void FollowCamSetView(void);
 
 /* Set the exterior camera back to the view the last scene render showed, with no
@@ -63,7 +63,7 @@ extern void FollowCamSetView(void);
  * puts it back. On a frame with no simulation step the terrain is not redrawn,
  * so the actors drawn after it must use the camera that terrain was drawn with,
  * not the globals, which hold a blend's end view. Falls back to the globals and
- * cam_obstruct's extra pitch when no Auto-camera view of this scene is live. */
+ * the extra pitch when no Auto-camera view of this scene is live. */
 extern void FollowCamApplyShownView(void);
 
 /* cam_shot_blend_ms. A camera zone is about to write its shot into the globals:
@@ -85,9 +85,9 @@ extern S32 FollowCamBlending(void);
  * the extra and any floor learnt for the view before it are dropped. */
 extern void FollowCamObstructShotFired(void);
 
-/* cam_obstruct. A re-aim or an arrival has just placed the camera with a cut.
- * Have the clearance start the next update at what the place needs, instead of
- * easing up to it from wherever the last view left it. */
+/* cam_obstruct and cam_ground. A re-aim or an arrival has just placed the camera
+ * with a cut. Have the clearance start the next update at what the place needs,
+ * instead of easing up to it from wherever the last view left it. */
 extern void FollowCamObstructSettle(void);
 
 /* cam_obstruct. The hero has just been drawn fully hidden. TRUE when the eased
@@ -106,7 +106,7 @@ extern void FollowCamTrace(void);
 
 /* Re-sync the smoothing state to the camera as it stands, after the view has
  * been recentred from outside (scene reset). Without this the arm length, the
- * rotation target and the ground lift are all left describing the old position,
+ * rotation target and the extra pitch are all left describing the old position,
  * and the first frame back glides in from it.
  *
  * This also puts the arm back to FOLLOW_CAM_INITIAL_DIST, discarding whatever
@@ -271,8 +271,8 @@ extern S32 FollowCamSceneCarry;           /* start behind the hero in a new outd
 extern S32 FollowCamZoneSkip;             /* leave latching camera zones unfired while the player steers (cvar cam_zone_skip) */
 extern S32 FollowCamObstruct;             /* eased obstruction clearance in place of the classic search (cvar cam_obstruct) */
 extern S32 FollowCamObstructHurryDivisor; /* cam_obstruct: ease divisor while the hero is hidden (cvar cam_obstruct_hurry) */
-extern S32 FollowCamGround;               /* smooth terrain ground-clearance lift (1=on) */
-extern S32 FollowCamGroundClearance;      /* keep the eye this far above the ground under it */
+extern S32 FollowCamGround;               /* tilt up to keep the view out of the ground (cvar cam_ground) */
+extern S32 FollowCamGroundClearance;      /* cam_ground: how far over the ground the line to the hero stays (cvar cam_ground_clear) */
 extern S32 FollowCamManualHoldFrames;     /* manual-override hold length (cvar cam_manual_hold) */
 extern S32 FollowCamHoldAngle;            /* hold manual rotation, no auto-recenter drift (cvar cam_hold_angle) */
 extern S32 FollowCamZoneReturn;           /* give a shot's yaw and pitch back on leaving its box (cvar cam_zone_return) */
@@ -288,7 +288,7 @@ extern S32 FollowCamShotBlendMs;          /* blend into and out of a scripted sh
  * private to FOLLOWCAM.CPP. */
 extern S32 FollowCamBaseDist;      /* player's chosen zoom distance (0 = uninitialised) */
 extern S32 FollowCamReengageDelay; /* frames before auto-center resumes after manual pan */
-extern S32 FollowCamManualHold;    /* frames the pitch/distance auto-assist yields after a manual nudge */
+extern S32 FollowCamManualHold;    /* frames until cam_ground's margin is whole again after a manual nudge */
 
 /* Console `camtrace`: log the Auto-camera angle state each frame. */
 extern S32 DbgCamTrace;

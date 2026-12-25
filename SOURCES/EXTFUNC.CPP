@@ -2070,9 +2070,9 @@ static S32 ApplyManualCameraNudge(S32 dBeta, S32 dAlpha, S32 dZoom) {
         changed = 1;
     }
 
-    /* Any manual camera input yields the pitch/distance auto-assist (the
-     * ground lift) for a grace window; it eases back in afterward, so the
-     * assist never fights the player's tilt/zoom/orbit while they are driving. */
+    /* Any manual camera input takes the margin cam_ground keeps over a hill
+     * away for a grace window; it eases back in afterward, so the tilt it adds
+     * fights the player's own as little as it can while they are driving. */
     if (dBeta != 0 OR dAlpha != 0 OR dZoom != 0)
         FollowCamManualHold = FollowCamManualHoldFrames;
 
