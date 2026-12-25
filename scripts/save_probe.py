@@ -142,12 +142,13 @@ def find_save_decompress() -> Optional[str]:
         return env
     here = os.path.dirname(os.path.abspath(__file__))
     root = os.path.normpath(os.path.join(here, ".."))
+    exe = "save_decompress.exe" if os.name == "nt" else "save_decompress"
     candidates = [
-        os.path.join(root, "build", "tools", "save_decompress"),
-        os.path.join(root, "out", "build", "linux", "tools", "save_decompress"),
-        os.path.join(root, "out", "build", "linux", "save_decompress"),
+        os.path.join(root, "build", "tools", exe),
+        os.path.join(root, "out", "build", "linux", "tools", exe),
+        os.path.join(root, "out", "build", "linux", exe),
     ]
-    candidates.extend(sorted(glob.glob(os.path.join(root, "out", "build", "*", "tools", "save_decompress"))))
+    candidates.extend(sorted(glob.glob(os.path.join(root, "out", "build", "*", "tools", exe))))
     for c in candidates:
         if _candidate_executable(c):
             return c
