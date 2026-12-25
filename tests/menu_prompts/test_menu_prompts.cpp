@@ -1,7 +1,8 @@
 /* The new menu's prompts (the legend: "[Enter] Open  [Esc] Back").
  *
  *   1. what they name: only the keys the row under the cursor and its page take now;
- *   2. what a pad's buttons are called, by the pad's kind or by a kind chosen for it. */
+ *   2. what a pad's buttons are called, by the pad's kind and by the Button names row;
+ *   3. which device they name as the menu opens. */
 #include "OPTIONS.H"
 #include "OPTIONS_INTERNAL.H"
 #include "OPTIONS_PADNAMES.H"
@@ -118,11 +119,30 @@ static void Pads() {
     Want("a key", PadNames_Button(PADS_XBOX, false, K_ENTER) ? "named" : "none", "none");
 }
 
+static void Opening() {
+    struct {
+        const char *what;
+        MenuDevices now;
+        bool was, want;
+    } const cases[] = {
+        {"opened by a key", {true, false, true, true}, true, false},
+        {"opened by a pad's button", {false, true, true, true}, false, true},
+        {"a key pressed after the button", {true, true, true, true}, true, false},
+        {"nothing pressed, on a desktop", {false, false, true, true}, false, false},
+        {"the mouse since a pad was used", {false, false, true, true}, true, true},
+        {"a console with a pad and no keyboard", {false, false, false, true}, false, true},
+        {"a phone with neither", {false, false, false, false}, false, false},
+    };
+    for (const auto &c : cases)
+        Want(c.what, PadNames_AtOpening(c.now, c.was) ? "pad" : "keyboard", c.want ? "pad" : "keyboard");
+}
+
 int main() {
     Rows();
     Pads();
+    Opening();
     if (failures)
         return 1;
-    printf("PASS: the prompts name what the row takes, by the pad's own names\n");
+    printf("PASS: the prompts name what the row takes, by the pad's own names, for the device in use\n");
     return 0;
 }

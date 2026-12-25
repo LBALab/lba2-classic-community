@@ -15,6 +15,14 @@ PadFamily PadNames_Family(S32 chosen, PlatformGamepadKind kind) {
     }
 }
 
+bool PadNames_AtOpening(const MenuDevices &now, bool was) {
+    if (now.typed)
+        return false;
+    if (now.padHeld || (now.pad && !now.keyboardSeen))
+        return true;
+    return was; // the mouse, a finger, or nothing pressed yet
+}
+
 const char *PadNames_Button(PadFamily family, bool byLabel, U32 button) {
     // K_GAMEPAD_A, B, X, Y and BACK, which follow one another: bottom, right, left, top, and the
     // small one left of the middle.

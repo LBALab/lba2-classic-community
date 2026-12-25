@@ -24,4 +24,15 @@ PadFamily PadNames_Family(S32 chosen, PlatformGamepadKind kind);
 // (byLabel), whose A is the one marked A.
 const char *PadNames_Button(PadFamily family, bool byLabel, U32 button);
 
+// What is known of the devices as the menu opens, before it has read a press of its own.
+struct MenuDevices {
+    bool typed;        // a key was the last thing pressed (LastInputWasKeyboard)
+    bool padHeld;      // a pad's button is down: the one that opened the menu
+    bool keyboardSeen; // there is a keyboard (Host_KeyboardSeen)
+    bool pad;          // a pad is connected
+};
+// Whether the legend names the pad's buttons as the menu opens; was: as it did when the menu
+// closed last.
+bool PadNames_AtOpening(const MenuDevices &now, bool was);
+
 #endif

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The new menu's prompts name the pad in the player's hands (#371): its own buttons, after a press
-# on it, and the keys once a key is pressed.
+# on it or when it opened the menu, and the keys once a key is pressed.
 #
 # Which prompts a row has is host-tested (tests/menu_prompts); this is what the menu draws of them,
 # as `menutrace` says it ("menu: legend [A] Open  [B] Back"). A pad is
@@ -47,14 +47,15 @@ prompts "a key, then each kind of pad, a key after each" \
     "$KEYS" "[B] Choose  [A] Resume" \
     "$KEYS" "[A] Choose  [B] Resume" "$KEYS"
 
-prompts "the pad walks the menu" \
+prompts "the pad's Start opens the menu, and the pad walks it" \
     "devices pad playstation; key $START 2; $GAME_MENU; key $DOWN 2; waitfor cursor New Game;
      key $DOWN 2; waitfor cursor Load Game; $SHOWN; key $SOUTH 2; waitfor menu Load game; $SHOWN;
-     key $UP 2; $SHOWN; key $EAST 2; $GAME_MENU; key $EAST 2; waitfor play" \
-    "[Enter] Choose  [Esc] Resume" \
+     key $UP 2; $SHOWN; key $EAST 2; $GAME_MENU; key $EAST 2; waitfor play; wait 10;
+     input_keyboard 1; key esc 2; $GAME_MENU; key esc 2; waitfor play" \
     "[Cross] Choose  [Circle] Resume" \
     "[Cross] Open  [Circle] Resume" \
     "[Cross] Load  [Square] Delete  [Circle] Back" \
-    "[Cross] Open  [Circle] Resume"
+    "[Cross] Open  [Circle] Resume" \
+    "[Enter] Choose  [Esc] Resume"
 
 pass "the prompts name the keys, or the pad's own buttons, by what was used last"
