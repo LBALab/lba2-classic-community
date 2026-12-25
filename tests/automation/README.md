@@ -178,3 +178,4 @@ suite still passes, since CI cannot say so.
 | [test_user_dirs.sh](test_user_dirs.sh) | small | The folders the engine writes into have to exist before it writes into them, and it has to say so when one cannot be made. | - |
 | [test_video_volume.sh](test_video_volume.sh) | medium | A movie's sound must play at the sound-effect volume scaled by the master volume (#872). | - |
 | [test_walkthrough_opening.sh](test_walkthrough_opening.sh) | medium | Walkthrough e2e: drive the OPENING of the game through the engine, from a cold boot, with no savegame. | - |
+| [test_weapon_wheel.sh](test_weapon_wheel.sh) | medium | The weapon wheel (#369): its button held, a stick or the arrows point at a weapon and letting go takes it; the mouse wheel takes the next or the previous one. | - |
