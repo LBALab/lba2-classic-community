@@ -497,9 +497,14 @@ stands](#where-it-stands) up to date, and an open question is closed by the PR t
     32 saves), each row holding its file, since two files can hold the same name; pictures,
     AUTOSAVE last, delete with its question; Page Up, Page Down, Home and End as today's list has.
     It opens on the save the game in play came from, else on its last row, as the prototype's does.
-    A long automatic name is shown without its dash and seconds, unless the save beside it would
-    then read the same, and the save's own name is left as it is (decided 2026-12-22; #737 may do
-    more). A save that cannot be loaded is refused, and the strip says so
+    Under each name, in small words, are the place and the date (#737), in the Text language when
+    the page opens: the scene's own holomap name, else its island's, by the scene number in the
+    save's first bytes, and the file's time, in the language's own order (`MENU_LABEL_SAVE_DATE`). An
+    automatic name is long and in the language it was made in, so the row has its island's name in
+    its place and the time it holds under it; it is shown whole when the save beside it is of the
+    same minute, and the save's own name is left as it is
+    ([tests/automation/test_menu_save_place.sh](../../tests/automation/test_menu_save_place.sh)).
+    A save that cannot be loaded is refused, and the strip says so
     ([tests/automation/test_menu_load_game.sh](../../tests/automation/test_menu_load_game.sh)).
   - **Save game**: done, from the game menu and by play's Save key. The rows are Load game's, with
     New save last in place of AUTOSAVE, whose picture is the game as it would be saved. It opens
