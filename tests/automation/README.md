@@ -27,7 +27,7 @@ times every fixture, reports the ones over their tier's budget, and keeps the ti
 Attaching the run record to a PR that touches engine behaviour is the cheapest way to show the
 suite still passes, since CI cannot say so.
 
-141 fixtures: 62 small, 59 medium, 20 big.
+142 fixtures: 62 small, 60 medium, 20 big.
 
 | Fixture | Tier | What it pins | Also needs |
 |---|---|---|---|
@@ -144,6 +144,7 @@ suite still passes, since CI cannot say so.
 | [test_ring_off_is_gone.sh](test_ring_off_is_gone.sh) | big | With the Auto camera off, none of its settings changes anything: the game, the camera or the picture. | - |
 | [test_ring_watch_not_play.sh](test_ring_watch_not_play.sh) | big | With the Auto camera on, flipping any of its settings changes how a run is seen, never what happens in it. | - |
 | [test_save_auto_name_refresh.sh](test_save_auto_name_refresh.sh) | big | Overwriting a save with an automatic name gives it a fresh one. | save fixture |
+| [test_scene_asm.sh](test_scene_asm.sh) | medium | A cube's scripts edited as text run in the engine, and unedited come back byte for byte. | - |
 | [test_scene_keep.sh](test_scene_keep.sh) | medium | scene_keep: an outdoor scene walked back into resumes as it was left; doors only with scene_keep_indoors (#538). | - |
 | [test_scene_ownership.sh](test_scene_ownership.sh) | medium | A particle flow staged behind Twinsen stays behind him under every renderer that draws the scene itself: the class of the ferry's wake showing through its hull, without the reel. | - |
 | [test_scene_ownership_ferry.sh](test_scene_ownership_ferry.sh) | big | The ferry's wake stays behind the ferry under every renderer that draws the scene itself. | - |
