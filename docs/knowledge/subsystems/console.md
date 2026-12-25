@@ -62,7 +62,7 @@ The principles are structural. The contracts and the seams are read at `as_of`.
 
 - Whether a command's effect is visible yet. Driven over the socket a command runs once per presented frame, and a read in the next command can return the state from before the write. Let a tick elapse for anything the object loop owns.
 - What a bare bool name did. It toggled; `get` reads one without the toggle.
-- Whether a success line was true. `screenshot` prints its path the moment the capture is requested, and the capture runs at the end of a frame, so an engine inside a loop that never completes one answers three requests with three paths and writes nothing. Filed as #669, open. A caller cannot tell it from a capture without checking the path.
+- Whether a `screenshot` will be taken. Its reply says `(queued)`, and a menu, a dialogue or a video holds the picture until the game's loop comes round again; `Screenshot saved: <path>` is the line that says it is there.
 - Whether a setting persisted, unless the verb says so.
 - Whether a `waitfor` page or row name is right before it times out. `onscreen` prints the words the conditions use; a misspelt condition word fails at once, a misspelt page waits its 30 seconds.
 - Where a script waiting for ticks stands while a menu is open. Ticks stand still there, so it does too; only a poll wait or a `waitfor` moves inside a menu.
