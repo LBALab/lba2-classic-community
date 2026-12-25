@@ -27,7 +27,7 @@ times every fixture, reports the ones over their tier's budget, and keeps the ti
 Attaching the run record to a PR that touches engine behaviour is the cheapest way to show the
 suite still passes, since CI cannot say so.
 
-146 fixtures: 64 small, 62 medium, 20 big.
+149 fixtures: 64 small, 64 medium, 21 big.
 
 | Fixture | Tier | What it pins | Also needs |
 |---|---|---|---|
@@ -57,10 +57,12 @@ suite still passes, since CI cannot say so.
 | [test_cli_override_persistence.sh](test_cli_override_persistence.sh) | small | A flag that says "this run only" leaves nothing behind, and still takes effect. | - |
 | [test_combo_baseline.sh](test_combo_baseline.sh) | medium | The input baseline: what the engine did before the input work started moving it. | - |
 | [test_config_install_layer.sh](test_config_install_layer.sh) | medium | The settings an install ships in its own lba2.cfg are used, and never become the player's (#495). | - |
+| [test_config_key_names.sh](test_config_key_names.sh) | medium | lba2.cfg takes a key by name wherever it takes a scancode, and a value that is no key leaves the default in place (#61). | - |
 | [test_config_upgrade.sh](test_config_upgrade.sh) | small | An lba2.cfg that already exists keeps working across an engine update. | - |
 | [test_config_volumes.sh](test_config_volumes.sh) | small | The volume keys survive a boot, and an out-of-range one is brought into range rather than passed through. | - |
 | [test_console_audio_cvars.sh](test_console_audio_cvars.sh) | small | The audio cvars are the same settings the cfg holds, from the other end. | - |
 | [test_console_audio_stereo.sh](test_console_audio_stereo.sh) | small | What the console does to reverse stereo is what the cfg holds afterwards. | - |
+| [test_console_close_keys.sh](test_console_close_keys.sh) | medium | The key that closes the console does nothing in the game until it is pressed again (#723). | - |
 | [test_console_config_write.sh](test_console_config_write.sh) | small | The console verbs that persist a setting actually persist it. | - |
 | [test_console_cube_palette.sh](test_console_cube_palette.sh) | medium | The console's cube command shows an outdoor scene of another island in that scene's own colours. | - |
 | [test_console_cube_range.sh](test_console_cube_range.sh) | small | The console's cube command refuses a cube the game data does not have. | - |
@@ -131,6 +133,7 @@ suite still passes, since CI cannot say so.
 | [test_projection_corpus.sh](test_projection_corpus.sh) | medium | projection corpus: capture the per-save projection-pipeline FNV-1a digest for every committed save in tests/savegame/corpus/, byte-compare to the committed golden. | - |
 | [test_projection_demo.sh](test_projection_demo.sh) | big | projection demo: capture the projection-pipeline FNV-1a digest of a 30000-tick attract-mode snapshot, byte-compare to the committed golden. | - |
 | [test_record_analog.sh](test_record_analog.sh) | medium | The analog camera survives a recording: mouse and right stick both round-trip. | - |
+| [test_record_camera.sh](test_record_camera.sh) | big | A recording's camera replays: what it remembers between two frames is in no savegame, so the file carries it (`state.camera=`), and the settings it runs under are in place before the load that reads them (issue #642). | - |
 | [test_record_input_device.sh](test_record_input_device.sh) | big | A recording carries which device the player was last on, so a replay saves under the name the session typed. | save fixture |
 | [test_record_present.sh](test_record_present.sh) | medium | A recording carries which of a pad and a mouse was connected, so a replay's menu has the session's rows. | save fixture |
 | [test_record_replay.sh](test_record_replay.sh) | big | Session recorder: a recording replays into the same simulation it captured. | save fixture |

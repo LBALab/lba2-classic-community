@@ -74,9 +74,9 @@ run() {
         >"$tmp/$name.out" 2>&1 </dev/null || fail "$name: the run failed: $(tail -n 2 "$tmp/$name.out")"
     [ -f "$d/lba2.cfg" ] || fail "$name: no config was written"
 }
-value_of() { # value_of <profile> <key>
+value_of() { # value_of <profile> <key>, without the comment after it (a key's name)
     grep -aE "^[[:space:]]*$2[[:space:]]*:" "$tmp/$1/lba2.cfg" | head -1 |
-        sed -E 's/^[^:]*:[[:space:]]*//; s/[[:space:]]*$//' | tr -d '\r'
+        sed -E 's/^[^:]*:[[:space:]]*//; s/[[:space:]]*;.*$//; s/[[:space:]]*$//' | tr -d '\r'
 }
 names() { grep -qaE "^[[:space:]]*$2[[:space:]]*:" "$tmp/$1/lba2.cfg"; } # names <profile> <key>
 # silent <profile> [<key> ...]: the profile names none of the install's keys but these.
@@ -143,7 +143,7 @@ grep -qa 'runonly: WaveVolume 50 is for this run only; lba2.cfg keeps 60' "$tmp/
 # A rebind holds back its own line and saves none of the layout the install gave. The keys are
 # the ones test_pad_config_columns.sh binds a stick direction to the first row with.
 run rebind --exec "key enter 3 30; key 1039 3 60; key end 3 90; key enter 3 120; runonly ui config-pad"
-grep -qa 'runonly: Gamepad0 1039 is for this run only; not saved to lba2.cfg' "$tmp/rebind.out" ||
+grep -qa 'runonly: Gamepad0 1039 ; PAD_LSTICK_UP is for this run only; not saved to lba2.cfg' "$tmp/rebind.out" ||
     fail "the rebind never landed, so what follows proves nothing"
 held="$(grep -ca '\[control\] runonly: .* is for this run only' "$tmp/rebind.out")"
 [ "$held" = 1 ] || fail "one run-only rebind held back $held lines"

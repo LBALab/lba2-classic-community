@@ -613,8 +613,9 @@ it to name keys, and `GetKeyText` now asks SDL instead. The keyboard screen acce
 scancode, so the keypad period binds and shows its name.
 
 **Not included.** #61's other half, names in the cfg file. These ids are LBA's own, not a text form
-of a scancode, so a written config wants its own vocabulary. That is a later step and it belongs
-with increment 6.
+of a scancode, so a written config wants its own vocabulary: the one in
+[KEY_NAMES.H](../../SOURCES/KEY_NAMES.H), read beside the numbers
+([CONFIG.md](../CONFIG.md#key-names)).
 
 ### 4. Split layout from preference
 
@@ -681,8 +682,8 @@ user-directory profile, and `ChoosePlayerName` calls a save a profile too. A thi
 one too many.
 
 **What it de-risks.** It is the shape #4 and #372 would ship into, whenever their direction call is
-made, which is what keeps the scope line above from being a dead end. It is also where #61's cfg
-half belongs, because a set written to disk wants readable names by then.
+made, which is what keeps the scope line above from being a dead end. A set written to disk can
+name its keys as `lba2.cfg` does ([KEY_NAMES.H](../../SOURCES/KEY_NAMES.H)).
 
 **How it is proven.** Set selection and serialisation are pure and host-testable. Playtest: real,
 and the first increment where a community tester adds something a host test cannot.

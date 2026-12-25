@@ -4,13 +4,14 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include <SYSTEM/ITOA.H>
 #include <SYSTEM/KEYBOARD.H>
 #include <SYSTEM/KEYBOARD_KEYS.H> /* K_GAMEPAD_* */
 #include <SYSTEM/TIMER.H>
 
 #include "CONFIG_OVERLAY.H"
+#include "CONTROL.H" /* CONTROL_KEY_MAX_SCANCODE */
 #include "INPUT.H"
+#include "KEY_NAMES.H"
 #include "MENU_INPUT.H"
 #include "TOUCH_INPUT.H"
 
@@ -79,7 +80,7 @@ static void NoteBindingsRead(T_INSTALL_BINDINGS *table, const T_DEF_KEY *live, S
    gave, or was before a run-only command changed it, and the player's own file, the
    only one open during a write, has no line of it, from this run or an earlier one. */
 static S32 BindingsStillInstalls(const T_INSTALL_BINDINGS *table, const T_DEF_KEY *live) {
-    char id[32];
+    char id[32], value[48];
 
     if (!table->fromInstall OR BindingsOrigin(table) != DEFFILE_ORIGIN_ABSENT)
         return FALSE;
@@ -87,8 +88,8 @@ static S32 BindingsStillInstalls(const T_INSTALL_BINDINGS *table, const T_DEF_KE
         const T_DEF_KEY *given = &table->keys[n / 2], *now = &live[n / 2];
 
         snprintf(id, sizeof(id), table->line[n & 1], (int)(n / 2));
-        if ((U32)atoi(ConfigOverlay_Lasting(id, Itoa((n & 1) ? now->Key2 : now->Key1))) !=
-            ((n & 1) ? given->Key2 : given->Key1))
+        KeyNames_FormatValue(value, sizeof(value), (n & 1) ? now->Key2 : now->Key1);
+        if ((U32)atoi(ConfigOverlay_Lasting(id, value)) != ((n & 1) ? given->Key2 : given->Key1))
             return FALSE;
     }
     return TRUE;
@@ -96,13 +97,18 @@ static S32 BindingsStillInstalls(const T_INSTALL_BINDINGS *table, const T_DEF_KE
 
 /* One line of a table, `installs` when the whole of it is left out. A table written
    goes in whole, so a key a run-only command changed is written as it was before. */
-static void WriteBindingLine(const char *id, U32 key, S32 installs) {
-    const char *value = Itoa(key);
-
+static void WriteTableLine(const char *id, const char *value, S32 installs) {
     if (installs)
         ConfigOverlay_LeaveOut(id, value);
     else
         DefFileBufferWriteString(id, ConfigOverlay_Lasting(id, value));
+}
+
+static void WriteBindingLine(const char *id, U32 key, S32 installs) {
+    char value[48];
+
+    KeyNames_FormatValue(value, sizeof(value), key);
+    WriteTableLine(id, value, installs);
 }
 
 /*══════════════════════════════════════════════════════════════════════════*
@@ -113,6 +119,28 @@ static void WriteBindingLine(const char *id, U32 key, S32 installs) {
 			██████┐ ██│└██│ ██████┐   ██│
 			└─────┘ └─┘ └─┘ └─────┘   └─┘
  *══════════════════════════════════════════════════════════════════════════*/
+
+//-------------------------------------------------------------------------
+/* FALSE, with `key` the default, for a value ReadConfigKey has to warn about. */
+static S32 KeyFromConfig(const char *ident, U32 def, U32 limit, U32 *key) {
+    const char *text = DefFileBufferReadString(ident);
+
+    *key = def;
+    return text == NULL || text[0] == '\0' || KeyNames_ParseValue(text, limit, key);
+}
+
+U32 ReadConfigKey(const char *ident, U32 def, U32 limit) {
+    U32 key;
+
+    if (!KeyFromConfig(ident, def, limit, &key)) {
+        const char *name = KeyNames_FromScancode(def);
+        Log_Warn("%s in the config is \"%.40s\", which is no key's name and no scancode below %u; "
+                 "using the default, %u (%s).",
+                 ident, DefFileBufferReadString(ident), (unsigned)limit, (unsigned)def,
+                 name ? name : "no name");
+    }
+    return key;
+}
 
 //-------------------------------------------------------------------------
 void ReadInputConfig(void) {
@@ -134,10 +162,10 @@ void ReadInputConfig(void) {
 
         for (n = 0; n < MAX_INPUT_SLOTS; n++) {
             snprintf(id, sizeof(id), "Input%d_1", n);
-            DefKeys[n].Key1 = DefFileBufferReadValueDefault(id, DEFKEYSDEFAULT[n].Key1);
+            DefKeys[n].Key1 = ReadConfigKey(id, DEFKEYSDEFAULT[n].Key1, CONTROL_KEY_MAX_SCANCODE);
 
             snprintf(id, sizeof(id), "Input%d_2", n);
-            DefKeys[n].Key2 = DefFileBufferReadValueDefault(id, DEFKEYSDEFAULT[n].Key2);
+            DefKeys[n].Key2 = ReadConfigKey(id, DEFKEYSDEFAULT[n].Key2, CONTROL_KEY_MAX_SCANCODE);
 
             if (DefKeys[n].Key1 OR DefKeys[n].Key2)
                 initkeys = TRUE;
@@ -156,18 +184,22 @@ void ReadInputConfig(void) {
            the live table still holds whatever preceded it. */
         if (!initkeys) {
             for (n = 0; n < MAX_INPUT_SLOTS; n++) {
+                U32 key;
+
                 /* Defaulted exactly as ReadGamepadConfig will default them, so
                    the probe asks what the pad bindings are going to BE, not
                    what the file happens to spell out. A cfg predating gamepad
                    support has no Gamepad* keys at all and still ends up with
-                   the default pad layout. */
+                   the default pad layout. The warnings are left to it too. */
                 snprintf(id, sizeof(id), "Gamepad%d", n);
-                if (DefFileBufferReadValueDefault(id, GamepadKeysDefault[n].Key1)) {
+                KeyFromConfig(id, GamepadKeysDefault[n].Key1, CONTROL_KEY_MAX_SCANCODE, &key);
+                if (key) {
                     initkeys = TRUE;
                     break;
                 }
                 snprintf(id, sizeof(id), "Gamepad%d_2", n);
-                if (DefFileBufferReadValueDefault(id, GamepadKeysDefault[n].Key2)) {
+                KeyFromConfig(id, GamepadKeysDefault[n].Key2, CONTROL_KEY_MAX_SCANCODE, &key);
+                if (key) {
                     initkeys = TRUE;
                     break;
                 }
@@ -200,7 +232,7 @@ void WriteInputConfig(void) {
 
     const S32 installs = BindingsStillInstalls(&InstallKeys, DefKeys);
 
-    WriteBindingLine("WinMode", TRUE, installs);
+    WriteTableLine("WinMode", "1", installs);
 
     // On peut identifier chaque input avec un tableau de chaine,
     // mais bon, bof !!!
@@ -223,10 +255,10 @@ void ReadGamepadConfig(void) {
     for (S32 n = 0; n < MAX_INPUT_SLOTS; n++) {
         snprintf(id, sizeof(id), "Gamepad%d", n);
         GamepadKeys[n].Key1 =
-            DefFileBufferReadValueDefault(id, GamepadKeysDefault[n].Key1);
+            ReadConfigKey(id, GamepadKeysDefault[n].Key1, CONTROL_KEY_MAX_SCANCODE);
         snprintf(id, sizeof(id), "Gamepad%d_2", n);
         GamepadKeys[n].Key2 =
-            DefFileBufferReadValueDefault(id, GamepadKeysDefault[n].Key2);
+            ReadConfigKey(id, GamepadKeysDefault[n].Key2, CONTROL_KEY_MAX_SCANCODE);
     }
     NoteBindingsRead(&InstallPad, GamepadKeys, TRUE);
 
@@ -253,9 +285,11 @@ void WriteGamepadConfig(void) {
 //-------------------------------------------------------------------------
 /* What was held the last frame the console was open, so a press that comes after it opened
    closes it (Console_Pressed) and one held from before, like the Enter or pad button that chose
-   the menu's Console row, does not. Read from TabKeys, which an injected key reaches too. */
+   the menu's Console row, does not. Read from TabKeys, which an injected key reaches too.
+   Once the console is closed, the keys in here that are still down: they stay the console's
+   until they come up, so the Enter that ran a command does nothing in the game. */
 static U8 s_consoleKeysBefore[TABKEYS_NUM_KEYS];
-static int s_consoleKeysTaken;
+static int s_consoleKeysTaken; /* the console was open on the last poll */
 
 static int keys_down(const U8 *keys, U32 sc) {
     return sc < 256 ? (keys[sc] & 0x80) != 0 : (keys[256 - 32 + (sc >> 3)] & (1 << (sc & 7))) != 0;
@@ -271,7 +305,26 @@ static void console_take_presses(void) {
                 Console_Pressed(1); /* a stick or trigger past its deadzone is not a press */
     }
     memcpy(s_consoleKeysBefore, TabKeys, sizeof s_consoleKeysBefore);
-    s_consoleKeysTaken = 1;
+    s_consoleKeysTaken = Console_IsOpen();
+}
+
+/* The poll that finds the console closed takes what is down, the key that closed it included;
+   the polls after it drop what has come up. */
+static void console_keep_held(void) {
+    for (U32 i = 0; i < TABKEYS_NUM_KEYS; i++)
+        s_consoleKeysBefore[i] = s_consoleKeysTaken ? TabKeys[i] : (U8)(s_consoleKeysBefore[i] & TabKeys[i]);
+    s_consoleKeysTaken = 0;
+}
+
+S32 ConsoleHoldsKey(U32 key) {
+    return keys_down(s_consoleKeysBefore, key);
+}
+
+S32 GameKeys(U8 *keys) {
+    const int isolated = Console_InputIsolated();
+    for (U32 i = 0; i < TABKEYS_NUM_KEYS; i++)
+        keys[i] = isolated ? (U8)0 : (U8)(TabKeys[i] & ~s_consoleKeysBefore[i]);
+    return isolated || ConsoleHoldsKey((U32)Key) ? 0 : Key;
 }
 
 /* `framePresents`: the frame this poll is for presents after it whatever happens, which the
@@ -282,7 +335,8 @@ static void PollInput(S32 framePresents) {
     // both keyboard and gamepad into Input through the combined table built by
     // InitInput(), so the pad honours NoRepeatInput like the keyboard does.
     GetJoys((U32 *)&TabKeys[256]);
-    GetInput(0); // no norepeat keys
+    // no norepeat keys, but for what is held while the console is open
+    GetInput(Console_IsOpen() || s_consoleKeysTaken ? ALL_INPUTS : 0);
 
     MyKey = Key;
     // Gamepad "press any key" parity: if no keyboard key was pressed this
@@ -294,6 +348,9 @@ static void PollInput(S32 framePresents) {
         MyKey = (S32)JoystickFirstPressedScancode();
     }
 
+    if (!Console_IsOpen())
+        console_keep_held(); /* ahead of the line below, so the toggle key is one of them */
+
     /* Reserve configured console toggle key from gameplay so toggle isn't handled twice. */
     {
         int toggle_scancode = Console_GetToggleScancode();
@@ -302,9 +359,7 @@ static void PollInput(S32 framePresents) {
         if (Key == toggle_scancode)
             Key = 0;
     }
-    if (!Console_IsOpen())
-        s_consoleKeysTaken = 0; /* the next opening starts from what is held then */
-    else
+    if (Console_IsOpen())
         console_take_presses();
     suppressConsole = Console_ShouldSuppressInputThisFrame();
     MenuInput_Poll(suppressConsole || Console_IsOpen());
@@ -321,6 +376,7 @@ static void PollInput(S32 framePresents) {
     }
     if (Console_IsOpen()) {
         TouchInput_SetGameplay(0);
+        InitWaitNoKey();
         Console_Update();
         /* While the console is open, completely isolate game input:
 		   no keys or joystick bits should be visible to gameplay or debug tools. */

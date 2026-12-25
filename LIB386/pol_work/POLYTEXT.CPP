@@ -256,7 +256,8 @@ S32 Filler_TextureFlat(U32 nbLines, U32 fillCurXMin, U32 fillCurXMax) {
             U32 lineVDec = lineV << 16;
             U32 mapIndex = RepMask & (((lineU & 0xFF0000) >> 16) | ((lineV >> 8) & 0xFF00));
             U32 lineUDec = lineU << 16;
-            U8 colorBase = Fill_Color.Num & 0xFF;
+            // The light's row of the CLUT: Jmp_TextureFlat keeps the light << 8
+            const PTR_U8 lightRow = POLYTEXT_PtrCLUT + (Fill_Color.Num & 0xFFFFFF00);
 
             do {
                 U8 texel = POLYTEXT_PtrMapPatch[mapIndex];
@@ -269,7 +270,7 @@ S32 Filler_TextureFlat(U32 nbLines, U32 fillCurXMin, U32 fillCurXMax) {
                 lineUDec += POLYTEXT_DecMapU;
                 mapIndex = (mapIndex & 0xFFFFFF00) | (((Precalc_Inc & 0xFF) + (mapIndex & 0xFF) + carry) & 0xFF);
 
-                U8 color = POLYTEXT_PtrCLUT[texel + colorBase];
+                U8 color = lightRow[texel];
                 *line = color;
                 line++;
 
@@ -361,7 +362,8 @@ S32 Filler_TextureFlatChromaKey(U32 nbLines, U32 fillCurXMin, U32 fillCurXMax) {
             U32 lineVDec = lineV << 16;
             U32 mapIndex = RepMask & (((lineU & 0xFF0000) >> 16) | ((lineV >> 8) & 0xFF00));
             U32 lineUDec = lineU << 16;
-            U8 colorBase = Fill_Color.Num & 0xFF;
+            // The light's row of the CLUT: Jmp_TextureFlat keeps the light << 8
+            const PTR_U8 lightRow = POLYTEXT_PtrCLUT + (Fill_Color.Num & 0xFFFFFF00);
 
             do {
                 U8 texel = POLYTEXT_PtrMapPatch[mapIndex];
@@ -376,7 +378,7 @@ S32 Filler_TextureFlatChromaKey(U32 nbLines, U32 fillCurXMin, U32 fillCurXMax) {
 
                 if (texel != 0) // Chroma key test - skip transparent pixels
                 {
-                    U8 color = POLYTEXT_PtrCLUT[texel + colorBase];
+                    U8 color = lightRow[texel];
                     *line = color;
                 }
                 line++;
