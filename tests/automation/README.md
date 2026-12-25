@@ -27,7 +27,7 @@ times every fixture, reports the ones over their tier's budget, and keeps the ti
 Attaching the run record to a PR that touches engine behaviour is the cheapest way to show the
 suite still passes, since CI cannot say so.
 
-145 fixtures: 64 small, 61 medium, 20 big.
+146 fixtures: 64 small, 62 medium, 20 big.
 
 | Fixture | Tier | What it pins | Also needs |
 |---|---|---|---|
@@ -60,6 +60,7 @@ suite still passes, since CI cannot say so.
 | [test_config_volumes.sh](test_config_volumes.sh) | small | The volume keys survive a boot, and an out-of-range one is brought into range rather than passed through. | - |
 | [test_console_audio_cvars.sh](test_console_audio_cvars.sh) | small | The audio cvars are the same settings the cfg holds, from the other end. | - |
 | [test_console_audio_stereo.sh](test_console_audio_stereo.sh) | small | What the console does to reverse stereo is what the cfg holds afterwards. | - |
+| [test_console_close_keys.sh](test_console_close_keys.sh) | medium | The key that closes the console does nothing in the game until it is pressed again (#723). | - |
 | [test_console_config_write.sh](test_console_config_write.sh) | small | The console verbs that persist a setting actually persist it. | - |
 | [test_console_cube_palette.sh](test_console_cube_palette.sh) | medium | The console's cube command shows an outdoor scene of another island in that scene's own colours. | - |
 | [test_console_cube_range.sh](test_console_cube_range.sh) | small | The console's cube command refuses a cube the game data does not have. | - |

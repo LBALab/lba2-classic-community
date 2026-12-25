@@ -2501,6 +2501,30 @@ static void control_boot_idle_check(void) {
     }
 }
 
+/* The console reads key events rather than the table the holds are written to, so a press
+   goes to it as the keyboard's would: the key, then the character it types. Not in a replay,
+   whose `key` commands run again beside the console commands those presses typed. */
+static void control_key_to_console(U32 sc) {
+    PlatformEvent event;
+    char typed[2] = {0, 0};
+    U32 character;
+
+    if (sc >= PLATFORM_SCANCODE_COUNT || Record_IsReplaying())
+        return;
+    memset(&event, 0, sizeof event);
+    event.type = PLATFORM_EVENT_KEY_DOWN;
+    event.key.scancode = (S32)sc;
+    if (!Console_FeedEvent(&event))
+        return;
+    character = g_platform.input.keycode((S32)sc, PLATFORM_KMOD_NONE);
+    if (character < 32 || character >= 127)
+        return;
+    typed[0] = (char)character;
+    event.type = PLATFORM_EVENT_TEXT_INPUT;
+    event.text.text = typed;
+    Console_FeedEvent(&event);
+}
+
 /* Strong override of the weak hook in LIB386/SYSTEM/KEYBOARD.CPP. Runs inside
    UpdateKeyboardState, after it has rebuilt TabKeys[0..255] from SDL and after
    GetJoys has written the joystick tail, and before GetInput's CheckKey scan. */
@@ -2538,6 +2562,8 @@ extern "C" void ApplyHarnessKeys(void) {
             continue;
 
         control_key_poke(sc, 1);
+        if (s_key_poll == s_key_holds[i].start)
+            control_key_to_console(sc);
 
         /* UpdateKeyboardState takes the first held scancode into Key, which MyGetInput
            passes to MyKey; mirror that so the MyKey == K_ESC paths see an injected Esc.

@@ -109,6 +109,12 @@ extern void WriteInputConfig(void);
 extern void MyGetInput(void);
 /* Main-loop sample; modal interfaces keep their own input context. */
 extern void MyGetGameplayInput(void);
+/* TRUE for a key held since the console was open: it is the console's until it comes up. For
+   what reads CheckKey; Input and MyKey leave such a key out. */
+extern S32 ConsoleHoldsKey(U32 key);
+/* What this poll gives the game, for the recorder: TabKeys (all of it) and Key without the
+   console's. Both are empty while the console has the input. */
+extern S32 GameKeys(U8 *keys);
 //-------------------------------------------------------------------------
 extern void WaitNoInput(void);
 /* Drain only UI directions without charging their release time to gameplay. */

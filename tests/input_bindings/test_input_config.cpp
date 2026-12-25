@@ -33,6 +33,9 @@
  *   - The pad half of both. The guard reasons about what ReadGamepadConfig is
  *     going to install, so it is only sound while that prediction holds and
  *     while a pad binding written out is the one that comes back.
+ *
+ * And of the polling loop beside them: UI directions, and that a key held while
+ * the console was open gives the game nothing until it comes up.
  */
 #include <cstdio>
 #include <cstdlib>
@@ -697,6 +700,102 @@ void CheckConsolePresent(void) {
     ResetMenuInput();
 }
 
+/* The key table as UpdateKeyboardState leaves it: the poll clears it while the console is
+ * open, so it is filled again at every sample. */
+static U32 tableKeys[2];
+
+void FillKeyTable(void) {
+    std::memset(TabKeys, 0, sizeof TabKeys);
+    Key = 0;
+    HoldNone();
+    for (int i = 0; i < 2; ++i) {
+        const U32 key = tableKeys[i];
+        if (!key)
+            continue;
+        HoldAdd(key);
+        if (key < 256)
+            TabKeys[key] |= 0x80;
+        else
+            TabKeys[256 - 32 + (key >> 3)] |= (U8)(1 << (key & 7));
+        if (!Key && key < 256)
+            Key = (S32)key;
+    }
+}
+
+/* One poll with these keys down, the console open, closed since the last poll, or neither. */
+enum { CONSOLE_AWAY,
+       CONSOLE_UP,
+       CONSOLE_JUST_CLOSED };
+void PollKeys(int console, U32 key, U32 other = 0) {
+    tableKeys[0] = key;
+    tableKeys[1] = other;
+    TestConsoleOpen = console == CONSOLE_UP;
+    TestConsoleSuppress = console == CONSOLE_JUST_CLOSED;
+    MyGetInput();
+}
+
+int TableHas(const U8 *keys, U32 key) {
+    return key < 256 ? keys[key] != 0 : (keys[256 - 32 + (key >> 3)] & (1 << (key & 7))) != 0;
+}
+
+void CheckConsoleKeepsHeldKeys(void) {
+    U8 given[TABKEYS_NUM_KEYS];
+    // What closed it, or was down as it closed: the Enter of a command, Escape on the empty
+    // line, which the game reads as MyKey, a pad button, and spell keys, which only the key
+    // table carries.
+    const U32 closers[] = {K_ENTER, K_ESC, K_GAMEPAD_B, K_GAMEPAD_DPAD_DOWN, K_J};
+    const U32 bits[] = {I_RETURN, 0, I_RETURN, 0, 0};
+
+    RestoreInput();
+    GamepadKeys[9].Key1 = K_GAMEPAD_B; // I_RETURN, on every layout
+    InitInput();
+    ResetMenuInput();
+    SetPollHook(FillKeyTable);
+
+    for (int i = 0; i < 5; ++i) {
+        for (int seenOpen = 0; seenOpen < 2; ++seenOpen) {
+            const U32 closer = closers[i];
+            PollKeys(CONSOLE_AWAY, 0);
+            PollKeys(CONSOLE_UP, 0);
+            if (seenOpen) // the poll that ran the command; else the press fell between two polls
+                PollKeys(CONSOLE_UP, closer);
+            PollKeys(CONSOLE_JUST_CLOSED, closer);
+            GameKeys(given);
+            CHECK(!Input && !MyKey && !TableHas(given, closer), "key %u on the closing poll", (unsigned)closer);
+            for (int poll = 0; poll < 3; ++poll) {
+                PollKeys(CONSOLE_AWAY, closer);
+                CHECK(!Input && !MyKey, "key %u held since the console gives Input %#x, MyKey %d",
+                      (unsigned)closer, (unsigned)Input, (int)MyKey);
+                CHECK(ConsoleHoldsKey(closer), "key %u is still the console's", (unsigned)closer);
+                CHECK(!GameKeys(given) && !TableHas(given, closer), "key %u is not recorded", (unsigned)closer);
+            }
+            PollKeys(CONSOLE_AWAY, closer, K_UP);
+            CHECK(Input == I_UP, "another key acts while %u is held: Input %#x", (unsigned)closer, (unsigned)Input);
+            GameKeys(given);
+            CHECK(TableHas(given, K_UP) && !TableHas(given, closer), "and it alone is recorded");
+            PollKeys(CONSOLE_AWAY, 0);
+            CHECK(!ConsoleHoldsKey(closer), "key %u let go", (unsigned)closer);
+            PollKeys(CONSOLE_AWAY, closer);
+            CHECK(Input == bits[i] && MyKey == (closer < 256 ? (S32)closer : 0),
+                  "key %u pressed again gives Input %#x, MyKey %d", (unsigned)closer, (unsigned)Input, (int)MyKey);
+            CHECK(GameKeys(given) == MyKey && TableHas(given, closer), "key %u pressed again is recorded",
+                  (unsigned)closer);
+        }
+    }
+
+    // The console never opened: a screenshot blanks its one frame and takes no key.
+    PollKeys(CONSOLE_AWAY, 0);
+    PollKeys(CONSOLE_AWAY, K_UP);
+    PollKeys(CONSOLE_JUST_CLOSED, K_UP);
+    CHECK(!Input, "the blanked frame gives nothing");
+    PollKeys(CONSOLE_AWAY, K_UP);
+    CHECK(Input == I_UP && !ConsoleHoldsKey(K_UP), "a key held through it walks on");
+
+    PollKeys(CONSOLE_AWAY, 0);
+    SetPollHook(NULL);
+    HoldNone();
+}
+
 static int releasePolls = 0;
 static U32 releaseDirection = K_GAMEPAD_DPAD_UP;
 
@@ -770,6 +869,7 @@ int main() {
     CheckMenuIgnoresConfig();
     CheckConsoleMenuReplay();
     CheckConsolePresent();
+    CheckConsoleKeepsHeldKeys();
     CheckPausedMenuRelease();
 
     RemoveCfg();
