@@ -540,12 +540,13 @@ static bool make_tree(const char *root, const char *rel) {
     return IsDirectory(path.c_str());
 }
 
-/** Takes away what the test below makes, markers first. */
+/** Takes away what the two tests below make, markers first. */
 static void remove_install_fixture(const char *root) {
     static const char *const kMarkers[] = {"install", "install/Common",
                                            "install/CommonClassic"};
     static const char *const kDirs[] = {
-        "install/CommonClassic", "install/Common", "install", "repo_clone"};
+        "install/release/release", "install/release", "install/CommonClassic",
+        "install/Common", "install", "repo_clone"};
     char path[768];
 
     for (size_t i = 0; i < sizeof(kMarkers) / sizeof(kMarkers[0]); i++) {
@@ -602,6 +603,47 @@ static bool test_sibling_common_nested() {
     create_marker_hqr(path);
     ok = ok && resolves_to("test_sibling_common_nested (marker in both)", clone,
                            "Common", "sibling scan");
+    remove_install_fixture(root);
+    return ok;
+}
+
+/**
+ * A release archive holds one folder, so unpacking it inside the game's own
+ * folder and running it there puts the working directory one level below the
+ * install, or two where the unpacker adds a folder of its own. This is what
+ * the parent walk is for when the HQRs are loose in the install (GOG), and the
+ * sibling scan when they are in its Common/ (Steam).
+ */
+static bool test_release_folder_inside_an_install() {
+    static const char kName[] = "test_release_folder_inside_an_install";
+    char root[512];
+    char path[640];
+    char release[640];
+
+    if (!make_temp_dir(root, sizeof(root), "relgog")) {
+        return false;
+    }
+    bool ok = make_tree(root, "install/release/release");
+    snprintf(path, sizeof(path), "%s/install", root);
+    create_marker_hqr(path);
+    snprintf(release, sizeof(release), "%s/install/release", root);
+    ok = ok && resolves_to(kName, release, "install", "parent walk");
+    snprintf(release, sizeof(release), "%s/install/release/release", root);
+    ok = ok && resolves_to(kName, release, "install", "parent walk");
+    remove_install_fixture(root);
+    if (!ok) {
+        return false;
+    }
+
+    if (!make_temp_dir(root, sizeof(root), "relstm")) {
+        return false;
+    }
+    ok = make_tree(root, "install/release") && make_tree(root, "install/Common") &&
+         make_tree(root, "install/CommonClassic");
+    snprintf(path, sizeof(path), "%s/install/Common", root);
+    create_marker_hqr(path);
+    snprintf(release, sizeof(release), "%s/install/release", root);
+    ok = ok && resolves_to(kName, release, "Common", "sibling scan");
     remove_install_fixture(root);
     return ok;
 }
@@ -2369,6 +2411,9 @@ int main() {
         failed++;
     }
     if (!test_sibling_common_nested()) {
+        failed++;
+    }
+    if (!test_release_folder_inside_an_install()) {
         failed++;
     }
     if (!test_cwd_common_join_beats_sibling_cap()) {
