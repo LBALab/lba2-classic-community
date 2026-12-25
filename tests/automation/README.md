@@ -70,6 +70,7 @@ suite still passes, since CI cannot say so.
 | [test_demo_behaviour_menu.sh](test_demo_behaviour_menu.sh) | big | #358 regression: the fixed-timestep throttle must not skip a full-scene-flip frame. | - |
 | [test_devices.sh](test_devices.sh) | small | `devices` says what the game thinks is plugged in, and pretends otherwise on request. | - |
 | [test_dodge_direction.sh](test_dodge_direction.sh) | medium | The dodge is a modifier: it changes what a direction means rather than doing anything itself. | - |
+| [test_dpad_items.sh](test_dpad_items.sh) | medium | Items of the player's choice on the D-pad (#370): with dpad_items on, the inventory puts one on a direction, and the direction uses it in play as choosing it in the inventory does. | - |
 | [test_dump.sh](test_dump.sh) | small | --dump-state: the hand-written JSON is well-formed and has the expected shape. | save fixture |
 | [test_exec.sh](test_exec.sh) | small | --exec: console commands mutate observable state. | save fixture |
 | [test_exec_script.sh](test_exec_script.sh) | medium | Console scripts in the engine: autoexec.cfg, --exec-file, exec and wait. | save fixture |
