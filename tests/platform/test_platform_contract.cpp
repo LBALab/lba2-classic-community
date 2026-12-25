@@ -747,6 +747,53 @@ static void test_wall_clock_wrap_and_fixed_dt() {
     Timer_DisableFixedDt();
 }
 
+/* A paced clock (a recording's) with one tick `over` ms late, then a fade's thirteen steps:
+   how long those take of the host's clock. Every step is 16 ms of game time either way. */
+static U64 paced_fade_after(U64 over) {
+    s_ticks = 1000;
+    InitTimer();
+    Timer_EnableFixedDt(16);
+    Timer_SetFixedDtPaced(1);
+    Timer_FixedDtAdvance();
+    s_ticks += 16 + over;
+    Timer_FixedDtAdvance();
+    ManageTime();
+    const U32 clock = TimerRefHR;
+    const U64 start = s_ticks;
+    for (int i = 0; i < 13; i++)
+        Timer_FixedDtPump();
+    ManageTime();
+    ASSERT_EQ_UINT(13 * 16, TimerRefHR - clock);
+    Timer_DisableFixedDt();
+    return s_ticks - start;
+}
+
+static void test_a_paced_clock_repays_a_slow_tick_and_not_a_load() {
+    ASSERT_EQ_UINT(208, paced_fade_after(0));
+    /* A frame a little late is made up for, which is what keeps the game at real time. */
+    ASSERT_EQ_UINT(208 - 20, paced_fade_after(20));
+    /* A scene load is not: repaid, it takes the fade that follows it with it. */
+    ASSERT_EQ_UINT(208, paced_fade_after(150));
+    ASSERT_EQ_UINT(208, paced_fade_after(400));
+    ASSERT_EQ_UINT(208, paced_fade_after(5000));
+
+    /* Frames longer than a step for as long as something slow is up, then quick ones: the game
+       is slow meanwhile and must not run fast after to win it back. */
+    s_ticks = 1000;
+    InitTimer();
+    Timer_EnableFixedDt(16);
+    Timer_SetFixedDtPaced(1);
+    for (int i = 0; i < 100; i++) {
+        Timer_FixedDtAdvance();
+        s_ticks += 25;
+    }
+    const U64 start = s_ticks;
+    for (int i = 0; i < 16; i++)
+        Timer_FixedDtAdvance();
+    ASSERT_TRUE(s_ticks - start >= 16 * 16 - 48);
+    Timer_DisableFixedDt();
+}
+
 static void test_gamepad_deadzone_defaults_and_boundaries() {
     ASSERT_EQ_INT(LBA2_GAMEPAD_DEADZONE_DEFAULT, JoystickDeadzone);
     const S32 savedAnalog = GamepadCameraAnalog;
@@ -1061,6 +1108,23 @@ static void test_present_lock_palette_and_overlay_order() {
     }
     UnlockVideoSurface();
     ASSERT_EQ_INT(2, s_presentCalls);
+
+    /* With both queries registered, a frame neither draws on carries no overlay, and one
+       of them drawing brings both callbacks. */
+    SetPrePresentNeedsArgb(GpuNeedsArgb);
+    SetOverlayPrePresentNeedsArgb(GpuNeedsArgb);
+    for (int draws = 0; draws < 2; ++draws) {
+        s_gpuNeedsArgb = draws ? TRUE : FALSE;
+        s_orderLength = 0;
+        s_presentOrder[0] = '\0';
+        LockVideoSurface();
+        CopyVideoArea(Phys, Log, TabOffPhysLine, &area);
+        UnlockVideoSurface();
+        ASSERT_TRUE(strcmp(s_presentOrder, draws ? "BMOPE" : "BPE") == 0);
+    }
+    s_gpuNeedsArgb = FALSE;
+    SetPrePresentNeedsArgb(NULL);
+    SetOverlayPrePresentNeedsArgb(NULL);
     SetPrePresentCallback(NULL);
     SetOverlayPrePresentCallback(NULL);
     SetPresentTimingCallbacks(NULL, NULL);
@@ -1351,6 +1415,7 @@ int main() {
     RUN_TEST(test_keyboard_layout_filters_and_replay_order);
     RUN_TEST(test_mouse_and_focus_event_order);
     RUN_TEST(test_wall_clock_wrap_and_fixed_dt);
+    RUN_TEST(test_a_paced_clock_repays_a_slow_tick_and_not_a_load);
     RUN_TEST(test_gamepad_deadzone_defaults_and_boundaries);
     RUN_TEST(test_gamepad_state_edges_and_hotplug);
     RUN_TEST(test_gamepad_follows_the_one_touched);

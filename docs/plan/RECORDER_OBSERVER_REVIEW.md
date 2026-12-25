@@ -152,7 +152,7 @@ overlay --------|                                      |
 | A command replayed a tick early | the console, the recorder and the main loop | #644 merged |
 | The save-name stall | input and the recorder, on a channel outside the tap | #646, repaired by #649 |
 | The device fact that gates it | the format and what it declares | to be carried |
-| The camera at tick 0 | save/load and `ChangeCube`'s two callers | #642 open |
+| The camera at tick 0 | save/load, the settings and what the camera remembers across a load | #642, carried as `state.camera` |
 | Digest membership | the digest and what a load restores | #650 merged, #652 open |
 | Three outcomes, two strings | the recorder and its own verdict | #643 merged |
 

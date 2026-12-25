@@ -73,13 +73,13 @@ directory contains targeted ASM-vs-CPP tests for those low-level cases.
 
 ### 4. Host tests — game data discovery (`tests/discovery`)
 
-`tests/discovery/test_res_discovery.cpp` exercises `ResolveGameDataDir` (`LBA2_GAME_DIR`, `--game-dir` stripping), parent-directory sibling discovery (retail folder or `CommonClassic` next to a fake `repo_clone` via `chdir`), and embedded default `lba2.cfg` writing. These run on the host (no Docker, no 32-bit ASM). Configure with `-DLBA2_BUILD_TESTS=ON` and `-DLBA2_BUILD_ASM_EQUIV_TESTS=OFF` if you only need host tests (no `objcopy`; used by `make test` and PR host jobs).
+`tests/discovery/test_res_discovery.cpp` exercises `ResolveGameDataDir` (`LBA2_GAME_DIR`, `--game-dir` stripping), parent-directory sibling discovery (retail folder or `CommonClassic` next to a fake `repo_clone` via `chdir`), game data in a folder of 247 characters, the deepest Windows makes, and embedded default `lba2.cfg` writing. These run on the host (no Docker, no 32-bit ASM). Configure with `-DLBA2_BUILD_TESTS=ON` and `-DLBA2_BUILD_ASM_EQUIV_TESTS=OFF` if you only need host tests (no `objcopy`; used by `make test` and PR host jobs).
 
 ### 5. Host tests — console (`tests/console`)
 
 `tests/console/test_console_state.cpp` links the `console` library and exercises `SOURCES/CONSOLE/CONSOLE_STATE.CPP`: availability strings (same contract as `console_avail_in_game_scene` in `CONSOLE_CMD.CPP`), legacy video/menu/game labels from `Console_ModeString_FromState` (for tests), and `Console_FormatStatusIslandLine_FromState` (first line of the `status` command: island, cube, chapter; raw values like `cmd_status`, not give-style scene masking). No retail `LBA2.HQR` or full engine init.
 
-`tests/console/test_console_commands.cpp` covers parser/output integration in `SOURCES/CONSOLE/CONSOLE.CPP` using host-only hooks: built-in `help` and `cmdlist`, unknown-command diagnostics, cvar set/get (`fps`), and a registered `status` command path that prints the same status headline format.
+`tests/console/test_console_commands.cpp` covers parser/output integration in `SOURCES/CONSOLE/CONSOLE.CPP` using host-only hooks: built-in `help` and `cmdlist`, unknown-command diagnostics, cvar set/get (`fps`), and a registered `status` command path that prints the same status headline format. A screenshot asked for by a path as long as `ADELINE_MAX_PATH` allows comes back whole.
 
 ### 6. Host tests — disc-image source (`tests/iso9660`, `tests/cue`, `tests/disc_image`)
 
@@ -200,6 +200,8 @@ To run only the console suite: `ctest -R test_console_ --output-on-failure`.
 `tests/user_dirs/test_user_dirs.cpp` links [SOURCES/DIRECTORIES.CPP](../SOURCES/DIRECTORIES.CPP) and exercises `AddDirIfNot`, which every user-writable folder is made through: a nested path with a trailing separator, a second call on a folder already there, and a name taken by a file.
 
 The last case is why it is a host test rather than a fixture. It moves the process to the root of the volume the folder is going on and creates from there, which on Windows makes the first component of an absolute path (`C:`) resolve to a directory that cannot be created. That is the shape that silently created nothing for years, and `tests/automation/test_user_dirs.sh` can only reach it on a Windows machine somebody runs it on by hand. This one runs in `ctest -L host_quick`, including the Windows PR job.
+
+It also asks `GetSavePath` for a save whose whole path is 259 characters, the longest Windows opens, and writes a file there. A path cut on the way is a save under another name, which the load menu does not list.
 
 ### 8. Camera fixtures (`tests/automation`, local)
 

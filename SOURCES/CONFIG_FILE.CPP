@@ -13,7 +13,7 @@
 #include "FOLLOWCAM_CFG.H"   /* and their defaults */
 #include "GAMEMENU.H"        /* SetDetailLevel, MenuSystemChoice */
 #include "GAMEMENU_MOUSE.H"  /* MenuMouse_Changed */
-#include "INPUT.H"           /* Read/WriteInputConfig, Read/WriteGamepadConfig */
+#include "INPUT.H"           /* Read/WriteInputConfig, Read/WriteGamepadConfig, Read/WriteConfigKey */
 #include "JOYSTICK.H"        /* JoystickDeadzone */
 #include "MOUSE_CAPTURE.H"   /* MouseConfine */
 #include "RES_SWITCH.H"
@@ -527,8 +527,8 @@ void ReadConfigFile(void) {
     Window_SetVSync(DisplayVSync);
     ApplyPresentFilter(DisplayPresentFilter);
 
-    /* Console toggle scancode (SDL scancode integer); invalid values fall back to F12 in console module. */
-    Console_SetToggleScancode(DefFileBufferReadValueDefault("ConsoleToggleKey", K_F12));
+    /* Console toggle key, by scancode or by name; 0 falls back to F12 in the console module. */
+    Console_SetToggleScancode((int)ReadConfigKey("ConsoleToggleKey", K_F12, PLATFORM_SCANCODE_COUNT));
 
     ptr = DefFileBufferReadStringDefault("FlagDisplayText", "ON");
 
@@ -639,7 +639,7 @@ static void WriteOwnedConfigBody(S32 batch) {
     DefFileBufferWriteString("LastSave", PlayerName);
 
     Settings_WriteConfig(BootSettings, BOOT_SETTING_COUNT);
-    DefFileBufferWriteValue("ConsoleToggleKey", Console_GetToggleScancode());
+    WriteConfigKey("ConsoleToggleKey", (U32)Console_GetToggleScancode());
     /* Render resolution. Read at boot by Res_LoadBootDimensions (CLI > cfg >
        auto-detect > compile-time default), but only two of those four are a
        preference to keep: the cfg's own value, and a resolution the player
