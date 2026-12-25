@@ -178,6 +178,8 @@ Layout as written by `SaveContexte()` (SAVEGAME.CPP ~706). All offsets below are
 
 The full `SaveContexte` / `LoadContexte` continues with patches, extras, zones, incrust, flows, camera, and more. See SAVEGAME.CPP lines 706–1076 (save) and 1080–1548 (load).
 
+After the camera come the cutscene bars: `CinemaMode`, the four values of their slide, and the clip window's top and bottom rows (`ClipWindowYMin`, `ClipWindowYMax`). The rows are those of the save's own render height: 0 and 479 without bars at 640×480, 40 and 439 with them in. The load keeps the top and takes the bottom from it at the current height, so a save made at one resolution shows both bars, and the full view without them, at another (`tests/automation/test_cinema_load.sh`).
+
 ## ListVarGame – inventory and quest flags
 
 `ListVarGame` holds 256 S16 values. Indices 0–39 map to inventory flags; others are quest/scenario state. Values: `0` = don't have; `1` = have (flag); `1–65535` = quantity for stackable items.

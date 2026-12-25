@@ -372,6 +372,44 @@ static bool test_argv_game_dir() {
 }
 
 /**
+ * Game data in the deepest folder Windows makes, 247 characters. Its files then have
+ * paths of 256 and up, which Windows still opens (259 is its longest), so the folder is
+ * a good one and discovery has to take it, whole.
+ */
+static bool test_game_data_in_a_long_folder() {
+    unsetenv_portable("LBA2_GAME_DIR");
+    char root[ADELINE_MAX_PATH];
+    if (!make_temp_dir(root, sizeof(root), "long")) {
+        return false;
+    }
+    const std::string game = std::string(root) + "/" + std::string(247 - 1 - strlen(root), 'g');
+    if (mkdir_portable(game.c_str()) != 0) {
+        fprintf(stderr, "test_game_data_in_a_long_folder: cannot make the folder\n");
+        return false;
+    }
+    create_marker_hqr(game.c_str());
+
+    char out[ADELINE_MAX_PATH] = "";
+    std::string arg0 = "lba2";
+    std::string arg1 = "--game-dir";
+    std::string arg2 = game;
+    char *argv[] = {&arg0[0], &arg1[0], &arg2[0], NULL};
+    int argc = 3;
+    const bool found = ResolveGameDataDir(out, ADELINE_MAX_PATH, &argc, argv);
+
+    unlink_portable((game + "/" + Directories_GetResMarker()).c_str());
+    rmdir_portable(game.c_str());
+    rmdir_portable(root);
+
+    if (!found || strncmp(out, game.c_str(), game.size()) != 0 || strlen(out) != game.size() + 1) {
+        fprintf(stderr, "test_game_data_in_a_long_folder: %s, resolved '%s'\n",
+                found ? "found" : "not found", out);
+        return false;
+    }
+    return true;
+}
+
+/**
  * Simulates: clone at parent/repo_clone, retail at parent/RetailGame/lba2.hqr.
  * Discovery scans siblings of parent(repo_clone) and finds RetailGame.
  *
@@ -2305,6 +2343,9 @@ int main() {
         failed++;
     }
     if (!test_argv_game_dir()) {
+        failed++;
+    }
+    if (!test_game_data_in_a_long_folder()) {
         failed++;
     }
     if (!test_embedded_cfg_write()) {
