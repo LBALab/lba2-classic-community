@@ -77,6 +77,8 @@ In both menus A confirms and B goes back, whatever the player bound them to. On 
 
 Start opens the game menu. The gamepad editor binds it to nothing else, and there it cancels the wait for a button. An `lba2.cfg` that already gave Start to another action keeps it, as long as another button of the pad opens the menu.
 
+The new menu's Keys and buttons page ([OPTIONS_KEYS.CPP](../SOURCES/OPTIONS/OPTIONS_KEYS.CPP)) shows Start on Game menu as fixed, with room for a second button beside it. It changes the same tables as the 1997 screens, a key at a time, through [BINDINGS_EDIT.H](../SOURCES/BINDINGS_EDIT.H), and `lba2.cfg` keeps them under the same names.
+
 [MENU_INPUT.CPP](../SOURCES/MENU_INPUT.CPP) reads the fixed physical keys and owns held-until-release suppression. `MyGetInput` in [INPUT.CPP](../SOURCES/INPUT.CPP) samples UI directions from the same keyboard/gamepad snapshot as gameplay without a second poll, isolates them while the console is open, and drains held UI keys in input waits. There are no UI binding tables or config entries.
 
 The control harness's `key <scancode> <polls> <delay>` injector drives the same fixed controls inside modal loops, so navigation can be reproduced without a physical controller.

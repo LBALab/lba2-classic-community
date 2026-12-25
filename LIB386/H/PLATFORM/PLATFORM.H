@@ -142,6 +142,7 @@ struct GpuRendererBackend;
 
 typedef struct PlatformCapabilities {
     bool windowed;
+    bool keyboard; /* a desktop, which has one; elsewhere one may still be plugged in */
     bool transient_window_loss;
     bool touch_overlay;
     bool touch_recenter; /* front-screen presses recenter during gameplay */

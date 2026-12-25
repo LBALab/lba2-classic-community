@@ -76,6 +76,7 @@ extern S32 Bindings_EastConfirms(void);
 extern S32 Bindings_HasMenuButtons(void);    // no, while a recording from before them replays
 extern U32 Bindings_PadConfirm(void);        // K_GAMEPAD_A or K_GAMEPAD_B
 extern U32 Bindings_PadBack(void);           // the other
+extern S32 Bindings_StartOpensMenu(void);    // not where a file gave Start away and the pad has another way in
 extern S32 Bindings_MenuButtonDown(U32 key); // held, and not from before the menu
 /* The remapping mode, selected context and physical release latch travel with
    replay bindings, independently of the receiving build's default layout. */

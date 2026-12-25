@@ -168,7 +168,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Menu system), a Display and graphics page (Resolution, Renderer,
   Fullscreen, Vsync, Frame rate and the software renderer's three rows), a
   Sound page (the volumes and Reverse stereo), a Controls and camera page
-  (Keys and buttons, which opens today's Controller page, the Outdoors,
+  (Keys and buttons, below, the Outdoors,
   Indoors and Movie cameras, and how the mouse and the stick turn the Auto
   camera: invert, up and down or left and right, and speed for each) and an
   Advanced and reset page (Fix retail bugs,
@@ -191,6 +191,13 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Nintendo pad the button marked A confirms, in both menus; on the Vita, Circle does.
   An `lba2.cfg` that gave Start to another action keeps it if another button opens
   the menu.
+
+- The new menu's Keys and buttons page: the 36 actions in seven groups, with
+  two keys and two gamepad buttons each, and the buttons named and drawn as on
+  the pad in use (Xbox, PlayStation or Nintendo). A change applies at once, a
+  key another action has asks before the two swap, and the keyboard and the
+  gamepad each go back to their defaults on their own. Start stays on the game
+  menu. The original menu keeps its own two screens.
 
 ### Developer tools
 

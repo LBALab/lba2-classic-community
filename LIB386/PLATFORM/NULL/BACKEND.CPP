@@ -257,6 +257,7 @@ bool NoGLInterval(int32_t) { return Fail("Null platform has no OpenGL context");
 PlatformInterface Interface() {
     PlatformInterface api = {};
     api.name = "null";
+    api.capabilities.keyboard = true; /* the harness presses its keys */
     api.system.set_app_metadata = AppMetadata;
     api.system.init = Ready;
     api.system.shutdown = WindowEnd;
