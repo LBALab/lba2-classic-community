@@ -203,6 +203,12 @@ The last case is why it is a host test rather than a fixture. It moves the proce
 
 It also asks `GetSavePath` for a save whose whole path is 259 characters, the longest Windows opens, and writes a file there. A path cut on the way is a save under another name, which the load menu does not list.
 
+### 7b. LBA1's bodies (`tests/lba1_body`; `tests/automation/test_lba1_body.sh`, local)
+
+`tests/lba1_body/test_lba1_body.cpp` links [SOURCES/LBA1BODY.CPP](../SOURCES/LBA1BODY.CPP) and the game profile with the renderer. Its bodies are made up: every kind of polygon LBA1 has, three to eight corners, bones, lines and spheres. It checks what the loader builds, draws it and reads the pixels back, and cuts and damages a body some 8,000 ways: each is refused, or is one the renderer draws. No LBA1 data is needed and none may be committed.
+
+`tests/automation/test_lba1_body.sh` draws all of a real `BODY.HQR` with `--game lba1 --body <n>`. It reads the install `LBA1_GAME_DIR` names and skips without one.
+
 ### 8. Camera fixtures (`tests/automation`, local)
 
 The camera is guarded in two places. CI runs `tests/camera/test_followcam_math.cpp`, which covers the angle and ease arithmetic in `FOLLOWCAM_MATH.H` over its whole domain and needs no data. The behavioural fixtures below drive the real engine, so they need retail data and a display and run in no CI workflow: a camera change CI passes has had its arithmetic checked and its behaviour not. Run every `test_*cam*.sh` on both data sets, the default and the US disc. How the camera works is in [CAMERA_INTERNALS.md](CAMERA_INTERNALS.md).

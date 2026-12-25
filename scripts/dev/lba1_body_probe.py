@@ -15,8 +15,8 @@ LBA1 body layout (P_OBJET.ASM):
   if (Info & INFO_ANIM): u16 nbGroups; group[nbGroups]                 (38 B each)
   u16 nbNormals; normal[nbNormals]  = {s16 X,Y,Z,range}                (8 B)
   u16 nbPolys;   poly[nbPolys]      (variable; material-tagged, n-gon)
-  u16 nbLines;   line[nbLines]      = {u16 mat,coul; idx p1,p2}        (8 B)
-  u16 nbSpheres; sphere[nbSpheres]  = {u16 mat,coul,rayon; idx p1}     (8 B)
+  u16 nbLines;   line[nbLines]      = {u8 mat,coul; u16 -; idx p1,p2}  (8 B)
+  u16 nbSpheres; sphere[nbSpheres]  = {u8 mat,coul; u16 -,rayon; idx p1} (8 B)
   (+ up to a couple of trailing padding bytes AffObjet never reads)
 Poly point indices are pre-multiplied by SIZE_LIST_POINT (6); LBA2 uses plain indices.
 For animated bodies points are group-LOCAL, so they do NOT reproduce the header bbox.
@@ -117,14 +117,14 @@ def decode_lba1_body(b):
 
     off["lines"] = p
     nb_line = u16(b, p); p += 2
-    lines = [{"mat": u16(b, p + 8 * i), "coul": u16(b, p + 8 * i + 2),
+    lines = [{"mat": b[p + 8 * i], "coul": b[p + 8 * i + 1],
               "p1": u16(b, p + 8 * i + 4) // SIZE_LIST_POINT,
               "p2": u16(b, p + 8 * i + 6) // SIZE_LIST_POINT} for i in range(nb_line)]
     p += 8 * nb_line
 
     off["spheres"] = p
     nb_sph = u16(b, p); p += 2
-    spheres = [{"mat": u16(b, p + 8 * i), "coul": u16(b, p + 8 * i + 2),
+    spheres = [{"mat": b[p + 8 * i], "coul": b[p + 8 * i + 1],
                 "rayon": u16(b, p + 8 * i + 4),
                 "p1": u16(b, p + 8 * i + 6) // SIZE_LIST_POINT} for i in range(nb_sph)]
     p += 8 * nb_sph

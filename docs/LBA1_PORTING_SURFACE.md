@@ -59,6 +59,13 @@ bodies contain (flat/gouraud/dither/line/sphere is a subset), so the LBA1 record
 **transcoding** into `T_BODY_HEADER` + separated arrays. This is the dominant per-asset
 model work, and it gates animation (group indices must line up afterward).
 
+> **Built:** `Lba1_LoadBody` (`SOURCES/LBA1BODY.CPP`) does it at load, and `--game lba1 --body <n>`
+> draws any body of an LBA1 install ([CONTROL.md](CONTROL.md#looking-at-lba1s-bodies)). The renderer
+> LBA1 builds is `P_OB_ISO.ASM`, not `P_OBJET.ASM`; the two read a body alike. "LBA2 renders
+> everything" holds with two exceptions: LBA1 sorts by height as well, which the renderer does for a
+> body that asks, and five of its materials have no filler here
+> ([ENGINE_FILE_FORMATS.md § LBA1 body](ENGINE_FILE_FORMATS.md#lba1-body)).
+
 ### 3. Animation — compatible as-is
 
 The strongest match. Frame math is identical: LBA2 `FRAME.CPP:46`
@@ -177,10 +184,9 @@ to integrating existing GPLv2 decoders. Everything else is wrapper-level.
 
 **Biggest unknowns — need hands-on verification (a structure survey can't settle these):**
 
-1. **LBA1 body per-poly record** — *resolved* (see "Per-poly record" below). Both the header
-   and the polygon-record format are decoded. The remaining body-transcoder work is
-   engineering, not reverse-engineering: n-gon triangulation, type-grouping, index-stride
-   conversion, and face-normal synthesis.
+1. **LBA1 body per-poly record** — *resolved, and built* (see "Per-poly record" below): the
+   loader cuts the n-gons, groups the polygons by type, converts the indices and hands over the
+   face normals, which LBA1 has.
 2. **LZS vs LZSS decompressor equivalence** — *substantially verified* (2026-06-04): LBA2's
    `ExpandLZ` decompresses LBA1 method-1 blobs to their exact declared sizes (BODY/SCENE
    samples). A direct byte-diff against LBA1's own `Expand` output would close it fully.
@@ -250,8 +256,9 @@ confirming the reader handles both.)
 
 ### Per-poly record (the transcoder's inner loop)
 
-Decoded LBA1's polygon format from its actual parser (`P_OBJET.ASM:247–368` — the `lods`
-stream *is* the on-disk layout) and LBA2's from `AFF_OBJ.INC` plus a real decode of body 1.
+Decoded LBA1's polygon format from its actual parser (`P_OBJET.ASM:247–368`, and the same in
+`P_OB_ISO.ASM`, the one its makefile builds — the `lods` stream *is* the on-disk layout) and LBA2's
+from `AFF_OBJ.INC` plus a real decode of body 1.
 
 **LBA1 — one flat, material-tagged list, variable-size records:**
 
@@ -260,8 +267,9 @@ count : U16
 per poly:
   material : U8     # 0..10; >=9 gouraud, >=7 flat, else triste/trame
   nbpoints : U8     # vertex count — VARIABLE (n-gon)
-  colour   : U16
-  vertices : nbpoints x  pointIndex(U16)                     # flat / triste
+  colour   : U8, U8 # the second one is only marbre's
+  vertices : nbpoints x  pointIndex(U16)                     # triste and the other unlit ones
+           | normalIndex(U16), nbpoints x pointIndex(U16)    # flat (7, 8): one normal of its own
            | nbpoints x [normalIndex(U16), pointIndex(U16)]  # gouraud
 ```
 
@@ -284,7 +292,7 @@ the **type word**, not a per-poly byte.
    (LBA1 has no textures).
 3. **Convert index stride** — LBA1 point indices are pre-multiplied by the point stride;
    LBA2 uses plain `P1..Pn` indices.
-4. **Synthesize face normals** — LBA2 has a separate `NormFaces` section + per-record
-   `Normale`; LBA1 carries only per-vertex normals, and only on gouraud polys.
+4. **Move the face normals** — LBA2 has a separate `NormFaces` section + per-record
+   `Normale`; LBA1 keeps a flat polygon's normal in the one list with those of the corners.
 
 This closes porting unknown #1: the body format is decoded end to end.

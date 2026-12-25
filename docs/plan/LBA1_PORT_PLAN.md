@@ -1,9 +1,10 @@
 # Hosting LBA1 on the lba2cc engine: paths, cost, and feasibility spikes
 
-**Status:** Research + plan. A proposal awaiting go/no-go on the §7 decisions. The §6.2 body
-transcoder spike (`scripts/dev/lba1_body_probe.py`) passes: the LBA1 body is decoded and
-validated on retail bytes and its geometry transcoded to a valid LBA2 body; the on-engine
-render (face-normal synthesis + a load/snapshot harness) is the remaining sub-step. The §6.4
+**Status:** Research + plan, with its first step built: the engine reads LBA1's bodies through a
+`GameProfile` and draws them (§6.2, "On the engine"). That step goes by the recommended side of the
+§7 decisions it meets (1, 2, 4, 7 and 9); the go/no-go on them is still the maintainers'. The §6.2
+body spike (`scripts/dev/lba1_body_probe.py`) passes: the LBA1 body is decoded and
+validated on retail bytes and its geometry transcoded to a valid LBA2 body. The §6.4
 script spike (`scripts/dev/lba1_script_remap.py`) also passes: the quest's set/test/branch
 transcodes across the byte-to-S16 flag-width seam, and it corrected the opcode-alignment claim
 in `LBA1_PORTING_SURFACE.md` §8. The §6.5 background spike (`scripts/dev/lba1_bkg_repack.py`)
@@ -56,7 +57,7 @@ citations are against the trees at audit time.
 - **The LBA1 source of truth is `../lba1-classic`; `twin-e` is only a helper.**
   `[verified-from-code]` The canonical LBA1 behaviour and on-disk formats are the original
   Adeline source (`lba1-classic`: opcode numbering in `SOURCES/COMMON.H`, the body parser
-  `LIB386/LIB_3D/P_OBJET.ASM`, etc.). `twin-e` is a pure-LBA1 GPLv2 *reimplementation* used as
+  `LIB386/LIB_3D/P_OB_ISO.ASM`, etc.). `twin-e` is a pure-LBA1 GPLv2 *reimplementation* used as
   a secondary, more-readable cross-check: named opcode tables (`twin-e/src/script.life.c:1511+`,
   `script.move.c:539+`), all 255 flags named (`twin-e/docs/GameFlags.md`), a standalone
   XMIDI→MIDI converter, and the FLA decoder. The opcode-remap table is `lba1-classic`'s
@@ -229,16 +230,20 @@ stays per-game (riding shared draw primitives): inventory (LBA1 4×4=16 vs LBA2 
 behaviour selector (LBA1 CTRL+arrows overlay vs **none in LBA2's menu UI**), holomap (LBA1's
 single `HOLOMAP.C` vs LBA2's four `HOLO*` modules).
 
-**The keystone is a game-id, which does not exist yet** `[verified-from-code]`:
-`RES_DISCOVERY` only knows `LBA2.HQR`; `DistribVersion` is publisher-logo only; `Version` is a
-build string. A `GameId`/`GameProfile` is foundational: it is the **one dispatch point** that
+**The keystone is a game-id** `[verified-from-code]`: `RES_DISCOVERY` goes by one marker file,
+`DistribVersion` is publisher-logo only, and `Version` is a build string. It is `T_GAME_PROFILE`
+(`SOURCES/GAMEPROFILE.H`), picked by `--game` and by nothing else, and it holds what LBA1 content
+uses today: the marker, the bodies and their loader, their palette and their light. Each step adds
+what it reads. `--game` is read together with `--user-dir` and `--profile`, before a user folder is
+chosen, so the game can have a folder of its own once it has something to keep there. A
+`GameId`/`GameProfile` is foundational: it is the **one dispatch point** that
 selects the per-game **native-format asset loaders/resolvers** (the in-engine adaptation of §7
 decision 9: body loader, background grid/block/brick resolver, sprite/palette reader, script VM
 mode), plus the opcode-remap table, asset-name map, menu descriptor, and save schema. So
 "reading LBA1 assets unmodified" is not a separate mechanism: it *is* the `GameProfile` choosing
 LBA1 loaders. The retail files stay native on disk; only the in-memory structures are shared. **The game-select menu is its natural first
 consumer and belongs to the boot shell, not either game:** boot → `RES_DISCOVERY` finds data →
-if both an LBA1 marker (`lba.hqr`/`ress.hqr`) and `LBA2.HQR` are present, show a 2-entry
+if both an LBA1 marker (`FILE3D.HQR`; `RESS.HQR` is in both games) and `LBA2.HQR` are present, show a 2-entry
 chooser on the existing `DoGameMenu`; single-game installs auto-select (today's LBA2 UX
 preserved); `--game lba1` forces it. This reframes the work as **"an Adeline engine shell that
 discovers data, picks a GameProfile, and runs"**: the north-star at the boot/UX layer.
@@ -277,8 +282,7 @@ validated mapping reference + test oracles, not an asset-conversion pipeline.
 **Spike ladder, in order:**
 
 1. **Body transcoder (the dominant unknown).** Transcode one LBA1 body → `T_BODY_HEADER`, load
-   on lba2cc, render headless, eyeball. *Transcode + standalone render done (§6.2); on-engine
-   render pending.*
+   on lba2cc, render headless, eyeball. *Done, for every body and at load (§6.2).*
 2. **Opcode-remap + flag-width (the quest linchpin).** Run one LBA1 `SCENE.HQR` script blob on
    the lba2cc VM through a remap table + an LBA1 flag-storage shim; confirm a
    `set flag → test flag → branch` executes. This is where the byte-vs-`S16` subtlety bites.
@@ -292,6 +296,10 @@ the minimal end-to-end proof that B is real (~2–4 weeks).
 
 ### 6.1 Body format, decoded for the spike `[verified-from-code]` `[verified-from-data]`
 
+(The whole layout, as the engine's loader reads it, is in
+[ENGINE_FILE_FORMATS.md](../ENGINE_FILE_FORMATS.md#lba1-body). The renderer LBA1's makefile builds is
+`P_OB_ISO.ASM`; `P_OBJET.ASM`, cited below, reads the same stream.)
+
 LBA1 body stream (`lba1-classic/LIB386/LIB_3D/P_OBJET.ASM:211-248`, `AffObjet`): `Infos` (U16)
 → ZV bbox (12 B = 6×`s16`) → `U16` zone-info size + that many bytes → point/normal/group cloud
 (consumed by `RotateNuage`/`AnimNuage`) → `U16` nb polys + poly records → lines → spheres.
@@ -302,7 +310,8 @@ LBA2 target (`LIB386/H/OBJECT/AFF_OBJ.H:96-122`, `T_BODY_HEADER`, 96 B): `S32 In
 `S16 SizeHeader`/`Dummy`, 6×`S32` bbox, then count/offset pairs for
 groups/points/normals/normFaces/polys/lines/spheres/textures. Transcode = widen 16→32-bit,
 synthesize `SizeHeader`=96 + the offset table, type-group the polys, triangulate n-gons,
-convert the pre-multiplied index stride, synthesize face normals; textures empty for LBA1.
+convert the pre-multiplied index stride, sort the normals into those of points and those of faces;
+textures empty for LBA1.
 
 The spike tool reads LBA1 and LBA2 bodies with the **same** HQR/LZSS reader (`hqr_inspect.py`),
 validates the LBA1 header against the known retail values (`Info=0x0003`, bbox
@@ -343,11 +352,8 @@ Transcode to LBA2: emitted 5768 B; the 230 LBA1 polys triangulate and type-group
 
 **What this proves:** the LBA1 body format is decoded end to end and validated on retail bytes
 against the original Adeline source, and its geometry transcodes into a well-formed LBA2 body.
-**What remains before an on-engine render (flagged stubs, not faked):** synthesize per-poly
-face normals + the `NormFaces` section (LBA2 body 1 has `NormFaces=8`); fine material to
-LBA2-type mapping (dither/trame/env); the normal `range` field; the group parent index. Then
-load the body on the engine and snapshot it headless via the `Control_*` / `SNAPSHOT` harness
-(the remaining, separate sub-step of spike 1).
+The spike leaves out the normals, the finer materials and the parent of a group; the engine's
+loader has them (below).
 
 **Standalone visual check (`scripts/dev/lba1_body_render.py`).** A dependency-free software
 rasteriser (stdlib `zlib` only, no engine build) renders decoded geometry to PNG. Scanning the
@@ -365,8 +371,30 @@ the header ZV** (`Y[0,1238]` vs `[0,1240]`), an independent correctness check on
 visual one; body 51 reads as a coherent multi-part craft, body 80 as a faceted disc. Per-frame
 limb poses come from `ANIM.HQR` (a separate concern, not needed to validate body geometry).
 
-**What remains of spike 1:** the on-engine render (face-normal synthesis + a load/snapshot
-harness). The format reverse-engineering (decode, skeleton, transcode) is closed.
+**On the engine** `[verified-from-data]`**.** `Lba1_LoadBody` (`SOURCES/LBA1BODY.CPP`) builds the
+engine's body at load, and `--game lba1 --body <n>` draws it with `ObjectDisplay`
+([CONTROL.md](../CONTROL.md#looking-at-lba1s-bodies)). All 132 bodies of `BODY.HQR` load and draw,
+none is refused, and the 28 of `INVOBJ.HQR` load too. What it settled:
+
+- **There are no face normals to synthesize.** A flat polygon (materials 7 and 8) names its own in
+  the list of normals; the loader moves it to `NormFaces`.
+- **`range` goes into the normal's length.** LBA1 lights with `floor((N . L) / range)`; the engine
+  divides nothing, so the normal is scaled once, at load.
+- **No point needs two normals.** `ObjectDisplay` lights a point by one normal; every retail point
+  has one at most, of its own group.
+- **The light is turned the other way round.** LBA1's 896 and 950 give (-26, 37, 37);
+  `SetLightVector` gets that vector from 447 and 399 (4096 to a turn), not from the two times four.
+- **The painter's order needs the height.** LBA1 sorts by `x + y + z`, `ProjectListIso` leaves
+  `(x + z) / 2`. Without the height the black soles of Twinsen's feet show through them, so a body
+  can ask for it (`MASK_OBJECT_SORT_HEIGHT`). No LBA2 body has the bit.
+
+Next to a renderer written after `P_OB_ISO.ASM` and `S_FILLV.ASM`, over all 132 bodies from four
+sides (6.5 million pixels, edges left out), 0.02% of the pixels are of another colour row; it is
+0.19% without the height. The shade is the same for 65% and one step lighter for 28%, because the
+engine rounds the light between the corners where LBA1 cuts it off. What stays apart is the engine's
+own way of drawing (§7 decision 4): that rounding, the last pixel of a row, which LBA1 fills and the
+engine doesn't, and the fillers it hasn't got (materials 1 to 4, and the noise of 8: 361 of 21,866
+polygons).
 
 ### 6.3 `twin-e` as a secondary helper `[verified-from-code]`
 
@@ -519,6 +547,9 @@ per-game video/music drivers. Assets stay native throughout.
 
 ## 7. Open decisions for go/no-go
 
+The first step (§6.2, "On the engine") goes by the recommended side of 1, 2, 4, 7 and 9, and leaves
+out what 3 puts later. It decides none of them: a different answer means moving one loader.
+
 1. **Path:** confirm **B (in-repo, game-id-gated)**, with C extraction deferred. *Recommended.*
 2. **Game-id keystone:** confirm a `GameProfile`/game-id is introduced with the first
    LBA1-loading PR (selects opcode table, asset names, menu descriptor, save schema). *Rec.*
@@ -574,7 +605,7 @@ why this is cheap, and isolating LBA1 behind a game-id keeps both titles' proven
 
 ---
 
-*Prepared read-only. The only changes are additive dev tooling under `scripts/dev/`
-(`lba1_body_probe.py`, `lba1_body_render.py`, `lba1_script_remap.py`, `lba1_bkg_repack.py`,
-`lba1_voc_probe.py`) plus this doc; no engine, build, or game behaviour changed. Awaiting
+*The spikes are dev tooling under `scripts/dev/` (`lba1_body_probe.py`, `lba1_body_render.py`,
+`lba1_script_remap.py`, `lba1_bkg_repack.py`, `lba1_voc_probe.py`). In the engine are the
+`GameProfile`, the body loader and the body viewer; nothing LBA2 does goes through them. Awaiting
 go/no-go on §7.*
