@@ -116,6 +116,7 @@ suite still passes, since CI cannot say so.
 | [test_menu_logo.sh](test_menu_logo.sh) | small | The new menu's game menu has the LBA 2 logo with the cc for its title (SOURCES/OPTIONS/ OPTIONS_LOGO.CPP), painted over the frame as it is presented. | - |
 | [test_menu_more_options.sh](test_menu_more_options.sh) | medium | More options, the new menu's first page (SOURCES/OPTIONS/, docs/plan/MENU_PLAN.md M1), walked by its keys from play. | - |
 | [test_menu_save_game.sh](test_menu_save_game.sh) | big | The new menu's Save game page (SOURCES/OPTIONS/, docs/plan/MENU_PLAN.md), from the game menu and by play's Save key. | - |
+| [test_menu_save_place.sh](test_menu_save_place.sh) | medium | Where and when each save was made, under its name on the new menu's Load game page (SOURCES/ SAVELIST.H, OPTIONS_GAME.CPP Game_SaveAbout). | - |
 | [test_menu_scroll.sh](test_menu_scroll.sh) | medium | The new menu's window over a list longer than the screen (SOURCES/OPTIONS/, docs/plan/MENU_PLAN.md M2, #738), walked by its keys and the mouse wheel from play. | - |
 | [test_menu_size.sh](test_menu_size.sh) | medium | The new menu grows with the screen (SOURCES/OPTIONS/OPTIONS_CANVAS.CPP): a 960x540 composition on a screen 3:2 or wider, the 640x480 column on any other, as large as it fits. | - |
 | [test_menu_stick.sh](test_menu_stick.sh) | small | The left stick steps a row of the new menu once a push, as it springs back too. | save fixture |
