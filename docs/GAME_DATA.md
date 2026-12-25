@@ -10,7 +10,7 @@ Use the directory that contains `LBA2.HQR` (and the other `.hqr` files, `music/`
 
 **Single asset root:** Once that directory is chosen, `GetResPath`, `GetJinglePath`, `GetMoviePath`, and related APIs resolve files relative to that same `directoriesResDir` (see `InitDirectories` / `GetResPath` in `SOURCES/DIRECTORIES.CPP`). The engine does not look for `music/`, `video/`, `vox/`, or other `.hqr` files on separate paths; finding `LBA2.HQR` establishes the one root for classic data.
 
-**Sibling scan:** If the fixed paths above fail, the engine looks at siblings of the parent of the current working directory (for example the folder that contains both your clone and a retail install). For each immediate subdirectory, it tries that folder and `CommonClassic`, `common`, `Common`, and `Classic` under it. Only bounded scans (entry and directory-count limits); see `TryParentSiblingScan` in `SOURCES/RES_DISCOVERY.CPP`.
+**Sibling scan:** If the fixed paths above fail, the engine looks at siblings of the parent of the current working directory (for example the folder that contains both your clone and a retail install). For each immediate subdirectory, it tries that folder and the `Common/` under it. Only bounded scans (entry and directory-count limits); see `TryParentSiblingScan` in `SOURCES/RES_DISCOVERY.CPP`.
 
 This is the one probe that boots an install nobody named: it enumerates the parent and takes what it finds. That is wanted for a clone sitting beside a retail copy, and unwanted when the folder you launched from is itself an install this build cannot read, such as a demo next to a retail one. Discovery cannot tell those apart, so it stays a fallback and logs a warning naming the install it settled on. An unexpected `Assets:` line with that warning above it means the folder you ran from had nothing usable in it.
 
@@ -145,7 +145,7 @@ If you want to force a specific backend even when both are installed, set `SDL_F
 
 **Explicit path (recommended for anything non-local):** Use `--game-dir` or `LBA2_GAME_DIR` when the install is not next to your working tree (another drive, `~/Games/…`, CI, etc.). That is the stable, portable option.
 
-**What “adjacent” means in discovery:** Heuristics only look at predictable relative locations (cwd and `./Common`, parents of cwd, `../LBA2`, `./data`, SDL binary dir and a `Common/` under it, then siblings of the parent of cwd with a small set of subfolder names). There is no full-disk or deep recursive search. “Adjacent” here means *often the same parent folder as your clone* when you run from the repo root, not “any path on the machine.”
+**What “adjacent” means in discovery:** Heuristics only look at predictable relative locations (cwd and `./Common`, parents of cwd, `../LBA2`, `./data`, SDL binary dir and a `Common/` under it, then the folders beside cwd and a `Common/` under each). There is no full-disk or deep recursive search. “Adjacent” here means *often the same parent folder as your clone* when you run from the repo root, not “any path on the machine.”
 
 **Safety:** Every candidate is accepted only if `IsValidResourceDir` succeeds (`LBA2.HQR` present). There is no execution of paths from untrusted config beyond what you pass on the command line or in the environment.
 

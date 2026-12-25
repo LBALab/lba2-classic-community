@@ -11,7 +11,7 @@ extern "C" {
  * Order: --game-dir/--data-dir, LBA2_GAME_DIR, persisted LastGameDir from a
  * previous picker session, SDL base path candidates, cwd, parent walk,
  * relative dev paths, then sibling scan (parent of cwd: each subdirectory and
- * CommonClassic/common/Common/Classic).
+ * a Common/ in it).
  *
  * Strips --game-dir and --data-dir from argv and updates *argc before GetCmdLine.
  *
