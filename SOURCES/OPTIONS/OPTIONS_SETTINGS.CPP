@@ -94,7 +94,7 @@ static const char *const kNotListed[] = {
     "gfx_detail", "gfx_shadow", "gfx_movie_size", "movie_camera",             // 1997's own
     "menu_mouse",                                                             // lba2.cfg only
     "snd_wave", "snd_voice", "snd_music", "snd_master", "snd_reverse_stereo", // Volume, Advanced
-    "cam_follow", "cam_interior",                                             // Camera
+    "cam_follow", "cam_interior", "cam_interior_anchor",                      // Camera
     "menu_ask_overwrite",                                                     // Advanced and reset
     "menu_background", "menu_font",                                           // Language and interface
     "menu_system",                                                            // Language and interface, and today's Options
@@ -244,6 +244,7 @@ static const Field kFields[] = {
     // The cameras: the Auto camera outdoors, in Shell (#839), and the interior follow.
     {"FollowCamera",                  RING_SHELL,        ROLE_SWITCH,  NULL,           false, CAT_CONTROLS, "0.9.0"},
     {"FollowCameraInterior",          RING_EXPERIMENTAL, ROLE_SWITCH,  NULL,           false, CAT_CONTROLS, "0.14.0"},
+    {"FollowCamInteriorAnchor",       RING_EXPERIMENTAL, ROLE_SETTING, "FollowCameraInterior", false, CAT_CONTROLS, "0.14.0"},
     // The Auto camera's behaviours and tuning values, which the presets put back. They stay
     // Experimental until each has stopped changing.
     {"FollowCamReengageFrames",       RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
@@ -569,6 +570,7 @@ static PageSetting kPageSettings[] = {
     // is the camera's ("camera|Original"), as today's page has it: feminine where camera is.
     {S_CAM_OUT, "cam_follow", {"cam_out", LABEL(MENU_LABEL_OUTDOORS_CAMERA), K_CHOICE, 1, {LABEL(MENU_LABEL_CAMERA_ORIGINAL), LABEL(MENU_LABEL_AUTO)}, 0, 0, false, HELP(MENU_HELP_CAM_OUT), NO_TEXT}},
     {S_CAM_IN, "cam_interior", {"cam_in", LABEL(MENU_LABEL_INDOORS_CAMERA), K_CHOICE, 1, {LABEL(MENU_LABEL_CAMERA_ORIGINAL), LABEL(MENU_LABEL_AUTO)}, 0, 0, false, HELP(MENU_HELP_CAM_IN), NO_TEXT}},
+    {S_CAM_PLACE, "cam_interior_anchor", {"cam_place", LABEL(MENU_LABEL_TWINSEN), K_CHOICE, 4, {LABEL(MENU_LABEL_PLACE_MIDDLE), LABEL(MENU_LABEL_PLACE_TOP_LEFT), LABEL(MENU_LABEL_PLACE_TOP_RIGHT), LABEL(MENU_LABEL_PLACE_BOTTOM_LEFT), LABEL(MENU_LABEL_PLACE_BOTTOM_RIGHT)}, 0, 0, false, HELP(MENU_HELP_CAM_PLACE), NO_TEXT}},
     // The Original preset sets it off (M4): the 1997 menu asked neither question.
     {S_ASK_OVERWRITE, "menu_ask_overwrite", {"ask_overwrite", LABEL(MENU_LABEL_ASK_OVERWRITE), K_TOGGLE, 1, {LABEL(MENU_LABEL_OFF), LABEL(MENU_LABEL_ON)}, 1, 0, true, HELP(MENU_HELP_ASK_OVERWRITE), NO_TEXT}},
     {S_BACKGROUND, "menu_background", {"background", LABEL(MENU_LABEL_BACKGROUND), K_CHOICE, 3, {LABEL(MENU_LABEL_PICTURE), LABEL(MENU_LABEL_BLUE), LABEL(MENU_LABEL_TWINSUN), LABEL(MENU_LABEL_OFF)}, 0, 0, false, HELP(MENU_HELP_BACKGROUND), NO_TEXT}},

@@ -243,6 +243,20 @@ extern void FollowCamIsoPan(S32 *x, S32 *y);
  * make. */
 extern void FollowCamIsoGlideReset(void);
 
+/* cam_interior_anchor. The right stick picks the corner the interior follow holds the hero at. Called
+ * once per simulation step from the main loop, where the player may move the camera: not under a camera
+ * zone's shot nor in a cutscene. */
+extern void FollowCamIsoStick(void);
+
+/* The centre key with the hero held at a corner: he goes back to the middle, over the follow's glide.
+ * Returns FALSE, having done nothing, where the key has only its own recentre to do. */
+extern S32 FollowCamIsoToMiddle(void);
+
+/* Whether the right stick is the interior follow's in this scene, so JOYSTICK.CPP does not send its
+ * bindings as well. By the scene and not by who has the view: a binding that came and went with every
+ * camera zone would be worse than none. */
+extern S32 FollowCamIsoTakesStick(void);
+
 /* A camera zone is about to put a new shot on the interior view (OBJECT.CPP's SetZoneCamera): with
  * the interior follow on, the view glides into it from what is on screen over cam_shot_blend_ms,
  * whether the view was the follow's or another zone's. Does nothing with the follow off. */
@@ -265,6 +279,7 @@ extern S32 GamepadCameraInvertX;
 extern S32 FollowCamera;                  /* the Auto camera is on (config key FollowCamera) */
 extern S32 FollowCamInterior;             /* the interior view follows the hero (config key
                                            * FollowCameraInterior) -- see FOLLOWCAM_CFG.H */
+extern S32 FollowCamInteriorAnchor;       /* where it holds him: FOLLOW_CAM_ANCHOR_* (cvar cam_interior_anchor) */
 extern S32 FollowCamReengageFrames;       /* frames before auto-cam re-centers after a manual pan */
 extern S32 FollowCamDriftDivisor;         /* auto-cam re-center drift divisor (higher = gentler) */
 extern S32 FollowCamSceneCarry;           /* start behind the hero in a new outdoor scene, pitch kept (cvar cam_scene_carry) */

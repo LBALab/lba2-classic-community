@@ -1,6 +1,6 @@
 #include "C_EXTERN.H"
 
-#include "FOLLOWCAM.H" /* FollowCamera: the right stick only drives the Auto camera */
+#include "FOLLOWCAM.H" /* FollowCamera, FollowCamIsoTakesStick: whether a camera has the right stick */
 #include <SYSTEM/KEYBOARD.H>
 #include <SYSTEM/KEYBOARD_KEYS.H>
 #include <SYSTEM/LOG.H>
@@ -430,8 +430,9 @@ void UpdateJoystick(void) {
     // Right stick stays 8-way digital for bindings, EXCEPT while the analog
     // camera owns it (Auto camera in an exterior scene): there EXTFUNC reads the
     // raw axes, so emitting RSTICK scancodes too would double-drive elevation
-    // and the classic camera turn.
-    if (GamepadCameraAnalog && FollowCamera && CubeMode == CUBE_EXTERIEUR) {
+    // and the classic camera turn. The interior follow takes it the same way, to
+    // pick the corner it holds the hero at.
+    if (GamepadCameraAnalog && ((FollowCamera && CubeMode == CUBE_EXTERIEUR) || FollowCamIsoTakesStick())) {
         s_prevRightDir = DIR_NEUTRAL;
     } else {
         ApplyStickDirection(rx, ry, K_GAMEPAD_RSTICK_LEFT, K_GAMEPAD_RSTICK_RIGHT,
