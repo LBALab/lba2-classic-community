@@ -1113,8 +1113,8 @@ language"). Grouped by category, most would fall under Controls and camera. A ro
 Experimental ring carries an "experimental" tag after its name, and its help starts
 "Experimental:". A group whose rows are all in that ring carries the tag once, on its head, and
 its rows go without; a mixed group tags its rows (decided 2026-12-22). The tag is the only one:
-Shell rows and rows in no ring have none. Today the heads of the Auto camera (its tuning values), Graphics and
-Scenes carry it, and no group is mixed; the ring field gives the tag, so a setting that moves
+Shell rows and rows in no ring have none. Today the heads of the Auto camera (its tuning values), Graphics,
+Scenes and Twinsen carry it, and no group is mixed; the ring field gives the tag, so a setting that moves
 inward loses it with no change to the page. An experiment then needs no hand-made row and no translations. It
 is a dense table in the 8x8 font, like the key binding screen.
 

@@ -6,6 +6,7 @@
 
 #include "DEMO_SEED.H"
 #include "FOLLOWCAM.H" /* FollowCamera: camera zones re-aim the Auto camera; the interior follow's cuts */
+#include "JETHOVER.H"  /* jetpack_hover (#366) */
 #include "RECORD.H"    /* Record_SeedHook: the boot scene load's seed on a replay */
 #include "RETAILFIX.H" /* RetailFix_On (DoDir: the Super Jetpack's turn coming down) */
 #include "SAVEGAME.H"
@@ -1891,6 +1892,8 @@ void ChangeCube() {
     NumBuggy &= ~(BUGGY_PRESENT);
 
     if (FlagLoadGame) {
+        JetHover_Reset();
+
 #if defined(DEBUG_TOOLS) || defined(TEST_TOOLS)
         if ((NumVersion & MASK_NUM_VERSION) != NUM_VERSION) {
             Message("Warning: Sauvegarde trop ancienne. Je vais tenter de la charger, mais méfie !!", TRUE);
@@ -3791,6 +3794,11 @@ void GereObjAnim(U8 numobj) {
         Nyw = APtObj->Obj.Y;
         Nzw = APtObj->Obj.Z;
 
+        if (numobj == NUM_PERSO AND JetHover_OnTheSpot()) {
+            Nxw = OldX;
+            Nzw = OldZ;
+        }
+
         APtObj->Obj.X = OldX;
         APtObj->Obj.Y = OldY;
         APtObj->Obj.Z = OldZ;
@@ -4558,6 +4566,9 @@ void DoDir(U8 numobj) {
 
     if (ptrobj->Obj.Body.Num == -1)
         return;
+
+    if (numobj == NUM_PERSO)
+        JetHover_Steer();
 
     /*-------------------------------------------------------------------------*/
     if (ptrobj->WorkFlags & FALLING

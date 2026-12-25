@@ -14,6 +14,7 @@
 #include "GAMEMENU.H"        /* SetDetailLevel, MenuSystemChoice */
 #include "GAMEMENU_MOUSE.H"  /* MenuMouse_Changed */
 #include "INPUT.H"           /* Read/WriteInputConfig, Read/WriteGamepadConfig */
+#include "JETHOVER.H"        /* jetpack_hover (#366) */
 #include "JOYSTICK.H"        /* JoystickDeadzone */
 #include "MOUSE_CAPTURE.H"   /* MouseConfine */
 #include "RES_SWITCH.H"
@@ -433,6 +434,8 @@ const T_SETTING *ConfigFile_SettingTable(S32 i, S32 *count) {
         return SceneKeep_Settings(count);
     case 7:
         return ExploitFix_Settings(count);
+    case 8:
+        return JetHover_Settings(count);
     default:
         *count = 0;
         return NULL;
@@ -576,6 +579,7 @@ void ReadConfigFile(void) {
     FollowCam_ReadConfig();
     RetailFix_ReadConfig();
     SceneKeep_ReadConfig();
+    JetHover_ReadConfig();
     ExploitFix_ReadConfig();
 }
 
@@ -660,6 +664,7 @@ static void WriteOwnedConfigBody(S32 batch) {
     FollowCam_WriteConfig();
     RetailFix_WriteConfig();
     SceneKeep_WriteConfig();
+    JetHover_WriteConfig();
     ExploitFix_WriteConfig();
 
     if (batched) {
