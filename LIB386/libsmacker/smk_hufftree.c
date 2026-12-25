@@ -15,17 +15,17 @@
 
 /**
 	8-bit Tree node structure.
-	If b0 is non-null, this is a branch, and b1 from the union should be used.
-	If b0 is null, this is a leaf, and val / escape code from union should be used.
+	If child[0] is non-null, this is a branch: child[0] is Left, child[1] is Right.
+	If child[0] is null, this is a leaf, and value / escapecode should be used.
 */
 struct smk_huff8_t
 {
-	struct smk_huff8_t* b0;
 	union
 	{
-		struct smk_huff8_t* b1;
+		struct smk_huff8_t* child[2];
 		struct
 		{
+			struct smk_huff8_t* none;
 			unsigned short value;
 			unsigned char escapecode;
 		} leaf;
@@ -71,10 +71,10 @@ static struct smk_huff8_t* _smk_huff8_build_rec(struct smk_bit_t* bs)
 	{
 		/* Bit set: this forms a Branch node. */
 		/* Recursively attempt to build the Left branch. */
-		smk_huff8_build_rec(bs, ret->b0);
+		smk_huff8_build_rec(bs, ret->u.child[0]);
 
 		/* Everything is still OK: attempt to build the Right branch. */
-		smk_huff8_build_rec(bs, ret->u.b1);
+		smk_huff8_build_rec(bs, ret->u.child[1]);
 
 		/* return branch pointer here */
 		return ret;
@@ -85,7 +85,7 @@ static struct smk_huff8_t* _smk_huff8_build_rec(struct smk_bit_t* bs)
 	smk_bs_read_8(bs, ret->u.leaf.value);
 
 	/* smk_malloc sets entries to 0 by default */
-	/* ret->b0 = NULL; */
+	/* ret->u.child[0] = NULL; */
 	ret->u.leaf.escapecode = 0xFF;
 
 	return ret;
@@ -106,7 +106,7 @@ short _smk_huff8_lookup(struct smk_bit_t* bs, const struct smk_huff8_t* t)
 	smk_assert(bs);
 	smk_assert(t);
 
-	if (!t->b0)
+	if (!t->u.child[0])
 	{
 		/* Reached a Leaf node. Return its value. */
 		return t->u.leaf.value;
@@ -118,11 +118,11 @@ short _smk_huff8_lookup(struct smk_bit_t* bs, const struct smk_huff8_t* t)
 	if (bit)
 	{
 		/* get_bit returned Set, follow Right branch. */
-		return _smk_huff8_lookup(bs, t->u.b1);
+		return _smk_huff8_lookup(bs, t->u.child[1]);
 	}
 
 	/* follow Left branch */
-	return _smk_huff8_lookup(bs, t->b0);
+	return _smk_huff8_lookup(bs, t->u.child[0]);
 
 error:
 	return -1;
@@ -177,10 +177,10 @@ void smk_huff8_free(struct smk_huff8_t* t)
 	smk_assert(t);
 
 	/* If this is not a leaf node, free child trees first */
-	if (t->b0)
+	if (t->u.child[0])
 	{
-		smk_huff8_free(t->b0);
-		smk_huff8_free(t->u.b1);
+		smk_huff8_free(t->u.child[0]);
+		smk_huff8_free(t->u.child[1]);
 	}
 
 	/* Safe-delete tree node. */
@@ -222,10 +222,10 @@ static struct smk_huff8_t* _smk_huff16_build_rec(struct smk_bit_t* bs, const uns
 	if (bit)
 	{
 		/* Recursively attempt to build the Left branch. */
-		smk_huff16_build_rec(bs, cache, low8, hi8, ret->b0);
+		smk_huff16_build_rec(bs, cache, low8, hi8, ret->u.child[0]);
 
 		/* Recursively attempt to build the Left branch. */
-		smk_huff16_build_rec(bs, cache, low8, hi8, ret->u.b1);
+		smk_huff16_build_rec(bs, cache, low8, hi8, ret->u.child[1]);
 
 		/* return branch pointer here */
 		return ret;
@@ -236,7 +236,7 @@ static struct smk_huff8_t* _smk_huff16_build_rec(struct smk_bit_t* bs, const uns
 	smk_huff8_lookup(bs, hi8, ret->u.leaf.value);
 
 	/* Looks OK: we got low and hi values. Return a new LEAF */
-	/* ret->b0 = NULL; */
+	/* ret->u.child[0] = NULL; */
 	ret->u.leaf.value = lowval | (ret->u.leaf.value << 8);
 
 	/* Last: when building the tree, some Values may correspond to cache positions.
@@ -331,65 +331,75 @@ error:
 	return NULL;
 }
 
-static int _smk_huff16_lookup_rec(struct smk_bit_t* bs, unsigned short cache[3], const struct smk_huff8_t* t)
-{
-	unsigned short val;
-	char bit;
-
-	/* sanity check */
-	/* smk_assert(bs);
-	smk_assert(cache);
-	smk_assert(t); */
-
-	/* Reached a Leaf node */
-	if (!t->b0)
-	{
-		if (t->u.leaf.escapecode != 0xFF)
-		{
-			/* Found escape code. Retrieve value from Cache. */
-			val = cache[t->u.leaf.escapecode];
-		}
-		else
-		{
-			/* Use value directly. */
-			val = t->u.leaf.value;
-		}
-
-		if (cache[0] != val)
-		{
-			/* Update the cache, by moving val to the front of the queue,
-				if it isn't already there. */
-			cache[2] = cache[1];
-			cache[1] = cache[0];
-			cache[0] = val;
-		}
-
-		return val;
-	}
-
-	/* Read the next bit from bitstream to determine path */
-	smk_bs_read_1(bs, bit);
-
-	if (bit)
-	{
-		/* get_bit returned Set, follow Right branch. */
-		return _smk_huff16_lookup_rec(bs, cache, t->u.b1);
-	}
-
-	return _smk_huff16_lookup_rec(bs, cache, t->b0);
-
-error:
-	return -1;
-}
-
-/* Convenience call-out for recursive bigtree lookup function */
+/* Look up a 16-bit value from a bigtree, and move it to the front of the cache.
+	Return -1 on error.
+	Video decoding spends most of its time here, so the walk is a loop which
+	reads the bits itself, with the position in locals, rather than calling
+	_smk_bs_read_1 at each branch. A local change: see README.md. */
 long _smk_huff16_lookup(struct smk_bit_t* bs, struct smk_huff16_t* big)
 {
+	const struct smk_huff8_t* t;
+	unsigned long byte_num;
+	int bit_num;
+	unsigned short val;
+
 	/* sanity check */
 	smk_assert(bs);
 	smk_assert(big);
 
-	return _smk_huff16_lookup_rec(bs, big->cache, big->t);
+	t = big->t;
+	byte_num = bs->byte_num;
+	bit_num = bs->bit_num;
+
+	/* Follow the bits down to a Leaf node */
+	while (t->u.child[0])
+	{
+		/* don't die when running out of bits, but signal */
+		if (byte_num >= bs->size)
+		{
+			fprintf(stderr, "libsmacker::_smk_huff16_lookup(bs,big): ERROR: bitstream (length=%lu) exhausted.\n", bs->size);
+			goto error;
+		}
+
+		/* Set follows the Right branch, unset the Left: picked by index, not
+			by a jump, which no CPU can predict here. */
+		t = t->u.child[(bs->buffer[byte_num] >> bit_num) & 1];
+
+		/* advance to next bit */
+		bit_num ++;
+
+		/* Out of bits in this byte: next! */
+		if (bit_num > 7)
+		{
+			byte_num ++;
+			bit_num = 0;
+		}
+	}
+
+	bs->byte_num = byte_num;
+	bs->bit_num = bit_num;
+
+	if (t->u.leaf.escapecode != 0xFF)
+	{
+		/* Found escape code. Retrieve value from Cache. */
+		val = big->cache[t->u.leaf.escapecode];
+	}
+	else
+	{
+		/* Use value directly. */
+		val = t->u.leaf.value;
+	}
+
+	if (big->cache[0] != val)
+	{
+		/* Update the cache, by moving val to the front of the queue,
+			if it isn't already there. */
+		big->cache[2] = big->cache[1];
+		big->cache[1] = big->cache[0];
+		big->cache[0] = val;
+	}
+
+	return val;
 
 error:
 	return -1;

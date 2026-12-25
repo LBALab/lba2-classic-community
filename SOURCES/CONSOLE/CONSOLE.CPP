@@ -9,6 +9,7 @@
 #include <SVGA/AFFSTR.H>
 #include <SYSTEM/ADELINE_TYPES.H>
 #include <SYSTEM/KEYBOARD_KEYS.H>
+#include <SYSTEM/LIMITS.H> /* ADELINE_MAX_PATH */
 #include <SYSTEM/WINDOW.H> /* WindowToSurfaceCoords for mouse selection */
 #include <PLATFORM/PLATFORM.H>
 
@@ -143,8 +144,7 @@ static void scrsel_reset(void) {
 }
 
 /* Screenshot without console: path and format. PNG = game performs SavePNG; else PrePresent writes PPM. */
-#define CONSOLE_SCREENSHOT_PATH_MAX 256
-static char s_screenshot_path[CONSOLE_SCREENSHOT_PATH_MAX] = "";
+static char s_screenshot_path[ADELINE_MAX_PATH] = "";
 static int s_screenshot_png = 0;
 static Console_LineSinkFn s_line_sink_for_tests = NULL;
 
@@ -218,8 +218,8 @@ void Console_RequestScreenshot(const char *path, int use_png) {
         return;
     s_screenshot_path[0] = '\0';
     s_screenshot_png = use_png ? 1 : 0;
-    strncpy(s_screenshot_path, path, CONSOLE_SCREENSHOT_PATH_MAX - 1);
-    s_screenshot_path[CONSOLE_SCREENSHOT_PATH_MAX - 1] = '\0';
+    strncpy(s_screenshot_path, path, sizeof(s_screenshot_path) - 1);
+    s_screenshot_path[sizeof(s_screenshot_path) - 1] = '\0';
     s_console_open = 0;
     console_teardown();
 }

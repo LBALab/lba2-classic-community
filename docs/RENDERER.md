@@ -200,7 +200,10 @@ path untouched and the ASM equivalence tests free of GPU dependencies:
   into an ARGB buffer of its own, palette index 0 see-through, run the
   overlays on it and hand that over instead. `GL_GetPaletteLUT` exports the
   same 256-entry ARGB table, from the palette the frame is shown with, so
-  GPU-drawn content and the overlay always agree.
+  GPU-drawn content and the overlay always agree. The software present asks
+  the same question: a frame with an overlay is put together in the present's
+  own memory and uploaded, since an overlay reads the pixels under it and a
+  locked texture is slow to read on Direct3D 11, 12 and Vulkan.
   Work that needs no pixels (`SetPresentServiceCallback`: the `--listen` poll,
   the mouse capture) runs before either hand-off, so a renderer switch it
   makes takes that frame. A window resize presents the last frame again,
@@ -551,10 +554,9 @@ applies them:
   `gfx_perspective` ([GFX_OPTIONS.md](GFX_OPTIONS.md#shipped-options)) raises a
   model's type 8 to 15 by 8 in `EntityCreation`, before the fill hook, so the
   backends draw it corrected without knowing the setting.
-- **Flat-lit rows.** `Filler_TextureFlat` (types 9 and 13) reads one CLUT row,
-  the batch's base row plus the polygon's colour under the Z-buffer and NZW
-  fillers (the ground's flat-lit cells, dirt and mud), and
-  `Filler_TextureZFlat` (17 and 21) the same; neither reads the vertex light.
+- **Flat-lit rows.** `Filler_TextureFlat` (types 9 and 13) and
+  `Filler_TextureZFlat` (17 and 21) read one CLUT row, the batch's base row plus
+  the polygon's colour, which is its light; neither reads the vertex light.
   `flatRow` pins that row.
 - **The fog fillers' row.** Under `Fill_Flag_Fog` (exterior bodies and
   decors) the solid, flat and trame types take their colour through
