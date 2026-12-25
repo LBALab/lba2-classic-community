@@ -154,8 +154,8 @@ static void setup_texture_filler(U32 startY, U32 nbLines,
     Fill_MapV_LeftSlope = 0;
     Fill_MapU_XSlope = 0x10000; /* 1 texel per pixel in U */
     Fill_MapV_XSlope = 0x10000; /* 1 texel per pixel in V */
-    /* Flat non-ZBuf variants read PtrCLUTGouraud; Fill_Color.Num = 0 (color
-     * offset) is already set by setup_filler_common with color=0. */
+    /* Flat non-ZBuf variants read PtrCLUTGouraud at the light's row
+     * (init_flat_light). */
     PtrCLUTGouraud = g_test_clut;
 }
 
@@ -177,15 +177,25 @@ static void setup_tex_ck_filler(U32 startY, U32 nbLines,
     init_chromakey_texture();
 }
 
+/* What Jmp_TextureFlat gives its filler: the light << 8, the row of the CLUT.
+ * Each row holds other colours, so a filler that takes another one shows. */
+static void init_flat_light(void) {
+    for (int i = 0; i < TEST_CLUT_SIZE; i++)
+        g_test_clut[i] = (U8)(i ^ (i >> 8));
+    Fill_Color.Num = 5 << 8;
+}
+
 static void setup_tex_flat_filler(U32 startY, U32 nbLines,
                                   U32 xmin_fp, U32 xmax_fp) {
     setup_texture_filler(startY, nbLines, xmin_fp, xmax_fp);
+    init_flat_light();
 }
 
 static void setup_tex_flat_ck_filler(U32 startY, U32 nbLines,
                                      U32 xmin_fp, U32 xmax_fp) {
     setup_texture_filler(startY, nbLines, xmin_fp, xmax_fp);
     init_chromakey_texture();
+    init_flat_light();
 }
 
 static void setup_tex_fog_filler(U32 startY, U32 nbLines,

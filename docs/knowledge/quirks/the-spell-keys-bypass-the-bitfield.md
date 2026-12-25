@@ -38,7 +38,7 @@ Unconditional. The four slots are in the config screen and in lba2.cfg like ever
 
 # Behaviour
 
-`SpellKeyDown(n)` tests `DefKeys[n]` and `GamepadKeys[n]`, both keys each, with `CheckKey`, and returns the result; the four call sites in `MainLoop` are the penguin, the jetpack, the protection spell and the lightning spell. No `Input` bit is set, because none could be: the spell bits in INPUT.H are a second set of names on the low positions, `I_PINGOUIN` is `1 << 0`, the same bit as `I_UP`, and the bitfield has thirty-two positions for thirty-six slots.[^perso][^input-h]
+`SpellKeyDown(n)` tests `DefKeys[n]` and `GamepadKeys[n]`, both keys each, with `CheckKey`, leaving out a key held since the console was open (`ConsoleHoldsKey`), which the latch on `Input` cannot do for it, and returns the result; the four call sites in `MainLoop` are the penguin, the jetpack, the protection spell and the lightning spell. No `Input` bit is set, because none could be: the spell bits in INPUT.H are a second set of names on the low positions, `I_PINGOUIN` is `1 << 0`, the same bit as `I_UP`, and the bitfield has thirty-two positions for thirty-six slots.[^perso][^input-h]
 
 # Why it is load bearing
 
