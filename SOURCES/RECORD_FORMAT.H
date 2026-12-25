@@ -42,6 +42,16 @@ extern S32 RecFmt_WriteBindings(char *out, size_t n, const T_DEF_KEY *tab, S32 s
  * different bindings, so there is no useful half-answer. `key` includes the `=`. */
 extern S32 RecFmt_ParseBindings(const char *hdr, const char *key, T_DEF_KEY *tab, S32 slots);
 
+/* Writes `<key>=v0,v1,...\n`, a list of numbers known by position. Returns 1 on success, 0
+ * if `out` was too small, in which case what was written must not be used. */
+extern S32 RecFmt_WriteList(char *out, size_t n, const S32 *v, S32 count, const char *key);
+
+/* Reads a line written by RecFmt_WriteList into `v`, which must hold `max` values. Returns
+ * how many of them the line has, which is fewer than `max` for a file from a build that knew
+ * fewer, and `max` for one from a build that knew more. 0 when the line is absent or anything
+ * read off it is not a number: a list with a hole in it has no positions to trust. */
+extern S32 RecFmt_ReadList(const char *hdr, const char *key, S32 *v, S32 max);
+
 /* Reads bindings.context. Returns 1 for a known context, 0 when absent, or -1
    for malformed/unsupported metadata. Leaves *out untouched on either failure. */
 extern S32 RecFmt_ReadBindingContext(const char *hdr, U32 *out);
