@@ -19,6 +19,7 @@ Index of documentation in this repository.
 | [CONFIG.md](CONFIG.md) | lba2.cfg lifecycle, keys, and what each does (original vs community). |
 | [VERSIONS.md](VERSIONS.md) | Every "version" field in the engine and what it does: `DistribVersion` (the `Version` config key) and its six branch sites, the dead `Version_US`, installer-only keys, save-layout `NUM_VERSION`, and what the pressed discs actually declare. |
 | [SAVEGAME.md](SAVEGAME.md) | .lba save format: lifecycle, binary layout, version compatibility, save editors, LBALab tools. |
+| [ACHIEVEMENTS.md](ACHIEVEMENTS.md) | The Steam release's 20 achievements, checked by the engine and kept on the player's machine (off by default): what each one looks for in the game's state and the script that sets it, older saves, cheats, the store file. |
 | [CAMERA.md](CAMERA.md) | Player guide to the camera: switching on the Auto camera (`FollowCamera`, community addition), its controls, what it does, and its settings. |
 | [CAMERA_INTERNALS.md](CAMERA_INTERNALS.md) | Camera internals: interior (iso) vs exterior (perspective), CameraCenter, camera zones, and how each piece of the Auto camera works. |
 | [TIMING.md](TIMING.md) | Engine timing: TimerSystemHR vs TimerRefHR, LockTimer vs SaveTimer semantics, ManageTime call sites, fixed-dt overlay, and the 1997 `ManageTime` bug history. |
