@@ -36,7 +36,12 @@ value_of() { # value_of <key>
         sed -E 's/^[^:]*:[[:space:]]*//; s/[[:space:]]*$//' | tr -d '\r'
 }
 
-# --- what this machine's config says before anything overrides it -------------
+# --- what the config says before anything overrides it ------------------------
+# The profile names the three keys itself. One it leaves to the install's own config
+# is not written to it at all (test_config_install_layer.sh has the flags over that),
+# and there would be no line here to compare.
+mkdir -p "$user"
+printf 'Language: English\nFixedTimestep: 16\nVSync: 1\n' > "$user/lba2.cfg"
 run >/dev/null
 [ -f "$user/lba2.cfg" ] || fail "no config was written at all"
 base_step=$(value_of FixedTimestep)

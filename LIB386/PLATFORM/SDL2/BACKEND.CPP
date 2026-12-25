@@ -15,6 +15,12 @@ void SDLCALL LogOutput(void *, int, SDL_LogPriority priority, const char *messag
     if (s_log)
         s_log(s_logUserdata, level, message);
 }
+/* SDL2 takes the window class from the environment alone, on Wayland too when its own
+   variable is unset. A value the player set stays. */
+void AppMetadata(const char *name, const char *, const char *identifier) {
+    SDL_SetHint(SDL_HINT_APP_NAME, name);
+    SDL_setenv("SDL_VIDEO_X11_WMCLASS", identifier, 0);
+}
 bool Init() {
     SDL_SetMainReady();
     return SDL_Init(0) == 0;
@@ -234,6 +240,7 @@ PlatformInterface Interface() {
     api.capabilities.windowed = false;
     api.capabilities.keyboard = false;
 #endif
+    api.system.set_app_metadata = AppMetadata;
     api.system.init = Init;
     api.system.shutdown = Shutdown;
     api.system.set_headless = Headless;

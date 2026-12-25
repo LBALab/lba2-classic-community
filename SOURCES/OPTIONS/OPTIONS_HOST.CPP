@@ -94,7 +94,7 @@ U32 Host_TimeMs() {
     return TimerRefHR;
 }
 
-static bool KeyDown(U32 code) { return code && CheckKey(code); }
+static bool KeyDown(U32 code) { return code && CheckKey(code) && !ConsoleHoldsKey(code); }
 
 // The pad's button for a key: Enter and Esc are its A and B wherever the pad in use has them.
 static bool PadDown(int k) {

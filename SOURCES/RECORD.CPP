@@ -89,6 +89,7 @@
 #include "CONSOLE/CONSOLE.H"
 #include "DIRECTORIES.H"
 #include "DISTRIB.H"
+#include "INPUT.H" /* GameKeys */
 #include "INPUT_BINDINGS.H"
 #include "MENU_INPUT.H"
 #include "RECORD_FORMAT.H"
@@ -826,8 +827,8 @@ static S32 write_mode_lines(char *out, size_t n) {
 
 /* ---- record --------------------------------------------------------------- */
 
-static char s_armRecord[512];
-static char s_armReplay[512];
+static char s_armRecord[ADELINE_MAX_PATH];
+static char s_armReplay[ADELINE_MAX_PATH];
 /* Which of the two the flag asked for, rather than which of the two strings is not
    empty. The strings cannot answer it: an empty name is a name the recorder now picks
    for itself, so dispatching on `s_armRecord[0]` made `--record ""` arm the recorder and
@@ -863,10 +864,10 @@ static const char *expand_home(const char *path, char *buf, size_t n) {
  * It cannot pick the wrong one, because it only applies where the folder has nothing.
  *
  * `n` is the size of `buf`, and is passed on rather than assumed: every caller here
- * hands over more than GetRecordingsPath will write, and the first one that does not
+ * hands over all that GetRecordingsPath will write, and the first one that does not
  * should get a short path rather than a smashed stack. */
 static const char *rec_resolve(const char *path, char *buf, size_t n, int forWrite) {
-    char home[512];
+    char home[ADELINE_MAX_PATH];
     char here[ADELINE_MAX_PATH];
 
     path = expand_home(path, home, sizeof home);
@@ -1396,6 +1397,12 @@ static void record_reload_issue(void) {
     else if (s_reloadForPlay == REC_RELOAD_RECORD)
         s_reloadClock = (unsigned)TimerRefHR;
 
+    /* The recording's settings too, because the load places the camera under them: with the
+       Auto camera's own clearance the obstruction search is left out, without it the search
+       writes a pitch of its own over the savegame's. */
+    if (s_reloadForPlay == REC_RELOAD_PLAY && !Control_ReplayOwnSettings())
+        Control_InstallSettings(s_headerBuf);
+
     Control_BorrowSaveContext();
     Control_RequestLoad(s_reloadSave);
 }
@@ -1414,6 +1421,7 @@ static void record_reload_refused(void) {
     }
     s_recPath[0] = 0;
     s_teleAsked = 0;
+    Control_RestoreSettings(); /* a replay from the command line had them since boot */
 }
 
 static void record_reload_landed(void) {
@@ -1448,7 +1456,7 @@ static void record_reload_landed(void) {
    getting here: re-saving it now would name a file the replay never loads, and the
    state a replay has to reach is the one this run reached from the file it took. */
 static int record_begin(const char *path, int haveSnapshot) {
-    char buf[512];
+    char buf[ADELINE_MAX_PATH];
     if (s_recording || s_replaying)
         return 0;
     path = rec_resolve(path, buf, sizeof buf, 1);
@@ -1612,7 +1620,7 @@ static int record_begin(const char *path, int haveSnapshot) {
 }
 
 int Record_Start(const char *path, int verbose) {
-    char buf[512];
+    char buf[ADELINE_MAX_PATH];
     char snap[ADELINE_MAX_PATH];
     char named[ADELINE_MAX_PATH];
 
@@ -1961,6 +1969,7 @@ int Record_Stop(void) {
 static void record_poll(void) {
     U8 flags = 0;
     U16 changed[TABKEYS_NUM_KEYS];
+    U8 keys[TABKEYS_NUM_KEYS];
     U16 nchg = 0;
     U16 i;
     U32 src = Timer_ClockSource();
@@ -1977,13 +1986,13 @@ static void record_poll(void) {
        keystrokes of whatever was typed at the console, and a replay -- which has no
        console open to swallow them -- presses them into the game. Measured on a real
        session: typing `exit` and Return went into the file as scancodes 8, 12, 23, 27 and
-       40, two of them bound to actions in that player's own config. */
+       40, two of them bound to actions in that player's own config. The Return outlives the
+       console, held a moment after the command it ran closed it, and is left out too. */
     mute = Console_IsOpen();
-    key = mute ? 0 : Key;
+    key = GameKeys(keys);
 
     for (i = 0; i < TABKEYS_NUM_KEYS; i++) {
-        U8 v = mute ? (U8)0 : TabKeys[i];
-        if (v != s_prevKeys[i]) {
+        if (keys[i] != s_prevKeys[i]) {
             changed[nchg++] = i;
         }
     }
@@ -2061,7 +2070,7 @@ static void record_poll(void) {
             fprintf(stderr, "[rec] warning: %u key changes in one poll, truncated\n", nchg);
         for (i = 0; i < nchg && i < 255; i++) {
             put16(changed[i]);
-            put8(mute ? (U8)0 : TabKeys[changed[i]]);
+            put8(keys[changed[i]]);
         }
     }
     if (flags & 0x02)
@@ -2083,10 +2092,7 @@ static void record_poll(void) {
     if (flags == 0)
         s_quietPolls++;
 
-    if (mute)
-        memset(s_prevKeys, 0, sizeof s_prevKeys);
-    else
-        memcpy(s_prevKeys, TabKeys, sizeof s_prevKeys);
+    memcpy(s_prevKeys, keys, sizeof s_prevKeys);
     s_prevKey = key;
     s_prevSrcDelta = delta;
     s_prevSrc = src;
@@ -2162,6 +2168,7 @@ static int mode_line_ignored(const char *line) {
         "state.choices=",
         "state.fade=",
         "state.blackpal=",
+        "state.camera=",
         "mode.verbose=", /* telemetry is diagnosis, and does not reach the simulation */
         /* Provenance, not contract. A cross-platform replay is the point, so this line
            differing is the expected case; the `numeric.` lines are what decide whether
@@ -2874,7 +2881,8 @@ static void replay_begin(void) {
     }
     /* The settings the recording was made under, borrowed where they differ from the
        player's. Before the mode report, so what it still names is what this run could
-       not match rather than what it was about to put right. */
+       not match rather than what it was about to put right. Again, because the load that
+       led here had them already, and a console command may have changed one since. */
     if (!Control_ReplayOwnSettings())
         Control_InstallSettings(s_headerBuf);
     /* The recorded commands are executed through the console, and a run that never used
@@ -2895,7 +2903,7 @@ static void replay_begin(void) {
 
 int Record_Play(const char *path) {
     char line[640]; /* a binding table is one line and does not fit in 256 */
-    char buf[512];
+    char buf[ADELINE_MAX_PATH];
     char newest[ADELINE_MAX_PATH];
 
     if (s_recording || s_replaying)
@@ -3193,6 +3201,45 @@ int Record_Play(const char *path) {
     return 1;
 }
 
+/* Open the recording this run was armed to replay and read its text header, up to and
+ * including the blank line, so the first chunk is what comes next. Returns its path, with
+ * s_f open on it, or NULL with s_f NULL. Record_Play reports a file it cannot open, by
+ * name, so this does not. */
+static const char *armed_replay_header(char *header, size_t n) {
+    static char resolved[ADELINE_MAX_PATH];
+    char line[640]; /* as Record_Play's: a longer line would be taken for two */
+    const char *path;
+
+    header[0] = 0;
+    if (s_armed != 2 || !s_armReplay[0])
+        return NULL;
+    path = rec_resolve(s_armReplay, resolved, sizeof resolved, 0);
+    if (!path[0])
+        return NULL;
+    s_f = fopen(path, "rb");
+    if (!s_f)
+        return NULL;
+    while (fgets(line, sizeof line, s_f)) {
+        if (line[0] == '\n' || line[0] == '\r')
+            break;
+        strncat(header, line, n - strlen(header) - 1);
+    }
+    return path;
+}
+
+/* The boot is about to load the game an armed replay starts from, and the load places the
+ * camera under the settings (record_reload_issue), so the recording's come first. Whichever
+ * save that is: a `--load` says which game to boot, not whose settings to replay under. */
+void Record_ArmedReplaySettings(void) {
+    char header[REC_HEADER_MAX];
+
+    if (Control_ReplayOwnSettings() || !armed_replay_header(header, sizeof header))
+        return;
+    fclose(s_f);
+    s_f = NULL;
+    Control_InstallSettings(header);
+}
+
 /* The starting state of the recording this run was armed to replay, as a savegame the
  * boot path can load. Returns 1 with *out set, 0 when this is none of our business, and
  * -1 when a replay is armed and its starting state cannot be obtained at all.
@@ -3222,10 +3269,8 @@ int Record_Play(const char *path) {
  * run's first load. Record_Play opens the file again for itself afterwards; this only
  * borrows s_f, which is NULL until then and NULL again on every path out. */
 int Record_ArmedReplayLoad(const char **out) {
-    char resolved[ADELINE_MAX_PATH];
     char header[REC_HEADER_MAX];
     char named[ADELINE_MAX_PATH];
-    char line[512];
     const char *path;
     S32 cube = 0;
 
@@ -3239,22 +3284,12 @@ int Record_ArmedReplayLoad(const char **out) {
         return 1;
     }
 
-    path = rec_resolve(s_armReplay, resolved, sizeof resolved, 0);
-    if (!path[0])
+    /* The snapshot chunk begins where the header ends, and `setup.snapshot=` is read out
+       of the header. The chunk cannot be found by probing, because a savegame contains
+       every byte a record header can. */
+    path = armed_replay_header(header, sizeof header);
+    if (!path)
         return 0;
-    s_f = fopen(path, "rb");
-    if (!s_f)
-        return 0; /* Record_Play reports a file it cannot open, by name */
-
-    /* Past the text header to the blank line, keeping it: the snapshot chunk begins there,
-       and `setup.snapshot=` is read out of what we walk over. The chunk cannot be found by
-       probing, because a savegame contains every byte a record header can. */
-    header[0] = 0;
-    while (fgets(line, sizeof line, s_f)) {
-        if (line[0] == '\n' || line[0] == '\r')
-            break;
-        strncat(header, line, sizeof header - strlen(header) - 1);
-    }
 
     /* A session recorded with no cube live began where a fresh boot begins, so a fresh
        boot is what reproduces it: nothing to hand back, and nothing missing either. The
@@ -3308,6 +3343,8 @@ void Record_PollHook(void) {
                     ok ? Record_Path() : (s_armRecord[0] ? s_armRecord : "(no name given)"));
         } else {
             int ok = Record_Play(s_armReplay);
+            if (!ok)
+                Control_RestoreSettings(); /* borrowed at boot, for this */
             fprintf(stderr, "[rec] %s %s\n", ok ? "replaying" : "cannot open",
                     ok ? Record_Path() : (s_armReplay[0] ? s_armReplay : "(no name given)"));
         }
@@ -3915,7 +3952,7 @@ int Record_IsRecording(void) { return s_recording; }
    containers. Measures what it would give on a recording's payload rather than
    guessing, and leaves the file alone. */
 unsigned long Record_Squeeze(const char *path) {
-    char pbuf[512];
+    char pbuf[ADELINE_MAX_PATH];
     FILE *f;
     path = rec_resolve(path, pbuf, sizeof pbuf, 0);
     f = fopen(path, "rb");
@@ -4036,7 +4073,7 @@ void Record_Report(const char *path) {
 
     /* Read the header of a recording and name every line that differs from this run. */
     {
-        char pbuf[512];
+        char pbuf[ADELINE_MAX_PATH];
         FILE *f;
         char line[640];
         /* Sized against the buffer the header is built in rather than a round number:

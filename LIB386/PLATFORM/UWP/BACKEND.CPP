@@ -59,6 +59,7 @@ const char *LocalState() {
 }
 
 bool Ready() { return true; }
+void AppMetadata(const char *, const char *, const char *) {}
 void LogOutput(PlatformLogFn, void *) {}
 
 /* Every app has its own LocalState, so the org and app names add nothing. */
@@ -172,6 +173,7 @@ PlatformInterface Interface() {
     api.capabilities.transient_window_loss = false;
     api.capabilities.touch_overlay = false;
     api.capabilities.touch_recenter = false;
+    api.system.set_app_metadata = AppMetadata;
     api.system.init = Ready;
     api.system.shutdown = Shutdown;
     api.system.set_headless = Headless;
