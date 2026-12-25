@@ -2219,3 +2219,52 @@ void FollowCam_RegisterCommands(void) {
                               "Logs hero Beta, AddBetaCam, BetaCam and its target, the re-engage "
                               "countdown and the manual-orbit flag on every follow-cam update.");
 }
+
+/* What this file remembers across a load. A value the load sets is not here: the file's
+ * own angles, and what FollowCamForgetLoan, FollowCamIsoGlideReset and the frame's first
+ * placement of the view put back to a start of their own.
+ *
+ * A recording holds these by position, and every one ever made has to stay readable: a new
+ * value goes at the end, and none is moved or taken out. */
+static S32 *const FollowCamUnsaved[] = {
+    &FollowCamBaseDist,
+    &FollowCamEffectiveDist,
+    &FollowCamTargetBeta,
+    &FollowCamReengageDelay,
+    &FollowCamManualHold,
+    &FollowCamPrevHeroX,
+    &FollowCamPrevHeroY,
+    &FollowCamPrevHeroZ,
+    &FollowCamPrevHeroBeta,
+    &FollowCamPrevAddBeta,
+    &FollowCamPrevBaseDist,
+    &FollowCamPrevAlphaCam,
+    &FollowCamEyeLift,
+    &FollowCamGroundSettling,
+    &FollowCamObstructExtra,
+    &FollowCamObstructTarget,
+    &FollowCamObstructSnap,
+    &FollowCamObstructHurrying,
+    &FollowCamObstructFloor,
+    &FollowCamObstructFloorX,
+    &FollowCamObstructFloorZ,
+    &FollowCamAnchorHeroBeta,
+    &FollowCamWorldReturnCarry,
+    &FollowCamWasIndoors,
+    &FollowCamWasCinema,
+    &FollowCamShown.X,
+    &FollowCamShown.Y,
+    &FollowCamShown.Z,
+    &FollowCamShown.Alpha,
+    &FollowCamShown.Beta,
+    &FollowCamShown.Gamma,
+    &FollowCamShown.Dist,
+    &FollowCamShownCube,
+    &FollowCamShownLive,
+};
+
+S32 *FollowCam_UnsavedState(S32 i) {
+    if (i < 0 OR i >= (S32)(sizeof FollowCamUnsaved / sizeof FollowCamUnsaved[0]))
+        return NULL;
+    return FollowCamUnsaved[i];
+}

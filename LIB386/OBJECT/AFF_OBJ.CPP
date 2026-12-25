@@ -627,9 +627,8 @@ S32 Triangle_TextureZ_Solid(U32 typePoly, void *poly) {
     ListFillPoly[2].Pt_XE = Obj_ListProjectedPoints[p3].X;
     ListFillPoly[2].Pt_YE = Obj_ListProjectedPoints[p3].Y;
 
-    // Extract texture handle from high word of P3 and setup texture info
-    U32 textureHandle = (poly3->P3 >> 16) & ~3; // Clear bottom 2 bits
-    U32 textureInfo = PtrTextures[textureHandle >> 2];
+    // Setup texture info
+    U32 textureInfo = PtrTextures[poly3->HandleText];
     RepMask = textureInfo >> 16;
     PtrMap = ObjPtrMap + (textureInfo & 0xFFFF);
 

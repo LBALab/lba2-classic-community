@@ -31,6 +31,7 @@ extern S32 GfxDitherShading;
 #include <AIL/SAMPLE.H>
 #include "../SAVEGAME.H"
 #include "../INPUT.H"
+#include "../KEY_NAMES.H"
 #include "../CONTROL.H" // Control_Input* harness timeline, Control_KeyHold
 #include "../RECORD.H"  // session recorder: the `rec` verbs
 // K_* scancodes for the `key` command's name table.
@@ -552,13 +553,17 @@ static void unique_shoot_path(const char *prefix, const char *ext, T_CAPTURE_SEQ
 static void cmd_screenshot(int argc, const char *argv[]) {
     static T_CAPTURE_SEQ seq = {0, 0};
     char path[ADELINE_MAX_PATH];
+    char line[ADELINE_MAX_PATH + 64];
 
     if (argc >= 2 && argv[1][0])
         snprintf(path, sizeof(path), "%s", argv[1]);
     else
         unique_shoot_path("shot", "png", &seq, path, ADELINE_MAX_PATH);
+    Console_FormatScreenshotLine(line, sizeof(line), path);
+    Console_Print("%s", line);
+    /* One can wait at a time, and a driver may be counting on the one before. */
+    Control_DropPendingScreenshot("another took its place");
     Console_RequestScreenshot(path, 1); /* 1 = PNG, composed by Control_ScreenshotTo in game */
-    Console_Print("Screenshot (no console): %s", path);
 }
 
 #ifdef ENABLE_POLY_RECORDING
@@ -683,30 +688,14 @@ static void cmd_dumpstate(int argc, const char *argv[]) {
     Console_Print("dumpstate: wrote %s", path);
 }
 
-/* Scancode names for `key`. Only the ones a harness actually reaches for: the two
-   Menus bindings the main loop tests, the menu Validate/Cancel keys, and the pad
-   equivalents. Anything else can be given as a raw number. */
+/* What `key` takes beside the keys' own names (KEY_NAMES.H): an action, for the key it
+   is bound to by default. Not for lba2.cfg, where a binding names a key. */
 static const struct {
     const char *name;
     U32 scancode;
-} kKeyNames[] = {
-    {"esc", K_ESC},
+} kActionKeyNames[] = {
     {"menus", K_F10}, /* the default I_MENUS keyboard binding */
-    {"enter", K_ENTER},
-    {"space", K_SPACE},
     {"action", K_W},
-    {"up", K_GRAY_UP},
-    {"down", K_GRAY_DOWN},
-    {"left", K_GRAY_LEFT},
-    {"right", K_GRAY_RIGHT},
-    {"tab", K_TAB},
-    {"end", K_END},
-    {"delete", K_SUPPR},
-    {"pad-start", K_GAMEPAD_START}, /* the default I_MENUS pad binding */
-    {"pad-a", K_GAMEPAD_A},
-    {"pad-b", K_GAMEPAD_B},
-    {"pad-x", K_GAMEPAD_X},
-    {"pad-y", K_GAMEPAD_Y},
 };
 
 /* Parse a non-negative count, rejecting trailing garbage and anything below `least`. */
@@ -746,10 +735,12 @@ static U32 Console_ScancodeFromName(const char *s) {
             return 0;
         return (U32)raw;
     }
-    for (size_t i = 0; i < sizeof(kKeyNames) / sizeof(kKeyNames[0]); i++)
-        if (!strcasecmp(s, kKeyNames[i].name))
-            return kKeyNames[i].scancode;
-    return 0;
+    for (size_t i = 0; i < sizeof(kActionKeyNames) / sizeof(kActionKeyNames[0]); i++)
+        if (!strcasecmp(s, kActionKeyNames[i].name))
+            return kActionKeyNames[i].scancode;
+    U32 scancode = 0;
+    KeyNames_ToScancode(s, &scancode);
+    return scancode;
 }
 
 /* ui <surface> <path> — open a UI modal in headless-harness mode, capture a
@@ -1615,6 +1606,8 @@ static void cmd_exit(int argc, const char *argv[]) {
     (void)argc;
     (void)argv;
     /* Immediate clean exit requested from console. */
+    if (Control_ScreenshotsMissing() > 0)
+        TheEnd(PROGRAM_FAIL, "Exit from console: a screenshot was not written");
     TheEnd(PROGRAM_OK, "Exit from console");
 }
 
@@ -2841,7 +2834,8 @@ static void cmd_key(int argc, const char *argv[]) {
     if (argc < 2) {
         Console_Print("Usage: key <name|scancode> [polls] [delay] | key off");
         Console_Print("Names: esc menus enter space action up down left right tab end delete");
-        Console_Print("       pad-start pad-a pad-b pad-x pad-y (or a raw scancode)");
+        Console_Print("       pad-start pad-a pad-b pad-x pad-y, or any key by its lba2.cfg name");
+        Console_Print("       (h, key_1, f5, kp_plus, lshift, pad_lstick_up) or raw scancode");
         Console_Print("Polls are keyboard samples, not frames, so this reaches modals; `input` does not.");
         return;
     }
@@ -2967,7 +2961,8 @@ void Console_RegisterAll(void) {
     Console_RegisterCommandEx("status", cmd_status, "Print island, cube, chapter, objs, FPS, pos", "(no args)",
                               "Snapshot of current game state.");
     Console_RegisterCommandEx("screenshot", cmd_screenshot, "Save next frame as PNG (no console)", "[path]",
-                              "PNG under shoot/, or at path; console closes first.");
+                              "PNG under shoot/, or at path; console closes first. The reply says it "
+                              "is queued; \"Screenshot saved\" follows once the file is there.");
 #ifdef ENABLE_POLY_RECORDING
     Console_RegisterCommandEx("polyrec", cmd_polyrec, "Record the next frame's polygon draw calls",
                               "polyrec [path]",

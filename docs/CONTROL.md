@@ -251,6 +251,14 @@ Console output is mirrored to stdout, so any command's output is readable from a
 - **A rendered artifact needs a tick.** `--screenshot` forces a minimum of one tick (you
   can't screenshot a frame that was never drawn). A `--dump-state` with `--tick 0` reflects
   the loaded state before any simulation step.
+- **A screenshot that was not written fails the run.** That goes for `--screenshot`, the
+  console's `screenshot` and the `ui` captures: a folder that does not exist, a full disk, a
+  `screenshot` asked for in a menu the run ends in, or a script's `exit` before the tick
+  `--screenshot` was waiting for. The run goes on to its end, then says how many are missing and
+  names the first on stderr, and exits non-zero. The reply to `screenshot` ends in `(queued)`;
+  `Screenshot saved: <path>` is the line that says the file is there. A `screenshot` on the last
+  tick, or right before `exit`, is taken before the run ends. `--screenshot` refuses a path over
+  1023 characters (exit 2).
 - **Vsync is off under the harness.** A `--exit` run disables the renderer's vsync cap so
   the loop runs flat-out instead of at ~60 fps — a long `--tick N` run is ~10-14x faster
   (e.g. 2000 ticks: ~34 s to ~2.5 s here). Presentation only: the dumped state and rendered
@@ -496,8 +504,9 @@ reading `<<END>>`. Anything the engine logs while the command runs lands in the 
 too, since the log fans out to the console. `stream on` additionally pushes every log
 record as it happens, each prefixed `! `, which is how the trace verbs (`objtrace`,
 `lifetrace`, `cubetrace`, `camtrace`, `menutrace`, `input trace`) reach a driver live rather than only
-`adeline.log`. One client at a time; `exit` shuts the engine down and is the last command a
-connection gets an answer to.
+`adeline.log`. The reply to `screenshot` comes before the picture is taken, so the stream is also
+where `Screenshot saved: <path>` arrives. One client at a time; `exit` shuts the engine down
+and is the last command a connection gets an answer to.
 
 ### Two traps worth knowing before reading any number off a session
 

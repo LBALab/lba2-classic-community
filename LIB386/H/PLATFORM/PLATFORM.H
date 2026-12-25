@@ -148,6 +148,11 @@ typedef struct PlatformCapabilities {
 } PlatformCapabilities;
 
 typedef struct PlatformSystem {
+    /* Before init: the program's display name, version and identifier, for a desktop
+       that shows its windows and audio streams by them. The identifier is the name of
+       the .desktop file without the extension, which is how a Linux desktop finds the
+       icon for a window. A host that takes them from the app's package ignores these. */
+    void (*set_app_metadata)(const char *name, const char *version, const char *identifier);
     bool (*init)(void);
     void (*shutdown)(void);
     bool (*set_headless)(void); /* before init; retain a present-capable offscreen target */

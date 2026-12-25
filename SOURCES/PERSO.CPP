@@ -8,7 +8,7 @@
 extern S32 GfxDitherShading;
 #include "IMAGE_LOAD.H"
 
-#include "BUILD_INFO.h" /* LBA2_VERSION_STRING (for --version flag) */
+#include "BUILD_INFO.h" /* LBA2_VERSION_STRING, LBA2_PRODUCT_NAME, LBA2_DESKTOP_ID */
 #include "INITADEL.H"
 #include "DIRECTORIES.H"
 #include "DISTRIB.H"
@@ -199,9 +199,19 @@ void GetNumPcxSave() {
     }
 }
 
+/* Writes F9's picture to NamePcxSave and returns what to show over the game, two texts of
+   one length so that either covers the other. */
+static const char *SaveShootPcx(void *screen, U8 *pal) {
+    if (SavePCX(NamePcxSave, screen, ModeDesiredX, ModeDesiredY, pal))
+        return "Saving Screen into";
+    LogPrintf("Error: Failed to save screenshot to %s\n", NamePcxSave);
+    return "Could not write to";
+}
+
 void CheckSavePcx() {
     if (Key == K_F9) {
         S32 saveflagfade;
+        const char *said;
 
         SaveTimer();
         MemoClipWindow();
@@ -219,7 +229,7 @@ void CheckSavePcx() {
         CoulText(LBAWHITE, 0);
         GraphPrintf(TRUE, 50, 0, "Saving Screen into %s", NamePcxSave);
 
-        SavePCX(NamePcxSave, Screen, ModeDesiredX, ModeDesiredY, PtrPal);
+        said = SaveShootPcx(Screen, PtrPal);
 
         WaitNoInput();
 
@@ -242,7 +252,7 @@ void CheckSavePcx() {
         FixeCinemaMode(FALSE);
 
         FlagFade = saveflagfade;
-        GraphPrintf(FALSE, 50, 0, "Saving Screen into %s", NamePcxSave);
+        GraphPrintf(FALSE, 50, 0, "%s %s", said, NamePcxSave);
         BoxBlit();
         RestoreTimer();
     }
@@ -258,10 +268,10 @@ void CheckSaveLogPcx(U8 *pal) {
         snprintf(PCXFilename, sizeof(PCXFilename), "LBA%05d.PCX", NumPcxSave);
         GetShootPath(NamePcxSave, ADELINE_MAX_PATH, PCXFilename);
 
-        SavePCX(NamePcxSave, Log, ModeDesiredX, ModeDesiredY, pal);
+        const char *said = SaveShootPcx(Log, pal);
 
         CoulText(LBAWHITE, 0);
-        GraphPrintf(TRUE, 50, 0, "Saving Screen into %s", NamePcxSave);
+        GraphPrintf(TRUE, 50, 0, "%s %s", said, NamePcxSave);
 
         WaitNoInput();
 
@@ -479,6 +489,10 @@ U8 WaitNoKey35 = FALSE;
 
 /*──────────────────────────────────────────────────────────────────────────*/
 
+static S32 SpellKeyHeld(U32 key) {
+    return CheckKey(key) AND !ConsoleHoldsKey(key);
+}
+
 // True if the keyboard (DefKeys) OR gamepad (GamepadKeys) binding for input
 // slot n is held. The four spell/gadget slots (32-35) sit outside the Input
 // bitfield (INPUT_TABLE_SLOTS == 32, and a 1<<i mask can't reach them), so both
@@ -486,8 +500,8 @@ U8 WaitNoKey35 = FALSE;
 // pad's D-pad bindings actually cast, now that the D-pad is its own input
 // source rather than an alias of the left stick (issue #360).
 static S32 SpellKeyDown(S32 n) {
-    return CheckKey(DefKeys[n].Key1) OR CheckKey(DefKeys[n].Key2)
-        OR CheckKey(GamepadKeys[n].Key1) OR CheckKey(GamepadKeys[n].Key2);
+    return SpellKeyHeld(DefKeys[n].Key1) OR SpellKeyHeld(DefKeys[n].Key2)
+        OR SpellKeyHeld(GamepadKeys[n].Key1) OR SpellKeyHeld(GamepadKeys[n].Key2);
 }
 
 /*──────────────────────────────────────────────────────────────────────────*/
@@ -904,14 +918,7 @@ restartloop:
            palette-index overlay, so the write composes it over the offscreen
            target (Control_ScreenshotTo) and the capture still shows the frame
            the player sees. */
-        {
-            char shotPath[ADELINE_MAX_PATH];
-            int is_png = 0;
-            if (Console_HasPendingScreenshot(shotPath, sizeof(shotPath), &is_png) && is_png) {
-                Control_ScreenshotTo(shotPath);
-                Console_ClearPendingScreenshot();
-            }
-        }
+        Control_TakePendingScreenshot();
 
         /*-------------------------------------------------------------------------*/
         /* gestion clavier */ /* game */
@@ -2435,6 +2442,8 @@ int Lba2Main(int argc, char *argv[]) {
     MemoDosMemory = DosAvailableMem(); // Dos memory at start
 #endif
 
+    g_platform.system.set_app_metadata(LBA2_PRODUCT_NAME, LBA2_VERSION_STRING, LBA2_DESKTOP_ID);
+
     /* Filesystem services are needed before the game-data discovery pass. */
     if (!g_platform.system.init()) {
         LogPrintf("Platform init failed: %s\n", g_platform.system.get_error());
@@ -3301,6 +3310,10 @@ int Lba2Main(int argc, char *argv[]) {
         }
         if (Control_UnfiredExecAt() > 0) {
             TheEnd(PROGRAM_FAIL, "control: a command from the command line never ran");
+            return 1;
+        }
+        if (Control_ScreenshotsMissing() > 0) {
+            TheEnd(PROGRAM_FAIL, "control: a screenshot was not written");
             return 1;
         }
         TheEnd(PROGRAM_OK, "");
