@@ -36,7 +36,7 @@ Every exterior frame that draws the terrain. Interiors set their camera from the
 
 # Behaviour
 
-`AffGrilleExt` sets the camera before anything is drawn, from `VueOffsetX`/`Y`/`Z`, `AlphaCam`, `BetaCam`, `GammaCam` and `VueDistance`. In the original that is `SetFollowCamera`; at `as_of` it is `FollowCamSetView`, which sets the same view from the same globals, or from the blend while one runs, and adds the obstruction extra to the pitch (`FollowCamRenderExtraPitch`).[^extfunc][^followcam]
+`AffGrilleExt` sets the camera before anything is drawn, from `VueOffsetX`/`Y`/`Z`, `AlphaCam`, `BetaCam`, `GammaCam` and `VueDistance`. In the original that is `SetFollowCamera`; at `as_of` it is `FollowCamSetView`, which sets the same view from the same globals, or from the blend while one runs, and adds the obstruction extra to the pitch (`FollowCamRenderExtraPitch`). It is reached through `FollowCamSetSceneView`, which with `gfx_interp` on sets a view between the last two simulation steps instead.[^extfunc][^followcam]
 
 # Why it is load bearing
 
@@ -49,8 +49,8 @@ Every exterior frame that draws the terrain. Interiors set their camera from the
 - **That `CameraCenter(3)` has no effect.** It still sets the camera for what runs between it and the render, the clearance's sampling among them; the render discards it only for drawing.
 - **That every frame passes here.** A frame drawn in the objects-only flip mode, over the background kept from the last full redraw, does not draw the terrain (read, not measured).
 
-[^extfunc]: [SOURCES/EXTFUNC.CPP](../../../SOURCES/EXTFUNC.CPP), `AffGrilleExt` and its call to `FollowCamSetView`.
-[^followcam]: [SOURCES/FOLLOWCAM.CPP](../../../SOURCES/FOLLOWCAM.CPP), `FollowCamSetView` and `FollowCamRenderExtraPitch`.
+[^extfunc]: [SOURCES/EXTFUNC.CPP](../../../SOURCES/EXTFUNC.CPP), `AffGrilleExt` and its call to `FollowCamSetSceneView`.
+[^followcam]: [SOURCES/FOLLOWCAM.CPP](../../../SOURCES/FOLLOWCAM.CPP), `FollowCamSetView`, `FollowCamSetSceneView` and `FollowCamRenderExtraPitch`.
 [^original]: Commit 333929ab, the initial import, [SOURCES/EXTFUNC.CPP](../../../SOURCES/EXTFUNC.CPP), the first statement of `AffGrilleExt`.
 [^internals]: [docs/CAMERA_INTERNALS.md](../../CAMERA_INTERNALS.md), "Obstruction clearance" and "Open work".
 [^measured]: docs/CAMERA.md at 372f920f, "Obstruction clearance", the paragraph on `FollowCamRenderExtraPitch`.

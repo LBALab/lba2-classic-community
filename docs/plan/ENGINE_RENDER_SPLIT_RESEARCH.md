@@ -285,10 +285,11 @@ A render thread. Roughly 200 globals are shared across the domains
 directly, and `AffScene` writes to it. Doom did not thread this either. Nothing in this doc
 depends on threading and none of A through E is a step toward it.
 
-Nor is it render interpolation. That is #412, already built through phase 2 on `feat/render-interp`
-and parked because the residual judder was not perceptible on any tested display
-([RENDER_INTERP_PLAN.md](RENDER_INTERP_PLAN.md)). It is the payoff item that C unblocks, not a
-prerequisite for anything here.
+Nor is it render interpolation. That is #412, whose picture between two steps is `gfx_interp`, off by
+default ([RENDER_INTERP_PLAN.md](RENDER_INTERP_PLAN.md)). It works around the writes above rather than
+without them: it puts the drawn places in before `AffScene` and takes them out after, and draws nothing
+between two steps on a frame whose draw writes into the simulation. It is no prerequisite for anything
+here.
 
 ## Related
 

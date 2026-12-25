@@ -4,7 +4,7 @@ Variables and locations that can be changed or exposed as options to improve gra
 
 ## Shipped options
 
-All but the exterior and interior views and the picture size are off by default, so they render exactly as before until switched on; those three are on, and `gfx_fov 0`, `gfx_iso_view 0` and `gfx_picture_size 0` give the earlier picture. Three of them have a row in the Options → Display submenu (see [MENU.md](MENU.md)); the exterior and interior views and the picture size are listed in More options (Graphics); interior render scaling is read once at startup and stays environment-only. All of them can also be set from the console or the config file.
+All but the exterior and interior views and the picture size are off by default, so they render exactly as before until switched on; those three are on, and `gfx_fov 0`, `gfx_iso_view 0` and `gfx_picture_size 0` give the earlier picture. Three of them have a row in the Options → Display submenu (see [MENU.md](MENU.md)); the exterior and interior views, the picture size and the movement between steps are listed in More options (Graphics); interior render scaling is read once at startup and stays environment-only. All of them can also be set from the console or the config file.
 
 | Option | Menu row | Console | lba2.cfg | Environment | Values |
 |--------|----------|---------|----------|-------------|--------|
@@ -14,6 +14,7 @@ All but the exterior and interior views and the picture size are off by default,
 | Exterior view | (More options) | `gfx_fov` | `ExteriorFov` | (none) | 0 the fixed focal, 1 keep the 1997 vertical view |
 | Interior view | (More options) | `gfx_iso_view` | `InteriorView` | (none) | 0 the 1997 pixel scale, 1 keep the 1997 view, 2 the same in whole steps |
 | Picture size | (More options) | `gfx_picture_size` | `PictureSize` | (none) | 0 original size, 1 fit to screen |
+| Movement between steps | (More options) | `gfx_interp` | `RenderInterp` | (none) | 0 off, 1 on |
 
 The GPU renderers ([RENDERER.md](RENDERER.md)) have two options of their own, at the GL backend's original defaults (bilinear on; native 1×, the no-op tier). The GPU has no horizontal-only filter, so its texture filtering is a key of its own.
 
@@ -27,6 +28,10 @@ The GPU renderers ([RENDERER.md](RENDERER.md)) have two options of their own, at
 **Dithered shading** applies an ordered dither to Gouraud shade rows, which softens the 16-step banding of the original palette ramps.
 
 **Picture size** scales the 640x480 pictures shown with dialogue (the museum's cross-section of Twinsun, for one) and the slideshow's to the largest size that fits the frame, without distortion or cropping. At original size they stay a centred 640x480 box. It is apart from Movie size, which is the 1997 game's own setting and only covers movies.
+
+**Movement between steps** is for a display faster than 60 Hz. The game moves in steps of 16 ms ([MOVEMENT_FRAMERATE.md](MOVEMENT_FRAMERATE.md)), so without it three frames in four show the last picture again at 240 Hz, and a runner stands still on them and then moves by a whole step. With it, every frame draws the actors, their pose and facing, and the view of the Auto camera and of the interior follow, between where the last two steps left them. What is put somewhere is drawn there at once: a teleport, a scene change, a load, an animation that starts from another place, a cut of the camera. Bonuses, thrown things, darts and particles still move once a step.
+
+The simulation, the state of a run and a recording are the same with it on or off, and at 60 Hz or below there is little or nothing between two steps to draw. The picture is up to one step behind: a frame shows what the simulation had 16 ms ago, less the time since its last step. While the view moves, every frame is drawn whole and costs what a frame with a step does; under a still camera the cost does not change.
 
 **Present filter** chooses the filter that stretches the finished frame to the window. Nearest is the original output, and it is uneven whenever the window is not a whole multiple of the resolution: 1728x1080 on a 3840x2400 display is 20/9, so a source pixel is two output pixels wide in one place and three in the next. Linear removes that by blurring everything, the HUD and text included. Pixelart keeps the inside of each pixel sharp and blends only the seam between two of them.
 

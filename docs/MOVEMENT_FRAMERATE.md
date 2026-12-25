@@ -247,7 +247,10 @@ All are no-ops under `--fixed-dt 16` (that path never skips), so the goldens are
 > frames, with input latched across the gap (canonical "fix your timestep") -- would end this
 > dropped-signal class outright and remove the high-refresh stutter too, but it is not byte-exact
 > and needs its own re-baselining. Tracked in #412; the force-step promotion is the low-risk,
-> byte-exact containment.
+> byte-exact containment. The interpolated picture exists without the rest: `gfx_interp`, off by
+> default, draws the skipped frames between the last two steps
+> ([RENDER_INTERP_PLAN.md](plan/RENDER_INTERP_PLAN.md)). It reads the simulation and changes nothing
+> in it, so the input is still sampled once a frame and the promotion is still what keeps an edge.
 
 **Clock model (the sensitive part; see [TIMING.md](TIMING.md)).** Separate the game-clock
 source from `TimerSystemHR`:

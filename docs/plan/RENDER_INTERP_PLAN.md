@@ -6,15 +6,17 @@ Plan of record for the render-interpolation half of #412. Companion to
 measures it). The plan is phased so each step is independently validated and ships behind an
 off-by-default flag, so no phase can regress the game.
 
-> **Status: parked (2026-07-16).** The #358 fixed-timestep throttle already fixed the *felt*
-> high-refresh problem (movement speeding up / slow NPCs freezing at high fps -- the original M1 and
-> vsync-off reports). The residual *render staircase* this plan targets was not perceptible on any
-> tested hardware: WSL at ~300 fps, an M1/ProMotion Mac, and a **144 Hz Windows** display, all vsync
-> off. It only bites on a non-multiple-of-60 refresh with vsync genuinely off, and even there the
-> reporter could not see it. Phases 0-2 are implemented and proven in the harness on branch
-> `feat/render-interp` (the probe shows the staircase drop from ~77% to ~11% zero-delta frames, and
-> the sim `--dump-state` is byte-identical to `main` when the flag is off), kept as resumable WIP.
-> Revisit if a real, perceptible high-refresh case surfaces. Tracked in #412.
+> **Status: the actors and the view are in, off by default (2026-12-25).** `gfx_interp` (cfg key
+> `RenderInterp`) is phases 0 to 3, phase 4 for everything in `ListObjet`, and phase 5. Open: the side
+> arrays of phase 4 (`ListExtra`, `ListPartFlow`, `ListDart`) and the rain, which still move once a step;
+> phase 6, whether it is ever on by default; and the other half of #412, the latched input.
+> [What was built](#what-was-built) says where it differs from the plan below.
+>
+> The work was parked on 2026-07-16 because the staircase was not seen on any tested display: WSL at
+> ~300 fps, an M1/ProMotion Mac and a 144 Hz Windows display, all vsync off. The hero alone, phase 2,
+> also looks worse than nothing under the Auto camera, where the view moves in whole steps under him.
+> Measured on the screen it is there at any refresh above the step's: a run at 1920x1080 is 4 to 9
+> pixels a step, then nothing until the next one. Nobody has judged the setting by eye yet.
 >
 > **A second reason, of a different kind.** A session recorded for replay has to run on a pinned
 > step, because that is what makes it reproducible
@@ -22,6 +24,44 @@ off-by-default flag, so no phase can regress the game.
 > staircase is not incidental: it is the price of recording at all. Interpolation is what makes that
 > price payable, and the flag-off `--dump-state` equality above is the property that lets it, since
 > an interpolation that touched the simulation would break a replay rather than smooth one.
+
+## What was built
+
+[OBJ_INTERP.CPP](../../SOURCES/OBJ_INTERP.CPP) has the actors and the rules for when, the section "a view
+between the last two simulation steps" of [FOLLOWCAM.CPP](../../SOURCES/FOLLOWCAM.CPP) has the view, and
+[RENDERINTERP.CPP](../../LIB386/3D/RENDERINTERP.CPP) the arithmetic. Against the plan:
+
+- **The hero and the view are one step, not phases 2 and 5.** At 240 frames a second under the Auto
+  camera, the hero alone shakes more on the screen than with the setting off (0.68 px against 0.46).
+- **Outside `AffScene` nothing is the picture's.** Every actor, the camera's globals and the projection
+  are the simulation's, whatever the last frame was drawn with; `AffScene` puts the picture's view in
+  as it starts and takes it out as it ends. A frame that draws the actors alone, over ground from an
+  earlier frame, draws them through that ground's view.
+- **The pose is lerped, not `Interpolator`.** The last two steps' poses are worked out on copies, group
+  by group, so a keyframe boundary between them needs no case of its own.
+- **Snapped, by rule:** a step longer than two bricks, a turn of more than 45 degrees, another body, a new
+  animation more than a run's step away, a camera cut, and whatever a script or the console sets.
+  Nothing is drawn between two steps on a frame whose draw writes into the simulation: `WAIT_COORD`, and
+  the autosave of a scene change.
+- **Two things the draw decides can come up to one step later:** the recentre on a hidden hero, asked
+  again of a picture of where he is, and what `cam_obstruct` finds in the way. Both only move the view.
+- **Indoors the pan is in pixels of the screen.** The interior follow's own pan is in 1997 pixels,
+  scaled: at 1080 lines two or three at a time, which would shake him on every frame between two steps.
+
+Measured at 1920x1080 by `rendertrace`, a run with the setting off and on. The shake is how far a frame
+has him from the mean of the frames 32 ms either side, in pixels; a whole pixel is the finest there is
+to read, so 0.3 to 0.5 is what an even movement gives too.
+
+| View | Frames a second | Frames that repeat his place | Shake against the ground | Shake of the ground |
+|---|---|---|---|---|
+| Classic camera, outdoors | 240 | 75% → 0% | 0.72 → 0.42 | still |
+| | 144 | 56% → 0% | 0.78 → 0.46 | still |
+| Auto camera | 240 | 75% → 0% | 0.94 → 0.52 | 0.87 → 0.36 |
+| | 144 | 56% → 0% | 1.03 → 0.56 | 0.95 → 0.37 |
+| Room, still view | 240 | 75% → 0% | 1.58 → 0.55 | still |
+| | 144 | 56% → 0% | 1.74 → 0.57 | still |
+| Interior follow | 240 | 75% → 0% | 1.60 → 0.56 | 1.74 → 0.56 |
+| | 144 | 56% → 0% | 1.73 → 0.60 | 1.86 → 0.60 |
 
 ## The problem, measured
 
