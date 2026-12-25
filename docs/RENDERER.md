@@ -200,7 +200,10 @@ path untouched and the ASM equivalence tests free of GPU dependencies:
   into an ARGB buffer of its own, palette index 0 see-through, run the
   overlays on it and hand that over instead. `GL_GetPaletteLUT` exports the
   same 256-entry ARGB table, from the palette the frame is shown with, so
-  GPU-drawn content and the overlay always agree.
+  GPU-drawn content and the overlay always agree. The software present asks
+  the same question: a frame with an overlay is put together in the present's
+  own memory and uploaded, since an overlay reads the pixels under it and a
+  locked texture is slow to read on Direct3D 11, 12 and Vulkan.
   Work that needs no pixels (`SetPresentServiceCallback`: the `--listen` poll,
   the mouse capture) runs before either hand-off, so a renderer switch it
   makes takes that frame. A window resize presents the last frame again,
