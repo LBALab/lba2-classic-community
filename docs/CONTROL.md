@@ -835,8 +835,11 @@ ships `Language: Français`.
 
 A fresh profile is not an empty one. It is engine defaults plus the install's layered
 `lba2.cfg`, which is where `DisplayFullScreen: 1` comes from, since the engine's own
-default for that key is `FALSE`. That layer is a separate problem: values in it become the
-player's own settings on first exit, which is #495.
+default for that key is `FALSE`. The layer answers in every run and is never copied into
+the profile ([CONFIG.md](CONFIG.md#lifecycle)), so a key the install names is missing from
+the profile's own `lba2.cfg` until something changes it. A fixture that reads a setting
+back from that file after an exit has to allow for that, or ask the running engine
+(`get <cvar>`).
 
 ### Adding a new UI surface — the family pattern
 
