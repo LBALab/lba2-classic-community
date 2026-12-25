@@ -189,7 +189,7 @@ print("heights=%d" % len(ys)); print("worst=%d" % worst)'
 
 # cam_rows <log> -- the camera trace without the field that reports the switch.
 cam_rows() {
-    grep '\[cam\]' "$1" | sed -e 's/.*\[cam\]//' -e 's/ iso [01] / /'
+    grep '\[cam\] heroBeta' "$1" | sed -e 's/.*\[cam\]//' -e 's/ iso [01] / /'
 }
 
 # entry_arm <cube> <log> -- the room loaded with the follow already on, nobody touching anything.

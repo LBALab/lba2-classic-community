@@ -14,7 +14,10 @@
 #   with the setting on the pitch rises as far as it takes instead.
 #
 # And a shot aimed at something far off and high is left alone: the demo's scene 209 aims at the
-# harbour 5,800 beyond its box, and the frame there is the same with the setting on or off.
+# harbour 5,800 beyond its box, and the frame there is the same with the setting on or off. That
+# holds as he gets off the car there too. The script puts the camera back on him in the middle of
+# a step, which sets a view that is replaced before the frame is drawn, and what the setting works
+# out for a view nobody sees must not reach the frame.
 #
 # The trace has no ground height, so the beach is read as the eye's height over the hero (standing
 # on the sand) and the Moon as the extra pitch the setting draws. Only the frame changes: the
@@ -64,6 +67,8 @@ moon_run() {
 }
 
 # reel_run <name> <0|1>: the demo reel as it ships, through the beach (203) and the harbour (209).
+# On the camera's defaults, whatever they are, because that is what plays: nothing is pinned here,
+# and a default that moves is measured with the rest.
 reel_run() {
     run_in "$1"
     ctl_headless --fixed-dt 16 --demo \
@@ -72,7 +77,7 @@ reel_run() {
 }
 
 # read_run <name> <question> [args]: reads the run's own log (not the capture, where the
-# console's echo can cut a record), one row per [cam] record, each with the scene it is in.
+# console's echo can cut a record), one row per frame traced, each with the scene it is in.
 #   segment <cube>      the first and one past the last row of that scene's first visit, or -1 -1
 #   fired <lo> <hi> [maxpitch]  the first row in that range a shot took the view on, no steeper
 #                       than maxpitch if given, -1 if none
@@ -82,21 +87,22 @@ reel_run() {
 #   differs <name>      the first row whose camera state differs from that run's, -1 if none
 #   samefrom <name> <lo> <hi>  rows in that range whose frame differs from that run's
 read_run() {
-    python3 - "$work/user-$1/adeline.log" "$work" "${@:2}" <<'PY'
+    python3 - "$CAM_FRAME" "$work/user-$1/adeline.log" "$work" "${@:2}" <<'PY'
 import sys, math, re
+FRAME = sys.argv[1]
 def load(path):
     rows, cube = [], -1
     for line in open(path, errors="replace"):
         if "[cube]" in line:
             m = re.search(r"-> (\d+)", line)
             if m: cube = int(m.group(1))
-        elif "[INFO] [cam]" in line:
+        elif FRAME in line:
             t = line.split("[cam]", 1)[1].split()
             r = {t[i]: t[i + 1] for i in range(0, len(t) - 1, 2)}
             r["cube"] = cube
             rows.append(r)
     return rows
-rows = load(sys.argv[1]); work = sys.argv[2]; ask = sys.argv[3:]
+rows = load(sys.argv[2]); work = sys.argv[3]; ask = sys.argv[4:]
 I = lambda r, k: int(r[k])
 SHOWN = ("sbeta", "salpha", "sdist", "sx", "sy", "sz")
 def shown(r): return tuple(I(r, k) for k in SHOWN)
@@ -166,7 +172,7 @@ read -r on_lo on_hi <<< "$(read_run reel_on eyeover "$((fired + 60))" "$((fired 
 [ "$on_lo" -ge 1300 ] \
     || fail "with the setting on the beach's eye was only $on_lo..$on_hi over the hero (off: $off_lo..$off_hi)"
 [ "$(read_run reel_on samefrom reel_off "$h_lo" "$h_hi")" = 0 ] \
-    || fail "the harbour's frame changed on $(read_run reel_on samefrom reel_off "$h_lo" "$h_hi") rows: a shot aimed far off lifted the camera"
+    || fail "the harbour's frame changed on $(read_run reel_on samefrom reel_off "$h_lo" "$h_hi") rows: a shot aimed far off lifted the camera, or a view that was never drawn did"
 [ "$(read_run reel_on differs reel_off)" = -1 ] \
     || fail "in the reel the setting changed the camera's own state from row $(read_run reel_on differs reel_off) on"
 
