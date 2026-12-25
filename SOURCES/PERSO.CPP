@@ -488,6 +488,10 @@ U8 WaitNoKey35 = FALSE;
 
 /*──────────────────────────────────────────────────────────────────────────*/
 
+static S32 SpellKeyHeld(U32 key) {
+    return CheckKey(key) AND !ConsoleHoldsKey(key);
+}
+
 // True if the keyboard (DefKeys) OR gamepad (GamepadKeys) binding for input
 // slot n is held. The four spell/gadget slots (32-35) sit outside the Input
 // bitfield (INPUT_TABLE_SLOTS == 32, and a 1<<i mask can't reach them), so both
@@ -495,8 +499,8 @@ U8 WaitNoKey35 = FALSE;
 // pad's D-pad bindings actually cast, now that the D-pad is its own input
 // source rather than an alias of the left stick (issue #360).
 static S32 SpellKeyDown(S32 n) {
-    return CheckKey(DefKeys[n].Key1) OR CheckKey(DefKeys[n].Key2)
-        OR CheckKey(GamepadKeys[n].Key1) OR CheckKey(GamepadKeys[n].Key2);
+    return SpellKeyHeld(DefKeys[n].Key1) OR SpellKeyHeld(DefKeys[n].Key2)
+        OR SpellKeyHeld(GamepadKeys[n].Key1) OR SpellKeyHeld(GamepadKeys[n].Key2);
 }
 
 /*──────────────────────────────────────────────────────────────────────────*/

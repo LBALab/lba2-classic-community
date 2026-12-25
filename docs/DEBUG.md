@@ -53,7 +53,7 @@ ASCII mode controls how the game interprets keyboard input:
 - **ON**: Captures typed characters (for text entry like player names, cheat codes)
 - **OFF**: Captures raw key scancodes (for gameplay controls)
 
-Pressing `F12` toggles between these modes. If console toggle also uses `F12` (default), set `ConsoleToggleKey` to a different scancode in `lba2.cfg`.
+Pressing `F12` toggles between these modes. If console toggle also uses `F12` (default), set `ConsoleToggleKey` to a different key in `lba2.cfg` (`ConsoleToggleKey: GRAVE`).
 
 ## File locations
 
