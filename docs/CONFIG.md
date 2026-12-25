@@ -31,6 +31,31 @@ lba2.cfg stores user preferences and last-save info. Read at startup, written at
   preference to keep, the config's own value and a resolution picked during the run (Display submenu,
   `resolution` console verb); an auto-detected one is left out of the file entirely so it re-derives
   from the display each launch.
+- **A value the install gave is not written back.** The assets config is a layer under the player's
+  for the run, and what it says is the install's: written into the player's file it would be theirs
+  from the first exit on, and would shadow the config of the next install they use. So a key is left
+  out of the write while all of these hold: the layer gave it at boot, its value is still the one it
+  came to hold then, and the player's own file does not name it. A value the run changes is written,
+  and followed from then on, a change back to the install's value included, since the file names it by
+  now. Changed and changed back before anything is written, it stays the install's. The rule is by
+  value, so a setting put to the value the install already gave is not recorded as a choice. The
+  commands that save on the spot (`renderer`, `vsync`, `fixedtimestep`, `distrib`) do record it.
+  - `Settings_WriteConfig` holds every row to it, `WriteHandKey` in `CONFIG_FILE.CPP` the keys written
+    by hand (`Language`, `LanguageCD`, `LastSave`, `ConsoleToggleKey`, `FlagDisplayText`).
+  - The key bindings go **as one layout**, the keyboard's `Input*` lines with `WinMode`, and the pad's
+    `Gamepad*` lines on their own: left out while every binding is still the install's, written whole
+    once one is not. `WinMode` says whose key numbers all the `Input*` lines hold, and half of one
+    layout over half of another install's could put two actions on one key.
+  - A key derived from another is the run's: an install with `DetailLevel: 1` and no `Shadow` leaves
+    `Shadow: 2` in the player's file.
+  - A profile written before this rule holds its first install's values. Nothing in the file tells
+    them from the player's, so they stay.
+  - The keys read on their own before the window (`Renderer`, `RenderQuality`, `DisplayFullScreen`)
+    ask the layer too (`ConfigFile_StackDataConfig`). `ResolutionX/Y` are the player's only and are
+    never read from it.
+
+  Tests: [`tests/settings/`](../tests/settings/), [`tests/input_bindings/`](../tests/input_bindings/)
+  and, through real exits, [`test_config_install_layer.sh`](../tests/automation/test_config_install_layer.sh).
 - Which flags may write is declared in `CLI_ARGS.CPP`'s `writes` column, printed under `--help-all` as
   "[keeps this in your settings]", and held to by
   [`tests/automation/test_cli_flag_contract.sh`](../tests/automation/test_cli_flag_contract.sh). Only
@@ -65,7 +90,7 @@ lba2.cfg stores user preferences and last-save info. Read at startup, written at
 | CDVolume | int | 0–127 | 66 | CD audio volume (no-op when no CD); still supported in config but no longer shown in the in-game volume submenu |
 | MasterVolume | int | 0–127 | 127 | Master volume, scales samples, music and the movies' sound |
 | Input0_1..Input35_2 | int | Key scancodes | DefKeysDefault95 | 36 inputs × 2 keys each (`MAX_INPUT_SLOTS` in INPUT_BINDINGS.H). Only read when WinMode=1 |
-| WinMode | int | 0, 1 | 0 | 0=ignore Input* keys, use defaults; 1=read Input* keys. WriteInputConfig always writes WinMode=1 |
+| WinMode | int | 0, 1 | 0 | 0=ignore Input* keys, use defaults; 1=read Input* keys. Written as 1 whenever the Input* keys are written |
 | Gamepad0..Gamepad35, Gamepad0_2..Gamepad35_2 | int | Virtual scancodes; 0=unbound | GamepadKeysDefault in [INPUT_BINDINGS.CPP](../SOURCES/INPUT_BINDINGS.CPP) | The embedded seed leaves forward/backward, Return and dodge bindings unset so fresh profiles inherit the compiled layout. Explicit user or game-data values still override it; existing configurations are not migrated |
 | GamepadDeadzone | int | 0–32767 | 13107 on Vita; 8000 elsewhere | Shared by both sticks and the analog camera. Vita defaults to 40% of the axis range; other builds use about 24%. Explicit profile or game-data values override the compiled default; the built-in template leaves this key unset |
 | CompressSave | int | 0, 1 | 1 | 0=uncompressed saves, 1=compressed |
@@ -215,7 +240,8 @@ Two further columns, both optional:
 Not everything is a row. Keys that are not a single integer stay hand-written: `LastSave` and
 `Language` are strings, the key bindings and volumes have their own blocks
 (`ReadInputConfig` / `ReadVolumeSettings`), and `ResolutionX/Y` follow the separate rule described
-above. Side effects of a setting, applying fullscreen or swapping stereo, run after the table has
+above. A hand-written key needs a place in `HandKeys` as well, or an install's value for it is saved
+as the player's. Side effects of a setting, applying fullscreen or swapping stereo, run after the table has
 loaded the values rather than inside it.
 
 ## Code reference
