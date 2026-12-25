@@ -111,6 +111,25 @@
 #define FOLLOW_CAM_WORLD_RETURN_MAX 20000
 #define FOLLOW_CAM_WORLD_RETURN_MIN_RATE 180 /* slowest the pull goes, in angle units per 1000 units walked, so it lands */
 
+/* World leash ------------------------------------------------------------------*/
+/* With cam_world_leash above 0 the camera is on a leash in place of the return
+ * above: it turns toward the way the hero goes by the sideways part of his motion
+ * over the leash's length. Running across the view turns it steadily toward his
+ * path, running toward the camera or away from it does not, and it ends up behind
+ * him only if he keeps going the same way.
+ *
+ * The value is how many times as fast as the plain geometry that is, in percent.
+ * At 100 the leash is as long as the camera is far, as though he pulled it along
+ * behind him. At a run and the resting arm that is at most about 12 degrees a
+ * second, so after a quarter turn of his the camera takes 12 seconds to come within
+ * ten degrees of his path. At 300 it takes four. A camera zoomed in turns sooner.
+ *
+ * At the maximum and the closest zoom the leash is 1400 units, about the longest
+ * move an update takes for walking (FOLLOW_CAM_TARGET_JUMP on both axes). Much
+ * shorter, such a move could turn the view past his path. cvar cam_world_leash. */
+#define FOLLOW_CAM_WORLD_LEASH_DEFAULT 0
+#define FOLLOW_CAM_WORLD_LEASH_MAX 500
+
 /* Scripted shots (camera zones) --------------------------------------------*/
 /* A camera zone re-aims the view to an authored shot. The Auto camera keeps what
  * the shot left behind: the yaw as an offset from the hero's facing, and the

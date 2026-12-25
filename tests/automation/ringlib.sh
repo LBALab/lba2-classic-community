@@ -58,6 +58,7 @@ RING_FLIPS=(
     cam_stick_y=10
     cam_target_ms=0
     cam_world_anchor=0
+    cam_world_leash=300
     cam_world_return=0
     cam_zone_anchor=1
     cam_zone_height=0

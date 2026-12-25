@@ -40,6 +40,7 @@ S32 FollowCamZoneAnchor = FOLLOW_CAM_ZONE_ANCHOR_DEFAULT;
 S32 FollowCamZoneHeight = FOLLOW_CAM_ZONE_HEIGHT_DEFAULT;
 S32 FollowCamWorldAnchor = FOLLOW_CAM_WORLD_ANCHOR_DEFAULT;
 S32 FollowCamWorldReturn = FOLLOW_CAM_WORLD_RETURN_DEFAULT;
+S32 FollowCamWorldLeash = FOLLOW_CAM_WORLD_LEASH_DEFAULT;
 S32 FollowCamEaseMs = FOLLOW_CAM_EASE_MS_DEFAULT;
 S32 FollowCamTargetMs = FOLLOW_CAM_TARGET_MS_DEFAULT;
 S32 FollowCamShotBlendMs = FOLLOW_CAM_SHOT_BLEND_MS_DEFAULT;
@@ -178,7 +179,7 @@ static S32 FollowCamOwnAlpha = -1;
 
 /* cam_world_anchor: the hero's facing AddBetaCam was last measured from. */
 static S32 FollowCamAnchorHeroBeta = 0;
-static S32 FollowCamWorldReturnCarry = 0; /* thousandths of a unit the return has earned and not yet moved */
+static S32 FollowCamWorldReturnCarry = 0; /* thousandths of a unit the return, or the leash, has earned and not yet moved */
 
 /* cam_shot_blend_ms. Whether a blend may be shown at all: the Auto camera has
  * the view outdoors. A cutscene sets the camera it means, and so does the
@@ -690,6 +691,10 @@ static void FollowCamWorldAnchorStep(T_OBJ_3D *ptr3d, S32 consecutive) {
  * distance standing for the time, so cam_world_return reads as a time constant
  * does and the camera lands behind him.
  *
+ * With cam_world_leash above 0 the camera is on a leash instead and turns toward
+ * the way he goes (FollowCamLeashStep), under the same rules. Not on top of the
+ * return, which would swing it round while he runs straight at it.
+ *
  * Not during the grace after the player moved the camera, nor while a shot's
  * yaw is owed (the loan decides that one), nor across a jump: a teleport, or the
  * seam between two outdoor scenes, which renumbers the world under him. */
@@ -699,7 +704,9 @@ static void FollowCamWorldReturnStep(T_OBJ_3D *ptr3d, S32 consecutive) {
     S32 walked;
     S32 pan;
 
-    if (!FollowCamWorldAnchor OR FollowCamHoldAngle OR FollowCamWorldReturn <= 0 OR !consecutive OR FollowCamReengageDelay > 0 OR(FollowCamLoan & FOLLOW_CAM_LOAN_YAW) OR AddBetaCam == 0)
+    if (!FollowCamWorldAnchor OR FollowCamHoldAngle OR !consecutive OR FollowCamReengageDelay > 0 OR(FollowCamLoan & FOLLOW_CAM_LOAN_YAW))
+        return;
+    if (FollowCamWorldLeash <= 0 AND(FollowCamWorldReturn <= 0 OR AddBetaCam == 0))
         return;
     if ((dx < 0 ? -dx : dx) > FOLLOW_CAM_TARGET_JUMP OR(dz < 0 ? -dz : dz) > FOLLOW_CAM_TARGET_JUMP)
         return;
@@ -713,6 +720,17 @@ static void FollowCamWorldReturnStep(T_OBJ_3D *ptr3d, S32 consecutive) {
     walked = Distance2D(0, 0, dx, dz);
     if (walked <= 0)
         return;
+
+    if (FollowCamWorldLeash > 0) {
+        /* From the angle the camera is heading for, not the one on screen, which
+         * trails it (cam_ease_ms): what is still owed there would be turned twice. */
+        Rotate(0, FOLLOW_CAM_LEASH_VIEW, (AddBetaCam + ptr3d->Beta) & 4095);
+        AddBetaCam = (AddBetaCam + FollowCamLeashStep(dx, dz, X0, Z0,
+                                                      FollowCamEffectiveDist * 100 / FollowCamWorldLeash,
+                                                      &FollowCamWorldReturnCarry)) &
+                     4095;
+        return;
+    }
 
     pan = AddBetaCam & 4095;
     if (pan > 2048)
@@ -2039,6 +2057,9 @@ static const T_SETTING FollowCamSettings[] = {
     {"FollowCamWorldReturn", NULL, "cam_world_return", &FollowCamWorldReturn, SETTING_CLAMP,
      FOLLOW_CAM_WORLD_RETURN_DEFAULT, 0, FOLLOW_CAM_WORLD_RETURN_MAX, NULL, NULL, NULL, NULL,
      "cam_world_anchor with cam_hold_angle 0: units walked forward that pace the return behind the hero (0 = none)", SETTING_RECORDED, SETTING_BEFORE_NONE},
+    {"FollowCamWorldLeash", NULL, "cam_world_leash", &FollowCamWorldLeash, SETTING_CLAMP,
+     FOLLOW_CAM_WORLD_LEASH_DEFAULT, 0, FOLLOW_CAM_WORLD_LEASH_MAX, NULL, NULL, NULL, NULL,
+     "In place of cam_world_return: turn toward where the hero heads, % of the pace of being towed by him (0 = off)", SETTING_RECORDED, SETTING_BEFORE(0)},
     {"FollowCamEaseMs", NULL, "cam_ease_ms", &FollowCamEaseMs, SETTING_CLAMP,
      FOLLOW_CAM_EASE_MS_DEFAULT, 0, FOLLOW_CAM_EASE_MS_MAX, NULL, NULL, NULL, NULL,
      "Auto cam: time constant of the turn behind the hero, ms (0 = per-frame lerp, 300 = retail)", SETTING_RECORDED, SETTING_BEFORE(0)},

@@ -94,6 +94,41 @@ static inline S32 FollowCamRotStep(S32 diff, S32 divisor, S32 minStep) {
     return step;
 }
 
+/* One update of the leash (cam_world_leash): how far the view turns, in angle
+ * units, for the hero's move of (dx, dz) at the end of a leash `length` world
+ * units long. (viewX, viewZ) is the way the camera looks, FOLLOW_CAM_LEASH_VIEW
+ * long.
+ *
+ * What is pulled on a leash turns toward the pull by the part of it that is across
+ * the leash, over the leash's length. A move straight away from the camera or
+ * straight at it turns nothing, one across turns the most, and the turn slows down
+ * as the view comes round: along a straight path it ends on the path and never
+ * past it, for any move of up to one and a half times the leash.
+ *
+ * Half of the move along the view counts into the length. That makes the turn the
+ * path's own rather than a sum of corners, so the same path ends on the same angle
+ * in however many updates it is walked.
+ *
+ * A step at a run is a unit or two, so it is worked out in thousandths and what
+ * does not make a whole unit is kept in `carry`. */
+#define FOLLOW_CAM_LEASH_VIEW 16384
+static inline S32 FollowCamLeashStep(S32 dx, S32 dz, S32 viewX, S32 viewZ, S32 length, S32 *carry) {
+    S64 along = (S64)dx * viewX + (S64)dz * viewZ;
+    S64 across = (S64)dx * viewZ - (S64)dz * viewX;
+    S64 want;
+    S32 step;
+
+    if (length < 1)
+        length = 1;
+
+    /* 651899 is a radian in thousandths of a unit. */
+    want = across * 651899 / ((S64)length * FOLLOW_CAM_LEASH_VIEW + along / 2) + *carry;
+    step = (S32)(want / 1000);
+    *carry = (S32)(want - (S64)step * 1000);
+
+    return step;
+}
+
 /* One frame of the INTERIOR follow: the view's tile, stepped toward the hero's.
  *
  * An interior's camera is the tile grid, not an angle (INTEXT.CPP's CameraCenter(0) positions the eye
