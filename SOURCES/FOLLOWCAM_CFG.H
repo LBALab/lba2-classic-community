@@ -51,12 +51,13 @@
 #define FOLLOW_CAM_DRIFT_THRESHOLD 5          /* snap AddBetaCam to 0 within this many units */
 
 /* Manual-override hold (pitch / distance auto-correction) --------------------*/
-/* The ground-clearance lift pushes the eye on top of the player's manual
- * tilt/zoom. Any manual camera nudge drives the auto-assist
- * strength to 0 and it eases back to full over this many frames, so manual
- * control wins while the player is driving and the assist fades back in after.
+/* cam_ground tilts the view up on top of the player's own tilt. Any manual
+ * camera nudge takes the margin it keeps over a hill (cam_ground_clear) down to
+ * nothing and it eases back to full over this many frames, so a player looking
+ * low past a hill gets as low as the hill lets him. The view stays out of the
+ * ground all the same.
  * Seeds the runtime FollowCamManualHoldFrames global (cvar cam_manual_hold). */
-#define FOLLOW_CAM_MANUAL_HOLD_DEFAULT 45 /* frames the auto-assist yields after a manual camera nudge (~0.75s) */
+#define FOLLOW_CAM_MANUAL_HOLD_DEFAULT 45 /* frames the margin takes to come back after a manual camera nudge (~0.75s) */
 /* Ceiling on the above. Ten seconds at 60fps, matching the re-engage delay's
  * bound, and low enough that the fade's `hold * 100` cannot leave S32. */
 #define FOLLOW_CAM_MANUAL_HOLD_MAX 600
@@ -221,20 +222,20 @@
 #define MOUSE_CAM_SENS_DEFAULT 4      /* default sensitivity (1-10 range) */
 
 /* Ground / occlusion clearance (Auto camera only; community) -----------------*/
-/* A smooth port of the classic SearchCameraPos terrain awareness onto the
- * follow path. A few points are sampled along the eye->hero line; if terrain
- * there would rise above the line of sight (a hill between the camera and the
- * hero, or the eye sinking into rising ground), the eye lifts just enough to
- * clear the worst occluder and re-aims at the hero. Unlike the classic recenter
- * (a one-shot snap, which is why an earlier always-on attempt fought the orbit
- * and was reverted), the lift eases toward its target every frame. Active at
- * every resolution: this is world awareness, not HD-specific. */
+/* The ground is known everywhere in the section, so the pitch that keeps a view
+ * out of it can be worked out rather than waited for: the eye
+ * FOLLOW_CAM_ZONE_HEIGHT_FLOOR over the ground under it, and the line to the hero
+ * cam_ground_clear over the ground between them. Terrain with a corner less than
+ * CLIP_NEAR in front of the eye is not drawn, and a hill that close is a black
+ * part of the picture whether or not it hides him. What the ground needs above
+ * the player's own pitch goes into the extra cam_obstruct keeps, and eases in and
+ * out with it. On by default. cvar cam_ground. */
 #define FOLLOW_CAM_GROUND_DEFAULT 1             /* master enable (cam_ground) */
 #define FOLLOW_CAM_GROUND_CLEARANCE_DEFAULT 600 /* keep the sight line this far above terrain */
-#define FOLLOW_CAM_GROUND_MAX_LIFT 8000         /* clamp the total eye lift (units) */
-#define FOLLOW_CAM_GROUND_EASE 8                /* lift lerp divisor (higher = lazier ease) */
-#define FOLLOW_CAM_GROUND_MIN_STEP 40           /* minimum lift change per eased frame (units) */
-#define FOLLOW_CAM_GROUND_SNAP 40               /* snap lift to target within this many units */
+#define FOLLOW_CAM_GROUND_AHEAD_MS 600          /* how far ahead the ground is asked about */
+#define FOLLOW_CAM_GROUND_AHEAD_STEP 50         /* and how closely (ms) */
+#define FOLLOW_CAM_GROUND_LEAD_MS 160           /* how long the extra takes to follow: ten updates at 60 frames a second */
+#define FOLLOW_CAM_GROUND_RATE 700              /* pitch units a second it is given to rise by */
 
 /* Obstruction clearance (Auto camera only; community) -------------------------*/
 /* The classic camera asks SearchCameraPos, once per recentre, how steeply it has

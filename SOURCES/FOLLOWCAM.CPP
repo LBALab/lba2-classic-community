@@ -60,12 +60,10 @@ static S32 FollowCamPrevAddBeta = 0;      /* dirty check: last seen AddBetaCam *
 static S32 FollowCamEffectiveDist = 0;    /* spring arm: smoothed distance (0 = uninitialised) */
 static S32 FollowCamTargetBeta = 0;       /* rotation lag: desired BetaCam */
 S32 FollowCamReengageDelay = 0;           /* frames before auto-center resumes after manual pan */
-S32 FollowCamManualHold = 0;              /* frames the pitch/distance auto-assist yields after a manual nudge */
+S32 FollowCamManualHold = 0;              /* frames until cam_ground's margin is whole again after a manual nudge */
 static S32 FollowCamPrevBaseDist = -1;    /* dirty: zoom from GereExtKeys (numpad * /) */
 static S32 FollowCamPrevAlphaCam = -1;    /* dirty: numpad +/- elevation while follow */
-static S32 FollowCamEyeLift = 0;          /* ground clearance: eased eye lift above terrain */
-static S32 FollowCamGroundSettling = 0;   /* ground clearance: lift still easing (keeps the dirty check live while the hero stands still) */
-static S32 FollowCamObstructExtra = 0;    /* obstruction clearance: eased pitch added for the render */
+static S32 FollowCamObstructExtra = 0;    /* obstruction and ground clearance: eased pitch added for the render */
 static S32 FollowCamObstructTarget = 0;   /* obstruction clearance: what the last probe asked for */
 static S32 FollowCamObstructSnap = 0;     /* obstruction clearance: the next update starts settled */
 static S32 FollowCamObstructHurrying = 0; /* obstruction clearance: the hero was drawn hidden (1 while rising, 2 with the search silent) */
@@ -220,9 +218,9 @@ static S32 FollowCamHeightGround(S32 x, S32 z, S32 outside) {
 
 /* The pitch, no lower than `alpha`, that keeps the eye of a view about (lx, ly,
  * lz) at `beta` and `dist` FOLLOW_CAM_ZONE_HEIGHT_FLOOR over the ground under it,
- * and the line from it to the look-at point cam_ground_clear over the ground
- * along the way. Past the section the ground is taken to be at `feetY`. */
-static S32 FollowCamHeightPitchFor(S32 lx, S32 ly, S32 lz, S32 feetY, S32 alpha, S32 beta, S32 dist) {
+ * and the line from it to the look-at point `clear` over the ground along the
+ * way. Past the section the ground is taken to be at `feetY`. */
+static S32 FollowCamHeightPitchFor(S32 lx, S32 ly, S32 lz, S32 feetY, S32 alpha, S32 beta, S32 dist, S32 clear) {
     static const S32 frac[] = {40, 55, 70, 85};
     double b = beta * (2.0 * M_PI / 4096.0);
     S32 need = alpha;
@@ -239,7 +237,7 @@ static S32 FollowCamHeightPitchFor(S32 lx, S32 ly, S32 lz, S32 feetY, S32 alpha,
         for (i = 0; i < 4; i++) {
             S32 sx = lx + (S32)(ox * frac[i] / 100), sz = lz + (S32)(oz * frac[i] / 100);
             if (sx >= 0 AND sx < 32768 AND sz >= 0 AND sz < 32768) {
-                double w = (PtrCalculAltitudeY(sx, sz) + FollowCamGroundClearance - ly) * 100.0 / (frac[i] * (double)dist);
+                double w = (PtrCalculAltitudeY(sx, sz) + clear - ly) * 100.0 / (frac[i] * (double)dist);
                 if (w > want)
                     want = w;
             }
@@ -284,7 +282,7 @@ static void FollowCamHeightStep(S32 cut) {
     if (lent) {
         S32 alpha = AlphaCam + FollowCamRenderExtraPitch();
         wantPitch = FollowCamHeightPitchFor(VueOffsetX, VueOffsetY + wantLift, VueOffsetZ, VueOffsetY,
-                                            alpha, BetaCam, VueDistance) -
+                                            alpha, BetaCam, VueDistance, FollowCamGroundClearance) -
                     alpha;
         if (wantPitch < 0)
             wantPitch = 0;
@@ -392,14 +390,15 @@ static void FollowCamBlendCut(void) {
  * is the only sign he is still there, and `loan` is what the Auto camera still
  * owes back from a shot (1 yaw, 2 pitch, 4 on its way back; always 0 unless
  * cam_zone_return or cam_zone_anchor is on). `obs` is the pitch the obstruction
- * clearance is adding to `alpha` for the render (always 0 unless cam_obstruct
- * is on). `hid` is what the render since the last line made of the followed
- * object: 0 seen, 1 drawn fully hidden and left so, 2 hidden with the clearance
- * still on its way up, 3 hidden and recentred. `dt` is the milliseconds the
- * Auto camera's update was paced by on this frame: 0 on a frame it did not run,
- * and on the first one after a frame without it. `tlag` is how far the look-at
- * point trails the spot ahead of the hero, in world units along the ground
- * (always 0 with cam_target_ms 0, and on a frame the update did not run).
+ * and ground clearances are adding to `alpha` for the render (always 0 unless
+ * cam_obstruct or cam_ground is on). `hid` is what the render since the last
+ * line made of the followed object: 0 seen, 1 drawn fully hidden and left so, 2
+ * hidden with the clearance still on its way up, 3 hidden and recentred. `dt` is
+ * the milliseconds the Auto camera's update was paced by on this frame: 0 on a
+ * frame it did not run, and on the first one after a frame without it. `tlag` is
+ * how far the look-at point trails the spot ahead of the hero, in world units
+ * along the ground (always 0 with cam_target_ms 0, and on a frame the update did
+ * not run).
  * `vx` `vy` `vz` are the look-at point. `blend` is the milliseconds left of a
  * blend into or out of a scripted shot (0 when none runs, always 0 with
  * cam_shot_blend_ms 0), and `sbeta` `salpha` `sdist` `sx` `sy` `sz` are the view
@@ -524,12 +523,17 @@ static S32 FollowCamCatchupOwed(S32 catchupDiff) {
     return FollowCamEaseMs > 0 AND catchupDiff != 0 AND !ManualCameraOrbitActive AND FollowCamReengageDelay == 0;
 }
 
+/* Whether anything keeps the view clear with extra pitch. */
+static S32 FollowCamClears(void) {
+    return FollowCamObstruct OR FollowCamGround;
+}
+
 /* The follow camera re-renders when the hero moved or turned, the player panned,
- * BetaCam still has catch-up pending, the zoom/elevation changed, or the
- * ground-lift / manual-hold / look-at point are still settling (the last three
- * keep this true so they finish easing while the hero stands still). */
+ * BetaCam still has catch-up pending, the zoom/elevation changed, or the extra
+ * pitch / manual hold / look-at point are still settling (the last three keep
+ * this true so they finish easing while the hero stands still). */
 static S32 FollowCamNeedsUpdate(T_OBJ_3D *ptr3d, S32 catchupDiff) {
-    return ptr3d->X != FollowCamPrevHeroX OR ptr3d->Y != FollowCamPrevHeroY OR ptr3d->Z != FollowCamPrevHeroZ OR ptr3d->Beta != FollowCamPrevHeroBeta OR AddBetaCam != FollowCamPrevAddBeta OR FollowCamCatchupOwed(catchupDiff) OR FollowCamBaseDist != FollowCamPrevBaseDist OR AlphaCam != FollowCamPrevAlphaCam OR FollowCamGroundSettling OR(FollowCamObstruct AND(FollowCamObstructExtra != FollowCamObstructTarget OR FollowCamObstructSnap)) OR FollowCamManualHold OR FollowCamTargetLagX OR FollowCamTargetLagY OR FollowCamTargetLagZ;
+    return ptr3d->X != FollowCamPrevHeroX OR ptr3d->Y != FollowCamPrevHeroY OR ptr3d->Z != FollowCamPrevHeroZ OR ptr3d->Beta != FollowCamPrevHeroBeta OR AddBetaCam != FollowCamPrevAddBeta OR FollowCamCatchupOwed(catchupDiff) OR FollowCamBaseDist != FollowCamPrevBaseDist OR AlphaCam != FollowCamPrevAlphaCam OR(FollowCamClears() AND(FollowCamObstructExtra != FollowCamObstructTarget OR FollowCamObstructSnap)) OR FollowCamManualHold OR FollowCamTargetLagX OR FollowCamTargetLagY OR FollowCamTargetLagZ;
 }
 
 /* The eases paced by the clock start over: the next update is not timed from
@@ -682,6 +686,53 @@ static void FollowCamWorldAnchorStep(T_OBJ_3D *ptr3d, S32 consecutive) {
     }
 
     FollowCamAnchorHeroBeta = heroBeta;
+}
+
+/* cam_ground. The pitch, no lower than the player's, that keeps the view out of
+ * the ground (FollowCamHeightPitchFor), now and over the next
+ * FOLLOW_CAM_GROUND_AHEAD_MS. The extra this becomes takes a while to ease in,
+ * and a hill the camera comes round into fills the picture with black in less.
+ * What is needed later than FOLLOW_CAM_GROUND_LEAD_MS from now is asked for as
+ * much lower as the pitch can still rise by then, so the rise starts early and
+ * not all at once.
+ *
+ * For what is ahead the hero walks on as he did since the last update, and the
+ * camera goes on coming round to its target, which cam_world_return brings back
+ * behind him by the ground he walks. */
+static S32 FollowCamGroundPitch(T_OBJ_3D *ptr3d, S32 consecutive, S32 clear) {
+    S32 dx = ptr3d->X - FollowCamPrevHeroX, dz = ptr3d->Z - FollowCamPrevHeroZ;
+    S32 pan = FollowCamAngleDiff(AddBetaCam & 4095, 0);
+    S32 beta = BetaCam;
+    double keepPan = 1, turn = 0;
+    S32 need = AlphaCam;
+    S32 ahead;
+
+    if (!consecutive OR FollowCamEaseDt <= 0 OR abs(dx) > FOLLOW_CAM_TARGET_JUMP OR abs(dz) > FOLLOW_CAM_TARGET_JUMP) {
+        dx = dz = 0;
+    } else {
+        dx = dx * FOLLOW_CAM_GROUND_AHEAD_STEP / FollowCamEaseDt;
+        dz = dz * FOLLOW_CAM_GROUND_AHEAD_STEP / FollowCamEaseDt;
+    }
+    if (FollowCamReengageDelay == 0) {
+        turn = 1 - exp(-(double)FOLLOW_CAM_GROUND_AHEAD_STEP / (FollowCamEaseMs > 0 ? FollowCamEaseMs : FOLLOW_CAM_EASE_MS_DEFAULT));
+        if (FollowCamWorldAnchor AND !FollowCamHoldAngle AND FollowCamWorldReturn > 0 AND !(FollowCamLoan & FOLLOW_CAM_LOAN_YAW))
+            keepPan = exp(-sqrt((double)dx * dx + (double)dz * dz) / FollowCamWorldReturn);
+    }
+
+    for (ahead = 0; ahead <= FOLLOW_CAM_GROUND_AHEAD_MS; ahead += FOLLOW_CAM_GROUND_AHEAD_STEP) {
+        const S32 n = ahead / FOLLOW_CAM_GROUND_AHEAD_STEP;
+        S32 pitch = FollowCamHeightPitchFor(VueOffsetX + dx * n, VueOffsetY, VueOffsetZ + dz * n, ptr3d->Y,
+                                            AlphaCam, beta, VueDistance, clear);
+
+        if (ahead > FOLLOW_CAM_GROUND_LEAD_MS)
+            pitch -= (ahead - FOLLOW_CAM_GROUND_LEAD_MS) * FOLLOW_CAM_GROUND_RATE / 1000;
+        if (pitch > need)
+            need = pitch;
+        pan = (S32)(pan * keepPan);
+        beta = (beta + (S32)(FollowCamAngleDiff(FollowCamTargetBetaFor(pan, ptr3d->Beta), beta) * turn)) & 4095;
+    }
+
+    return need;
 }
 
 /* cam_world_anchor with cam_hold_angle 0: the camera comes back behind the hero
@@ -887,19 +938,18 @@ void UpdateFollowCameraExt(void) {
 
     if (FollowCamNeedsUpdate(ptr3d, catchupDiff)) {
         /* Manual-override fade: a manual nudge set FollowCamManualHold
-                         * (EXTFUNC), driving the auto-assist strength to 0 so the
-                         * player's tilt/orbit wins; it eases back to full as the hold
-                         * counts down. Scales the recompose pitch steepen and the
-                         * ground-lift re-aim below (the two that fight a manual tilt);
-                         * 100 (full assist) when no hold. */
+                         * (EXTFUNC), which takes the margin cam_ground keeps over a
+                         * hill down to 0, so the player can look as low past it as it
+                         * lets him; it eases back to full as the hold counts down.
+                         * 100 (all of it) when no hold. */
         if (FollowCamManualHold > 0)
             FollowCamManualHold--;
         /* The settings row bounds every writer, the console included; this clamp
          * stays beside the arithmetic because both bounds are load-bearing here
          * rather than tidiness: the hold counter is seeded from the frame count,
          * so an unbounded cam_manual_hold makes
-         * `hold * 100` leave S32, and the negative product that follows drives
-         * the fade to full assist exactly when the player has asked for none. */
+         * `hold * 100` leave S32, and the negative product that follows gives
+         * the whole margin exactly when the player has asked for none. */
         S32 holdFrames = FollowCamManualHoldFrames;
         if (holdFrames > FOLLOW_CAM_MANUAL_HOLD_MAX)
             holdFrames = FOLLOW_CAM_MANUAL_HOLD_MAX;
@@ -1001,7 +1051,9 @@ void UpdateFollowCameraExt(void) {
              * the view would have to be to clear what stands between the eye
              * and the hero. What that is above the player's own pitch is
              * carried as an extra that eases toward it each update, up and
-             * down, so there is never a pitch to give back.
+             * down, so there is never a pitch to give back. What the ground
+             * needs (cam_ground) is part of the same extra: two that eased
+             * side by side would add up to more than either asks for.
              *
              * The extra is not written into AlphaCam here. The scene render
              * sets the camera again from AlphaCam before it draws, so a pitch
@@ -1014,7 +1066,7 @@ void UpdateFollowCameraExt(void) {
              * In the box of a shot that has fired the place is the author's to
              * judge, as it is for the classic camera, which never searches
              * inside a zone, and the shot is shown as written. */
-            if (FollowCamObstruct) {
+            if (FollowCamClears()) {
                 S32 composedAlpha = AlphaCam;
 
                 AlphaCam = saveAlphaCam;
@@ -1042,6 +1094,16 @@ void UpdateFollowCameraExt(void) {
                         FollowCamObstructTarget = FollowCamObstructFloor;
                     if (AlphaCam + FollowCamObstructTarget > FOLLOW_CAM_OBSTRUCT_PITCH_MAX)
                         FollowCamObstructTarget = FOLLOW_CAM_OBSTRUCT_PITCH_MAX - AlphaCam;
+                    if (!FollowCamObstruct)
+                        FollowCamObstructTarget = 0; /* cam_ground alone: the ground has all the say */
+                    if (FollowCamGround AND !FollowCamInShotBox) {
+                        /* Whatever else the extra is for, the view stays out of
+                         * the ground. A shot's box has cam_zone_height for that. */
+                        S32 ground = FollowCamGroundPitch(ptr3d, consecutive, FollowCamGroundClearance * autoFactor / 100) - AlphaCam;
+
+                        if (ground > FollowCamObstructTarget)
+                            FollowCamObstructTarget = ground;
+                    }
                     if (FollowCamObstructTarget < 0)
                         FollowCamObstructTarget = 0;
 
@@ -1087,89 +1149,9 @@ void UpdateFollowCameraExt(void) {
             CameraCenter(3);
             AlphaCam = saveAlphaCam;
 
-            /* Terrain occlusion clearance: a smooth port of the
-                             * classic SearchCameraPos awareness. CameraCenter(3)
-                             * left the eye at CameraX/Y/Z; march a few points
-                             * along the eye->hero line and, where terrain would
-                             * rise above the line of sight (a hill between camera
-                             * and hero, or the eye sinking into rising ground),
-                             * raise the eye just enough to clear the worst
-                             * occluder, then re-aim at the hero with the same lib
-                             * calls the classic recenter uses. The lift eases
-                             * every frame instead of snapping, so it never fights
-                             * the orbit (which is what sank the earlier always-on
-                             * attempt). Skipped out-of-cube, where
-                             * CalculAltitudeObjet is invalid. */
-            if (FollowCamGround
-                    AND CameraX >= 0 AND CameraX <= 32768 AND CameraZ >= 0 AND CameraZ <= 32768) {
-                S32 hx = ptr3d->X, hy = ptr3d->Y, hz = ptr3d->Z;
-                S32 ex = CameraX, ey = CameraY, ez = CameraZ;
-                S32 targetEyeY = ey; /* never push the eye lower */
-
-                /* Sample fractions along hero(0)->eye(100). Start
-                                 * past the hero so the ground it stands on is not
-                                 * read as an occluder; 100 is the under-eye case. */
-                static const S32 marchFrac[] = {40, 55, 70, 85, 100};
-                for (S32 mi = 0; mi < 5; mi++) {
-                    S32 f = marchFrac[mi];
-                    S32 sx = hx + (ex - hx) * f / 100;
-                    S32 sz = hz + (ez - hz) * f / 100;
-                    if (sx < 0 OR sx > 32768 OR sz < 0 OR sz > 32768)
-                        continue;
-                    S32 g = PtrCalculAltitudeY(sx, sz);
-                    S32 sightY = hy + (ey - hy) * f / 100;
-                    if (g + FollowCamGroundClearance > sightY) {
-                        /* eye height that drops this occluder just
-                                         * under the eye->hero line (pivot at hero) */
-                        S32 reqEyeY = hy + (g + FollowCamGroundClearance - hy) * 100 / f;
-                        if (reqEyeY > targetEyeY)
-                            targetEyeY = reqEyeY;
-                    }
-                }
-
-                S32 targetLift = targetEyeY - ey;
-                if (targetLift < 0)
-                    targetLift = 0;
-                if (targetLift > FOLLOW_CAM_GROUND_MAX_LIFT)
-                    targetLift = FOLLOW_CAM_GROUND_MAX_LIFT;
-
-                S32 d = targetLift - FollowCamEyeLift;
-                if (d > FOLLOW_CAM_GROUND_SNAP OR d < -FOLLOW_CAM_GROUND_SNAP) {
-                    S32 step = d / FOLLOW_CAM_GROUND_EASE;
-                    if (step >= 0 AND step < FOLLOW_CAM_GROUND_MIN_STEP)
-                        step = FOLLOW_CAM_GROUND_MIN_STEP;
-                    else if (step<0 AND step> - FOLLOW_CAM_GROUND_MIN_STEP)
-                        step = -FOLLOW_CAM_GROUND_MIN_STEP;
-                    FollowCamEyeLift += step;
-                } else {
-                    FollowCamEyeLift = targetLift;
-                }
-
-                /* Keep the dirty check live until the lift
-                                 * settles, so it converges even while the hero
-                                 * stands still (e.g. at the foot of a hill). */
-                FollowCamGroundSettling = (FollowCamEyeLift != targetLift) ? 1 : 0;
-
-                /* Fade the lift + re-aim out under manual control
-                                 * (autoFactor 0): the re-aim would otherwise pin
-                                 * the pitch to the geometry and override the
-                                 * player's tilt. At autoFactor 0 effLift is 0, so
-                                 * the player's own angle from CameraCenter stands. */
-                S32 effLift = FollowCamEyeLift * autoFactor / 100;
-                if (effLift > 0) {
-                    SetPosCamera(ex, ey + effLift, ez);
-                    SetTargetCamera(VueOffsetX, VueOffsetY, VueOffsetZ, GammaCam);
-                }
-            } else {
-                FollowCamGroundSettling = 0;
-            }
         } else {
             VueDistance = FollowCamEffectiveDist;
             CameraCenter(3);
-            /* Clear the ground-lift keep-alive too: otherwise a lift left
-             * mid-ease when the hero enters a camera zone keeps the dirty
-             * check true forever, re-rendering the terrain every idle frame. */
-            FollowCamGroundSettling = 0;
         }
 
         FirstTime = AFF_ALL_FLIP;
@@ -1279,10 +1261,6 @@ void FollowCamResetToView(void) {
     FollowCamReengageDelay = 0;
     FollowCamPrevBaseDist = FollowCamBaseDist;
     FollowCamPrevAlphaCam = AlphaCam;
-    /* Drop the smoothed ground lift so the recenter starts from the clean reset
-     * position instead of gliding down from a stale terrain-occluder lift. */
-    FollowCamEyeLift = 0;
-    FollowCamGroundSettling = 0;
     FollowCamObstructExtra = 0;
     FollowCamObstructTarget = 0;
     FollowCamObstructFloor = 0;
@@ -1294,10 +1272,15 @@ void FollowCamNoteHidden(S32 what) {
         FollowCamHiddenSeen = what;
 }
 
+/* The Auto camera has the view outdoors, and no cutscene runs. */
+static S32 FollowCamHasOutdoors(void) {
+    return FollowCamera AND CubeMode == CUBE_EXTERIEUR AND !CinemaMode;
+}
+
 S32 FollowCamObstructOwnsSearch(void) {
     /* Not in a cutscene: its re-aims and scene changes are the script's, and
      * they get the search they were written against. */
-    return FollowCamObstruct AND FollowCamera AND CubeMode == CUBE_EXTERIEUR AND !CinemaMode;
+    return FollowCamObstruct AND FollowCamHasOutdoors();
 }
 
 void FollowCamObstructShotFired(void) {
@@ -1312,7 +1295,7 @@ S32 FollowCamRenderExtraPitch(void) {
     /* Not on a frame a zone holds the view, nor in a cutscene: both set the
      * pitch they mean, and the follow update that keeps the extra current does
      * not run in either. */
-    if (!FollowCamObstructOwnsSearch() OR CameraZone OR CinemaMode)
+    if (!FollowCamClears() OR !FollowCamHasOutdoors() OR CameraZone)
         return 0;
 
     return FollowCamObstructExtra;
@@ -1379,7 +1362,7 @@ S32 FollowCamBlending(void) {
 void FollowCamObstructSettle(void) {
     /* Nothing to settle with the setting off, and a flag raised then would keep
      * the dirty check true until an update came along to clear it. */
-    if (FollowCamObstruct)
+    if (FollowCamClears())
         FollowCamObstructSnap = TRUE;
 }
 
@@ -1972,8 +1955,8 @@ void FollowCamNoteScene(S32 exterior) {
 
 /* The cfg keys this module owns. Declared in FOLLOWCAM.H, called by
  * CONFIG_FILE.CPP. Every clamp here sits in the same file as the arithmetic
- * that needs it: FollowCamGroundClearance's ceiling, for one, exists to keep
- * (g + clearance - hy) * 100 inside S32 in the occlusion march below. */
+ * that needs it: FollowCamManualHoldFrames' ceiling, for one, exists to keep
+ * hold * 100 inside S32 in the manual-override fade. */
 /* Every tunable this module owns, declared once. The cfg reader, the cfg writer
  * and the console all read this rather than naming a setting, so adding one is a
  * single row and its range travels with it to whichever surface writes it.
@@ -2011,16 +1994,15 @@ static const T_SETTING FollowCamSettings[] = {
      "cam_obstruct: ease divisor while the hero is hidden (1 = cut, 10 = no hurry)", SETTING_RECORDED, SETTING_BEFORE_NONE},
     {"FollowCamGround", NULL, "cam_ground", &FollowCamGround, SETTING_TRUTHY,
      FOLLOW_CAM_GROUND_DEFAULT, 0, 1, NULL, NULL, NULL, NULL,
-     "Auto cam: smooth terrain ground-clearance lift", SETTING_RECORDED, SETTING_BEFORE_NONE},
-    /* The ceiling keeps (g + clearance - hy) * 100 inside S32 in the occlusion
-     * march below, which is why it is stated with the setting rather than at the
-     * one surface that used to check it. */
+     "Auto cam: tilt up to keep the view out of the ground and over a hill in front of the hero", SETTING_RECORDED, SETTING_BEFORE(0)},
+    /* The ceiling is a height the pitch's own limit makes meaningless long before, and keeps
+     * clearance * 100 inside S32 where the manual-override fade scales it. */
     {"FollowCamGroundClearance", NULL, "cam_ground_clear", &FollowCamGroundClearance, SETTING_CLAMP,
      FOLLOW_CAM_GROUND_CLEARANCE_DEFAULT, 0, 20000, NULL, NULL, NULL, NULL,
-     "Ground clearance: keep the eye this far above the ground under it", SETTING_RECORDED, SETTING_BEFORE_NONE},
+     "cam_ground: keep the line from the eye to the hero this far above the ground", SETTING_RECORDED, SETTING_BEFORE_NONE},
     {"FollowCamManualHoldFrames", NULL, "cam_manual_hold", &FollowCamManualHoldFrames, SETTING_CLAMP,
      FOLLOW_CAM_MANUAL_HOLD_DEFAULT, 0, FOLLOW_CAM_MANUAL_HOLD_MAX, NULL, NULL, NULL, NULL,
-     "Frames the pitch/distance auto-assist yields after a manual camera nudge", SETTING_RECORDED, SETTING_BEFORE_NONE},
+     "cam_ground: frames its margin over a hill takes to come back after a manual camera nudge", SETTING_RECORDED, SETTING_BEFORE_NONE},
     {"FollowCamHoldAngle", NULL, "cam_hold_angle", &FollowCamHoldAngle, SETTING_TRUTHY,
      FOLLOW_CAM_HOLD_ANGLE_DEFAULT, 0, 1, NULL, NULL, NULL, NULL,
      "Hold the manual camera rotation (free-camera); off = it comes back behind the hero as he walks", SETTING_RECORDED, SETTING_BEFORE_NONE},
@@ -2132,6 +2114,7 @@ void FollowCam_RegisterCommands(void) {
  *
  * A recording holds these by position, and every one ever made has to stay readable: a new
  * value goes at the end, and none is moved or taken out. */
+static S32 FollowCamUnusedState[2]; /* the places of two values the camera has no more */
 static S32 *const FollowCamUnsaved[] = {
     &FollowCamBaseDist,
     &FollowCamEffectiveDist,
@@ -2145,8 +2128,8 @@ static S32 *const FollowCamUnsaved[] = {
     &FollowCamPrevAddBeta,
     &FollowCamPrevBaseDist,
     &FollowCamPrevAlphaCam,
-    &FollowCamEyeLift,
-    &FollowCamGroundSettling,
+    &FollowCamUnusedState[0],
+    &FollowCamUnusedState[1],
     &FollowCamObstructExtra,
     &FollowCamObstructTarget,
     &FollowCamObstructSnap,
