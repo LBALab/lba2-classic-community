@@ -28,15 +28,18 @@
    the CLUT holds 16 shade rows per fog band and the palette ramps are 16 steps,
    so three 16-step quantisations land on top of each other and a large lit
    surface steps visibly. Dithering trades a little spatial noise for one extra
-   effective level. 0 = off and bit-exact with the original.
-
-   The incremented row must stay inside the 16-row CLUT window (POLY.CPP builds
-   it as PtrCLUTFog + ((defaultline << 8) & 0xF000)); terrain already reaches
-   level 14, so an unmasked increment would read into the next fog band. */
+   effective level. 0 = off and bit-exact with the original. */
 S32 GfxDitherShading = 0;
 
-static const U8 GTEX_Bayer4[16] = {0, 128, 32, 160, 192, 64, 224, 96,
-                                   48, 176, 16, 144, 240, 112, 208, 80};
+/* A 4x4 Bayer matrix from half a row under to half a row over, added to the light
+   before its row is taken. The light the fillers step already has the half that
+   rounds it to the nearest row (Calc_TextureGouraudLeftSlopeFPU), so the matrix is
+   centred on 0: each row is drawn as often as the light is near it, and the
+   surface keeps its brightness. No entry reaches the half itself, so a light on a
+   row, or within 7/256 of one, draws that row alone. An evenly lit piece of ground
+   is always there, its light being a whole number of rows. */
+static const S8 GTEX_Bayer4[16] = {119, -9, 87, -41, -73, 55, -105, 23,
+                                   71, -57, 103, -25, -121, 7, -89, 39};
 
 /* Shade row for a pixel, as it lands in bits 8..15 of the CLUT index. Takes the
    enable as an argument so the inner loop tests a register rather than reloading
@@ -46,13 +49,14 @@ static U32 GTEX_ShadeRow(S32 dither, U32 decZ_gour, U32 px, U32 py) {
     if (!dither)
         return decZ_gour & 0xFF00;
 
-    U32 level = (decZ_gour >> 8) & 0xFF;
-    /* Saturate rather than wrap. A fully lit surface already sits on row 15,
-       the last row of the window, so promoting it and masking would land on
-       row 0 -- the opposite end of the ramp, as a 4x4 checker. */
-    if (level < 15 && (decZ_gour & 0xFF) > GTEX_Bayer4[((py & 3) << 2) | (px & 3)])
-        level++;
-    return level << 8;
+    const U32 light = (decZ_gour + GTEX_Bayer4[((py & 3) << 2) | (px & 3)]) & 0xFFFF;
+    /* Saturate rather than wrap: the row must stay inside the 16-row CLUT window
+       (POLY.CPP builds it as PtrCLUTFog + ((defaultline << 8) & 0xF000)). Past
+       either end is another fog band, whose near row is the opposite end of the
+       ramp. A light under 0 has bit 15 set. */
+    if (light > 0xFFF)
+        return (light & 0x8000) ? 0 : 0xF00;
+    return light & 0xF00;
 }
 
 PTR_U8 GTEX_PtrLog = (PTR_U8)0x12345678;
