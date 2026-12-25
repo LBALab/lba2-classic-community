@@ -79,7 +79,8 @@ no zone has claimed (`SOURCES/PERSO.CPP`):
 
 - **A forced zone** claims every frame the hero is inside, so the update does not
   run there and the whole authored shot, distance included, holds until he leaves
-  the box. Then the boom goes back to the player's arm.
+  the box. Then the boom goes back to the player's arm. Where only the ground takes
+  him out, a little under the box's floor or over its top, the shot stays.
 - **A latching zone** claims one frame, so the authored distance lasts that frame
   and the update rewrites `VueDistance` from its own spring arm on the next. While
   the player steers, such a zone is passed over altogether (`cam_zone_skip`).
