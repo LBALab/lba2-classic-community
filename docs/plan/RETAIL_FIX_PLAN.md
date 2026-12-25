@@ -84,6 +84,7 @@ booting anything.
 | `RetailFixSharedClover` | `fix_shared_clover` | TRUTHY | 1 | 0..1 | 0 | yes | retail fix: permanent (#751, added later) |
 | `RetailFixJetpackTurn` | `fix_jetpack_turn` | TRUTHY | 1 | 0..1 | 0 | yes | retail fix: permanent (#748, added later) |
 | `RetailFixBazaarHolomap` | `fix_bazaar_holomap` | TRUTHY | 1 | 0..1 | 0 | yes | retail fix: permanent (the Desert bazaar's holomap, added later) |
+| `RetailFixStairWall` | `fix_stair_wall` | TRUTHY | 1 | 0..1 | 0 | yes | retail fix: permanent (#818, added later) |
 | `RetailFixes` | `fix_retail` | OR_DEFAULT | 1 | 0..2 | 0 | yes | master: permanent |
 
 - cfg keys follow the cfg's CamelCase and cvars the console's prefix_snake, as every other row
@@ -210,6 +211,7 @@ alone does not decide it.
 | #746 | running jump lost after a scene change or load | fix | one check, once the cause is known |
 | #748 | Super Jetpack cannot turn while descending | fix | one check: the descent anim (`GEN_ANIM_ARRIMAGE`) turns despite its `ANIM_MASTER_ROT` |
 | - | the magic overflow: the Protective spell's drain wraps the magic points round | exploit fix (decided 2026-12-23) | one check: the drain stops at 0 (EXTRA.CPP), under `fix_exploits` |
+| #818 | stuck between an indoor stairway and the wall | fix | one check in DoAnim: a step into the wall from a slope goes along it. The strip stays reachable; pushing Twinsen out of it (the issue's solution B) would be an exploit fix |
 | #423 | Discreet mode: rotation snaps on release | fix | one check; either suggested fix changes heading, so changes play |
 | #749 | some penguin pickups set the count to 1 | fix | game-data fix, below: an override at the opcode (RETAILSCRIPT.CPP) |
 | #750 | Wannie mines clover box respawns | fix | game-data fix, below: an override at the opcode (RETAILSCRIPT.CPP) |

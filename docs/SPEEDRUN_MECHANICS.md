@@ -288,6 +288,25 @@ the Save menu one in the Activision Windows build. The overflow itself is held b
 [tests/automation/test_exploit_magic_overflow.sh](../tests/automation/test_exploit_magic_overflow.sh),
 which reaches it with long frames, not with either method's timing.
 
+## 8. The strip between a stairway and the wall
+
+**What runners do.** Get between an indoor stairway and the wall beside it, at the stairway's top
+corner or by dropping onto it from the floor next to it. #818 links a clip of what it is used for.
+
+**Why it works.** Twinsen's box reaches 250 units to each side, just under half a brick. `DoCornerReajustTwinsen`
+([SOURCES/OBJECT.CPP](../SOURCES/OBJECT.CPP)) keeps each of its corners out of the walls by where the
+corner was before the step: one that was open is put back, one that was in a wall already is let be.
+Up on the floor beside the stairway there is no wall, so he can come onto the stairs with his middle
+closer than 250 units to the wall's face. From there on, those corners are in the wall before and
+after every step, and only the test of his middle, in `DoAnim`, still holds him.
+
+**What it is like in there.** That test slides him along a wall over empty cells only, and a
+stairway's cells are slopes. In the original he moves only when he faces almost flush along the wall:
+62 frames of walking up or down take him 777 units facing flush, 95 at 11 degrees off and 21 at 44.
+**Fix retail bugs** slides him along it, as he slides along the wall on the stairway's other side. The
+strip is got into the same way and leads to the same places. `fix_stair_wall 0`, or the row set to
+No, gives the original's.
+
 ## What is here that is not on the internet
 
 For anyone checking this against community knowledge rather than reading it fresh:
@@ -301,6 +320,7 @@ For anyone checking this against community knowledge rather than reading it fres
 | nothing | simultaneous opposite directions resolve first-listed-wins |
 | nothing | two behaviour keys in one frame resolve by list order |
 | the magic overflow, by the Holomap or by holding Escape | both are the clock left running, so one frame owes the whole wait; the Holomap only from the inventory, not from its key; staying longer lowers the result |
+| the strip beside a stairway, where he moves only facing flush | why the corners of his box no longer hold him there, and that the slide along a wall counts only empty cells |
 | the game behaves oddly at unusual frame rates | which parts are animation-driven and which are time-driven, and that the split predicts arcs and jump windows changing shape |
 
 ## Could the original behaviour be preserved alongside fixes?

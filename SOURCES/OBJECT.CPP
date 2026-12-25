@@ -7,7 +7,7 @@
 #include "DEMO_SEED.H"
 #include "FOLLOWCAM.H" /* FollowCamera: camera zones re-aim the Auto camera; the interior follow's cuts */
 #include "RECORD.H"    /* Record_SeedHook: the boot scene load's seed on a replay */
-#include "RETAILFIX.H" /* RetailFix_On (DoDir: the Super Jetpack's turn coming down) */
+#include "RETAILFIX.H" /* RetailFix_On (DoDir: the Super Jetpack's turn coming down; DoAnim: a wall beside stairs) */
 #include "SAVEGAME.H"
 #include "SCENEKEEP.H" /* SceneKeep, SCENE_KEEP_MAX: scenes kept as they were left (#538) */
 #include "ZONE_GEOM.H" // ZonePointInBox -- single source of truth for the zone box test
@@ -4027,6 +4027,30 @@ static void DoAnimSprite3D() {
 //▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
 /*──────────────────────────────────────────────────────────────────────────*/
 
+/* A step into a wall on a slope or a stairway goes along the wall: its X alone,
+   else its Z alone. DoAnim's own slide wants the cell beside the wall empty, which
+   a slope's never is. Off a slope, a step that slide takes is left to it. */
+static void SlideAlongWallOnSlope(void) {
+    U8 colx, colz;
+
+    if (WorldColBrick(Nxw, Nyw, Nzw) != 1)
+        return;
+
+    colx = WorldColBrick(Nxw, Nyw, OldZ);
+    colz = WorldColBrick(OldX, Nyw, Nzw);
+
+    if ((colx == 0 OR colz == 0)
+            AND WorldColBrick(OldX, OldY, OldZ) <= 1 AND WorldColBrick(OldX, OldY - 1, OldZ) <= 1)
+        return;
+
+    if (colx != 1)
+        Nzw = OldZ;
+    else if (colz != 1)
+        Nxw = OldX;
+}
+
+/*──────────────────────────────────────────────────────────────────────────*/
+
 void DoAnim(U8 numobj) {
     T_OBJET *ptrobj;
     U8 col;
@@ -4136,6 +4160,12 @@ void DoAnim(U8 numobj) {
             if (APtObj->CarryBy != -1) {
                 ReceptionObj();
             }
+        }
+
+        /* Not in a jump: its landing dips into the floor, which the test below refuses. */
+        if (numobj == NUM_PERSO AND !(APtObj->WorkFlags & ANIM_MASTER_GRAVITY)
+                          AND RetailFix_On(RETAIL_FIX_STAIR_WALL)) {
+            SlideAlongWallOnSlope();
         }
 
         // ■■■■■■■■■ 4 coins test la col de la nouvelle pos + size zv
