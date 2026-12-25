@@ -139,10 +139,11 @@ since it is the research's flagged correctness hazard.
   changed. The harness advances `FixedDtNow` at the hook (`:551`), which is outside every
   `Save`/`Restore`/`Lock` region in the loop body (the FollowCam `Save`/`Restore` is at
   `:1879-1886`, well after the hook), so the `DT` step is never swallowed by a rewind.
-- **Lock edge case.** If `TimerLock > 0` at the moment the hook advances `FixedDtNow` (e.g. a
-  focus-lost `LockTimer` via `HandleEventsTimer`), the step is not lost — it is banked by the
-  next unlocked `ManageTime()`, identical to how wall-clock time is handled today. A `--exit`
-  harness run is normally focused, so this is a robustness note, not an expected path.
+- **Lock edge case.** If `TimerLock > 0` at the moment the hook advances `FixedDtNow`, the step is
+  not lost — it is banked by the next unlocked `ManageTime()`, identical to how wall-clock time is
+  handled today. The focus pause is the exception: `HandleEventsTimer` ends it with
+  `UnlockTimerDropping`, which drops the steps minted while the window was away. A `--exit`
+  harness run ignores the focus, so this is a robustness note, not an expected path.
 
 ---
 

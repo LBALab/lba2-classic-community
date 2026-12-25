@@ -169,6 +169,9 @@ static void SkipWavHeaderIfPresent(const U8 *buffer, S32 sizeBytes,
 
 /* ── Voices and mixer ────────────────────────────────────────────────────── */
 
+// This file's own: lba2cc links every file into one namespace, and the menu has a
+// type of its own for the voice that types help (OPTIONS_UI.H MenuVoice).
+namespace {
 struct Voice {
     const U8 *data;
     S32 sizeBytes;
@@ -190,6 +193,7 @@ struct Voice {
     bool active;
     void *ownedBuf;
 };
+} // namespace
 
 #define SAMPLE_SIM_ENDLESS 0xFFFFFFFFu
 

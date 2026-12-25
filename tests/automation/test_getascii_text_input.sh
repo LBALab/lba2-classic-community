@@ -109,10 +109,9 @@ esac
 # GereCheatCode runs from the in-game menu, so F4 (I_OPTIONS) opens it and Esc closes
 # it. c=6 l=15 o=18 v=25 e=8 r=21 spell the clover cheat.
 #
-# Eight holds, which is exactly CONTROL_KEY_MAX_HOLDS (SOURCES/CONTROL.CPP): a
-# longer cheat does not fit, and the holds that do not fit are refused one line at
-# a time while the run carries on, so the symptom is the menu never closing rather
-# than anything naming the cap. Do not add a key here without removing one.
+# Eight holds, well inside CONTROL_KEY_MAX_HOLDS (SOURCES/CONTROL.CPP). Holds past
+# it are refused one line at a time while the run carries on, so the symptom is the
+# menu never closing rather than anything naming the cap.
 #
 # That cheat because it is the only short one with no guard on it:
 # `ListVarGame[FLAG_CLOVER] = NbCloverBox` (SOURCES/CHEATCOD.CPP), an assignment

@@ -5,12 +5,13 @@
 #include "DISTRIB.H"
 #include "FOLLOWCAM.H" /* FollowCamera, FollowCamInterior (Camera page) */
 #include "INPUT.H"
+#include "ISOVIEW.H"   /* the interior view's scale, set by Init3DView */
+#include <3D/CAMERA.H> /* SetIsoScale, ISO_PX */
 #include "JOYSTICK.H"
 
 #include <SYSTEM/LE.H>
 #include "PERSO.H" /* WriteConfigFile (persist on resolution change) */
 #include "RES_MENU.H"
-#include "RETAILFIX.H"  /* the Fix retail bugs row */
 #include "RES_SWITCH.H" /* Res_Switch (apply on cycle) */
 #include "MENU_KEYNAV.H"
 #include "MENU_INPUT.H"
@@ -32,10 +33,15 @@
 #include <SYSTEM/MOUSE.H>
 #include <PLATFORM/PLATFORM.H> /* PLATFORM_FILTER_* (Scaling row) */
 #include <POLYGON/POLYFILT.H>  /* POLY_TEX_FILTER_* (Texture filter row) */
+#include <GPU/GPURENDERER.H>   /* GpuRenderer_ActiveBackend (the menu capture), FlattenScene */
 
 #include "GAMEMENU_MOUSE.H"
-#include "CONFIG_FILE.H" /* ConfigFile_MarkVSyncSetThisRun, ConfigFile_Setting (Display's rendering rows) */
-#include "UI_LAYOUT.H"   /* UI_CENTER_X, UI_VCENTER_OFS */
+#include "CONFIG_FILE.H"         /* ConfigFile_MarkVSyncSetThisRun, ConfigFile_Setting (Display's rendering rows) */
+#include "RENDER_SWITCH.H"       /* Renderer_OweRedraw: the scene drawn whole after a full-screen picture */
+#include "UI_LAYOUT.H"           /* UI_CENTER_X, UI_VCENTER_OFS */
+#include "VIDEO_FIT.H"           /* Video_ComputePictureRect: where EffectPcx's picture goes */
+#include "OPTIONS/OPTIONS_RUN.H" /* the new menu: Options_Run, Options_RunMore */
+#include "SAVELIST.H"
 
 #include <dirent.h>
 #include <stdint.h>
@@ -74,6 +80,30 @@
 
 U8 CoulTextMenu = COUL_TEXT_MENU;
 S32 LargeurMenu = 550;
+S32 MenuSystemChoice = MENU_SYSTEM_ORIGINAL;
+S32 MenuAskOverwrite = 1;
+S32 MenuBackground = MENU_BACKGROUND_PICTURE;
+S32 MenuFont = MENU_FONT_GAME;
+
+/* What is behind the menus: the title's picture, or a scene. Not FlagShadeMenu, which a game sets for
+   good: the reel, and the end of the game, put the picture back after one. */
+static S32 s_titleBehind = FALSE;
+S32 GameMenu_TitleBehind(void) { return s_titleBehind; }
+
+/* The picture, in Log, comes up before the menu does; when the new menu has another background, the
+   menu fades in with that instead (FadeMenu), and the picture is never seen. */
+static S32 TitlePictureHidden(void) {
+    return MenuSystemChoice == MENU_SYSTEM_LBA2CC && MenuBackground != MENU_BACKGROUND_PICTURE;
+}
+static void FadeInTitlePicture(void) {
+    if (!TitlePictureHidden()) {
+        FadeToPal(PtrPalNormal);
+        return;
+    }
+    if (!FlagBlackPal)
+        FadeToBlack(PtrPal);
+    FadeMenu = TRUE;
+}
 
 #ifdef DEMO
 S32 FlagShowEndDemo = FALSE;
@@ -99,12 +129,13 @@ S32 FlagShowEndDemo = FALSE;
 #define MENU_ID_DISPLAY 2114
 #define MENU_ID_RESOLUTION 2115
 #define MENU_ID_DISPLAY_VSYNC 2116
-#define MENU_ID_RETAIL_FIXES 2117
+#define MENU_ID_MORE_OPTIONS 2117
 #define MENU_ID_CAMERA 2118
 #define MENU_ID_CAMERA_INTERIOR 2119
 #define MENU_ID_TEXTURE_FILTER 2120
 #define MENU_ID_DITHER_SHADING 2121
 #define MENU_ID_PRESENT_FILTER 2122
+#define MENU_ID_MENU_SYSTEM 2123
 
 // Resolution sub-page rows occupy a reserved id range: row i carries id
 // MENU_ID_RESOLUTION_BASE + i, which BuildCustomMenuText and GereResolutionMenu
@@ -140,7 +171,7 @@ U16 RealGameMainMenu[] = {
 
 U16 GameOptionMenu[] = {
     0,   // selected
-    6,   // nb entries
+    7,   // nb entries
     260, // y center
     0,   // .dia num
 
@@ -156,7 +187,11 @@ U16 GameOptionMenu[] = {
     MENU_ID_ADVANCED_OPTIONS,
     0,
     MENU_ID_CONTROLLER,
+    0,
+    MENU_ID_MENU_SYSTEM,
 };
+// Its Menu system row, where the player is put on coming back from the new menu.
+#define OPTIONS_ROW_MENU_SYSTEM 6
 
 // Display submenu: a "Resolution: <current>" row that opens the resolution
 // sub-page (GereResolutionMenu), plus a "Vsync" toggle and the "Fullscreen"
@@ -266,11 +301,11 @@ U16 AdvancedOptionMenu[] = {
     0,
     MENU_ID_DISPLAY_TEXT,
     0,
-    MENU_ID_RETAIL_FIXES,
+    MENU_ID_MORE_OPTIONS,
 };
 
-// Camera submenu: the outdoor camera (Auto or Classic) and the indoor one
-// (Follow or Classic). Two separate switches, one page. See GereCameraMenu.
+// Camera submenu: the outdoor camera and the indoor one, each
+// Auto or Original. Two separate switches, one page. See GereCameraMenu.
 U16 CameraMenu[] = {
     0,   // selected
     3,   // nb entries
@@ -391,8 +426,9 @@ S32 MenuIncrustSprite = -1;
 
 S32 SelectPlayer = 0;
 
-/* enum MenuLocalizedLabel and LocalizedMenuLabels live in MENU_LABELS.{H,CPP}
-   so the host completeness test (tests/menu_labels) links the real table.
+/* enum MenuLocalizedLabel and LocalizedMenuLabels are made from SOURCES/MENU_LABELS.TSV
+   into the build folder (cmake/gen_menu_text.cmake), so the host completeness test
+   (tests/menu_labels) links the real table.
 
    MENU_LABELS.H is deliberately free of engine headers (the host test links it
    with nothing else), so it declares its own width. Bind the two together here,
@@ -467,10 +503,20 @@ static S32 RenderRowValue(S32 id) {
 
 /* Step a rendering row to its next value. Scaling goes on past a filter the
    backend refuses, so the row never shows or keeps one the window does not use. */
-static void RenderRowCycle(S32 id) {
+static void RenderRowStep(S32 id, S32 dir) {
     const T_SETTING *decl = RenderRowSetting(id);
     if (decl != NULL)
-        Settings_Cycle(decl, RenderRowValue(id), id == MENU_ID_PRESENT_FILTER ? ConfigFile_PresentFilterInUse : NULL);
+        Settings_Step(decl, RenderRowValue(id), dir, id == MENU_ID_PRESENT_FILTER ? ConfigFile_PresentFilterInUse : NULL);
+}
+
+/* The new menu's Display and graphics page steps its rendering rows through these, as this
+   page's rows step them: 0 Texture filter, 1 Dithered shading, 2 Scaling. */
+S32 GameMenu_RenderValue(S32 row) {
+    return row >= 0 && row < 3 ? RenderRowValue(MENU_ID_TEXTURE_FILTER + row) : 0;
+}
+void GameMenu_RenderStep(S32 row, S32 dir) {
+    if (row >= 0 && row < 3)
+        RenderRowStep(MENU_ID_TEXTURE_FILTER + row, dir);
 }
 
 static void BuildCustomMenuText(S32 num, char *string) {
@@ -522,7 +568,8 @@ static void BuildCustomMenuText(S32 num, char *string) {
 
     case MENU_ID_VOICE_LANGUAGE:
 #ifdef CDROM
-        FormatUtf8ToCp850(string, 256, GetLocalizedMenuLabel(MENU_LABEL_VOICE_LANGUAGE), GetLanguageName(LanguageCD));
+        FormatUtf8ToCp850(string, 256, GetLocalizedMenuLabel(MENU_LABEL_VOICE_LANGUAGE),
+                          VoicesChosenNone() ? GetLocalizedMenuLabel(MENU_LABEL_NONE) : GetLanguageName(LanguageCD));
 #else
         string[0] = 0;
 #endif
@@ -574,11 +621,11 @@ static void BuildCustomMenuText(S32 num, char *string) {
     }
 
     case MENU_ID_FOLLOW_CAMERA:
-        CopyUtf8ToCp850(string, 256, GetLocalizedMenuLabel(FollowCamera ? MENU_LABEL_OUTDOORS_AUTO : MENU_LABEL_OUTDOORS_CLASSIC));
+        CopyUtf8ToCp850(string, 256, GetLocalizedMenuLabel(FollowCamera ? MENU_LABEL_OUTDOORS_AUTO : MENU_LABEL_OUTDOORS_ORIGINAL));
         break;
 
     case MENU_ID_CAMERA_INTERIOR:
-        CopyUtf8ToCp850(string, 256, GetLocalizedMenuLabel(FollowCamInterior ? MENU_LABEL_INDOORS_FOLLOW : MENU_LABEL_INDOORS_CLASSIC));
+        CopyUtf8ToCp850(string, 256, GetLocalizedMenuLabel(FollowCamInterior ? MENU_LABEL_INDOORS_AUTO : MENU_LABEL_INDOORS_ORIGINAL));
         break;
 
     case MENU_ID_CAMERA:
@@ -589,11 +636,13 @@ static void BuildCustomMenuText(S32 num, char *string) {
         GetMultiText(16 + FlagDisplayText, string);
         break;
 
-    case MENU_ID_RETAIL_FIXES:
-        CopyUtf8ToCp850(string, 256,
-                        GetLocalizedMenuLabel(RetailFixes == RETAIL_FIXES_NO       ? MENU_LABEL_RETAIL_FIXES_NO
-                                              : RetailFixes == RETAIL_FIXES_CUSTOM ? MENU_LABEL_RETAIL_FIXES_CUSTOM
-                                                                                   : MENU_LABEL_RETAIL_FIXES_YES));
+    case MENU_ID_MENU_SYSTEM:
+        FormatUtf8ToCp850(string, 256, GetLocalizedMenuLabel(MENU_LABEL_MENU_SYSTEM_ROW),
+                          MenuSystemChoice == MENU_SYSTEM_LBA2CC ? "lba2cc" : GetLocalizedMenuLabel(MENU_LABEL_ORIGINAL));
+        break;
+
+    case MENU_ID_MORE_OPTIONS:
+        CopyUtf8ToCp850(string, 256, GetLocalizedMenuLabel(MENU_LABEL_MORE_OPTIONS));
         break;
 
     case MENU_ID_GENERAL_VOLUME:
@@ -607,105 +656,138 @@ static void BuildCustomMenuText(S32 num, char *string) {
 }
 
 static void CycleTextLanguage(S32 step) {
-    const S32 count = GetLanguageCount();
-
-    if (count <= 0) {
-        return;
-    }
-
-    Language += step;
-    if (Language < 0)
-        Language = count - 1;
-    if (Language >= count)
-        Language = 0;
-
-    ReloadMultiTextFile(0);
+    StepTextLanguage(step);
 }
 
-// Apply a resolution chosen from the sub-page. Switches live via Res_Switch,
-// persists to lba2.cfg, and repaints the menu backdrop. No keep/revert dialog:
-// the catalog only offers modes that fit the current display, "resolution" here
-// is the internal render-framebuffer size (always scaled to the existing
-// window, never an OS display-mode change that could black out the screen), and
-// the open list is itself the escape hatch: the player can immediately pick
-// another mode or 640x480. The revert dialog also needs a live scene to repaint
-// over, which the boot main menu doesn't have. See GereResolutionMenu.
-static void ApplyResolutionChoice(U32 w, U32 h) {
-    /* Compare against the chosen base, not the live framebuffer: inside an
-       interior the two differ, and picking the size the interior happens to be
-       rendering at is still a change of base. */
-    U32 baseW = 0, baseH = 0;
-    Res_BaseDimensions(&baseW, &baseH);
-    if (w == baseW && h == baseH)
-        return;
+// Switch to a resolution chosen in a menu: live via Res_Switch, persisted to
+// lba2.cfg, and what the switch cleared put back. No keep/revert dialog: the
+// catalog only offers modes that fit the current display, "resolution" here is
+// the internal render-framebuffer size (always scaled to the existing window,
+// never an OS display-mode change that could black out the screen), and the
+// open list is itself the escape hatch: the player can immediately pick another
+// mode or 640x480. The revert dialog also needs a live scene to repaint over,
+// which the boot main menu doesn't have. See GereResolutionMenu.
+//
+// TRUE when the screen changed. Log and Screen then hold the menu's backdrop,
+// not yet shaded, and the plasma bar is rebuilt; the menu that asked draws the
+// rest (ApplyResolutionChoice for today's, the new menu's next frame for its).
+static S32 SwitchResolution(U32 w, U32 h) {
+    if (w == ModeDesiredX && h == ModeDesiredY)
+        return FALSE;
 
-    if (Res_Switch(w, h)) {
-        // Persist immediately so the next launch boots at the chosen
-        // resolution. Mirrors the Phase 0 keep/revert "Keep" path.
-        WriteConfigFile();
+    if (!Res_Switch(w, h))
+        return FALSE;
 
-        // Res_Switch tears down Log/Screen and the cube reload inside
-        // it may have clobbered SkySeaTexture (where the plasma fire
-        // bar lives), so the next DoGameMenu redraw would show the
-        // row on bare black with a stale plasma highlight.
-        //
-        // Two repaint shapes depending on context:
-        //   FlagShadeMenu TRUE  → in-game (player opened Options via
-        //     ESC). Repaint the live 3D scene the same way the
-        //     keep/revert dialog does (RES_SWITCH.CPP:472-482), then
-        //     shade so the menu items pop over the dimmed scene.
-        //   FlagShadeMenu FALSE → boot main menu (player is at the
-        //     Resume / New / Load screen). The right background is
-        //     the PCR_MENU stretched PCX image, not the default cube
-        //     AffScene would paint (which would be Twinsen's house —
-        //     wrong context for the boot menu). Reload the BG using
-        //     the same Image_LoadStretched MainGameMenu uses, no
-        //     shade — the boot menu doesn't darken its own backdrop.
-        BoxReset();
-        BoxStaticAdd(0, 0, (S32)ModeDesiredX - 1, (S32)ModeDesiredY - 1);
-        if (FlagShadeMenu) {
-            AffScene(AFF_ALL_FLIP);
-        } else {
-            char tmpFilePathScreen[ADELINE_MAX_PATH];
-            GetResPath(tmpFilePathScreen, ADELINE_MAX_PATH, SCREEN_HQR_NAME);
-            Image_LoadStretched(tmpFilePathScreen, Screen, PCR_MENU);
-            CopyScreen(Screen, Log);
-        }
-        BackupScreen(TRUE);
-        InitPlasmaMenu();
-        if (FlagShadeMenu) {
-            ShadeBoxBlk(0, 0, (S32)ModeDesiredX - 1,
-                        (S32)ModeDesiredY - 1, SCREEN_SHADE_LVL);
-        }
-        BoxStaticFullflip();
+    // Persist immediately so the next launch boots at the chosen
+    // resolution. Mirrors the Phase 0 keep/revert "Keep" path.
+    WriteConfigFile();
+
+    // Res_Switch tears down Log/Screen and the cube reload inside
+    // it may have clobbered SkySeaTexture (where the plasma fire
+    // bar lives), so the next menu redraw would show the row on
+    // bare black with a stale plasma highlight.
+    //
+    // Two backdrops depending on context:
+    //   FlagShadeMenu TRUE  → in-game (player opened Options via
+    //     ESC). Repaint the live 3D scene the same way the
+    //     keep/revert dialog does (RES_SWITCH.CPP:472-482). It
+    //     presents that frame too, unshaded, as the dialog's does.
+    //   FlagShadeMenu FALSE → boot main menu (player is at the
+    //     Resume / New / Load screen). The right background is
+    //     the PCR_MENU stretched PCX image, not the default cube
+    //     AffScene would paint (which would be Twinsen's house —
+    //     wrong context for the boot menu). Reload the BG using
+    //     the same Image_LoadStretched MainGameMenu uses.
+    BoxReset();
+    BoxStaticAdd(0, 0, (S32)ModeDesiredX - 1, (S32)ModeDesiredY - 1);
+    /* After the title reel FlagShadeMenu is still TRUE, with the picture up. */
+    const S32 overScene = FlagShadeMenu && !s_titleBehind;
+    if (overScene) {
+        AffScene(AFF_ALL_FLIP);
+    } else {
+        char tmpFilePathScreen[ADELINE_MAX_PATH];
+        GetResPath(tmpFilePathScreen, ADELINE_MAX_PATH, SCREEN_HQR_NAME);
+        Image_LoadStretched(tmpFilePathScreen, Screen, PCR_MENU);
+        CopyScreen(Screen, Log);
     }
+    BackupScreen(TRUE);
+    /* The repaint started a new view of the scene: the menu goes over a copy
+       of it, as on opening (OptionsMenu). It replaces the menu's copy of the
+       old view: the menu ends one copy on leaving, not two. */
+    if (overScene) {
+        GpuRenderer_FlattenEnd(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
+        GpuRenderer_FlattenScene(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
+    }
+    InitPlasmaMenu();
+    return TRUE;
+}
+
+// A resolution chosen from today's sub-page: switched, then the backdrop shaded
+// so the menu items pop over the dimmed scene (the boot menu doesn't darken its
+// own), and presented whole.
+static void ApplyResolutionChoice(U32 w, U32 h) {
+    if (!SwitchResolution(w, h))
+        return;
+    if (FlagShadeMenu) {
+        ShadeBoxBlk(0, 0, (S32)ModeDesiredX - 1,
+                    (S32)ModeDesiredY - 1, SCREEN_SHADE_LVL);
+    }
+    BoxStaticFullflip();
+}
+
+/* The new menu's Resolution row: the next size in the list (dir > 0) or the one before, round
+   the ends, switched to at once as a choice on the sub-page is. The new menu draws its page
+   over the backdrop itself, so nothing is shaded or presented here. A size off the list, set
+   from the console or the command line, sits between the sizes nearest it by area: Right goes
+   to the smallest one larger, Left to the largest one smaller, and past the ends round to the
+   list's other end. TRUE when the screen changed. */
+S32 GameMenu_StepResolution(S32 dir) {
+    DisplayEntry entries[DISPLAY_MENU_MAX_ENTRIES];
+    const S32 count = Display_BuildEntries(entries);
+    S32 next = -1;
+
+    if (count <= 0 || dir == 0)
+        return FALSE;
+    const S32 at = Display_FindCurrentEntry(entries, count);
+    if (at >= 0) {
+        next = ((at + dir) % count + count) % count;
+    } else {
+        // Nearest by area, not by place: the list runs by height, and on a tall display its
+        // rungs can be narrower than the 640x480 anchor before them.
+        const U32 base = ModeDesiredX * ModeDesiredY;
+        for (S32 i = 0; i < count; i++) {
+            const U32 area = entries[i].w * entries[i].h;
+            const U32 best = next >= 0 ? entries[next].w * entries[next].h : 0;
+            if (dir > 0 ? (area > base && (next < 0 || area < best))
+                        : (area < base && (next < 0 || area > best)))
+                next = i;
+        }
+        if (next < 0)
+            next = dir > 0 ? 0 : count - 1;
+    }
+    return SwitchResolution(entries[next].w, entries[next].h);
+}
+
+/* The Fullscreen and Vsync rows, this menu's and the new one's. */
+void GameMenu_ToggleFullscreen(void) {
+    DisplayFullScreen ^= 1;
+    SetWindowFullscreen(DisplayFullScreen != FALSE);
+}
+
+S32 GameMenu_VSync(void) {
+    return DisplayVSync;
+}
+
+void GameMenu_ToggleVSync(void) {
+    DisplayVSync ^= 1;
+    ConfigFile_MarkVSyncSetThisRun();
+    Window_SetVSync(DisplayVSync);
 }
 
 #ifdef CDROM
-static void ClampVoiceLanguage(void) {
-    const S32 count = GetVoiceLanguageCount();
-
-    if (LanguageCD < 0 OR LanguageCD >= count) {
-        LanguageCD = 0; // English, i.e. TabLanguage[0]
-    }
-}
-
+// The languages this copy has voices for, then None (MESSAGE.CPP StepVoiceLanguage).
 static void CycleVoiceLanguage(S32 step) {
-    const S32 count = GetVoiceLanguageCount();
-
-    if (count <= 0) {
-        return;
-    }
-
-    ClampVoiceLanguage();
-
-    LanguageCD += step;
-    if (LanguageCD < 0)
-        LanguageCD = count - 1;
-    if (LanguageCD >= count)
-        LanguageCD = 0;
-
-    FlagSpeak = SamplesEnable;
+    StepVoiceLanguage(step);
 }
 #endif
 
@@ -722,10 +804,38 @@ void Init3DView(void) {
     // original (311, 240). See docs/WIDESCREEN.md Phase 2.
     // Plus the interior follow's whole-pixel pan (zero with it off), so a menu
     // that restores the view through here does not drop it.
-    FollowCamIsoCentre((S32)ModeDesiredX / 2 - 9, (S32)ModeDesiredY / 2);
+    //
+    // THE INTERIOR VIEW'S SCALE (ISOVIEW.H). Bricks and objects are placed by two
+    // projectors that pivot at different points: the brick lattice at Map2Screen's
+    // (-32, -14), the objects at this centre, (-9, 0) plus LongProjectPointIso's +1,
+    // 23 pixels right of and 15 below the brick pivot. A scale grows every offset
+    // from a pivot, so that gap has to grow with it, or the hero stands off his
+    // tile by 23 pixels per step of scale. At ISO_SCALE_ONE this is (-9, 0).
+    SetIsoScale(IsoView_ScaleNow());
+    FollowCamIsoCentre((S32)ModeDesiredX / 2 - 32 + ISO_PX(23), (S32)ModeDesiredY / 2 - 15 + ISO_PX(15));
     SetPosCamera(0, 0, 0);
     SetAngleCamera(0, 0, 0);
     SetLightVector(AlphaLight, BetaLight, 0);
+}
+
+/*──────────────────────────────────────────────────────────────────────────*/
+/* ISOVIEW.H. A gfx_iso_view change sets the interior view again here, from
+   MainLoop, and redraws the room on it; so does anything else that changes the
+   scale the view should have, such as GpuScene or the renderer switched on or
+   off, which IsoView_ScaleNow answers. An exterior reads it on the next
+   interior. */
+void IsoView_ApplyPending(void) {
+    S32 pending = IsoView_TakePending();
+
+    if (CubeMode != CUBE_INTERIEUR OR PtrInit3DView == NULL)
+        return;
+    if (!pending AND IsoView_ScaleNow() == IsoScale)
+        return;
+    PtrInit3DView();
+    /* Init3DView puts the iso camera at the origin: put it back on the
+       hero, as RES_SWITCH.CPP does after the same call. */
+    CameraCenter(0);
+    FirstTime = AFF_ALL_FLIP;
 }
 
 /*──────────────────────────────────────────────────────────────────────────*/
@@ -867,12 +977,9 @@ int my_sort_function(const void *a, const void *b) {
 S32 PlayerGameList(char **ptrlistname, char *listname, S32 flagnew) {
     struct dirent *file;
     DIR *dir;
-    S32 wlong;
     char pathname[ADELINE_MAX_PATH];
     S32 nb = 0;
-    S32 handle;
     char **startptrlist = ptrlistname;
-    U8 wbyte;
 
     GetSavePath(pathname, ADELINE_MAX_PATH, NULL);
     dir = opendir(pathname);
@@ -895,22 +1002,11 @@ S32 PlayerGameList(char **ptrlistname, char *listname, S32 flagnew) {
                         //   passed (even parameter being a constant). Possibly a Bug on
                         //   WINE or/and MinGW libraries used.
                         GetSavePath(pathname, ADELINE_MAX_PATH, file->d_name);
-                        handle = OpenRead(pathname);
-                        if (handle) {
-                            Read(handle, &wbyte, 1);             // num version
-                            Read(handle, &wlong, sizeof(wlong)); // num cube
-
+                        // A file that is no save (empty, cut short) is not listed.
+                        if (nb < (S32)MAX_PLAYER AND ReadSaveName(pathname, listname)) {
                             *ptrlistname++ = listname;
-                            do {
-                                Read(handle, &wbyte, 1);
-                                *listname++ = wbyte;
-                            } while (wbyte != 0);
-
-                            Close(handle);
-
+                            listname += strlen(listname) + 1;
                             nb++;
-                            if (nb == MAX_PLAYER)
-                                return nb;
                         }
                     }
                 }
@@ -924,10 +1020,11 @@ S32 PlayerGameList(char **ptrlistname, char *listname, S32 flagnew) {
     GetSavePath(pathname, ADELINE_MAX_PATH, AUTOSAVE_FILENAME);
     if (!flagnew AND nb < MAX_PLAYER AND ExistsFileOrDir(pathname)) {
         strcpy(GamePathname, pathname);
-        LoadGamePlayerName();
-        *ptrlistname = listname;
-        strcpy(listname, PlayerName);
-        nb++;
+        if (LoadGamePlayerName()) {
+            *ptrlistname = listname;
+            strcpy(listname, PlayerName);
+            nb++;
+        }
     }
 
     return nb;
@@ -938,12 +1035,9 @@ S32 PlayerGameList(char **ptrlistname, char *listname, S32 flagnew) {
 S32 BugGameList(char **ptrlistname, char *listname) {
     struct dirent *file;
     DIR *dir;
-    S32 wlong;
     char pathname[ADELINE_MAX_PATH];
     S32 nb = 0;
-    S32 handle;
     char **startptrlist = ptrlistname;
-    U8 wbyte;
 
     GetBugPath(pathname, ADELINE_MAX_PATH, NULL);
     dir = opendir(pathname);
@@ -956,22 +1050,11 @@ S32 BugGameList(char **ptrlistname, char *listname) {
                 stat(pathname, &st);
                 if (S_ISREG(st.st_mode)) {
                     GetBugPath(pathname, ADELINE_MAX_PATH, file->d_name);
-                    handle = OpenRead(pathname);
-                    if (handle) {
-                        Read(handle, &wbyte, 1);             // num version
-                        Read(handle, &wlong, sizeof(wlong)); // num cube
-
+                    // A file that is no save (empty, cut short) is not listed.
+                    if (nb < (S32)MAX_PLAYER AND ReadSaveName(pathname, listname)) {
                         *ptrlistname++ = listname;
-                        do {
-                            Read(handle, &wbyte, 1);
-                            *listname++ = wbyte;
-                        } while (wbyte != 0);
-
-                        Close(handle);
-
+                        listname += strlen(listname) + 1;
                         nb++;
-                        if (nb == MAX_PLAYER)
-                            return nb;
                     }
                 }
             }
@@ -989,10 +1072,6 @@ S32 FindBugFile(const char *bugname) {
     DIR *dir;
     char pathname[ADELINE_MAX_PATH];
     char playername[MAX_SIZE_PLAYER_NAME + 1];
-    U8 *ptr;
-    S32 handle;
-    S32 wlong;
-    U8 wbyte;
 
     GetBugPath(pathname, ADELINE_MAX_PATH, NULL);
     dir = opendir(pathname);
@@ -1004,19 +1083,7 @@ S32 FindBugFile(const char *bugname) {
                 struct stat st;
                 stat(pathname, &st);
                 if (S_ISREG(st.st_mode)) {
-                    handle = OpenRead(pathname);
-                    Read(handle, &wbyte, 1);             // num version
-                    Read(handle, &wlong, sizeof(wlong)); // num cube
-
-                    ptr = (U8 *)playername;
-                    do {
-                        Read(handle, &wbyte, 1);
-                        *ptr++ = wbyte;
-                    } while (wbyte != 0);
-
-                    Close(handle);
-
-                    if (!strcasecmp(playername, bugname)) {
+                    if (ReadSaveName(pathname, playername) AND !strcasecmp(playername, bugname)) {
                         strcpy(GamePathname, pathname);
                         return TRUE;
                     }
@@ -1037,10 +1104,6 @@ S32 FindPlayerFile() {
     DIR *dir;
     char pathname[ADELINE_MAX_PATH];
     char playername[MAX_SIZE_PLAYER_NAME + 1];
-    U8 *ptr;
-    S32 handle;
-    S32 wlong;
-    U8 wbyte;
 
     GetSavePath(pathname, ADELINE_MAX_PATH, NULL);
     dir = opendir(pathname);
@@ -1052,21 +1115,9 @@ S32 FindPlayerFile() {
                 struct stat st;
                 stat(pathname, &st);
                 if (S_ISREG(st.st_mode)) {
-                    handle = OpenRead(pathname);
-                    Read(handle, &wbyte, 1);             // num version
-                    Read(handle, &wlong, sizeof(wlong)); // num cube
-
-                    ptr = (U8 *)playername;
-                    do {
-                        Read(handle, &wbyte, 1);
-                        *ptr++ = wbyte;
-
-                    } while (wbyte != 0);
-
-                    Close(handle);
-
-                    if (!strcasecmp(PlayerName, playername)) {
+                    if (ReadSaveName(pathname, playername) AND !strcasecmp(PlayerName, playername)) {
                         strcpy(GamePathname, pathname);
+                        closedir(dir);
                         return TRUE;
                     }
                 }
@@ -1080,9 +1131,8 @@ S32 FindPlayerFile() {
         strcpy(playername, PlayerName);
 
         strcpy(GamePathname, pathname);
-        LoadGamePlayerName();
 
-        if (!strcasecmp(PlayerName, playername)) {
+        if (LoadGamePlayerName() AND !strcasecmp(PlayerName, playername)) {
             strcpy(PlayerName, playername);
             return TRUE;
         }
@@ -1788,9 +1838,9 @@ S32 ChoosePlayerName(S32 mess, S32 flagflip, S32 flagnew) {
         }
 
         if (FlagMenuMouse && MenuMouse_GetRefCount() > 0) {
-            MyGetInput();
+            MyGetMenuInput();
         } else if (TimerRefHR > timeranotherkey) {
-            MyGetInput();
+            MyGetMenuInput();
         }
 
         /* This loop compares MyKey against the navigation cluster directly, so
@@ -2125,7 +2175,7 @@ S32 ChoosePlayerName(S32 mess, S32 flagflip, S32 flagnew) {
                 }
 
                 while (Input & I_FIRE OR MenuKey_NumpadToNav(MyKey) == K_ENTER)
-                    MyGetInput();
+                    MyGetMenuInput();
 
                 // Non-keyboard routing: unless the last input was a physical
                 // keyboard, the player has no practical way to type a name
@@ -2184,15 +2234,21 @@ S32 ChoosePlayerName(S32 mess, S32 flagflip, S32 flagnew) {
                     break;
                 } else {
                     while (Input & I_FIRE OR MenuKey_NumpadToNav(MyKey) == K_ENTER)
-                        MyGetInput();
+                        MyGetMenuInput();
                     if (select == nb - 1)
                         strcpy(PlayerName, NewGameTxt);
                     timerdraw = 1;
                     flag = 3; // Rafraichissement ecran
                 }
             } else {
-                retval = 1;
-                break;
+                // Refused here, while the game being played is still whole
+                if (LoadGameCheck()) {
+                    retval = 1;
+                    break;
+                }
+                PlayErrorSample();
+                while (Input & I_FIRE OR MenuKey_NumpadToNav(MyKey) == K_ENTER)
+                    MyGetMenuInput();
             }
         }
     }
@@ -2289,14 +2345,96 @@ void InitShakeChoice() {
 }
 /*──────────────────────────────────────────────────────────────────────────*/
 
+// What a volume row plays while the cursor is on it, so the player hears the
+// level they set: a sound effect for 2 (samples) and 6 (master), the menu's
+// voice for 3, the menu's music for 4 (jingle) and 5 (CD). Today's Sound page
+// calls it from DrawOneChoice each frame, the new menu from its loop
+// (Options_GameSoundPreview). TRUE when it started a sound.
+S32 GameMenu_PreviewVolume(S32 type) {
+    U8 *samplePtr;
+    S32 sampleSizeBytes;
+    S32 started = FALSE;
+
+    if (SamplesEnable) {
+        switch (type) {
+        case 2: // sample volume
+        case 6: // Master volume
+            // bruitons un peu la situation (violement)
+
+            if ((TimerRefHR - TimerSample) > 35 * 20 AND !IsSamplePlaying(SampleMenu)) {
+                TimerSample = TimerRefHR;
+
+                do {
+                    SampleMenu = 0 + MyRnd(28);
+                } while (!HQR_GiveOffset(HQR_Samples, SampleMenu));
+
+                PanMenu = 20 + MyRnd(88);
+
+                HQ_MixSample(SampleMenu, 0x1000, 600, 1, PanMenu, 127);
+                started = TRUE;
+            } else if (SampleVolume != LastSampleVolume) {
+                HQ_ChangePanSample(SampleMenu, 127, PanMenu);
+                LastSampleVolume = SampleVolume;
+            }
+            break;
+
+#ifndef DEMO
+        case 3: // voice volume
+            // bruitons un peu la situation (violement)
+
+            if ((TimerRefHR - TimerSample) > 5000 AND !IsSamplePlaying(VoiceMenu)) {
+                TimerSample = TimerRefHR;
+
+                VoiceMenu = SAMPLE_VOICE_MENU + LanguageCD;
+
+                PanMenu = 20 + MyRnd(88);
+
+                samplePtr = (U8 *)GivePtrSample(VoiceMenu, &sampleSizeBytes);
+                PlaySample(samplePtr, sampleSizeBytes, VoiceMenu, 0x1000, 1, VoiceVolume, PanMenu);
+                started = TRUE;
+            } else if (VoiceVolume != LastVoiceVolume) {
+                ChangeVolumePanSample(VoiceMenu, VoiceVolume, PanMenu);
+                LastVoiceVolume = VoiceVolume;
+            }
+            break;
+#endif
+
+        case 4: // Music Volume
+            if ((TimerRefHR - TimerSample) > 1000) {
+                TimerSample = TimerRefHR;
+#ifdef CDROM
+                if (IsCDPlaying())
+                    StopMusic();
+#endif
+                PlayMusic(JINGLE_TRACK_MENU, TRUE);
+                started = TRUE;
+            }
+            break;
+
+        case 5: // CD Volume
+            if ((TimerRefHR - TimerSample) > 1000) {
+                TimerSample = TimerRefHR;
+#ifdef CDROM
+                if (IsStreamPlaying())
+                    StopMusic();
+                PlayMusic(CD_TRACK_MENU, TRUE);
+                started = TRUE;
+#endif
+            }
+            break;
+        }
+    }
+    return started;
+}
+
+/*──────────────────────────────────────────────────────────────────────────*/
+
 void DrawOneChoice(S32 x, S32 y, S32 type, S32 num, S32 select) {
     S32 x2, x0, y0, x1, y1;
     S32 dx;
     char string[256];
     S32 value;
     S32 drawslider = FALSE;
-    U8 *samplePtr;
-    S32 sampleSizeBytes;
 
     x0 = x - LargeurMenu / 2;
     x1 = x + LargeurMenu / 2;
@@ -2357,71 +2495,7 @@ void DrawOneChoice(S32 x, S32 y, S32 type, S32 num, S32 select) {
             DrawFire(y0, FIRE_SLIDER_MENU);
             Box(x2, y0, x1, y1, COUL_SELECT_MENU);
 
-            if (SamplesEnable) {
-                switch (type) {
-                case 2: // sample volume
-                case 6: // Master volume
-                    // bruitons un peu la situation (violement)
-
-                    if ((TimerRefHR - TimerSample) > 35 * 20 AND !IsSamplePlaying(SampleMenu)) {
-                        TimerSample = TimerRefHR;
-
-                        do {
-                            SampleMenu = 0 + MyRnd(28);
-                        } while (!HQR_GiveOffset(HQR_Samples, SampleMenu));
-
-                        PanMenu = 20 + MyRnd(88);
-
-                        HQ_MixSample(SampleMenu, 0x1000, 600, 1, PanMenu, 127);
-                    } else if (SampleVolume != LastSampleVolume) {
-                        HQ_ChangePanSample(SampleMenu, 127, PanMenu);
-                        LastSampleVolume = SampleVolume;
-                    }
-                    break;
-
-#ifndef DEMO
-                case 3: // voice volume
-                    // bruitons un peu la situation (violement)
-
-                    if ((TimerRefHR - TimerSample) > 5000 AND !IsSamplePlaying(VoiceMenu)) {
-                        TimerSample = TimerRefHR;
-
-                        VoiceMenu = SAMPLE_VOICE_MENU + LanguageCD;
-
-                        PanMenu = 20 + MyRnd(88);
-
-                        samplePtr = (U8 *)GivePtrSample(VoiceMenu, &sampleSizeBytes);
-                        PlaySample(samplePtr, sampleSizeBytes, VoiceMenu, 0x1000, 1, VoiceVolume, PanMenu);
-                    } else if (VoiceVolume != LastVoiceVolume) {
-                        ChangeVolumePanSample(VoiceMenu, VoiceVolume, PanMenu);
-                        LastVoiceVolume = VoiceVolume;
-                    }
-                    break;
-#endif
-
-                case 4: // Music Volume
-                    if ((TimerRefHR - TimerSample) > 1000) {
-                        TimerSample = TimerRefHR;
-#ifdef CDROM
-                        if (IsCDPlaying())
-                            StopMusic();
-#endif
-                        PlayMusic(JINGLE_TRACK_MENU, TRUE);
-                    }
-                    break;
-
-                case 5: // CD Volume
-                    if ((TimerRefHR - TimerSample) > 1000) {
-                        TimerSample = TimerRefHR;
-#ifdef CDROM
-                        if (IsStreamPlaying())
-                            StopMusic();
-                        PlayMusic(CD_TRACK_MENU, TRUE);
-#endif
-                    }
-                    break;
-                }
-            }
+            GameMenu_PreviewVolume(type);
         }
 
     } else if (select & 2) {
@@ -2699,7 +2773,64 @@ static void GameMenuApplyMouseWheelDoGameMenu(U16 *ptrmenu, S16 selected, S32 wy
 
 /* Forward decls -- defined further down in this file. */
 void BuildGameMainMenu(S32 firstloop);
+static S32 ChooseInGameMenu(S32 inGame);
 static void DrawScreenSaveNoFlip(U8 *ptr, S32 x, S32 y);
+
+/* Out of the game into the menu: the scene, as MainLoop left it in Log, becomes the
+   menu's dimmed backdrop. */
+static void ShadeSceneUnderMenu(S32 overScene) {
+    CopyScreen(Log, Screen);
+    BoxReset();
+
+    /* Under a GPU renderer: the scene's own pixels into Log and Screen for the shade
+       and the plasma bars, as on software (OptionsMenu does the same). Before the
+       menu's palette goes in. */
+    if (overScene)
+        GpuRenderer_FlattenScene(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
+
+    MemoClipWindow();
+    UnsetClipWindow();
+
+    ShadeBoxBlk(0, 0, (S32)ModeDesiredX - 1, (S32)ModeDesiredY - 1, SCREEN_SHADE_LVL);
+    // Kept as a flip, unlike the page transitions below: the menu the
+    // player just asked for is assembled behind a save-directory scan, a
+    // text-bank load and a CD track start, and dimming the scene now is
+    // the only sign the key registered while that runs.
+    BoxStaticFullflip();
+}
+
+/* Harness hook: the main game menu as Esc opens it in play (GAMEMENU.H). */
+void GameMenu_PauseCapture(const char *path) {
+    /* MainGameMenu after MainLoop returns on Esc, minus the save and the music. */
+    StopSpeak();
+    SaveTimer();
+    AffScene(AFF_ALL_NO_FLIP);
+    BackupScreen(FALSE);
+    ShadeSceneUnderMenu(TRUE);
+    if (!FadeMenu)
+        PaletteSync(PtrPalNormal);
+    /* What the window shows: a software capture converts through PtrPal, which the
+       menu leaves on the scene's palette (ChoicePalette below puts it back). */
+    PtrPal = PtrPalNormal;
+    FlagShadeMenu = TRUE;
+    InitPlasmaMenu();
+    BuildGameMainMenu(FALSE);
+    InitDial(0);
+
+    GameMenu_RequestCapture(path);
+    ChooseInGameMenu(TRUE);
+    GameMenu_RequestCapture(NULL);
+
+    /* Back to the game as Resume does. */
+    ClearPlasmaMenu();
+    ChoicePalette();
+    FlagPal = TRUE;
+    InitDial(START_FILE_ISLAND + Island);
+    RestoreClipWindow();
+    GpuRenderer_FlattenEnd(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
+    FirstTime = AFF_ALL_FLIP;
+    RestoreTimer();
+}
 
 /* Harness one-shot capture of the boot-time main game menu -- the screen a
    player sees at launch with Resume / New Game / Load / Options / Quit.
@@ -2710,7 +2841,7 @@ static void DrawScreenSaveNoFlip(U8 *ptr, S32 x, S32 y);
    capture, and call DoGameMenu directly.  The capture site inside
    DoGameMenu (added for ui menu-options) fires and returns 1000, so this
    function returns cleanly without entering MainGameMenu's outer loop. */
-void Menu_MainCapture(const char *path) {
+void GameMenu_MainCapture(const char *path) {
     char tmpFilePathScreen[ADELINE_MAX_PATH];
 
     /* Setup mirrors MainGameMenu() lines 3373-3416 minus the audio start
@@ -2732,22 +2863,26 @@ void Menu_MainCapture(const char *path) {
     BuildGameMainMenu(TRUE);
     InitDial(0);
 
-    Menu_RequestCapture(path);
-    DoGameMenu(GameMainMenu);
-    Menu_RequestCapture(NULL); /* disarm if DoGameMenu somehow exited without firing it */
+    const S32 titleWasBehind = s_titleBehind;
+    s_titleBehind = TRUE;
+    GameMenu_RequestCapture(path);
+    ChooseInGameMenu(FALSE);
+    s_titleBehind = titleWasBehind;
+    GameMenu_RequestCapture(NULL); /* disarm if DoGameMenu somehow exited without firing it */
 }
 
-/* Harness capture state — see Menu_RequestCapture() in GAMEMENU.H.  When the
+/* Harness capture state — see GameMenu_RequestCapture() in GAMEMENU.H.  When the
    path is non-empty, DoGameMenu's modal loop counts down per iteration;
-   on reaching zero it SavePNGs and returns 1000 (the "ESC" sentinel) so the
-   wrapping menu loop (OptionsMenu, MainGameMenu, ...) sees a clean exit.
+   on reaching zero it writes the settled frame (Control_ScreenshotTo) and
+   returns 1000 (the "ESC" sentinel) so the wrapping menu loop
+   (OptionsMenu, MainGameMenu, ...) sees a clean exit.
    The countdown gives the menu's fade-in and any per-frame text/sprite
    animations time to settle into a steady visual state. */
 static char s_menu_capture_path[ADELINE_MAX_PATH] = "";
 static int s_menu_capture_countdown = 0;
 static S32 s_menu_capture_matches_presented = FALSE;
 
-void Menu_RequestCapture(const char *path) {
+void GameMenu_RequestCapture(const char *path) {
     if (!path || !path[0]) {
         s_menu_capture_path[0] = '\0';
         s_menu_capture_countdown = 0;
@@ -2760,18 +2895,156 @@ void Menu_RequestCapture(const char *path) {
                                       menu fade-in and dynamic-item initial draws */
 }
 
-S32 Menu_CaptureMatchesPresented(void) {
+S32 GameMenu_CaptureMatchesPresented(void) {
     return s_menu_capture_matches_presented;
 }
 
-S32 Menu_MainOptionsCapture(const char *path) {
-    Menu_MainCapture(path);
+S32 GameMenu_TakeArmedCapture(void) {
+    /* Capture the visible frame, not the prepared offscreen page: dirty
+       rectangles must propagate every restored backdrop pixel to Phys. */
+    if (!s_menu_capture_path[0] || --s_menu_capture_countdown > 0)
+        return FALSE;
+    /* The menu pointer is drawn into Phys only. Hide it and present
+       once more so its box is cleaned from Log, or a host pointer
+       crossing the window during a run ends up in the capture. */
+    ShowMouse(false);
+    BoxUpdate();
+    /* Phys has its own geometry (ModeResX x ModeResY). The compare
+       needs Log's to be the same; save Phys as it is either way. */
+    s_menu_capture_matches_presented =
+        ModeResX == ModeDesiredX && ModeResY == ModeDesiredY &&
+        memcmp(Phys, Log, (size_t)ModeDesiredX * (size_t)ModeDesiredY) == 0;
+    /* Under a GPU backend the scene behind the menu is in the
+       offscreen target: take the frame the window showed (the BoxUpdate
+       above presented it). Failing that, compose Phys over the target:
+       Phys, as on software, since BoxClean may already have reset Log. */
+    if (GpuRenderer_ActiveBackend() != GPU_RENDERER_BACKEND_NONE) {
+        if (!Control_ScreenshotWindow(s_menu_capture_path)) {
+            Log_Warn("[control] %s: no window capture, composing Log over the target instead",
+                     s_menu_capture_path);
+            Control_ScreenshotFrom(s_menu_capture_path, (const U8 *)Phys, (U32)ModeResX, (U32)ModeResY);
+        }
+    } else /* with the new menu's letters and logo, painted over Phys as it is presented */
+        Control_ScreenshotFrom(s_menu_capture_path, (const U8 *)Phys, (U32)ModeResX, (U32)ModeResY);
+    s_menu_capture_path[0] = '\0';
+    return TRUE;
+}
+
+S32 GameMenu_MainOptionsCapture(const char *path) {
+    GameMenu_MainCapture(path);
     CopyScreen(Screen, Log);
     BoxStaticAdd(0, 0, (S32)ModeDesiredX - 1, (S32)ModeDesiredY - 1);
-    Menu_RequestCapture(path);
+    GameMenu_RequestCapture(path);
     OptionsMenu(TRUE);
-    Menu_RequestCapture(NULL);
+    GameMenu_RequestCapture(NULL);
     return s_menu_capture_matches_presented;
+}
+
+/* The 1997 menu that has the frame, for a script's `waitfor` (GameMenu_ScriptState).
+   DoGameMenu publishes its menu and its cursor for as long as it runs, and a menu it
+   opens (Options from the title) publishes its own until it returns. */
+struct T_GAMEMENU_SHOWN {
+    U16 *menu;
+    const S16 *selected;
+    S32 ready; /* past the menu's first input poll */
+    T_GAMEMENU_SHOWN *under;
+};
+static T_GAMEMENU_SHOWN *s_menuShown = NULL;
+
+struct GameMenuShownScope {
+    T_GAMEMENU_SHOWN shown;
+    GameMenuShownScope(U16 *menu, const S16 *selected) {
+        shown.menu = menu;
+        shown.selected = selected;
+        shown.ready = FALSE;
+        shown.under = s_menuShown;
+        s_menuShown = &shown;
+    }
+    ~GameMenuShownScope() { s_menuShown = shown.under; }
+};
+
+S32 GameMenu_ScriptState(S32 *isMain, char *choice, U32 cap) {
+    /* The title's attract reel runs inside the title menu's loop, but the menu is not
+       on screen while it plays. */
+    if (s_menuShown == NULL || !s_menuShown->ready || DemoSlide)
+        return 0;
+    if (isMain)
+        *isMain = s_menuShown->menu == GameMainMenu;
+    if (choice && cap) {
+        char text[256];
+        const S16 sel = *s_menuShown->selected;
+        text[0] = 0;
+        if (sel >= 0 && sel < (S16)s_menuShown->menu[1])
+            BuildCustomMenuText(s_menuShown->menu[4 + 1 + sel * 2], text);
+        snprintf(choice, cap, "%s", text);
+    }
+    return 1;
+}
+
+/* What the main game menu plays when it is left alone (DoGameMenu; the new menu's game menu
+   too, ChooseInGameMenu): the attract reel, or the demo's slides, and the menu's plate again. */
+static void PlayTitleReel(void) {
+#ifdef DEMO
+    //                                if( SlideShow() )
+    //					DemoBumper() ;
+    SlideShow();
+
+    char tmpFilePathScreen[ADELINE_MAX_PATH];
+    GetResPath(tmpFilePathScreen, ADELINE_MAX_PATH, SCREEN_HQR_NAME);
+    Image_LoadStretched(tmpFilePathScreen, Log, PCR_MENU);
+    CopyScreen(Log, Screen);
+    BoxStaticAdd(0, 0, ModeDesiredX - 1, ModeDesiredY - 1);
+
+    FlagShowEndDemo = TRUE;
+#else
+    BeginDemoSlide();
+
+    /* From the menu over a game's scene: its copy goes, as before any InitGame. */
+    GpuRenderer_FlattenEnd(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
+    InitGame(1);
+    NewCube = 193;
+
+    FlagFade = TRUE;
+
+    if (MainLoop())
+        if (SlideShow())
+            Credits(FALSE);
+
+    UnsetClipWindow();
+
+    /* The reel's own last frame fades out, or the fade below would show the picture. */
+    if (TitlePictureHidden())
+        FadeToBlack(PtrPal);
+
+    // MainLoop's render path overwrote Log with gameplay frames
+    // during the attract reel; restore the menu plate before
+    // CopyScreen / BoxReset / FadeToBlack below so the menu UI
+    // loop has the right background. Same image as the menu's
+    // own boot a few hundred lines down (BuildGameMainMenu /
+    // Image_LoadStretched into Screen + CopyScreen to Log).
+    // Affects every exit from MainLoop on the cold-start attract
+    // path: stuck-cube watchdog timeout (#176), mid-reel ESC,
+    // LM_THE_END natural reel end.
+    {
+        char tmpFilePathScreen[ADELINE_MAX_PATH];
+        GetResPath(tmpFilePathScreen, ADELINE_MAX_PATH, SCREEN_HQR_NAME);
+        Image_LoadStretched(tmpFilePathScreen, Log, PCR_MENU);
+    }
+    /* (under a GPU renderer the present shows the target through Log's index 0, and the
+       plate's black, the plasma bar's dark spots, would show the reel's last 3D frame:
+       the target is cleared black under it, as under the slideshow's stills) */
+    GpuRenderer_SetSceneClearIndex(0);
+    GpuRenderer_ClearFBO();
+
+    CopyScreen(Log, Screen);
+    BoxReset();
+#endif
+    PtrPal = PtrPalNormal;
+    if (!FlagBlackPal)
+        FadeToBlack(PtrPal);
+
+    FadeMenu = TRUE;
+    s_titleBehind = TRUE;
 }
 
 S32 DoGameMenu(U16 *ptrmenu) {
@@ -2789,6 +3062,8 @@ S32 DoGameMenu(U16 *ptrmenu) {
     InitWaitNoKey();
     InitWaitNoInput(I_JOY | I_FIRE | I_MENUS | I_ACTION);
     MenuInput_Suppress(MENU_INPUT_ALL);
+    /* Shown to a script only once the latches above have passed (see `ready`). */
+    GameMenuShownScope shownScope(ptrmenu, &selected);
 
     MenuIncrustText = NULL;
     MenuIncrustSprite = -1;
@@ -2801,7 +3076,11 @@ S32 DoGameMenu(U16 *ptrmenu) {
 
     while (TRUE) {
         ManageTime();
-        MyGetInput();
+        MyGetMenuInput();
+        /* The suppress above lifts a direction only on a poll where it is not held, so a
+           press that lands on this first poll is ignored until released. From here a
+           press counts, which is what `waitfor title` promises a script. */
+        shownScope.shown.ready = TRUE;
 
         if (FlagMenuMouse && MenuMouse_GetRefCount() > 0) {
             S32 mret = GameMenuMouseProcessDoGameMenu(ptrmenu, &selected, &flag);
@@ -2821,55 +3100,7 @@ S32 DoGameMenu(U16 *ptrmenu) {
         if (ptrmenu == GameMainMenu) {
             if ((TimerRefHR - chrono > 50 * 20 * 60)
                     OR(CheckKey(K_D) AND(CheckKey(K_SHIFT) OR CheckKey(K_SHIFT_LEFT) OR CheckKey(K_SHIFT_RIGHT)))) {
-#ifdef DEMO
-                //                                if( SlideShow() )
-                //					DemoBumper() ;
-                SlideShow();
-
-                char tmpFilePathScreen[ADELINE_MAX_PATH];
-                GetResPath(tmpFilePathScreen, ADELINE_MAX_PATH, SCREEN_HQR_NAME);
-                Image_LoadStretched(tmpFilePathScreen, Log, PCR_MENU);
-                CopyScreen(Log, Screen);
-                BoxStaticAdd(0, 0, ModeDesiredX - 1, ModeDesiredY - 1);
-
-                FlagShowEndDemo = TRUE;
-#else
-                BeginDemoSlide();
-
-                InitGame(1);
-                NewCube = 193;
-
-                FlagFade = TRUE;
-
-                if (MainLoop())
-                    if (SlideShow())
-                        Credits(FALSE);
-
-                UnsetClipWindow();
-
-                // MainLoop's render path overwrote Log with gameplay frames
-                // during the attract reel; restore the menu plate before
-                // CopyScreen / BoxReset / FadeToBlack below so the menu UI
-                // loop has the right background. Same image as the menu's
-                // own boot a few hundred lines down (BuildGameMainMenu /
-                // Image_LoadStretched into Screen + CopyScreen to Log).
-                // Affects every exit from MainLoop on the cold-start attract
-                // path: stuck-cube watchdog timeout (#176), mid-reel ESC,
-                // LM_THE_END natural reel end.
-                {
-                    char tmpFilePathScreen[ADELINE_MAX_PATH];
-                    GetResPath(tmpFilePathScreen, ADELINE_MAX_PATH, SCREEN_HQR_NAME);
-                    Image_LoadStretched(tmpFilePathScreen, Log, PCR_MENU);
-                }
-
-                CopyScreen(Log, Screen);
-                BoxReset();
-#endif
-                PtrPal = PtrPalNormal;
-                if (!FlagBlackPal)
-                    FadeToBlack(PtrPal);
-
-                FadeMenu = TRUE;
+                PlayTitleReel();
                 AsciiMode = FALSE;
                 return 9999;
             }
@@ -3079,7 +3310,7 @@ S32 DoGameMenu(U16 *ptrmenu) {
             if (ptrmenu == GameMainMenu) {
                 U8 memonumversion = NumVersion;
                 char memoplayername[256];
-                char memogamepathname[256];
+                char memogamepathname[ADELINE_MAX_PATH];
                 U8 *ptr;
 
                 strcpy(memoplayername, PlayerName);
@@ -3109,7 +3340,7 @@ S32 DoGameMenu(U16 *ptrmenu) {
 
             do {
                 DrawGameMenu(ptrmenu, TRUE);
-                MyGetInput();
+                MyGetMenuInput();
             } while (MyKey OR Input OR MenuInput_Held());
 
             flag = 0;
@@ -3172,21 +3403,7 @@ S32 DoGameMenu(U16 *ptrmenu) {
             return 1000;
         }
 
-        /* Capture the visible frame, not the prepared offscreen page: dirty
-           rectangles must propagate every restored backdrop pixel to Phys. */
-        if (s_menu_capture_path[0] && --s_menu_capture_countdown <= 0) {
-            /* The menu pointer is drawn into Phys only. Hide it and present
-               once more so its box is cleaned from Log, or a host pointer
-               crossing the window during a run ends up in the capture. */
-            ShowMouse(false);
-            BoxUpdate();
-            /* Phys has its own geometry (ModeResX x ModeResY). The compare
-               needs Log's to be the same; save Phys as it is either way. */
-            s_menu_capture_matches_presented =
-                ModeResX == ModeDesiredX && ModeResY == ModeDesiredY &&
-                memcmp(Phys, Log, (size_t)ModeDesiredX * (size_t)ModeDesiredY) == 0;
-            SavePNG(s_menu_capture_path, Phys, (S32)ModeResX, (S32)ModeResY, PtrPal);
-            s_menu_capture_path[0] = '\0';
+        if (GameMenu_TakeArmedCapture()) {
             AsciiMode = FALSE;
             return 1000;
         }
@@ -3216,13 +3433,26 @@ S32 DoGameMenu(U16 *ptrmenu) {
 /*══════════════════════════════════════════════════════════════════════════*/
 /*──────────────────────────────────────────────────────────────────────────*/
 
+// A Sound page lets the game's paused samples play while it is up, so its rows
+// can be heard, and pauses them again as it closes. Open says whether they were
+// paused, for Close.
+S32 GameMenu_SoundPageOpen(void) {
+    S32 wasPaused = (GetSamplesPausedCount() > 0);
+    if (wasPaused)
+        ResumeSamples();
+    return wasPaused;
+}
+
+void GameMenu_SoundPageClose(S32 wasPaused) {
+    if (wasPaused)
+        PauseSamples();
+}
+
 S32 GereVolumeMenu(void) {
     S32 select;
     S32 flag = 0;
 
-    S32 wasPaused = (GetSamplesPausedCount() > 0);
-    if (wasPaused)
-        ResumeSamples();
+    S32 wasPaused = GameMenu_SoundPageOpen();
 
     CopyScreen(Screen, Log);
     BoxStaticAdd(0, 0, ModeDesiredX - 1, ModeDesiredY - 1);
@@ -3257,8 +3487,7 @@ S32 GereVolumeMenu(void) {
 
     SetVolumeJingle(JingleVolume);
 
-    if (wasPaused)
-        PauseSamples();
+    GameMenu_SoundPageClose(wasPaused);
 
     CopyScreen(Screen, Log);
     BoxStaticAdd(0, 0, ModeDesiredX - 1, ModeDesiredY - 1);
@@ -3275,10 +3504,6 @@ S32 GereVolumeMenu(void) {
 S32 GereLanguageMenu(void) {
     S32 select;
     S32 flag = 0;
-
-#ifdef CDROM
-    ClampVoiceLanguage();
-#endif
 
     CopyScreen(Screen, Log);
     BoxStaticAdd(0, 0, ModeDesiredX - 1, ModeDesiredY - 1);
@@ -3323,9 +3548,9 @@ S32 GereLanguageMenu(void) {
 static void BuildResolutionMenu(void); /* defined below, near GereResolutionMenu */
 
 // Harness one-shot capture of the Display submenu. Mirrors
-// Menu_MainCapture's pattern: do the minimal setup the regular
+// GameMenu_MainCapture's pattern: do the minimal setup the regular
 // OptionsMenu → GereDisplayMenu path does (plasma init, palette, dial
-// bank), arm the shared Menu_RequestCapture countdown, drive DoGameMenu
+// bank), arm the shared GameMenu_RequestCapture countdown, drive DoGameMenu
 // directly on DisplayMenu so the capture site inside DoGameMenu fires
 // and returns 1000. Background pixels come from whatever the caller
 // (cmd_ui) put in Log/Screen — for `ui --black-bg display` that's a
@@ -3340,9 +3565,9 @@ void Display_MainCapture(const char *path) {
     PaletteSync(PtrPalNormal);
     InitDial(0);
 
-    Menu_RequestCapture(path);
+    GameMenu_RequestCapture(path);
     DoGameMenu(DisplayMenu);
-    Menu_RequestCapture(NULL); /* disarm if DoGameMenu somehow exited otherwise */
+    GameMenu_RequestCapture(NULL); /* disarm if DoGameMenu somehow exited otherwise */
 }
 
 // Harness one-shot capture of the Advanced options page, the same way.
@@ -3356,9 +3581,9 @@ void Advanced_MainCapture(const char *path) {
     PaletteSync(PtrPalNormal);
     InitDial(0);
 
-    Menu_RequestCapture(path);
+    GameMenu_RequestCapture(path);
     DoGameMenu(AdvancedOptionMenu);
-    Menu_RequestCapture(NULL);
+    GameMenu_RequestCapture(NULL);
 }
 
 // Harness one-shot capture of the Camera page, the same way.
@@ -3372,9 +3597,9 @@ void Camera_MainCapture(const char *path) {
     PaletteSync(PtrPalNormal);
     InitDial(0);
 
-    Menu_RequestCapture(path);
+    GameMenu_RequestCapture(path);
     DoGameMenu(CameraMenu);
-    Menu_RequestCapture(NULL);
+    GameMenu_RequestCapture(NULL);
 }
 
 // Harness one-shot capture of the resolution sub-page. Same shape as
@@ -3398,9 +3623,9 @@ void Resolution_MainCapture(const char *path) {
        cursor on the current row, where the blue cursor bar takes precedence). */
     ResolutionMenu[0] = 0;
 
-    Menu_RequestCapture(path);
+    GameMenu_RequestCapture(path);
     DoGameMenu(ResolutionMenu);
-    Menu_RequestCapture(NULL); /* disarm if DoGameMenu somehow exited otherwise */
+    GameMenu_RequestCapture(NULL); /* disarm if DoGameMenu somehow exited otherwise */
     /* Clear the sub-page-local statics so neither the green marker nor the
        BuildCustomMenuText range guard can affect any other menu. */
     s_menuMarkRow = -1;
@@ -3524,14 +3749,11 @@ S32 GereDisplayMenu(void) {
             break;
 
         case MENU_ID_DISPLAY_FULLSCREEN:
-            DisplayFullScreen ^= 1;
-            SetWindowFullscreen(DisplayFullScreen != FALSE);
+            GameMenu_ToggleFullscreen();
             break;
 
         case MENU_ID_DISPLAY_VSYNC:
-            DisplayVSync ^= 1;
-            ConfigFile_MarkVSyncSetThisRun();
-            Window_SetVSync(DisplayVSync);
+            GameMenu_ToggleVSync();
             break;
 
         /* Scaling shows at once, on the frame being shown. The rasterizer rows
@@ -3539,7 +3761,7 @@ S32 GereDisplayMenu(void) {
         case MENU_ID_TEXTURE_FILTER:
         case MENU_ID_DITHER_SHADING:
         case MENU_ID_PRESENT_FILTER:
-            RenderRowCycle(select);
+            RenderRowStep(select, 1);
             break;
         }
     }
@@ -3632,8 +3854,8 @@ S32 GereAdvancedOptionsMenu(void) {
             VideoFullScreen ^= 1;
             break;
 
-        case MENU_ID_RETAIL_FIXES:
-            RetailFix_MenuSelect();
+        case MENU_ID_MORE_OPTIONS: // the new menu's page (SOURCES/OPTIONS): Fix retail bugs and the rest
+            Options_RunMore();
             break;
 
         case MENU_ID_DISPLAY_TEXT:
@@ -3699,9 +3921,20 @@ S32 GereControllerMenu(void) {
 /*══════════════════════════════════════════════════════════════════════════*/
 /*──────────────────────────────────────────────────────────────────────────*/
 
+/* One menu system's last frame goes before the other's first: the backdrop, shaded as OptionsMenu
+   shades it. */
+static void RestoreMenuBackdrop(void) {
+    CopyScreen(Screen, Log);
+    if (FlagShadeMenu)
+        ShadeBoxBlk(0, 0, (S32)ModeDesiredX - 1, (S32)ModeDesiredY - 1, SCREEN_SHADE_LVL);
+    BoxStaticAdd(0, 0, (S32)ModeDesiredX - 1, (S32)ModeDesiredY - 1);
+}
+
 S32 OptionsMenu(S32 flagflip) {
     S32 select;
     S32 flag = 0;
+    S32 newMenu = MenuSystemChoice == MENU_SYSTEM_LBA2CC;
+    S32 switched = FALSE;
 
     /* Harness capture pre-pass.  The normal in-game ESC -> OptionsMenu path
        (PERSO.CPP:846) does explicit setup before OptionsMenu that the
@@ -3732,12 +3965,17 @@ S32 OptionsMenu(S32 flagflip) {
             /* Cleanroom golden — menu panel composites over solid black. */
             memset(Log, 0, (size_t)ModeDesiredX * (size_t)ModeDesiredY);
             memset(Screen, 0, (size_t)ModeDesiredX * (size_t)ModeDesiredY);
+            Control_ClearCaptureTarget();
         } else {
             AffScene(AFF_ALL_NO_FLIP);
         }
     }
 
     BackupScreen(TRUE);
+    /* From the game, under a GPU renderer: the scene's own pixels into Log and
+       Screen for the shade and the plasma bars, as on software. */
+    if (!flagflip)
+        GpuRenderer_FlattenScene(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
 
     /*        CopyScreen( Log, Screen ) ;
 
@@ -3757,11 +3995,22 @@ S32 OptionsMenu(S32 flagflip) {
     PlayMusic(CD_TRACK_MENU, TRUE);
 #endif
 
-    GameOptionMenu[1] = 6;
+    GameOptionMenu[1] = 7;
 
     MenuMouseAcquire();
 
     while (!flag) {
+        // The door to the new menu (docs/plan/MENU_PLAN.md): set up and left as this menu is.
+        // The Menu system row, which both menus have, goes from one to the other at once.
+        if (newMenu) {
+            if (!Options_Run(switched))
+                break;
+            newMenu = FALSE;
+            GameOptionMenu[0] = OPTIONS_ROW_MENU_SYSTEM;
+            RestoreMenuBackdrop();
+            WaitNoInput();
+        }
+
         select = DoGameMenu(GameOptionMenu);
 
         switch (select) // num mess
@@ -3791,6 +4040,16 @@ S32 OptionsMenu(S32 flagflip) {
         case MENU_ID_DISPLAY:
             GereDisplayMenu();
             break;
+
+        case MENU_ID_MENU_SYSTEM: {
+            const T_SETTING *decl = ConfigFile_Setting("MenuSystem");
+            if (decl != NULL) {
+                Settings_Apply(decl, MENU_SYSTEM_LBA2CC);
+                RestoreMenuBackdrop();
+                newMenu = switched = TRUE;
+            }
+            break;
+        }
         }
     }
 
@@ -3806,6 +4065,7 @@ S32 OptionsMenu(S32 flagflip) {
     } else {
         // on vient du jeu
         RestoreClipWindow();
+        GpuRenderer_FlattenEnd(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
         RestoreScreen();
     }
 
@@ -3864,24 +4124,47 @@ S32 DeleteSavedGame(void) {
 #define TIME_ZOOM_SAVE (30 * 20)
 
 /*──────────────────────────────────────────────────────────────────────────*/
-void ZoomSavedGame(S32 x, S32 y) {
-    S32 x0 = x, y0 = y, x1 = x + SCREEN_SAVE_WIDTH - 1, y1 = y + SCREEN_SAVE_HEIGHT - 1;
+static void SwapScreens(U8 *a, U8 *b) {
+    const U32 size = ModeDesiredX * ModeDesiredY;
+    for (U32 i = 0; i < size; i++) {
+        const U8 was = a[i];
+        a[i] = b[i];
+        b[i] = was;
+    }
+}
+
+static void ZoomPicture(S32 x, S32 y, S32 w, S32 h);
+void ZoomSavedGame(S32 x, S32 y) { ZoomPicture(x, y, SCREEN_SAVE_WIDTH, SCREEN_SAVE_HEIGHT); }
+
+/* From a picture w x h on screen at x, y: the new menu's is drawn larger on a large screen. */
+static void ZoomPicture(S32 x, S32 y, S32 w, S32 h) {
+    S32 x0 = x, y0 = y, x1 = x + w - 1, y1 = y + h - 1;
     S32 time, savetimer;
     S32 flag = FALSE;
+    S32 overTarget;
 
     ManageTime();
     savetimer = TimerRefHR;
 
-    CopyScreen(ScreenAux, Log); // pour cleaner le Log
+    /* Under a GPU renderer the scene is in the target, and Screen holds index 0 there, the window
+       onto it: scaled, it is a growing hole onto the scene at full size. So Screen takes the
+       scene's own pixels to scale, and index 0 shows black, as the menu around it drew it. */
+    overTarget = GpuRenderer_FlattenScene(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
+    if (overTarget) {
+        GpuRenderer_FlattenEnd(Log, NULL, (U32)ModeDesiredX, (U32)ModeDesiredY);
+        SwapScreens((U8 *)Log, (U8 *)ScreenAux); // Log's window waits there for the end
+        GpuRenderer_SetOverlayOpaqueRect(0, 0, (S32)ModeDesiredX, (S32)ModeDesiredY);
+    } else
+        CopyScreen(ScreenAux, Log); // pour cleaner le Log
 
     while (!flag) {
         ManageTime();
         time = TimerRefHR - savetimer;
 
         x0 = RegleTrois(x, 0, TIME_ZOOM_SAVE, time);
-        x1 = RegleTrois(x + SCREEN_SAVE_WIDTH - 1, (S32)ModeDesiredX - 1, TIME_ZOOM_SAVE, time);
+        x1 = RegleTrois(x + w - 1, (S32)ModeDesiredX - 1, TIME_ZOOM_SAVE, time);
         y0 = RegleTrois(y, 0, TIME_ZOOM_SAVE, time);
-        y1 = RegleTrois(y + SCREEN_SAVE_HEIGHT - 1, (S32)ModeDesiredY - 1, TIME_ZOOM_SAVE, time);
+        y1 = RegleTrois(y + h - 1, (S32)ModeDesiredY - 1, TIME_ZOOM_SAVE, time);
 
         if (x0 <= 0 OR y0 <= 0 OR x1 >= (S32)ModeDesiredX - 1 OR y1 >= (S32)ModeDesiredY - 1) {
             flag = TRUE;
@@ -3893,8 +4176,16 @@ void ZoomSavedGame(S32 x, S32 y) {
     }
 
     CopyScreen(Screen, Log);
+    Options_NothingLeft();
     PaletteSync(PtrPal);
     BoxStaticFullflip();
+
+    if (overTarget) {
+        GpuRenderer_SetOverlayOpaqueRect(0, 0, 0, 0);
+        CopyScreen(ScreenAux, Log);
+        CopyScreen(ScreenAux, Screen);
+        BoxStaticAdd(0, 0, (S32)ModeDesiredX - 1, (S32)ModeDesiredY - 1);
+    }
 }
 
 /*──────────────────────────────────────────────────────────────────────────*/
@@ -3938,22 +4229,6 @@ void DrawCadreSave(S32 x, S32 y) {
 S32 IsExistSavedGame(void) {
     // a optimiser
     return PlayerGameList((char **)BufSpeak, (char *)BufSpeak + 100000L, FALSE);
-}
-
-/*──────────────────────────────────────────────────────────────────────────*/
-S32 FirstGame = FALSE;
-
-S32 IsFirstGameLaunched(void) {
-    char tmpSaveFilePath[ADELINE_MAX_PATH];
-    if (!FirstGame) {
-        GetSavePath(tmpSaveFilePath, ADELINE_MAX_PATH, CURRENTSAVE_FILENAME);
-        if (!IsExistSavedGame()
-                AND !ExistsFileOrDir(tmpSaveFilePath)) {
-            FirstGame = TRUE;
-        }
-    }
-
-    return FirstGame;
 }
 
 /*──────────────────────────────────────────────────────────────────────────*/
@@ -4101,6 +4376,317 @@ void BuildGameMainMenu(S32 firstloop) {
 }
 
 /*──────────────────────────────────────────────────────────────────────────*/
+/* What the new menu's game menu (SOURCES/OPTIONS) asks of the game. Its rows are the ones
+   BuildGameMainMenu put in GameMainMenu, so the two menus offer the same things. The playable
+   demo lists Load and Save greyed out (DrawGameMenu); here they are not offered. */
+S32 GameMenu_Offers(S32 id) {
+#ifdef DEMO
+    if (id == 72 OR id == 73)
+        return FALSE;
+#endif
+    for (S32 n = 0; n < GameMainMenu[1]; n++)
+        if (GameMainMenu[4 + 1 + n * 2] == id)
+            return TRUE;
+    return FALSE;
+}
+
+/* A save's picture, 160x120 in the menu's palette. LoadGameScreen reads the save's
+   header into the game's own globals, so they are put back. */
+S32 GameMenu_SavePicture(const char *path, U8 *out) {
+    U8 memonumversion = NumVersion;
+    S32 memonewcube = NewCube;
+    char memoplayername[MAX_SIZE_PLAYER_NAME + 1];
+    char memogamepathname[ADELINE_MAX_PATH];
+    U8 *ptr;
+
+    strcpy(memoplayername, PlayerName);
+    strcpy(memogamepathname, GamePathname);
+
+    snprintf(GamePathname, ADELINE_MAX_PATH, "%s", path);
+    ptr = ExistsFileOrDir(GamePathname) ? LoadGameScreen() : NULL;
+    if (ptr)
+        memcpy(out, ptr, SCREEN_SAVE_WIDTH * SCREEN_SAVE_HEIGHT);
+
+    strcpy(GamePathname, memogamepathname);
+    strcpy(PlayerName, memoplayername);
+    NumVersion = memonumversion;
+    NewCube = memonewcube;
+    return ptr != NULL;
+}
+
+S32 GameMenu_CurrentPicture(U8 *out) {
+    char path[ADELINE_MAX_PATH];
+    GetSavePath(path, ADELINE_MAX_PATH, CURRENTSAVE_FILENAME);
+    return GameMenu_SavePicture(path, out);
+}
+
+/* The save chosen on Load game, for InitGame to load. One that cannot be loaded is refused here,
+   with the error sound, while the game being played is still whole. */
+S32 GameMenu_TakeSave(const char *path, const char *name) {
+    char memogamepathname[ADELINE_MAX_PATH];
+
+    strcpy(memogamepathname, GamePathname);
+    snprintf(GamePathname, ADELINE_MAX_PATH, "%s", path);
+    if (!LoadGameCheck()) {
+        strcpy(GamePathname, memogamepathname);
+        GameMenu_ErrorSound();
+        return FALSE;
+    }
+    snprintf(PlayerName, MAX_SIZE_PLAYER_NAME + 1, "%s", name);
+    return TRUE;
+}
+
+/* The save the game came from or was last saved as, in SAVELIST.H's list; -1 for none. */
+S32 GameMenu_PlayingSave(void) { return SaveList_Find(PlayerName, GamePathname); }
+
+/* Play's Save and Load keys pause the game's samples; paused, the sound would only be heard once
+   the player is back in the game. They are resumed for it, and stay so. */
+void GameMenu_ErrorSound(void) {
+    if (GetSamplesPausedCount() > 0)
+        HQ_ResumeSamples();
+    PlayErrorSample();
+}
+
+/* Save game on the new menu's page. The page draws in Log, and the game as it was is in Screen. */
+
+/* The picture a save made now would have. */
+void GameMenu_ScreenPicture(U8 *out) { SavePictureOf((U8 *)Screen, out); }
+
+/* A name typed for a new save: not another save's, not the shape of an automatic one, and not one
+   whose file the lists leave out as the autosave or the current save ("my current"). */
+S32 GameMenu_NameFree(const char *name) {
+    char memoplayername[MAX_SIZE_PLAYER_NAME + 1];
+    char memogamepathname[ADELINE_MAX_PATH];
+    char file[MAX_SIZE_PLAYER_NAME + 8];
+    S32 taken;
+
+    SaveFileStemFromName(name, file, MAX_SIZE_PLAYER_NAME + 1);
+    strcat(file, ".LBA");
+    if (strspn(name, " ") == strlen(name) OR IsDatetimeReservedShape(name) OR ade_strcasestr(file, AUTOSAVE_FILENAME) != NULL OR ade_strcasestr(file, CURRENTSAVE_FILENAME) != NULL)
+        return FALSE;
+
+    strcpy(memoplayername, PlayerName);
+    strcpy(memogamepathname, GamePathname);
+    snprintf(PlayerName, MAX_SIZE_PLAYER_NAME + 1, "%s", name);
+    taken = FindPlayerFile();
+    strcpy(PlayerName, memoplayername);
+    strcpy(GamePathname, memogamepathname);
+    return !taken;
+}
+
+/* Saves over the save called `name` at `path`, or as a new one with `path` NULL: called `name`, or
+   named automatically with `name` NULL. Saved over, a typed name stays and an automatic one is made
+   afresh. FALSE when the save failed: every save is as it was, and the game is still the one saved
+   last. */
+S32 GameMenu_Save(const char *path, const char *name) {
+    U8 memonumversion = NumVersion;
+    S32 memonewcube = NewCube;
+    U32 menutimer;
+    char memoplayername[MAX_SIZE_PLAYER_NAME + 1];
+    char memogamepathname[ADELINE_MAX_PATH];
+    S32 saved = FALSE;
+    S32 named = TRUE;
+
+    strcpy(memoplayername, PlayerName);
+    strcpy(memogamepathname, GamePathname);
+    OldGamePathname[0] = '\0';
+
+    if (name)
+        snprintf(PlayerName, MAX_SIZE_PLAYER_NAME + 1, "%s", name);
+    else
+        named = MakeAutoSaveName(PlayerName);
+    if (path AND IsDatetimeReservedShape(PlayerName))
+        RefreshAutoSaveName(path);
+    else if (path)
+        snprintf(GamePathname, ADELINE_MAX_PATH, "%s", path);
+    else if (named)
+        BuildSavePath(GamePathname, PlayerName, TRUE, NULL, FALSE);
+
+    if (named) {
+        NumVersion = NUM_VERSION | SAVE_COMPRESS;
+        CopyScreen(Screen, Log); // the save's picture is taken from Log
+        /* SaveGame turns the clock back to where the game stopped it; the menu's goes on. */
+        ManageTime();
+        menutimer = TimerRefHR;
+        saved = SaveGame(TRUE);
+        SetTimerHR(menutimer);
+        FinishSaveRename(saved);
+        UnsetClipWindow();
+    }
+
+    NumVersion = memonumversion;
+    NewCube = memonewcube;
+    if (!saved) {
+        strcpy(PlayerName, memoplayername);
+        strcpy(GamePathname, memogamepathname);
+    }
+    return saved;
+}
+
+/* How a save from the game menu went: ShowGameSaveResult's sounds, without its overlay. The
+   game's own samples were stopped as the menu opened, so none come back with them. */
+void GameMenu_SaveResultSound(S32 saved) {
+    HQ_ResumeSamples();
+    if (saved)
+        HQ_MixSample(SAMPLE_FOUND_OBJ, 0x1000, 0, 1, 64, 127);
+    else
+        PlayErrorSample();
+}
+
+/* New game would lose play no save of the player's own holds. Over a game that cannot be saved
+   just now (SavingEnable), always: Esc wrote no current save. Else when the current save, written
+   as Esc leaves play, or the autosave, written at each scene (so it is what a game over leaves),
+   is newer than every named one. By the files' times, so it holds after a restart too. A save that
+   failed leaves the file it was for as it was (SaveReplace); an empty file holds nothing. */
+S32 GameMenu_PlayUnsaved(S32 inGame) {
+    char pathname[ADELINE_MAX_PATH];
+    struct stat st;
+    struct dirent *file;
+    DIR *dir;
+    time_t played = 0;
+    S32 unsaved = TRUE;
+
+    if (inGame AND !SavingEnable)
+        return TRUE;
+
+    GetSavePath(pathname, ADELINE_MAX_PATH, CURRENTSAVE_FILENAME);
+    if (stat(pathname, &st) == 0)
+        played = st.st_mtime;
+    GetSavePath(pathname, ADELINE_MAX_PATH, AUTOSAVE_FILENAME);
+    if (stat(pathname, &st) == 0 AND st.st_mtime > played)
+        played = st.st_mtime;
+    if (!played)
+        return FALSE;
+
+    GetSavePath(pathname, ADELINE_MAX_PATH, NULL);
+    dir = opendir(pathname);
+    if (dir == NULL)
+        return TRUE;
+    while (unsaved AND(file = readdir(dir)) != NULL) {
+        if (ade_strcasestr(file->d_name, ".LBA") == NULL OR ade_strcasestr(file->d_name, AUTOSAVE_FILENAME) != NULL OR ade_strcasestr(file->d_name, CURRENTSAVE_FILENAME) != NULL)
+            continue;
+        GetSavePath(pathname, ADELINE_MAX_PATH, file->d_name);
+        if (stat(pathname, &st) == 0 AND S_ISREG(st.st_mode) AND st.st_size > 0 AND st.st_mtime >= played)
+            unsaved = FALSE;
+    }
+    closedir(dir);
+    return unsaved;
+}
+
+U8 *GameMenu_Palette(void) { return PtrPalNormal; }
+S32 GameMenu_CaptureArmed(void) { return s_menu_capture_path[0] != '\0'; }
+
+/* The menu's page is up for the first time since the screen was faded out: fade it in, as
+   DoGameMenu does once its rows are drawn. */
+void GameMenu_FadeIn(void) {
+    if (!FadeMenu)
+        return;
+    FadeToPal(PtrPalNormal);
+    FadeMenu = FALSE;
+}
+
+/* What OptionsMenu does as it closes, for Options opened as a page of the new game menu. */
+void GameMenu_OptionsLeft(void) {
+    HQ_StopSample();
+    RestartRainSample = TRUE;
+    SetDetailLevel(); // prise en compte des différentes options
+}
+
+/* The cheat codes typed on a menu, as DoGameMenu takes them: not after the reel, whose game is
+   the one still loaded. What one says, or NULL. */
+const char *GameMenu_CheatTyped(void) {
+    const char *said;
+    if (DemoSlide OR !MyKey)
+        return NULL;
+    MenuIncrustText = NULL;
+    GereCheatCode();
+    said = MenuIncrustText;
+    MenuIncrustText = NULL;
+    MenuIncrustSprite = -1;
+    return said;
+}
+
+/* The door to the new menu's game menu (docs/plan/MENU_PLAN.md): it answers as DoGameMenu
+   does, by the row's text number, 1000 for Esc and 9999 for nothing to do, and MainGameMenu
+   carries the choice out whichever menu took it. */
+static S32 ChooseInGameMenu(S32 inGame) {
+    S32 choice;
+
+    if (MenuSystemChoice != MENU_SYSTEM_LBA2CC)
+        return DoGameMenu(GameMainMenu);
+
+    AsciiMode = TRUE; // for the cheat codes
+    choice = Options_RunGameMenu(inGame);
+    AsciiMode = FALSE;
+
+    if (choice == GAME_CHOICE_REEL) {
+        PlayTitleReel();
+        return GAME_CHOICE_NONE;
+    }
+    if (choice == GAME_CHOICE_NONE) // today's menu is next, and draws no backdrop of its own
+        RestoreMenuBackdrop();
+    if (choice == GAME_CHOICE_OPTIONS) // the Menu system row: today's Options is next, on the same row
+        GameOptionMenu[0] = OPTIONS_ROW_MENU_SYSTEM;
+    WaitNoInput();
+    return choice;
+}
+
+/* The save to load was chosen on the new menu's Load game page, not in today's list. */
+static S32 s_loadFromPage = FALSE;
+
+S32 GameMenu_ChooseSaveToLoad(void) {
+    if (MenuSystemChoice != MENU_SYSTEM_LBA2CC)
+        return ChoosePlayerName(41, FALSE, FALSE);
+
+    if (FlagShadeMenu)
+        PaletteSync(PtrPalNormal);
+    MenuMouseAcquire();
+    s_loadFromPage = Options_RunLoadGame();
+    MenuMouseRelease();
+    WaitNoInput();
+    return s_loadFromPage;
+}
+
+/* Play's Save key: the new menu's Save game page, or today's list. */
+void GameMenu_SaveFromPlay(void) {
+    S32 saved = FALSE;
+
+    if (MenuSystemChoice != MENU_SYSTEM_LBA2CC) {
+        if (!ChoosePlayerName(42, FALSE, TRUE))
+            return;
+        NumVersion = NUM_VERSION | SAVE_COMPRESS;
+        CopyScreen(Screen, Log);
+        saved = SaveGame(TRUE);
+        FinishSaveRename(saved);
+    } else {
+        if (FlagShadeMenu)
+            PaletteSync(PtrPalNormal);
+        MenuMouseAcquire();
+        saved = Options_RunSaveGame();
+        MenuMouseRelease();
+        WaitNoInput();
+        if (!saved) // the page said so itself if one failed
+            return;
+    }
+    // Match the main-menu Save path: resume samples for the
+    // chime, then show "Game Saved" or "Save failed".
+    // Without it the quick-save writes silently, so a
+    // successful save looks identical to a failure.
+    HQ_ResumeSamples();
+    ShowGameSaveResult(saved);
+}
+
+/* ZoomSavedGame from where the save's picture was: on the new menu's page, or in today's list, whose
+   row is y. Asked once the game is loaded, since loading can change the screen's size. */
+void GameMenu_ZoomLoaded(S32 y) {
+    S32 x = SAVE_THUMB_X, w = SCREEN_SAVE_WIDTH, h = SCREEN_SAVE_HEIGHT;
+    if (s_loadFromPage)
+        Options_PicturePlace(&x, &y, &w, &h);
+    s_loadFromPage = FALSE;
+    ZoomPicture(x, y, w, h);
+}
+
+/*──────────────────────────────────────────────────────────────────────────*/
 
 S32 GameInProgress = FALSE;
 
@@ -4154,13 +4740,8 @@ S32 MainGameMenu(S32 load, S32 resumeInGame) {
         goto load_game;
     }
 #else
-    if (!resumeInGame AND IsFirstGameLaunched()) {
-        FlagPlayAcf = TRUE;
-        goto new_game;
-    }
-#endif
-
-#ifndef DEMO
+    /* 1997 went straight into the intro here when there was no save; a fresh install
+       opens on the menu, so its options come before its first game. */
     if (load)
         goto load_game;
 #endif
@@ -4181,9 +4762,11 @@ S32 MainGameMenu(S32 load, S32 resumeInGame) {
         firstloop = FALSE;
     } else {
         Image_LoadStretched(tmpFilePathScreen, Screen, PCR_MENU);
+        s_titleBehind = TRUE;
         CopyScreen(Screen, Log);
-        BoxStaticFullflip();
-        FadeToPal(PtrPalNormal);
+        if (!TitlePictureHidden())
+            BoxStaticFullflip();
+        FadeInTitlePicture();
 
         PtrPal = PtrPalNormal;
 
@@ -4217,6 +4800,8 @@ S32 MainGameMenu(S32 load, S32 resumeInGame) {
                 ClearPlasmaMenu(); // vire plasma menu
 
                 FlagShadeMenu = TRUE;
+                s_titleBehind = FALSE;
+                Options_NothingLeft();
 
                 /* Menu mouse is for menu UI only; do not composite it during MainLoop (gameplay). */
                 MenuMouseRelease();
@@ -4269,7 +4854,7 @@ S32 MainGameMenu(S32 load, S32 resumeInGame) {
                 // win screen with its palette, the same PtrPalNormal the menu is drawn
                 // with above; without this the composited image would present black.
                 PtrPal = PtrPalNormal;
-                FadeToPal(PtrPalNormal);
+                FadeInTitlePicture();
                 EscTimer = 0;
 #endif
                 break;
@@ -4282,18 +4867,11 @@ S32 MainGameMenu(S32 load, S32 resumeInGame) {
                 break;
             }
 
-            CopyScreen(Log, Screen);
-            BoxReset();
+            if (ret == 1) // the picture is up again, in both builds
+                s_titleBehind = TRUE;
 
-            MemoClipWindow();
-            UnsetClipWindow();
-
-            ShadeBoxBlk(0, 0, (S32)ModeDesiredX - 1, (S32)ModeDesiredY - 1, SCREEN_SHADE_LVL);
-            // Kept as a flip, unlike the page transitions below: the menu the
-            // player just asked for is assembled behind a save-directory scan, a
-            // text-bank load and a CD track start, and dimming the scene now is
-            // the only sign the key registered while that runs.
-            BoxStaticFullflip();
+            /* Not over the win screen: no scene under it. */
+            ShadeSceneUnderMenu(ret != 1);
 
             if (!FadeMenu)
                 PaletteSync(PtrPalNormal);
@@ -4318,7 +4896,7 @@ S32 MainGameMenu(S32 load, S32 resumeInGame) {
 
         //              GetMultiText( 49, PleaseWait ) ;
 
-        select = DoGameMenu(GameMainMenu);
+        select = ChooseInGameMenu(!firstloop);
         switch (select) // num mess
         {
         case 1000: // <ESC>, on reprend la partie en cours
@@ -4339,25 +4917,33 @@ S32 MainGameMenu(S32 load, S32 resumeInGame) {
 #endif
 
                 RestoreClipWindow();
+                GpuRenderer_FlattenEnd(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
                 FlagFade = FALSE;
                 gogame = TRUE;
                 RestoreTimer();
             } else {
                 GetSavePath(tmpFilePathSave, ADELINE_MAX_PATH, CURRENTSAVE_FILENAME);
-                if (ExistsFileOrDir(tmpFilePathSave)) {
+                char memogamepathname[ADELINE_MAX_PATH];
+
+                strcpy(memogamepathname, GamePathname);
+                strcpy(GamePathname, tmpFilePathSave);
+                if (!ExistsFileOrDir(tmpFilePathSave))
+                    strcpy(GamePathname, memogamepathname);
+                else if (!LoadGameCheck()) {
+                    strcpy(GamePathname, memogamepathname);
+                    PlayErrorSample();
+                } else {
                     char memoplayername[256];
-                    char memogamepathname[256];
 
                     DemoSlide = FALSE;
 
                     strcpy(memoplayername, PlayerName);
-                    strcpy(memogamepathname, GamePathname);
 
                     StopMusic();
 
                     firstloop = FALSE;
                     strcpy(PlayerName, CURRENTSAVE_NAME);
-                    strcpy(GamePathname, tmpFilePathSave);
+                    GpuRenderer_FlattenEnd(NULL, NULL, (U32)ModeDesiredX, (U32)ModeDesiredY);
                     InitGame(-1);
                     ChangeCube();
 
@@ -4396,8 +4982,10 @@ S32 MainGameMenu(S32 load, S32 resumeInGame) {
                     BoxReset(); // pas de flip
 
                     // Zoom starts from the floated preview box (must match the
-                    // SAVE_THUMB_X, 10 + UI_VCENTER_OFS draw site above).
-                    ZoomSavedGame(SAVE_THUMB_X, 10 + UI_VCENTER_OFS);
+                    // SAVE_THUMB_X, 10 + UI_VCENTER_OFS draw site above), or
+                    // the new menu's.
+                    s_loadFromPage = MenuSystemChoice == MENU_SYSTEM_LBA2CC;
+                    GameMenu_ZoomLoaded(10 + UI_VCENTER_OFS);
 
                     HQ_ResumeSamples();
                     RestoreTimer();
@@ -4420,11 +5008,11 @@ S32 MainGameMenu(S32 load, S32 resumeInGame) {
             SetDemoSaveGame(0);
             goto load_game;
 #else
-        new_game:
             firstloop = FALSE;
             strcpy(PlayerName, "");
             PtrPal = PtrPalNormal;
             StopMusic();
+            GpuRenderer_FlattenEnd(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
             InitGame(1);
             Introduction();
             HQ_StopSample();
@@ -4434,6 +5022,10 @@ S32 MainGameMenu(S32 load, S32 resumeInGame) {
             EscTimer = 0;
             break;
 #endif
+
+        case GAME_CHOICE_LOAD_TAKEN: // chosen on the new menu's Load game page
+            s_loadFromPage = TRUE;
+            goto load_game;
 
         case 72: // load
             switch (ChoosePlayerName(41, FALSE, FALSE)) {
@@ -4449,6 +5041,7 @@ S32 MainGameMenu(S32 load, S32 resumeInGame) {
                 firstloop = FALSE;
                 DemoSlide = FALSE;
                 StopMusic();
+                GpuRenderer_FlattenEnd(NULL, NULL, (U32)ModeDesiredX, (U32)ModeDesiredY);
                 InitGame(-1);
                 ChangeCube();
 
@@ -4469,7 +5062,7 @@ S32 MainGameMenu(S32 load, S32 resumeInGame) {
 
                 BoxReset(); // pas de flip
 
-                ZoomSavedGame(SAVE_THUMB_X, SAVE_THUMB_Y);
+                GameMenu_ZoomLoaded(SAVE_THUMB_Y);
 
                 HQ_ResumeSamples();
                 RestoreTimer();
@@ -4537,6 +5130,7 @@ S32 MainGameMenu(S32 load, S32 resumeInGame) {
                 firstloop = FALSE;
                 DemoSlide = FALSE;
                 StopMusic();
+                GpuRenderer_FlattenEnd(NULL, NULL, (U32)ModeDesiredX, (U32)ModeDesiredY);
                 InitGame(-1);
                 ChangeCube();
 
@@ -4932,7 +5526,14 @@ void Credits(S32 mode) {
     Console_SetSlideShowActive(1);
 
     GetResPath(tmpFilePath, ADELINE_MAX_PATH, CREDITS_HQR_NAME);
+    /* The credits draw their models with the Z-buffered fillers in a loop of
+       their own. Under a GPU renderer those go to the software fillers too,
+       into Log with the rest of the credits, over a black target. */
+    GpuRenderer_SetSoftwarePolys(1);
+    GpuRenderer_SetSceneClearIndex(0);
+    GpuRenderer_ClearFBO();
     GamePlayCredits(tmpFilePath, mode);
+    GpuRenderer_SetSoftwarePolys(0);
 
     Console_SetSlideShowActive(0);
 
@@ -4982,7 +5583,7 @@ void Credits(S32 mode) {
 
 /* Harness capture state — see SlideShow_RequestCapture() in GAMEMENU.H. When
    armed, SlideShow's main loop breaks out after the first frame's Dial returns
-   (Dial itself does the SavePNG via Dial_RequestCapture, which we arm
+   (Dial itself does the frame write via Dial_RequestCapture, which we arm
    alongside this flag). Same compose pattern as Menu_*Capture / Inv_*Capture. */
 static int s_slideshow_capture_active = 0;
 
@@ -4993,7 +5594,7 @@ void SlideShow_RequestCapture(const char *path) {
         return;
     }
     s_slideshow_capture_active = 1;
-    /* The actual SavePNG happens inside Dial's typewriter loop — same hook
+    /* The actual frame write happens inside Dial's typewriter loop — same hook
        used by `ui dialog`. We just need to break out of the slideshow loop
        after that fires so the harness doesn't iterate the remaining shots. */
     Dial_RequestCapture(path);
@@ -5030,6 +5631,10 @@ S32 SlideShow(void) {
     /* Prevent opening console during slideshow frames (no stable gameplay buffers/callback flow there). */
     Console_SetSlideShowActive(1);
     Bulle = FALSE;
+    /* (under a GPU renderer the present shows the target through Log's index 0, and the stills' black would show the last 3D frame: the
+       target is cleared black under them, as the credits clear it; the game draws the next frame whole after) */
+    GpuRenderer_SetSceneClearIndex(0);
+    GpuRenderer_ClearFBO();
 
     /* The slideshow renders centred 4:3 PCX stills with story text on top.
        Setting Dial_Letterbox keeps the dialog box inside the picture's 4:3
@@ -5057,8 +5662,9 @@ S32 SlideShow(void) {
 
         // charge image — clear to black first so widescreen sidebars don't keep
         // stale pixels (FadeToBlack only fades the palette). No-op at 640x480.
+        // Fitted to the frame or at its own size (PictureSize, #429).
         memset(Log, 0, (size_t)ModeDesiredX * (size_t)ModeDesiredY);
-        Image_LoadCentered(tmpScrshotFilePath, Log, (n * 2));
+        Image_LoadFitted(tmpScrshotFilePath, Log, (n * 2), PictureSize);
 
         // on peut pas afficher le logo LBA2 car il est dans la palette
         // du jeu
@@ -5066,8 +5672,8 @@ S32 SlideShow(void) {
 
         Dial(START_SLIDESHOW_TEXT + n, FALSE);
 
-        /* Harness: SlideShow_RequestCapture arms a one-shot SavePNG in Dial
-           above. After it fires, exit cleanly without iterating remaining
+        /* Harness: SlideShow_RequestCapture arms a one-shot frame write in
+           Dial above. After it fires, exit cleanly without iterating remaining
            shots so the harness's --exit can finish promptly. */
         if (s_slideshow_capture_active) {
             s_slideshow_capture_active = 0;
@@ -5128,6 +5734,7 @@ S32 SlideShow(void) {
     /* Restore normal console availability once slideshow exits. */
     Console_SetSlideShowActive(0);
     Dial_Letterbox = memoDialLetterbox;
+    Renderer_OweRedraw();
     return ret;
 }
 
@@ -5539,6 +6146,11 @@ void EffectPcx(U8 numpcx, U8 *screen, U8 effect, U8 flagbcl) {
     if (!FlagFade)
         FadeToBlackAndSamples(PtrPal);
 
+    /* (under a GPU renderer the present shows the target through Log's index 0, and the picture's black would show the last 3D frame: the
+       target is cleared black under it, as the credits clear it; the game draws the next frame whole after) */
+    GpuRenderer_SetSceneClearIndex(0);
+    GpuRenderer_ClearFBO();
+
     BoxReset(); // pour virer les boites de la scene
 
     // charge palette qui se trouve derriere dans le .HQR
@@ -5548,12 +6160,14 @@ void EffectPcx(U8 numpcx, U8 *screen, U8 effect, U8 flagbcl) {
 
     switch (effect) {
     case PCX_FADE:
-        /* Clear the whole framebuffer to black first: Image_LoadCentered only
-           writes the centred 640x480 region, so at widescreen the sidebars
-           keep stale pixels that FadeToPal then re-indexes under the PCX
-           palette (garbage margins). No-op at 640x480 — the image fills it. */
+        /* Clear the whole framebuffer to black first: Image_LoadFitted only
+           writes the picture's rectangle, so at widescreen the bars keep
+           stale pixels that FadeToPal then re-indexes under the PCX palette
+           (garbage margins). No-op at 640x480 — the image fills it. The
+           picture is fitted to the frame, or left at its own size
+           (PictureSize, #429). */
         memset(Log, 0, (size_t)ModeDesiredX * (size_t)ModeDesiredY);
-        if (!Image_LoadCentered(tmpFilePath, Log, numpcx))
+        if (!Image_LoadFitted(tmpFilePath, Log, numpcx, PictureSize))
             TheEndCheckFile(tmpFilePath);
 
         BoxStaticFullflip();
@@ -5561,45 +6175,54 @@ void EffectPcx(U8 numpcx, U8 *screen, U8 effect, U8 flagbcl) {
         break;
 
     case PCX_V_SHADE: {
-        /* Venetian-blind reveal: load the PCX into <screen> with centering +
-           proper stride, then copy bands of rows from <screen> to Log row by
-           row to animate the reveal. CopyBlock src/dst coords are shifted by
-           the centering offsets so the reveal lines up with the centred PCX
-           content; the sidebars stay whatever was already in Log. */
-        S32 x, y;
-        const S32 xOff = ((S32)ModeDesiredX - IMAGE_AUTHORED_WIDTH) / 2;
-        const S32 yOff = ((S32)ModeDesiredY - IMAGE_AUTHORED_HEIGHT) / 2;
+        /* Venetian-blind reveal: load the PCX into <screen> where the picture
+           goes (Image_LoadFitted: fitted to the frame or at its own size, as
+           in PCX_FADE), then copy bands of rows from <screen> to Log row by
+           row to animate the reveal. CopyBlock src/dst coords are the
+           picture's rectangle, so the reveal lines up with it; the bars stay
+           whatever was already in Log. */
+        S32 sy, r, top, next;
+        int picW, picH, xOff, yOff;
 
-        if (!Image_LoadCentered(tmpFilePath, screen, numpcx))
+        Video_ComputePictureRect((int)ModeDesiredX, (int)ModeDesiredY, (int)PictureSize, &picW, &picH, &xOff, &yOff);
+        if (!Image_LoadFitted(tmpFilePath, screen, numpcx, PictureSize))
             TheEndCheckFile(tmpFilePath);
 
         PaletteSync(PalettePcx);
 
-        /* The reveal below only copies the centred PCX region from <screen>
-           into Log, so clear Log to black first or the widescreen sidebars
-           show stale pixels under the new palette. At 640x480 the final frame
+        /* The reveal below only copies the picture's region from <screen>
+           into Log, so clear Log to black first or the widescreen bars show
+           stale pixels under the new palette. At 640x480 the final frame
            is unchanged (the reveal fills the whole frame); the un-revealed
            bands now wipe in from black instead of the previous frame. */
         memset(Log, 0, (size_t)ModeDesiredX * (size_t)ModeDesiredY);
 
         /* Each step below marks from its band down to the bottom of the
-           frame, so on frames taller than 480 lines the rows above the image
+           frame, so on frames taller than the picture the rows above it
            would never reach the screen and keep the previous scene. Mark
            them once; the first BoxUpdate presents them black. */
         if (yOff > 0)
             BoxStaticAdd(0, 0, (S32)ModeDesiredX - 1, yOff - 1);
 
-        for (y = 0; y <= IMAGE_AUTHORED_HEIGHT - 1; y++) {
-            CopyBlock(xOff, yOff + y, xOff + IMAGE_AUTHORED_WIDTH - 1, yOff + y + 4,
-                      screen, xOff, yOff + y, Log);
-            y += 5;
+        /* The original's 80 steps, one per 6 rows of the 640x480 picture,
+           whatever its size on screen, so the reveal takes as long: each
+           step copies its band's rows [top, next) and smears the band's last
+           row down the rest of the picture. At the picture's own size that is
+           the original's copy of rows y..y+4 and smear of row y+5 from itself
+           down, frame for frame. */
+        for (sy = 0; sy < IMAGE_AUTHORED_HEIGHT; sy += 6) {
+            top = sy * picH / IMAGE_AUTHORED_HEIGHT;
+            next = (sy + 6) * picH / IMAGE_AUTHORED_HEIGHT;
+            if (next > picH)
+                next = picH;
 
-            for (x = y; x <= IMAGE_AUTHORED_HEIGHT - 1; x++) {
-                CopyBlock(xOff, yOff + y, xOff + IMAGE_AUTHORED_WIDTH - 1, yOff + y,
-                          screen, xOff, yOff + x, Log);
+            if (next > top) {
+                CopyBlock(xOff, yOff + top, xOff + picW - 1, yOff + next - 1, screen, xOff, yOff + top, Log);
+                for (r = next; r < picH; r++)
+                    CopyBlock(xOff, yOff + next - 1, xOff + picW - 1, yOff + next - 1, screen, xOff, yOff + r, Log);
             }
 
-            BoxStaticAdd(0, yOff + y - 5, (S32)ModeDesiredX - 1, (S32)ModeDesiredY - 1);
+            BoxStaticAdd(0, yOff + top, (S32)ModeDesiredX - 1, (S32)ModeDesiredY - 1);
             WaitVideoSync();
             BoxUpdate();
         }
@@ -5616,6 +6239,7 @@ void EffectPcx(U8 numpcx, U8 *screen, U8 effect, U8 flagbcl) {
     } else
         RestoreTimer();
 
+    Renderer_OweRedraw();
     Dial_Letterbox = memoDialLetterbox;
 }
 
@@ -5673,6 +6297,7 @@ void EffectPcxMess(U8 numpcx, U8 *screen, U8 effect, S32 mess) {
 /*──────────────────────────────────────────────────────────────────────────*/
 
 void Introduction(void) {
+    FlagPlayAcf = TRUE; // no give or savebug under it (CONSOLE_CMD.CPP)
     PlayAcf("INTRO");
     FlagPlayAcf = FALSE;
 }

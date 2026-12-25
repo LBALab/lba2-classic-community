@@ -21,7 +21,7 @@ struct T_SETTING; /* SETTINGS.H; a pointer to a table needs no more */
  * the smoothing state directly; that state stays private to the .CPP. */
 
 /* Per-frame update, exterior only. Spring-arm zoom, lazy orbit and pan drift,
- * HD recompose, terrain occlusion clearance, and the manual-override fade. */
+ * terrain occlusion clearance, and the manual-override fade. */
 extern void UpdateFollowCameraExt(void);
 
 /* A scene change has put the hero in a new outdoor scene and the camera has to
@@ -254,6 +254,11 @@ extern void FollowCamIsoShotTookView(void);
  * true for a single frame, however long the hero stays in the box. */
 extern S32 FollowCamInShotBox;
 
+/* The mouse and the right stick turn the camera left and right the other way. Up and down are
+ * MouseCameraInvertY and GamepadCameraInvertY, C_EXTERN.H. */
+extern S32 MouseCameraInvertX;
+extern S32 GamepadCameraInvertX;
+
 /* Settings. Read from the cfg by ReadConfigFile and written back by
  * WriteConfigFile (both PERSO.CPP); most are also console cvars. Defaults in
  * FOLLOWCAM_CFG.H. */
@@ -266,11 +271,6 @@ extern S32 FollowCamSceneCarry;           /* start behind the hero in a new outd
 extern S32 FollowCamZoneSkip;             /* leave latching camera zones unfired while the player steers (cvar cam_zone_skip) */
 extern S32 FollowCamObstruct;             /* eased obstruction clearance in place of the classic search (cvar cam_obstruct) */
 extern S32 FollowCamObstructHurryDivisor; /* cam_obstruct: ease divisor while the hero is hidden (cvar cam_obstruct_hurry) */
-extern S32 FollowCamHDRecompose;          /* pull-in+steepen recompose at tall render heights (1=on) */
-extern S32 FollowCamHDExcessCap;          /* cap on the recompose kExcess so tall res converges (0 = no cap) */
-extern S32 FollowCamHDPitchGain;          /* HD recompose pitch gain (AlphaCam units per 1.0 of k-1) */
-extern S32 FollowCamHDDistGain;           /* HD recompose distance pull (% boom per 1.0 of k-1) */
-extern S32 FollowCamHDLeanGain;           /* HD recompose forward-lean cut (% per 1.0 of k-1) */
 extern S32 FollowCamGround;               /* smooth terrain ground-clearance lift (1=on) */
 extern S32 FollowCamGroundClearance;      /* keep the eye this far above the ground under it */
 extern S32 FollowCamManualHoldFrames;     /* manual-override hold length (cvar cam_manual_hold) */
@@ -313,5 +313,10 @@ extern const T_SETTING *FollowCam_Settings(S32 *count);
  * variable to expose it. */
 extern void FollowCam_RegisterCvars(void);
 extern void FollowCam_RegisterCommands(void);
+
+/* The i-th of the values the Auto camera keeps between frames that a savegame does not hold
+ * and a load does not set, or NULL past the last. The first frame after a load is eased from
+ * them, so a session recording carries them (CONTROL.CPP, `state.camera`). */
+extern S32 *FollowCam_UnsavedState(S32 i);
 
 #endif /* FOLLOWCAM_H */

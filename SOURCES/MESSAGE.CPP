@@ -19,11 +19,13 @@
 #include "INPUT.H"
 
 #include <FILEIO/SAVEPNG.H>
+#include <GPU/GPURENDERER.H> /* GpuRenderer_FlattenScene: the dialogue over a GPU scene */
 #include <SYSTEM/LE.H>
 #include <SVGA/SCREEN.H>
 #include <SVGA/VIDEO.H>
 #include "DIRECTORIES.H"
 #include "UI_LAYOUT.H" /* UI_VCENTER_OFS, UI_VBOTTOM_OFS */
+#include "VIDEO_FIT.H" /* Video_ComputePictureRect: a fitted picture's box, which the text keeps to */
 #include <SYSTEM/KEYBOARD_KEYS.H>
 #include <SYSTEM/LOG.H>
 #include <SYSTEM/STRING.H>
@@ -132,21 +134,36 @@ S32 Dial_Letterbox = 0;
 /* See MESSAGE.H. Test-only override for GereFlagDial. */
 S32 Dial_ForceFlag = 0;
 
-/* Horizontal inset to apply when Dial_Letterbox is set: half the gap between
-   the framebuffer's width and the authored 640 px PCX width. Zero at 640. */
+/* Horizontal inset to apply when Dial_Letterbox is set: the left edge of the
+   picture, wherever it was put (Image_LoadFitted, by PictureSize).
+   At original size, half the gap between the framebuffer's width and the
+   authored 640 px PCX width; fitted to the screen (#429), the fitted picture's
+   pillarbox, which the frame's width or height decides. Zero at 640x480 either
+   way. */
 static S32 DialLetterboxInset(void) {
-    return Dial_Letterbox ? UI_HCANVAS_OFS : 0;
+    int w, h, x0, y0;
+
+    if (!Dial_Letterbox)
+        return 0;
+    Video_ComputePictureRect((int)ModeDesiredX, (int)ModeDesiredY, (int)PictureSize, &w, &h, &x0, &y0);
+    return (S32)x0;
 }
 
-/* Vertical twin of DialLetterboxInset (== UI_VCENTER_OFS when letterboxed):
-   half the gap between the framebuffer height and the authored 480 px PCX
-   height. Matches Image_LoadCentered's yOffset so the dialog box stays inside
-   the centred picture instead of spilling into the black letterbox bars on a
-   taller framebuffer (e.g. the end-game story text over its backdrop). Zero at
-   480 and during normal (non-letterboxed) gameplay, so the bottom-anchored
-   play dialogue is unchanged. */
+/* Vertical twin of DialLetterboxInset: the top of the picture. At original
+   size (== UI_VCENTER_OFS) half the gap between the framebuffer height and the
+   authored 480 px PCX height, Image_LoadCentered's yOffset; fitted, the fitted
+   picture's letterbox. Either way the dialog box stays inside the picture
+   instead of spilling into the black bars on a taller framebuffer (e.g. the
+   end-game story text over its backdrop). Zero at 480 and during normal
+   (non-letterboxed) gameplay, so the bottom-anchored play dialogue is
+   unchanged. */
 static S32 DialLetterboxInsetY(void) {
-    return Dial_Letterbox ? UI_VCENTER_OFS : 0;
+    int w, h, x0, y0;
+
+    if (!Dial_Letterbox)
+        return 0;
+    Video_ComputePictureRect((int)ModeDesiredX, (int)ModeDesiredY, (int)PictureSize, &w, &h, &x0, &y0);
+    return (S32)y0;
 }
 
 static char BufLine[256];
@@ -261,6 +278,11 @@ S32 LanguageCD = 0; // English, i.e. TabLanguage[0]
 S32 NbFileOnHD = 0; // No File for the moment
 S32 MaxVoice = 0;
 
+/* The voice languages: ListLanguage's first three, the only ones the game was voiced in. */
+#define VOICE_LANGUAGES 3
+static U32 VoicesPresent = 0;  // a bit per voice language with a bank in this copy
+static S32 VoicesNone = FALSE; // the player chose no voices (VoicesChosenNone)
+
 #endif
 //-----------------------------------------------------------------------------
 
@@ -364,6 +386,32 @@ static S32 FindLanguage(const char *name) {
     return -1;
 }
 
+#ifdef CDROM
+/* A voice language is present when its GAM bank opens through the file layer, from the
+   install's VOX folder or a mounted disc image alike. Every voiced copy has a GAM bank per
+   language it was voiced in (EN_GAM.VOX ...), and the island banks with it. */
+static void FindVoiceLanguages(void) {
+    char fileName[ADELINE_MAX_PATH];
+    char path[ADELINE_MAX_PATH];
+    VoicesPresent = 0;
+    for (S32 n = 0; n < VOICE_LANGUAGES; n++) {
+        snprintf(fileName, ADELINE_MAX_PATH, "%s%s%s", ListLanguage[n], ListFileText[START_FILE_ISLAND - 1], EXT_VOX);
+        GetVoicePath(path, ADELINE_MAX_PATH, fileName);
+        if (FileSize(path) > 0)
+            VoicesPresent |= 1u << n;
+    }
+    Log_Info("Voices in this copy: %s%s%s%s", (VoicesPresent & 1u) ? "EN " : "", (VoicesPresent & 2u) ? "FR " : "",
+             (VoicesPresent & 4u) ? "DE " : "", VoicesPresent ? "" : "none");
+}
+
+static S32 FirstVoiceLanguage(void) {
+    for (S32 n = 0; n < VOICE_LANGUAGES; n++)
+        if (VoiceLanguagePresent(n))
+            return n;
+    return 0;
+}
+#endif
+
 void InitLanguage() {
     char string[256];
     S32 n;
@@ -390,18 +438,29 @@ void InitLanguage() {
 #ifdef CDROM
     // Attention: Voix toujours Valides !!!
     strcpy(string, DefFileBufferReadStringDefault("LanguageCD", TabLanguage[0]));
+    FindVoiceLanguages();
 
-    /* No usable voice language means no speech: there is no VOX prefix to pick
-       (ListLanguage is indexed by this), so it cannot be guessed. An empty
-       LanguageCD is how a release with no voices installed says so, and stays
-       silent; anything else non-empty is a config error worth reporting. */
+    /* None, or an empty LanguageCD (how a release with no voices installed says so),
+       means no voices; a 1997 lba2.cfg takes None too. Any other name speaks: a language
+       this copy has no voices for (French voices on the US CD, from a cfg carried over),
+       or a name not recognised, speaks the first language the copy has instead. */
     n = FindLanguage(string);
-    FlagSpeak = (n >= 0);
-    if (n >= 0) {
+    VoicesNone = (string[0] == '\0' || !strcasecmp(string, "None"));
+    if (!VoicesNone) {
+        if (n < 0) {
+            n = FirstVoiceLanguage();
+            if (VoiceLanguagesPresentCount() > 0)
+                Log_Warn("LanguageCD '%s' not recognised, using %s", string, TabLanguage[n]);
+            else
+                Log_Warn("LanguageCD '%s' not recognised, and this copy has no voices", string);
+        } else if (!VoiceLanguagePresent(n) && VoiceLanguagesPresentCount() > 0) {
+            Log_Warn("LanguageCD '%s' has no voices in this copy, using %s", string,
+                     TabLanguage[FirstVoiceLanguage()]);
+            n = FirstVoiceLanguage();
+        }
         LanguageCD = n;
-    } else if (string[0] != '\0') {
-        Log_Warn("LanguageCD '%s' not recognised, no speech", string);
     }
+    FlagSpeak = !VoicesNone && VoiceLanguagePresent(LanguageCD);
 
     if (!SamplesEnable)
         FlagSpeak = FALSE; // No Sound PC
@@ -434,10 +493,81 @@ const char *GetLanguageName(S32 language) {
     return TabLanguage[language];
 }
 
+/*-------------------------------------------------------------------------*/
+void StepTextLanguage(S32 step) {
+    const S32 count = GetLanguageCount();
+
+    if (count <= 0) {
+        return;
+    }
+
+    Language += step;
+    if (Language < 0)
+        Language = count - 1;
+    if (Language >= count)
+        Language = 0;
+
+    ReloadMultiTextFile(0);
+}
+
 #ifdef CDROM
 /*-------------------------------------------------------------------------*/
 S32 GetVoiceLanguageCount(void) {
-    return 3;
+    return VOICE_LANGUAGES;
+}
+
+/*-------------------------------------------------------------------------*/
+S32 VoiceLanguagePresent(S32 language) {
+    return language >= 0 && language < VOICE_LANGUAGES && (VoicesPresent & (1u << language)) != 0;
+}
+
+S32 VoiceLanguagesPresentCount(void) {
+    S32 count = 0;
+    for (S32 n = 0; n < VOICE_LANGUAGES; n++)
+        count += VoiceLanguagePresent(n) ? 1 : 0;
+    return count;
+}
+
+S32 VoicesChosenNone(void) {
+    return VoicesNone;
+}
+
+S32 VoiceChoice(void) {
+    S32 at = 0;
+    for (S32 n = 0; n < VOICE_LANGUAGES; n++) {
+        if (!VoiceLanguagePresent(n))
+            continue;
+        if (!VoicesNone && n == LanguageCD)
+            return at;
+        at++;
+    }
+    return at; // None, after the languages
+}
+
+void StepVoiceLanguage(S32 step) {
+    S32 choices[VOICE_LANGUAGES + 1];
+    S32 count = 0;
+    for (S32 n = 0; n < VOICE_LANGUAGES; n++)
+        if (VoiceLanguagePresent(n))
+            choices[count++] = n;
+    choices[count++] = -1; // None
+    S32 at = VoiceChoice();
+    if (at >= count)
+        at = count - 1;
+    at = ((at + step) % count + count) % count;
+    if (choices[at] < 0) {
+        VoicesNone = TRUE;
+        FlagSpeak = FALSE;
+        FlagDisplayText = TRUE; // with no speech, the text is the dialogue
+    } else {
+        VoicesNone = FALSE;
+        LanguageCD = choices[at];
+        FlagSpeak = SamplesEnable;
+    }
+}
+
+const char *VoiceLanguageConfigName(void) {
+    return VoicesNone ? "None" : GetLanguageName(LanguageCD);
 }
 #endif
 
@@ -1788,8 +1918,9 @@ void GetNextLine() {
     if (NbSpace)
         NbSpace--; // Ne doit jamais arrive :-]
 
-    if ((*PtDial != 0)  // Derniere Ligne ou Ligne seule
-        AND(flag == 1)) // Pas tout le temps, c'est a c...
+    if ((*PtDial != 0) // Derniere Ligne ou Ligne seule
+        AND(flag == 1) // Pas tout le temps, c'est a c...
+        AND NbSpace)   // one word, in a narrow box: no space to widen
     {
         dx = DialMaxSize - SizeLine;
         dd = dx / NbSpace;
@@ -2027,6 +2158,35 @@ void ClearWhoSpeak() {
 static char s_dial_capture_path[ADELINE_MAX_PATH] = "";
 static int s_dial_capture_countdown = 0;
 
+/* The dialogue that has the frame, for Dial_ScriptState. Dial and MyDial count
+   themselves open for as long as they run, and say when a page waits for a key. */
+static S32 s_dial_open = 0;
+static S32 s_dial_waiting = 0;
+
+struct DialOpenScope {
+    S32 waiting;
+    DialOpenScope() : waiting(s_dial_waiting) {
+        s_dial_open++;
+        s_dial_waiting = FALSE;
+    }
+    ~DialOpenScope() {
+        s_dial_open--;
+        s_dial_waiting = waiting;
+    }
+};
+
+/* Around a wait for the player's key, once the keys that were down are up. */
+struct DialWaitScope {
+    DialWaitScope() { s_dial_waiting = TRUE; }
+    ~DialWaitScope() { s_dial_waiting = FALSE; }
+};
+
+S32 Dial_ScriptState(void) {
+    if (!s_dial_open || DemoSlide)
+        return 0;
+    return s_dial_waiting ? 2 : 1;
+}
+
 void SpeakAnimation() {
     S32 saveyclip;
 
@@ -2049,6 +2209,10 @@ void SpeakAnimation() {
             size_t bytes = (size_t)ModeDesiredX * (size_t)Dial_Y0;
             memset(Log, 0, bytes);
             memset(Screen, 0, bytes);
+            /* Full-screen, unlike the memsets above: the composed capture
+               reads the offscreen target, which is black behind the strip
+               below Dial_Y0 as well. */
+            Control_ClearCaptureTarget();
         } else {
             AffScene(AFF_OBJETS_NO_FLIP);
         }
@@ -2081,8 +2245,9 @@ void SpeakAnimation() {
 /* Harness capture state — definitions hoisted above SpeakAnimation; see the
    forward declarations there. The state machine: when the path is non-empty,
    Dial's typewriter loop counts down per iteration; on reaching zero it
-   SavePNGs and sets flagabort so Dial exits cleanly without waiting for
-   input. The countdown lets the typewriter draw substantial text before the
+   writes the settled frame (Control_ScreenshotTo) and sets flagabort so
+   Dial exits cleanly without waiting for input. The countdown lets the
+   typewriter draw substantial text before the
    snapshot — ~1 game-second at fixed-dt 16 is enough for most LBA2 dialogue
    lines. We don't gate on ret==0/2 because that fires the moment NextDialCar
    returns "page break" or "done", which on short or empty texts can be the
@@ -2102,6 +2267,7 @@ void Dial_RequestCapture(const char *path) {
 void Dial(S32 text, S32 drawscene) {
     S32 ret = 0;
     S32 flagabort = 0;
+    DialOpenScope openScope;
 
 #ifndef COMPILATOR
     if (Control_IsVerbose())
@@ -2147,6 +2313,7 @@ void Dial(S32 text, S32 drawscene) {
         /* Cleanroom golden — dialog box composites over solid black. */
         memset(Log, 0, (size_t)ModeDesiredX * (size_t)ModeDesiredY);
         memset(Screen, 0, (size_t)ModeDesiredX * (size_t)ModeDesiredY);
+        Control_ClearCaptureTarget();
     } else if (FirstTime == AFF_ALL_FLIP) {
         AffScene(AFF_ALL_FLIP);
     } else if (!(FlagDial & (DIAL_BIG | DIAL_FUL | DIAL_EXP | DIAL_DEM))) {
@@ -2199,6 +2366,11 @@ void Dial(S32 text, S32 drawscene) {
 
     InitWhoSpeak(NumObjDial);
 
+    /* Under a GPU renderer the box shades and the text's shadow strokes need
+       the scene's own pixels in Log, as on software (after the backup, which
+       keeps the window onto the target for the restore below). */
+    GpuRenderer_FlattenScene(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
+
     OpenDial(text);
 
     while (TRUE) {
@@ -2207,15 +2379,17 @@ void Dial(S32 text, S32 drawscene) {
         TestSpeak();
         SpeakAnimation();
 
-        /* Harness one-shot capture.  Read Log (back buffer), not Screen --
-           Dial's typewriter renders into Log via the dialogue compositor
-           and SpeakAnimation's BoxUpdate flushes a subset to Screen; the
-           full bubble + portrait + text live in Log.  Countdown-driven so
-           the typewriter has time to draw substantial text. */
+        /* Harness one-shot capture.  The frame's Log half comes from the
+           back buffer, not Screen -- Dial's typewriter renders into Log via
+           the dialogue compositor and SpeakAnimation's BoxUpdate flushes a
+           subset to Screen; the full bubble + portrait + text live in Log.
+           Under a GPU backend Control_ScreenshotTo composes the offscreen
+           target behind it, so the capture carries the scene too.
+           Countdown-driven so the typewriter has time to draw substantial
+           text. */
         if (s_dial_capture_path[0]) {
             if (--s_dial_capture_countdown <= 0 || ret == 0 || ret == 2) {
-                SavePNG(s_dial_capture_path, Log, (S32)ModeDesiredX,
-                        (S32)ModeDesiredY, PtrPal);
+                Control_ScreenshotTo(s_dial_capture_path);
                 s_dial_capture_path[0] = '\0';
                 flagabort = 1;
                 break;
@@ -2236,11 +2410,13 @@ void Dial(S32 text, S32 drawscene) {
                                         AND !MyKey AND !Input) {
                     SpeakAnimation();
                 }
-            } else
+            } else {
+                DialWaitScope waitScope;
                 while (!MyKey AND !Input) {
                     TestSpeak(); // Tu appuies ?
                     SpeakAnimation();
                 }
+            }
 
             DialNbLine = 0;
         }
@@ -2278,10 +2454,12 @@ void Dial(S32 text, S32 drawscene) {
                                     AND !MyKey AND !Input) {
                 SpeakAnimation();
             }
-        } else
+        } else {
+            DialWaitScope waitScope;
             while (!MyKey AND !Input) {
                 SpeakAnimation();
             }
+        }
     }
 
     RestoreClip();
@@ -2289,6 +2467,8 @@ void Dial(S32 text, S32 drawscene) {
     ClearWhoSpeak();
 
     FlagAnimWhoSpeak = FALSE; // Cela pose-t-il un probleme ??
+
+    GpuRenderer_FlattenEnd(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
 
     //----- remplace le RestoreScreen pour le CinemaMode (c crade !)
     if (drawscene) {
@@ -2314,6 +2494,7 @@ S32 MyDial(S32 nummess) // attends une touche si autre page sinon continue
     //      S32     memoflagdisplaytext ;
     S32 dialstat = 1;
     S32 esc = FALSE;
+    DialOpenScope openScope;
 
 #ifndef LBA_EDITOR
     ClearIncrusts(INCRUST_SYS_TEXT);
@@ -2329,6 +2510,7 @@ S32 MyDial(S32 nummess) // attends une touche si autre page sinon continue
            across multi-page advances. */
         memset(Log, 0, (size_t)ModeDesiredX * (size_t)ModeDesiredY);
         memset(Screen, 0, (size_t)ModeDesiredX * (size_t)ModeDesiredY);
+        Control_ClearCaptureTarget();
     } else if (FirstTime == AFF_ALL_FLIP) {
         AffScene(AFF_ALL_NO_FLIP);
     } else
@@ -2387,6 +2569,7 @@ S32 MyDial(S32 nummess) // attends une touche si autre page sinon continue
                 MyGetInput();
             }
 
+            DialWaitScope waitScope;
             while (!MyKey AND !Input) {
                 TestSpeak();
                 MyGetInput();

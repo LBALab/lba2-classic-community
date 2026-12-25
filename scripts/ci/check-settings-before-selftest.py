@@ -57,7 +57,9 @@ SPREAD = (HEAD + '    {"K", NULL, /* console */\n     "cam_g", &V, SETTING_CLAMP
           + '     NULL, NULL, NULL, NULL, "h", SETTING_RECORDED, SETTING_BEFORE((1 + 2))},\n' + TAIL)
 # Missing rows reported for a second table in the same file too.
 TWO_TABLES = CLEAN + "static const T_SETTING More[] = {\n" + LEAVES_OUT + TAIL
-NO_ROWS_NAMED = HEAD + row('"pad_x"') + TAIL
+NO_ROWS_NAMED = HEAD + row('"pad_x"', ", SETTING_RECORDED, SETTING_BEFORE_NONE") + TAIL
+# A row with no console name is reached by `settings_before` with no prefix, so it is held too.
+NULL_CVAR_SAYS = HEAD + SAYS_BEFORE + row("NULL", ", SETTING_RECORDED, SETTING_BEFORE(0)") + TAIL
 # A table declared in a form the reader does not take must not be skipped quietly.
 UNREAD_TABLE = CLEAN + "static const T_SETTING Later[2];\n"
 UNCLOSED = HEAD + SAYS_BEFORE
@@ -73,16 +75,17 @@ FIX_MISSING = CLEAN + "static const T_SETTING Fixes[] = {\n" + row('"fix_c"') + 
 # name, source, camlib, expected exit, expected substring in combined output
 CASES = [
     ("rows that say a value or none pass", CLEAN, CAMLIB, 0, "clean (2 row(s)"),
-    ("a fix_ row with a value passes", FIX_VALUE, CAMLIB, 0, "and 1 named `fix_*`"),
+    ("a fix_ row with a value passes", FIX_VALUE, CAMLIB, 0, "1 named `fix_*`"),
     ("a fix_ row saying none fails", FIX_NONE, CAMLIB, 1, "fix_b gives `SETTING_BEFORE_NONE`"),
     ("a fix_ row leaving it out fails", FIX_MISSING, CAMLIB, 1, "fix_c leaves it out"),
     ("a cam_ row that leaves it out fails", MISSING, CAMLIB, 1, "cam_c leaves it out"),
     ("the failure names the file and line", MISSING, CAMLIB, 1, "SOURCES/T.CPP:5: cam_c"),
-    ("a row the prefix does not name is not held to it", OTHER_PREFIX_MISSING, CAMLIB, 0, "clean (1 row(s)"),
-    ("the prefix comes from CAM_PLAIN", OTHER_PREFIX_MISSING,
-     'CAM_PLAIN="settings_before pad_"\n', 1, "pad_x leaves it out"),
-    ("a row with no console name is not held to it", NULL_CVAR, CAMLIB, 0, "clean (1 row(s)"),
-    ("a row that stops before help is read", SHORT_ROW, CAMLIB, 0, "clean (1 row(s)"),
+    ("a row the prefix does not name is held to it too", OTHER_PREFIX_MISSING, CAMLIB, 1, "pad_x leaves it out"),
+    ("the prefix comes from CAM_PLAIN", CLEAN, 'CAM_PLAIN="settings_before pad_"\n', 1, "has drifted"),
+    ("a row with no console name is held to it, named by its key", NULL_CVAR, CAMLIB, 1,
+     "SOURCES/T.CPP:5: Key leaves it out"),
+    ("a row with no console name that says it passes", NULL_CVAR_SAYS, CAMLIB, 0, "clean (2 row(s)"),
+    ("a row that stops before help is held to it", SHORT_ROW, CAMLIB, 1, "MenuMouse leaves it out"),
     ("a literal in place of the macro fails", LITERAL, CAMLIB, 1, "cam_d gives `{1, 0}`"),
     ("the record column alone is not enough", RECORD_ONLY, CAMLIB, 1, "cam_e leaves it out"),
     ("commented-out rows are not rows", COMMENTED, CAMLIB, 0, "clean (2 row(s)"),

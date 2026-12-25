@@ -34,8 +34,11 @@ U32 LastEvaluate;
 // unchanged.
 #define FPS_EVAL_WINDOW_MS 250
 
-// How far behind real time the paced clock may fall before it stops trying to catch up.
-#define PACE_GIVEUP_MS 1000
+// How far behind real time the paced clock may fall before it stops trying to catch up. Two
+// steps of 16 ms: a sleep that wakes late or a slow frame is repaid, so the game keeps real
+// time, and anything longer is given up, because repaying it is the game running fast. A scene
+// load repaid inside the fade that follows it leaves nothing of the fade to see.
+#define PACE_GIVEUP_MS 32
 
 // Fixed-dt deterministic clock (harness-only). Inert unless Timer_EnableFixedDt() is
 // called: while active, ManageTime() reads FixedDtNow instead of g_platform.system.ticks_ms().
@@ -71,6 +74,16 @@ void UnlockTimer() {
     if (TimerLock > 0) {
         ManageTime();
         --TimerLock;
+    }
+}
+
+void UnlockTimerDropping(void) {
+    if (TimerLock > 0) {
+        /* ManageTime under the lock samples the wall clock without crediting it; moving
+           LastTime there leaves the next unlocked ManageTime nothing of the pause to bank. */
+        ManageTime();
+        LastTime = TimerSystemHR;
+        UnlockTimer();
     }
 }
 
@@ -193,9 +206,9 @@ static void FixedDtStep(void) {
     ahead = Timer_SleepUntil(PaceAnchor + PaceSteps * FixedDt);
     if (ahead < -PACE_GIVEUP_MS) {
         /* Too far behind to catch up. Give the time up rather than sprint to win it
-           back, which would run the game fast to make up for having run it slow. The
-           ordinary way to reach this is a window that lost focus: the clock stops, the
-           wall clock does not, and the run resumes owing more time than it can repay. */
+           back, which would run the game fast to make up for having run it slow. A scene
+           load reaches this, and so does a run whose frames take longer than a step for
+           as long as they do: it plays slow, and at its own speed again after. */
         PaceAnchor = (U32)g_platform.system.ticks_ms();
         PaceSteps = 0;
     }
@@ -418,23 +431,35 @@ void Timer_SetIgnoreFocus(S32 ignore) {
     TimerIgnoreFocus = ignore ? 1 : 0;
 }
 
+/* The lock this module took when the focus went. Only that lock is given back when the focus
+   returns, so a focus gain never releases a lock someone else holds, and a run that starts
+   ignoring the focus while the window is away never leaves the clock stopped. */
+static S32 TimerFocusLocked = 0;
+
 void HandleEventsTimer(const PlatformEvent *event) {
     assert(event != NULL);
-
-    if (TimerIgnoreFocus) {
-        return;
-    }
 
     const PlatformEvent *platformEvent = event;
     switch (platformEvent->type) {
     case PLATFORM_EVENT_WINDOW_FOCUS_GAINED:
-        if (!AppActive) {
-            UnlockTimer();
+        if (TimerFocusLocked) {
+            TimerFocusLocked = 0;
+            /* A pause, as the original's was: the time spent away is dropped. A lock alone
+               is transparent (docs/TIMING.md "Lock vs Save"), and would credit the whole
+               absence to the game clock on the next ManageTime: every deadline running on
+               TimerRefHR (a script's wait, a door) would end the moment the player came
+               back, and whatever moves at a speed would cover the whole absence in one
+               frame -- a lift mid-ride (MOVE.CPP GetDeltaMove) thrown that far past its stop. */
+            UnlockTimerDropping();
         }
         break;
     case PLATFORM_EVENT_WINDOW_FOCUS_LOST:
-        if (AppActive) {
+        /* Only a window that had the focus pauses: one that never had it (started behind
+           another) keeps running, its loading included. AppActive is still the state before
+           this event: ManageEvents hands it to the window layer after. */
+        if (AppActive && !TimerFocusLocked && !TimerIgnoreFocus) {
             LockTimer();
+            TimerFocusLocked = 1;
         }
         break;
     default:

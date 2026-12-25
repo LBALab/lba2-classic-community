@@ -165,14 +165,16 @@ extern U8 Fill_Flag_Fog;     ///< True if FOG is active
 extern U8 Fill_Flag_ZBuffer; ///< True if ZBUFFER is active
 extern U8 Fill_Flag_NZW;     ///< True if NZW is active
 extern U8 Fill_Flag_3DPass;  ///< True while the engine's 3D pass is open
+extern U8 Fill_Flag_GpuOnly; ///< True while Fill_Poly_GpuOnly offers its polygon to the hook
 
 extern S32 Fill_Trame_Parity; ///< Parity for trame polygons
 
 extern U8 Fill_Logical_Palette[256];
-/* Non-zero while the terrain draws its ground (TERRAIN.CPP). The ground's
-   texture is in tiles of 16 texels, each a triangle's whole texture, and a GPU
-   renderer's texture smoothing keeps to a texel's own tile. The software
-   fillers never smooth and never read it. */
+/* Non-zero while the terrain draws its ground (TERRAIN.CPP), whose triangles
+   each have a piece of the texture to themselves, half of a square in it. What
+   lies past the piece is another cell's picture or a row left dark, and a GPU
+   renderer's texture smoothing keeps inside it. The software fillers never
+   smooth and never read it. */
 extern U8 Fill_GroundTiles;
 
 // -----------------------------------------------------------------------------
@@ -196,9 +198,15 @@ void Fill_Poly_SetHook(FillPolyHookFn hook);
 /* The fill hook alone: non-zero when the GPU took the polygon, 0 when no hook
    is set or it declined, and the caller then draws its own way. For drawing
    that is not a Fill_Poly call in software (a body's spheres and lines) but
-   has to take its place among the polygons the GPU draws. */
+   has to take its place among the polygons the GPU draws. Its corners are laid
+   round the pixels the software draws, so the GPU draws it where they are,
+   not half a row down as Fill_Poly's (Fill_Flag_GpuOnly). */
 S32 Fill_Poly_GpuOnly(S32 Type_Poly, S32 Color_Poly, S32 Nb_Points,
                       Struc_Point *Ptr_Points);
+
+/* TRUE while a fill hook is set: a caller can skip building a polygon that
+   only Fill_Poly_GpuOnly would take. */
+S32 Fill_Poly_HasHook(void);
 
 /* Opens/closes the engine's 3D pass (see GPU/GPURENDERER.H
    GpuRenderer_Begin3DPass). While open, non-Z-buffered body polys are offered

@@ -16,6 +16,7 @@ uint8_t s_keyboard[PLATFORM_SCANCODE_COUNT] = {};
 bool Fail(const char *message) { return HostOs_Fail("%s", message); }
 bool Ready() { return true; }
 void Noop() {}
+void AppMetadata(const char *, const char *, const char *) {}
 void LogOutput(PlatformLogFn, void *) {}
 
 const char *PlatformName() {
@@ -149,6 +150,10 @@ const char *PadName(PlatformGamepad *) {
     Fail("Null platform has no gamepads");
     return "";
 }
+PlatformGamepadKind PadKind(PlatformGamepad *) {
+    Fail("Null platform has no gamepads");
+    return PLATFORM_GAMEPAD_KIND_NONE;
+}
 bool PadButton(PlatformGamepad *, PlatformGamepadButton) {
     return Fail("Null platform has no gamepads");
 }
@@ -241,6 +246,7 @@ bool DrawableSize(uint32_t *width, uint32_t *height) {
 }
 const struct GpuRendererBackend *NoGpuRenderer() { return NULL; }
 bool NoGLContext() { return Fail("Null platform has no OpenGL context"); }
+bool NoHiddenWindow() { return Fail("Null platform has no GPU renderer to run in a hidden window"); }
 void NoGLAction() {}
 void *NoGLProc(const char *) {
     Fail("Null platform has no OpenGL context");
@@ -251,9 +257,12 @@ bool NoGLInterval(int32_t) { return Fail("Null platform has no OpenGL context");
 PlatformInterface Interface() {
     PlatformInterface api = {};
     api.name = "null";
+    api.capabilities.keyboard = true; /* the harness presses its keys */
+    api.system.set_app_metadata = AppMetadata;
     api.system.init = Ready;
     api.system.shutdown = WindowEnd;
     api.system.set_headless = Ready;
+    api.system.set_hidden_window = NoHiddenWindow;
     api.system.get_error = HostOs_Error;
     api.system.clear_error = HostOs_ClearError;
     api.system.ticks_ms = HostOs_Ticks;
@@ -309,6 +318,7 @@ PlatformInterface Interface() {
     api.input.open_gamepad = OpenPad;
     api.input.close_gamepad = ClosePad;
     api.input.gamepad_name = PadName;
+    api.input.gamepad_kind = PadKind;
     api.input.gamepad_button = PadButton;
     api.input.gamepad_axis = PadAxis;
     api.host.base_path = HostOs_BasePath;

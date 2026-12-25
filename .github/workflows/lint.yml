@@ -9,6 +9,7 @@ name: Lint
 # nothing else, so a C++ or docs change has no reason to spend a runner on them.
 on:
   push:
+    branches: [main]
     paths: &lint-paths
       - '**.sh'
       - '**.py'
@@ -34,6 +35,9 @@ env:
   ACTIONLINT_VERSION: '1.7.12'
   RUFF_VERSION: '0.16.3'
 
+permissions:
+  contents: read
+
 jobs:
   # Rule selection and the two suppressions live in .shellcheckrc so a local run
   # matches. Severity is the exception: shellcheck only takes it from the
@@ -44,7 +48,7 @@ jobs:
 
     steps:
       - name: Code Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install shellcheck
         run: |
@@ -83,7 +87,7 @@ jobs:
 
     steps:
       - name: Code Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install shellcheck and actionlint
         run: |
@@ -108,7 +112,7 @@ jobs:
 
     steps:
       - name: Code Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install ruff
         run: |

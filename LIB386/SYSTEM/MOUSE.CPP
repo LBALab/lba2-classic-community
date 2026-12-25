@@ -44,6 +44,10 @@ static bool s_mouseMotionFlag = false;
  * clicks like a mouse, but it is already on the spot it points at, so the
  * sprite stays hidden until a real mouse moves. */
 static bool s_pointerIsFinger = false;
+/* A real mouse has moved, clicked or scrolled this session. */
+static bool s_mouseSeen = false;
+static MousePretend s_mousePretend = MOUSE_PRETEND_OFF;
+static S32 s_replayPresence = -1; /* Mouse_SetReplayPresence */
 
 static void MousePointerMarkActivity(void) {
     s_lastPointerActivityMs = g_platform.system.ticks_ms();
@@ -70,8 +74,21 @@ static void NotePointerSource(bool touch) {
     if (touch)
         return;
     LastInputWasTouch = 0;
+    s_mouseSeen = true;
     MousePointerMarkActivity();
 }
+
+bool Mouse_IsPresent(void) {
+    if (s_replayPresence >= 0)
+        return s_replayPresence != 0;
+    if (s_mousePretend != MOUSE_PRETEND_OFF)
+        return s_mousePretend == MOUSE_PRETEND_PRESENT;
+    return g_platform.capabilities.windowed || s_mouseSeen;
+}
+
+void Mouse_SetPretend(MousePretend pretend) { s_mousePretend = pretend; }
+
+void Mouse_SetReplayPresence(S32 present) { s_replayPresence = present; }
 
 // --- Initialization ----------------------------------------------------------
 void InitMouse() {
@@ -234,17 +251,21 @@ void HandleEventsMouse(const PlatformEvent *event) {
         break;
 
     case PLATFORM_EVENT_MOUSE_WHEEL:
-        // No finger makes a wheel event: this is a mouse or a touchpad.
-        NotePointerSource(false);
-        MouseWheelYAccum += (S32)lround((double)platformEvent->wheel.y);
-        if (MouseWheelYAccum > MOUSE_WHEEL_ACCUM_CAP)
-            MouseWheelYAccum = MOUSE_WHEEL_ACCUM_CAP;
-        if (MouseWheelYAccum < -MOUSE_WHEEL_ACCUM_CAP)
-            MouseWheelYAccum = -MOUSE_WHEEL_ACCUM_CAP;
+        TurnMouseWheelY((S32)lround((double)platformEvent->wheel.y));
         break;
     default:
         break;
     }
+}
+
+void TurnMouseWheelY(S32 notches) {
+    // No finger makes a wheel event: this is a mouse or a touchpad.
+    NotePointerSource(false);
+    MouseWheelYAccum += notches;
+    if (MouseWheelYAccum > MOUSE_WHEEL_ACCUM_CAP)
+        MouseWheelYAccum = MOUSE_WHEEL_ACCUM_CAP;
+    if (MouseWheelYAccum < -MOUSE_WHEEL_ACCUM_CAP)
+        MouseWheelYAccum = -MOUSE_WHEEL_ACCUM_CAP;
 }
 
 S32 ConsumeMouseWheelY(void) {

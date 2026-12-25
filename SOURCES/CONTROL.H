@@ -83,6 +83,51 @@ S32 Control_SetDigestVersion(S32 v);
    from outside wants one per probe, so the console `dumpstate` verb routes here. */
 void Control_DumpStateTo(const char *path);
 
+/* Under a GPU renderer, writes the frame the window showed at the last present
+   (GpuRenderer_ReadbackWindow) and returns 1. Returns 0 on software, or when
+   the capture is refused (the renderer logs why); the caller then writes its own
+   picture. */
+int Control_ScreenshotWindow(const char *path);
+/* A harness run answers for every picture it was asked for: one that did not reach the
+   disk fails it, as a command that never ran does. Every capture says here how it went. */
+void Control_NoteScreenshot(const char *path, S32 saved);
+/* Asked as a run ends: how many did not, naming the first on stderr. A console
+   `screenshot` still waiting is taken if the game is in play, and is one of them if a
+   menu, a dialogue or a video has the frame; so is --screenshot's if the run ends short
+   of its tick budget. 0 outside a harness run. */
+int Control_ScreenshotsMissing(void);
+/* Write the frame the player sees to \a path as a PNG: Log on software; under a GPU
+   backend, the frame the window showed (Control_ScreenshotWindow), or if that is
+   refused, Log composited over a colour readback of the offscreen target. The
+   UI-capture hooks in the modal loops route here for the same reason --screenshot
+   does: Log alone is only the overlay once the 3D lives in the target. */
+void Control_ScreenshotTo(const char *path);
+
+/* The picture a console `screenshot` asked for. Take writes it: MainLoop calls it each
+   time round, where Log holds a whole frame of play, so one asked for in a menu, a
+   dialogue or a video waits until that closes. Drop says it was not taken, and why. */
+void Control_TakePendingScreenshot(void);
+void Control_DropPendingScreenshot(const char *why);
+
+/* Console `framedump`: from now on every frame shown is written to \a folder as 00001.png, 00002.png
+   and so on, whatever loop drew it, so a flash between two screens can be seen. NULL stops it.
+   Returns the number written so far. */
+int Control_Framedump(const char *folder);
+/* The present hook that writes them. */
+void Control_FramedumpPresented(void);
+
+/* The same capture of a given 8-bit frame (width x height, rows width apart),
+   for a caller whose visible frame is not Log: the menu saves Phys, which the
+   dirty rectangles have brought up to date. */
+void Control_ScreenshotFrom(const char *path, const U8 *pixels, U32 width, U32 height);
+
+/* Cleanroom background for a --black-bg capture: the composed screenshot reads Log
+   over the offscreen target, so a surface that zeroes Log/Screen for the golden has
+   to zero the target as well, or the scene a GPU backend left there composes behind
+   the UI. The clear lands on palette index 0 (black), which is what the software
+   memset produces; the next terrain pass re-arms the scene's own clear colour. */
+void Control_ClearCaptureTarget(void);
+
 /* --listen: open the command socket if this run asked for one, then service it.
    Call once per presented frame (PERSO.CPP's pre-present chain) rather than per
    tick, because the tick hook does not run inside a modal's own loop, which is where a
@@ -199,6 +244,18 @@ int Control_Begin(void);
    TheEnd(). */
 void Control_TickHook(void);
 void Control_ArmRecording(void); /* prototype: --record / --replay */
+/* autoexec.cfg from the user folder, once, at startup: after the engine is up and
+   before the logos and the title menu. Skipped under --no-autoexec and --replay. */
+void Control_RunAutoexec(void);
+
+/* --boot title|logos: the run takes the start-up a player gets instead of the harness's
+   straight path into a game. Control_BootLogos asks for the logos as well; and in both,
+   PERSO.CPP enters the title menu (MainGameMenu without a resume) rather than a loaded or
+   new game. Control_BootScripts starts --exec-file and --exec right after autoexec.cfg,
+   before the logos, because no tick passes until a game is under way. */
+int Control_BootTitle(void);
+int Control_BootLogos(void);
+void Control_BootScripts(void);
 
 /* Capture final --dump-state / --screenshot when MainLoop returns naturally (e.g. the
    demo script reaches LM_THE_END before the --tick budget). Call once between MainLoop()
@@ -270,6 +327,15 @@ int Control_MouseMove(S32 dx, S32 dy, U32 buttons, U32 durPolls);
 
 /* Stop the motion and lift the buttons it held (console `mouse off`). */
 void Control_MouseClear(void);
+
+/* Turn the mouse wheel by `notches` (up is positive) on the poll `delayPolls` from now, as a
+   wheel event does. Returns 1, or 0 for no notches or a full table (8 turns waiting). Several
+   may wait at once: --exec-at places one command, and ticks stand still inside the menus, so a
+   fixture arms every turn of a menu walk together, by delay, as it does its keys. */
+int Control_WheelTurn(S32 notches, U32 delayPolls);
+
+/* Drop the turns still waiting, and any that landed unread (console `wheel off`). */
+void Control_WheelClear(void);
 
 /* Hold the right stick at (x, y) in SDL axis units for the next `durPolls` polls,
    reporting a pad present for as long as it runs. Returns 1, or 0 for a zero-length
@@ -375,7 +441,10 @@ S32 Control_WriteUncarried(char *out, size_t n);
    the run's own to hand back. All or nothing: returns 0 for a header that does not
    carry the whole set, which is every recording written before it existed, and installs
    nothing in that case. Idempotent, so a re-arm does not overwrite the held copy with
-   the values it installed last time. */
+   the values it installed last time.
+
+   The camera's unsaved state goes with them, both ways, and is not part of the answer: a
+   header without `state.camera` leaves this run's where it is. */
 S32 Control_InstallUncarried(const char *hdr);
 
 /* Hand the run's own back. A no-op if nothing is held. */
@@ -383,7 +452,8 @@ void Control_RestoreUncarried(void);
 
 /* Borrow, for a replay, every recorded setting whose `settings.` header line differs from
    this run's, saying each one on stderr. Returns how many were borrowed. A setting the
-   header does not carry is left alone. */
+   header does not carry is left alone. Asked again before the settings are given back, it
+   borrows only what has changed since. */
 S32 Control_InstallSettings(const char *hdr);
 
 /* Give the player's settings back. A no-op if nothing is borrowed. */
@@ -405,6 +475,11 @@ void Control_ReturnSaveContext(void);
 /* Clear the engine's pending-load flag after a load driven from outside MainLoop's
    restart path, which is the only thing that would otherwise clear it. */
 void Control_ClearLoadFlag(void);
+
+/* Whether `path` is a save that can be loaded (LoadGameCheck). Ask before
+   Control_RequestLoad: a load it refuses never lands, and Control_LoadSettled cannot
+   tell the two apart. */
+S32 Control_CheckSave(const char *path);
 
 /* Ask the engine to load `path`. It lands on MainLoop's `NewCube != -1` block at the
    top of the next tick, so poll Control_LoadSettled to know when it has. */

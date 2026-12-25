@@ -8,8 +8,39 @@
 extern S32 FlagShowEndDemo;
 #endif
 
+/* Which menu Options opens: today's (Original), or the new one in SOURCES/OPTIONS (lba2cc).
+   The Menu system row on both menus, menu_system in the console, lba2.cfg's MenuSystem; no
+   preset sets it. */
+enum MenuSystem { MENU_SYSTEM_ORIGINAL,
+                  MENU_SYSTEM_LBA2CC };
+extern S32 MenuSystemChoice;
+/* What is behind the new menu when there is no game under it (MenuBackground in lba2.cfg). */
+enum MenuBackgroundKind { MENU_BACKGROUND_PICTURE, // the 1997 menu's
+                          MENU_BACKGROUND_BLUE,
+                          MENU_BACKGROUND_TWINSUN, // the planet, turning
+                          MENU_BACKGROUND_OFF };
+extern S32 MenuBackground;
+/* The new menu's letters (MenuFont in lba2.cfg). The original menu, dialogue and the rest of the game
+   keep the game's. */
+enum MenuFontKind { MENU_FONT_GAME,
+                    MENU_FONT_ZILLA }; // Zilla Slab Bold
+extern S32 MenuFont;
+/* The title's picture is behind the menus, not a scene: where MenuBackground is drawn instead. */
+S32 GameMenu_TitleBehind(void);
+
+/* The new menu asks before saving over a save, and before a new game over play that is in no save
+   of the player's; the 1997 menu asked neither. 0: as 1997, no question, and Save game opens on the
+   save being played, so a runner saves and reloads with one press each. lba2.cfg's
+   AskBeforeOverwriting. */
+extern S32 MenuAskOverwrite;
+
+/* The shade behind and inside the menus. FlagShadeMenu is lba2.cfg's, defined in GLOBAL.CPP. */
+#define MENU_SHADE_LVL 11  // Shade à l'interieur des menus
+#define SCREEN_SHADE_LVL 8 // Shade sous les menus
+extern S32 FlagShadeMenu;
+
 /*--------------------------------------------------------------------------*/
-extern Func_Init3DView Init3DView;
+extern void Init3DView(void); /* a Func_Init3DView (PTRFUNC.H) */
 /*--------------------------------------------------------------------------*/
 extern void Init3DGame(void);
 /*--------------------------------------------------------------------------*/
@@ -25,8 +56,7 @@ extern void DrawFireBar(S32 xmin, S32 ymin, S32 xmax, S32 ymax, S32 coul);
    centred, LargeurMenu wide. The bar's x-range mirrors the
    DrawOneString/DrawOneChoice box (x ± LargeurMenu/2), and those callers centre
    on UI_CENTER_X, so this macro has to use the same anchor or the highlight
-   slides off the menu items. LargeurMenu is 550, so in the sub-640 modes both
-   ends of the bar hang off the screen and SetClip trims them. */
+   slides off the menu items. */
 #define DrawFire(y, coul) DrawFireBar(UI_CENTER_X - LargeurMenu / 2, \
                                       y,                             \
                                       UI_CENTER_X + LargeurMenu / 2, \
@@ -53,6 +83,25 @@ extern void ShowGameSaveResult(S32 saved);
 extern void FinishSaveRename(S32 saved);
 /*--------------------------------------------------------------------------*/
 extern void DrawOneChoice(S32 x, S32 y, S32 type, S32 num, S32 select);
+/* A Sound page's sounds, today's and the new menu's (SOURCES/OPTIONS/OPTIONS_UI.CPP):
+   what a volume row plays while the cursor is on it (type as DrawOneChoice's: 2 samples,
+   3 voices, 4 music, 5 CD, 6 master; TRUE when it started a sound), and the paused game
+   samples let play while the page is up (Open returns whether they were paused). */
+extern S32 GameMenu_PreviewVolume(S32 type);
+extern S32 GameMenu_SoundPageOpen(void);
+extern void GameMenu_SoundPageClose(S32 wasPaused);
+/* Today's Display rows, which the new menu's Display and graphics page steps too: the
+   resolution round the list (TRUE when it switched), Fullscreen, Vsync, and the rendering rows
+   (0 Texture filter, 1 Dithered shading, 2 Scaling) as each shows and steps. */
+extern S32 GameMenu_StepResolution(S32 dir);
+extern void GameMenu_ToggleFullscreen(void);
+extern S32 GameMenu_VSync(void);
+extern void GameMenu_ToggleVSync(void);
+extern S32 GameMenu_RenderValue(S32 row);
+extern void GameMenu_RenderStep(S32 row, S32 dir);
+/* Today's Controller page, the keyboard and gamepad binding screens, which the new menu's Keys
+   and buttons row opens until it has a page of its own. */
+extern S32 GereControllerMenu(void);
 /*--------------------------------------------------------------------------*/
 extern void DrawGameMenu(U16 *ptrmenu, S32 justone);
 /*--------------------------------------------------------------------------*/
@@ -61,29 +110,68 @@ extern S32 DoGameMenu(U16 *ptrmenu);
 extern S32 OptionsMenu(S32 flagflip);
 /* Harness hook: arm a one-shot screenshot inside the next DoGameMenu call.
    After a countdown of iterations (long enough for the menu to fade in and
-   settle), SavePNG is called with the supplied path and DoGameMenu returns
-   1000 (the "ESC" sentinel) so the wrapping menu loop exits cleanly.
+   settle), Control_ScreenshotTo writes the settled frame to the supplied
+   path and DoGameMenu returns 1000 (the "ESC" sentinel) so the wrapping
+   menu loop exits cleanly.
    Pass NULL or "" to disarm.  Used by the console "ui menu-options <path>"
    verb. */
-extern void Menu_RequestCapture(const char *path);
+extern void GameMenu_RequestCapture(const char *path);
 /* Harness hook: capture the boot-time main game menu (Resume / New Game /
    Load / Options / Quit -- the screen the player sees at launch).  Does
    the minimal MainGameMenu setup (loads the PCR_MENU background bitmap,
-   InitPlasmaMenu, BuildGameMainMenu, InitDial(0)), arms Menu_RequestCapture,
+   InitPlasmaMenu, BuildGameMainMenu, InitDial(0)), arms GameMenu_RequestCapture,
    then drives DoGameMenu(GameMainMenu) which captures and returns 1000.
    Skips the surrounding MainGameMenu while-loop, fade transitions, and any
    case-driven cinematic playback so the verb is non-blocking. */
-extern void Menu_MainCapture(const char *path);
+extern void GameMenu_MainCapture(const char *path);
+/* Harness hook: capture the main game menu as Esc opens it in play, over the
+   dimmed scene, then go back to the game as Resume does. */
+extern void GameMenu_PauseCapture(const char *path);
+/* For a script's `waitfor`: non-zero while a 1997 menu (DoGameMenu) has the frame, with
+   *isMain set for the title menu and the cursor row's text in the game's own encoding
+   (either may be NULL). */
+extern S32 GameMenu_ScriptState(S32 *isMain, char *choice, U32 cap);
+/* What the new menu's game menu asks of the game (GAMEMENU.CPP says more at each): whether
+   the main menu as last built offers a row, by its text number; the current save's picture
+   (160x120, FALSE without one); whether New game would lose play no named save holds; the
+   fade in after a fade out; Options closed as OptionsMenu closes; a cheat code typed, what
+   it says or NULL. */
+extern S32 GameMenu_Offers(S32 id);
+extern S32 GameMenu_CurrentPicture(U8 *out);
+extern S32 GameMenu_PlayUnsaved(S32 inGame);
+extern S32 GameMenu_SavePicture(const char *path, U8 *out);
+extern S32 GameMenu_TakeSave(const char *path, const char *name);
+extern S32 GameMenu_PlayingSave(void);
+extern void GameMenu_ErrorSound(void);
+extern void GameMenu_ScreenPicture(U8 *out);
+extern S32 GameMenu_NameFree(const char *name);
+extern S32 GameMenu_Save(const char *path, const char *name);
+extern void GameMenu_SaveResultSound(S32 saved);
+/* Play's Save key: the save is chosen, written, and the player told how it went. */
+extern void GameMenu_SaveFromPlay(void);
+/* Play's Load key: the save to load, from whichever menu is up; FALSE for none. Once it is
+   loaded, GameMenu_ZoomLoaded grows its picture to the screen; y is the picture's in today's list. */
+extern S32 GameMenu_ChooseSaveToLoad(void);
+extern void GameMenu_ZoomLoaded(S32 y);
+extern void GameMenu_FadeIn(void);
+extern U8 *GameMenu_Palette(void);      /* the menus' own, 256 r g b */
+extern S32 GameMenu_CaptureArmed(void); /* the next frame is a `ui` capture's */
+extern void GameMenu_OptionsLeft(void);
+extern const char *GameMenu_CheatTyped(void);
 /* Capture Options entered from the boot menu. Returns whether every visible
    indexed pixel matches the composed page, including the restored backdrop. */
-extern S32 Menu_MainOptionsCapture(const char *path);
+extern S32 GameMenu_MainOptionsCapture(const char *path);
 /* Whether the last menu capture's presented frame matched the composed page
    (every visible indexed pixel). FALSE until a capture has fired. */
-extern S32 Menu_CaptureMatchesPresented(void);
+extern S32 GameMenu_CaptureMatchesPresented(void);
+/* A menu loop's frame: when a capture is armed and its countdown has run out, saves the frame
+   as presented and returns TRUE, and the loop leaves as on Esc. DoGameMenu and the new menu's
+   loop (SOURCES/OPTIONS/OPTIONS_RUN.CPP) each call it once a frame. */
+extern S32 GameMenu_TakeArmedCapture(void);
 /* Harness hook: capture the Display submenu (Phase 2 runtime-resolution
-   UX). Mirrors Menu_MainCapture: does the minimal pre-pass the regular
+   UX). Mirrors GameMenu_MainCapture: does the minimal pre-pass the regular
    OptionsMenu -> GereDisplayMenu path does (InitPlasmaMenu, palette
-   sync, dial bank), arms Menu_RequestCapture, drives DoGameMenu on the
+   sync, dial bank), arms GameMenu_RequestCapture, drives DoGameMenu on the
    DisplayMenu array. The capture site inside DoGameMenu fires and
    returns 1000. Background pixels come from the caller's Log/Screen
    state -- `ui --black-bg display` clears them first; the plain verb
@@ -109,8 +197,6 @@ extern void ZoomSavedGame(S32 x, S32 y);
 extern void DrawScreenSave(U8 *ptr, S32 x, S32 y);
 /*--------------------------------------------------------------------------*/
 extern void DrawCadreSave(S32 x, S32 y);
-/*--------------------------------------------------------------------------*/
-extern S32 IsFirstGameLaunched(void);
 /*--------------------------------------------------------------------------*/
 extern S32 MainGameMenu(S32 load, S32 resumeInGame);
 /*--------------------------------------------------------------------------*/
@@ -142,8 +228,8 @@ extern void Credits(S32 mode);
 /*--------------------------------------------------------------------------*/
 extern S32 SlideShow(void);
 /*--------------------------------------------------------------------------*/
-/* Arm a one-shot SavePNG inside SlideShow's first frame and exit cleanly
-   after capturing. Mirrors Inv_RequestCapture / Menu_RequestCapture /
+/* Arm a one-shot frame write inside SlideShow's first frame and exit cleanly
+   after capturing. Mirrors Inv_RequestCapture / GameMenu_RequestCapture /
    Dial_RequestCapture etc. Wire into the harness via `ui slideshow <path>`. */
 extern void SlideShow_RequestCapture(const char *path);
 /*--------------------------------------------------------------------------*/

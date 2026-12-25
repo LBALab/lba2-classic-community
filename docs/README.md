@@ -12,7 +12,7 @@ Index of documentation in this repository.
 | [LIFECYCLES.md](LIFECYCLES.md) | Main loop order, scene load, object/hero/animation lifecycles and where they live in code. |
 | [SCENES.md](SCENES.md) | All 223 cubes by island with location names; interior/exterior; object and zone counts. |
 | [ZONES.md](ZONES.md) | The scene trigger layer: what each of the ten zone types reads from its eight opaque `Info` slots, the `Info7` flag word, camera zones and the authored shot they carry (and which parts of it the Auto camera honours), and inspecting zones with `zonelist`. |
-| [SCRIPTS.md](SCRIPTS.md) | Life and Track scripts: where they sit in `SCENE.HQR`, how jumps and conditions are encoded, every opcode's operands, how far that is verified against the shipped data, and the disassembler (`scripts/dev/scene_disasm.py`). |
+| [SCRIPTS.md](SCRIPTS.md) | Life and Track scripts: where they sit in `SCENE.HQR`, how jumps and conditions are encoded, every opcode's operands, how far that is verified against the shipped data, the disassembler (`scripts/dev/scene_disasm.py`), and editing a script as text and putting it back (`scripts/dev/scene_asm.py`). |
 | [IMPACT_SCRIPTS.md](IMPACT_SCRIPTS.md) | Effects subsystem: IMPACT bytecode + FLOW particle emitters + POF wireframe shapes — runtimes (`DoImpact`, `CreateParticleFlow`, `PofDisplay3DExt`), the on-disk formats, the shipped data, and decoder/compiler tools (`scripts/dev/impact_disasm.py`, `flow_dump.py`, `pof_dump.py`). |
 | [MENU.md](MENU.md) | Game menu flow, layout, localization, submenus, and entry points. |
 | [TEXT.md](TEXT.md) | Text and localization: the `TEXT.HQR` format (language x bank entry pairs, order/text banks, the attribute byte), id resolution, the two fonts and their codepages, the dialogue engine, and why community strings must live in source. |
@@ -49,6 +49,7 @@ The engine mapped as a whole: layers, the engine/game membrane, and the on-disk 
 | [TOOLING.md](TOOLING.md) | Every external tool the repo expects, tiered by what breaks without it: build & run, pass review, per lane, nice to have. Version floors are cited, never restated. `scripts/dev/check-tooling.sh` probes the lot. |
 | [WINDOWS.md](WINDOWS.md) | Building on Windows with MSYS2; game files, toolchain. |
 | [ANDROID.md](ANDROID.md) | Building, packaging, and running on Android (arm64-v8a / armeabi-v7a): NDK + SDL3 cross-build, APK bundler, 16 KB pages, game-data placement, touch overlay. |
+| [IOS.md](IOS.md) | Experimental iOS and iPadOS: the unsigned rolling `.ipa` for a sideloading tool, or `scripts/dev/build-ios.sh` to build, sign with a free Apple ID and install from a Mac; game data and saves in the Files app, the 7-day limit. |
 | [SWITCH.md](SWITCH.md) | Nintendo Switch homebrew: pinned Docker SDK, SDL2 backend, NRO packaging, SD-card layout and hardware acceptance checklist. |
 | [XBOX.md](XBOX.md) | Xbox in Developer Mode: install the rolling `.appx` and copy game files from a web browser, update, back up saves, known limits. |
 | [VITA.md](VITA.md) | PlayStation Vita homebrew: pinned Docker/GXM SDK, VPK installation, handheld controls, FTP/companion deployment and hardware acceptance checklist. |
@@ -76,7 +77,7 @@ The engine mapped as a whole: layers, the engine/game membrane, and the on-disk 
 | Doc | Description |
 |-----|-------------|
 | [FRENCH_COMMENTS.md](FRENCH_COMMENTS.md) | Curated French comments from the codebase with English translations. |
-| [SPEEDRUN_MECHANICS.md](SPEEDRUN_MECHANICS.md) | Why the movement techniques used in runs work, read from the engine: the behaviour-switch animation rewind, the take-off foot chosen by animation keyframe events, hold versus re-press, simultaneous-opposite resolution, and what preserving the original behaviour alongside fixes would take. |
+| [SPEEDRUN_MECHANICS.md](SPEEDRUN_MECHANICS.md) | Why the techniques used in runs work, read from the engine: the behaviour-switch animation rewind, the take-off foot chosen by animation keyframe events, hold versus re-press, simultaneous-opposite resolution, the magic overflow and the switch that keeps it, and what preserving the original behaviour alongside fixes would take. |
 | [ASCII_ART.md](ASCII_ART.md) | Catalog of ASCII art banners in the original source files. |
 
 ## Porting & technical
@@ -97,7 +98,7 @@ The engine mapped as a whole: layers, the engine/game membrane, and the on-disk 
 | [WIDESCREEN_PROJECTION_AUDIT.md](WIDESCREEN_PROJECTION_AUDIT.md) | Projection 4:3 audit: where projection hardcodes the screen centre and 640, culling/preclip sites, and what PR #134 did and did not route. |
 | [ABI.md](ABI.md) | Rule for reading 32-bit DOS-era data on 64-bit hosts; catalogue of fat types; compile-time guards. |
 | [PLATFORM.md](PLATFORM.md) | High-level map of host assumptions (pointer ABI, endianness, FP precision, ASM, OS boundary) with status badges and next-step pointers. |
-| [RENDERER.md](RENDERER.md) | Hardware-accelerated render path: the behavior-owning common layer and the GL backend behind a vtable, the seams it plugs into, build flags and status. |
+| [RENDERER.md](RENDERER.md) | Hardware-accelerated render path: the behavior-owning common layer and the GL / SDL3-GPU backends behind a vtable, shared shaders, build flags and status. |
 
 ## Plans & research
 
@@ -132,8 +133,9 @@ doc is now history: where it disagrees with the code, the code wins.
 | [PLATFORM_PAL_PLAN.md](plan/PLATFORM_PAL_PLAN.md) | Partially implemented | Historical SDL-surface audit and RFC #120 reconciliation. SDK-free routing, SDL3 and null backends are implemented; loop inversion remains deferred. See [PLATFORM_ABSTRACTION.md](PLATFORM_ABSTRACTION.md). |
 | [REFACTOR_ROADMAP.md](plan/REFACTOR_ROADMAP.md) | Living | Which areas are worth restructuring and what each one buys, ordered by what tests cover them rather than by how untidy they are. Measures what CI can actually see: 5% of `SOURCES/`, and no 1997 game logic at all. Companion to [FEATURE_WORKFLOW.md](FEATURE_WORKFLOW.md) Example 5. |
 | [ARCH_RULES_PLAN.md](plan/ARCH_RULES_PLAN.md) | Implemented | Checking the boundaries the docs already state: seven rules from CODESTYLE and AGENTS.md, each measured against the tree, plus the four candidates deliberately left out. Companion to [REFACTOR_ROADMAP.md](plan/REFACTOR_ROADMAP.md). |
-| [MENU_PLAN.md](plan/MENU_PLAN.md) | Proposed | Options sorted by category (Discussion #782) in a new menu beside today's, behind a switch: pages as data written through the settings table, the Classic and Modern presets, `lba2.cfg` grouped like the menu and holding only what the player chose, what an update may change, a north star for a Modern UI that scales to the screen, the checks that hold it to the original, and how a playable prototype's code is carried in. Takes the place of [REFACTOR_ROADMAP.md](plan/REFACTOR_ROADMAP.md) §3's split. |
+| [MENU_PLAN.md](plan/MENU_PLAN.md) | Proposed | Options sorted by category (Discussion #782) in a new menu beside today's, behind a switch: pages as data written through the settings table, the Original and Improved presets, `lba2.cfg` grouped like the menu and holding only what the player chose, what an update may change, a north star for a Modern UI that scales to the screen, the checks that hold it to the original, and how a playable prototype's code is carried in. Takes the place of [REFACTOR_ROADMAP.md](plan/REFACTOR_ROADMAP.md) §3's split. |
 | [RENDER_INTERP_PLAN.md](plan/RENDER_INTERP_PLAN.md) | Proposed | Smooth motion above the sim rate (#412), building on the fixed-timestep sim in [MOVEMENT_FRAMERATE.md](MOVEMENT_FRAMERATE.md). Nothing landed. |
+| [GPU_SCENE_PLAN.md](plan/GPU_SCENE_PLAN.md) | Phase 3 In Progress | Moving scene drawing from the software Log path onto the GL / SDL3 GPU backends behind one flag: interior room quads (phase 1), interior bodies (phase 2), then opaque world sprites and the front-wall re-blit + R8 present + exterior inventory plate + behaviour-modal plate + blend sprites + scaled opaque sprites + exterior flow particles + HUD text (phase 3, landed — readback deletion and the staging-upload shrink still open), all batched through the renderer core. Menus and text are evaluated last and expected to stay software. |
 
 ## Knowledge bundle
 

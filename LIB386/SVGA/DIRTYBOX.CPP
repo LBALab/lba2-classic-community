@@ -393,6 +393,43 @@ void BoxBlitStaticListToScreen() {
     }
 }
 
+/* The mouse pointer while it is in Log, during BoxBlit's present. */
+static bool s_pointerIn;
+static T_BOX s_pointerBox; /* x1, y1 past the end */
+static S32 s_pointerX, s_pointerY;
+
+static void PointerBoxFill(U8 value) {
+    for (S32 y = s_pointerBox.y0; y < s_pointerBox.y1; y++)
+        memset((U8 *)Log + TabOffLine[y] + s_pointerBox.x0, value, (size_t)(s_pointerBox.x1 - s_pointerBox.x0));
+}
+
+static void PointerBoxRead(U8 *out) {
+    const size_t w = (size_t)(s_pointerBox.x1 - s_pointerBox.x0);
+    for (S32 y = s_pointerBox.y0; y < s_pointerBox.y1; y++, out += w)
+        memcpy(out, (const U8 *)Log + TabOffLine[y] + s_pointerBox.x0, w);
+}
+
+S32 BoxPointer(T_BOX *box, U8 *under, U8 *covers, U32 room) {
+    const T_BOX &b = s_pointerBox;
+    if (!s_pointerIn || (U32)((b.x1 - b.x0) * (b.y1 - b.y0)) > room)
+        return FALSE;
+    const S32 pixels = (b.x1 - b.x0) * (b.y1 - b.y0);
+    *box = b;
+    /* Drawn over two different grounds, a pixel that comes out the same is the pointer's. */
+    PointerBoxFill(0);
+    AffGraph(MouseSpriteGraphicNum, s_pointerX, s_pointerY, MouseSpriteGraphic);
+    PointerBoxRead(covers);
+    PointerBoxFill(255);
+    AffGraph(MouseSpriteGraphicNum, s_pointerX, s_pointerY, MouseSpriteGraphic);
+    PointerBoxRead(under);
+    for (S32 i = 0; i < pixels; i++)
+        covers[i] = covers[i] == under[i];
+    RestoreBlock(Log, BufferSprite, b.x0, b.y0, b.x1 - 1, b.y1 - 1);
+    PointerBoxRead(under);
+    AffGraph(MouseSpriteGraphicNum, s_pointerX, s_pointerY, MouseSpriteGraphic);
+    return TRUE;
+}
+
 void BoxBlit() {
     S32 SaveClipXMin, SaveClipYMin, SaveClipXMax, SaveClipYMax;
     /* Safe defaults if mouse cursor graphic is missing (restore block must not use garbage). */
@@ -455,6 +492,10 @@ void BoxBlit() {
 
             AffGraph(MouseSpriteGraphicNum, sx, sy, MouseSpriteGraphic);
             spriteDrawn = true;
+            s_pointerIn = true;
+            s_pointerBox.x0 = x0, s_pointerBox.y0 = y0;
+            s_pointerBox.x1 = x1, s_pointerBox.y1 = y1;
+            s_pointerX = sx, s_pointerY = sy;
 
             // add box in optlist for immediate blit
             NewBox(&pBoxOptList, x0, y0, x1, y1);
@@ -489,6 +530,7 @@ void BoxBlit() {
 
     if (spriteDrawn) // remove sprite from Log
     {
+        s_pointerIn = false;
         // Clean Log
         RestoreBlock(Log, BufferSprite, x0, y0, x1 - 1, y1 - 1);
 

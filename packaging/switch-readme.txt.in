@@ -39,6 +39,7 @@ DEBUGGING AND LICENSE
 
 The separate debug/ folder contains the unstripped ELF for debugging; it
 does not need to be copied to the SD card. Logs are in user/adeline.log.
-The engine is distributed under GPL v2; see LICENSE. SDL2 and devkitPro's
+The engine is distributed under GPL v2; see LICENSE. The LBA 2 logo in the
+new menu is 2.21's, used with their permission, and is not covered by it. SDL2 and devkitPro's
 Switch libraries provide the platform support. The source is available at:
 https://github.com/LBALab/lba2-classic-community

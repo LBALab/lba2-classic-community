@@ -46,9 +46,13 @@ extern void PlayAllAcf(void);
    FadeToPal (menu win-screen, console preview). A caller that neither fades in nor
    restores will sit on black. */
 extern S32 PlayAcf(const char *name);
+
+/* TRUE while PlayAcf has a movie on the screen, whoever started it. */
+extern S32 Acf_IsPlaying(void);
 /* Harness hook: arm a one-shot screenshot inside the next PlayAcf call.
-   PlayAcf saves the Log buffer to <path> on the first composited cinema
-   frame and exits cleanly via its fin_play label (the normal restore of
+   PlayAcf saves the frame to <path> once the first composited cinema frame
+   is presented (under a GPU renderer what the window showed; on software,
+   or when that capture is refused, Log with the cinematic's palette) and exits cleanly via its fin_play label (the normal restore of
    the pre-cutscene scene runs unchanged afterwards). Pass NULL or "" to
    disarm. No-op in null-video-backend builds. Used by the console
    `ui video <name> <path>` verb. */

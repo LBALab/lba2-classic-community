@@ -1,0 +1,225 @@
+# The menu's own texts, the ones the 1997 TEXT.HQR cannot supply, in the six languages.
+# One row per text: its id, then English, French, German, Spanish, Italian, Portuguese,
+# separated by tabs, in UTF-8. Lines starting with # and empty lines are skipped.
+#
+# cmake/gen_menu_text.cmake turns this file into MENU_LABELS.H (an enum of the ids) and
+# MENU_LABELS.CPP (the table) in the build folder, when CMake configures. It refuses a row
+# without seven columns, an id twice, an empty text, and a language whose printf markers
+# differ from the English ones. tests/menu_labels checks the table it makes.
+#
+# To add a text: add a row anywhere, with all six languages, and use its id. The order of
+# the rows is the order of the ids; nothing else depends on it.
+MENU_LABEL_CHOOSE_LANGUAGE	Choose language	Choix de la langue	Sprachauswahl	Elegir idioma	Scegli lingua	Escolha do idioma
+MENU_LABEL_ADVANCED_OPTIONS	Advanced options	Options avancées	Erweiterte Optionen	Opciones avanzadas	Opzioni avanzate	Opções avançadas
+MENU_LABEL_TEXT_LANGUAGE	Texts: %s	Textes : %s	Texte: %s	Textos: %s	Testi: %s	Texto: %s
+MENU_LABEL_VOICE_LANGUAGE	Voices: %s	Voix : %s	Stimmen: %s	Voces: %s	Voci: %s	Voz: %s
+MENU_LABEL_DISPLAY_WINDOWED	Windowed	Fenêtré	Fenster	Ventana	Finestra	Janela
+MENU_LABEL_DISPLAY_FULLSCREEN	Fullscreen	Plein écran	Vollbild	Pantalla completa	Schermo intero	Tela cheia
+MENU_LABEL_CAMERA	Camera	Caméra	Kamera	Cámara	Telecamera	Câmara
+MENU_LABEL_OUTDOORS_AUTO	Outdoors: Auto	Extérieurs : Auto	Außen: Auto	Exteriores: Auto	Esterni: Auto	Exteriores: Auto
+MENU_LABEL_OUTDOORS_ORIGINAL	Outdoors: Original	Extérieurs : Originale	Außen: Original	Exteriores: Original	Esterni: Originale	Exteriores: Original
+MENU_LABEL_INDOORS_AUTO	Indoors: Auto	Intérieurs : Auto	Innen: Auto	Interiores: Auto	Interni: Auto	Interiores: Auto
+MENU_LABEL_INDOORS_ORIGINAL	Indoors: Original	Intérieurs : Originale	Innen: Original	Interiores: Original	Interni: Originale	Interiores: Original
+MENU_LABEL_CONTROLLER	Controls	Contrôles	Steuerung	Controles	Controlli	Controles
+MENU_LABEL_GAME_CONTROLLER	Configure gamepad	Configuration manette	Gamepad konfigurieren	Configurar mando	Configura gamepad	Configurar gamepad
+MENU_LABEL_GAME_SAVED	Game saved	Partie sauvegardée	Spiel gespeichert	Partida guardada	Partita salvata	Jogo salvo
+MENU_LABEL_BUG_SAVED	Bug saved	Bug sauvegardé	Fehler gespeichert	Error guardado	Bug salvato	Erro salvo
+MENU_LABEL_SAVE_FAILED	Save failed	Échec de la sauvegarde	Speichern fehlgeschlagen	Error al guardar	Salvataggio non riuscito	Falha ao salvar
+MENU_LABEL_RES_TITLE	Resolution changed	Résolution modifiée	Auflösung geändert	Resolución cambiada	Risoluzione modificata	Resolução alterada
+MENU_LABEL_RES_NOW_AT	Now running at %ux%u.	Affichage en %ux%u.	Läuft jetzt mit %ux%u.	Funcionando a %ux%u.	In esecuzione a %ux%u.	Em execução a %ux%u.
+MENU_LABEL_RES_KEEP_Q	Keep this resolution?	Conserver cette résolution ?	Diese Auflösung beibehalten?	¿Mantener esta resolución?	Mantenere questa risoluzione?	Manter esta resolução?
+MENU_LABEL_RES_BTN_KEEP	Keep	Conserver	Beibehalten	Mantener	Mantieni	Manter
+MENU_LABEL_RES_BTN_REVERT_FMT	Revert (%d)	Annuler (%d)	Zurück (%d)	Revertir (%d)	Annulla (%d)	Reverter (%d)
+MENU_LABEL_DISPLAY	Display	Affichage	Anzeige	Pantalla	Schermo	Tela
+MENU_LABEL_RESOLUTION	Resolution: %s	Résolution : %s	Auflösung: %s	Resolución: %s	Risoluzione: %s	Resolução: %s
+MENU_LABEL_VSYNC_ON	Vsync ON	Vsync ON	Vsync ON	Vsync ON	Vsync ON	Vsync ON
+MENU_LABEL_VSYNC_OFF	Vsync OFF	Vsync OFF	Vsync OFF	Vsync OFF	Vsync OFF	Vsync OFF
+MENU_LABEL_MOVIE_ORIGINAL	Movies at original size	Vidéos en taille d'origine	Videos in Originalgröße	Vídeos en tamaño original	Video in dimensione originale	Vídeos em tamanho original
+MENU_LABEL_MOVIE_FIT	Movies fit to screen	Vidéos ajustées à l'écran	Videos an Bildschirm angepasst	Vídeos ajustados a pantalla	Video adattati allo schermo	Vídeos ajustados à tela
+MENU_LABEL_KEYCFG_FOOTER	<%s> Exit   <%s> Select   <%s> Clear	<%s> Quitter   <%s> Touche   <%s> Effacer	<%s> Ende   <%s> Taste   <%s> Leeren	<%s> Salir   <%s> Tecla   <%s> Borrar	<%s> Esci   <%s> Tasto   <%s> Cancella	<%s> Sair   <%s> Tecla   <%s> Apagar
+MENU_LABEL_TEXFILTER_OFF	Texture filter: Off	Filtrage textures : non	Texturfilter: aus	Filtro de texturas: no	Filtro texture: no	Filtro de texturas: não
+MENU_LABEL_TEXFILTER_HORIZONTAL	Texture filter: Horizontal	Filtrage textures : horizontal	Texturfilter: horizontal	Filtro de texturas: horizontal	Filtro texture: orizzontale	Filtro de texturas: horizontal
+MENU_LABEL_TEXFILTER_BILINEAR	Texture filter: Bilinear	Filtrage textures : bilinéaire	Texturfilter: bilinear	Filtro de texturas: bilineal	Filtro texture: bilineare	Filtro de texturas: bilinear
+MENU_LABEL_DITHER_OFF	Dithered shading: Off	Tramage : non	Dithering: aus	Tramado: no	Dithering: no	Pontilhado: não
+MENU_LABEL_DITHER_ON	Dithered shading: On	Tramage : oui	Dithering: an	Tramado: sí	Dithering: sì	Pontilhado: sim
+MENU_LABEL_PRESENT_NEAREST	Scaling: Nearest	Mise à l'échelle : brute	Skalierung: direkt	Escalado: directo	Ridimensionamento: diretto	Escala: direta
+MENU_LABEL_PRESENT_LINEAR	Scaling: Linear	Mise à l'échelle : linéaire	Skalierung: linear	Escalado: lineal	Ridimensionamento: lineare	Escala: linear
+MENU_LABEL_PRESENT_PIXELART	Scaling: Pixel art	Mise à l'échelle : pixel art	Skalierung: Pixel-Art	Escalado: pixel art	Ridimensionamento: pixel art	Escala: pixel art
+
+# The new menu's own (SOURCES/OPTIONS), carried from the menu prototype with its stand-in
+# translations, not yet reviewed by native speakers. M1 shows More options and its legend;
+# the rest are named by the loop's questions and pages that come later.
+MENU_LABEL_ADJUST	Adjust	Régler	Regeln	Ajustar	Regola	Ajustar
+MENU_LABEL_ANSWER	Answer	Répondre	Antworten	Responder	Rispondi	Responder
+MENU_LABEL_CANCEL	Cancel	Annuler	Abbrechen	Cancelar	Annulla	Cancelar
+MENU_LABEL_CHANGE	Change	Changer	Ändern	Cambiar	Cambia	Mudar
+MENU_LABEL_CHANGED	Changed	Modifié	Geändert	Cambiado	Modificato	Alterado
+MENU_LABEL_CHOOSE	Choose	Choisir	Wählen	Elegir	Scegli	Escolher
+MENU_LABEL_ORIGINAL	Original	Original	Original	Original	Originale	Original
+MENU_LABEL_ORIGINAL_CHANGED	Original, changed	Original, modifié	Original, geändert	Original, cambiado	Originale, modificato	Original, alterado
+MENU_LABEL_CLOSE	Close	Fermer	Schließen	Cerrar	Chiudi	Fechar
+MENU_LABEL_CONFIRM_ORIGINAL_PRESET	Confirm Original preset	Confirmer le préréglage Original	Voreinstellung Original bestätigen	Confirmar preajuste Original	Conferma preimpostazione Originale	Confirmar predefinição Original
+MENU_LABEL_CONFIRM_DELETE	Confirm delete	Confirmer la suppression	Löschen bestätigen	Confirmar borrado	Conferma eliminazione	Confirmar eliminação
+MENU_LABEL_CONFIRM_NEW_GAME	Confirm new game	Confirmer la nouvelle partie	Neues Spiel bestätigen	Confirmar nueva partida	Conferma nuova partita	Confirmar novo jogo
+MENU_LABEL_CONFIRM_SAVE	Confirm save	Confirmer la sauvegarde	Speichern bestätigen	Confirmar guardado	Conferma salvataggio	Confirmar gravação
+MENU_LABEL_CONFIRM_SETTINGS_RESET	Confirm settings reset	Confirmer la réinitialisation	Zurücksetzen bestätigen	Confirmar restablecimiento	Conferma ripristino	Confirmar reposição
+MENU_LABEL_DELETE	Delete	Supprimer	Löschen	Borrar	Elimina	Apagar
+MENU_LABEL_LEGEND_BACK	legend|Back	Retour	Zurück	Atrás	Indietro	Voltar
+MENU_LABEL_GAME_MENU	Game menu	Menu du jeu	Spielmenü	Menú del juego	Menu di gioco	Menu do jogo
+MENU_LABEL_LEGEND_MORE	legend|More	Suite	Mehr	Más	Altro	Mais
+MENU_LABEL_LEGEND_RESUME	legend|Resume	Reprendre	Fortsetzen	Continuar	Riprendi	Continuar
+MENU_LABEL_LOAD	Load	Charger	Laden	Cargar	Carica	Carregar
+MENU_LABEL_LOAD_GAME	Load game	Charger une partie	Spiel laden	Cargar partida	Carica partita	Carregar jogo
+MENU_LABEL_MARK_CHANGED	(changed)	(modifié)	(geändert)	(cambiado)	(modificato)	(alterado)
+MENU_LABEL_MARK_CURRENT	(current)	(actuel)	(aktuell)	(actual)	(attuale)	(atual)
+MENU_LABEL_IMPROVED	Improved	Amélioré	Verbessert	Mejorado	Migliorato	Melhorado
+MENU_LABEL_IMPROVED_CHANGED	Improved, changed	Amélioré, modifié	Verbessert, geändert	Mejorado, cambiado	Migliorato, modificato	Melhorado, alterado
+MENU_LABEL_MORE_OPTIONS	More options	Plus d'options	Weitere Optionen	Más opciones	Altre opzioni	Mais opções
+MENU_LABEL_CONSOLE	Console	Console	Konsole	Consola	Console	Consola
+MENU_LABEL_DEFAULT	Default	Défaut	Standard	Por defecto	Predefinito	Padrão
+MENU_LABEL_MORE_GROUP_AUTO_CAMERA	Auto camera	Caméra Auto	Auto-Kamera	Cámara Auto	Telecamera Auto	Câmara Auto
+MENU_LABEL_MORE_GROUP_MOUSE	Mouse	Souris	Maus	Ratón	Mouse	Rato
+MENU_LABEL_MORE_GROUP_GAMEPAD	Gamepad	Manette	Gamepad	Mando	Controller	Comando
+MENU_LABEL_MORE_GROUP_GRAPHICS	Graphics	Graphismes	Grafik	Gráficos	Grafica	Gráficos
+MENU_LABEL_MORE_GROUP_SOUND	Sound	Son	Ton	Sonido	Audio	Som
+MENU_LABEL_MORE_GROUP_SCENES	Scenes	Scènes	Szenen	Escenas	Scene	Cenas
+MENU_LABEL_MORE_GROUP_FIX_RETAIL	Fix retail bugs	Bugs d'origine	Originalfehler	Fallos originales	Bug originali	Bugs originais
+MENU_LABEL_MORE_GROUP_FIX_EXPLOITS	Fix retail exploits	Exploits d'origine	Original-Exploits	Exploits originales	Exploit originali	Exploits originais
+MENU_LABEL_RETAIL_FIXES_NO	fix_retail|No	non corrigés	nicht behoben	sin corregir	non corretti	não corrigidos
+MENU_LABEL_RETAIL_FIXES_YES	fix_retail|Yes	corrigés	behoben	corregidos	corretti	corrigidos
+MENU_LABEL_RETAIL_FIXES_CUSTOM	fix_retail|Custom	sur mesure	angepasst	a medida	su misura	sob medida
+MENU_LABEL_ASK_OVERWRITE	Ask before overwriting	Demander avant d'écraser	Vor Überschreiben fragen	Avisar al sobrescribir	Avviso di sovrascrittura	Avisar ao sobrescrever
+MENU_LABEL_NEW_SAVE	New save	Nouvelle sauvegarde	Neuer Spielstand	Nueva partida guardada	Nuovo salvataggio	Nova gravação
+MENU_LABEL_NO_KEEP_IT	No, keep it	Non, la garder	Nein, behalten	No, conservarla	No, tienilo	Não, manter
+MENU_LABEL_NO_KEEP_IMPROVED	No, keep Improved	Non, garder Amélioré	Nein, Verbessert behalten	No, mantener Mejorado	No, tieni Migliorato	Não, manter Melhorado
+MENU_LABEL_NO_KEEP_MY_GAME	No, keep my game	Non, garder ma partie	Nein, mein Spiel behalten	No, mantener mi partida	No, tieni la mia partita	Não, manter o meu jogo
+MENU_LABEL_NO_KEEP_MY_SETTINGS	No, keep my settings	Non, garder mes réglages	Nein, meine Einstellungen behalten	No, mantener mis ajustes	No, tieni le mie impostazioni	Não, manter as minhas definições
+MENU_LABEL_OPEN	Open	Ouvrir	Öffnen	Abrir	Apri	Abrir
+MENU_LABEL_PRESET	Preset	Préréglage	Voreinstellung	Preajuste	Preimpostazione	Predefinição
+MENU_LABEL_RESTORE	Restore	Rétablir	Wiederherstellen	Restablecer	Ripristina	Repor
+MENU_LABEL_SAVE	Save	Sauvegarder	Speichern	Guardar	Salva	Gravar
+MENU_LABEL_SAVE_GAME	Save game	Sauvegarder la partie	Spiel speichern	Guardar partida	Salva partita	Gravar jogo
+MENU_LABEL_TYPE_A_NAME	Type a name	Tapez un nom	Namen eingeben	Escribe un nombre	Scrivi un nome	Escreve um nome
+MENU_LABEL_YES_DELETE	Yes, delete it	Oui, la supprimer	Ja, löschen	Sí, borrarla	Sì, eliminalo	Sim, apagar
+MENU_LABEL_YES_PLAY_ORIGINAL	Yes, play Original	Oui, jouer en Original	Ja, Original spielen	Sí, jugar en Original	Sì, gioca in Originale	Sim, jogar em Original
+MENU_LABEL_YES_RESET_SETTINGS	Yes, reset settings	Oui, réinitialiser	Ja, zurücksetzen	Sí, restablecer	Sì, ripristina	Sim, repor
+MENU_LABEL_YES_SAVE_OVER	Yes, save over it	Oui, l'écraser	Ja, überschreiben	Sí, sobrescribirla	Sì, sovrascrivilo	Sim, gravar por cima
+MENU_LABEL_YES_START_AGAIN	Yes, start again	Oui, recommencer	Ja, neu anfangen	Sí, empezar de nuevo	Sì, ricomincia	Sim, recomeçar
+
+# M2: the hub and the pages that have come over (Sound), the prototype's stand-in translations.
+MENU_LABEL_OPTIONS	Options	Options	Optionen	Opciones	Opzioni	Opções
+MENU_LABEL_RETURN_GAME	Return to the game	Retour au jeu	Zurück zum Spiel	Volver al juego	Torna al gioco	Voltar ao jogo
+MENU_LABEL_SOUND	Sound	Son	Ton	Sonido	Audio	Som
+MENU_LABEL_ADVANCED_RESET	Advanced and reset	Avancé et réinitialisation	Erweitert und Zurücksetzen	Avanzado y restablecer	Avanzate e ripristino	Avançado e reposição
+MENU_LABEL_REVERSE_STEREO	Reverse stereo	Stéréo inverse	Stereo invertieren	Invertir canales estéreo	Ribaltare suono stereo	Estéreo inverso
+MENU_LABEL_OFF	Off	Non	Aus	No	No	Não
+MENU_LABEL_ON	On	Oui	An	Sí	Sì	Sim
+MENU_LABEL_NONE	None	Aucune	Keine	Ninguna	Nessuna	Nenhuma
+MENU_LABEL_LANGUAGE_INTERFACE	Language and interface	Langue et interface	Sprache und Oberfläche	Idioma e interfaz	Lingua e interfaccia	Idioma e interface
+MENU_LABEL_FONT	Font	Police	Schrift	Fuente	Carattere	Fonte
+MENU_LABEL_GAME_DEFAULT	Game default	Celle du jeu	Die des Spiels	La del juego	Quello del gioco	A do jogo
+MENU_LABEL_BACKGROUND	Background	Arrière-plan	Hintergrund	Fondo	Sfondo	Fundo
+MENU_LABEL_PICTURE	Picture	Image	Bild	Imagen	Immagine	Imagem
+MENU_LABEL_BLUE	Blue	Bleu	Blau	Azul	Blu	Azul
+MENU_LABEL_TWINSUN	Twinsun	Twinsun	Twinsun	Twinsun	Twinsun	Twinsun
+MENU_LABEL_MENU_SYSTEM	Menu system	Système de menu	Menüsystem	Sistema de menús	Sistema di menu	Sistema de menus
+MENU_LABEL_MENU_SYSTEM_ROW	Menu system: %s	Système de menu : %s	Menüsystem: %s	Sistema de menús: %s	Sistema di menu: %s	Sistema de menus: %s
+MENU_LABEL_TEXT	Text	Texte	Text	Texto	Testo	Texto
+MENU_LABEL_VOICES	Voices	Voix	Stimmen	Voces	Voci	Vozes
+MENU_LABEL_SUBTITLES	Subtitles	Sous-titres	Untertitel	Subtítulos	Sottotitoli	Legendas
+MENU_LABEL_ENGLISH	English	English	English	English	English	English
+MENU_LABEL_FRANCAIS	Français	Français	Français	Français	Français	Français
+MENU_LABEL_DEUTSCH	Deutsch	Deutsch	Deutsch	Deutsch	Deutsch	Deutsch
+MENU_LABEL_ESPANOL	Español	Español	Español	Español	Español	Español
+MENU_LABEL_ITALIANO	Italiano	Italiano	Italiano	Italiano	Italiano	Italiano
+MENU_LABEL_PORTUGUES	Português	Português	Português	Português	Português	Português
+MENU_LABEL_DISPLAY_GRAPHICS	Display and graphics	Affichage et graphismes	Anzeige und Grafik	Pantalla y gráficos	Schermo e grafica	Ecrã e gráficos
+MENU_LABEL_SCREEN_RESOLUTION	Resolution	Résolution	Auflösung	Resolución	Risoluzione	Resolução
+MENU_LABEL_VSYNC	Vsync	Vsync	Vsync	Vsync	Vsync	Vsync
+MENU_LABEL_FRAME_RATE	Frame rate	Images par seconde	Bildrate	Imágenes por segundo	Framerate	Imagens por segundo
+MENU_LABEL_TEXTURE_FILTER	Texture filter	Filtrage textures	Texturfilter	Filtro de texturas	Filtro texture	Filtro de texturas
+MENU_LABEL_DITHERING	Dithered shading	Tramage	Dithering	Tramado	Dithering	Pontilhado
+MENU_LABEL_SCALING	Scaling	Mise à l'échelle	Skalierung	Escalado	Ridimensionamento	Escala
+MENU_LABEL_HORIZONTAL	Horizontal	Horizontal	Horizontal	Horizontal	Orizzontale	Horizontal
+MENU_LABEL_BILINEAR	Bilinear	Bilinéaire	Bilinear	Bilineal	Bilineare	Bilinear
+MENU_LABEL_NEAREST	Nearest	Brute	Direkt	Directo	Diretto	Direta
+MENU_LABEL_LINEAR	Linear	Linéaire	Linear	Lineal	Lineare	Linear
+MENU_LABEL_PIXEL_ART	Pixel art	Pixel art	Pixel-Art	Pixel art	Pixel art	Pixel art
+MENU_LABEL_MARK_UNFINISHED	(unfinished)	(inachevée)	(unfertig)	(sin terminar)	(incompiuta)	(inacabada)
+MENU_LABEL_RENDERER	Renderer	Rendu	Renderer	Renderizador	Renderer	Renderizador
+MENU_LABEL_SOFTWARE	Software	Logiciel	Software	Software	Software	Software
+MENU_LABEL_CONTROLS_CAMERA	Controls and camera	Commandes et caméra	Steuerung und Kamera	Controles y cámara	Comandi e telecamera	Controlos e câmara
+MENU_LABEL_KEYS_BUTTONS	Keys and buttons	Touches et boutons	Tasten und Knöpfe	Teclas y botones	Tasti e pulsanti	Teclas e botões
+MENU_LABEL_OUTDOORS_CAMERA	Outdoors camera	Caméra extérieure	Kamera draußen	Cámara exterior	Telecamera esterni	Câmara exterior
+MENU_LABEL_INDOORS_CAMERA	Indoors camera	Caméra intérieure	Kamera drinnen	Cámara interior	Telecamera interni	Câmara interior
+MENU_LABEL_MOVIE_CAMERA	Movie camera	Caméra cinéma	Filmkamera	Cámara de cine	Telecamera cinema	Câmara de cinema
+MENU_LABEL_INVERT_MOUSE	Invert mouse	Inverser la souris	Maus umkehren	Invertir ratón	Inverti mouse	Inverter rato
+MENU_LABEL_MOUSE_SPEED	Mouse speed	Vitesse de la souris	Maustempo	Velocidad del ratón	Velocità mouse	Velocidade do rato
+MENU_LABEL_INVERT_STICK	Invert stick	Inverser le stick	Stick umkehren	Invertir stick	Inverti stick	Inverter analógico
+MENU_LABEL_UP_DOWN	Up/down	Haut/bas	Oben/unten	Arriba/abajo	Su/giù	Cima/baixo
+MENU_LABEL_LEFT_RIGHT	Left/right	Gauche/droite	Links/rechts	Izq./der.	Destra/sinistra	Esq./dir.
+MENU_LABEL_BOTH	Both	Les deux	Beide	Ambos	Entrambi	Ambos
+MENU_LABEL_STICK_SPEED	Stick speed	Vitesse du stick	Sticktempo	Velocidad del stick	Velocità stick	Velocidade do analógico
+MENU_LABEL_AUTO	Auto	Auto	Auto	Auto	Auto	Auto
+MENU_LABEL_CAMERA_ORIGINAL	camera|Original	Originale	Original	Original	Originale	Original
+
+# M6: Keys and buttons, the prototype's stand-in translations.
+MENU_LABEL_MOVEMENT	Movement	Déplacement	Bewegung	Movimiento	Movimento	Movimento
+MENU_LABEL_ACTIONS	Actions	Actions	Aktionen	Acciones	Azioni	Ações
+MENU_LABEL_BEHAVIORS	Behaviors	Comportements	Verhalten	Modos	Comportamenti	Comportamentos
+MENU_LABEL_WEAPONS	Weapons	Armes	Waffen	Armas	Armi	Armas
+MENU_LABEL_MAGIC_ITEMS	Magic and items	Magie et objets	Magie und Gegenstände	Magia y objetos	Magia e oggetti	Magia e objetos
+MENU_LABEL_MENUS	Menus	Menus	Menüs	Menús	Menu	Menus
+MENU_LABEL_FORWARD	Forward	Avancer	Vorwärts	Avanzar	Avanti	Avançar
+MENU_LABEL_BACK	Back	Reculer	Rückwärts	Retroceder	Indietro	Recuar
+MENU_LABEL_TURN_LEFT	Turn left	Virer à gauche	Links drehen	Girar izquierda	Gira a sinistra	Virar à esquerda
+MENU_LABEL_TURN_RIGHT	Turn right	Virer à droite	Rechts drehen	Girar derecha	Gira a destra	Virar à direita
+MENU_LABEL_DODGE	Dodge	Esquive	Ausweichen	Esquivar	Schivata	Esquiva
+MENU_LABEL_BEHAVIOR_ACTION	Behavior action	Action spéciale	Spezialaktion	Acción del modo	Azione speciale	Ação especial
+MENU_LABEL_TALK_SEARCH	Talk and search	Parler, fouiller	Reden, suchen	Hablar y buscar	Parla e cerca	Falar, procurar
+MENU_LABEL_USE_WEAPON	Use weapon	Utiliser l'arme	Waffe benutzen	Usar arma	Usa arma	Usar arma
+MENU_LABEL_BEHAVIOR_MENU	Behavior menu	Menu des modes	Verhaltensmenü	Menú de modos	Menu modalità	Menu de modos
+MENU_LABEL_INVENTORY	Inventory	Inventaire	Inventar	Inventario	Inventario	Inventário
+MENU_LABEL_HOLOMAP	Holomap	Holomap	Holomap	Holomapa	Holomappa	Holomapa
+MENU_LABEL_NORMAL	Normal	Normal	Normal	Normal	Normale	Normal
+MENU_LABEL_ATHLETIC	Athletic	Sportif	Sportlich	Deportista	Sportivo	Atlético
+MENU_LABEL_AGGRESSIVE	Aggressive	Agressif	Aggressiv	Agresivo	Aggressivo	Agressivo
+MENU_LABEL_DISCREET	Discreet	Discret	Diskret	Discreto	Furtivo	Discreto
+MENU_LABEL_WEAPON_1	Weapon 1	Arme 1	Waffe 1	Arma 1	Arma 1	Arma 1
+MENU_LABEL_WEAPON_2	Weapon 2	Arme 2	Waffe 2	Arma 2	Arma 2	Arma 2
+MENU_LABEL_WEAPON_3	Weapon 3	Arme 3	Waffe 3	Arma 3	Arma 3	Arma 3
+MENU_LABEL_WEAPON_4	Weapon 4	Arme 4	Waffe 4	Arma 4	Arma 4	Arma 4
+MENU_LABEL_WEAPON_5	Weapon 5	Arme 5	Waffe 5	Arma 5	Arma 5	Arma 5
+MENU_LABEL_WEAPON_6	Weapon 6	Arme 6	Waffe 6	Arma 6	Arma 6	Arma 6
+MENU_LABEL_WEAPON_7	Weapon 7	Arme 7	Waffe 7	Arma 7	Arma 7	Arma 7
+MENU_LABEL_PENGUIN	Penguin	Pingouin	Pinguin	Meca-pingüino	Pinguino	Pinguim
+MENU_LABEL_JETPACK	Jetpack	Jetpack	Jetpack	Jetpack	Jetpack	Jetpack
+MENU_LABEL_PROTECTION_SPELL	Protection spell	Sort protecteur	Schutzzauber	Escudo mágico	Scudo magico	Escudo mágico
+MENU_LABEL_LIGHTNING_SPELL	Lightning spell	Sort de foudre	Blitzzauber	Rayo mágico	Fulmine magico	Raio mágico
+MENU_LABEL_RECENTER	Recenter	Recentrer	Zentrieren	Recentrar	Ricentra	Recentrar
+MENU_LABEL_TURN_CAMERA	Turn camera	Tourner caméra	Kamera drehen	Girar cámara	Ruota visuale	Rodar câmara
+MENU_LABEL_CAMERA_UP	Camera up	Caméra haut	Kamera hoch	Cámara arriba	Telecamera su	Câmara acima
+MENU_LABEL_CAMERA_DOWN	Camera down	Caméra bas	Kamera runter	Cámara abajo	Telecamera giù	Câmara abaixo
+MENU_LABEL_PAUSE	Pause	Pause	Pause	Pausa	Pausa	Pausa
+MENU_LABEL_HELP	Help	Aide	Hilfe	Ayuda	Aiuto	Ajuda
+MENU_LABEL_KEYBOARD	Keyboard	Clavier	Tastatur	Teclado	Tastiera	Teclado
+MENU_LABEL_GAMEPAD	Gamepad	Manette	Gamepad	Mando	Controller	Comando
+MENU_LABEL_KEY_1	Key 1	Touche 1	Taste 1	Tecla 1	Tasto 1	Tecla 1
+MENU_LABEL_KEY_2	Key 2	Touche 2	Taste 2	Tecla 2	Tasto 2	Tecla 2
+MENU_LABEL_BUTTON_1	Button 1	Bouton 1	Knopf 1	Botón 1	Pulsante 1	Botão 1
+MENU_LABEL_BUTTON_2	Button 2	Bouton 2	Knopf 2	Botón 2	Pulsante 2	Botão 2
+MENU_LABEL_CLEAR	Clear	Effacer	Löschen	Borrar	Cancella	Apagar
+MENU_LABEL_DEFAULTS	Defaults	Par défaut	Standard	Por defecto	Predefiniti	Predefinições
+MENU_LABEL_CONFIRM_KEYBOARD_RESET	Confirm keyboard reset	Confirmer la réinitialisation du clavier	Tastatur zurücksetzen bestätigen	Confirmar restablecer teclado	Conferma ripristino tastiera	Confirmar reposição do teclado
+MENU_LABEL_CONFIRM_KEY_SWAP	Confirm key swap	Confirmer l'échange de touche	Tastentausch bestätigen	Confirmar cambio de tecla	Conferma scambio tasto	Confirmar troca de tecla
+MENU_LABEL_CONFIRM_BUTTON_SWAP	Confirm button swap	Confirmer l'échange de bouton	Tastentausch bestätigen	Confirmar cambio de botón	Conferma scambio pulsante	Confirmar troca de botão
+MENU_LABEL_CONFIRM_GAMEPAD_RESET	Confirm gamepad reset	Confirmer la réinitialisation de la manette	Gamepad zurücksetzen bestätigen	Confirmar restablecer mando	Conferma ripristino controller	Confirmar reposição do comando
+MENU_LABEL_NO_KEEP_MY_KEYS	No, keep my keys	Non, garder mes touches	Nein, meine Tasten behalten	No, mantener mis teclas	No, tieni i miei tasti	Não, manter as minhas teclas
+MENU_LABEL_YES_RESET_KEYS	Yes, reset keys	Oui, réinitialiser	Ja, zurücksetzen	Sí, restablecer	Sì, ripristina	Sim, repor
+MENU_LABEL_NO_KEEP_MY_BUTTONS	No, keep my buttons	Non, garder mes boutons	Nein, meine Tasten behalten	No, mantener mis botones	No, tieni i miei pulsanti	Não, manter os meus botões
+MENU_LABEL_YES_RESET_BUTTONS	Yes, reset buttons	Oui, réinitialiser	Ja, zurücksetzen	Sí, restablecer	Sì, ripristina	Sim, repor
+MENU_LABEL_NO_KEEP_IT_ON	No, keep it on %s	Non, laisser à %s	Nein, bei %s lassen	No, dejar en %s	No, lascialo a %s	Não, deixar em %s
+MENU_LABEL_YES_GETS	Yes, %s gets %s	Oui, %s prend %s	Ja, %s nimmt %s	Sí, %s pasa a %s	Sì, %s prende %s	Sim, %s leva %s
+MENU_LABEL_YES_KEEPS	Yes, %s keeps %s	Oui, %s garde %s	Ja, %s behält %s	Sí, %s conserva %s	Sì, %s tiene %s	Sim, %s mantém %s
+MENU_LABEL_YES_NO_KEY	Yes, %s has no key	Oui, %s sans touche	Ja, %s hat keine Taste	Sí, %s sin tecla	Sì, %s resta senza tasto	Sim, %s sem tecla
+MENU_LABEL_YES_NO_BUTTON	Yes, %s has no button	Oui, %s sans bouton	Ja, %s hat keinen Knopf	Sí, %s sin botón	Sì, %s resta senza pulsante	Sim, %s sem botão

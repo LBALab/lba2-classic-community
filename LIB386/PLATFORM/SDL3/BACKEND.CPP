@@ -7,12 +7,19 @@ PlatformInterface Interface() {
 #ifdef __ANDROID__
     api.capabilities.transient_window_loss = true;
     api.capabilities.touch_overlay = true;
+#elif defined(SDL_PLATFORM_IOS)
+    /* Always fullscreen, so not windowed. The touch overlay is Android's, on
+       SDL's finger events; it hides itself while a controller is connected. */
+    api.capabilities.touch_overlay = true;
 #else
     api.capabilities.windowed = true;
+    api.capabilities.keyboard = true;
 #endif
+    api.system.set_app_metadata = SDL3_SetAppMetadata;
     api.system.init = SDL3_Init;
     api.system.shutdown = SDL_Quit;
     api.system.set_headless = SDL3_SetHeadless;
+    api.system.set_hidden_window = SDL3_SetHiddenWindow;
     api.system.get_error = SDL_GetError;
     api.system.clear_error = SDL3_ClearError;
     api.system.ticks_ms = SDL3_Ticks;
@@ -68,11 +75,12 @@ PlatformInterface Interface() {
     api.input.open_gamepad = SDL3_OpenGamepad;
     api.input.close_gamepad = SDL3_CloseGamepad;
     api.input.gamepad_name = SDL3_GamepadName;
+    api.input.gamepad_kind = SDL3_GamepadKind;
     api.input.gamepad_button = SDL3_GamepadButton;
     api.input.gamepad_axis = SDL3_GamepadAxis;
     api.host.base_path = SDL_GetBasePath;
     api.host.current_directory = SDL_GetCurrentDirectory;
-    api.host.pref_path = SDL_GetPrefPath;
+    api.host.pref_path = SDL3_PrefPath;
     api.host.home_path = SDL3_HomePath;
     api.host.create_directory = SDL_CreateDirectory;
     api.host.remove_path = SDL_RemovePath;

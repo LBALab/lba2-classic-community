@@ -80,8 +80,7 @@ Order (all in `main`, ~`PERSO.CPP:2361-2626`):
   DEBUG/TEST builds it's just `InitCD("")`. Dead on normal desktop builds.
 - `InitJingle()`, animation buffer (`BufferAnim`), font (`LbaFont` → `SetFont`/`ColorFont`),
   `InitAcf()` (cutscene player).
-- **Logos** (non-DEBUG, non-harness): `DistribLogo`, `AdelineLogo` (skipped after first launch via
-  `IsFirstGameLaunched`), `DemoBumper` (DEMO).
+- **Logos** (non-DEBUG, non-harness): `DistribLogo`, `AdelineLogo`, `DemoBumper` (DEMO).
 - `InitDial(2)` (ensures voice file on disk), `Init3DExt()` (terrain/sky/rain subsystem).
 - **3D file table** (`RESS_FILE3D`) — *must* precede `LoadFicPerso()`.
 - `LoadFicPerso()` (`OBJECT.CPP:559`) — loads every behaviour's hero 3D body.

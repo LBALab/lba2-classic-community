@@ -11,7 +11,7 @@
  *     recommended + advanced tables).
  *
  * Consumers layer their own presentation on top: the console prints with aspect
- * and tags; the menu renders bare "WxH" rows (anchor tagged "(Classic)");
+ * and tags; the menu renders bare "WxH" rows (anchor tagged "(Original)");
  * RES_SWITCH validates against the same bounds. See docs/RUNTIME_RESOLUTION.md.
  */
 
@@ -28,10 +28,12 @@ extern "C" {
    of 8. Single source of truth: RES_SWITCH (Res_ValidateDimensions), the
    --resolution CLI parser, the console verb, and the Display submenu all
    derive their limits from these. The Y ceiling is ADELINE_MAX_Y_RES so the
-   bound and the static TabOffLine[]/TabOffPhysLine[] sizing can't drift. */
-#define RES_MIN_W 320
+   bound and the static TabOffLine[]/TabOffPhysLine[] sizing can't drift. The
+   floor is the 1997 screen, which the UI and the engine's scratch buffers are
+   laid out for. */
+#define RES_MIN_W 640
 #define RES_MAX_W 1920
-#define RES_MIN_H 200
+#define RES_MIN_H 480
 #define RES_MAX_H ADELINE_MAX_Y_RES
 
 /* One selectable mode. `tag` is a short provenance word ("classic",

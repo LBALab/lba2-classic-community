@@ -3,7 +3,7 @@
 //──────────────────────────────────────────────────────────────────────────
 // The game renders through this API when a GPU backend is active; otherwise
 // it falls through to the software rasterizer untouched. The implementation
-// (LIB386/COMMON/GPURENDERER_COMMON.CPP) is driver-agnostic: it resolves
+// (LIB386/GPU/GPURENDERER.CPP) is driver-agnostic: it resolves
 // polygon types, packs vertices and composes frames on top of one backend
 // vtable (GPU/GPURENDERER_BACKEND.H), so the engine never names OpenGL or
 // SDL3 GPU directly. Mirrors the commonrend/glrend/sdl3gpurend split of the
@@ -95,6 +95,42 @@ void GpuRenderer_ReadbackDepthBuffer(void);
 // so the caller can fall back to the software Log frame. Used by --screenshot
 // so a GPU run captures the 3D the player sees, not only the Log overlay.
 S32 GpuRenderer_ReadbackPresented(void *rgb, U32 width, U32 height);
+
+// What the window showed at the last present, at the present's size
+// (engine pixels, no letterbox), as a top-down 0x00RRGGBB buffer: the
+// backend draws its present quads again into a texture of its own, so the
+// capture goes through the same shaders, rules and opaque rect the window
+// did. Call it between frames, before the next frame draws. FALSE when no
+// backend is active, the backend cannot capture, the size is not the last
+// present's, or the target was drawn on since (logged).
+S32 GpuRenderer_ReadbackWindow(void *rgb, U32 width, U32 height);
+
+// 2D UI over the scene (dialogue, menus, inventory, behaviour). The UI works
+// on Log's palette indices the way software does: it shades them, and draws
+// black with index 0. Under a GPU renderer the scene is in the offscreen
+// target and Log holds index 0 there, the window onto it, so the shade has
+// nothing to darken and a black stroke opens a hole. FlattenScene copies the
+// target into Log and Screen wherever they hold index 0: each pixel's palette
+// index as the draw recorded it (the target's alpha), or the nearest colour
+// where the pixel was filtered or blended, never 0. While that copy is the
+// target's view (no clear since: bodies drawn again over the same terrain,
+// as the speaker under a dialogue, keep it) and the palette is the one
+// it was taken with, the present shows the target wherever Log still holds
+// the copy and Log's own colour elsewhere, index 0 opaque black: only the
+// pixels the UI changed lose the target's colour depth. Call it once the
+// modal has backed up the buffers it restores from, so the backup keeps the
+// window onto the target. FALSE (nothing copied) with no backend, a render
+// scale that is not a whole multiple, or a failed read; the caller keeps
+// its own fallback then. FlattenEnd puts index 0 back where the copy is
+// still untouched in Log and Screen and stops the composing; call it before
+// the modal restores the scene. Both take Log's size. They nest: a modal
+// opened inside another (an item's description in the inventory) shares the
+// copy, and only the outermost FlattenEnd ends it. Every FlattenScene call
+// is matched by one FlattenEnd, whatever it returned.
+S32 GpuRenderer_FlattenScene(void *log, void *screen, U32 width, U32 height);
+void GpuRenderer_FlattenEnd(void *log, void *screen, U32 width, U32 height);
+// TRUE while such a copy is held and still the target's view.
+S32 GpuRenderer_IsFlattened(void);
 
 // The engine's 3D pass. AffScene opens it around each exterior body draw
 // (ObjectDisplay, and the dart body draw) so non-Z-buffered body polys batch
@@ -280,6 +316,13 @@ void GpuRenderer_SetOverlayOpaqueRect(S32 x0, S32 y0, S32 x1, S32 y1);
 // black inside it). Hooks that punch Log to expose an FBO quad ask this
 // first: the punch would surface as black inside the pinned frame.
 S32 GpuRenderer_IsOverlayOpaque(void);
+
+// The cutscene bars: rows above top and from bottom on are bars, drawn with
+// palette index 0. The present keeps index 0 opaque black there, as on
+// software, instead of showing the scene behind, and a copy of the scene
+// (FlattenScene) leaves those rows black. A bottom not below the top (0, 0):
+// no bars.
+void GpuRenderer_SetPresentLetterbox(S32 top, S32 bottom);
 
 #ifdef __cplusplus
 }

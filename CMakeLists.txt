@@ -8,9 +8,15 @@ cmake_minimum_required(VERSION 3.23)
 # machine. FORCE only fills an empty value, which build folders configured
 # before this fix still hold; a -D on the command line still wins. Ignored
 # off Apple.
+# On iOS and iPadOS the same variable holds the minimum iOS version.
 if(NOT CMAKE_OSX_DEPLOYMENT_TARGET)
-    set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING
-        "Minimum macOS version the build runs on" FORCE)
+    if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
+        set(CMAKE_OSX_DEPLOYMENT_TARGET "15.0" CACHE STRING
+            "Minimum iOS version the build runs on" FORCE)
+    else()
+        set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING
+            "Minimum macOS version the build runs on" FORCE)
+    endif()
 endif()
 
 project(LBA2)
@@ -110,16 +116,22 @@ endif()
 # Performance options
 option(LBA2_NATIVE_ARCH "Use -march=native for host-optimized build (not portable)" OFF)
 
-# The GPU renderer (LIB386/COMMON) and its OpenGL backend (LIB386/GL). Default
-# ON builds them; the software renderer stays the default at runtime. See
-# docs/RENDERER.md.
-option(GPURENDERER "Build the GPU renderer and its OpenGL backend" ON)
+# GPU renderer backends (OpenGL and SDL3 GPU), runtime-selectable via the
+# config. Default ON builds them but keeps the software renderer as the
+# default at runtime; see docs/RENDERER.md.
+option(GPURENDERER "Build the GPU renderer backends (OpenGL + SDL3 GPU)" ON)
 
 # GL dialect: GLES 2.0 instead of desktop GL 2.1. Android builds it always —
 # it is the only GL that platform has. LBA2_GLES2 forces the same dialect on a
 # desktop host, where an EGL context (Mesa) runs the exact compile, context
 # creation, capability probes and upload paths the Android build runs.
 option(LBA2_GLES2 "Build the GL backend in the GLES 2.0 dialect" OFF)
+# iOS has no desktop GL either: OpenGL ES is the GL it has.
+if(IOS)
+    set(LBA2_GLES2 ON CACHE BOOL "Build the GL backend in the GLES 2.0 dialect" FORCE)
+    # Xcode's own default 64-to-32 warning, which no other build turns on.
+    set(CMAKE_XCODE_ATTRIBUTE_GCC_WARN_64_TO_32_BIT_CONVERSION NO)
+endif()
 
 # Release packaging — static-link the selected SDL SDK and the GCC runtime so the binary
 # has no DLL dependencies beyond OS libraries. Used by the Windows release
@@ -226,9 +238,10 @@ include(${CMAKE_SOURCE_DIR}/cmake/git_version.cmake)
 set(LBA2_EXECUTABLE_NAME    "lba2cc"                        CACHE STRING "Name of the built game executable")
 set(LBA2_PRODUCT_NAME       "LBA2 Classic Community"        CACHE STRING "Display name (window title, .desktop Name, AppImage label)")
 set(LBA2_PRODUCT_NAME_DEMO  "LBA2 Twinsen's Odyssey Demo"   CACHE STRING "Display name when the binary is built with -DDEMO")
+set(LBA2_PRODUCT_SHORT_NAME "LBA2 CC"                       CACHE STRING "Short display name, where the full one does not fit (iOS Home Screen)")
 set(LBA2_PRODUCT_DESCRIPTION "A community source port of Little Big Adventure 2"
                                                             CACHE STRING "One-line description (.desktop Comment, AppStream summary)")
-set(LBA2_DESKTOP_ID         "lba2cc"                        CACHE STRING "Desktop file basename and icon ID")
+set(LBA2_DESKTOP_ID         "lba2cc"                        CACHE STRING "Desktop file basename, icon ID and the window's app ID")
 # Wording follows the Copyright section of README.md. The macOS About box is
 # the only consumer today; the Windows resource has no LegalCopyright entry.
 set(LBA2_COPYRIGHT          "Copyright [2.21]. Originally developed by Adeline Software International. Engine source under GPL-2.0-only."
@@ -278,6 +291,8 @@ endif()
 # 4-tuple of integers for VERSIONINFO FILEVERSION / PRODUCTVERSION:
 # strip pre-release/dirty suffix, split on '.', right-pad zeros to 4 parts.
 string(REGEX MATCH "^[0-9]+(\\.[0-9]+)*" _LBA2_VER_NUM "${LBA2_VERSION_STRING_CONFIG}")
+# iOS takes only the numbers in CFBundleVersion and CFBundleShortVersionString.
+set(LBA2_VERSION_NUMBER "${_LBA2_VER_NUM}")
 string(REPLACE "." ";" _LBA2_VER_PARTS "${_LBA2_VER_NUM}")
 list(LENGTH _LBA2_VER_PARTS _LBA2_VER_N)
 while(_LBA2_VER_N LESS 4)
@@ -295,10 +310,36 @@ endif()
 configure_file(${CMAKE_SOURCE_DIR}/packaging/lba2cc.rc.in
                ${CMAKE_BINARY_DIR}/packaging/lba2cc.rc @ONLY)
 
+# iOS and iPadOS .app metadata. The bundle is flat, with no icns: the icon is a
+# PNG named in the Info.plist.
+if(IOS)
+    # CFBundleVersion is the build number, which AltStore and SideStore compare
+    # to tell an update from the build already installed. Rolling builds share
+    # one version until the next release, so CI sets the run number; Apple
+    # allows at most three numbers there, so it cannot be appended to the
+    # version as the Xbox package's fourth part is.
+    set(LBA2_IOS_BUILD_NUMBER "" CACHE STRING "iOS CFBundleVersion, the CI run number (empty: the version)")
+    if(LBA2_IOS_BUILD_NUMBER)
+        if(NOT LBA2_IOS_BUILD_NUMBER MATCHES "^[0-9]+$")
+            message(FATAL_ERROR "LBA2_IOS_BUILD_NUMBER must be a whole number, got '${LBA2_IOS_BUILD_NUMBER}'")
+        endif()
+        set(LBA2_IOS_BUNDLE_VERSION "${LBA2_IOS_BUILD_NUMBER}")
+    else()
+        set(LBA2_IOS_BUNDLE_VERSION "${LBA2_VERSION_NUMBER}")
+    endif()
+    configure_file(${CMAKE_SOURCE_DIR}/packaging/ios/Info.plist.in
+                   ${CMAKE_BINARY_DIR}/packaging/Info.plist @ONLY)
+    # 180 px is the largest size the Home Screen asks for; it scales down.
+    execute_process(
+        COMMAND sips -z 180 180 ${CMAKE_SOURCE_DIR}/packaging/${LBA2_DESKTOP_ID}.png
+                --out ${CMAKE_BINARY_DIR}/packaging/AppIcon.png
+        OUTPUT_QUIET COMMAND_ERROR_IS_FATAL ANY)
+endif()
+
 # macOS .app bundle metadata (Info.plist) + .icns icon generation.
 # Only meaningful when building on macOS — gated to avoid generating
 # stray files on other platforms.
-if(APPLE)
+if(APPLE AND NOT IOS)
     # LSMinimumSystemVersion comes from CMAKE_OSX_DEPLOYMENT_TARGET, set at
     # the top of this file.
     configure_file(${CMAKE_SOURCE_DIR}/packaging/Info.plist.in
@@ -331,6 +372,55 @@ if(APPLE)
         VERBATIM)
     add_custom_target(lba2_icns ALL DEPENDS ${_LBA2_ICNS_OUT})
 endif()
+
+# The menu's own texts: SOURCES/MENU_LABELS.TSV becomes MENU_LABELS.H and MENU_LABELS.CPP in
+# the build folder, and SOURCES/MENU_HELP.TSV, the new menu's voice texts, MENU_HELP.H and
+# MENU_HELP.CPP. Made when CMake configures, not as a build step, because DEFINES.H includes
+# the labels' header: every engine file and every host test that compiles one needs it before
+# it compiles. An edit to a TSV makes CMake configure again; the files are rewritten only when
+# they change.
+set(LBA2_GENERATED_DIR ${CMAKE_BINARY_DIR}/generated)
+function(lba2_menu_text_table tsv header enum count row table)
+    execute_process(
+        COMMAND ${CMAKE_COMMAND} "-DINPUT=${CMAKE_SOURCE_DIR}/SOURCES/${tsv}"
+                "-DOUTPUT_H=${LBA2_GENERATED_DIR}/${header}.H" "-DOUTPUT_CPP=${LBA2_GENERATED_DIR}/${header}.CPP"
+                -DHEADER=${header}.H -DENUM=${enum} -DCOUNT=${count} -DROW=${row} -DTABLE=${table}
+                -P ${CMAKE_SOURCE_DIR}/cmake/gen_menu_text.cmake
+        RESULT_VARIABLE _result)
+    if(NOT _result EQUAL 0)
+        message(FATAL_ERROR "SOURCES/${tsv}: see the error above")
+    endif()
+    set_property(DIRECTORY ${CMAKE_SOURCE_DIR} APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/SOURCES/${tsv})
+endfunction()
+lba2_menu_text_table(MENU_LABELS.TSV MENU_LABELS MenuLocalizedLabel MENU_LABEL_COUNT MenuLabelRow LocalizedMenuLabels)
+lba2_menu_text_table(MENU_HELP.TSV MENU_HELP MenuHelpText MENU_HELP_COUNT MenuHelpRow LocalizedMenuHelp)
+set(MENU_LABELS_CPP ${LBA2_GENERATED_DIR}/MENU_LABELS.CPP)
+set(MENU_HELP_CPP ${LBA2_GENERATED_DIR}/MENU_HELP.CPP)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/cmake/gen_menu_text.cmake)
+# The new menu's title: the outlines in assets/logo (whose README says whose they are) become
+# LOGO_PATHS.H, for SOURCES/OPTIONS/OPTIONS_LOGO.CPP.
+execute_process(
+    COMMAND ${CMAKE_COMMAND} "-DLOGO=${CMAKE_SOURCE_DIR}/assets/logo/lba2-logo.svg"
+            "-DCC=${CMAKE_SOURCE_DIR}/assets/logo/cc.svg" "-DOUTPUT=${LBA2_GENERATED_DIR}/LOGO_PATHS.H"
+            -P ${CMAKE_SOURCE_DIR}/cmake/gen_logo.cmake
+    RESULT_VARIABLE _result)
+if(NOT _result EQUAL 0)
+    message(FATAL_ERROR "assets/logo: see the error above")
+endif()
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/cmake/gen_logo.cmake
+             ${CMAKE_SOURCE_DIR}/assets/logo/lba2-logo.svg ${CMAKE_SOURCE_DIR}/assets/logo/cc.svg)
+# The new menu's other font (whose licence is beside it) becomes FONT_ZILLA.H, for
+# SOURCES/OPTIONS/OPTIONS_FONT.CPP.
+execute_process(
+    COMMAND ${CMAKE_COMMAND} "-DFONT=${CMAKE_SOURCE_DIR}/assets/fonts/ZillaSlab-Bold-CP850.ttf"
+            "-DOUTPUT=${LBA2_GENERATED_DIR}/FONT_ZILLA.H" -P ${CMAKE_SOURCE_DIR}/cmake/gen_font.cmake
+    RESULT_VARIABLE _result)
+if(NOT _result EQUAL 0)
+    message(FATAL_ERROR "assets/fonts: see the error above")
+endif()
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/cmake/gen_font.cmake
+             ${CMAKE_SOURCE_DIR}/assets/fonts/ZillaSlab-Bold-CP850.ttf)
+include_directories(${LBA2_GENERATED_DIR})
 
 # Process the targets
 add_subdirectory(LIB386)

@@ -16,7 +16,7 @@
 #include <string.h>
 
 /* A row per rule, matching real declarations: DetailLevel clamps, FullScreen treats out of range
- * as unset, the Auto camera's toggles take any non-zero as on, AllCameras has no range at all.
+ * as unset, the Auto camera's toggles take any non-zero as on, and a raw row has no range at all.
  *
  * value is set to NULL: Settings_Coerce answers from the row alone and never dereferences it,
  * which is exactly what makes it reachable from here with no engine to link. */
@@ -97,8 +97,8 @@ static void test_truthy_maps_every_non_zero_to_one(void) {
 }
 
 /* No range at all: whatever the cfg held stands, including values a reader might call absurd.
- * AllCameras and AllCameras are declared this way because that is what the engine does with
- * them, and quietly normalising them would change what an existing cfg boots into. */
+ * No row is declared this way today: AllCameras was, and a hand-written 2 stayed on for good,
+ * since the menu row flips the lowest bit. */
 static void test_raw_keeps_whatever_the_cfg_held(void) {
     const T_SETTING s = row(SETTING_RAW, 1, SETTING_MIN_NONE, SETTING_MAX_NONE);
 
@@ -111,14 +111,14 @@ static void test_raw_keeps_whatever_the_cfg_held(void) {
 /* The six settings whose boot value moved when the rules were collapsed to two, as a regression
  * case in their own right: each pairs the value a cfg might hold with what it must become. */
 static void test_the_settings_that_a_collapsed_rule_moved(void) {
-    const T_SETTING all_cameras = row(SETTING_RAW, 1, SETTING_MIN_NONE, SETTING_MAX_NONE);
+    const T_SETTING all_cameras = row(SETTING_TRUTHY, 1, 0, 1);
     const T_SETTING reverse_stereo = row(SETTING_RAW, 0, SETTING_MIN_NONE, SETTING_MAX_NONE);
     const T_SETTING follow_camera = row(SETTING_OR_DEFAULT, 0, 0, 1);
     const T_SETTING display_fullscreen = row(SETTING_OR_DEFAULT, 0, 0, 1);
     const T_SETTING dither = row(SETTING_OR_DEFAULT, 0, 0, 1);
     const T_SETTING texture_filter = row(SETTING_OR_DEFAULT, 0, 0, 2);
 
-    ASSERT_EQ_INT(5, Settings_Coerce(&all_cameras, 5));
+    ASSERT_EQ_INT(1, Settings_Coerce(&all_cameras, 5));
     ASSERT_EQ_INT(7, Settings_Coerce(&reverse_stereo, 7));
     ASSERT_EQ_INT(0, Settings_Coerce(&follow_camera, 5));
     ASSERT_EQ_INT(0, Settings_Coerce(&display_fullscreen, 5));

@@ -1,11 +1,15 @@
 #include "C_EXTERN.H"
-#include "RES_SWITCH.H"
 #include <POLYGON/POLYFILT.H>
+
+#include <GPU/GPURENDERER.H> // GpuRenderer_BeginFrame: per-frame filter latch
+#include <GPU/RENDER_GL.H>   // GpuScene
 
 #include "DEMO_SEED.H"
 #include "FOLLOWCAM.H" /* FollowCamera: camera zones re-aim the Auto camera; the interior follow's cuts */
 #include "RECORD.H"    /* Record_SeedHook: the boot scene load's seed on a replay */
+#include "RETAILFIX.H" /* RetailFix_On (DoDir: the Super Jetpack's turn coming down) */
 #include "SAVEGAME.H"
+#include "SCENEKEEP.H" /* SceneKeep, SCENE_KEEP_MAX: scenes kept as they were left (#538) */
 #include "ZONE_GEOM.H" // ZonePointInBox -- single source of truth for the zone box test
 
 #include <SYSTEM/LOG.H> // cubetrace
@@ -25,6 +29,127 @@
 #include "AMBIANCE.H"
 
 extern S32 FlagAnimWhoSpeak; // MESSAGE.CPP
+
+// The scene's bodies and sprites draw into the GPU target: outdoors, and in a
+// room that itself lives there (GpuScene, its bricks on the brick page). A room
+// whose bricks miss the page draws into Log with the flag on, and its bodies
+// and sprites go to Log with it, or the room's opaque Log would cover them.
+static S32 GpuSceneHoldsBodies(void) {
+    return GpuRenderer_IsActive() AND(CubeMode == CUBE_EXTERIEUR OR GpuRenderer_IsSceneInterior());
+}
+
+// Opaque world-sprite GPU attempt (GpuScene). Returns TRUE when the quad
+// landed in the FBO and Log's opaque footprint was punched; FALSE leaves
+// the caller on AffGraph / ScaleSprite. Interior stamps iso brick-grid depth;
+// exterior re-rotates the world point and uses the same GET_ZO the terrain
+// tiles carry. Raw sprites at a scale factor take DrawScaleSprite, whose
+// walk reproduces ScaleSprite's sampling before the quad depth-tests.
+static S32 TryGpuWorldSprite(S32 xp, S32 yp, S32 sprite, S32 xw, S32 yw,
+                             S32 zw) {
+    const void *bank;
+    S32 rawFormat;
+    U16 zo;
+
+    if (!GpuScene || !GpuSceneHoldsBodies()) {
+        return 0;
+    }
+    if (sprite >= 100) {
+        bank = HQR_Get(HQRPtrSprite, sprite);
+        rawFormat = 0;
+    } else {
+        bank = HQR_Get(HQRPtrSpriteRaw, sprite);
+        rawFormat = 1;
+    }
+    if (bank == NULL) {
+        return 0;
+    }
+    if (CubeMode == CUBE_INTERIEUR) {
+        zo = GpuRenderer_IsoWorldZO(xw / SIZE_BRICK_XZ, yw / SIZE_BRICK_Y,
+                                    zw / SIZE_BRICK_XZ);
+    } else {
+        LongWorldRotatePoint(xw, yw, zw);
+        zo = GET_ZO(CameraZr - Z0);
+    }
+    if (rawFormat && ScaleFactorSprite != DEF_SCALE_FACTOR) {
+        return GpuRenderer_DrawScaleSprite(xp, yp, ScaleFactorSprite,
+                                           ScaleFactorSprite, zo, bank);
+    }
+    return GpuRenderer_DrawSprite(0, xp, yp, zo, bank, rawFormat);
+}
+
+// Same attempt for an Anim3DS frame: one RLE graph at index 0 of the HQR
+// entry (AffGraph(0, ...) shape), always at DEF_SCALE_FACTOR.
+static S32 TryGpuAnim3DSprite(S32 xp, S32 yp, S32 num, S32 xw, S32 yw,
+                              S32 zw) {
+    const void *bank;
+    U16 zo;
+
+    if (!GpuScene || !GpuSceneHoldsBodies()) {
+        return 0;
+    }
+    bank = GetPtrAnim3DS(num);
+    if (bank == NULL) {
+        return 0;
+    }
+    if (CubeMode == CUBE_INTERIEUR) {
+        zo = GpuRenderer_IsoWorldZO(xw / SIZE_BRICK_XZ, yw / SIZE_BRICK_Y,
+                                    zw / SIZE_BRICK_XZ);
+    } else {
+        LongWorldRotatePoint(xw, yw, zw);
+        zo = GET_ZO(CameraZr - Z0);
+    }
+    return GpuRenderer_DrawSprite(0, xp, yp, zo, bank, 0);
+}
+
+// TYPE_EXTRA opaque raw sprite: EXTRA_TRANSPARENT (blend table) stays on the
+// software blitter; opaque draws take DrawSprite at 1:1 and DrawScaleSprite
+// under CalculeScaleFactorSprite's factor.
+static S32 TryGpuExtraSprite(S32 xp, S32 yp, S32 num, S32 xw, S32 yw,
+                             S32 zw) {
+    const void *bank;
+    U16 zo;
+
+    if (!GpuScene || !GpuSceneHoldsBodies()) {
+        return 0;
+    }
+    bank = HQR_Get(HQRPtrSpriteRaw, num);
+    if (bank == NULL) {
+        return 0;
+    }
+    if (CubeMode == CUBE_INTERIEUR) {
+        zo = GpuRenderer_IsoWorldZO(xw / SIZE_BRICK_XZ, yw / SIZE_BRICK_Y,
+                                    zw / SIZE_BRICK_XZ);
+    } else {
+        LongWorldRotatePoint(xw, yw, zw);
+        zo = GET_ZO(CameraZr - Z0);
+    }
+    if (ScaleFactorSprite != DEF_SCALE_FACTOR) {
+        return GpuRenderer_DrawScaleSprite(xp, yp, ScaleFactorSprite,
+                                           ScaleFactorSprite, zo, bank);
+    }
+    return GpuRenderer_DrawSprite(0, xp, yp, zo, bank, 1);
+}
+
+// Blend-sprite GPU attempt (GpuScene phase 3). Returns TRUE when the table
+// compose landed in the FBO (Screen* published) and ScaleSpriteTransp must
+// not run; FALSE leaves the caller on ScaleSpriteTransp. Unlike the opaque
+// path the scaled walk is supported, so no scale gate: CalculeScaleFactorSprite
+// essentially always leaves extras scaled. No world Z: ScaleSpriteTransp
+// composes unconditionally and this hook must match.
+static S32 TryGpuBlendSprite(S32 xp, S32 yp, S32 num, S32 factor,
+                             const void *transPal) {
+    const void *bank;
+
+    if (!GpuScene || !GpuSceneHoldsBodies()) {
+        return 0;
+    }
+    bank = HQR_Get(HQRPtrSpriteRaw, num);
+    if (bank == NULL) {
+        return 0;
+    }
+    return GpuRenderer_DrawBlendSprite(xp, yp, factor, factor, bank,
+                                       transPal);
+}
 
 //#########################################################################
 // Memorisation de l'anim et de la frame en cours au moment d'un changement
@@ -516,9 +641,9 @@ void StartInitObj(U8 numobj) {
 //▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
 /*──────────────────────────────────────────────────────────────────────────*/
 
-void StartInitAllObjs() {
-    U8 n;
-
+/* The Meca-Penguin's countdown, which belongs to Twinsen: a scene that starts
+   or is kept (SceneKeep_Leave) does not carry it. */
+void ForgetMecaPingouinCounter(void) {
     // Faut-il le laisser ?
     // Cela sert a virer le compteur du pingouin si on meurt
     // pendant qu'il est actif
@@ -527,6 +652,12 @@ void StartInitAllObjs() {
         ListIncrustDisp[ListObjet[NUM_PINGOUIN].Info1].Num = -1;
         ListObjet[NUM_PINGOUIN].Info1 = -1;
     }
+}
+
+void StartInitAllObjs() {
+    U8 n;
+
+    ForgetMecaPingouinCounter();
 
     for (n = 1; n < NbObjets; n++) {
         StartInitObj(n);
@@ -1040,9 +1171,7 @@ void ClearHQRs(void) {
 //▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
 /*══════════════════════════════════════════════════════════════════════════*/
 void InitLoadedGame() {
-    S32 x, y, z;
-    U8 n, nu;
-    T_OBJ_3D *ptr3d;
+    U8 nu;
     T_OBJET *ptrobj = ListObjet;
 
     if (ptrobj->GenBody == 255) {
@@ -1068,7 +1197,24 @@ void InitLoadedGame() {
                                                                    ptrobj->Obj.X, ptrobj->Obj.Z);
     }
 
-    ptrobj++;
+    InitLoadedObjs();
+
+    switch (ListObjet[NUM_PERSO].Move) {
+    case MOVE_BUGGY:
+    case MOVE_BUGGY_MANUAL:
+        PtrDoAnim(NUM_PERSO);
+        break;
+    }
+}
+
+/* Every object but the hero, as LoadContexte left them: their 3D files, bodies
+   and animations found again, and what carries them. After a load
+   (InitLoadedGame), and after a scene kept as it was left (SceneKeep_Resume). */
+void InitLoadedObjs(void) {
+    S32 x, y, z;
+    U8 n, nu;
+    T_OBJ_3D *ptr3d;
+    T_OBJET *ptrobj = &ListObjet[1];
 
     for (n = 1; n < NbObjets; n++, ptrobj++) {
         // ajuste CarryBy
@@ -1123,13 +1269,6 @@ void InitLoadedGame() {
             }
         }
     }
-
-    switch (ListObjet[NUM_PERSO].Move) {
-    case MOVE_BUGGY:
-    case MOVE_BUGGY_MANUAL:
-        PtrDoAnim(NUM_PERSO);
-        break;
-    }
 }
 
 //▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
@@ -1156,6 +1295,356 @@ void LoadFile3dObjects() {
     }
 }
 
+/*══════════════════════════════════════════════════════════════════════════*/
+/* Scenes kept as they were left (#538; the setting, scene_keep, and what it
+   does: SCENEKEEP.H). ChangeCube calls the three at the end: SceneKeep_Leave
+   before it clears the scene left, SceneKeep_Arrive once LoadScene has read the
+   next, SceneKeep_Resume where a load would put a save's scene back. */
+
+/* Room to write one scene's part of a save. A whole save's context, of which it
+   is a part, fits a valid-position snapshot (VALIDPOS.H), so twice that is not
+   reached; a scene that did would be logged and not kept. */
+#define SCENE_KEEP_SCRATCH (2 * SIZE_BUFFER_VALIDE_POS)
+
+/* What Twinsen takes with him out of a scene, as on any change of scene: his
+   magic ball and its trail, darts, the Protective spell and lightning. */
+#define SCENE_KEEP_HERO_EXTRAS                                                                     \
+    (EXTRA_MASK_WEAPON | EXTRA_TRAINEE | EXTRA_PROTECT | EXTRA_FOUDRE_STEP1 | EXTRA_FOUDRE_STEP2 | \
+     EXTRA_FOUDRE_STEP3)
+
+typedef struct {
+    S32 Cube; /* -1: free */
+    S32 Island;
+    U32 Checksum;
+    U32 Left; /* when it was left, counted in scenes kept */
+    U8 Door;  /* left or entered through a door: kept by scene_keep_indoors */
+
+    U8 *Buf; /* SaveContexteScene's bytes */
+    S32 Size;
+
+    /* What the scene keeps that the save keeps elsewhere */
+    U8 VarCube[MAX_VARS_CUBE];
+    U8 LittleKeys;
+    U8 AnimateTexture;
+    U8 BuggyPresent;
+
+    /* What its objects started from, to know whether it still holds: the game
+       variables its scripts can read, and their values */
+    U8 Reads[MAX_VARS_GAME / 8];
+    S16 VarGame[MAX_VARS_GAME];
+    U8 NumBuggy;
+    S32 BuggyPlace[MAX_BUGGYS][5];
+} T_KEPT_SCENE;
+
+static T_KEPT_SCENE Kept[SCENE_KEEP_MAX];
+static T_KEPT_SCENE Entering; /* the one ChangeCube is entering, out of Kept */
+static S32 EnteringKept = FALSE;
+/* The one ChangeCube is leaving, written before the scene is cleared and given
+   a slot by SceneKeep_Arrive, once the scene entered says whether the crossing
+   was a door. */
+static T_KEPT_SCENE Leaving;
+static S32 LeavingKept = FALSE;
+static S32 Resuming = FALSE;
+static U32 KeptCount = 0;
+static U8 Scratch[SCENE_KEEP_SCRATCH];
+
+static void Forget(T_KEPT_SCENE *k) {
+    free(k->Buf);
+    k->Buf = NULL;
+    k->Cube = -1;
+}
+
+static void ForgetAll(void) {
+    S32 i;
+
+    for (i = 0; i < SCENE_KEEP_MAX; i++) {
+        if (Kept[i].Buf != NULL)
+            Forget(&Kept[i]);
+    }
+    if (EnteringKept)
+        Forget(&Entering);
+    EnteringKept = FALSE;
+    if (LeavingKept)
+        Forget(&Leaving);
+    LeavingKept = FALSE;
+    Resuming = FALSE;
+}
+
+static void BuggyPlace(S32 place[MAX_BUGGYS][5]) {
+    S32 i;
+
+    for (i = 0; i < MAX_BUGGYS; i++) {
+        place[i][0] = ListBuggy[i].X;
+        place[i][1] = ListBuggy[i].Y;
+        place[i][2] = ListBuggy[i].Z;
+        place[i][3] = ListBuggy[i].Cube;
+        place[i][4] = ListBuggy[i].Beta;
+    }
+}
+
+static void MarkRead(U8 *reads, S32 var) {
+    reads[var >> 3] |= (U8)(1 << (var & 7));
+}
+
+/* The game variables the scene's life scripts can read. A script names one as
+   the byte after the function that reads it (GERELIFE.CPP: LF_VAR_GAME and
+   LF_USE_INVENTORY), or reads one function's own (LF_CHAPTER, and the holomap's
+   flag at LM_SET_HOLO_POS); so marking every such byte pair in the scripts'
+   bytes finds them all, with some that are only operands besides, which can
+   only make a scene start afresh more often. LoadScene reads each script after
+   its S16 size (DISKFUNC.CPP). */
+static void ScriptsRead(U8 *reads) {
+    S32 n, i, size;
+    U8 *life;
+
+    memset(reads, 0, MAX_VARS_GAME / 8);
+    for (n = 0; n < NbObjets; n++) {
+        life = ListObjet[n].PtrLife;
+        if (life == NULL)
+            continue;
+        size = ReadLE_S16(life - 2);
+        for (i = 0; i < size; i++) {
+            switch (life[i]) {
+            case LF_VAR_GAME:
+            case LF_USE_INVENTORY:
+                if (i + 1 < size)
+                    MarkRead(reads, life[i + 1]);
+                break;
+            case LF_CHAPTER:
+                MarkRead(reads, FLAG_CHAPTER);
+                break;
+            case LM_SET_HOLO_POS:
+                MarkRead(reads, FLAG_HOLOMAP);
+                break;
+            }
+        }
+    }
+}
+
+/* Whether the world a kept scene's objects started from is still the one they
+   would start from now: the game variables its scripts read, and the buggy's
+   place. -1 if so; else the variable that changed, or MAX_VARS_GAME for the
+   buggy. */
+static S32 WhatMoved(const T_KEPT_SCENE *k) {
+    S32 place[MAX_BUGGYS][5];
+    S32 v;
+
+    for (v = 0; v < MAX_VARS_GAME; v++) {
+        if ((k->Reads[v >> 3] & (1 << (v & 7))) AND k->VarGame[v] != ListVarGame[v])
+            return v;
+    }
+    BuggyPlace(place);
+    if ((k->NumBuggy & ~BUGGY_PRESENT) != (NumBuggy & ~BUGGY_PRESENT) OR memcmp(k->BuggyPlace, place, sizeof(place)))
+        return MAX_VARS_GAME;
+    return -1;
+}
+
+static T_KEPT_SCENE *FreeSlot(void) {
+    S32 i;
+    S32 used = 0;
+    T_KEPT_SCENE *oldest = NULL;
+
+    for (i = 0; i < SCENE_KEEP_MAX; i++) {
+        if (Kept[i].Buf != NULL AND i < SceneKeep AND(SceneKeepIndoors OR !Kept[i].Door)) {
+            used++;
+            if (oldest == NULL OR Kept[i].Left < oldest->Left)
+                oldest = &Kept[i];
+        } else if (Kept[i].Buf != NULL) {
+            Forget(&Kept[i]); /* scene_keep was lowered, or scene_keep_indoors turned off */
+        }
+    }
+    if (used >= SceneKeep)
+        Forget(oldest);
+    for (i = 0; i < SceneKeep; i++) {
+        if (Kept[i].Buf == NULL)
+            return &Kept[i];
+    }
+    return NULL;
+}
+
+static void SceneKeep_Leave(S32 oldcube) {
+    T_KEPT_SCENE *k = &Leaving;
+    T_EXTRA *ptre;
+    U8 *memo;
+    S32 size;
+    S32 i;
+
+    if (EnteringKept) /* an entry that never reached SceneKeep_Arrive */
+        Forget(&Entering);
+    EnteringKept = FALSE;
+    if (LeavingKept) /* likewise */
+        Forget(&Leaving);
+    LeavingKept = FALSE;
+    Resuming = FALSE;
+
+    if (SceneKeep <= 0 OR FlagLoadGame OR oldcube < 0) {
+        ForgetAll();
+        return;
+    }
+
+    /* The scene being entered is live from here on, so its kept copy goes
+       whichever way it is entered. It resumes only through a zone, and only if
+       the world it was left in still holds. */
+    for (i = 0; i < SCENE_KEEP_MAX; i++) {
+        if (Kept[i].Buf == NULL OR Kept[i].Cube != NumCube)
+            continue;
+        if (FlagChgCube == 1) {
+            S32 moved = WhatMoved(&Kept[i]);
+
+            if (moved < 0) {
+                Entering = Kept[i];
+                EnteringKept = TRUE;
+                Kept[i].Buf = NULL;
+                Kept[i].Cube = -1;
+                break;
+            }
+            if (DbgCubeTrace AND moved == MAX_VARS_GAME)
+                Log_Info("[cube] scene %d starts afresh: the buggy moved since it was left", (int)NumCube);
+            else if (DbgCubeTrace)
+                Log_Info("[cube] scene %d starts afresh: game variable %d, which its scripts read, changed since "
+                         "it was left",
+                         (int)NumCube, (int)moved);
+        }
+        Forget(&Kept[i]);
+    }
+
+    /* Only a scene left through a zone is kept: one left by a script may be in
+       the middle of what the script was doing. */
+    if (FlagChgCube != 1 OR oldcube == NumCube)
+        return;
+
+    /* An interior only with scene_keep_indoors: CubeMode is still the scene
+       left's here, LoadScene has not read the next. */
+    if (!SceneKeepIndoors AND CubeMode != CUBE_EXTERIEUR)
+        return;
+
+    /* What is Twinsen's leaves with him, as it does when the scene is cleared. */
+    ForgetMecaPingouinCounter();
+    ptre = ListExtra;
+    for (i = 0; i < MAX_EXTRAS; i++, ptre++) {
+        if (ptre->Sprite != -1 AND(ptre->Owner == NUM_PERSO OR(ptre->Flags & SCENE_KEEP_HERO_EXTRAS)))
+            ptre->Sprite = -1;
+    }
+
+    memo = PtrSave;
+    PtrSave = Scratch;
+    SaveContexteScene();
+    size = (S32)(PtrSave - Scratch);
+    PtrSave = memo;
+
+    if (size > SCENE_KEEP_SCRATCH) {
+        Log_Error("scene_keep: scene %d needs %d bytes, more than %d; not kept", (int)oldcube, (int)size,
+                  (int)SCENE_KEEP_SCRATCH);
+        return;
+    }
+
+    k->Buf = (U8 *)malloc((size_t)size);
+    if (k->Buf == NULL)
+        return;
+    LeavingKept = TRUE;
+    memcpy(k->Buf, Scratch, (size_t)size);
+    k->Size = size;
+    k->Cube = oldcube;
+    k->Island = Island;
+    k->Checksum = Checksum;
+    memcpy(k->VarCube, ListVarCube, sizeof(k->VarCube));
+    k->LittleKeys = NbLittleKeys;
+    k->AnimateTexture = AnimateTexture;
+    k->BuggyPresent = (U8)(NumBuggy & BUGGY_PRESENT);
+    ScriptsRead(k->Reads);
+    memcpy(k->VarGame, ListVarGame, sizeof(k->VarGame));
+    k->NumBuggy = NumBuggy;
+    BuggyPlace(k->BuggyPlace);
+}
+
+static S32 SceneKeep_Arrive(void) {
+    /* A door: an interior on either side. LastCubeMode is the scene left's,
+       CubeMode the one LoadScene has just read. */
+    S32 doorway = LastCubeMode != CUBE_EXTERIEUR OR CubeMode != CUBE_EXTERIEUR;
+    /* Without scene_keep_indoors, a door on either side starts it afresh: an
+       outdoor scene kept from its edge and entered again from a house. */
+    S32 door = !SceneKeepIndoors AND doorway;
+
+    /* The scene left takes a slot only if it can resume the way it was left:
+       an outdoor scene left by a door would push out one that can. */
+    if (LeavingKept) {
+        T_KEPT_SCENE *k = door ? NULL : FreeSlot();
+
+        if (k != NULL) {
+            *k = Leaving;
+            k->Door = (U8)doorway;
+            k->Left = ++KeptCount;
+        } else {
+            Forget(&Leaving);
+        }
+        Leaving.Buf = NULL;
+        LeavingKept = FALSE;
+    }
+
+    Resuming = FALSE;
+    if (!EnteringKept)
+        return FALSE;
+
+    /* Scene numbers are the game's, so another island's is another scene */
+    if (Entering.Island != Island OR Entering.Checksum != Checksum OR door) {
+        Forget(&Entering);
+        EnteringKept = FALSE;
+        return FALSE;
+    }
+    Resuming = TRUE;
+    return TRUE;
+}
+
+static void SceneKeep_Resume(void) {
+    T_OBJET hero;
+    S32 protect;
+    U8 *memo;
+    S32 r;
+
+    if (!Resuming OR !EnteringKept)
+        return;
+    Resuming = FALSE;
+
+    /* LoadContexteScene reads the hero's record with the others', and the
+       extras' read works out the Protective spell from what it finds: both are
+       Twinsen's, who is not part of a kept scene. */
+    memcpy(&hero, &ListObjet[NUM_PERSO], sizeof(hero));
+    protect = ProtectActif;
+
+    memo = PtrSave;
+    PtrSave = Entering.Buf;
+    SaveLoadSetReadLimit(Entering.Buf + Entering.Size);
+    SaveLoadSetAbi(SAVELOAD_ABI_WIRE32); /* SaveContexteScene writes wire on every host */
+    r = LoadContexteScene();
+    SaveLoadSetAbi(SAVELOAD_ABI_AUTO);
+    SaveLoadClearReadLimit();
+    PtrSave = memo;
+
+    memcpy(&ListObjet[NUM_PERSO], &hero, sizeof(hero));
+    ProtectActif = protect;
+
+    if (r == SAVELOAD_CTX_ERR) {
+        Log_Error("scene_keep: scene %d could not be read back; it starts afresh", (int)NumCube);
+        StartInitAllObjs();
+    } else {
+        memcpy(ListVarCube, Entering.VarCube, sizeof(Entering.VarCube));
+        NbLittleKeys = Entering.LittleKeys;
+        AnimateTexture = Entering.AnimateTexture;
+        NumBuggy = (U8)((NumBuggy & ~BUGGY_PRESENT) | Entering.BuggyPresent);
+
+        InitLoadedObjs();
+        RestartMecaPingouin();
+        if (FlagRain) /* as a load does (LoadContexte) */
+            InitRain();
+
+        if (DbgCubeTrace)
+            Log_Info("[cube] scene %d resumed as it was left", (int)NumCube);
+    }
+
+    Forget(&Entering);
+    EnteringKept = FALSE;
+}
+
 //▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
 /*══════════════════════════════════════════════════════════════════════════*/
 // need: NewCube
@@ -1166,7 +1655,9 @@ void LoadFile3dObjects() {
 void ChangeCube() {
     T_OBJET *ptrobj = &ListObjet[NUM_PERSO];
     S32 oldcube;
+    S32 oldpalette;
     S32 flagload;
+    S32 resume;
 
     APtObj = ptrobj;
 
@@ -1175,6 +1666,7 @@ void ChangeCube() {
 
     oldcube = NumCube;
     NumCube = NewCube;
+    oldpalette = IdxPalette;
 
     // cubetrace: log the cube-to-cube flow as it happens, so a playthrough (or the demo reel)
     // traces out the game's progression map. `-1` old cube is a fresh load/new game.
@@ -1233,6 +1725,11 @@ void ChangeCube() {
     //	HQ_StopSample() ;
 
     //	FreeGrille() ;
+
+    /* scene_keep (#538): the scene left through a zone is kept, before it
+       is cleared; off, this does nothing. */
+    SceneKeep_Leave(oldcube);
+
     ClearScene();
 
     // perso reinit
@@ -1248,10 +1745,6 @@ void ChangeCube() {
     // lance usine
     LoadScene(NewCube);
 
-    /* CubeMode is only known once the scene header is parsed, and the buffers
-       resized here have to be in place before InitGrille fills them below. */
-    Res_ApplySceneRenderSize();
-
     ManageSystem(); // for streaming
 
     if (LastCubeMode != CubeMode
@@ -1266,6 +1759,11 @@ void ChangeCube() {
     // load gri
 
     PtrInitGrille(NewCube); /*	HQR	*/
+
+    /* A scene kept as it was left comes back instead of starting afresh:
+       its objects are not initialised here, SceneKeep_Resume below puts
+       them back. Always FALSE with scene_keep off. */
+    resume = SceneKeep_Arrive();
 
     ManageSystem(); // for streaming
 
@@ -1327,7 +1825,8 @@ void ChangeCube() {
     RestartPerso();
 
     if (!FlagLoadGame) {
-        StartInitAllObjs();
+        if (!resume)
+            StartInitAllObjs();
 
         if (!FlagDrawHorizon
                     OR CubeMode +
@@ -1336,6 +1835,13 @@ void ChangeCube() {
             FlagFade = TRUE;
         } else if (FlagBlackPal AND !FlagFade) {
             FlagPal = TRUE;
+        } else if (IdxPalette != oldpalette AND !FlagFade) {
+            /* No fade brings this scene's palette in, and the screen has
+               another one. The game's own ways between outdoor scenes of
+               different colours fade or play a video; the console's `cube`
+               does neither. Synced here and not through FlagPal, which
+               AffScene takes up only after presenting the scene once. */
+            PaletteSync(PtrPal);
         }
     }
 
@@ -1415,19 +1921,33 @@ void ChangeCube() {
         }
 
         if (flagload == LOADGAME_ERR_CONTEXT) {
-            /* LoadContexte failed mid-stream; ListObjet may be partial — InitLoadedGame would SIGSEGV. */
-        } else if (flagload < 0 OR !flagload)
+            /* The objects may be half the save's and half the scene's, with
+               neither set up: load the scene again, as if it were walked into.
+               LoadGameCheck turns nearly every such file away before this. */
+            Log_Error("save: \"%s\" could not be loaded; scene %d starts afresh", GamePathname, (int)NumCube);
+            FlagLoadGame = FALSE;
+            FlagChgCube = 0;
+            NewCube = NumCube;
+            ChangeCube();
+            return;
+        }
+
+        if (!flagload)
             InitLoadedGame();
         else {
             LoadFile3dObjects();
         }
 
-        if (flagload != LOADGAME_ERR_CONTEXT) {
-            CheckProtoPack();
-        }
+        CheckProtoPack();
 
         NewCube = -1;
     } else {
+        /* After RazListPartFlow and the buggy's flag above, which would
+           undo what it puts back, and before the Protective spell is cast
+           again below. */
+        if (resume)
+            SceneKeep_Resume();
+
         RestoreTimer();
 
         // Si le Sort de protection était actif, on le réactive
@@ -1453,6 +1973,8 @@ void ChangeCube() {
 
     LastValidePos = ValidePos = FALSE;
     ptrobj->CarryBy = -1;
+
+    SceneFreeze_NewScene();
 }
 
 /*══════════════════════════════════════════════════════════════════════════*
@@ -4398,6 +4920,19 @@ void DoDir(U8 numobj) {
         if (ptrobj->GenAnim == GEN_ANIM_ARRIMAGE
                                    OR ptrobj->WorkFlags &
             SKATING) {
+            /* #748: coming down to its float height, the Super Jetpack turns as it
+               does flying level. Its descent anim is ANIM_MASTER_ROT, which the
+               turn below defers to, but it turns the hero nowhere: so the turn is
+               made here whatever that flag says. ManualRealAngle sets the speed and,
+               the flag being set, restarts the move, so each frame turns by one
+               frame's worth. */
+            if (ptrobj->GenAnim == GEN_ANIM_ARRIMAGE AND RetailFix_On(RETAIL_FIX_JETPACK_TURN)) {
+                if (Input & (I_LEFT | I_RIGHT)) {
+                    ptrobj->Obj.Beta += GetDeltaMove(&ptrobj->BoundAngle.Move);
+                    ptrobj->Obj.Beta &= 4095;
+                }
+                ManualRealAngle(ptrobj);
+            }
             return;
         }
 
@@ -4836,6 +5371,13 @@ void FixeCinemaMode(S32 flagflip) {
             LastYCinema = ClipWindowYMin;
         }
     }
+
+    /* The bars are index 0, which a GPU present shows the scene through: it
+       keeps those rows black. A clip top above 0 is the bars (see above). */
+    if (ClipWindowYMin > 0)
+        GpuRenderer_SetPresentLetterbox(ClipWindowYMin, ClipWindowYMax + 1);
+    else
+        GpuRenderer_SetPresentLetterbox(0, 0);
 }
 
 /*──────────────────────────────────────────────────────────────────────────*/
@@ -4887,6 +5429,20 @@ void AfficheShadow(T_SORT *pt, S32 beta) {
 
 //▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
 /*──────────────────────────────────────────────────────────────────────────*/
+/* A room's sprite (a door, a goodie) at the interior view's scale (ISOVIEW.H).
+   PtrAffGraph at ISO_SCALE_ONE; it is not scaled itself because the HUD, the
+   inventory and the menus draw through it too. */
+static void AffSpriteIso(S32 xp, S32 yp, S32 sprite) {
+    if (IsoScale == ISO_SCALE_ONE) {
+        PtrAffGraph(xp, yp, sprite);
+    } else if (sprite >= 100) {
+        AffGraphIso(0, xp, yp, HQR_Get(HQRPtrSprite, sprite));
+    } else {
+        S32 f = ISO_PX(ScaleFactorSprite);
+        ScaleSprite(0, xp, yp, f, f, HQR_Get(HQRPtrSpriteRaw, sprite));
+    }
+}
+
 S32 AffOneObject(T_SORT *pt) {
     T_OBJET *ptrobj;
     T_EXTRA *ptrextra;
@@ -4949,7 +5505,18 @@ S32 AffOneObject(T_SORT *pt) {
             SetClip(0, 0, ModeDesiredX - 1, FlagWater);
         }
 
+        /* Exterior bodies open the 3D pass so they batch into the offscreen
+           target at render-scaled resolution; with GpuScene, interior bodies
+           join them (the room already lives in the FBO). Menu/holomap/credits
+           callers of ObjectDisplay never open it and keep the software Log
+           path. */
+        if (GpuSceneHoldsBodies()) {
+            GpuRenderer_Begin3DPass();
+        }
         aff = ObjectDisplay(&ptrobj->Obj);
+        if (GpuSceneHoldsBodies()) {
+            GpuRenderer_End3DPass();
+        }
 
         if (aff) /* objet pas tout clippé */
         {
@@ -5109,19 +5676,27 @@ S32 AffOneObject(T_SORT *pt) {
                          ptrobj->Obj.Z, num);
 
         if (ptrobj->Flags & SPRITE_CLIP) {
-            SetClip(ptrobj->Info + XpOrgw, ptrobj->Info1 + YpOrgw,
-                    ptrobj->Info2 + XpOrgw, ptrobj->Info3 + YpOrgw);
+            /* 1997 pixels from the room's origin: at the interior view's scale. */
+            /* The max edges are inclusive: the last screen pixel of that 1997 one. */
+            SetClip(ISO_PX(ptrobj->Info) + XpOrgw, ISO_PX(ptrobj->Info1) + YpOrgw,
+                    ISO_PX(ptrobj->Info2 + 1) - 1 + XpOrgw, ISO_PX(ptrobj->Info3 + 1) - 1 + YpOrgw);
 
             // A remplacer par une fonction de preClipping des
             // sprites
             if (ClipXMin <= ClipXMax
                                 AND ClipYMin <= ClipYMax) {
-                PtrAffGraph(SpriteX, SpriteY, num);
+                if (!TryGpuWorldSprite(SpriteX, SpriteY, num, ptrobj->Obj.X,
+                                       ptrobj->Obj.Y, ptrobj->Obj.Z)) {
+                    AffSpriteIso(SpriteX, SpriteY, num);
+                }
                 UnsetClip();
                 SetClip(ScreenXMin, ScreenYMin, ScreenXMax, ScreenYMax);
             }
         } else {
-            PtrAffGraph(SpriteX, SpriteY, num);
+            if (!TryGpuWorldSprite(SpriteX, SpriteY, num, ptrobj->Obj.X,
+                                   ptrobj->Obj.Y, ptrobj->Obj.Z)) {
+                AffSpriteIso(SpriteX, SpriteY, num);
+            }
             SetClip(ScreenXMin, ScreenYMin, ScreenXMax, ScreenYMax);
         }
 
@@ -5202,21 +5777,29 @@ S32 AffOneObject(T_SORT *pt) {
 
         ScaleFactorSprite = DEF_SCALE_FACTOR;
 
-        SpriteX = Xp + PtrZvAnim3DS[num * 8 + 0];
-        SpriteY = Yp + PtrZvAnim3DS[num * 8 + 1];
+        SpriteX = Xp + ISO_PX(PtrZvAnim3DS[num * 8 + 0]); /* at the interior view's scale */
+        SpriteY = Yp + ISO_PX(PtrZvAnim3DS[num * 8 + 1]);
 
         if (ptrobj->Flags & SPRITE_CLIP) {
-            SetClip(ptrobj->Info + XpOrgw, ptrobj->Info1 + YpOrgw,
-                    ptrobj->Info2 + XpOrgw, ptrobj->Info3 + YpOrgw);
+            /* 1997 pixels from the room's origin: at the interior view's scale. */
+            /* The max edges are inclusive: the last screen pixel of that 1997 one. */
+            SetClip(ISO_PX(ptrobj->Info) + XpOrgw, ISO_PX(ptrobj->Info1) + YpOrgw,
+                    ISO_PX(ptrobj->Info2 + 1) - 1 + XpOrgw, ISO_PX(ptrobj->Info3 + 1) - 1 + YpOrgw);
 
             // A remplacer par une fonction de preClipping des
             // sprites
             if (ClipXMin <= ClipXMax
                                 AND ClipYMin <= ClipYMax) {
-                AffGraph(0, SpriteX, SpriteY, GetPtrAnim3DS(num));
+                if (!TryGpuAnim3DSprite(SpriteX, SpriteY, num, ptrobj->Obj.X,
+                                        ptrobj->Obj.Y, ptrobj->Obj.Z)) {
+                    AffGraphIso(0, SpriteX, SpriteY, GetPtrAnim3DS(num));
+                }
             }
         } else {
-            AffGraph(0, SpriteX, SpriteY, GetPtrAnim3DS(num));
+            if (!TryGpuAnim3DSprite(SpriteX, SpriteY, num, ptrobj->Obj.X,
+                                    ptrobj->Obj.Y, ptrobj->Obj.Z)) {
+                AffGraphIso(0, SpriteX, SpriteY, GetPtrAnim3DS(num));
+            }
             SetClip(ScreenXMin, ScreenYMin, ScreenXMax, ScreenYMax);
         }
 
@@ -5274,18 +5857,31 @@ S32 AffOneObject(T_SORT *pt) {
             AffSpecial(numobj);
         } else // sprite
         {
-            SpriteX = Xp + PtrZvExtraRaw[num * 8 + 0]; // Add Hot Spot
-            SpriteY = Yp + PtrZvExtraRaw[num * 8 + 1];
+            SpriteX = Xp + ISO_PX(PtrZvExtraRaw[num * 8 + 0]); // Add Hot Spot
+            SpriteY = Yp + ISO_PX(PtrZvExtraRaw[num * 8 + 1]);
 
             // Toujours des sprites Raw
             CalculeScaleFactorSprite(ptrextra->PosX, ptrextra->PosY, ptrextra->PosZ, ptrextra->Scale);
 
+            /* An interior's fixed-size extras (Scale -1: the magic ball, items
+               dropped) get the 1997 size from CalculeScaleFactorSprite: grow them
+               with the interior view (ISOVIEW.H). The others are sized by
+               projecting two points, through the scaled projector, so they have
+               grown already. */
+            if (CubeMode == CUBE_INTERIEUR AND ptrextra->Scale == -1)
+                ScaleFactorSprite = ISO_PX(ScaleFactorSprite);
+
             if (ptrextra->Flags & EXTRA_TRANSPARENT) {
-                ScaleSpriteTransp(0, SpriteX, SpriteY,
-                                  ScaleFactorSprite, ScaleFactorSprite,
-                                  HQR_Get(HQRPtrSpriteRaw, num),
-                                  PtrTransPal);
-            } else {
+                if (!TryGpuBlendSprite(SpriteX, SpriteY, num,
+                                       ScaleFactorSprite, PtrTransPal)) {
+                    ScaleSpriteTransp(0, SpriteX, SpriteY,
+                                      ScaleFactorSprite, ScaleFactorSprite,
+                                      HQR_Get(HQRPtrSpriteRaw, num),
+                                      PtrTransPal);
+                }
+            } else if (!TryGpuExtraSprite(SpriteX, SpriteY, num,
+                                          ptrextra->PosX, ptrextra->PosY,
+                                          ptrextra->PosZ)) {
                 ScaleSprite(0, SpriteX, SpriteY,
                             ScaleFactorSprite, ScaleFactorSprite,
                             HQR_Get(HQRPtrSpriteRaw, num));
@@ -5350,9 +5946,15 @@ S32 AffOneObject(T_SORT *pt) {
     case TYPE_DART:
         ptrd = &ListDart[numobj];
 
+        if (GpuSceneHoldsBodies()) {
+            GpuRenderer_Begin3DPass();
+        }
         aff = BodyDisplay_AlphaBeta(ptrd->PosX, ptrd->PosY, ptrd->PosZ,
                                     ptrd->Alpha, ptrd->Beta, 0,
                                     (U8 *)GivePtrObjFix(ptrd->Body));
+        if (GpuSceneHoldsBodies()) {
+            GpuRenderer_End3DPass();
+        }
 
         if (aff) {
             SetClip(ScreenXMin, ScreenYMin, ScreenXMax, ScreenYMax);
@@ -5406,12 +6008,170 @@ void AffNbFps(void) {
 
 //▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
 /*──────────────────────────────────────────────────────────────────────────*/
+/* Scene knockout and the scene list (OBJECT.H). */
+
+static U8 s_hideObj[MAX_OBJETS];
+static U8 s_hideExtra[MAX_EXTRAS];
+static U8 s_hideFlow[MAX_FLOWS];
+static U8 s_hideAll[SCENE_HIDE_KINDS]; /* a whole kind, or shadows / rain */
+
+static T_SCENE_ITEM s_sceneList[SCENE_LIST_MAX];
+static S32 s_sceneListCount = 0;
+
+static U8 *SceneHide_Slot(S32 kind, S32 n) {
+    if (kind == SCENE_HIDE_OBJ AND n >= 0 AND n < MAX_OBJETS)
+        return &s_hideObj[n];
+    if (kind == SCENE_HIDE_EXTRA AND n >= 0 AND n < MAX_EXTRAS)
+        return &s_hideExtra[n];
+    if (kind == SCENE_HIDE_FLOW AND n >= 0 AND n < MAX_FLOWS)
+        return &s_hideFlow[n];
+    return NULL;
+}
+
+S32 SceneHide_Set(S32 kind, S32 n, S32 on) {
+    U8 *slot;
+
+    if (kind < 0 OR kind >= SCENE_HIDE_KINDS)
+        return FALSE;
+    if (n == -1) {
+        s_hideAll[kind] = on ? 1 : 0;
+        return TRUE;
+    }
+    slot = SceneHide_Slot(kind, n);
+    if (!slot)
+        return FALSE;
+    if (!on AND s_hideAll[kind]) {
+        /* One part shown again out of a hidden kind: the rest stay hidden. */
+        S32 i;
+        for (i = 0; SceneHide_Slot(kind, i); i++)
+            *SceneHide_Slot(kind, i) = 1;
+        s_hideAll[kind] = 0;
+    }
+    *slot = on ? 1 : 0;
+    return TRUE;
+}
+
+S32 SceneHide_Is(S32 kind, S32 n) {
+    const U8 *slot;
+
+    if (kind < 0 OR kind >= SCENE_HIDE_KINDS)
+        return FALSE;
+    if (s_hideAll[kind])
+        return TRUE;
+    slot = SceneHide_Slot(kind, n);
+    return slot ? *slot : FALSE;
+}
+
+void SceneHide_Clear(void) {
+    memset(s_hideObj, 0, sizeof(s_hideObj));
+    memset(s_hideExtra, 0, sizeof(s_hideExtra));
+    memset(s_hideFlow, 0, sizeof(s_hideFlow));
+    memset(s_hideAll, 0, sizeof(s_hideAll));
+}
+
+static void SceneList_Note(S32 kind, S32 n) {
+    if (s_sceneListCount < SCENE_LIST_MAX) {
+        s_sceneList[s_sceneListCount].Kind = (U8)kind;
+        s_sceneList[s_sceneListCount].Num = (S16)n;
+        s_sceneListCount++;
+    }
+}
+
+const T_SCENE_ITEM *SceneList_Get(S32 *count) {
+    *count = s_sceneListCount;
+    return s_sceneList;
+}
+
+void SceneList_Describe(S32 i, char *buf, S32 size) {
+    S32 n;
+
+    if (size <= 0)
+        return;
+    buf[0] = '\0';
+    if (i < 0 OR i >= s_sceneListCount)
+        return;
+    n = s_sceneList[i].Num;
+    if (s_sceneList[i].Kind == SCENE_HIDE_OBJ) {
+        const T_OBJET *o = &ListObjet[n];
+        snprintf(buf, (size_t)size, "obj %d body=%d pos=(%d,%d,%d)%s%s", (int)n,
+                 (int)o->Obj.Body.Num, (int)o->Obj.X, (int)o->Obj.Y, (int)o->Obj.Z,
+                 (o->Flags & OBJ_IN_WATER) ? " in-water" : "",
+                 (o->Flags & SPRITE_3D) ? " sprite" : "");
+    } else if (s_sceneList[i].Kind == SCENE_HIDE_EXTRA) {
+        const T_EXTRA *e = &ListExtra[n];
+        snprintf(buf, (size_t)size, "extra %d sprite=%d pos=(%d,%d,%d)", (int)n, (int)e->Sprite,
+                 (int)e->PosX, (int)e->PosY, (int)e->PosZ);
+    } else {
+        const S_PART_FLOW *f = &ListPartFlow[n];
+        snprintf(buf, (size_t)size, "flow %d dots=%d owner=%d org=(%d,%d,%d)", (int)n,
+                 (int)f->NbDot, (int)f->Owner, (int)f->OrgX, (int)f->OrgY, (int)f->OrgZ);
+    }
+}
+
+S32 SceneStage_Flow(S32 num, S32 x, S32 y, S32 z, S32 beta, S32 owner, S32 age) {
+    S_PART_FLOW *ptrf;
+
+    if (num < 0 OR num >= FlowCount() OR TabPartFlow[num].NbDot <= 0)
+        return -1;
+    ptrf = GetFirstFlowDispo();
+    if (!ptrf OR !CreateParticleFlow(0, owner, 0, x, y, z, beta, num))
+        return -1;
+    /* CreateParticleFlow leaves Owner alone unless the flow waits for
+       coordinates; the listing shows the object it was put on. */
+    ptrf->Owner = owner;
+    /* Dots move by TimerRefHR - FlowTimerStart, and only the simulation steps
+       them: start the flow `age` ms ago and step it once, so a frozen frame
+       shows it in flight. */
+    ptrf->FlowTimerStart = TimerRefHR - (U32)(age > 0 ? age : 0);
+    if (!AnimParticleFlow(ptrf))
+        return -2; /* every dot already landed: the step freed the slot */
+    return (S32)(ptrf - ListPartFlow);
+}
+
+void SceneStage_FromCamera(S32 *x, S32 *z, S32 behind, S32 aside) {
+    /* Along the ground, from where the camera stands: behind a body from this
+       view whatever way the camera faces. Aside is square to that, to the
+       right on screen. */
+    S32 dx = *x - CameraX;
+    S32 dz = *z - CameraZ;
+    S32 d = (S32)Distance2D(CameraX, CameraZ, *x, *z);
+
+    if (d <= 0)
+        return;
+    *x += (S32)(((S64)dx * behind - (S64)dz * aside) / d);
+    *z += (S32)(((S64)dz * behind + (S64)dx * aside) / d);
+}
+
+S32 SceneStage_Extra(S32 sprite, S32 x, S32 y, S32 z) {
+    /* An animated sprite from `sprite` to itself, which holds the one sprite
+       until its time runs out; no hit force, so it touches nothing. */
+    HQR_GET_CALLBACK *memoerrorfunc;
+    U8 *ptr;
+
+    if (sprite < 0 OR sprite > 32767) /* bit 15 marks a special extra */
+        return -1;
+    /* A number past the bank's end would make HQR_Get's error call end the
+       game (ErrorHQRGet); ask with it off, as HQ_MixSample does. */
+    memoerrorfunc = HQRGetErrorFunc;
+    HQRGetErrorFunc = NULL;
+    ptr = GetPtrSprite(sprite);
+    HQRGetErrorFunc = memoerrorfunc;
+    if (!ptr)
+        return -1;
+    return InitExtraAnimSprite(0, x, y, z, (S16)sprite, (S16)sprite, 30000, -1, FALSE, 0);
+}
+
+/*──────────────────────────────────────────────────────────────────────────*/
 
 void AffScene(S32 flagflip) {
     /* Before anything rasterizes: the blend tables have to match the palette
        this frame draws with, and turning the filter on must not let a frame
        sample tables that were never built. */
     Poly_EnsureBlendLUT();
+
+    /* Frame boundary: latch the texture filter for the batches this frame
+       enqueues (GpuRenderer_ClearFBO is called by RefreshGrille). */
+    GpuRenderer_BeginFrame();
 
     S32 n, c, cmpt;
     S32 dx, dy;
@@ -5437,7 +6197,7 @@ startaffscene:
 #ifdef ENABLE_POLY_RECORDING
     // Polygon call recording (Alt+F9) — start recording before ANY rendering
     // (terrain + objects). Must be before RefreshGrille/DrawAnimatedPolys.
-    static char polyrec_pending_name[256] = {0};
+    static char polyrec_pending_name[ADELINE_MAX_PATH] = {0};
     if (SnapshotRequested) {
         static int polyrec_counter = 0;
         if (SnapshotName && SnapshotName[0]) {
@@ -5477,11 +6237,37 @@ startaffscene:
 
     UnsetClip();
 
+    /* BoxClean restores Screen→Log by default. Under GpuScene the interior
+       room lives in the FBO, so Log's dirty regions must clear to 0 for the
+       present to show the room through — and Screen may hold the plate a 2D
+       modal rebuilt on demand, which the default restore would paste over
+       the FBO bodies. While a 2D modal holds a copy of the scene in Log
+       and Screen (GpuRenderer_FlattenScene), index 0 would show black: the
+       default restore applies, Screen giving back the copy, through which
+       the present shows the room live, and whatever the modal drew there.
+       Set every AffScene so mid-dialog BoxClean callers inherit the rule;
+       flag off / exterior restore the default and stay byte-identical. */
+    if (GpuRenderer_IsSceneInterior())
+        SetBoxOneClean(GpuRenderer_IsFlattened() ? NULL : DefaultBoxOneClear);
+    else
+        SetBoxOneClean(NULL);
+
     switch (flagflip) {
     case AFF_OBJETS_FLIP:
         //			BoxClean() ;
     case AFF_OBJETS_NO_FLIP:
         BoxClean(); // ATTENTION: rajouté le 30/05/97
+        /* Scrub the offscreen target back to the terrain captured at the end
+           of the terrain pass before the bodies draw, erasing the previous
+           frame's bodies and shadow spans (BoxClean only restores Log). Every
+           objects-only frame, a speaking one too: SpeakAnimation and DoFoundObj
+           redraw every body with FlagAnimWhoSpeak set, and without the restore
+           the poses smear and the shadows stack. Before DrawAnimatedPolys, so
+           its NZW polys paint over the restored terrain as the software
+           BoxClean + DrawAnimatedPolys sequence does on Log. An interior with
+           GpuScene batches its bodies into the target the same way. */
+        if (GpuSceneHoldsBodies())
+            GpuRenderer_RestoreTerrain();
         if (!FlagAnimWhoSpeak) {
             RestoreCinemaMode(); // Scrolle les bandes noires
             if (CubeMode == CUBE_EXTERIEUR)
@@ -5515,7 +6301,39 @@ startaffscene:
         ChangeIncrustPos(oldxporg, oldyporg, XpOrgw, YpOrgw);
         //			HQ_ChangeBalanceSamples( oldxporg, oldyporg ) ;
 
-        CopyScreen(Log, Screen);
+        /* The front-wall re-blit pastes wall pixels out of Screen (CopyMask),
+           so Screen has to hold the composited room. With the room batched
+           into the FBO, Cls left Log empty and mirroring it would hand
+           DrawOverBrick zeros to paint over the body; the software plate pass
+           rebuilds the same composite the software path would have in Screen.
+           The 2D modals that shade through Screen rebuild it on demand. */
+        if (GpuRenderer_IsSceneInterior())
+            AffGrille_BuildScreenPlate();
+        else
+            CopyScreen(Log, Screen);
+
+        /* The GPU backend draws the exterior terrain into its own target, so
+           its depth is read back for the object pass's ZBufBoxOverWrite2 test;
+           hidden pixels become colour 0, which the present composite blends
+           transparent over the same target's terrain. Interior cubes keep
+           PtrZBuffer's backing store for BufCube/BufferBrick and draw through
+           DrawOverBrick instead — no readback — but with GpuScene the room
+           (and the bodies that follow) live in the FBO, so the room is
+           snapshotted for AFF_OBJETS the same way exterior terrain is. */
+        if (GpuRenderer_IsActive() AND CubeMode == CUBE_EXTERIEUR) {
+            GpuRenderer_ReadbackDepthBuffer();
+            /* Static-camera frames (AFF_OBJETS) redraw the flagged objects but
+               never the terrain, so the offscreen target would keep each
+               frame's shadows and washed animated polys and smear them into
+               trails. Pin the clean terrain here; the AFF_OBJETS head restores
+               it before the flagged-body pass. */
+            GpuRenderer_SnapshotTerrain();
+        } else if (GpuRenderer_IsSceneInterior()) {
+            /* Pin the clean room after RefreshGrille painted it and before the
+               object pass draws bodies; AFF_OBJETS restores it so each static
+               frame starts from the room, not the previous frame's bodies. */
+            GpuRenderer_SnapshotTerrain();
+        }
 
         if (flagflip == AFF_ALL_FLIP
                                 AND !CinemaMode AND MemoClipWindowYMin > 0) {
@@ -5547,6 +6365,7 @@ startaffscene:
     /*------------------------------------------------------------------------*/
 
     ptrobj = ListObjet;
+    s_sceneListCount = 0;
 
     /*------------------------------------------------------------------------*/
     for (n = 0; n < NbObjets; n++, ptrobj++) {
@@ -5565,12 +6384,27 @@ startaffscene:
             if ((Xp > VIEW_X0) AND(Xp < VIEW_X1) AND(Yp > VIEW_Y0) AND(Yp < VIEW_Y1)) {
                 ptrobj->WorkFlags |= WAS_DRAWN;
             }
-            continue;
+
+            /* The bake on the AFF_ALL frame copies this object into Screen, and
+               BoxClean puts Screen back into Log, which is what keeps an object
+               that these frames skip visible afterwards. GpuRenderer_IsSceneInterior
+               is the mark where BoxClean clears Log instead (the room lives in the
+               FBO and Screen may hold a modal plate), so there nothing restores
+               the baked copy and the object has to be drawn like any other. The
+               same outdoors under a GPU renderer: the object's polygons are in
+               the target, and the restore repaints the terrain snapshot, taken
+               before it was drawn. */
+            if (!GpuRenderer_IsSceneInterior() AND !(GpuRenderer_IsActive() AND CubeMode == CUBE_EXTERIEUR)) {
+                continue;
+            }
         }
 
         if ((ptrobj->Obj.Body.Num == -1)
                 OR(ptrobj->Flags & INVISIBLE))
             continue;
+
+        if (SceneHide_Is(SCENE_HIDE_OBJ, n))
+            continue; /* `hide obj`: the object and its shadow */
 
         x = ptrobj->Obj.X;
         y = ptrobj->Obj.Y;
@@ -5634,8 +6468,9 @@ startaffscene:
 
         TreeInsert((S16)(n | typeobj), x, y, z,
                    txmin, tymin, tzmin, txmax, tymax, tzmax);
+        SceneList_Note(SCENE_HIDE_OBJ, n);
 
-        if (Shadow) {
+        if (Shadow AND !SceneHide_Is(SCENE_HIDE_SHADOW, 0)) {
             if (!(ptrobj->Flags & NO_SHADOW)) {
                 if ((ptrobj->CarryBy != -1)
                         OR((ptrobj->CodeJeu >> 4) == CJ_FOOT_WATER)) {
@@ -5758,6 +6593,9 @@ startaffscene:
         if (!PtrProjectPoint(x, y, z))
             continue;
 
+        if (SceneHide_Is(SCENE_HIDE_EXTRA, n))
+            continue; /* `hide extra`: the extra and its shadow */
+
         if ((U16)ptrextra->Sprite == 0x8004u) // Dalle labyrinthe
         {
             TreeInsert((S16)(n | TYPE_LABY),
@@ -5780,9 +6618,10 @@ startaffscene:
                        txmin, tymin, tzmin,
                        txmax, tymax, tzmax);
         }
+        SceneList_Note(SCENE_HIDE_EXTRA, n);
 
         /* les effets n'ont pas d'ombres */
-        if ((Shadow >= 2) AND(!(ptrextra->Sprite & 32768) OR((ptrextra->Sprite & 32767) == 3))
+        if ((Shadow >= 2) AND !SceneHide_Is(SCENE_HIDE_SHADOW, 0) AND(!(ptrextra->Sprite & 32768) OR((ptrextra->Sprite & 32767) == 3))
                 AND !(ptrextra->Flags & EXTRA_WAIT_NO_COL)
                     AND(ptrextra->Flags & EXTRA_FLY)
                         AND !(ptrextra->Flags & EXTRA_NO_SHADOW)) {
@@ -5836,6 +6675,9 @@ startaffscene:
         if (!ptrflow->NbDot)
             continue;
 
+        if (SceneHide_Is(SCENE_HIDE_FLOW, n))
+            continue; /* `hide flow` */
+
         x = ptrflow->OrgX;
         y = ptrflow->OrgY;
         z = ptrflow->OrgZ;
@@ -5848,6 +6690,7 @@ startaffscene:
                    x, y, z,
                    x + ptrflow->XMin, y + ptrflow->YMin, z + ptrflow->ZMin,
                    x + ptrflow->XMax, y + ptrflow->YMax / 2, z + ptrflow->ZMax);
+        SceneList_Note(SCENE_HIDE_FLOW, n);
     }
     /*------------------------------------------------------------------------*/
     //				 boucle aff all objs
@@ -5871,8 +6714,9 @@ startaffscene:
 
     /*------------------------------------------------------------------------*/
     if (CubeMode == CUBE_EXTERIEUR) {
-        if (RAIN_FALLS AND RainEnable)
+        if (RAIN_FALLS AND RainEnable AND !SceneHide_Is(SCENE_HIDE_RAIN, 0)) {
             AffRain();
+        }
 
         SetCLUT(PalLevel);
         Switch_Fillers(FILL_POLY_TEXTURES);
@@ -5970,7 +6814,9 @@ startaffscene:
 
             SetClip(ScreenXMin, ScreenYMin, ScreenXMax, ScreenYMax);
             ColorFont(ptrdisp->Info);
-            Font(ScreenXMin, ScreenYMin, string);
+            if (!TryGpuIncrustText(ScreenXMin, ScreenYMin, string)) {
+                Font(ScreenXMin, ScreenYMin, string);
+            }
 
             if (ClipXMin <= ClipXMax
                                 AND ClipYMin <= ClipYMax) {
@@ -6005,9 +6851,13 @@ startaffscene:
                     y = ScreenYMin;
 
                     ColorFont(0);
-                    Font(x + 2, y + 4, string);
+                    if (!TryGpuIncrustText(x + 2, y + 4, string)) {
+                        Font(x + 2, y + 4, string);
+                    }
                     ColorFont(((ptrdisp->Info & 0xFF00) >> 8) * 16 + 14);
-                    Font(x, y, string);
+                    if (!TryGpuIncrustText(x, y, string)) {
+                        Font(x, y, string);
+                    }
                     BoxMovingAdd(ClipXMin, ClipYMin, ClipXMax, ClipYMax);
                 }
             } else {            // Speak Only
@@ -6037,9 +6887,13 @@ startaffscene:
                 y = ScreenYMin;
 
                 ColorFont(BLACK);
-                Font(x + 2, y + 4, string);
+                if (!TryGpuIncrustText(x + 2, y + 4, string)) {
+                    Font(x + 2, y + 4, string);
+                }
                 ColorFont(ptrdisp->Info);
-                Font(x, y, string);
+                if (!TryGpuIncrustText(x, y, string)) {
+                    Font(x, y, string);
+                }
                 BoxMovingAdd(ClipXMin, ClipYMin, ClipXMax, ClipYMax);
             }
             break;
@@ -6058,7 +6912,9 @@ startaffscene:
             }
 
             ScaleFactorSprite = DEF_SCALE_FACTOR;
-            PtrAffGraph(SpriteX, SpriteY, ptrdisp->Num);
+            if (!TryGpuIncrustSprite(SpriteX, SpriteY, ptrdisp->Num)) {
+                PtrAffGraph(SpriteX, SpriteY, ptrdisp->Num);
+            }
             SetClip(ScreenXMin, ScreenYMin, ScreenXMax, ScreenYMax);
 
             if (ClipXMin <= ClipXMax
@@ -6096,7 +6952,9 @@ startaffscene:
 
             SetClip(ScreenXMin, ScreenYMin, ScreenXMax, ScreenYMax);
             ColorFont(155);
-            Font(ScreenXMin, ScreenYMin, string);
+            if (!TryGpuIncrustText(ScreenXMin, ScreenYMin, string)) {
+                Font(ScreenXMin, ScreenYMin, string);
+            }
 
             if (ClipXMin <= ClipXMax
                                 AND ClipYMin <= ClipYMax) {
@@ -6151,7 +7009,19 @@ startaffscene:
         case INCRUST_ECLAIR:
             // pas de gestion pendant un message
             if (!FlagAnimWhoSpeak) {
-                if ((TimerRefHR & 0xFF) > 100) {
+                /* The original flips the palette on every call, so the strobe
+                   ran at the frame rate: 120 a second on a 120 Hz display,
+                   faster still with vsync off. With a fixed step it flips at
+                   most once per step, which is what a 60 fps frame showed and
+                   leaves one present per step unchanged. Kept per slot, as two
+                   flashes can run at once (a script's and the spell's). Stored
+                   as step + 1, so the zeroed array means no flip yet. */
+                static U32 eclairStep[MAX_INCRUST_DISP];
+                const U32 step = (FixedTimestep > 0) ? TimerRefHR / (U32)FixedTimestep + 1 : 0;
+
+                if ((TimerRefHR & 0xFF) > 100 AND(FixedTimestep <= 0 OR step != eclairStep[n])) {
+                    eclairStep[n] = step;
+
                     if (ptrdisp->Info) {
                         changepal = PtrPal;
                     } else {

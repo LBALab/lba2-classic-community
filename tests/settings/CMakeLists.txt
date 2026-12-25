@@ -19,6 +19,7 @@ register_host_test(test_settings_coerce)
 add_executable(test_settings_borrow
     test_settings_borrow.cpp
     ${CMAKE_SOURCE_DIR}/SOURCES/SETTINGS.CPP
+    ${CMAKE_SOURCE_DIR}/SOURCES/CONFIG_OVERLAY.CPP
     ${CMAKE_SOURCE_DIR}/SOURCES/RETAILFIX.CPP # a fix the recording predates
     ${CMAKE_SOURCE_DIR}/LIB386/SYSTEM/DEFFILE.CPP
     ${CMAKE_SOURCE_DIR}/LIB386/SYSTEM/FILES.CPP
@@ -56,11 +57,26 @@ set_target_properties(test_retail_fix PROPERTIES CXX_STANDARD 11)
 add_test(NAME test_retail_fix COMMAND test_retail_fix)
 register_host_test(test_retail_fix)
 
+# The retail fixes' life-script overrides (SOURCES/RETAILSCRIPT.H): each found by its scene,
+# object, offset and bytes, and by nothing less. Plain data.
+add_executable(test_retail_script test_retail_script.cpp ${CMAKE_SOURCE_DIR}/SOURCES/RETAILSCRIPT.CPP)
+
+target_include_directories(test_retail_script PRIVATE
+    ${CMAKE_SOURCE_DIR}/SOURCES
+    ${CMAKE_SOURCE_DIR}/LIB386/H
+    ${CMAKE_SOURCE_DIR}/tests
+)
+set_target_properties(test_retail_script PROPERTIES CXX_STANDARD 11)
+
+add_test(NAME test_retail_script COMMAND test_retail_script)
+register_host_test(test_retail_script)
+
 # A default changed after a release wrote the old one into players' lba2.cfg
 # (Settings_MoveDefaults), through real cfg files and a data layer under them.
 add_executable(test_settings_defaults
     test_settings_defaults.cpp
     ${CMAKE_SOURCE_DIR}/SOURCES/SETTINGS.CPP
+    ${CMAKE_SOURCE_DIR}/SOURCES/CONFIG_OVERLAY.CPP
     ${CMAKE_SOURCE_DIR}/LIB386/SYSTEM/DEFFILE.CPP
     ${CMAKE_SOURCE_DIR}/LIB386/SYSTEM/FILES.CPP
     ${CMAKE_SOURCE_DIR}/LIB386/SYSTEM/DISCIMG.CPP
@@ -80,3 +96,29 @@ set_target_properties(test_settings_defaults PROPERTIES CXX_STANDARD 11)
 
 add_test(NAME test_settings_defaults COMMAND test_settings_defaults)
 register_host_test(test_settings_defaults)
+
+# A setting the game data's own config gave is not written into the player's lba2.cfg (#495),
+# through real cfg files and a data layer under them.
+add_executable(test_settings_install_layer
+    test_settings_install_layer.cpp
+    ${CMAKE_SOURCE_DIR}/SOURCES/SETTINGS.CPP
+    ${CMAKE_SOURCE_DIR}/SOURCES/CONFIG_OVERLAY.CPP
+    ${CMAKE_SOURCE_DIR}/LIB386/SYSTEM/DEFFILE.CPP
+    ${CMAKE_SOURCE_DIR}/LIB386/SYSTEM/FILES.CPP
+    ${CMAKE_SOURCE_DIR}/LIB386/SYSTEM/DISCIMG.CPP
+    ${CMAKE_SOURCE_DIR}/LIB386/SYSTEM/ISO9660.CPP
+    ${CMAKE_SOURCE_DIR}/LIB386/SYSTEM/LOADSAVE.CPP
+    ${CMAKE_SOURCE_DIR}/LIB386/SYSTEM/LOGPRINT.CPP
+    ${CMAKE_SOURCE_DIR}/LIB386/SYSTEM/LOG.CPP
+    ${CMAKE_SOURCE_DIR}/LIB386/SYSTEM/ITOA.CPP)
+
+target_include_directories(test_settings_install_layer PRIVATE
+    ${CMAKE_SOURCE_DIR}/SOURCES
+    ${CMAKE_SOURCE_DIR}/LIB386/H
+    ${CMAKE_SOURCE_DIR}/tests
+)
+target_compile_definitions(test_settings_install_layer PRIVATE LBA_LOG_NO_PLATFORM)
+set_target_properties(test_settings_install_layer PROPERTIES CXX_STANDARD 11)
+
+add_test(NAME test_settings_install_layer COMMAND test_settings_install_layer)
+register_host_test(test_settings_install_layer)

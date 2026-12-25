@@ -89,7 +89,7 @@ A layout-36 file carries no signal for which stride wrote it. The reader reads t
 | the per-object stride | Itself. It is not stored, the reader infers it, and a one-object file validates under both strides because the first object's `IndexFile3D` sits in the stride-independent prefix; see the decision for what that means. |
 | the context's offsets | Their position in the file. Offsets in the reference doc are relative to the context, and the header's variable-length name puts the context at a different file offset per save. |
 
-[^savegame-doc]: [docs/SAVEGAME.md](../../SAVEGAME.md), "File format", "Version byte on disk", "32-bit vs 64-bit and pointers", "Format hardening" and "Still future / larger change".
+[^savegame-doc]: [docs/SAVEGAME.md](../../SAVEGAME.md), "File format", "Version byte on disk", "32-bit vs 64-bit and pointers", "Format hardening" and "Tested without game data".
 [^savegame-cpp]: [SOURCES/SAVEGAME.CPP](../../../SOURCES/SAVEGAME.CPP), `SaveGame` from the version byte to the valid-position tail, `LoadGame`, and the stride trial and its comment in `LoadContexte`.
 [^savegame-wire-h]: [SOURCES/SAVEGAME_WIRE.H](../../../SOURCES/SAVEGAME_WIRE.H), the file comment and the three size locks.
 [^common-h]: [SOURCES/COMMON.H](../../../SOURCES/COMMON.H), the three `#define` lines for the version byte.

@@ -22,6 +22,7 @@ CONTENT_TYPES = {
     "exe": "application/x-msdownload",
     "dll": "application/x-msdownload",
     "png": "image/png",
+    "txt": "text/plain",
 }
 DOS_TIME, DOS_DATE = 0, (2026 - 1980) << 9 | 1 << 5 | 1  # 2026-01-01 00:00
 ZIP64 = 45  # version needed for ZIP64 records

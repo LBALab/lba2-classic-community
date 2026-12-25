@@ -8,7 +8,7 @@
 extern S32 GfxDitherShading;
 #include "IMAGE_LOAD.H"
 
-#include "BUILD_INFO.h" /* LBA2_VERSION_STRING (for --version flag) */
+#include "BUILD_INFO.h" /* LBA2_VERSION_STRING, LBA2_PRODUCT_NAME, LBA2_DESKTOP_ID */
 #include "INITADEL.H"
 #include "DIRECTORIES.H"
 #include "DISTRIB.H"
@@ -20,7 +20,9 @@ extern S32 GfxDitherShading;
 #include "CONFIG_FILE.H"
 #include "CONTROL.H"
 #include "RES_SWITCH.H"
+#include "RENDER_SWITCH.H" /* Renderer_TakeRedraw */
 #include "CONSOLE/CONSOLE.H"
+#include "OPTIONS/OPTIONS_RUN.H" /* Options_PaintOver */
 #include "EXIT_SCREEN.H"
 #include "PERFTRACE.H"
 #include "TOUCH_INPUT.H"
@@ -39,6 +41,8 @@ extern S32 GfxDitherShading;
 #include "FOLLOWCAM.H"
 #include "FOLLOWCAM_CFG.H"  /* the *_DEFAULT tunables, read and written by the cfg below */
 #include "FOLLOWCAM_MATH.H" /* FollowCamIsoStep: one frame of the interior follow */
+#include "ISOVIEW.H"        /* IsoView_ApplyPending */
+#include "EXTFOV.H"         /* ExtFov_Margin: the off-screen snap's margins under the view lock */
 #include "BOOT_EXIT.H"
 #include "UI_LAYOUT.H" /* UI_VCENTER_OFS */
 #include "MOUSE_CAPTURE.H"
@@ -55,6 +59,7 @@ static inline U32 DosAvailableMem(void) { return 0; }
 #include <stdarg.h>
 #include <dirent.h>
 #include <stdio.h>
+#include <GPU/GPURENDERER.H> /* the scene in the target, when a menu or a new game takes over */
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -77,6 +82,36 @@ extern T_OBJ_3D InvObjTwinsen[];
 extern S32 PersoFlashTimer; // pour quand le perso eh ben y meurt !!!
 
 S32 EscTimer;
+
+/*══════════════════════════════════════════════════════════════════════════*/
+/* Scene freeze (PERSO.H). The clock is put back to s_freezeRef on every frozen
+   frame, so nothing drawn from TimerRefHR moves either. */
+static S32 s_freeze = FALSE;
+static U32 s_freezeRef = 0;
+
+void SceneFreeze_Set(S32 on) {
+    if (on && !s_freeze) {
+        s_freezeRef = TimerRefHR;
+    }
+    if (!on && s_freeze) {
+        /* Carry on from the frozen moment rather than jumping by the time
+           spent frozen. */
+        TimerRefHR = s_freezeRef;
+        LastSimRefHR = s_freezeRef;
+    }
+    s_freeze = on ? TRUE : FALSE;
+}
+
+S32 SceneFreeze_IsOn(void) {
+    return s_freeze;
+}
+
+void SceneFreeze_NewScene(void) {
+    /* A cube change or a load runs while frozen and sets the clock its new
+       timers count from; hold that clock, not the old scene's. */
+    if (s_freeze)
+        s_freezeRef = TimerRefHR;
+}
 
 /*══════════════════════════════════════════════════════════════════════════*/
 char NamePcxSave[ADELINE_MAX_PATH];
@@ -163,9 +198,19 @@ void GetNumPcxSave() {
     }
 }
 
+/* Writes F9's picture to NamePcxSave and returns what to show over the game, two texts of
+   one length so that either covers the other. */
+static const char *SaveShootPcx(void *screen, U8 *pal) {
+    if (SavePCX(NamePcxSave, screen, ModeDesiredX, ModeDesiredY, pal))
+        return "Saving Screen into";
+    LogPrintf("Error: Failed to save screenshot to %s\n", NamePcxSave);
+    return "Could not write to";
+}
+
 void CheckSavePcx() {
     if (Key == K_F9) {
         S32 saveflagfade;
+        const char *said;
 
         SaveTimer();
         MemoClipWindow();
@@ -183,7 +228,7 @@ void CheckSavePcx() {
         CoulText(LBAWHITE, 0);
         GraphPrintf(TRUE, 50, 0, "Saving Screen into %s", NamePcxSave);
 
-        SavePCX(NamePcxSave, Screen, ModeDesiredX, ModeDesiredY, PtrPal);
+        said = SaveShootPcx(Screen, PtrPal);
 
         WaitNoInput();
 
@@ -206,7 +251,7 @@ void CheckSavePcx() {
         FixeCinemaMode(FALSE);
 
         FlagFade = saveflagfade;
-        GraphPrintf(FALSE, 50, 0, "Saving Screen into %s", NamePcxSave);
+        GraphPrintf(FALSE, 50, 0, "%s %s", said, NamePcxSave);
         BoxBlit();
         RestoreTimer();
     }
@@ -222,10 +267,10 @@ void CheckSaveLogPcx(U8 *pal) {
         snprintf(PCXFilename, sizeof(PCXFilename), "LBA%05d.PCX", NumPcxSave);
         GetShootPath(NamePcxSave, ADELINE_MAX_PATH, PCXFilename);
 
-        SavePCX(NamePcxSave, Log, ModeDesiredX, ModeDesiredY, pal);
+        const char *said = SaveShootPcx(Log, pal);
 
         CoulText(LBAWHITE, 0);
-        GraphPrintf(TRUE, 50, 0, "Saving Screen into %s", NamePcxSave);
+        GraphPrintf(TRUE, 50, 0, "%s %s", said, NamePcxSave);
 
         WaitNoInput();
 
@@ -347,6 +392,10 @@ void InitGame(int argc) {
         FlagLoadGame = TRUE;
         LoadGameNumCube();
     } else {
+        /* Under a GPU renderer the last game's scene is still in the target, and would show
+           through the black: it goes first. */
+        GpuRenderer_SetSceneClearIndex(0);
+        GpuRenderer_ClearFBO();
         FadeToBlack(PtrPal);
         Cls();
         BoxUpdate();
@@ -439,6 +488,10 @@ U8 WaitNoKey35 = FALSE;
 
 /*──────────────────────────────────────────────────────────────────────────*/
 
+static S32 SpellKeyHeld(U32 key) {
+    return CheckKey(key) AND !ConsoleHoldsKey(key);
+}
+
 // True if the keyboard (DefKeys) OR gamepad (GamepadKeys) binding for input
 // slot n is held. The four spell/gadget slots (32-35) sit outside the Input
 // bitfield (INPUT_TABLE_SLOTS == 32, and a 1<<i mask can't reach them), so both
@@ -446,8 +499,8 @@ U8 WaitNoKey35 = FALSE;
 // pad's D-pad bindings actually cast, now that the D-pad is its own input
 // source rather than an alias of the left stick (issue #360).
 static S32 SpellKeyDown(S32 n) {
-    return CheckKey(DefKeys[n].Key1) OR CheckKey(DefKeys[n].Key2)
-        OR CheckKey(GamepadKeys[n].Key1) OR CheckKey(GamepadKeys[n].Key2);
+    return SpellKeyHeld(DefKeys[n].Key1) OR SpellKeyHeld(DefKeys[n].Key2)
+        OR SpellKeyHeld(GamepadKeys[n].Key1) OR SpellKeyHeld(GamepadKeys[n].Key2);
 }
 
 /*──────────────────────────────────────────────────────────────────────────*/
@@ -634,6 +687,11 @@ restartloop:
             Input |= Control_InputCurrentMask();
             Control_InputFrameTick();
         }
+
+        /* A change to the exterior view's lock made from the console or the
+           menu sets the projection here, outside any modal (EXTFOV.CPP). */
+        ExtFov_ApplyPending();
+        IsoView_ApplyPending(); /* the same for the interior view (ISOVIEW.H) */
 
         ManageTime();
 
@@ -855,15 +913,11 @@ restartloop:
         /* Console screenshot (PNG): performed here where Log + PtrPal are valid.
            Capture Log, the presented buffer (SDL PresentFrame uploads Log); Screen
            is the clean-background secondary and misses the per-frame 3D models and
-           the foreground-brick re-blit. */
-        {
-            char shotPath[ADELINE_MAX_PATH];
-            int is_png = 0;
-            if (Console_HasPendingScreenshot(shotPath, sizeof(shotPath), &is_png) && is_png) {
-                SavePNG(shotPath, Log, ModeDesiredX, ModeDesiredY, PtrPal);
-                Console_ClearPendingScreenshot();
-            }
-        }
+           the foreground-brick re-blit. Under a GPU backend Log is only the
+           palette-index overlay, so the write composes it over the offscreen
+           target (Control_ScreenshotTo) and the capture still shows the frame
+           the player sees. */
+        Control_TakePendingScreenshot();
 
         /*-------------------------------------------------------------------------*/
         /* gestion clavier */ /* game */
@@ -997,19 +1051,11 @@ restartloop:
                     SaveGame(TRUE);
 #else
                     InitPlasmaMenu();
-                    if (ChoosePlayerName(42, FALSE, TRUE)) {
-                        NumVersion = NUM_VERSION | SAVE_COMPRESS;
-                        CopyScreen(Screen, Log);
-                        S32 saved = SaveGame(TRUE);
-                        FinishSaveRename(saved);
-                        // Match the main-menu Save path: resume samples for the
-                        // chime, then show "Game Saved" or "Save failed".
-                        // Without it the quick-save writes silently, so a
-                        // successful save looks identical to a failure.
-                        HQ_ResumeSamples();
-                        ShowGameSaveResult(saved);
-                    }
+                    /* Under a GPU renderer, the scene's own pixels behind the list (as MainGameMenu). */
+                    GpuRenderer_FlattenScene(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
+                    GameMenu_SaveFromPlay();
                     ClearPlasmaMenu();
+                    GpuRenderer_FlattenEnd(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
 #endif
                     RestoreClipWindow();
                     RestoreScreen();
@@ -1040,13 +1086,16 @@ restartloop:
                 UnsetClipWindow();
                 StopSpeak();
                 BackupScreen(TRUE);
+                /* Under a GPU renderer, the scene's own pixels behind the list, as for I_SAVE. */
+                GpuRenderer_FlattenScene(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
                 HQ_PauseSamples();
                 InitPlasmaMenu();
-                if (ChoosePlayerName(41, FALSE, FALSE)) {
+                if (GameMenu_ChooseSaveToLoad()) {
                     RestoreTimer();
 
                     StopMusic();
 
+                    GpuRenderer_FlattenEnd(NULL, NULL, (U32)ModeDesiredX, (U32)ModeDesiredY);
                     InitGame(-1);
                     ChangeCube();
 
@@ -1064,10 +1113,7 @@ restartloop:
 
                     BoxReset(); // pas de flip
 
-                    // In-game save zoom. Float to match the menu-driven sibling
-                    // (GAMEMENU MainGameMenu): 80 = SCREEN_SAVE_WIDTH/2 so X tracks
-                    // SAVE_THUMB_X, and Y floats with the rest of the UI. No-op at 640x480.
-                    ZoomSavedGame((S32)ModeDesiredX / 2 - 80, 10 + UI_VCENTER_OFS);
+                    GameMenu_ZoomLoaded(10 + UI_VCENTER_OFS);
 
                     FlagFade = FALSE;
                     RestartRainSample = TRUE;
@@ -1083,6 +1129,7 @@ restartloop:
                     NewCube = savenewcube;
                     ClearPlasmaMenu();
                     RestoreClipWindow();
+                    GpuRenderer_FlattenEnd(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
                     RestoreScreen();
                     InitDial(START_FILE_ISLAND + Island);
                     HQ_ResumeSamples();
@@ -1610,6 +1657,14 @@ restartloop:
         U32 simFinalRef = TimerRefHR;
         U32 simSavedInput = Input;
         U32 simSavedLastInput = LastInput; // restored after the sub-step loop (see below)
+        if (SceneFreeze_IsOn()) {
+            /* The `freeze` verb (PERSO.H): no simulation, the clock held, and the
+               whole scene drawn again, so every frame is the same picture. */
+            TimerRefHR = s_freezeRef;
+            LastSimRefHR = s_freezeRef;
+            FirstTime = AFF_ALL_FLIP;
+            goto skip_simulation;
+        }
         if (FixedTimestep > 0) {
             // Plan this frame's sub-steps (count + sub-step clock anchor + the next-frame carry).
             // Timer_PlanSimSteps is the pure, unit-tested core (LIB386/SYSTEM/TIMER.CPP): it
@@ -1981,7 +2036,12 @@ restartloop:
                  * (80/539 preserved); at wider widths it stops firing while
                  * the hero is still well inside the right half of the screen,
                  * which is most visible in iso scenes (iso centre shifts with
-                 * ModeDesiredX, so hero screen-X tracked the static 539). */
+                 * ModeDesiredX, so hero screen-X tracked the static 539).
+                 *
+                 * The margins are 1997 pixels. Under the exterior view lock a
+                 * world distance is more of this frame's pixels, so they follow
+                 * the focal and the snap fires at the original distance from
+                 * the edge (EXTFOV.H); an interior keeps them as they are. */
                 /* THE INTERIOR FOLLOW (FollowCamInterior, community): an isometric view IS the tile it
                  * is centred on (`Start*Cube`, INTEXT.CPP's CameraCenter), so following the player
                  * there means keeping his tile the centre one instead of waiting for him to reach the
@@ -1998,7 +2058,16 @@ restartloop:
                     isoFollow = (xm != StartXCube OR zm != StartZCube) ? 1 : 0;
                 }
 
-                if ((isoFollow OR(Xp<(ClipWindowXMin + 80) OR Xp>(ClipWindowXMax - 100) OR Yp<(80 + ClipWindowYMin) OR Yp>(ClipWindowYMax - 50)))
+                S32 ext = (CubeMode == CUBE_EXTERIEUR);
+                S32 mx0 = ExtFov_Margin(80, ext), mx1 = ExtFov_Margin(100, ext);
+                S32 my0 = ExtFov_Margin(80, ext), my1 = ExtFov_Margin(50, ext);
+                if (!ext) { /* an interior: the margins follow its view's scale (ISOVIEW.H) */
+                    mx0 = ISO_PX(mx0);
+                    mx1 = ISO_PX(mx1);
+                    my0 = ISO_PX(my0);
+                    my1 = ISO_PX(my1);
+                }
+                if ((isoFollow OR(Xp<(ClipWindowXMin + mx0) OR Xp>(ClipWindowXMax - mx1) OR Yp<(my0 + ClipWindowYMin) OR Yp>(ClipWindowYMax - my1)))
                         AND !(FollowCamera AND CubeMode == CUBE_EXTERIEUR)) {
                     SaveTimer();
 
@@ -2077,6 +2146,17 @@ restartloop:
            camera costs too; a frame it does not, which is every still one, costs a comparison and
            draws nothing. */
         if (FollowCamIsoGlide())
+            FirstTime = AFF_ALL_FLIP;
+        /* A renderer switch took the scene drawn so far with it. */
+        if (Renderer_TakeRedraw())
+            FirstTime = AFF_ALL_FLIP;
+        /* A GPU target keeps the scene in colours, so a palette change since it
+           was last drawn whole (a fade) leaves the stored picture wrong: draw it
+           whole again. Here in the game loop only, never inside a modal's
+           AffScene (a message, a found object), whose box a full redraw would
+           wipe; and only where the snapshot is used, outdoors or a GpuScene
+           room. The software path keeps indices and never sees this. */
+        if (GpuRenderer_SnapshotStale() AND(CubeMode == CUBE_EXTERIEUR OR GpuRenderer_IsSceneInterior()))
             FirstTime = AFF_ALL_FLIP;
 
         Perftrace_PhaseBegin(PERFTRACE_PHASE_SCENE);
@@ -2233,6 +2313,12 @@ static void register_crash_state(void) {
 #undef ADD_SIGNED
 #undef ADD_UNSIGNED
 
+/* After each frame is shown. */
+static void PresentDone(void) {
+    Perftrace_PresentEnd();
+    Control_FramedumpPresented();
+}
+
 /* Issue #62 host harness: --save-load-test <path> drives InitGame(-1) + ChangeCube()
  * and exits, so a driver script can run each save in a subprocess and capture
  * { exit_code, SAVE_LOAD_TEST stage lines }.  SaveLoadTestMode is declared in
@@ -2292,6 +2378,19 @@ static void ControlPresentService(void) {
     MouseCapture_Update();
 }
 
+/* Whether the new menu's title or the console draws on this frame (open, or a PPM
+   screenshot pending). When they and the touch overlay all say no and a GPU backend
+   owns the present, the frame goes as palette indices, unconverted. */
+static S32 PrePresentNeedsArgb(void) {
+    return Options_PaintsOver() || Console_PrePresentNeedsArgb();
+}
+
+/* The menu's title is part of the frame: under the console, and in its screenshot. */
+static void PrePresent(U32 *frame, U32 pitch, U32 width, U32 height, const U8 *palette) {
+    Options_PaintOver(frame, pitch, width, height, (U8 *)Phys, palette);
+    Console_PrePresent(frame, pitch, width, height, palette);
+}
+
 int Lba2Main(int argc, char *argv[]) {
     /* --version: print resolved engine version (from VERSION file at the
      * repo root, optionally suffixed with -dirty) and exit. Handled before
@@ -2333,6 +2432,8 @@ int Lba2Main(int argc, char *argv[]) {
     MemoMemory = AvailableMem();       // memory at start
     MemoDosMemory = DosAvailableMem(); // Dos memory at start
 #endif
+
+    g_platform.system.set_app_metadata(LBA2_PRODUCT_NAME, LBA2_VERSION_STRING, LBA2_DESKTOP_ID);
 
     /* Filesystem services are needed before the game-data discovery pass. */
     if (!g_platform.system.init()) {
@@ -2609,7 +2710,8 @@ int Lba2Main(int argc, char *argv[]) {
     /* Console hooks: keyboard toggle/input interception + final-frame overlay compositing. */
     SetEventFilter(Console_FeedEvent);
     SetPresentServiceCallback(ControlPresentService);
-    SetPrePresentCallback(Console_PrePresent);
+    SetPrePresentCallback(PrePresent);
+    SetPrePresentNeedsArgb(PrePresentNeedsArgb);
 
     /* Touch virtual gamepad (Android / mobile). Init before Perftrace so
        timing callbacks nest correctly. No-op on non-Android builds.
@@ -2622,11 +2724,12 @@ int Lba2Main(int argc, char *argv[]) {
        nothing to draw. */
     TouchOverlay_Init();
     SetOverlayPrePresentCallback(TouchOverlay_Render);
+    SetOverlayPrePresentNeedsArgb(TouchOverlay_PrePresentNeedsArgb);
 
     /* Perftrace: ring-buffer per-frame timing capture; off by default, opt-in
        via the `perftrace` console verb. See docs/PERFTRACE.md. */
     Perftrace_Init();
-    SetPresentTimingCallbacks(Perftrace_PresentBegin, Perftrace_PresentEnd);
+    SetPresentTimingCallbacks(Perftrace_PresentBegin, PresentDone);
 
     atexit(TheEndInfo);
     Platform_SetSuspendHandler(SaveSettingsOnSuspend);
@@ -2862,21 +2965,26 @@ int Lba2Main(int argc, char *argv[]) {
 
     InitAcf();
 
+    /* The player's autoexec.cfg, as Quake runs its own: once the engine is up, before
+       the logos and the title menu, so its settings hold from the first screen. */
+    if (!SaveLoadTestMode) {
+        Control_RunAutoexec();
+        Control_BootScripts(); /* --boot: the command line's scripts start here too */
+    }
+
 #ifndef DEBUG_TOOLS
     //-------------------   logo adeline (affiche)
 
-    if (!SaveLoadTestMode && !Control_IsActive()) {
+    if (!SaveLoadTestMode && (!Control_IsActive() || Control_BootLogos())) {
         DistribLogo();
 
         Cls();
         BoxUpdate();
 
-        if (!IsFirstGameLaunched()) {
-            AdelineLogo();
+        AdelineLogo();
 
-            Cls();
-            BoxUpdate();
-        }
+        Cls();
+        BoxUpdate();
 
 #ifdef DEMO
         DemoBumper();
@@ -3110,6 +3218,14 @@ int Lba2Main(int argc, char *argv[]) {
             }
         }
 
+        /* A damaged one is dropped here, and the title comes up as without it:
+           MainGameMenu would load it over a new game and write that to the
+           current save. */
+        if (load AND !LoadGameCheck()) {
+            load = FALSE;
+            strcpy(GamePathname, "");
+        }
+
         if (load) {
             Palette(PtrPal);
         }
@@ -3172,7 +3288,9 @@ int Lba2Main(int argc, char *argv[]) {
            press with most of the stream unread. MainGameMenu's loop already does the
            right thing, re-entering MainLoop when the session resumes, so route through it
            instead of reimplementing it here. The load is already done, hence resumeInGame. */
-        MainGameMenu(0, TRUE);
+        /* --boot: the title menu, as a player starts, rather than the game the harness
+           already set up. */
+        MainGameMenu(0, Control_BootTitle() ? FALSE : TRUE);
         Control_End();
         /* Beside the --exec-at check and for the same reason: a run that did not do what
            the command line asked must not exit 0. Control_End has already said which of
@@ -3182,7 +3300,11 @@ int Lba2Main(int argc, char *argv[]) {
             return 1;
         }
         if (Control_UnfiredExecAt() > 0) {
-            TheEnd(PROGRAM_FAIL, "control: --exec-at never ran");
+            TheEnd(PROGRAM_FAIL, "control: a command from the command line never ran");
+            return 1;
+        }
+        if (Control_ScreenshotsMissing() > 0) {
+            TheEnd(PROGRAM_FAIL, "control: a screenshot was not written");
             return 1;
         }
         TheEnd(PROGRAM_OK, "");

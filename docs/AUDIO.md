@@ -173,7 +173,10 @@ Each sound backend implements this contract. SDL provides real audio; NULL and M
 | `ResumeVideoAudio` | `void ResumeVideoAudio(void)` |
 | `PauseVideoAudio` | `void PauseVideoAudio(void)` |
 | `PushVideoAudio` | `void PushVideoAudio(const void *data, U32 sizeBytes)` |
+| `ChangeVolumeVideoAudio` | `void ChangeVolumeVideoAudio(S32 volume)` |
 | `StopVideoAudio` | `void StopVideoAudio(void)` |
+
+`ChangeVolumeVideoAudio` takes 0 (silent) to 127 (as recorded) and clamps the rest; SDL sets the stream's gain to `volume / 127`, linear like the sample mix. The value outlives the stream, so one set before `StartVideoAudio` applies to the stream it opens. `PlayAcf` ([PLAYACF.CPP](../SOURCES/PLAYACF.CPP)) gives it the sound-effect volume scaled by the master volume, `BoundRegleTrois(0, MasterVolume, 127, SampleVolume)`, as the 1997 code gave Smacker's `SmackVolumePan`: a movie's track mixes music, effects and speech, and it follows the effects row. It does so when the stream opens and again when a movie frozen by the console resumes, so a volume written in the console while frozen is heard.
 
 ---
 
@@ -191,7 +194,7 @@ This section maps how the engine uses the AIL API in gameplay. It guides targete
    - **Interior:** `distance = Distance2D(320, 240, Xp, Yp)`; volume falls off within `DISTANCE_SAMPLE_MAX` (700).
    - **Exterior:** `distance = Distance3D(x,y,z, CameraX,Y,Z)`; volume full within `DISTANCE_SAMPLE_MIN_EXT` (5000), fades to 0 by `DISTANCE_SAMPLE_MAX_EXT` (30000).
 3. Calls `HQ_MixSample` with computed pan/volume.
-4. If `GiveBalance` returns FALSE (off-screen) and `repeat==0`, returns synthetic handle `numsample<<8` for "always" samples.
+4. If `repeat==0` and the sample is not playing, because `GiveBalance` returned FALSE (off-screen) or `HQ_MixSample` refused it (`0xFFFFFFFF`), returns the synthetic handle `numsample<<8` for "always" samples, so the restart below asks for the same sample again (`SampleAlwaysHandle`, AUDIO_BALANCE.CPP).
 
 **Typical parameters:** `frequence=0x1000` (normal pitch), `decalage=0` or 300–2000 (random pitch), `repeat=0` (loop) or `1` (one-shot).
 
@@ -294,7 +297,7 @@ The original tested `TEMPETE_ACTIVE` (chapter < 2 OR `FlagRain`), which has no i
 
 ### Master volume and stream coupling
 
-In the original Miles wrapper (`LIB386/AIL/MILES/SAMPLE.CPP`), `SetMasterVolumeSample` called `ChangeVolumeStream(GetVolumeStream())` to re-apply stream volume whenever master changed. The SDL backend does NOT do this -- master volume for streams is applied at the engine level via the `SetVolumeJingle` macro (which embeds `MasterVolume` scaling). This means any call to `SetMasterVolumeSample` must be paired with `SetVolumeJingle(JingleVolume)` at the call site, or the stream volume won't update. All current call sites are covered (`ApplyMasterVolume`, which the settings table fires on a master write and `ReadVolumeSettings` calls at boot, and the master slider in `GAMEMENU.CPP`). Adding the coupling inside the backend would require including engine headers, violating the architecture.
+In the original Miles wrapper (`LIB386/AIL/MILES/SAMPLE.CPP`), `SetMasterVolumeSample` called `ChangeVolumeStream(GetVolumeStream())` to re-apply stream volume whenever master changed. The SDL backend does NOT do this -- master volume for streams is applied at the engine level via the `SetVolumeJingle` macro (which embeds `MasterVolume` scaling). This means any call to `SetMasterVolumeSample` must be paired with `SetVolumeJingle(JingleVolume)` at the call site, or the stream volume won't update. All current call sites are covered (`ApplyMasterVolume`, which the settings table fires on a master write and `ReadVolumeSettings` calls at boot, and the master slider in `GAMEMENU.CPP`). Adding the coupling inside the backend would require including engine headers, violating the architecture. The movies' stream is told the same way, from `PlayAcf` (see [VIDEO_AUDIO.H](#video_audioh----video-soundtrack-smacker)).
 
 ### Music pause and resume are a reversible pair
 

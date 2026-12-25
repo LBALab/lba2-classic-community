@@ -93,6 +93,10 @@ extern T_FLOW *TabPartFlow;
 /*──────────────────────────────────────────────────────────────────────────*/
 
 /*--------------------------------------------------------------------------*/
+/* How many flow definitions the game data has (RESS_FLOW), 0 before
+   InitPartFlow: the bound for a flow number from outside the scripts. */
+extern S32 FlowCount(void);
+/*--------------------------------------------------------------------------*/
 extern S_PART_FLOW *GetFirstFlowDispo(void);
 /*--------------------------------------------------------------------------*/
 extern void RazListPartFlow();
@@ -139,6 +143,9 @@ extern void BoxFlow(S32 x, S32 y, S32 coul);
 extern void ShadeBoxBlk(S32 X0, S32 Y0, S32 X1, S32 Y1, S32 deccoul);
 
 #pragma aux ShadeBoxBlk "*" parm caller[] modify[eax ecx edx]
+
+/* GpuScene interior dual path: darken non-zero Log overlay only (see FLOW_A.CPP). */
+extern void ShadeBoxBlkOverlay(S32 X0, S32 Y0, S32 X1, S32 Y1, S32 deccoul);
 
 /*──────────────────────────────────────────────────────────────────────────*/
 extern void CopyBlockShade(S32 x0, S32 y0, S32 x1, S32 y1, U8 *src,

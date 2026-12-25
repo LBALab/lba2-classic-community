@@ -129,6 +129,19 @@ int main(void) {
         CHECK(!contains_byte(lang->str, 0xC3)); /* no UTF-8 lead byte */
     }
 
+    /* Read-only (the menu's Console row, opened with a pad): the messages, and in the prompt's
+       place the line that says how to close it; no prompt, no edit cursor. */
+    Console_Close();
+    Console_Open(1);
+    CHECK(Console_IsReadOnly() == 1);
+    g_draws.clear();
+    Console_PrePresent(fb.data(), W * sizeof(U32), W, H, pal.data());
+    CHECK(count_draws("info-line") == 1);
+    CHECK(count_draws("Read only. Any button closes it.") == 1);
+    CHECK(count_draws("]>") == 0);
+    for (size_t i = 0; i < g_draws.size(); i++)
+        CHECK(g_draws[i].str != "_"); /* the edit cursor, drawn on its own */
+
     if (g_failures == 0)
         printf("test_console_render: OK\n");
     return g_failures != 0;

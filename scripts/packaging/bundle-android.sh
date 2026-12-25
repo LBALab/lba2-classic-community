@@ -354,6 +354,9 @@ cd "$STAGING"
 if [[ -f classes.dex ]]; then
     "$AAPT" add "unsigned.apk" "classes.dex" 2>&1
 fi
+mkdir -p assets
+cp "$REPO_ROOT/assets/fonts/OFL.txt" assets/ZillaSlab-OFL.txt # the menu font's, inside the library
+"$AAPT" add "unsigned.apk" "assets/ZillaSlab-OFL.txt" 2>&1
 for lib in "lib/$ARCH/"*.so; do
     [[ -f "$lib" ]] && "$AAPT" add -0 '' "unsigned.apk" "$lib" 2>&1
 done

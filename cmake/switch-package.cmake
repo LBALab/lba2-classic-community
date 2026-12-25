@@ -17,5 +17,7 @@ install(FILES "${CMAKE_BINARY_DIR}/packaging/switch-README.txt"
     DESTINATION "switch/lba2cc" RENAME README.txt COMPONENT switch)
 install(FILES "${CMAKE_SOURCE_DIR}/LICENSE"
     DESTINATION "switch/lba2cc" COMPONENT switch)
+install(FILES "${CMAKE_SOURCE_DIR}/assets/fonts/OFL.txt"
+    DESTINATION "switch/lba2cc" RENAME ZillaSlab-OFL.txt COMPONENT switch)
 install(FILES "$<TARGET_FILE:${LBA2_EXECUTABLE_NAME}>"
     DESTINATION debug RENAME "${LBA2_EXECUTABLE_NAME}.elf" COMPONENT switch)

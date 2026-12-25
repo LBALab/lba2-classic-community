@@ -193,6 +193,10 @@ Key constraints for the Docker image:
   other Watcom-convention functions through function pointers will SEGFAULT
   until full ABI shims are added.
 
+## Commits
+
+- **Do not add `Co-authored-by: Copilot` (or any AI co-author trailer) to commit messages.** `main` takes merge commits, so every branch commit lands there; see AGENTS.md "Commit & PR conventions". A note in the PR body is fine.
+
 ## Communication Rules
 
 - **ALWAYS use the `ask_questions` tool** to communicate with the user. The user speaks English.

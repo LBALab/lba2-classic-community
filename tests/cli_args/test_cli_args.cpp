@@ -120,6 +120,16 @@ int main() {
     REJECT("flag swallowed as a one-value flag's value", "--load", "--tick", "30");
     REJECT("single-dash flag standing in for a value", "--exec-at", "5", "-h");
 
+    /* --exec writes one command string. A second --exec would overwrite the first and
+       the run would only execute the last one, with no warning. Several commands belong
+       in one --exec, separated by ';'. --exec-at remains the repeatable form. */
+    REJECT("second --exec", "--exec", "skipmodals 1", "--exec", "cube 128");
+    REJECT("second --exec later on the line", "--headless", "--exec", "skipmodals 1",
+           "--tick", "60", "--exec", "cube 128", "--exit");
+    ACCEPT("one --exec with chained commands", "--exec", "skipmodals 1; cube 128");
+    ACCEPT("one --exec plus --exec-at", "--exec", "cube 154", "--exec-at", "10",
+           "teleport actor 3");
+
     /* --- --help only counts in FLAG position; --help-all is a distinct tier ----------- */
     /* Scanning every token would let a flag's value hijack the run: `--exec-at 5 -h` would
        print the usage text and exit 0 instead of running. --help returns 1 (player subset),

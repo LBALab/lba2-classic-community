@@ -1,26 +1,15 @@
 /* Host contract test for the Display menu's resolution label and current-row
- * marker. An interior may render below the player's selected resolution, but
- * the menu must continue to describe and mark the selected base resolution. */
+ * marker. */
 
 #include "RES_CATALOG.H"
 #include "RES_MENU.H"
-#include "RES_SWITCH.H"
 #include <SVGA/SCREEN.H>
 
 #include <cstdio>
 #include <cstring>
 
-static U32 baseW = 1280;
-static U32 baseH = 720;
-
-/* Indoors the renderer runs at a lower mode than the player-selected base. */
-U32 ModeDesiredX = 640;
-U32 ModeDesiredY = 360;
-
-void Res_BaseDimensions(U32 *outW, U32 *outH) {
-    *outW = baseW;
-    *outH = baseH;
-}
+U32 ModeDesiredX = 1280;
+U32 ModeDesiredY = 720;
 
 int Res_BuildMenuList(ResModeEntry *out, int cap) {
     if (cap < 2)
@@ -49,9 +38,6 @@ int main() {
     const S32 count = Display_BuildEntries(entries);
     char label[48];
 
-    /* Simulates a 1280x720 choice rendering an interior at 640x360. */
-    baseW = 1280;
-    baseH = 720;
     if (Display_FindCurrentEntry(entries, count) != 1) {
         std::printf("FAIL selected row: 1280x720 was not marked current\n");
         failures++;
@@ -59,13 +45,13 @@ int main() {
     Display_FormatCurrentLabel(label, sizeof label);
     expectEqual("selected label", label, "1280x720");
 
-    baseW = 640;
-    baseH = 480;
+    ModeDesiredX = 640;
+    ModeDesiredY = 480;
     Display_FormatCurrentLabel(label, sizeof label);
-    expectEqual("classic label", label, "640x480 (Classic)");
+    expectEqual("classic label", label, "640x480 (Original)");
 
-    baseW = 1024;
-    baseH = 576;
+    ModeDesiredX = 1024;
+    ModeDesiredY = 576;
     if (Display_FindCurrentEntry(entries, count) != -1) {
         std::printf("FAIL custom row: unexpected catalog match\n");
         failures++;

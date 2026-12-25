@@ -1,4 +1,5 @@
 #include "C_EXTERN.H"
+#include "CONTROL.H"
 #include "DIRECTORIES.H"
 #include "IMAGE_LOAD.H"
 #include "INPUT.H"
@@ -755,9 +756,9 @@ void SearchObjectifIsland(S32 dir) {
 }
 //════════════════════════════════════════════════════════════════════════════
 /* Harness capture state — see HoloPlan_RequestCapture() in HOLO.H.  When
-   the path is non-empty, HoloPlan's modal loop fires a one-shot SavePNG
-   once the post-fade steady state is reached, then sets FlagHoloEnd and
-   breaks so HoloPlan exits cleanly. */
+   the path is non-empty, HoloPlan's modal loop writes the settled frame
+   (Control_ScreenshotTo) once the post-fade steady state is reached, then
+   sets FlagHoloEnd and breaks so HoloPlan exits cleanly. */
 static char s_holoplan_capture_path[ADELINE_MAX_PATH] = "";
 static int s_holoplan_capture_countdown = 0;
 
@@ -792,6 +793,13 @@ void HoloPlan(S32 numplan) {
     //	U32	mkey=0, mfire=0	;
     //	U32	mjoy=0, dir	;
     U32 dir, timer;
+
+    /* The map's own BoxUpdate loop restores its moving boxes from Screen. A
+       GpuScene room's AffScene leaves BoxClean clearing to index 0 for the
+       dialogs that follow it, which here would clear the map's boxes to the
+       target instead; the rule the game had is put back on the way out. */
+    BOX_FUNC *memoBoxOneClean = BoxOneClean;
+    SetBoxOneClean(NULL);
 
     UnsetClip();
 
@@ -930,8 +938,7 @@ void HoloPlan(S32 numplan) {
            centred via SetProjection, and any reticule + dialogue strip the
            player would see at rest. */
         if (s_holoplan_capture_path[0] && --s_holoplan_capture_countdown <= 0) {
-            SavePNG(s_holoplan_capture_path, Log, (S32)ModeDesiredX,
-                    (S32)ModeDesiredY, PtrPal);
+            Control_ScreenshotTo(s_holoplan_capture_path);
             s_holoplan_capture_path[0] = '\0';
             FlagHoloEnd = TRUE;
             break;
@@ -947,6 +954,7 @@ CmptFrame++					;
 
     ClearHoloPlan();
 
+    BoxOneClean = memoBoxOneClean;
     InitWaitNoInput(I_RETURN | I_FIRE | I_MENUS | I_HOLOMAP);
 }
 //----------------------------------------------------------------------------

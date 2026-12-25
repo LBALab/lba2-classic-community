@@ -20,6 +20,9 @@ on:
         required: false
         default: macOS
 
+permissions:
+  contents: read
+
 jobs:
   build:
     name: "Build ${{ matrix.arch }}"
@@ -39,7 +42,7 @@ jobs:
             osx-architectures: "arm64;x86_64"
     steps:
       - name: Code Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # Full history so cmake/git_version.cmake can detect a clean
           # vs dirty tree (release tags are clean; -dirty is suppressed).
@@ -56,6 +59,13 @@ jobs:
           build-type: Release
           osx-architectures: ${{ matrix.osx-architectures }}
 
+      # glslang compiles the backend's GLSL to SPIR-V; spirv-cross cross-compiles
+      # that to MSL, the format SDL's Metal backend loads. Neither is on the
+      # runner image, and without them the configure fails outright: Apple has
+      # no SPIR-V fallback, Metal is the only driver.
+      - name: Install shader toolchain
+        run: brew install glslang spirv-cross
+
       - name: Configure (static-link release build)
         run: |
           cmake --preset ${{ matrix.preset }} \
@@ -63,6 +73,19 @@ jobs:
                 -DLBA2_LINK_STATIC=ON \
                 -DLBA2_RELEASE_SYMBOLS=ON \
                 -DCMAKE_BUILD_TYPE=Release
+
+      # Configure fails without the tools above, so this is belt-and-braces:
+      # it checks which formats the configure found the tools for, and says
+      # in one line what the shipped binary can render.
+      - name: Verify shaders are embedded (SPIR-V + MSL)
+        run: |
+          HDR="out/build/${{ matrix.preset }}/LIB386/PLATFORM/SDL3/GPU/sdl3gpu_shader_formats.h"
+          if ! grep -q "SDL3GPU_SHADERFORMAT_SPIRV_AVAILABLE 1" "$HDR" || \
+             ! grep -q "SDL3GPU_SHADERFORMAT_MSL_AVAILABLE 1" "$HDR"; then
+            echo "expected SPIRV_AVAILABLE 1 and MSL_AVAILABLE 1 in $HDR:" >&2
+            cat "$HDR" >&2
+            exit 1
+          fi
 
       - name: Build
         run: cmake --build --preset ${{ matrix.preset }}
@@ -100,7 +123,7 @@ jobs:
             --split-symbols
 
       - name: Upload temporary artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ inputs.artifact-prefix }}-${{ matrix.arch }}
           path: |
@@ -111,7 +134,7 @@ jobs:
       # assets on every push: scripts/dev/symbolize_crash.py --fetch finds it by the
       # commit in a crash block. A tag release also attaches it to the release.
       - name: Upload symbols
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ inputs.artifact-prefix }}-${{ matrix.arch }}-symbols
           path: dist/*-symbols.tar.xz

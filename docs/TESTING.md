@@ -61,6 +61,10 @@ compare the resulting framebuffers byte-for-byte.
 
 This is the main workflow for investigating polygon filler mismatches.
 
+The host test `test_polyreal_draws` (`tests/polyreal`) replays the same fixtures
+without the ASM: once with the fillers as the host computes them, once with their
+portable arithmetic (the x87's on x86-64), and compares the two.
+
 ### 3. Focused numerical / precision tests
 
 Some mismatches come from x87 behavior, intermediate rounding, or calling
@@ -69,13 +73,13 @@ directory contains targeted ASM-vs-CPP tests for those low-level cases.
 
 ### 4. Host tests — game data discovery (`tests/discovery`)
 
-`tests/discovery/test_res_discovery.cpp` exercises `ResolveGameDataDir` (`LBA2_GAME_DIR`, `--game-dir` stripping), parent-directory sibling discovery (retail folder or `CommonClassic` next to a fake `repo_clone` via `chdir`), and embedded default `lba2.cfg` writing. These run on the host (no Docker, no 32-bit ASM). Configure with `-DLBA2_BUILD_TESTS=ON` and `-DLBA2_BUILD_ASM_EQUIV_TESTS=OFF` if you only need host tests (no `objcopy`; used by `make test` and PR host jobs).
+`tests/discovery/test_res_discovery.cpp` exercises `ResolveGameDataDir` (`LBA2_GAME_DIR`, `--game-dir` stripping), parent-directory sibling discovery (retail folder or `CommonClassic` next to a fake `repo_clone` via `chdir`), game data in a folder of 247 characters, the deepest Windows makes, and embedded default `lba2.cfg` writing. These run on the host (no Docker, no 32-bit ASM). Configure with `-DLBA2_BUILD_TESTS=ON` and `-DLBA2_BUILD_ASM_EQUIV_TESTS=OFF` if you only need host tests (no `objcopy`; used by `make test` and PR host jobs).
 
 ### 5. Host tests — console (`tests/console`)
 
 `tests/console/test_console_state.cpp` links the `console` library and exercises `SOURCES/CONSOLE/CONSOLE_STATE.CPP`: availability strings (same contract as `console_avail_in_game_scene` in `CONSOLE_CMD.CPP`), legacy video/menu/game labels from `Console_ModeString_FromState` (for tests), and `Console_FormatStatusIslandLine_FromState` (first line of the `status` command: island, cube, chapter; raw values like `cmd_status`, not give-style scene masking). No retail `LBA2.HQR` or full engine init.
 
-`tests/console/test_console_commands.cpp` covers parser/output integration in `SOURCES/CONSOLE/CONSOLE.CPP` using host-only hooks: built-in `help` and `cmdlist`, unknown-command diagnostics, cvar set/get (`fps`), and a registered `status` command path that prints the same status headline format.
+`tests/console/test_console_commands.cpp` covers parser/output integration in `SOURCES/CONSOLE/CONSOLE.CPP` using host-only hooks: built-in `help` and `cmdlist`, unknown-command diagnostics, cvar set/get (`fps`), and a registered `status` command path that prints the same status headline format. A screenshot asked for by a path as long as `ADELINE_MAX_PATH` allows comes back whole.
 
 ### 6. Host tests — disc-image source (`tests/iso9660`, `tests/cue`, `tests/disc_image`)
 
@@ -185,7 +189,9 @@ To run only the console suite: `ctest -R test_console_ --output-on-failure`.
 
 ### 6. Host tests — savegame (`tests/savegame`)
 
-`tests/savegame/test_load_bounds.cpp` (issue #62) links [SOURCES/SAVEGAME_LOAD_BOUNDS.CPP](../SOURCES/SAVEGAME_LOAD_BOUNDS.CPP) and checks `SaveLoadValidateCompressedStaging` / `SaveLoadGuessObjectWireStride` on synthetic buffers — pure parser bounds, no retail game data. Built and run as part of `make test` / PR host jobs.
+`tests/savegame/test_load_bounds.cpp` (issue #62) links [SOURCES/SAVEGAME_LOAD_BOUNDS.CPP](../SOURCES/SAVEGAME_LOAD_BOUNDS.CPP) and checks `SaveLoadValidateCompressedStaging` and `SaveLoadExpandLZ` on synthetic buffers — pure parser bounds, no retail game data. Built and run as part of `make test` / PR host jobs.
+
+`tests/savegame/test_whole_save.cpp` (issue #947) links the engine's own [SOURCES/SAVEGAME.CPP](../SOURCES/SAVEGAME.CPP): a made-up game is saved, read back and compared, whole and one scene alone, and saves cut short or damaged are refused. `save_world.cpp` beside it has the globals the save code works on; a new one the save code uses goes there.
 
 `tests/savegame/corpus/` holds the Layer-3 driver scripts (`run_harness.py`, `build_manifest.py`) that exercise the real `lba2cc --save-load-test` flag against a directory of `.lba` saves; requires retail game data so it runs locally only. See `tests/savegame/corpus/README.md`.
 
@@ -194,6 +200,8 @@ To run only the console suite: `ctest -R test_console_ --output-on-failure`.
 `tests/user_dirs/test_user_dirs.cpp` links [SOURCES/DIRECTORIES.CPP](../SOURCES/DIRECTORIES.CPP) and exercises `AddDirIfNot`, which every user-writable folder is made through: a nested path with a trailing separator, a second call on a folder already there, and a name taken by a file.
 
 The last case is why it is a host test rather than a fixture. It moves the process to the root of the volume the folder is going on and creates from there, which on Windows makes the first component of an absolute path (`C:`) resolve to a directory that cannot be created. That is the shape that silently created nothing for years, and `tests/automation/test_user_dirs.sh` can only reach it on a Windows machine somebody runs it on by hand. This one runs in `ctest -L host_quick`, including the Windows PR job.
+
+It also asks `GetSavePath` for a save whose whole path is 259 characters, the longest Windows opens, and writes a file there. A path cut on the way is a save under another name, which the load menu does not list.
 
 ### 8. Camera fixtures (`tests/automation`, local)
 
@@ -220,14 +228,14 @@ The camera is guarded in two places. CI runs `tests/camera/test_followcam_math.c
 | `camzone_blend` | with `cam_shot_blend_ms`, the frame blends into a shot and out of it over the time the setting says, starting on the view on screen and ending on the camera's own, with the camera's own state as it is with the setting at 0; Center camera in the middle of one is still a cut |
 | `camzone_height` | with `cam_zone_height`, a lent shot's eye stays off the ground: the demo's flat beach shot aims higher, a turn under the Emerald Moon shot tilts up over the hill, the harbour shot aimed far off is left alone, and only the frame changes |
 
-Most start from `CAM_PLAIN`, which is `settings_before cam_`: every Auto camera setting that switches on a later behaviour is set to the value that switches it off, and the fixture switches on what it measures. A new setting of that kind declares that value on its row in `FOLLOWCAM.CPP` (`SETTING_BEFORE`), and `make settings-before-check` refuses a `cam_` row that says neither `SETTING_BEFORE(v)` nor `SETTING_BEFORE_NONE`.
+Most start from `CAM_PLAIN`, which is `settings_before cam_`: every Auto camera setting that switches on a later behaviour is set to the value that switches it off, and the fixture switches on what it measures. A new setting of that kind declares that value on its row in `FOLLOWCAM.CPP` (`SETTING_BEFORE`), and `make settings-before-check` refuses any settings row that says neither `SETTING_BEFORE(v)` nor `SETTING_BEFORE_NONE`. `CAM_PLAIN` leaves the Auto camera itself on: its value from before is on the `FollowCamera` key's row, which has no cvar, so only `settings_before` with no prefix reaches it.
 
 Things that have caught camera work out:
 
 - **Run a new fixture against a build without the thing it guards** and confirm it fails there. Several passed at first because their setup never happened.
 - **Assert the cause when the symptom is unobservable.** The orbit realign runs in the input pass, before the camera update logs anything, so on a working engine the divergence it corrects leaves no trace.
 - **A `camtrace` row is a simulation step, not a rendered frame.** Under `--fixed-dt` above 16 one tick is several rows, so a motion's time is its rows times the step.
-- **Check at 480 and at a tall height.** The HD recompose is a no-op at 480, so a change measured at one height has not met the other's framing.
+- **Check at 480 and at a tall height.** With `gfx_fov` off a tall frame shows more world than at 480, so a change measured at one height has not met the other's framing.
 - **A render-only change can still reach state**: the hidden-hero recovery reads what was drawn. Compare every trace field the change does not show against the run with it off, as `test_camzone_blend.sh` does.
 - **Count steps from `$LBA2_USER_DIR/adeline.log`**, not the stdout capture, where lines collide with the console echo.
 

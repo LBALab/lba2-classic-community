@@ -23,7 +23,7 @@ The project's principles, each with why it holds and what follows, are in
 - Never point a user-facing string at the repo: no `docs/*.md`, no source paths, no issue numbers. Point at `README.txt` (it ships) or, better, say the thing itself. See [CODESTYLE.md "Strings a player reads"](CODESTYLE.md#strings-a-player-reads).
 - Never leak the session into a comment. Comments state the constraint or intent that outlives the merge, in the present tense, as if the code had always looked this way. No "used to", no "the old code assumed", no narrating the change you just made or the evidence that motivated it: that belongs in the commit message and the PR body, which is where a reader goes looking for it. Stripping the story must not strip the *why*, so keep the invariant, the hazard, or the non-obvious coupling the code can't show on its own. Bad: `/* a spelling that used to work would now be rejected */`. Good: `/* RES_DISCOVERY parses these with strcasecmp, so the validator must too, or it would reject a spelling that parser accepts. */`
 - Never remove French comments or ASCII art
-- Never add `__asm__` / inline x86 in LIB386 C++ files
+- Never add `__asm__` / inline x86 in LIB386 C++ files. Compiler intrinsics are allowed in one place, `LIB386/H/POLYGON/POLYREAL.H`, which has a portable branch beside them
 - Never change gameplay, timing, or feel without explicit approval
 - Never assume platform; never add unapproved dependencies
 - Never "modernize" C++98 to C++11+ in game code (tests may use newer)
@@ -58,7 +58,7 @@ Apply these behavior rules on every non-trivial task:
 - **Main work:** Porting x86 assembly to C++ while preserving exact behavior. ASM remains the source of truth.
 - **Stack:** C++98 game logic, LIB386 engine libraries (C linkage), x86 ASM (UASM), SDL3, libsmacker.
 - **Structure:** `SOURCES/` = game logic; `LIB386/` = engine (3D, audio, rendering); `docs/` = reference documentation.
-- **Shape:** a core (the game's rules, save and data formats; the platform contracts) under two rings of settings, Modern inside Experimental. The original is the reference: with every setting the port added switched off, the game plays as it did. Platforms are tiered by how often they are tested on hardware. See [docs/ARCHITECTURE.md "The rings and the core"](docs/ARCHITECTURE.md#the-rings-and-the-core).
+- **Shape:** a core (the game's rules, save and data formats; the platform contracts) under two rings of settings, Shell inside Experimental. The original is the reference: with every setting the port added switched off, the game plays as it did. Platforms are tiered by how often they are tested on hardware. See [docs/ARCHITECTURE.md "The rings and the core"](docs/ARCHITECTURE.md#the-rings-and-the-core).
 
 ## Build & test
 
@@ -69,7 +69,7 @@ Apply these behavior rules on every non-trivial task:
 - **Filter:** `./run_tests_docker.sh test_getang2d test_lirot3df`
 - **Bisect:** `./run_tests_docker.sh --bisect` to find first divergent draw call
 - **Before considering done:** Run `./run_tests_docker.sh` (or N/A if docs-only). If modifying formatted files: run `bash ./scripts/ci/apply-format.sh` (or enable the pre-commit hook — see "Code conventions"); CI also runs the format check.
-- **Also before considering done, if the change adds a global, a header include, or a platform conditional:** run `make arch-check`. It holds the code to boundaries this file and CODESTYLE.md already state, and prints the sentence behind whichever one fails. CI runs it on every push.
+- **Also before considering done, if the change adds a global, a header include, or a platform conditional:** run `make arch-check`. It holds the code to boundaries this file and CODESTYLE.md already state, and prints the sentence behind whichever one fails. CI runs it on every PR.
 - **When tests fail:** Do not relax tests. For ASM↔CPP: use `--bisect` to find first divergence, add debug traces to both ASM and CPP, extract failing inputs into a focused unit test, fix CPP to match ASM. For other bugs: read the relevant subsystem doc (AUDIO, MENU, DEBUG, etc.), map the code path, fix the bug, verify with build/tests.
 - **Minimal build** (no audio/video): `-DSOUND_BACKEND=null -DMVIDEO_BACKEND=null` for quick iteration.
 - **Switch render resolution at launch:** `--resolution WxH` (e.g. `--resolution 768x480`, `--resolution 1280x720`). Range `320x200` – `1920x1080`, width must be a multiple of 8. Default (no flag) is the compile-time `RESOLUTION_X/Y` (640x480). Useful for sweeping width-dependent bugs from one binary instead of rebuilding per width (see `docs/WIDESCREEN_HARDCODED_DIMS_AUDIT.md`). *Dev-mode for now*: the engine renders correctly, but the 2D UI is still anchored at 640x480 (Tier 2 work).
@@ -89,7 +89,7 @@ Apply these behavior rules on every non-trivial task:
 | Android-specific behaviour (JNI, TV detection, storage permission) | Put it behind `LIB386/PLATFORM/SDL3/ANDROID.CPP` (legacy API: `LIB386/H/SYSTEM/ANDROID.H`), stubbed off Android; `<jni.h>` in that TU only. Native objects stay private to the backend. Callers stay `#ifdef`-free | CODESTYLE.md, docs/ANDROID.md, docs/PLATFORM.md §8 |
 | Platform input, events, presentation, clocks or host services | Use the SDK-free `PLATFORM/PLATFORM.H` contract. SDK types/calls belong only in the selected platform backend or AIL audio implementation. Physical key IDs belong to `PLATFORM/INPUT.H`; preserve cfg/recording values | docs/PLATFORM_ABSTRACTION.md |
 | Adding a platform conditional, a global, an STL include, or a `DEFINES.H` include | `make arch-check` refuses all four outside the layer that owns them. A file that genuinely belongs in the platform layer joins a named list in the checker, and owes a label in the per-module table | scripts/ci/check-arch.py, docs/plan/ARCH_RULES_PLAN.md, docs/ENGINE_GAME_SEAM.md |
-| Adding a setting | It lands Experimental and off; a retail fix is the exception, on by default under Fix retail bugs (see "Fixing a bug"). Its row says `SETTING_BEFORE(v)` when it switches a behaviour on (`v` switches it off), or `SETTING_BEFORE_NONE` when it only tunes another; `make settings-before-check` refuses a `cam_` or `fix_` row that says neither, and the camera fixtures start from these values. It is `SETTING_RECORDED` unless it only changes how the run is shown or heard. The core reaches it through a hook that does nothing when it is off (`test_ring_off_is_gone.sh`). A tuning value gets no menu row: Modern offers a few tested choices | docs/ARCHITECTURE.md "Moving inward", SOURCES/SETTINGS.H, docs/CAMERA_INTERNALS.md |
+| Adding a setting | It lands Experimental, and off unless its feature needs it on; moving into Shell and going on by default are two later steps; a retail fix is the exception, on by default under Fix retail bugs, or under Fix retail exploits when speedruns use the bug (see "Fixing a bug"). Its row says `SETTING_BEFORE(v)` when it switches a behaviour on (`v` switches it off), or `SETTING_BEFORE_NONE` when it only tunes another or is the core's own; `make settings-before-check` refuses a row that says neither, and the camera fixtures start from these values. Its `lba2.cfg` key gets an entry in the menu's `kFields` (ring, role, feature, whether it changes play, page, release); `make settings-fields-check` refuses a key without one. It is `SETTING_RECORDED` unless it only changes how the run is shown or heard. The core reaches it through a hook that does nothing when it is off (`test_ring_off_is_gone.sh`). A tuning value gets no menu row: Shell offers a few tested choices | docs/ARCHITECTURE.md "Moving inward", SOURCES/SETTINGS.H, docs/CAMERA_INTERNALS.md |
 | Debug tools | DEBUG_TOOLS (console is always available) | docs/DEBUG.md, docs/CONSOLE.md |
 | Verifying a runtime change (scene, hero, inventory, render) | Drive the engine non-interactively and assert on dumped state / a screenshot instead of manual play | docs/CONTROL.md |
 | Config / lba2.cfg | Keys, persistence, installer vs game, embedded default. The config beside the game data is read as a layer under the run's own, not copied into it; writes reach the owned file alone | docs/CONFIG.md, docs/GAME_DATA.md |
@@ -189,6 +189,14 @@ squash, or rebase), so the title has to follow
 `git blame` with no memory of the PR. Squash is the exception rather than the
 rule: reach for it when a branch's individual commits are not worth keeping
 (fixup churn, "address review" churn), and it collapses them into the PR title.
+
+**No AI co-author trailers on commits.** Leave `Co-authored-by:` lines for
+Claude, Copilot or any other assistant, and "Generated with" footers, off
+commit messages; turn the tool's default off if it adds them. Merge commits
+keep every branch commit on `main`, so a trailer on each one repeats down the
+whole history without telling a reader anything about that commit, and the
+person committing is the author either way. If you want to say a change was
+made with an assistant, say it once in the PR body.
 
 Allowed types:
 

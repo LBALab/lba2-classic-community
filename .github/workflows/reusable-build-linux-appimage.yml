@@ -30,6 +30,9 @@ on:
         required: false
         default: latest
 
+permissions:
+  contents: read
+
 jobs:
   build:
     name: "Build ${{ matrix.arch }}"
@@ -46,17 +49,20 @@ jobs:
     timeout-minutes: 45
     steps:
       - name: Code Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Preparing Container
-        uses: pkgforge-dev/anylinux-setup-action@v2
+        uses: pkgforge-dev/anylinux-setup-action@ba7321e11074f9e387a0634e653d09b115d576cd # v6
       # The script pulls from Arch mirrors and downloads appimagetool from a
       # GitHub release; both have failed a leg outright when upstream returned
       # 5xx. Retry the whole script rather than any one fetch: pacman and the
       # CMake build are both incremental, so a second attempt costs seconds,
       # and appimagetool's own internal retries are already exhausted by then.
       - name: Make AppImage
+        # The container has no git when Code Checkout runs, so the checkout is an
+        # archive with no .git, and the build cannot find its commit by itself.
         env:
           LBA2_UPDATE_CHANNEL: ${{ inputs.update-channel }}
+          LBA2_BUILD_COMMIT: ${{ github.sha }}
         run: |
           for attempt in 1 2 3; do
             # Start each attempt from a clean AppDir: a run that died inside
@@ -71,8 +77,31 @@ jobs:
           done
           echo "AppImage build failed after 3 attempts" >&2
           exit 1
+      # make-appimage.sh installs shaderc itself, so this only proves the
+      # install did what the tag claims: the configure warns rather than fails
+      # when no GLSL compiler is found, and a green build alone would say
+      # nothing about whether the shipped renderer can start.
+      - name: Verify shaders are embedded (SPIR-V)
+        run: |
+          HDR="build/LIB386/PLATFORM/SDL3/GPU/sdl3gpu_shader_formats.h"
+          if ! grep -q "SDL3GPU_SHADERFORMAT_SPIRV_AVAILABLE 1" "$HDR"; then
+            echo "expected SPIRV_AVAILABLE 1 in $HDR:" >&2
+            cat "$HDR" >&2
+            exit 1
+          fi
+      # A log or crash report names its source by this commit alone, and a build
+      # without it is otherwise green.
+      - name: Verify the commit is stamped
+        run: |
+          HDR="build/VERSION_GENERATED.h"
+          WANT="$(echo "$GITHUB_SHA" | cut -c1-12)"
+          if ! grep -q "LBA2_COMMIT_STRING \"$WANT\"" "$HDR"; then
+            echo "expected commit $WANT in $HDR:" >&2
+            cat "$HDR" >&2
+            exit 1
+          fi
       - name: Upload temporary artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ inputs.artifact-prefix }}-${{ matrix.arch }}
           path: |
@@ -83,7 +112,7 @@ jobs:
       # assets on every push: scripts/dev/symbolize_crash.py --fetch finds it by the
       # commit in a crash block. A tag release also attaches it to the release.
       - name: Upload symbols
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ inputs.artifact-prefix }}-${{ matrix.arch }}-symbols
           path: dist/*-symbols.tar.xz

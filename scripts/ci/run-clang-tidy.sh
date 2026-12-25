@@ -32,7 +32,7 @@ fi
 # HeaderFilterRegex.
 mapfile -d '' files < <(
     git ls-files -z -- '*.c' '*.C' '*.cpp' '*.CPP' \
-        | grep -zv -e '^LIB386/libsmacker/' -e '^LIB386/AIL/SDL/stb_vorbis\.c$'
+        | grep -zv -e '^LIB386/libsmacker/' -e '^LIB386/AIL/SDL/stb_vorbis\.c$' -e '^LIB386/SVGA/stb_truetype\.c$'
 )
 
 if [ "${#files[@]}" -eq 0 ]; then

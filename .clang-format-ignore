@@ -8,6 +8,7 @@ LIB386/libsmacker/
 LIB386/AIL/SDL/stb_vorbis.c
 LIB386/AIL/SDL/stb_vorbis.h
 LIB386/FILEIO/stb_image_write.h
+LIB386/SVGA/stb_truetype.h
 SOURCES/3DEXT/LBA_EXT.H
 SOURCES/3DEXT/MAPTOOLS.CPP
 SOURCES/COMMON.H

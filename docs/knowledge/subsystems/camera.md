@@ -5,7 +5,7 @@ description: The exterior camera has two owners, a world yaw everything renders 
 status: draft
 subsystem: camera
 as_of: 372f920f
-generated: { by: claude-code/claude-opus-5-5, at: 2026-10-14T14:00:00Z }
+generated: { by: claude-code/claude-fable-5-1, at: 2026-10-27T10:00:00Z }
 relates_to:
   - /subsystems/transitions.md
   - /subsystems/input.md
@@ -57,6 +57,7 @@ Distilled from [docs/CAMERA_INTERNALS.md](../../CAMERA_INTERNALS.md), which stay
 | Contract | Statement |
 |---|---|
 | Opt-in | `FollowCamera` (cfg) / `cam_follow` (console) is 0 by default. With it off every exterior frame is the classic camera's; the later switches act only while it is on.[^player] |
+| A recording carries what a load leaves | A value the Auto camera keeps from one frame to the next, which a load neither restores nor resets, is in `FollowCamUnsaved`; one that is not makes a recording's view differ from its own replay. A recording holds the list by position, so a new value goes at its end.[^followcam] |
 | Off is before | With every switch whose row says `SETTING_BEFORE(v)` set to `v` (the console's `settings_before cam_`), the camera's state matches the build without those behaviours frame for frame. Each behaviour's pull request measured this against main over several scenarios, and the fixtures start from it.[^settings][^testing] |
 | Where the update runs | `UpdateFollowCameraExt` runs inside the fixed simulation step and only outside a camera zone's frame, a cutscene and an interior, so a per-update share is frame-rate independent with the step on, and a frame without the update is a gap the clock-paced eases treat as no time at all.[^perso][^followcam] |
 | Cuts | Center camera, every `CameraCenter(1)` and `(2)`, the quarter-turn key, a scene change, a building, a cutscene and a load are cuts: `FollowCamSyncTarget` restarts the eases and ends a blend, and a blend never runs across one.[^followcam] |
@@ -77,7 +78,7 @@ Distilled from [docs/CAMERA_INTERNALS.md](../../CAMERA_INTERNALS.md), which stay
 
 - **That the classic camera is being kept as it was by accident.** It is the reference: every Auto camera behaviour is measured against it or against the Auto camera with the switch off, and a change that moves the classic camera is a regression.
 - **That a green CI covers the camera.** CI runs the arithmetic in `FOLLOWCAM_MATH.H` and a source check on the setting rows, and nothing else; the behavioural fixtures need retail data and a display and run locally only. Reasons and habits are in [the camera tests Reference](/references/camera-tests.md).[^testing][^math]
-- **That a measurement at one resolution holds at another.** The HD recompose is a no-op at 480 lines, so a change measured there has not met the correction, and one measured only at 1080 has not met the original framing.
+- **That a measurement at one resolution holds at another.** With the exterior view lock off (`ExteriorFov` 0) a frame taller than 480 lines shows more world around the camera, so a change measured at 480 or under the lock has not met that view, and one measured only at 1080 with the lock off has not met the original framing.
 - **Where a zone's index points.** The GOG and US disc data differ in the flags of three camera zones, two in cube 42; a zone named by cube and index has to be checked against the data being played.
 - **What the 2022 Classic release does in a case nobody ported.** Its behaviours were read from the executable and emulated, not played side by side; what came in is what was ported, and "as retail does" in a comment names one behaviour, not the release.
 

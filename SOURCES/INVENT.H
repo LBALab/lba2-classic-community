@@ -1,6 +1,7 @@
 #ifndef INVENT_H
 #define INVENT_H
 
+#include "COMMON.H"    /* T_EXTRA */
 #include "UI_LAYOUT.H" /* UI_VCENTER_OFS */
 
 /*#ifdef	LBA_EDITOR
@@ -98,8 +99,8 @@ extern void CheckProtoPack(void);
 extern void MenuInventory(U32 tempo);
 /*--------------------------------------------------------------------------*/
 /* Harness hook: arm a one-shot screenshot inside the next MenuInventory call.
-   At a settled frame inside the wheel's modal loop, SavePNG is called with the
-   supplied path and the request is cleared. Pass NULL or "" to disarm.  Used by
+   At a settled frame inside the wheel's modal loop, Control_ScreenshotTo writes
+   the frame the player sees to the supplied path and the request is cleared. Pass NULL or "" to disarm.  Used by
    the console "ui inventory <path>" verb to drive UI-state regression fixtures
    without a tick budget for the modal. */
 extern void Inv_RequestCapture(const char *path);
@@ -109,8 +110,9 @@ extern void DoFoundObj(S32 numobj);
    The found-object cinematic shows a 3D rotation of the discovered item
    alongside a typewriter-text dialogue.  After a countdown of iterations
    (long enough for the rotation to settle into a steady frame and the text
-   to draw), SavePNG is called with the supplied path and flag=2 is set so
-   the modal loop exits cleanly without waiting for input.  Pass NULL or ""
+   to draw), Control_ScreenshotTo writes the settled frame to the supplied
+   path and flag=2 is set so the modal loop exits cleanly without waiting
+   for input.  Pass NULL or ""
    to disarm.  Used by the console "ui found-object <numvar> <path>" verb. */
 extern void DoFoundObj_RequestCapture(const char *path);
 /*--------------------------------------------------------------------------*/

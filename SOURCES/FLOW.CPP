@@ -2,6 +2,10 @@
 #include "DIRECTORIES.H"
 
 #include <SYSTEM/LE.H>
+#include <3D/CAMERA.H>       // IsoScale, ISO_PX: the interior view's scale (ISOVIEW.H)
+#include <GPU/GPURENDERER.H> // GpuRenderer_DrawFlowDot
+#include <GPU/RENDER_GL.H>   // GpuScene
+#include <POLYGON/POLY.H>    // GET_ZO
 
 /*══════════════════════════════════════════════════════════════════════════*
 	     █▀▀▀█ █▀▀▀█ █▀▀▀█ ▀▀█▀▀  █    █▀▀▀▀ █     █▀▀▀▀ ██▀▀▀
@@ -24,6 +28,7 @@ extern S32 FlagInfos;
 #endif
 
 T_FLOW *TabPartFlow;
+static S32 NbPartFlow = 0; /* records RESS_FLOW loaded, for FlowCount */
 
 S_PART_FLOW ListPartFlow[MAX_FLOWS];
 S_ONE_DOT *ListFlowDots;
@@ -106,6 +111,7 @@ U32 InitPartFlow() {
     if (n >= MAX_PART_FLOW) {
         Message("Warning: Tableau de flows trop petit !", TRUE);
     }
+    NbPartFlow = n;
 
     Cls(); // Efface message
     BoxUpdate();
@@ -118,6 +124,7 @@ U32 InitPartFlow() {
             FromLE16InPlace(&TabPartFlow[f], 15);
             FromLE32InPlace(&TabPartFlow[f].Flags, 1);
         }
+        NbPartFlow = (S32)(size / sizeof(T_FLOW));
     }
 #endif
 
@@ -154,6 +161,11 @@ void FreePartFlow() {
 //▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
 
 #define LoadPartFlow(num_flow) (TabPartFlow + num_flow)
+
+//▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+S32 FlowCount(void) {
+    return NbPartFlow;
+}
 
 //▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
 S_PART_FLOW *GetFirstFlowDispo(void) {
@@ -446,10 +458,60 @@ U32 CreateExtraParticleFlow(S32 type, S32 owner, S32 num, S32 num2,
 }
 
 //▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+/* GpuScene exterior: ZBufBoxOverWrite2's depth test is row-constant across
+   the flow's bounding box — the clip the caller's DrawRecover gets after
+   SetClip of the bounds this function publishes — so the dots cannot be
+   stamped until every dot has projected. They collect here and draw after
+   the loop with that interpolated depth; one entry per displayed dot. */
+typedef struct {
+    S32 x;
+    S32 y;
+    U8 coul;
+} T_FLOW_GPUDOT;
+
+static T_FLOW_GPUDOT *ListFlowGpuDots = NULL;
+static S32 NbFlowGpuDotsCap = 0;
+
+/* A particle dot at the interior view's scale (ISOVIEW.H). BoxFlow, which the
+   ASM equivalence tests pin, draws the 1997 2x2 block, top-left at (x, y); at
+   a scale the block is ISO_PX(2) square and moved up-left by half its growth,
+   so the dot stays centred where the 1997 one was and the cloud does not creep
+   down-right. */
+static S32 FlowDotGrow(void) {
+    return (ISO_PX(2) - 2) / 2;
+}
+
+static void BoxFlowIso(S32 x, S32 y, S32 coul) {
+    S32 n, px, py;
+    U8 *log;
+
+    if (IsoScale == ISO_SCALE_ONE) {
+        BoxFlow(x, y, coul);
+        return;
+    }
+    n = ISO_PX(2);
+    x -= FlowDotGrow();
+    y -= FlowDotGrow();
+    log = (U8 *)Log;
+    for (py = y; py < y + n; py++) {
+        if (py < ClipYMin || py > ClipYMax)
+            continue;
+        for (px = x; px < x + n; px++) {
+            if (px >= ClipXMin && px <= ClipXMax)
+                log[TabOffLine[py] + px] = (U8)coul;
+        }
+    }
+}
+
 S32 AffParticleFlow(S_PART_FLOW *ptrf) {
     S32 n;
     S32 flag = FALSE;
     S_ONE_DOT *ptrd;
+    S32 defer;
+    S32 dotN = 0;
+
+    defer = (GpuRenderer_IsActive() && GpuScene &&
+             CubeMode == CUBE_EXTERIEUR);
 
     ClearScreenMinMax();
     ptrd = ptrf->PtrListDot;
@@ -461,22 +523,98 @@ S32 AffParticleFlow(S_PART_FLOW *ptrf) {
 
             LongWorldRotatePoint(X0, Y0, Z0);
             if (LongProjectPoint(X0, Y0, Z0)) {
+                if (defer) {
+                    if (dotN >= NbFlowGpuDotsCap) {
+                        S32 newCap = NbFlowGpuDotsCap ? NbFlowGpuDotsCap * 2 : 64;
+                        T_FLOW_GPUDOT *grown =
+                            (T_FLOW_GPUDOT *)realloc(ListFlowGpuDots,
+                                                     newCap * sizeof(T_FLOW_GPUDOT));
+                        if (grown != NULL) {
+                            ListFlowGpuDots = grown;
+                            NbFlowGpuDotsCap = newCap;
+                        }
+                    }
+                    if (dotN < NbFlowGpuDotsCap) {
+                        ListFlowGpuDots[dotN].x = Xp;
+                        ListFlowGpuDots[dotN].y = Yp;
+                        ListFlowGpuDots[dotN].coul = (U8)ptrd->Couleur;
+                        dotN++;
+                    } else {
+                        /* No buffer: software draw; the caller's recovery
+                           re-applies terrain occlusion as it always did. */
+                        BoxFlow(Xp, Yp, ptrd->Couleur);
+                    }
+                } else {
 #ifdef LBA_EDITOR
-                if (!(FlagInfos & INFO_BOX_FLOW))
-                    Plot(Xp, Yp, ptrd->Couleur);
-                else
+                    if (!(FlagInfos & INFO_BOX_FLOW))
+                        Plot(Xp, Yp, ptrd->Couleur);
+                    else
 #endif
-                    BoxFlow(Xp, Yp, ptrd->Couleur);
+                        if (!GpuRenderer_DrawFlowDot(Xp, Yp,
+                                                     (U8)ptrd->Couleur, 0,
+                                                     0)) {
+                        BoxFlowIso(Xp, Yp, ptrd->Couleur);
+                    }
+                }
 
-                if (Xp < ScreenXMin)
-                    ScreenXMin = Xp;
-                if (Xp + 1 > ScreenXMax)
-                    ScreenXMax = Xp + 1;
-                if (Yp < ScreenYMin)
-                    ScreenYMin = Yp;
-                if (Yp + 1 > ScreenYMax)
-                    ScreenYMax = Yp + 1;
+                /* The dot's box, grown with it at the interior view's scale
+                   (BoxFlowIso): the 1997 (Xp, Yp)..(Xp + 1, Yp + 1) at ISO_SCALE_ONE. */
+                S32 d0 = Xp - FlowDotGrow(), d1 = Xp - FlowDotGrow() + ISO_PX(2) - 1;
+                S32 e0 = Yp - FlowDotGrow(), e1 = Yp - FlowDotGrow() + ISO_PX(2) - 1;
+                if (d0 < ScreenXMin)
+                    ScreenXMin = d0;
+                if (d1 > ScreenXMax)
+                    ScreenXMax = d1;
+                if (e0 < ScreenYMin)
+                    ScreenYMin = e0;
+                if (e1 > ScreenYMax)
+                    ScreenYMax = e1;
                 flag = TRUE;
+            }
+        }
+    }
+
+    if (defer && flag && dotN > 0) {
+        S32 z0;
+        S32 z1;
+        S32 scaledZ0;
+        S32 scaledZ1;
+        S32 incZ;
+        S32 deltaY;
+        S32 i;
+
+        GetRecoverDepth(ptrf->OrgX, ptrf->OrgY, ptrf->OrgZ, ptrf->YMax,
+                        ade_max((ptrf->XMax - ptrf->XMin) / 2,
+                                (ptrf->ZMax - ptrf->ZMin) / 2),
+                        &z0, &z1);
+
+        /* The rows DrawRecover's ZBufBoxOverWrite2 sweeps: the caller's SetClip
+           clamps the published bounds to the clip window first, so a box past
+           the top or bottom (or a cinema bar) interpolates over fewer rows. */
+        const S32 rowTop = ScreenYMin < ClipWindowYMin ? ClipWindowYMin : ScreenYMin;
+        const S32 rowBot = ScreenYMax > ClipWindowYMax ? ClipWindowYMax : ScreenYMax;
+        deltaY = rowBot >= rowTop ? rowBot - rowTop + 1 : 1;
+        scaledZ0 = Fill_ZBuffer_Factor * z0;
+        scaledZ1 = Fill_ZBuffer_Factor * z1;
+        incZ = (S32)((S64)(scaledZ0 - scaledZ1) / deltaY);
+
+        for (i = 0; i < dotN; i++) {
+            /* Row r's z0Int: same U32 accumulation and >>16 the software
+               sweep does, so GEQUAL and the ZBuf test decide alike. A dot
+               outside the swept rows takes the nearest one's depth. */
+            const S32 dotY = ListFlowGpuDots[i].y < rowTop   ? rowTop
+                             : ListFlowGpuDots[i].y > rowBot ? rowBot
+                                                             : ListFlowGpuDots[i].y;
+            U32 r = (U32)(dotY - rowTop);
+            U16 zoTop = (U16)(((U32)scaledZ1 + (U32)incZ * r) >> 16);
+            U16 zoBot = (U16)(((U32)scaledZ1 + (U32)incZ * (r + 1)) >> 16);
+
+            if (!GpuRenderer_DrawFlowDot(ListFlowGpuDots[i].x,
+                                         ListFlowGpuDots[i].y,
+                                         ListFlowGpuDots[i].coul, zoTop,
+                                         zoBot)) {
+                BoxFlow(ListFlowGpuDots[i].x, ListFlowGpuDots[i].y,
+                        ListFlowGpuDots[i].coul);
             }
         }
     }

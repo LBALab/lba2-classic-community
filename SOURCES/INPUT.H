@@ -70,6 +70,8 @@
 
 // Input
 extern U32 LastInput;
+// The last key read, 0 when none. Defined in GLOBAL.CPP; InitWaitNoKey below clears it.
+extern S32 MyKey;
 extern U32 WaitNoKey;
 
 #define ClearWaitNoInput() ClearNoRepeatInput()
@@ -105,8 +107,16 @@ extern void ReadInputConfig(void);
 extern void WriteInputConfig(void);
 //-------------------------------------------------------------------------
 extern void MyGetInput(void);
+// MyGetInput for a menu's own loop: the pad's A confirms and B goes back (Bindings_SetMenu).
+extern void MyGetMenuInput(void);
 /* Main-loop sample; modal interfaces keep their own input context. */
 extern void MyGetGameplayInput(void);
+/* TRUE for a key held since the console was open: it is the console's until it comes up. For
+   what reads CheckKey; Input and MyKey leave such a key out. */
+extern S32 ConsoleHoldsKey(U32 key);
+/* What this poll gives the game, for the recorder: TabKeys (all of it) and Key without the
+   console's. Both are empty while the console has the input. */
+extern S32 GameKeys(U8 *keys);
 //-------------------------------------------------------------------------
 extern void WaitNoInput(void);
 /* Drain only UI directions without charging their release time to gameplay. */
@@ -117,6 +127,11 @@ extern void WaitInput(void);
 extern void ReadGamepadConfig(void);
 //-------------------------------------------------------------------------
 extern void WriteGamepadConfig(void);
+//-------------------------------------------------------------------------
+/* One key setting of the config, by scancode or by name (KEY_NAMES.H). A value that
+   is neither, or not below `limit`, is warned about and gives `def`, as an absent
+   one does. Both writers put the number first and the name in a comment. */
+extern U32 ReadConfigKey(const char *ident, U32 def, U32 limit);
 //-------------------------------------------------------------------------
 
 #endif // INPUT_H

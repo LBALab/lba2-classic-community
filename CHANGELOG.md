@@ -12,6 +12,39 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Display & render
 
+- The smallest resolution is 640x480, the original's. 320x200, 320x240, 400x300
+  and 512x384, which only the console, `--resolution` and `lba2.cfg` offered,
+  are gone: menus did not fit them and the game could crash. A smaller size in
+  `lba2.cfg` is ignored for the automatic one.
+
+- `LBA2_ISO_DIV` is gone. `InteriorView`, on by default, fills a large screen
+  with the room at full resolution.
+
+- With the OpenGL or SDL3 GPU renderer, leaving a menu outdoors no longer flashes
+  the old scene: New Game fades to black and stays black, and a loaded or resumed
+  game zooms up from its picture as in software. The quick save and quick load
+  lists show the scene behind them again instead of black.
+
+- A movie goes on at the new size when the console's `resolution` changes it
+  while it plays. In a movie played over a scene that crashed the game; New
+  Game's intro refused the change.
+
+- With texture smoothing on, the OpenGL and SDL3 GPU renderers no longer draw
+  near-black specks and thin lines at the edges of the outdoor ground's cells,
+  most seen in the Desert's sand. The ground's textures are smoothed evenly too,
+  where a hard step showed every sixteenth texel
+  ([#960](https://github.com/LBALab/lba2-classic-community/issues/960)).
+
+- The console's `framedump <folder>` writes every frame shown as a PNG, fades and
+  menus included, to look at something too quick to see.
+
+- The console can set the original game's own options and two of the port's that
+  only `lba2.cfg` or a menu could: `gfx_detail`, `gfx_shadow`,
+  `gfx_movie_size`, `movie_camera`, `gfx_fullscreen` and `menu_mouse`.
+
+- `MenuMouse: 0` turns the mouse and touch off in the new menu too, as it does in
+  today's.
+
 - The Auto camera holds its direction when Twinsen turns, and comes back
   behind him as he walks. Turning on the spot, or a boat turning at a dock,
   no longer swings the camera round; in the demo's Otringal harbour it used to
@@ -39,7 +72,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   (`FollowCamZoneHeight: 0` in `lba2.cfg`) gives the view as before.
 
 - An experimental interior follow camera, off by default: Options → Advanced
-  options → Camera → **Indoors: Follow** (`cam_interior 1` in the console,
+  options → Camera → **Indoors: Auto** (`cam_interior 1` in the console,
   `FollowCameraInterior: 1` in `lba2.cfg`) keeps Twinsen in the
   middle of the isometric view, the room sliding under him as he walks instead
   of jumping a brick at a time when he nears the screen edge. Camera shots
@@ -48,8 +81,10 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   on the view it keeps.
 
 - Options → Advanced options has a **Camera** page with the two camera
-  switches: Outdoors (Auto or Classic, the row that used to read Auto camera /
-  Classic camera) and Indoors (Follow or Classic).
+  switches: Outdoors (Auto or Original, the row that used to read Auto camera /
+  Classic camera) and Indoors (Auto or Original). The 640x480 resolution now
+  reads "640x480 (Original)", not "(Classic)", so Classic is no longer a
+  setting's name.
 
 - A screen opened just as the game resumes from the pause menu shows the scene
   behind it, not the menu. The inventory, the behaviour menu and the other
@@ -58,7 +93,137 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   save made on that frame kept the menu as its thumbnail
   ([#832](https://github.com/LBALab/lba2-classic-community/issues/832)).
 
+- Outdoors, high resolutions keep the original view. Above 480 lines a
+  taller window used to show more of the world around the same picture, with
+  more sky and a smaller Twinsen; it now shows the 1997 height of world, wider
+  on a wide screen, in more detail. At 640x480 nothing changes. `gfx_fov 0` in
+  the console (`ExteriorFov: 0` in `lba2.cfg`, or Options → Advanced options →
+  More options, Graphics) gives the earlier view
+  ([#734](https://github.com/LBALab/lba2-classic-community/issues/734)).
+
+- Indoors, high resolutions keep the original view too. Above 480 lines the
+  room used to sit small in the middle of black; it is now drawn larger with
+  the window's height, so at 1080 lines it fills the frame as it did at 480.
+  Characters and other 3D models gain the detail; walls, floors and sprites
+  are the original pixel art enlarged. At 640x480 nothing changes.
+  `gfx_iso_view 2` in the console (`InteriorView: 2` in `lba2.cfg`, or More
+  options, Graphics) enlarges in whole steps only (2 at 1080 lines), which
+  keeps every original pixel square; `gfx_iso_view 0` gives the earlier view.
+  Not yet with the experimental GPU scene (`GpuScene`), where interiors stay
+  at the original scale.
+
+- The pictures shown with dialogue, such as the museum's cross-section of
+  Twinsun, fill the screen at high resolutions instead of sitting in a
+  640x480 box in the middle. They are never stretched or cropped, and the text
+  keeps inside them. At 640x480 nothing changes. `gfx_picture_size 0` in the
+  console (`PictureSize: 0` in `lba2.cfg`, or More options, Graphics) gives the
+  earlier size
+  ([#429](https://github.com/LBALab/lba2-classic-community/issues/429)).
+
+- The Auto camera keeps the same distance and angle at every resolution. At
+  high resolutions it used to move in closer and look down more steeply, to
+  make up for the taller view, which the original view above now answers. The
+  `cam_hd`, `cam_hd_cap`, `cam_hd_pitch`, `cam_hd_dist` and `cam_hd_lean`
+  settings are gone, and their lines in an `lba2.cfg` are ignored.
+
+### Gameplay
+
+- Options → Advanced options → More options has a new row, **Fix retail
+  exploits**, for bugs of the 1997 game that speedruns use. They are fixed by
+  default; set it to No and they work as in the original, with the retail
+  fixes still on. It covers one so far, the magic overflow: the Protective
+  spell could run past your last magic point and go on, with your magic far
+  over full. It now ends at the last point. `fix_exploits` in the console,
+  `ExploitFixes` in `lba2.cfg`
+  ([#926](https://github.com/LBALab/lba2-classic-community/pull/926)).
+
+### Game data, config, and UX
+
+- A fresh install opens on the main menu, so you can set the options before the
+  first game. It used to go straight into the intro and a new game; New Game
+  plays the intro, as before. The Adeline logo is shown on a first start too.
+- Advanced options ends on a More options row, in place of Fix retail bugs.
+  More options lists the camera, mouse, pad, graphics, CD audio and retail fix
+  settings that have no row elsewhere, each with its help, and works with the
+  keyboard, a pad or the mouse: Left and Right change a value, Del puts back
+  its default. Fix retail bugs and each of its fixes are there, under Fix
+  retail bugs. Experimental settings are tagged "experimental", once on the
+  group's name when the whole group is.
+- Menu system, the last row of Options, switches to the new menu, in place of
+  the main menu, Load game, Save game and Options. The same row in the new menu,
+  on Language and interface, switches back. The original menu stays the default.
+  In the console it is `menu_system`, in `lba2.cfg` `MenuSystem`. The new menu
+  grows with the screen, its letters sharp at any size. It has the main menu (its title is
+  the LBA 2 logo with a small cc, building in as in the 1997 intro; New Game asks
+  first when the game in progress is not in a save of yours), a Load game page,
+  which play's Load key opens too (each
+  save's picture, any number of saves, and a message when a save is damaged), a
+  Save game page, which play's Save key opens too (it asks before saving over a
+  save, showing its name and picture, and says so when a save fails; Ask before
+  overwriting, on Advanced and reset, turns that question and New Game's off), a
+  Language and interface page (Text,
+  Voices, Subtitles, Font, the game's or Zilla Slab Bold drawn at the screen's
+  resolution, Background, which puts the planet Twinsun turning among
+  twinkling stars, plain blue or black in place of the title's picture, and
+  Menu system), a Display and graphics page (Resolution, Renderer,
+  Fullscreen, Vsync, Frame rate and the software renderer's three rows), a
+  Sound page (the volumes and Reverse stereo), a Controls and camera page
+  (Keys and buttons, below, the Outdoors,
+  Indoors and Movie cameras, and how the mouse and the stick turn the Auto
+  camera: invert, up and down or left and right, and speed for each) and an
+  Advanced and reset page (Fix retail bugs,
+  the row that opens More options, and Console, which opens the console and
+  shows the version).
+- In the new menu, letting go of the left stick no longer undoes the change you
+  made or changes the row you moved to.
+- With two or more gamepads connected, the game follows the one you pick up. It
+  used to listen to the first it found until that one was unplugged. The log
+  says what kind each is: xbox, playstation, nintendo or other.
+- A pad button closes the console, so a player on a pad is not left in it,
+  and so does Back on Android.
+  Opened from the new menu's Console row after a pad button, the console shows
+  its messages without a prompt, and any key or button closes it.
+
+- On a gamepad, A confirms and B goes back in the original menu too, as in the new
+  one, and Start always opens the game menu, whatever the buttons are bound to. B
+  used to confirm there and A did nothing, and a player with only a pad could change
+  the buttons so that nothing opened the menu or picked a row. X still confirms. On a
+  Nintendo pad the button marked A confirms, in both menus; on the Vita, Circle does.
+  An `lba2.cfg` that gave Start to another action keeps it if another button opens
+  the menu.
+
+- The new menu's Keys and buttons page: the 36 actions in seven groups, with
+  two keys and two gamepad buttons each, and the buttons named and drawn as on
+  the pad in use (Xbox, PlayStation or Nintendo). A change applies at once, a
+  key another action has asks before the two swap, and the keyboard and the
+  gamepad each go back to their defaults on their own. Start stays on the game
+  menu. The original menu keeps its own two screens.
+
 ### Developer tools
+
+- The console runs scripts. `exec <file>` runs a file of console commands
+  from the user folder, and `wait <ticks>` inside one runs the rest later.
+  An `autoexec.cfg` there runs at startup, as Quake's does; the settings it
+  changes last for that run and `lba2.cfg` keeps its own, so deleting the file
+  undoes them. `--exec-file <file>` runs a script from the command line, and
+  `--exec` and `--exec-at` take `wait` too; `--no-autoexec` skips the file.
+
+- The console's `devices` lists the gamepads connected and the kind of each, and
+  can pretend there is another kind, none, or no mouse, to try a menu as a
+  machine with other hardware shows it.
+
+- The console's `get <cvar>` prints a setting's value and changes nothing.
+  Typing a yes/no setting's name on its own switches it, and saves that, so
+  there was no way to read one without changing it.
+- A script's `waitfor dialog` waits until a dialogue box has written its page
+  and waits for a key, so a headless run can read through a dialogue as a
+  player does, such as New Game's opening one. A `waitfor` for a menu or a
+  dialogue right after a `key` now also waits for that key to go down and up
+  again, where it could go on before the key was pressed.
+
+- The new menu's baseline check no longer fails on every build but the one
+  its pictures came from: the Console row on Advanced and reset shows the
+  version and commit, and is left out of the comparison.
 
 - The console's `cube` command refuses a cube the game data does not have, and
   says which ones it has, instead of crashing. `cube 222` read past the end of
@@ -76,7 +241,31 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   a size the engine cannot run at (widths are multiples of 8): choosing it
   started the game at 640x480.
 
+- The menu's own texts live in `SOURCES/MENU_LABELS.TSV`, one row per text
+  with its id and six languages, and CMake makes the table from it when it
+  configures, with no Python. A row without six translations, an id twice or
+  printf markers that differ from the English stops the configure step.
+
+- The Vita build no longer fails when the code happens to end just short of
+  a 64 KiB boundary: the linker keeps room for `vita-elf-create`'s tables
+  there. About one change in 24 to the code's size used to stop packaging
+  with "segment 1 overlaps".
+
 ### Stability & fixes
+
+- A save that fails, on a full disk say, no longer costs the save it was
+  written over: the old file is kept until the new one is whole.
+- A save file that is empty, cut short or damaged no longer stops the game. One
+  such file in the save folder could crash the menus as they listed the saves.
+  A save cut short could load with leftovers of the save before it, or crash;
+  it is now refused, with the error sound, and the game being played goes on.
+  Given to the game as it starts, it brings up the title, and Resume Game's save
+  is left alone. A recording that starts from a damaged save is not played
+  ([#947](https://github.com/LBALab/lba2-classic-community/issues/947)).
+
+- In German, the Options page's Advanced options row reads "Erweiterte
+  Optionen". It read "Vorgeschlagene Optionen" ("suggested options"), a text
+  taken from the 2022 Classic edition; the 1997 game has no such row.
 
 - Reading an entry a game data file does not hold now fails cleanly instead of
   unpacking garbage. The last slot of every data file is its end, not an entry;
@@ -84,7 +273,22 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   of the previous read and could stop the engine, as `cube 222` did
   ([#765](https://github.com/LBALab/lba2-classic-community/issues/765)).
 
+- Coming back to the game after it was in the background resumes it where it
+  paused, as in the original. The clock used to catch up on the whole absence
+  in one frame, which ended every timed wait at once and could throw a moving
+  lift far past its stop
+  ([#953](https://github.com/LBALab/lba2-classic-community/pull/953)).
+
 ### Contributors
+
+Thanks to mrouvier for the option to keep the original view outdoors: they
+wrote it, with its host tests and its documentation, and worked out what
+had to stand down with it
+([#734](https://github.com/LBALab/lba2-classic-community/issues/734)).
+
+Thanks to EPmager for suggesting it, from the zoomed-out look of outdoor
+scenes at high resolutions
+([#734](https://github.com/LBALab/lba2-classic-community/issues/734)).
 
 Thanks to SIN for the interior follow camera: they designed and wrote it, with
 the math that keeps the bricks and the hero in step, its host tests and its
@@ -101,6 +305,10 @@ camera trace, a recording and a video
 
 Thanks to EPmager for play-testing the Auto camera and finding the 900 ms glide
 into and out of scripted shots.
+
+Thanks to P-h-r-e-a-k for finding and fixing the clock catching up on the time
+the game spent in the background, with its host test and the measurements on a
+moving lift ([#953](https://github.com/LBALab/lba2-classic-community/pull/953)).
 
 ## [0.13.2] - 2026-10-22
 

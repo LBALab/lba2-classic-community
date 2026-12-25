@@ -12,8 +12,20 @@
 #ifndef SMK_BITSTREAM_H
 #define SMK_BITSTREAM_H
 
-/** Bitstream structure, Forward declaration */
-struct smk_bit_t;
+/**
+	Bitstream structure
+	Pointer to raw block of data and a size limit.
+	Maintains internal pointers to byte_num and bit_number.
+	Defined here for _smk_huff16_lookup, which reads its bits in place.
+*/
+struct smk_bit_t
+{
+	const unsigned char* buffer;
+	unsigned long size;
+
+	unsigned long byte_num;
+	char bit_num;
+};
 
 /* BITSTREAM Functions */
 /** Initialize a bitstream */

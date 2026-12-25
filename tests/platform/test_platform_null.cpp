@@ -131,9 +131,10 @@ static void test_absent_devices_and_explicit_errors() {
     ASSERT_EQ_UINT(0, g_platform.input.keycode(PLATFORM_SCANCODE_A, PLATFORM_KMOD_NONE));
     ASSERT_TRUE(g_platform.input.scancode_name(PLATFORM_SCANCODE_A)[0] == '\0');
     ASSERT_TRUE(g_platform.input.gamepad_name(NULL)[0] == '\0');
+    ASSERT_EQ_INT(PLATFORM_GAMEPAD_KIND_NONE, g_platform.input.gamepad_kind(NULL));
     ASSERT_TRUE(!g_platform.input.gamepad_button(NULL, PLATFORM_GAMEPAD_BUTTON_SOUTH));
     ASSERT_EQ_INT(0, g_platform.input.gamepad_axis(NULL, PLATFORM_GAMEPAD_AXIS_LEFTX));
-    ASSERT_EQ_INT(10, records);
+    ASSERT_EQ_INT(11, records);
     Platform_SetLogOutput(quiet_log, NULL);
 }
 static void test_host_services_and_clock() {
@@ -218,6 +219,8 @@ static void test_software_surface_only() {
 int main() {
     Platform_SetLogOutput(quiet_log, NULL);
     ASSERT_TRUE(strcmp(g_platform.name, "null") == 0);
+    g_platform.system.set_app_metadata("Null conformance", "1.2-fixture", "null-conformance");
+    ASSERT_TRUE(g_platform.system.get_error()[0] == '\0');
     ASSERT_TRUE(g_platform.system.set_headless());
     ASSERT_TRUE(g_platform.system.init());
     RUN_TEST(test_offscreen_frames_and_lifecycle);

@@ -163,7 +163,7 @@ A disc rip works as on a desktop: `tools/uwp/xbox-push-data.sh /path/to/rip` cop
 
 The exe imports only API sets, `d3d11.dll`, `d2d1.dll` and `xaudio2_9.dll`; libc++ is linked in.
 
-[`scripts/dev/build-uwp.sh`](../../scripts/dev/build-uwp.sh) builds it with a pinned llvm-mingw (downloaded and checked against its published digest, or `LLVM_MINGW_ROOT`), and the `Xbox (UWP, experimental)` workflow runs it, then `package-uwp.sh`, on every push. [`check-uwp-build.py`](../../scripts/ci/check-uwp-build.py) then checks what no host can run: every imported function is one `libwindowsapp.a` or `libucrtapp.a` offers (plus `D2D1CreateFactory`, allowed but missing there), and the backend's table assigns every callback in `PLATFORM.H`. Its selftest builds a `MessageBoxA` probe and drops a callback, and both must be rejected.
+[`scripts/dev/build-uwp.sh`](../../scripts/dev/build-uwp.sh) builds it with a pinned llvm-mingw (downloaded and checked against its published digest, or `LLVM_MINGW_ROOT`), and the `Xbox (UWP, experimental)` workflow runs it, then `package-uwp.sh`, on every PR and for the rolling release. [`check-uwp-build.py`](../../scripts/ci/check-uwp-build.py) then checks what no host can run: every imported function is one `libwindowsapp.a` or `libucrtapp.a` offers (plus `D2D1CreateFactory`, allowed but missing there), and the backend's table assigns every callback in `PLATFORM.H`. Its selftest builds a `MessageBoxA` probe and drops a callback, and both must be rejected.
 
 | Part | How |
 |---|---|

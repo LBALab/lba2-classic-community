@@ -1,5 +1,8 @@
 #include "PRIVATE.H"
 
+#ifdef LBA2_SDL3_GPU_RENDERER
+#include <GPU/GPURENDERER_BACKEND.H>
+#endif
 #include <PLATFORM/LETTERBOX.H>
 #include <PLATFORM/STAGING_BUFFER.H>
 #include <SYSTEM/ANDROID.H>
@@ -15,6 +18,8 @@ SDL_Texture *s_texture = NULL;
 uint32_t s_width = 0;
 uint32_t s_height = 0;
 bool s_fullscreen = false;
+/* --headless-gpu: windows are made hidden on the real video driver. */
+bool s_hidden = false;
 SDL_ScaleMode s_scaleMode = SDL_SCALEMODE_NEAREST;
 PlatformSurfaceKind s_surface = PLATFORM_SURFACE_SOFTWARE;
 SDL_GLContext s_glContext = NULL;
@@ -24,9 +29,7 @@ bool s_vsync = true;
 void (*s_presentationProbe)(SDL_Renderer *) = NULL;
 bool (*s_fullscreenProbe)(SDL_Window *, bool) = NULL;
 #endif
-#if defined(__ANDROID__) || defined(LBA2_SDL3_TEST_STAGING)
 StagingBuffer s_staging = {NULL, 0, 0};
-#endif
 
 void HideGameCursor(void) {
     SDL_HideCursor();
@@ -147,6 +150,12 @@ SDL_Window *CreateNativeWindow(int x, int y, int width, int height, bool fullscr
        on phones the same property can race the native window's mutex. */
     if (IsAndroidTVDevice())
         SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_FULLSCREEN_BOOLEAN, true);
+#elif defined(SDL_PLATFORM_IOS)
+    /* Fullscreen from the start, at the screen's own size in pixels: a window
+       made at the game's size and made fullscreen afterwards keeps drawing at
+       the size it was made at. */
+    SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_FULLSCREEN_BOOLEAN, true);
+    SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_HIGH_PIXEL_DENSITY_BOOLEAN, true);
 #else
     SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_RESIZABLE_BOOLEAN, true);
     SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_FULLSCREEN_BOOLEAN, fullscreen);
@@ -156,6 +165,8 @@ SDL_Window *CreateNativeWindow(int x, int y, int width, int height, bool fullscr
        Window sizes and mouse coordinates stay in points either way. */
     SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_HIGH_PIXEL_DENSITY_BOOLEAN, true);
 #endif
+    if (s_hidden)
+        SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_HIDDEN_BOOLEAN, true);
     SDL_Window *window = SDL_CreateWindowWithProperties(props);
     SDL_DestroyProperties(props);
     if (window == NULL) {
@@ -199,9 +210,7 @@ bool AttachSoftwarePresent(uint32_t width, uint32_t height) {
 }
 
 void DetachSoftwarePresent(void) {
-#if defined(__ANDROID__) || defined(LBA2_SDL3_TEST_STAGING)
     StagingBufferFree(&s_staging);
-#endif
     if (s_texture) {
         SDL_DestroyTexture(s_texture);
         s_texture = NULL;
@@ -282,6 +291,20 @@ void SDL3_EndWindow(void) {
 
 bool SDL3_IsWindowInitialized(void) { return s_initialized; }
 
+bool SDL3_SetHiddenWindow(void) {
+    s_hidden = true;
+#if defined(__linux__) && !defined(__ANDROID__)
+    /* With no display server to reach, end on the offscreen driver: it has EGL
+       and Vulkan, so a GPU renderer still gets a device (Mesa's llvmpipe and
+       lavapipe on a machine with no GPU). The list replaces SDL's own order,
+       so kmsdrm is not tried. A driver already chosen, by SDL_VIDEO_DRIVER in
+       the environment or by --headless's dummy, still decides. */
+    if (SDL_GetHint(SDL_HINT_VIDEO_DRIVER) == NULL)
+        SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "wayland,x11,offscreen");
+#endif
+    return true;
+}
+
 bool SDL3_CreateWindow(uint32_t width, uint32_t height, bool fullscreen) {
     assert(s_initialized);
     assert(s_window == NULL);
@@ -315,6 +338,30 @@ bool SDL3_CreateWindow(uint32_t width, uint32_t height, bool fullscreen) {
     return true;
 }
 
+/* A display mode's size, the way the game sees the screen. iOS reports it in
+   points, in the device's natural orientation, while the app runs only in
+   landscape (packaging/ios/Info.plist.in) and renders in pixels. Read as given,
+   an iPhone 13 is 390x844: its resolution list offered 328x720, and turned
+   landscape but left in points, 844x390, nothing taller than 640x480 fit. In
+   pixels and landscape it is 2532x1170. */
+static void ModeSize(const SDL_DisplayMode *mode, uint32_t *outW, uint32_t *outH) {
+    uint32_t w = (uint32_t)mode->w;
+    uint32_t h = (uint32_t)mode->h;
+#ifdef SDL_PLATFORM_IOS
+    if (mode->pixel_density > 1.0f) {
+        w = (uint32_t)((float)w * mode->pixel_density + 0.5f);
+        h = (uint32_t)((float)h * mode->pixel_density + 0.5f);
+    }
+    if (w < h) {
+        const uint32_t t = w;
+        w = h;
+        h = t;
+    }
+#endif
+    *outW = w;
+    *outH = h;
+}
+
 bool SDL3_DisplaySize(uint32_t *outW, uint32_t *outH) {
     if (outW == NULL || outH == NULL || s_window == NULL)
         return false;
@@ -324,8 +371,7 @@ bool SDL3_DisplaySize(uint32_t *outW, uint32_t *outH) {
     const SDL_DisplayMode *mode = SDL_GetCurrentDisplayMode(display);
     if (mode == NULL || mode->w <= 0 || mode->h <= 0)
         return false;
-    *outW = (uint32_t)mode->w;
-    *outH = (uint32_t)mode->h;
+    ModeSize(mode, outW, outH);
     return true;
 }
 
@@ -341,8 +387,7 @@ bool SDL3_PrimaryDisplaySize(uint32_t *outW, uint32_t *outH) {
     const SDL_DisplayMode *mode = SDL_GetCurrentDisplayMode(display);
     if (mode == NULL || mode->w <= 0 || mode->h <= 0)
         return false;
-    *outW = (uint32_t)mode->w;
-    *outH = (uint32_t)mode->h;
+    ModeSize(mode, outW, outH);
     return true;
 }
 
@@ -534,32 +579,38 @@ bool SDL3_Present(const PlatformFrame *frame) {
 #if defined(__ANDROID__) || defined(LBA2_SDL3_TEST_STAGING)
     /* MTE can invalidate SDL_LockTexture's storage between frames. Persistent
        owned memory plus an upload keeps the write pointer's tag stable. */
-    pixels = StagingBufferEnsure(&s_staging, frame->width, frame->height);
-    if (pixels == NULL) {
-        SDL_SetError("Unable to allocate presentation staging buffer");
-        Platform_Log(PLATFORM_LOG_ERROR, "%s", SDL_GetError());
-        return false;
-    }
-    pitch = frame->width * sizeof(uint32_t);
+    const bool staged = true;
 #else
-    int texturePitch = 0;
-    if (!SDL_LockTexture(s_texture, NULL, &pixels, &texturePitch)) {
-        Platform_Log(PLATFORM_LOG_ERROR, "Unable to lock presentation texture: %s", SDL_GetError());
-        return false;
-    }
-    pitch = (uint32_t)texturePitch;
+    /* An overlay blends over the frame, so it reads the pixels back. A locked texture
+       is for writing: Direct3D 11, 12 and Vulkan map it in memory the CPU does not
+       cache, where reading a frame takes tens of milliseconds. */
+    const bool staged = frame->overlay != NULL;
 #endif
+    if (staged) {
+        pixels = StagingBufferEnsure(&s_staging, frame->width, frame->height);
+        if (pixels == NULL) {
+            SDL_SetError("Unable to allocate presentation staging buffer");
+            Platform_Log(PLATFORM_LOG_ERROR, "%s", SDL_GetError());
+            return false;
+        }
+        pitch = frame->width * sizeof(uint32_t);
+    } else {
+        int texturePitch = 0;
+        if (!SDL_LockTexture(s_texture, NULL, &pixels, &texturePitch)) {
+            Platform_Log(PLATFORM_LOG_ERROR, "Unable to lock presentation texture: %s", SDL_GetError());
+            return false;
+        }
+        pitch = (uint32_t)texturePitch;
+    }
     bool converted = Platform_ConvertIndexedFrame(frame, (uint32_t *)pixels, pitch);
     if (converted && frame->overlay)
         frame->overlay((uint32_t *)pixels, pitch, frame->width, frame->height, frame->palette_rgb);
-#if defined(__ANDROID__) || defined(LBA2_SDL3_TEST_STAGING)
-    if (converted && !SDL_UpdateTexture(s_texture, NULL, pixels, (int)pitch)) {
+    if (!staged) {
+        SDL_UnlockTexture(s_texture);
+    } else if (converted && !SDL_UpdateTexture(s_texture, NULL, pixels, (int)pitch)) {
         Platform_Log(PLATFORM_LOG_ERROR, "Unable to upload presentation texture: %s", SDL_GetError());
         return false;
     }
-#else
-    SDL_UnlockTexture(s_texture);
-#endif
     return converted && PresentTexture();
 }
 
@@ -641,8 +692,13 @@ bool SDL3_DrawableSize(uint32_t *width, uint32_t *height) {
 
 SDL_Window *SDL3_NativeWindow(void) { return s_window; }
 
-/* This backend has no GPU renderer of its own. */
-const struct GpuRendererBackend *SDL3_GpuRenderer(void) { return NULL; }
+const struct GpuRendererBackend *SDL3_GpuRenderer(void) {
+#ifdef LBA2_SDL3_GPU_RENDERER
+    return &GpuRendererBackendSDL3GPU;
+#else
+    return NULL;
+#endif
+}
 
 bool SDL3_GLCreateContext(void) {
     if (s_glContext != NULL)
@@ -683,6 +739,11 @@ void SDL3_GLSwap(void) {
 bool SDL3_GLSetSwapInterval(int32_t interval) {
     if (s_glContext == NULL)
         return SDL_SetError("No OpenGL context");
+    /* A hidden window (--headless-gpu) shows nothing to pace, and on macOS its
+       synced swap waits for a display refresh that never comes once the
+       display sleeps: the run hangs. */
+    if (s_hidden)
+        interval = 0;
     return SDL_GL_SetSwapInterval((int)interval);
 }
 }

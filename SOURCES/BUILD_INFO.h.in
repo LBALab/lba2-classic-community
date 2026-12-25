@@ -7,9 +7,11 @@
 #define LBA2_PRODUCT_NAME        "@LBA2_PRODUCT_NAME@"
 #define LBA2_PRODUCT_NAME_DEMO   "@LBA2_PRODUCT_NAME_DEMO@"
 #define LBA2_EXECUTABLE_NAME     "@LBA2_EXECUTABLE_NAME@"
+#define LBA2_DESKTOP_ID          "@LBA2_DESKTOP_ID@"
 
 /* LBA2_VERSION_STRING and LBA2_COMMIT_STRING are regenerated at build time by
    cmake/write_version.cmake (the VERSION file at the repo root, optionally
    suffixed with -dirty when the git working tree has uncommitted changes, and
-   the abbreviated HEAD commit or "unknown"). */
+   the abbreviated HEAD commit, or LBA2_BUILD_COMMIT from the environment where
+   git gives none, or "unknown"). */
 #include "VERSION_GENERATED.h"

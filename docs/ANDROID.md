@@ -440,7 +440,7 @@ limits it in three ways:
 
 **What this adds over the macOS CI job, which is less than it first appears.**
 `macos-latest` is Apple Silicon and `.github/workflows/macos.yml` already runs
-`ctest -L host_quick` plus a verbose `test_numeric_contract` there on every push,
+`ctest -L host_quick` plus a verbose `test_numeric_contract` there on every PR,
 specifically to report the ARM rounding figures. macOS arm64 and Android arm64
 share the same 53-bit `long double`, so the headline arithmetic question is
 already answered in CI and does not need a device.
@@ -525,12 +525,21 @@ Limits:
 
 ## Limitations
 
-- **Software renderer**: The game uses a software 8-bit→ARGB pipeline.
-  Performance on modern ARM64 devices is acceptable at 640x480.
+- **Software renderer**: The default. The game uses a software 8-bit→ARGB
+  pipeline. Performance on modern ARM64 devices is acceptable at 640x480.
   On older 32-bit ARM (armeabi-v7a) devices, expect lower framerates.
+- **GPU renderers**: Both are selectable (`Renderer` in lba2.cfg) and fall
+  back to the software renderer when the device cannot create them. The OpenGL backend compiles as GLES 2.0 — that is the
+  only GL Android has — and asks for an ES 2.0 context, so it runs on devices
+  with neither desktop GL nor Vulkan; see the backend section of
+  [RENDERER.md](RENDERER.md). The SDL3 GPU backend needs Vulkan.
 - **CD audio**: CD-ROM music tracks are not available. Use the digital
   sample backend (`SOUND_BACKEND=sdl`).
-- **Text input**: Console commands still require a hardware keyboard. Save-game
+- **Text input**: Console commands still require a hardware keyboard, or the
+  on-screen one: the new menu's Console row (`menu_system 1`) opens the console
+  after a touch with the keyboard up, and after a pad button read-only, to read
+  its messages. Back closes it. Commands are lower case, and the on-screen
+  keyboard may capitalise the first letter. Save-game
   naming no longer does — without a physical keyboard (touch, gamepad, or
   Android TV) the save menu auto-generates a name from the date and the current
   island instead of prompting.

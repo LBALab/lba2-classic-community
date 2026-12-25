@@ -107,7 +107,7 @@ moves when the aggregation actually recedes is how many translation units end up
 with `DEFINES.H` in front of them, and it needs a compiled tree to see:
 
 ```bash
-scripts/ci/check-build-graph.py --report   # 57 TUs today; median TU pulls 5 headers
+scripts/ci/check-build-graph.py --report   # 56 TUs today; median TU pulls 5 headers
 ```
 
 `linux.yml`'s build job runs it on every push, so the figure cannot quietly rot.
@@ -342,8 +342,9 @@ itself, is linked into no test.** Two automation fixtures drive input end to end
   `while (flag == -1)` with no way out. `CDROM` is unconditional in the default build.
 - #508, the Key2 column is unreachable from the keyboard and the keypad period cannot be bound.
 - #507 itself, which is the rationale rather than a defect, with #497 and #506 as its evidence.
-- #495's remaining third: the gamepad bindings are the settings the provenance work could not
-  reach, because they are written by `WriteGamepadConfig` rather than declared in a table.
+- #495's last third, done: the bindings are written by `WriteInputConfig` and `WriteGamepadConfig`
+  rather than declared in a table, so the provenance work could not reach them. They have their own
+  note of what the install gave, whole layouts at a time ([CONFIG.md](../CONFIG.md#lifecycle)).
 - #4 and #372, LBA1-style controls and the omnidirectional scheme, both of which are profile
   features and both blocked on this split.
 
@@ -435,8 +436,7 @@ two things at once, and a smaller god header.
 2. **Boot and fatal-error plumbing.** Done: #577. Setting provenance landed with it (#574), which
    is the mechanism #495 asked for.
 3. **Input bindings.** Next. The only area the issue tracker is asking for rather than this
-   document, and it carries a lock (#509) plus the part of #495 the provenance work could not
-   reach.
+   document, and it carries a lock (#509).
 4. **The game menu.** Superseded by [MENU_PLAN.md](MENU_PLAN.md): a new menu in files of its
    own, with today's frozen beside it (see §3).
 5. **Rendering**, once #525 says what the Windows divergence is.

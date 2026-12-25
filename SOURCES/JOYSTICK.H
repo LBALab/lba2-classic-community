@@ -24,9 +24,32 @@ void UpdateJoystick(void);
 void GetJoys(U32 *bitfield);
 void HandleEventsJoystick(const PlatformEvent *event);
 
-// True iff a gamepad is currently opened. Use this to gate gamepad-dependent
+// True iff a gamepad is connected. Use this to gate gamepad-dependent
 // code paths; there is no separate enable flag — if a pad is connected, it's on.
 S32 JoystickIsPresent(void);
+
+// The kind of pad being played with: the one last touched when several are connected.
+// NONE when there is none.
+PlatformGamepadKind JoystickGetKind(void);
+
+// The pad's A, which confirms in a menu, comes as K_GAMEPAD_B: a Nintendo pad's is on the right.
+// Not with SDL2, which gives that pad's buttons by their labels.
+S32 Joystick_EastConfirms(void);
+
+// The word for a kind in the log and on the console: none, xbox, playstation, nintendo, other.
+const char *Joystick_KindName(PlatformGamepadKind kind);
+
+// The pads connected, in the order they came: name (NULL past the last one), kind, and
+// whether it is the one in use.
+S32 JoystickGetCount(void);
+const char *JoystickGetInfo(S32 index, PlatformGamepadKind *kind, S32 *inUse);
+
+// The `devices` console command: answer as if a pad of this kind were connected, or, with
+// NONE, as if there were none. A real pad then plays as that kind; with NONE it plays
+// nothing. PretendOff goes back to what is connected.
+void Joystick_Pretend(PlatformGamepadKind kind);
+void Joystick_PretendOff(void);
+S32 Joystick_IsPretending(void);
 
 // Raw right-stick axes (SDL units, -32767..32767), cached each frame by
 // UpdateJoystick. Writes 0,0 when no pad is open. Used by the analog camera
@@ -47,6 +70,10 @@ void Joystick_SetRightStick(S16 x, S16 y);
 // reach it. A run with a real pad open reports present whatever this says.
 void Joystick_SetVirtualPad(S32 present);
 
+// What a recording says JoystickIsPresent answered, over the machine's own pad and over the
+// `devices` pretending: 1 or 0. -1 puts the live answer back.
+void Joystick_SetReplayPresence(S32 present);
+
 // Human-readable controller name for the boot log, or "not detected".
 const char *JoystickGetName(void);
 
@@ -60,6 +87,10 @@ U32 JoystickFirstPressedScancode(void);
 // triggers, which drift/rest past the deadzone. For "press any button" prompts
 // (e.g. the credits skip) that must not fire on stick drift. Poll the pad first.
 S32 JoystickButtonPressed(void);
+
+// True for a pad scancode that is a button (as JoystickButtonPressed counts them), false for a
+// stick direction, a trigger or anything that is not a pad scancode.
+S32 Joystick_IsButtonScancode(U32 scancode);
 
 #ifdef __cplusplus
 }

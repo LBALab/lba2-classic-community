@@ -1,8 +1,12 @@
 #include "../AUDIO_CONSOLE.H"
 #include <SYSTEM/INPUT_FLOW.H>
+#include <SYSTEM/MOUSE.H> // Mouse_IsPresent (devices)
+#include "../JOYSTICK.H"  // the pads connected (devices)
 #include "CONSOLE.H"
+#include "../RENDER_SWITCH.H" /* Renderer_ApplyChoice (renderer) */
 #include "CONSOLE_STATE.H"
 #include "CONSOLE_GIVE.H"
+#include "CONSOLE_SCRIPT.H" // exec, wait
 #include "../C_EXTERN.H"
 #include "../COMMON.H"
 #include "../CHEATCOD.H"  // TryExecuteCheatByName, the one verb claim the console offers
@@ -10,9 +14,13 @@
 #include "../DIRECTORIES.H"
 #include "../CONFIG_FILE.H"
 #include "../DISTRIB.H"
-#include "../FOLLOWCAM.H" // cam_* cvars and the camtrace toggle
+#include "../EXPLOITFIX.H"          // fix_exploits
+#include "../FOLLOWCAM.H"           // cam_* cvars and the camtrace toggle
+#include "../OPTIONS/OPTIONS_RUN.H" // Options_RegisterCommands (menutrace)
 #include "../PLAYACF.H"
 #include "../RETAILFIX.H" // fix_* cvars
+#include "../SCENEKEEP.H" // scene_keep
+#include "../INCRUST.H"   // InitIncrustDisp (lightning)
 #include <POLYGON/POLYFILT.H>
 
 extern S32 GfxDitherShading;
@@ -23,6 +31,7 @@ extern S32 GfxDitherShading;
 #include <AIL/SAMPLE.H>
 #include "../SAVEGAME.H"
 #include "../INPUT.H"
+#include "../KEY_NAMES.H"
 #include "../CONTROL.H" // Control_Input* harness timeline, Control_KeyHold
 #include "../RECORD.H"  // session recorder: the `rec` verbs
 // K_* scancodes for the `key` command's name table.
@@ -154,9 +163,6 @@ static void cmd_load(int argc, const char *argv[]) {
     char pathname[ADELINE_MAX_PATH];
     struct dirent *file;
     DIR *dir;
-    S32 handle;
-    U8 wbyte;
-    S32 wlong;
     char playername[MAX_SIZE_PLAYER_NAME + 1];
     int foundByName = 0;
 
@@ -173,18 +179,8 @@ static void cmd_load(int argc, const char *argv[]) {
             if (ade_strcasestr(pathname, AUTOSAVE_FILENAME) != NULL || ade_strcasestr(pathname, CURRENTSAVE_FILENAME) != NULL)
                 continue;
             GetSavePath(pathname, ADELINE_MAX_PATH, file->d_name);
-            handle = OpenRead(pathname);
-            if (!handle)
+            if (!ReadSaveName(pathname, playername))
                 continue;
-            Read(handle, &wbyte, 1);
-            Read(handle, &wlong, sizeof(wlong));
-            S32 i = 0;
-            do {
-                Read(handle, &wbyte, 1);
-                playername[i++] = (char)wbyte;
-            } while (wbyte != 0 && i < (S32)(sizeof(playername) - 1));
-            playername[i] = '\0';
-            Close(handle);
             if (playername[0] && strcasecmp(playername, targetName) == 0) {
                 /* Found matching save by player name. */
                 GetSavePath(GamePathname, ADELINE_MAX_PATH, file->d_name);
@@ -224,6 +220,11 @@ static void cmd_load(int argc, const char *argv[]) {
         }
     }
 
+    if (!LoadGameCheck()) {
+        Console_Print("Save cut short or damaged, not loaded: %s", targetName);
+        return;
+    }
+
     Console_Close();
     FlagLoadGame = TRUE;
     LoadGameNumCube();
@@ -253,6 +254,11 @@ static void cmd_loadbug(int argc, const char *argv[]) {
     GetSavePath(GamePathname, ADELINE_MAX_PATH, relPath);
     if (!ExistsFileOrDir(GamePathname)) {
         Console_Print("Bug save not found: %s", safeName);
+        return;
+    }
+
+    if (!LoadGameCheck()) {
+        Console_Print("Bug save cut short or damaged, not loaded: %s", safeName);
         return;
     }
 
@@ -304,6 +310,185 @@ static void cmd_timer(int argc, const char *argv[]) {
     S32 delta = (argc >= 2 && argv[1][0]) ? (S32)strtol(argv[1], NULL, 0) : 200;
     SetTimerHR(TimerRefHR + (U32)delta);
     Console_Print("Timer +%d (now %u)", delta, (unsigned int)TimerRefHR);
+}
+
+static void cmd_freeze(int argc, const char *argv[]) {
+    if (argc >= 2 && argv[1][0]) {
+        SceneFreeze_Set(strtol(argv[1], NULL, 0) != 0);
+    }
+    Console_Print("freeze: %s", SceneFreeze_IsOn() ? "ON" : "OFF");
+}
+
+static const char *const s_hideKindNames[SCENE_HIDE_KINDS] = {"obj", "extra", "flow", "shadow", "rain"};
+
+static void cmd_hide(int argc, const char *argv[]) {
+    S32 kind = -1;
+    S32 k;
+
+    if (argc >= 2 && !strcmp(argv[1], "none")) {
+        SceneHide_Clear();
+        Console_Print("hide: nothing hidden");
+        return;
+    }
+    if (argc >= 2) {
+        for (k = 0; k < SCENE_HIDE_KINDS; k++) {
+            if (!strcmp(argv[1], s_hideKindNames[k]))
+                kind = k;
+        }
+        if (kind < 0) {
+            Console_Print("hide: unknown kind '%s' (obj, extra, flow, shadow, rain, none)", argv[1]);
+            return;
+        }
+    }
+    if (kind == SCENE_HIDE_SHADOW || kind == SCENE_HIDE_RAIN) {
+        S32 on = (argc >= 3) ? (strtol(argv[2], NULL, 0) != 0) : TRUE;
+        SceneHide_Set(kind, -1, on);
+        Console_Print("hide %s: %s", s_hideKindNames[kind], on ? "ON" : "OFF");
+        return;
+    }
+    if (kind >= 0) {
+        S32 n;
+        S32 on;
+        if (argc < 3) {
+            Console_Print("hide %s <n|all> [0|1]", s_hideKindNames[kind]);
+            return;
+        }
+        if (!strcmp(argv[2], "all")) {
+            n = -1;
+        } else {
+            char *end;
+            n = (S32)strtol(argv[2], &end, 0);
+            if (end == argv[2] || *end || n < 0) {
+                Console_Print("hide %s: '%s' is not a number or all", s_hideKindNames[kind], argv[2]);
+                return;
+            }
+        }
+        on = (argc >= 4) ? (strtol(argv[3], NULL, 0) != 0) : TRUE;
+        if (!SceneHide_Set(kind, n, on)) {
+            Console_Print("hide %s: no %s %s", s_hideKindNames[kind], s_hideKindNames[kind], argv[2]);
+            return;
+        }
+        Console_Print("hide %s %s: %s", s_hideKindNames[kind], argv[2], on ? "ON" : "OFF");
+        return;
+    }
+    /* No argument: what is hidden now. */
+    {
+        char line[160];
+        S32 len = 0;
+        S32 n;
+        line[0] = '\0';
+        for (k = 0; k < SCENE_HIDE_KINDS; k++) {
+            S32 max = (k == SCENE_HIDE_OBJ) ? MAX_OBJETS : (k == SCENE_HIDE_EXTRA) ? MAX_EXTRAS
+                                                       : (k == SCENE_HIDE_FLOW)    ? MAX_FLOWS
+                                                                                   : 0;
+            if (SceneHide_Is(k, -1)) { /* n = -1 asks for the whole kind */
+                len += snprintf(line + len, sizeof(line) - (size_t)len, " %s:all", s_hideKindNames[k]);
+            } else {
+                for (n = 0; n < max && len < (S32)sizeof(line) - 1; n++) {
+                    if (SceneHide_Is(k, n))
+                        len += snprintf(line + len, sizeof(line) - (size_t)len, " %s:%d", s_hideKindNames[k], (int)n);
+                }
+            }
+            if (len >= (S32)sizeof(line) - 1) { /* snprintf returns what it would have written */
+                len = (S32)sizeof(line) - 1;
+                break;
+            }
+        }
+        if (len >= (S32)sizeof(line) - 1)
+            snprintf(line + sizeof(line) - 5, 5, " ...");
+        Console_Print("hidden:%s", len ? line : " nothing");
+    }
+}
+
+/* spawn flow|extra <n> on <obj> | at <x> <y> <z>, then any of behind <d>,
+   aside <d>, up <d>, age <ms>: stage a part next to any object, so a case
+   needs a scene with the body and not the moment the game puts the effect
+   there. behind and aside are from the camera, so the same line stages the
+   same case under any view; outdoors only. */
+static void cmd_spawn(int argc, const char *argv[]) {
+    const char *usage = "usage: spawn flow|extra <n> on <obj> | at <x> <y> <z>"
+                        " [behind <d>] [aside <d>] [up <d>] [age <ms>]";
+    S32 isFlow, num, x, y, z, beta = 0, owner = -1, age = 500, slot;
+    S32 behind = 0, aside = 0;
+    int i;
+
+    if (argc < 5 || (strcmp(argv[1], "flow") && strcmp(argv[1], "extra"))) {
+        Console_Print("%s", usage);
+        return;
+    }
+    isFlow = !strcmp(argv[1], "flow");
+    num = atoi(argv[2]);
+    if (!strcmp(argv[3], "on")) {
+        S32 o = atoi(argv[4]);
+        if (o < 0 || o >= NbObjets) {
+            Console_Print("spawn: object %d out of range (0..%d)", (int)o, (int)NbObjets - 1);
+            return;
+        }
+        x = ListObjet[o].Obj.X;
+        y = ListObjet[o].Obj.Y;
+        z = ListObjet[o].Obj.Z;
+        beta = ListObjet[o].Obj.Beta;
+        owner = o;
+        i = 5;
+    } else if (!strcmp(argv[3], "at") && argc >= 7) {
+        x = atoi(argv[4]);
+        y = atoi(argv[5]);
+        z = atoi(argv[6]);
+        i = 7;
+    } else {
+        Console_Print("%s", usage);
+        return;
+    }
+    for (; i + 1 < argc; i += 2) {
+        S32 v = atoi(argv[i + 1]);
+        if (!strcmp(argv[i], "behind"))
+            behind = v;
+        else if (!strcmp(argv[i], "aside"))
+            aside = v;
+        else if (!strcmp(argv[i], "up"))
+            y += v;
+        else if (!strcmp(argv[i], "age"))
+            age = v;
+        else
+            break;
+    }
+    if (i < argc) {
+        Console_Print("%s", usage);
+        return;
+    }
+    if ((behind || aside) && CubeMode == CUBE_INTERIEUR) {
+        /* Indoors CameraX/Z is the point the iso view looks at, not an eye. */
+        Console_Print("spawn: behind and aside work outdoors only; indoors use at <x> <y> <z>");
+        return;
+    }
+    SceneStage_FromCamera(&x, &z, behind, aside);
+    if (isFlow)
+        slot = SceneStage_Flow(num, x, y, z, beta, owner, age);
+    else
+        slot = SceneStage_Extra(num, x, y, z);
+    if (slot == -2) {
+        Console_Print("spawn: flow %d has landed by age %d ms; try a smaller age", (int)num, (int)age);
+        return;
+    }
+    if (slot < 0) {
+        Console_Print("spawn: no %s %d in the game data, or no free slot", argv[1], (int)num);
+        return;
+    }
+    Console_Print("spawn: %s %d at (%d,%d,%d)", argv[1], (int)slot, (int)x, (int)y, (int)z);
+}
+
+static void cmd_scenelist(int argc, const char *argv[]) {
+    S32 count;
+    S32 i;
+    char line[160];
+    (void)argc;
+    (void)argv;
+    SceneList_Get(&count);
+    Console_Print("scene: %d item(s) in the last frame's sort", (int)count);
+    for (i = 0; i < count; i++) {
+        SceneList_Describe(i, line, (S32)sizeof(line));
+        Console_Print("  %s", line);
+    }
 }
 
 static void cmd_status(int argc, const char *argv[]) {
@@ -363,15 +548,22 @@ static void unique_shoot_path(const char *prefix, const char *ext, T_CAPTURE_SEQ
     st->seq += spare;
 }
 
+/* screenshot [path]: a script that compares captures names them, rather than
+   reading them back in the order shoot/ got them. */
 static void cmd_screenshot(int argc, const char *argv[]) {
-    (void)argc;
-    (void)argv;
     static T_CAPTURE_SEQ seq = {0, 0};
     char path[ADELINE_MAX_PATH];
+    char line[ADELINE_MAX_PATH + 64];
 
-    unique_shoot_path("shot", "png", &seq, path, ADELINE_MAX_PATH);
-    Console_RequestScreenshot(path, 1); /* 1 = PNG via SavePNG in game */
-    Console_Print("Screenshot (no console): %s", path);
+    if (argc >= 2 && argv[1][0])
+        snprintf(path, sizeof(path), "%s", argv[1]);
+    else
+        unique_shoot_path("shot", "png", &seq, path, ADELINE_MAX_PATH);
+    Console_FormatScreenshotLine(line, sizeof(line), path);
+    Console_Print("%s", line);
+    /* One can wait at a time, and a driver may be counting on the one before. */
+    Control_DropPendingScreenshot("another took its place");
+    Console_RequestScreenshot(path, 1); /* 1 = PNG, composed by Control_ScreenshotTo in game */
 }
 
 #ifdef ENABLE_POLY_RECORDING
@@ -469,6 +661,19 @@ static void cmd_rec(int argc, const char *argv[]) {
 /* dumpstate [path]: the JSON snapshot --dump-state writes, on demand. The flag
    captures once as a bounded run ends; a session driven from outside wants one per
    probe, to diff two moments against each other rather than two whole runs. */
+static void cmd_framedump(int argc, const char *argv[]) {
+    if (argc < 2) {
+        Console_Print("Usage: framedump <folder> | framedump off");
+        return;
+    }
+    if (strcmp(argv[1], "off") == 0) {
+        Console_Print("framedump: %d frames written", Control_Framedump(NULL));
+        return;
+    }
+    Control_Framedump(argv[1]);
+    Console_Print("framedump: every frame shown goes to %s", argv[1]);
+}
+
 static void cmd_dumpstate(int argc, const char *argv[]) {
     static T_CAPTURE_SEQ seq = {0, 0};
     char path[ADELINE_MAX_PATH];
@@ -483,30 +688,14 @@ static void cmd_dumpstate(int argc, const char *argv[]) {
     Console_Print("dumpstate: wrote %s", path);
 }
 
-/* Scancode names for `key`. Only the ones a harness actually reaches for: the two
-   Menus bindings the main loop tests, the menu Validate/Cancel keys, and the pad
-   equivalents. Anything else can be given as a raw number. */
+/* What `key` takes beside the keys' own names (KEY_NAMES.H): an action, for the key it
+   is bound to by default. Not for lba2.cfg, where a binding names a key. */
 static const struct {
     const char *name;
     U32 scancode;
-} kKeyNames[] = {
-    {"esc", K_ESC},
+} kActionKeyNames[] = {
     {"menus", K_F10}, /* the default I_MENUS keyboard binding */
-    {"enter", K_ENTER},
-    {"space", K_SPACE},
     {"action", K_W},
-    {"up", K_GRAY_UP},
-    {"down", K_GRAY_DOWN},
-    {"left", K_GRAY_LEFT},
-    {"right", K_GRAY_RIGHT},
-    {"tab", K_TAB},
-    {"end", K_END},
-    {"delete", K_SUPPR},
-    {"pad-start", K_GAMEPAD_START}, /* the default I_MENUS pad binding */
-    {"pad-a", K_GAMEPAD_A},
-    {"pad-b", K_GAMEPAD_B},
-    {"pad-x", K_GAMEPAD_X},
-    {"pad-y", K_GAMEPAD_Y},
 };
 
 /* Parse a non-negative count, rejecting trailing garbage and anything below `least`. */
@@ -546,10 +735,12 @@ static U32 Console_ScancodeFromName(const char *s) {
             return 0;
         return (U32)raw;
     }
-    for (size_t i = 0; i < sizeof(kKeyNames) / sizeof(kKeyNames[0]); i++)
-        if (!strcasecmp(s, kKeyNames[i].name))
-            return kKeyNames[i].scancode;
-    return 0;
+    for (size_t i = 0; i < sizeof(kActionKeyNames) / sizeof(kActionKeyNames[0]); i++)
+        if (!strcasecmp(s, kActionKeyNames[i].name))
+            return kActionKeyNames[i].scancode;
+    U32 scancode = 0;
+    KeyNames_ToScancode(s, &scancode);
+    return scancode;
 }
 
 /* ui <surface> <path> — open a UI modal in headless-harness mode, capture a
@@ -579,7 +770,8 @@ static void cmd_ui_dispatch(int argc, const char *argv[]) {
     if (argc >= 3 && !strcmp(argv[1], "holomap")) {
         /* HoloMap fades to black, opens HoloGlobe (the rotating planet view),
            and runs until FlagHoloEnd.  Holo_RequestCapture arms a one-shot
-           SavePNG inside HoloGlobe's loop after the fade-in + zoom-in settle,
+           frame write (Control_ScreenshotTo) inside HoloGlobe's loop after the
+           fade-in + zoom-in settle,
            then sets FlagHoloEnd so HoloMap exits cleanly. */
         Holo_RequestCapture(argv[2]);
         HoloMap();
@@ -589,9 +781,10 @@ static void cmd_ui_dispatch(int argc, const char *argv[]) {
     if (argc >= 4 && !strcmp(argv[1], "video")) {
         /* PlayAcf opens an ACF / Smacker cinematic by name and runs the
            playback loop until end-of-file, ESC, or I_MENUS input.
-           Video_RequestCapture arms a one-shot SavePNG inside the loop
-           after the first composited frame; the PNG is written from Log
-           before PlayAcf's tail, so the capture is unaffected by it.
+           Video_RequestCapture arms a one-shot capture inside the loop
+           once the first composited frame is presented (the window under a
+           GPU renderer, Log otherwise), before PlayAcf's tail, so the
+           capture is unaffected by it.
            PlayAcf leaves the screen black on exit (its contract) -- fine
            for this headless capture verb. Useful for regression-testing
            widescreen centring of cutscenes. */
@@ -623,9 +816,10 @@ static void cmd_ui_dispatch(int argc, const char *argv[]) {
     if (argc >= 4 && !strcmp(argv[1], "dialog")) {
         /* Dial(text, drawscene) opens a dialogue bubble + portrait for the
            given text-id in the currently-loaded dialogue bank.  Dial_Request-
-           Capture arms a one-shot SavePNG that fires the first time the
-           typewriter completes a page (ret == 0 or 2), then sets flagabort
-           so Dial exits cleanly without waiting for input. */
+           Capture arms a one-shot Control_ScreenshotTo (Log; under a GPU
+           backend, Log composed over the offscreen target) that fires the
+           first time the typewriter completes a page (ret == 0 or 2), then
+           sets flagabort so Dial exits cleanly without waiting for input. */
         S32 text_id = (S32)atoi(argv[2]);
         Dial_RequestCapture(argv[3]);
         Dial(text_id, TRUE);
@@ -634,13 +828,14 @@ static void cmd_ui_dispatch(int argc, const char *argv[]) {
     }
     if (argc >= 3 && !strcmp(argv[1], "menu-options")) {
         /* OptionsMenu(FALSE) opens the in-game options/pause menu and drives
-           DoGameMenu.  Menu_RequestCapture arms a one-shot SavePNG inside
-           DoGameMenu's loop; on capture, DoGameMenu returns 1000 (ESC
+           DoGameMenu.  GameMenu_RequestCapture arms a one-shot Control_ScreenshotTo
+           inside DoGameMenu's loop (composed: Log over the offscreen target
+           under a GPU backend); on capture, DoGameMenu returns 1000 (ESC
            sentinel) and OptionsMenu's case-1000 exits cleanly. */
-        Menu_RequestCapture(argv[2]);
+        GameMenu_RequestCapture(argv[2]);
         OptionsMenu(FALSE);
         Console_Print("ui menu-options -> %s (presented_matches_rendered=%d)", argv[2],
-                      (int)Menu_CaptureMatchesPresented());
+                      (int)GameMenu_CaptureMatchesPresented());
         return;
     }
     if (argc >= 3 && !strcmp(argv[1], "display")) {
@@ -653,10 +848,11 @@ static void cmd_ui_dispatch(int argc, const char *argv[]) {
         if (Console_GetCaptureBlackBg()) {
             memset(Log, 0, (size_t)ModeDesiredX * (size_t)ModeDesiredY);
             memset(Screen, 0, (size_t)ModeDesiredX * (size_t)ModeDesiredY);
+            Control_ClearCaptureTarget();
         }
         Display_MainCapture(argv[2]);
         Console_Print("ui display -> %s (presented_matches_rendered=%d)", argv[2],
-                      (int)Menu_CaptureMatchesPresented());
+                      (int)GameMenu_CaptureMatchesPresented());
         return;
     }
     if (argc >= 3 && !strcmp(argv[1], "menu-advanced")) {
@@ -668,7 +864,7 @@ static void cmd_ui_dispatch(int argc, const char *argv[]) {
         }
         Advanced_MainCapture(argv[2]);
         Console_Print("ui menu-advanced -> %s (presented_matches_rendered=%d)", argv[2],
-                      (int)Menu_CaptureMatchesPresented());
+                      (int)GameMenu_CaptureMatchesPresented());
         return;
     }
     if (argc >= 3 && !strcmp(argv[1], "menu-camera")) {
@@ -680,7 +876,7 @@ static void cmd_ui_dispatch(int argc, const char *argv[]) {
         }
         Camera_MainCapture(argv[2]);
         Console_Print("ui menu-camera -> %s (presented_matches_rendered=%d)", argv[2],
-                      (int)Menu_CaptureMatchesPresented());
+                      (int)GameMenu_CaptureMatchesPresented());
         return;
     }
     if (argc >= 3 && !strcmp(argv[1], "resolution")) {
@@ -691,24 +887,32 @@ static void cmd_ui_dispatch(int argc, const char *argv[]) {
         if (Console_GetCaptureBlackBg()) {
             memset(Log, 0, (size_t)ModeDesiredX * (size_t)ModeDesiredY);
             memset(Screen, 0, (size_t)ModeDesiredX * (size_t)ModeDesiredY);
+            Control_ClearCaptureTarget();
         }
         Resolution_MainCapture(argv[2]);
         Console_Print("ui resolution -> %s (presented_matches_rendered=%d)", argv[2],
-                      (int)Menu_CaptureMatchesPresented());
+                      (int)GameMenu_CaptureMatchesPresented());
         return;
     }
     if (argc >= 3 && !strcmp(argv[1], "menu-main")) {
         /* Boot-time main menu (Resume / New / Load / Options / Quit).
-           Menu_MainCapture does the MainGameMenu setup minus the case-driven
+           GameMenu_MainCapture does the MainGameMenu setup minus the case-driven
            cinematic side effects, arms the capture, and calls DoGameMenu
            directly. */
-        Menu_MainCapture(argv[2]);
+        GameMenu_MainCapture(argv[2]);
         Console_Print("ui menu-main -> %s (presented_matches_rendered=%d)", argv[2],
-                      (int)Menu_CaptureMatchesPresented());
+                      (int)GameMenu_CaptureMatchesPresented());
+        return;
+    }
+    if (argc >= 3 && !strcmp(argv[1], "menu-pause")) {
+        /* The main game menu as Esc opens it in play, over the dimmed scene. */
+        GameMenu_PauseCapture(argv[2]);
+        Console_Print("ui menu-pause -> %s (presented_matches_rendered=%d)", argv[2],
+                      (int)GameMenu_CaptureMatchesPresented());
         return;
     }
     if (argc >= 3 && !strcmp(argv[1], "menu-main-options")) {
-        S32 matches = Menu_MainOptionsCapture(argv[2]);
+        S32 matches = GameMenu_MainOptionsCapture(argv[2]);
         Console_Print("ui menu-main-options -> %s (presented_matches_rendered=%d)",
                       argv[2], (int)matches);
         return;
@@ -716,8 +920,8 @@ static void cmd_ui_dispatch(int argc, const char *argv[]) {
     if (argc >= 3 && !strcmp(argv[1], "slideshow")) {
         /* End-of-island / end-game still-image montage. SlideShow loads
            pre-rendered screenshots from scrshot.hqr, each shown with a story
-           caption via Dial. SlideShow_RequestCapture arms a one-shot SavePNG
-           inside the first frame's Dial typewriter loop, exits the slideshow
+           caption via Dial. SlideShow_RequestCapture arms a one-shot frame
+           write inside the first frame's Dial typewriter loop, exits the slideshow
            loop cleanly after the capture fires. Centred PCX + letterboxed
            dialog flow — useful for verifying the Dial_Letterbox path.
            NOTE: requires scrshot.hqr in the game data (typically Demo only);
@@ -731,7 +935,7 @@ static void cmd_ui_dispatch(int argc, const char *argv[]) {
     }
     if (argc >= 4 && !strcmp(argv[1], "pcx-message")) {
         /* EffectPcxMess(pcx, screen, PCX_FADE, mess) — load a screen.hqr PCX
-           centred via Image_LoadCentered, then overlay the given dialog text-id
+           where Image_LoadFitted puts it, then overlay the given dialog text-id
            from the currently-loaded dialog bank. Same Dial_Letterbox path as
            SlideShow / scripted LM_PCX_MESS_OBJ scenes; usable on standard
            retail data (screen.hqr is present everywhere).
@@ -773,7 +977,7 @@ static void cmd_ui_dispatch(int argc, const char *argv[]) {
         /* Controls-remapping screen (keyboard). Config_MainCapture loads the
            menu PCX into Screen (the background MenuConfig normally inherits
            from its Main Menu → Options → Controls invocation chain), arms a
-           one-shot SavePNG, and calls MenuConfig directly. */
+           one-shot Control_ScreenshotTo, and calls MenuConfig directly. */
         Config_MainCapture(argv[2]);
         Console_Print("ui config -> %s", argv[2]);
         return;
@@ -848,7 +1052,7 @@ static void cmd_ui_dispatch(int argc, const char *argv[]) {
         /* DoFoundObj(numvar) opens the found-object cinematic: 3D rotation
            of the discovered item alongside a typewriter dialogue.  numvar
            is the TabInv slot index (e.g. FLAG_BALLE_MAGIQUE).
-           DoFoundObj_RequestCapture arms a one-shot SavePNG that fires
+           DoFoundObj_RequestCapture arms a one-shot frame write that fires
            after the countdown elapses; the hook sets flag=2 so the modal's
            while-loop exits cleanly. */
         S32 numvar = (S32)atoi(argv[2]);
@@ -982,6 +1186,7 @@ static void cmd_playvideo(int argc, const char *argv[]) {
         Console_Print("playvideo: no framebuffer");
         return;
     }
+    const U32 savedW = ModeDesiredX, savedH = ModeDesiredY;
     const U32 bufSize = (U32)(ModeDesiredX * ModeDesiredY);
     U8 *savedLog = (U8 *)malloc(bufSize);
     if (!savedLog) {
@@ -991,7 +1196,10 @@ static void cmd_playvideo(int argc, const char *argv[]) {
     memcpy(savedLog, Log, bufSize);
     Console_Close();
     PlayAcf(argv[1]);
-    memcpy(Log, savedLog, bufSize);
+    /* The render size may have changed while the video played: the snapshot is
+       then of the old size, and the next frame is drawn whole anyway. */
+    if (ModeDesiredX == savedW && ModeDesiredY == savedH)
+        memcpy(Log, savedLog, bufSize);
     free(savedLog);
     FadeToPal(PtrPal); // PtrPal is unchanged by a bare PlayAcf; fade the screen back in
     Console_Print("Playing video: %s", argv[1]);
@@ -1398,6 +1606,8 @@ static void cmd_exit(int argc, const char *argv[]) {
     (void)argc;
     (void)argv;
     /* Immediate clean exit requested from console. */
+    if (Control_ScreenshotsMissing() > 0)
+        TheEnd(PROGRAM_FAIL, "Exit from console: a screenshot was not written");
     TheEnd(PROGRAM_OK, "Exit from console");
 }
 
@@ -1436,9 +1646,6 @@ static void cmd_listsaves(int argc, const char *argv[]) {
     char pathname[ADELINE_MAX_PATH];
     struct dirent *file;
     DIR *dir;
-    S32 handle;
-    U8 wbyte;
-    S32 wlong;
     char playername[MAX_SIZE_PLAYER_NAME + 1];
     S32 nb = 0;
 
@@ -1458,18 +1665,10 @@ static void cmd_listsaves(int argc, const char *argv[]) {
         if (ade_strcasestr(pathname, AUTOSAVE_FILENAME) != NULL || ade_strcasestr(pathname, CURRENTSAVE_FILENAME) != NULL)
             continue;
         GetSavePath(pathname, ADELINE_MAX_PATH, file->d_name);
-        handle = OpenRead(pathname);
-        if (!handle)
+        if (!ReadSaveName(pathname, playername)) {
+            Console_Print("  %s (damaged)", file->d_name);
             continue;
-        Read(handle, &wbyte, 1);
-        Read(handle, &wlong, sizeof(wlong));
-        S32 i = 0;
-        do {
-            Read(handle, &wbyte, 1);
-            playername[i++] = (char)wbyte;
-        } while (wbyte != 0 && i < (S32)(sizeof(playername) - 1));
-        playername[i] = '\0';
-        Close(handle);
+        }
         Console_Print("  %s", playername[0] ? playername : file->d_name);
         nb++;
     }
@@ -1549,11 +1748,7 @@ static void res_do_switch(U32 newW, U32 newH) {
         Console_Print("%s", why);
         return;
     }
-    /* Revert has to put back what the player had chosen. ModeDesiredX/Y is
-       whatever the current scene renders at, which in an interior is smaller
-       than the choice. */
-    U32 prevW = 0, prevH = 0;
-    Res_BaseDimensions(&prevW, &prevH);
+    const U32 prevW = ModeDesiredX, prevH = ModeDesiredY;
     if (!Res_Switch(newW, newH)) {
         Console_Print("resolution: switch to %ux%u failed (see log).", newW, newH);
         return;
@@ -1715,8 +1910,11 @@ static void cmd_resolution(int argc, const char *argv[]) {
 
 /* settings_before [prefix]: set every setting whose console name starts with
    prefix to its value from before it existed (SETTINGS.H), and print each one.
-   No prefix sets them all. The camera fixtures run `settings_before cam_` to
-   measure from the Auto camera without its later behaviours. */
+   No prefix sets every row that has one, rows with no console name included: the
+   Auto camera goes off through FollowCamera, an lba2.cfg key only. The core's own
+   settings (the fixed timestep, the window) have none and keep their value. The
+   camera fixtures run `settings_before cam_` to measure from the Auto camera
+   without its later behaviours, which leaves it on. */
 static void cmd_settings_before(int argc, const char *argv[]) {
     const char *prefix = (argc >= 2) ? argv[1] : "";
     const size_t len = strlen(prefix);
@@ -1726,10 +1924,15 @@ static void cmd_settings_before(int argc, const char *argv[]) {
     for (t = 0; (table = ConfigFile_SettingTable(t, &count)) != NULL; t++) {
         for (i = 0; i < count; i++) {
             const T_SETTING *s = &table[i];
-            if (s->cvar == NULL || strncmp(s->cvar, prefix, len) != 0)
+            if (len > 0 && (s->cvar == NULL || strncmp(s->cvar, prefix, len) != 0))
                 continue;
             if (Settings_ApplyBefore(s)) {
-                Console_Print("%s = %d", s->cvar, (int)*s->value);
+                /* A row with no console name is said by its lba2.cfg key, marked so:
+                   typed, the key is not a command. */
+                if (s->cvar)
+                    Console_Print("%s = %d", s->cvar, (int)*s->value);
+                else
+                    Console_Print("%s = %d (lba2.cfg)", s->key, (int)*s->value);
                 set++;
             }
         }
@@ -1766,6 +1969,34 @@ static void cmd_vsync(int argc, const char *argv[]) {
        than reporting a setting that will not survive the run. */
     Console_Print("Vsync: %s", DisplayVSync ? "ON" : "OFF");
     if (!WriteConfigValue("VSync", DisplayVSync)) {
+        Console_Print("(this run only: could not write cfg)");
+    }
+}
+
+/* renderer [software|opengl|sdl3gpu]: switch the live renderer, and store the
+   choice in lba2.cfg at once, as vsync does: a run that never exits cleanly (an
+   Android swipe-away) keeps it. */
+static void cmd_renderer(int argc, const char *argv[]) {
+    if (argc < 2) {
+        Console_Print("Renderer: %s", GpuRenderer_BackendName(GpuRenderer_ActiveBackend()));
+        Console_Print("Usage: renderer <software|opengl|sdl3gpu>");
+        return;
+    }
+    GpuRendererBackendId id;
+    if (!strcasecmp(argv[1], "software")) {
+        id = GPU_RENDERER_BACKEND_NONE;
+    } else if (!strcasecmp(argv[1], "opengl")) {
+        id = GPU_RENDERER_BACKEND_OPENGL;
+    } else if (!strcasecmp(argv[1], "sdl3gpu")) {
+        id = GPU_RENDERER_BACKEND_SDL3GPU;
+    } else {
+        Console_Print("renderer: bad arg '%s' (use software|opengl|sdl3gpu).", argv[1]);
+        return;
+    }
+    const S32 ok = Renderer_ApplyChoice(id);
+    Console_Print("Renderer: %s%s", GpuRenderer_BackendName(GpuRenderer_ActiveBackend()),
+                  ok ? "" : " (the one asked for could not start)");
+    if (!WriteConfigValue("Renderer", DisplayRenderer)) {
         Console_Print("(this run only: could not write cfg)");
     }
 }
@@ -1854,6 +2085,31 @@ static void cmd_teleport(int argc, const char *argv[]) {
     }
 
     Console_Print("Usage: teleport <x> <y> <z> [beta] | teleport actor <n>");
+}
+
+/* cinema [0|1]: read, or bring the cutscene bars in or out as a scene script's LM_CINEMA_MODE does
+   (GERELIFE.CPP), without the script: the bars over any scene, for a test of how they draw. */
+static void cmd_cinema(int argc, const char *argv[]) {
+    if (argc < 2) {
+        Console_Print("cinema = %d", (int)CinemaMode);
+        return;
+    }
+    const U8 num = atoi(argv[1]) ? 1 : 0;
+    /* (bars already in keep the script's value: above 1 it names the cube Esc goes to) */
+    if (num != (CinemaMode ? 1 : 0)) {
+        CinemaMode = num;
+        if (!num) {
+            FirstTime = AFF_ALL_FLIP;
+            DureeCycleCinema = BoundRegleTrois(1, 500, 39, ClipWindowYMin);
+        } else {
+            DureeCycleCinema = BoundRegleTrois(1, 500, 39, 39 - ClipWindowYMin);
+            ListVarGame[FLAG_ESC] = 0;
+        }
+        DebCycleCinema = ClipWindowYMin;
+        LastYCinema = ClipWindowYMin;
+        TimerCinema = TimerRefHR;
+    }
+    Console_Print("cinema = %d", (int)CinemaMode);
 }
 
 /* varcube <n> [value] / vargame <n> [value]: read or set a scene (cube) or game Life variable.
@@ -2131,6 +2387,44 @@ static void cmd_mouse(int argc, const char *argv[]) {
                   polls, buttons, (unsigned)Control_KeyPollCount());
 }
 
+/* Bound on one injected wheel turn, in notches: the accumulator it feeds holds 8 either way. */
+#define WHEEL_INJECT_MAX 8
+/* Bound on its delay, in polls: hours of play, and far from wrapping the poll clock. */
+#define WHEEL_DELAY_MAX 1000000
+
+/* wheel <notches> [delay] | wheel off: turn the mouse wheel, as a device does. Up is positive.
+   The turn lands on one poll, `delay` polls from now, so a menu walk can arm its turns together
+   with its keys. */
+static void cmd_wheel(int argc, const char *argv[]) {
+    if (argc < 2) {
+        Console_Print("Usage: wheel <notches> [delay] | wheel off");
+        Console_Print("Notches up are positive (-%d..%d). Delay in input polls, the clock `key` counts.",
+                      WHEEL_INJECT_MAX, WHEEL_INJECT_MAX);
+        return;
+    }
+    if (!strcasecmp(argv[1], "off")) {
+        Control_WheelClear();
+        Console_Print("wheel: cleared");
+        return;
+    }
+    long notches = 0, delay = 0;
+    if (!console_parse_signed(argv[1], &notches) || notches == 0 || notches < -WHEEL_INJECT_MAX ||
+        notches > WHEEL_INJECT_MAX) {
+        Console_Print("wheel: bad notches '%s' (want a non-zero integer, -%d..%d)", argv[1], WHEEL_INJECT_MAX,
+                      WHEEL_INJECT_MAX);
+        return;
+    }
+    if (argc >= 3 && (!console_parse_count(argv[2], &delay, 0) || delay > WHEEL_DELAY_MAX)) {
+        Console_Print("wheel: bad delay '%s' (want 0..%d polls)", argv[2], WHEEL_DELAY_MAX);
+        return;
+    }
+    if (!Control_WheelTurn((S32)notches, (U32)delay)) {
+        Console_Print("wheel: could not schedule (8 turns already waiting)");
+        return;
+    }
+    Console_Print("wheel: %ld notch(es) in %ld poll(s) (now %u)", notches, delay, (unsigned)Control_KeyPollCount());
+}
+
 /* stick <x> <y> [polls] | stick off: hold the gamepad right stick, in SDL axis units
    (-32767..32767, deadzone in JoystickDeadzone). Reports a pad present while it runs,
    because the analog camera asks before it reads the axes. The left stick is not here:
@@ -2173,6 +2467,54 @@ static void cmd_stick(int argc, const char *argv[]) {
                   (unsigned)Control_KeyPollCount());
 }
 
+/* devices: what the game thinks is plugged in, and the pretending that lets one machine
+   show the menus of another. `none` for a pad also silences a real one, as if it were
+   unplugged. */
+static void cmd_devices(int argc, const char *argv[]) {
+    if (argc == 2 && !strcasecmp(argv[1], "real")) {
+        Joystick_PretendOff();
+        Mouse_SetPretend(MOUSE_PRETEND_OFF);
+    } else if (argc == 3 && !strcasecmp(argv[1], "pad")) {
+        if (!strcasecmp(argv[2], "real")) {
+            Joystick_PretendOff();
+        } else {
+            int kind = 0;
+            while (kind < PLATFORM_GAMEPAD_KIND_COUNT &&
+                   strcasecmp(argv[2], Joystick_KindName((PlatformGamepadKind)kind)))
+                kind++;
+            if (kind == PLATFORM_GAMEPAD_KIND_COUNT) {
+                Console_Print("devices: no pad kind '%s' (want xbox, playstation, nintendo, other, none or real)",
+                              argv[2]);
+                return;
+            }
+            Joystick_Pretend((PlatformGamepadKind)kind);
+        }
+    } else if (argc == 3 && !strcasecmp(argv[1], "mouse")) {
+        if (!strcasecmp(argv[2], "real"))
+            Mouse_SetPretend(MOUSE_PRETEND_OFF);
+        else if (!strcasecmp(argv[2], "present"))
+            Mouse_SetPretend(MOUSE_PRETEND_PRESENT);
+        else if (!strcasecmp(argv[2], "none"))
+            Mouse_SetPretend(MOUSE_PRETEND_ABSENT);
+        else {
+            Console_Print("devices: no mouse answer '%s' (want present, none or real)", argv[2]);
+            return;
+        }
+    } else if (argc != 1) {
+        Console_Print("Usage: devices | devices pad <kind|none|real> | devices mouse <present|none|real> | devices real");
+        return;
+    }
+
+    Console_Print("devices: pad %s%s, mouse %s", Joystick_KindName(JoystickGetKind()),
+                  Joystick_IsPretending() ? " (pretend)" : "", Mouse_IsPresent() ? "present" : "none");
+    PlatformGamepadKind kind;
+    S32 inUse;
+    for (S32 i = 0; i < JoystickGetCount(); i++) {
+        const char *name = JoystickGetInfo(i, &kind, &inUse);
+        Console_Print("  %s: %s%s", Joystick_KindName(kind), name, inUse ? ", in use" : "");
+    }
+}
+
 /* inputflow [reset]: the per-boundary input counters (SYSTEM/INPUT_FLOW.H).
  *
  * One line per boundary, both sides of each, because the number that matters is
@@ -2197,6 +2539,37 @@ static void cmd_inputflow(int argc, const char *argv[]) {
     Console_Print("b3 input->sim: %u frame(s) with an edge, %u skipped, %u of those action edges",
                   (unsigned)InputFlow.FramesWithEdge, (unsigned)InputFlow.FramesWithEdgeSkipped,
                   (unsigned)InputFlow.ActionEdgesSkipped);
+}
+
+/* lightning [tenths]: the flash a script's LM_ECLAIR starts (GERELIFE.CPP), so the palette
+   strobe can be watched anywhere, at any frame rate, without a storm or the spell. */
+static void cmd_lightning(int argc, const char *argv[]) {
+    const char *why = console_avail_in_game_scene();
+    if (why) {
+        Console_Print("%s", why);
+        return;
+    }
+    long tenths = 10;
+    if (argc >= 2) {
+        char *end = NULL;
+        tenths = strtol(argv[1], &end, 10);
+        if (end == argv[1] || *end != '\0')
+            tenths = 0;
+    }
+    if (tenths < 1 || tenths > 255) {
+        Console_Print("Usage: lightning [tenths], 1 to 255 (a script's range)");
+        return;
+    }
+    /* Reusing a running flash's slot zeroes its Info while the flash palette may be up,
+       and a short flash can then end without restoring the palette: end it first. */
+    ClearFoudre();
+    const S32 n = InitIncrustDisp(INCRUST_ECLAIR, 0, 0, 0, 0, 0, 1);
+    if (n == -1) {
+        Console_Print("No free overlay slot for the flash.");
+        return;
+    }
+    ListIncrustDisp[n].TimerEnd = TimerRefHR + tenths * 100;
+    Console_Print("lightning: %d.%d s", (int)(tenths / 10), (int)(tenths % 10));
 }
 
 /* skipmodals <0|1>: abort dialogue modals immediately so a headless run does not hang on a
@@ -2460,7 +2833,8 @@ static void cmd_key(int argc, const char *argv[]) {
     if (argc < 2) {
         Console_Print("Usage: key <name|scancode> [polls] [delay] | key off");
         Console_Print("Names: esc menus enter space action up down left right tab end delete");
-        Console_Print("       pad-start pad-a pad-b pad-x pad-y (or a raw scancode)");
+        Console_Print("       pad-start pad-a pad-b pad-x pad-y, or any key by its lba2.cfg name");
+        Console_Print("       (h, key_1, f5, kp_plus, lshift, pad_lstick_up) or raw scancode");
         Console_Print("Polls are keyboard samples, not frames, so this reaches modals; `input` does not.");
         return;
     }
@@ -2506,6 +2880,15 @@ void Console_RegisterAll(void) {
        It offers each typed verb here first and dispatches its own table only if
        nothing claims it. */
     Console_SetVerbClaim(TryExecuteCheatByName);
+
+    /* `exec <name>` reads from the user folder, where autoexec.cfg lives. */
+    {
+        char userDir[ADELINE_MAX_PATH];
+        GetDefaultUserDir(userDir);
+        Console_ScriptSetDirectory(userDir);
+    }
+    Console_ScriptRegister();
+    ConfigFile_InstallScriptOverlay();
 
     Console_RegisterCommandEx("cube", cmd_cube, "Go to cube N (e.g. cube 5)", "cube <number>",
                               "Any state; closes console. Cube change applies next frame.");
@@ -2554,10 +2937,31 @@ void Console_RegisterAll(void) {
     Console_RegisterCommandEx("listsaves", cmd_listsaves, "List save games (names)", "(no args)", "Reads save/ directory.");
     Console_RegisterCommandEx("listbugs", cmd_listbugs, "List bug saves in bugs directory", "(no args)", "Reads bugs/ directory.");
     Console_RegisterCommandEx("timer", cmd_timer, "Advance timer by N ms (default 200)", "timer [ms]", "Advances high-res timer.");
+    Console_RegisterCommandEx("freeze", cmd_freeze, "Stop the game on this frame, still drawing it",
+                              "freeze [0|1]",
+                              "1 stops the simulation and holds the clock; the scene is drawn "
+                              "whole every frame, the same each time, so captures under each "
+                              "renderer show one moment. 0 carries on from it. No argument shows "
+                              "the state. Not saved.");
+    Console_RegisterCommandEx("hide", cmd_hide, "Leave part of the scene out of the frame",
+                              "hide obj|extra|flow <n|all> [0|1] | hide shadow|rain [0|1] | hide none",
+                              "With freeze, compare a frame with and without one part to see the "
+                              "pixels it owns. A hidden object or extra loses its shadow too. "
+                              "scenelist names the numbers. No argument lists what is hidden. Not saved.");
+    Console_RegisterCommandEx("scenelist", cmd_scenelist, "What the last frame drew, in sort order",
+                              "(no args)",
+                              "Objects, extras and particle flows the last frame put in its sort, "
+                              "with body and position, so `hide` can name them.");
+    Console_RegisterCommandEx("spawn", cmd_spawn, "Put a particle flow or a sprite next to an object",
+                              "flow|extra <n> on <obj> | at <x> <y> <z> [behind <d>] [aside <d>] [up <d>] [age <ms>]",
+                              "behind and aside are from the camera, outdoors; a flow starts age ms ago "
+                              "(default 500), so a frozen frame shows it in flight; an extra holds "
+                              "one sprite.");
     Console_RegisterCommandEx("status", cmd_status, "Print island, cube, chapter, objs, FPS, pos", "(no args)",
                               "Snapshot of current game state.");
-    Console_RegisterCommandEx("screenshot", cmd_screenshot, "Save next frame as PNG (no console)", "(no args)",
-                              "PNG under shoot/; console closes first.");
+    Console_RegisterCommandEx("screenshot", cmd_screenshot, "Save next frame as PNG (no console)", "[path]",
+                              "PNG under shoot/, or at path; console closes first. The reply says it "
+                              "is queued; \"Screenshot saved\" follows once the file is there.");
 #ifdef ENABLE_POLY_RECORDING
     Console_RegisterCommandEx("polyrec", cmd_polyrec, "Record the next frame's polygon draw calls",
                               "polyrec [path]",
@@ -2571,6 +2975,10 @@ void Console_RegisterAll(void) {
                               "under recordings/ and `play` takes the last one recorded. "
                               "`verbose` records every value the state digest mixes, so a "
                               "divergence names the field and not only the tick.");
+    Console_RegisterCommandEx("framedump", cmd_framedump, "Write every frame shown as a PNG",
+                              "framedump <folder> | framedump off",
+                              "Writes 00001.png, 00002.png and so on into a folder that exists, "
+                              "one for each frame shown: fades, menus and zooms too. Slow.");
     Console_RegisterCommandEx("dumpstate", cmd_dumpstate, "Write the engine state as JSON",
                               "dumpstate [path]",
                               "Same snapshot as --dump-state, on demand rather than once at exit. "
@@ -2580,29 +2988,37 @@ void Console_RegisterAll(void) {
                               "ui {inventory|holomap|menu-options|menu-advanced|menu-camera|menu-main|menu-main-options|config|slideshow} <path> | ui config-pad | ui holoplan <island> <path> | ui video <name> <path> | ui {dialog|found-object} <id> <path> | ui pcx-message <pcx-idx> <text-id> [<path>] [big|full|normal] | ui askchoice [--press <key>] <question-id> <choice-id>...",
                               "Composite verb for UI regression fixtures: opens a UI modal "
                               "with a deterministic auto-exit, writes the settled frame to <path> "
-                              "via SavePNG, then closes.  Compose with --load / --exec to drive "
-                              "headless captures of UI state.");
+                              "via Control_ScreenshotTo (Log; under a GPU backend, Log composed "
+                              "over the offscreen target), then closes.  Compose with --load / "
+                              "--exec to drive headless captures of UI state.");
     Console_RegisterCommandEx("savebug", cmd_savebug, "Save current game to bugs dir (optional name)", "savebug [name]",
                               "Requires in-game loaded cube (not during video); writes bugs/<name>.lba.");
     Console_RegisterCommandEx("resolution", cmd_resolution,
                               "Switch render resolution at runtime (no args = list)",
                               "resolution [<n> | WxH | native | --all]",
                               "No args lists recommended modes; <n> picks by index; WxH is arbitrary "
-                              "(W%8==0, range 320x200..1920x1024); native snaps to the current display; "
+                              "(W%8==0, range 640x480..1920x1080); native snaps to the current display; "
                               "--all expands the list with advanced modes. The switch applies to this "
                               "run only; lba2.cfg keeps the resolution the game boots at.");
 
     Console_RegisterCommandEx("settings_before", cmd_settings_before,
                               "Set settings to their value from before they existed",
                               "settings_before [prefix]",
-                              "Sets each setting named prefix* (all without one) to the value that "
-                              "switches its behaviour off. `settings_before cam_` is the Auto camera "
-                              "the camera fixtures measure from.");
+                              "Sets each setting named prefix* to the value that switches its "
+                              "behaviour off. Without a prefix it sets every setting, and the game is "
+                              "the original's. `settings_before cam_` is the Auto camera the camera "
+                              "fixtures measure from.");
 
     Console_RegisterCommandEx("vsync", cmd_vsync,
                               "Toggle vertical sync (no args = show state)",
                               "vsync [on|off|toggle]",
                               "Caps the frame rate to the display refresh. Persists to lba2.cfg (VSync key).");
+
+    Console_RegisterCommandEx("renderer", cmd_renderer,
+                              "Switch the renderer (no args = show the live one)",
+                              "renderer [software|opengl|sdl3gpu]",
+                              "Remakes the window for the renderer and starts it, falling back to "
+                              "software if it cannot start. Saved to lba2.cfg (Renderer key) at once.");
 
     Console_RegisterCommandEx("fixedtimestep", cmd_fixedtimestep,
                               "Throttle the sim to ~60 Hz so movement is frame-rate independent",
@@ -2619,6 +3035,8 @@ void Console_RegisterAll(void) {
                               "behaviour [0..13]", "0=Normal 1=Sportif 2=Aggressive 3=Discreet 4=Protopack. Routes through SetComportement.");
     Console_RegisterCommandEx("weapon", cmd_weapon, "Read/set hero active weapon",
                               "weapon [n]", "Sets the Weapon global (1=magic ball). Ammo/inventory may need vargame.");
+    Console_RegisterCommandEx("cinema", cmd_cinema, "Read/set the cutscene bars",
+                              "cinema [0|1]", "Brings the cutscene bars in (1) or out (0) as a scene script does.");
     Console_RegisterCommandEx("varcube", cmd_varcube, "Read/set a scene (cube) Life variable",
                               "varcube <n> [value]",
                               "Reads the cube var, or sets it with a value. Drives quest state.");
@@ -2653,12 +3071,19 @@ void Console_RegisterAll(void) {
                               "Logs island + from -> to cube on each ChangeCube, tracing the game's "
                               "cube-to-cube flow across a playthrough or the demo reel.");
     FollowCam_RegisterCommands();
+    Options_RegisterCommands();
     Console_RegisterCommandEx("inputflow", cmd_inputflow, "Per-boundary input flow counters",
                               "inputflow | inputflow reset",
                               "Counts the input signal on both sides of each layer it crosses and "
                               "reports the gap: events against polled state, polled state against "
                               "action bits, action edges against frames the simulation stepped.");
 
+    Console_RegisterCommandEx("devices", cmd_devices, "What is plugged in, or pretend otherwise",
+                              "devices | devices pad <kind|none|real> | devices mouse <present|none|real> | devices real",
+                              "Lists the gamepads connected, their kind (xbox, playstation, "
+                              "nintendo, other) and the one in use. With a kind the game answers "
+                              "as if that pad were connected, and a real pad plays as it; none "
+                              "hides the pad or the mouse. Until `real` or the game closes.");
     Console_RegisterCommandEx("stick", cmd_stick, "Hold the gamepad right stick",
                               "stick <x> <y> [polls] | stick off",
                               "SDL axis units (-32767..32767) held for N input polls, with a "
@@ -2673,6 +3098,11 @@ void Console_RegisterAll(void) {
                               "the analog camera through the mouse rather than past it, so a "
                               "session recording carries the motion. `camnudge` is the shortcut "
                               "straight to the nudge.");
+    Console_RegisterCommandEx("wheel", cmd_wheel, "Turn the mouse wheel, as a device does",
+                              "wheel <notches> [delay] | wheel off",
+                              "Notches into the accumulator a wheel event feeds (up is positive), "
+                              "on one input poll `delay` polls from now. Several turns may wait at "
+                              "once, so a menu walk arms them with its keys.");
     Console_RegisterCommandEx("camnudge", cmd_camnudge, "Inject a manual camera nudge (stick/mouse stand-in)",
                               "camnudge <dBeta> [dAlpha] [frames]",
                               "Feeds the same per-frame nudge the gamepad right stick and the mouse "
@@ -2681,6 +3111,10 @@ void Console_RegisterAll(void) {
                               "skipmodals <0|1>",
                               "Aborts dialogue modals immediately so a headless run does not hang on a "
                               "give/talk dialog; the script continues past it.");
+    Console_RegisterCommandEx("lightning", cmd_lightning, "Flash the screen as a storm does",
+                              "lightning [tenths]",
+                              "Starts the lightning flash a scene script starts, for the given "
+                              "tenths of a second (default 10). The flash only, no sound.");
     Console_RegisterCommandEx("input", cmd_input, "Inject hero input (drive movement/actions)",
                               "input <flags> [ticks] | input seq <t:flags:dur/...> | input fseq <f:flags:dur/...> | input trace <0|1> | input off",
                               "Holds input bits (up/down/left/right/action/search/throw/esquive/inventory/"
@@ -2734,6 +3168,8 @@ void Console_RegisterAll(void) {
      * registered from their settings tables, with ConfigFile_RegisterCvars. */
     FollowCam_RegisterCvars();
     RetailFix_RegisterCvars();
+    SceneKeep_RegisterCvars();
+    ExploitFix_RegisterCvars();
     ConfigFile_RegisterCvars();
     Audio_RegisterCvars();
 }

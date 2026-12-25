@@ -73,6 +73,7 @@ static void test_present_filter_and_surface_recreation() {
 
 static void test_window_frames_modes_and_lifetime() {
     ASSERT_TRUE(g_platform.capabilities.windowed);
+    ASSERT_TRUE(g_platform.capabilities.keyboard);
     ASSERT_TRUE(!g_platform.capabilities.transient_window_loss && !g_platform.capabilities.touch_overlay);
     ASSERT_TRUE(!g_platform.window.initialized());
     ASSERT_TRUE(g_platform.window.init("SDL2 conformance"));
@@ -290,6 +291,45 @@ static void test_event_payloads_and_borrowed_text() {
     }
     ASSERT_EQ_INT(SDL_DISABLE, SDL_ShowCursor(SDL_QUERY));
     g_platform.window.shutdown();
+}
+
+static void test_gamepad_kinds() {
+    static const struct {
+        const char *name;
+        uint16_t vendor, product;
+        PlatformGamepadKind kind;
+    } pads[] = {
+        {"Xbox Wireless Controller", 0x045e, 0x0b13, PLATFORM_GAMEPAD_KIND_XBOX},
+        {"Xbox 360 Controller", 0x045e, 0x028e, PLATFORM_GAMEPAD_KIND_XBOX},
+        {"PS4 Controller", 0x054c, 0x09cc, PLATFORM_GAMEPAD_KIND_PLAYSTATION},
+        {"DualSense Wireless Controller", 0x054c, 0x0ce6, PLATFORM_GAMEPAD_KIND_PLAYSTATION},
+        {"Wireless Gamepad", 0x057e, 0x2009, PLATFORM_GAMEPAD_KIND_NINTENDO},
+        {"8BitDo SN30 Pro", 0x2dc8, 0x6001, PLATFORM_GAMEPAD_KIND_OTHER},
+        {"USB pad", 0x0079, 0x0006, PLATFORM_GAMEPAD_KIND_OTHER},
+    };
+    ASSERT_TRUE(g_platform.input.init_gamepads());
+    for (size_t i = 0; i < sizeof(pads) / sizeof(pads[0]); ++i) {
+        SDL_VirtualJoystickDesc description = {};
+        description.version = SDL_VIRTUAL_JOYSTICK_DESC_VERSION;
+        description.type = SDL_JOYSTICK_TYPE_GAMECONTROLLER;
+        description.naxes = SDL_CONTROLLER_AXIS_MAX;
+        description.nbuttons = SDL_CONTROLLER_BUTTON_MAX;
+        description.vendor_id = pads[i].vendor;
+        description.product_id = pads[i].product;
+        description.name = pads[i].name;
+        const int index = SDL_JoystickAttachVirtualEx(&description);
+        ASSERT_TRUE(index >= 0);
+        if (index < 0)
+            continue;
+        PlatformGamepad *pad = g_platform.input.open_gamepad((uint32_t)SDL_JoystickGetDeviceInstanceID(index));
+        ASSERT_TRUE(pad != NULL);
+        ASSERT_EQ_INT(pads[i].kind, g_platform.input.gamepad_kind(pad));
+        if (pad)
+            g_platform.input.close_gamepad(pad);
+        SDL_JoystickDetachVirtual(index);
+    }
+    ASSERT_EQ_INT(PLATFORM_GAMEPAD_KIND_NONE, g_platform.input.gamepad_kind(NULL));
+    g_platform.input.shutdown_gamepads();
 }
 
 static void test_keyboard_and_gamepad_instance_ids() {
@@ -619,17 +659,31 @@ static void test_host_services_and_diagnostics() {
     Platform_SetLogOutput(NULL, NULL);
 }
 
+static void test_app_metadata_names_app_and_window_class() {
+    const char *name = SDL_GetHint(SDL_HINT_APP_NAME);
+    const char *windowClass = SDL_getenv("SDL_VIDEO_X11_WMCLASS");
+    ASSERT_TRUE(name != NULL && strcmp(name, "PAL fixture") == 0);
+    ASSERT_TRUE(windowClass != NULL && strcmp(windowClass, "pal-fixture") == 0);
+    /* A class already in the environment is the player's own. */
+    g_platform.system.set_app_metadata("PAL fixture", "1.2-fixture", "another-id");
+    windowClass = SDL_getenv("SDL_VIDEO_X11_WMCLASS");
+    ASSERT_TRUE(windowClass != NULL && strcmp(windowClass, "pal-fixture") == 0);
+}
+
 int main() {
     SDL_SetMainReady();
     SDL_SetHintWithPriority(SDL_HINT_VIDEODRIVER, "dummy", SDL_HINT_OVERRIDE);
     ASSERT_TRUE(strcmp(g_platform.name, "sdl2") == 0);
+    g_platform.system.set_app_metadata("PAL fixture", "1.2-fixture", "pal-fixture");
     ASSERT_TRUE(g_platform.system.set_headless());
     ASSERT_TRUE(g_platform.system.init());
     ASSERT_TRUE(g_platform.events.init());
+    RUN_TEST(test_app_metadata_names_app_and_window_class);
     RUN_TEST(test_window_frames_modes_and_lifetime);
     RUN_TEST(test_present_filter_and_surface_recreation);
     RUN_TEST(test_event_payloads_and_borrowed_text);
     RUN_TEST(test_keyboard_and_gamepad_instance_ids);
+    RUN_TEST(test_gamepad_kinds);
     RUN_TEST(test_translated_event_union_bytes);
     RUN_TEST(test_directory_parent_prefixes);
     RUN_TEST(test_existing_directory_needs_no_create_permission);

@@ -189,27 +189,22 @@ Pushing the tag auto-creates the GitHub Release: the five per-platform
 release workflows
 (`release-{linux-appimage,linux-tarball,macos,windows,android}.yml`)
 each fire on `push: tags: ['v*']`, attach their artifact, and trigger
-`softprops/action-gh-release@v2` which materialises the Release. No
+`softprops/action-gh-release@v3` which materialises the Release. No
 manual `gh release create` is needed.
 
-Two things still need maintainer action after the workflows finish:
+Two things are left once the workflows finish:
 
-**1. Replace the auto-generated body with the CHANGELOG section.** The
-per-platform workflows each set `generate_release_notes: true`, which
-re-appends the PR-title dump on every run, so the body lands duplicated
-several times over and has to be replaced wholesale. Don't expect one
-copy per workflow: the runs interleave, and v0.12.0's five runs left
-four copies (a 54 KB body against the 30 KB the CHANGELOG section
-actually needs)
-([#153](https://github.com/LBALab/lba2-classic-community/issues/153);
-until that lands, dedup is a manual step). Extract the
-`## [<version>]` section from `CHANGELOG.md`, wrap it in a short
-header + Full Changelog footer, un-wrap to single-line bullets, and
-publish via `gh release edit --notes-file`.
+**1. Check the body.** The per-platform workflows each set
+`generate_release_notes: true`. Each run replaces the generated notes
+rather than appending to them, so the body holds one copy of the PR-title
+list (releases up to v0.13.2 held several, see
+[#153](https://github.com/LBALab/lba2-classic-community/issues/153)).
 
-The extraction, un-wrap script, and wrapper template are in
-[docs/RELEASE_TEMPLATES.md](RELEASE_TEMPLATES.md). Worked example:
-the v0.10.0 body —
+Replacing it with the `## [<version>]` section of `CHANGELOG.md` is
+optional. If you do, re-running any platform's release job afterwards
+puts the generated notes back. The extraction, un-wrap script and wrapper
+template are in [docs/RELEASE_TEMPLATES.md](RELEASE_TEMPLATES.md); publish
+with `gh release edit --notes-file`. Worked example: the v0.10.0 body —
 <https://github.com/LBALab/lba2-classic-community/releases/tag/v0.10.0>.
 
 **2. Run the [post-release smoke test](#post-release-smoke-test)**
@@ -249,6 +244,10 @@ invisible until someone hits it:
 - **The `.zsync` still describes the AppImage beside it** (name, length,
   SHA-1). If they drift, self-update quietly stops working for everyone who
   already has the file, and nothing else here would notice.
+- **The AppImage's binary names the commit its tag points at.** Logs and crash
+  blocks identify the source by it, and `--version` does not print it. Only the
+  AppImage of the host's own architecture can be opened, so the build workflow
+  checks both.
 
 The other three platforms are checked as far as a Linux host reaches:
 
@@ -347,6 +346,13 @@ resolved version is suffixed with `-dirty`. So:
 | Dev clone with uncommitted changes | `0.9.0-dev-dirty` |
 | At a release commit (file says `0.9.0`) | `0.9.0` |
 
+The same step writes `LBA2_COMMIT_STRING`, the first 12 characters of the
+commit, which the boot banner and crash blocks name. It is git's `HEAD`;
+where git cannot tell, set `LBA2_BUILD_COMMIT` in the build's
+environment to the commit's hash, or it reads `unknown`. The AppImage workflow
+sets it, because its container has no git when the source is checked out and
+gets an archive with no `.git`.
+
 The maintainer bumps the `VERSION` file as part of cutting a release
 (see step 2 in the recipe above). After the bump-and-commit lands on
 `main`, `./lba2cc --version` reports the real semver.
@@ -360,11 +366,11 @@ configure time and every surface follows.
 
 | Cache variable             | Default                         | Used by                                                    |
 |----------------------------|---------------------------------|------------------------------------------------------------|
-| `LBA2_EXECUTABLE_NAME`     | `lba2cc`                        | binary name, `.desktop` `Exec=` / `StartupWMClass`         |
-| `LBA2_PRODUCT_NAME`        | `LBA2 Classic Community`        | window title (with version), `.desktop` `Name`, AppImage   |
+| `LBA2_EXECUTABLE_NAME`     | `lba2cc`                        | binary name, `.desktop` `Exec=`                            |
+| `LBA2_PRODUCT_NAME`        | `LBA2 Classic Community`        | window title (with version), app name given to the desktop (audio mixer), `.desktop` `Name`, AppImage |
 | `LBA2_PRODUCT_NAME_DEMO`   | `LBA2 Twinsen's Odyssey Demo`   | window title when built with `-DDEMO`                      |
 | `LBA2_PRODUCT_DESCRIPTION` | (one-line fork description)     | `.desktop` `Comment`, AppStream `<summary>`                |
-| `LBA2_DESKTOP_ID`          | `lba2cc`                        | `.desktop` filename stem and `Icon=` value                 |
+| `LBA2_DESKTOP_ID`          | `lba2cc`                        | `.desktop` filename stem, `Icon=` and `StartupWMClass=`; the window's app ID |
 | `LBA2_BUNDLE_IDENTIFIER`   | `org.lbalab.lba2cc`             | macOS bundle ID, AppStream component ID and filename       |
 
 Example — produce an alternate-branded build:
@@ -381,6 +387,12 @@ binary lands at `build/SOURCES/lba2-anniv`, and the generated
 `build/packaging/lba2cc.desktop` carries the matching `Name=` and
 `Exec=` entries. The AppImage script (`scripts/packaging/make-appimage.sh`)
 sources `build/packaging/appimage_env.sh` so its outputs follow too.
+
+On Linux the window's app ID (`app_id` on Wayland, the class in `WM_CLASS`
+on X11) is `LBA2_DESKTOP_ID`, whatever the binary is called. A desktop
+looks for the `.desktop` file of that name to pick the dock or taskbar
+icon, so the one variable names both. A build that should sit beside the
+regular one as a separate app needs its own `LBA2_DESKTOP_ID`.
 
 The same variables generate `build/packaging/<bundle-id>.metainfo.xml`,
 the AppStream description of the app. `make-appimage.sh` installs it to
@@ -448,7 +460,7 @@ platform fires first, and adding a new platform is a copy-and-fill exercise:
 | **Triggers** | `push: tags: ['v*']` + `workflow_dispatch:`. Tags do real releases; dispatch is for validation runs. |
 | **Job structure** | Two jobs: `build` (matrix, even if 1×1) → `release`. The `build` job is a `uses:` call into `.github/workflows/reusable-build-<platform>.yml` — all toolchain setup, configure, build, and bundle steps live there so `release-latest.yml` can share them. Reusables live at the top level of `.github/workflows/`; GitHub Actions rejects `workflow_call` files in subdirectories. `fail-fast: false` so one arch failing doesn't drop others. |
 | **Artifact handoff** | Reusable build legs use `actions/upload-artifact@v7` with `name: <artifact-prefix>-<arch>`, where `artifact-prefix` is a workflow input. Tag callers leave it at the default (`AppImage`, `LinuxTarball`, `Windows`, `macOS`, `Android`); `release-latest.yml` overrides to `latest-*`. The release job downloads via `pattern: '<prefix>-*' merge-multiple: true`. |
-| **Release upload** | `softprops/action-gh-release@v2` with `generate_release_notes: true`. Asset attach is idempotent across the four per-tag workflows; body is **not** — the action appends the regenerated notes on every run, so the body lands duplicated 4× and is replaced post-tag by the CHANGELOG extraction in [Drafting the release](#drafting-the-release). Tracked as [#153](https://github.com/LBALab/lba2-classic-community/issues/153). |
+| **Release upload** | `softprops/action-gh-release@v3` with `generate_release_notes: true`. Asset attach and the generated body are both idempotent across the per-tag workflows: each run replaces the generated notes, so the body holds one copy. See [Drafting the release](#drafting-the-release). |
 | **Tag-only upload** | Release job is gated by `if: startsWith(github.ref, 'refs/tags/')`. `workflow_dispatch` produces downloadable artifacts via the build job's upload step but does not touch the Releases page (avoids creating a "release" named after a branch). |
 | **Artifact naming** | `<exe>-<version>-<platform>-<arch>.<ext>`, e.g. `lba2cc-0.11.0-windows-x64.zip`, `lba2cc-0.11.0-linux-x86_64.tar.gz`, `lba2cc-0.11.0-macos-universal.dmg`, `lba2cc-0.11.0-android-arm64-v8a.apk`. The AppImage's platform label is `anylinux` (`lba2cc-0.11.0-anylinux-x86_64.AppImage`) and it ships a `.zsync` companion alongside it for delta self-update. Each artifact self-updates within its own channel: the tag field in `gh-releases-zsync` is a reserved keyword rather than a tag name, so tagged AppImages carry `latest` ("newest non-prerelease") and rolling ones carry `latest-pre` ("newest prerelease"). See [Rolling latest pre-release](#rolling-latest-pre-release) for why the rolling build cannot be left on the default. |
 | **Version source** | `build/VERSION.txt`, generated by `cmake/git_version.cmake` from the canonical `VERSION` file. Read once after configure. |
@@ -730,7 +742,7 @@ script + a reusable build workflow + a thin caller + one matrix leg in
    `on: push: tags: ['v*'] + workflow_dispatch`, a `build` job that just
    `uses:` the reusable, and a `release` job gated by
    `if: startsWith(github.ref, 'refs/tags/')` that downloads via
-   `pattern: '<Platform>-*'` and runs `softprops/action-gh-release@v2`
+   `pattern: '<Platform>-*'` and runs `softprops/action-gh-release@v3`
    with the artifact's glob and `*-symbols.tar.xz`.
    ~25 lines total — `release-windows.yml` is the cleanest example.
 
@@ -797,6 +809,8 @@ The rolling release also includes Nintendo Switch homebrew as `lba2cc-switch.zip
 PlayStation Vita homebrew follows the same rolling-only policy as `lba2cc-vita.vpk`, without retail data. [The Vita workflow](../.github/workflows/vita.yml) supplies the `latest-vita` package artifact; matching debug ELF, executable-deployment files and logs remain separate from release assets. [VITA.md](VITA.md) covers VPK installation, FTP/companion deployment and the hardware checks still required.
 
 The experimental Xbox build ships the same way, rolling only, as `lba2cc-<version>-xbox-x64.appx` for a console in Developer Mode, installed through the Device Portal. [The Xbox workflow](../.github/workflows/xbox.yml) supplies the `latest-xbox` artifact. The package version is the build's version with the run number as its fourth part (`0.13.3.412` for `0.13.3-dev`), so each build installs over the last. It signs with the `UWP_SIGN_CERT` and `UWP_SIGN_KEY` repository secrets (PEM text, subject `CN=lba2cc-dev`), so every rolling build has the same publisher; without them it signs with a throwaway certificate. [XBOX.md](XBOX.md) is the install guide, with a web browser only; the release text links it. [XBOX_PLAN.md](plan/XBOX_PLAN.md) covers the packaging.
+
+The experimental iOS and iPadOS build ships rolling only too, as `lba2cc-<version>-ios.ipa`. [The iOS workflow](../.github/workflows/ios.yml) supplies the `latest-ios` artifact. Its build number (`CFBundleVersion`) is the run number, so a sideloading tool sees each build as an update; the version shown stays the build's version without its suffix (`0.14.0` for `0.14.0-dev`). The app is unsigned: the project has no Apple Developer account, so each player signs it with their own Apple ID through a sideloading tool. [IOS.md](IOS.md) is the guide; the release text links it.
 
 **Read the name, not the timestamp.** A release's `published_at` is stamped
 once, when it is first published; updating a release in place never advances

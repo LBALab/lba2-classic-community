@@ -30,9 +30,16 @@ static U16 *zbuffer = NULL;
 static U32 fb_size = 0;
 static U32 zb_size = 0;
 
+/* The size comes from the recording's header. Width is a U16 there, so bounding the height by the
+ * engine's own limit keeps width * height * 2 well inside a U32. */
 static int allocate_buffers(U32 width, U32 height) {
+    if (width == 0 || height == 0 || height > ADELINE_MAX_Y_RES) {
+        fprintf(stderr, "ERROR: Recording has an unusable screen size (%u x %u)\n", width,
+                height);
+        return -1;
+    }
     fb_size = width * height; /* 8-bit indexed color */
-    zb_size = width * height * sizeof(U16);
+    zb_size = fb_size * (U32)sizeof(U16);
 
     framebuffer = (U8 *)calloc(1, fb_size);
     zbuffer = (U16 *)malloc(zb_size);

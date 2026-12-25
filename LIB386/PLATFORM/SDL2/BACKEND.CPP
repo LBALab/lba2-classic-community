@@ -15,6 +15,12 @@ void SDLCALL LogOutput(void *, int, SDL_LogPriority priority, const char *messag
     if (s_log)
         s_log(s_logUserdata, level, message);
 }
+/* SDL2 takes the window class from the environment alone, on Wayland too when its own
+   variable is unset. A value the player set stays. */
+void AppMetadata(const char *name, const char *, const char *identifier) {
+    SDL_SetHint(SDL_HINT_APP_NAME, name);
+    SDL_setenv("SDL_VIDEO_X11_WMCLASS", identifier, 0);
+}
 bool Init() {
     SDL_SetMainReady();
     return SDL_Init(0) == 0;
@@ -31,6 +37,11 @@ bool Headless() {
     if (driver && SDL_strcmp(driver, "dummy") == 0)
         return true;
     SDL_SetError("Unable to select dummy video driver");
+    return false;
+}
+/* --headless-gpu keeps a hidden window for a GPU renderer, and SDL2 has none. */
+bool NoHiddenWindow() {
+    SDL_SetError("The SDL2 platform has no GPU renderer to run in a hidden window");
     return false;
 }
 uint64_t ThreadID() { return (uint64_t)SDL_ThreadID(); }
@@ -112,6 +123,34 @@ PlatformGamepad *OpenGamepad(uint32_t id) {
 }
 void CloseGamepad(PlatformGamepad *pad) { SDL_GameControllerClose((SDL_GameController *)pad); }
 const char *GamepadName(PlatformGamepad *pad) { return SDL_GameControllerName((SDL_GameController *)pad); }
+PlatformGamepadKind GamepadKind(PlatformGamepad *pad) {
+    if (!pad)
+        return PLATFORM_GAMEPAD_KIND_NONE;
+    switch (SDL_GameControllerGetType((SDL_GameController *)pad)) {
+    case SDL_CONTROLLER_TYPE_XBOX360:
+    case SDL_CONTROLLER_TYPE_XBOXONE:
+        return PLATFORM_GAMEPAD_KIND_XBOX;
+    case SDL_CONTROLLER_TYPE_PS3:
+    case SDL_CONTROLLER_TYPE_PS4:
+    case SDL_CONTROLLER_TYPE_PS5:
+        return PLATFORM_GAMEPAD_KIND_PLAYSTATION;
+    case SDL_CONTROLLER_TYPE_NINTENDO_SWITCH_PRO:
+    case SDL_CONTROLLER_TYPE_NINTENDO_SWITCH_JOYCON_LEFT:
+    case SDL_CONTROLLER_TYPE_NINTENDO_SWITCH_JOYCON_RIGHT:
+    case SDL_CONTROLLER_TYPE_NINTENDO_SWITCH_JOYCON_PAIR:
+        return PLATFORM_GAMEPAD_KIND_NINTENDO;
+    default:
+        break;
+    }
+    /* A console's own controls carry no USB id for SDL to know them by. */
+#if defined(__SWITCH__)
+    return PLATFORM_GAMEPAD_KIND_NINTENDO;
+#elif defined(__vita__)
+    return PLATFORM_GAMEPAD_KIND_PLAYSTATION;
+#else
+    return PLATFORM_GAMEPAD_KIND_OTHER;
+#endif
+}
 bool Button(PlatformGamepad *pad, PlatformGamepadButton button) {
     if (button < 0 || button >= PLATFORM_GAMEPAD_BUTTON_COUNT) {
         SDL_SetError("Invalid gamepad button %d", (int)button);
@@ -193,15 +232,19 @@ PlatformInterface Interface() {
     PlatformInterface api = {};
     api.name = "sdl2";
     api.capabilities.windowed = true;
+    api.capabilities.keyboard = true;
 #ifdef __vita__
     api.capabilities.touch_recenter = true;
 #endif
 #if defined(__SWITCH__) || defined(__vita__)
     api.capabilities.windowed = false;
+    api.capabilities.keyboard = false;
 #endif
+    api.system.set_app_metadata = AppMetadata;
     api.system.init = Init;
     api.system.shutdown = Shutdown;
     api.system.set_headless = Headless;
+    api.system.set_hidden_window = NoHiddenWindow;
     api.system.get_error = SDL_GetError;
     api.system.clear_error = SDL_ClearError;
     api.system.ticks_ms = Ticks;
@@ -257,6 +300,8 @@ PlatformInterface Interface() {
     api.input.open_gamepad = OpenGamepad;
     api.input.close_gamepad = CloseGamepad;
     api.input.gamepad_name = GamepadName;
+    api.input.gamepad_kind = GamepadKind;
+    api.input.gamepad_buttons_by_label = SDL_GetHintBoolean(SDL_HINT_GAMECONTROLLER_USE_BUTTON_LABELS, SDL_TRUE) == SDL_TRUE;
     api.input.gamepad_button = Button;
     api.input.gamepad_axis = Axis;
     api.host.base_path = BasePath;

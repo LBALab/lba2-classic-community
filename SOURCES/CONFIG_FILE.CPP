@@ -1,21 +1,32 @@
 #include "C_EXTERN.H"
 
 #include "CONFIG_FILE.H"
+#include "CONFIG_OVERLAY.H"         /* autoexec.cfg: settings for the run only */
+#include "CONSOLE/CONSOLE_SCRIPT.H" /* the line hook that feeds it */
 #include "SETTINGS.H"
 #include "CONSOLE/CONSOLE.H" /* Console_SetToggleScancode */
 #include "CONTROL.H"         /* Control_Has* / Control_Get*: the per-run overrides */
 #include "DIRECTORIES.H"     /* the cfg's path */
 #include "DISTRIB.H"         /* Distrib_* : the release the data says it is */
+#include "EXPLOITFIX.H"      /* fix_exploits */
 #include "FOLLOWCAM.H"       /* the Auto camera's settings */
 #include "FOLLOWCAM_CFG.H"   /* and their defaults */
-#include "GAMEMENU.H"        /* SetDetailLevel */
-#include "INPUT.H"           /* Read/WriteInputConfig, Read/WriteGamepadConfig */
-#include "JOYSTICK.H"        /* JoystickDeadzone */
-#include "MOUSE_CAPTURE.H"   /* MouseConfine */
+#include "GAMEMENU.H"        /* SetDetailLevel, MenuSystemChoice */
+#include "GAMEMENU_MOUSE.H"  /* MenuMouse_Changed */
+#include "KEY_NAMES.H"
+#include "INPUT.H"         /* Read/WriteInputConfig, Read/WriteGamepadConfig, ReadConfigKey */
+#include "JOYSTICK.H"      /* JoystickDeadzone */
+#include "MOUSE_CAPTURE.H" /* MouseConfine */
 #include "RES_SWITCH.H"
 #include "RETAILFIX.H"         /* the retail fixes' settings */
+#include "SCENEKEEP.H"         /* scene_keep (#538) */
+#include "EXTFOV.H"            /* ExteriorFov and ExtFov_Changed, the exterior view's row */
+#include "IMAGE_LOAD.H"        /* PictureSize, the dialogue pictures' row */
+#include "ISOVIEW.H"           /* InteriorView and IsoView_Changed, the interior view's row */
 #include <PLATFORM/PLATFORM.H> /* PLATFORM_FILTER_*, and why a mode was refused */
 #include <POLYGON/POLYFILT.H>  /* PolyTexFilter / EnvTexFilter */
+#include "RENDER_SWITCH.H"
+#include <GPU/RENDER_GL.H> /* DisplayTexFilter / RenderQuality (GPU renderer flags) */
 #include <SVGA/SCREEN.H>
 #include <SYSTEM/KEYBOARD_KEYS.H> /* K_F12, the console toggle default */
 #include <SYSTEM/LOG.H>
@@ -57,6 +68,8 @@ static S32 StoredFixedTimestep = 16;
 static S32 StoredLanguage = 0;
 static S32 StoredVSync = TRUE;
 
+static void NoteHandKeys(void);
+
 /* Where the live value came from, for the four rows a per-run override can force.
    Only those need it: the rule a source decides is what a forced run leaves
    behind, and a row no flag touches keeps its value either way. */
@@ -76,6 +89,9 @@ static T_SETTING_SOURCE SourceVSync = SETTING_FROM_DEFAULT;
    one does. Accepted trade for not growing the cvar API. */
 void ConfigFile_NoteBootLanguage(S32 language) {
     StoredLanguage = language;
+    /* Again, now that InitLanguage has read the two languages and turned the
+       subtitles on for a copy with no speech. */
+    NoteHandKeys();
 }
 
 /* -1 when the run was not given the flag, which is what Settings_ValueToPersist wants. */
@@ -118,6 +134,11 @@ S32 ConfigFile_PresentFilterInUse(void) {
     return PresentFilterInUse;
 }
 
+/* The window follows a runtime write, as it does the menus' Fullscreen row. */
+static void ApplyDisplayFullScreen(S32 on) {
+    SetWindowFullscreen(on != FALSE);
+}
+
 /* MainLoop derives Shadow, RainEnable and the sea and horizon from DetailLevel on
    entry, so a value set after that, by a replay borrowing the recording's, only
    counts once they are derived again. RainEnable matters to a replay: rain draws
@@ -140,6 +161,58 @@ static S32 ParsePresentFilter(const char *text) {
     return -1;
 }
 
+/* A runtime RenderQuality write (the `quality` cvar, or any future surface that
+   goes through Settings_Apply) must reach the live backend at once, not at the
+   next boot: the GPU renderer holds its own copy of the scale and rebuilds its
+   target on change. The boot path applies its own value separately, since no
+   backend exists when the settings table is first read, and the hook is a
+   no-op then anyway (GpuRenderer_SetRenderQuality records nothing while the
+   renderer is inactive). */
+static void ApplyRenderQuality(S32 quality) {
+    const S32 wasActive = GpuRenderer_IsActive();
+    /* (a 3 is the 4x tier, as GpuRenderer_SetRenderQuality applies it: stored
+       as 4, so the cfg and the cvar say what the target is) */
+    if (quality == 3) {
+        RenderQuality = quality = 4;
+    }
+    GpuRenderer_SetRenderQuality((U32)quality);
+    /* The new target holds no scene: a still camera would show only the
+       bodies over black until it moved, so the next frame is drawn whole. */
+    if (GpuRenderer_IsActive())
+        Renderer_OweRedraw();
+    else if (wasActive) {
+        /* No target at any quality: the renderer stopped and put a software
+           window back, which is now what the display is. */
+        Renderer_NoteFellBack();
+    }
+}
+
+/* The GPU sampling changes how the terrain is drawn, and outdoors with the
+   camera still the terrain is not drawn again until the next whole frame: draw
+   it whole now, so the new sampling shows at once. */
+static void ApplyGpuTexFilter(S32 on) {
+    (void)on;
+    if (GpuRenderer_IsActive())
+        Renderer_OweRedraw();
+}
+
+/* A runtime Renderer write (the `gfx_renderer` cvar, More options' Graphics row)
+   switches the live renderer, as the `renderer` command does: Renderer_ApplyChoice
+   remakes the window for it and, when it cannot start, puts software back and
+   records 0, which is then what the row reads. Reading lba2.cfg does not come
+   here: the boot starts the stored choice itself (Renderer_InitBootBackend). */
+static void ApplyRenderer(S32 id) {
+    Renderer_ApplyChoice((GpuRendererBackendId)id);
+}
+
+/* GpuScene moves the room, sprites and HUD between Log and the target, so the
+   picture both hold describes the old setting: draw the next frame whole. */
+static void ApplyGpuScene(S32 on) {
+    (void)on;
+    if (GpuRenderer_IsActive())
+        Renderer_OweRedraw();
+}
+
 /* The boot and display settings, declared once. Row order is the cfg's key
  * order, which is user-visible: lba2.cfg is rewritten in this order.
  *
@@ -152,33 +225,131 @@ static S32 ParsePresentFilter(const char *text) {
  * shown, not what the simulation does. VSync and FixedTimestep are left out
  * because the header already carries them as `mode.vsync` and
  * `mode.fixed_timestep`, and Shadow because SetDetailLevel overwrites it at
- * MainLoop entry, so the recorded DetailLevel decides it. */
+ * MainLoop entry, so the recorded DetailLevel decides it.
+ *
+ * Shadow, AllCameras, DetailLevel and FullScreen are the 1997 game's own
+ * settings (its LBA2.CFG), so they have no value from before. FullScreen is the
+ * size movies play at, not the window. */
 static const T_SETTING BootSettings[] = {
-    {"Shadow", NULL, NULL, &Shadow, SETTING_RAW, 3, SETTING_MIN_NONE, SETTING_MAX_NONE, NULL, NULL, NULL, NULL, NULL,
-     SETTING_NOT_RECORDED},
-    {"AllCameras", NULL, NULL, &AllCameras, SETTING_RAW, TRUE, SETTING_MIN_NONE, SETTING_MAX_NONE, NULL, NULL, NULL},
+    {"Shadow", NULL, "gfx_shadow", &Shadow, SETTING_CLAMP, 3, 0, 3, NULL, NULL, NULL, NULL,
+     "Shadows: 0 none, 1 characters, 2 and objects thrown or dropped, 3 all. gfx_detail sets it again when it is "
+     "applied: on entering play, on leaving Options",
+     SETTING_NOT_RECORDED, SETTING_BEFORE_NONE},
+    /* Not a cam_ name: those are the Auto camera's, which are watched and not played, and
+       this decides whether a scene's scripted shots fire. */
+    {"AllCameras", NULL, "movie_camera", &AllCameras, SETTING_TRUTHY, TRUE, 0, 1, NULL, NULL, NULL, NULL,
+     "Movie camera: the scripted camera shots outdoors that a scene does not force (0 off, 1 on)", SETTING_RECORDED,
+     SETTING_BEFORE_NONE},
     /* User-facing name: "Auto camera" (menu/docs); the legacy spelling is read
-       so an existing cfg keeps working. The camera module owns its cvar. */
-    {"FollowCamera", "AutoCameraCenter", NULL, &FollowCamera, SETTING_OR_DEFAULT, FALSE, 0, 1, NULL, NULL, NULL},
-    {"DetailLevel", NULL, NULL, &DetailLevel, SETTING_CLAMP, MAX_DETAIL_LEVEL, 0, MAX_DETAIL_LEVEL, NULL, NULL,
-     ApplyDetailLevel},
-    {"FullScreen", NULL, NULL, &VideoFullScreen, SETTING_OR_DEFAULT, TRUE, 0, 1, NULL, NULL, NULL, NULL, NULL,
-     SETTING_NOT_RECORDED},
-    {"DisplayFullScreen", NULL, NULL, &DisplayFullScreen, SETTING_OR_DEFAULT, TRUE, 0, 1, NULL, NULL, NULL, NULL, NULL,
-     SETTING_NOT_RECORDED},
+       so an existing cfg keeps working. The camera module owns its cvar.
+       The value from before is on this row, not on cam_follow's: `settings_before`
+       with no prefix walks every row and turns the Auto camera off, while
+       `settings_before cam_` names console names only and leaves it on, as the
+       camera fixtures need. */
+    {"FollowCamera", "AutoCameraCenter", NULL, &FollowCamera, SETTING_OR_DEFAULT, FALSE, 0, 1, NULL, NULL, NULL,
+     NULL, NULL, SETTING_RECORDED, SETTING_BEFORE(FALSE)},
+    {"DetailLevel", NULL, "gfx_detail", &DetailLevel, SETTING_CLAMP, MAX_DETAIL_LEVEL, 0, MAX_DETAIL_LEVEL, NULL, NULL,
+     ApplyDetailLevel, NULL,
+     "Detail level: 0 no rain, animated sea or horizon, 1 horizon, 2 and rain, 3 and animated sea. Sets gfx_shadow",
+     SETTING_RECORDED, SETTING_BEFORE_NONE},
+    {"FullScreen", NULL, "gfx_movie_size", &VideoFullScreen, SETTING_OR_DEFAULT, TRUE, 0, 1, NULL, NULL, NULL, NULL,
+     "Size movies play at: 0 original size (centred), 1 fit to screen", SETTING_NOT_RECORDED, SETTING_BEFORE_NONE},
+    /* A window or the whole screen: how the platform shows the game, with
+       nothing to switch off. */
+    {"DisplayFullScreen", NULL, "gfx_fullscreen", &DisplayFullScreen, SETTING_OR_DEFAULT, TRUE, 0, 1, NULL, NULL,
+     ApplyDisplayFullScreen, NULL, "The window: 0 windowed, 1 fullscreen", SETTING_NOT_RECORDED, SETTING_BEFORE_NONE},
+    /* The renderer the player chose, a GpuRendererBackendId value (0 =
+       software). Boot reads it before InitGraphics via Renderer_LoadBootChoice.
+       A boot that cannot start it draws in software for that run and keeps the
+       choice: this row reads the stored value back over the fallback's 0, so
+       the next start tries it again (a driver update may have fixed it). A
+       runtime switch that cannot start records software, which is then what
+       the display shows. The live backend is GpuRenderer_ActiveBackend. A runtime
+       write switches the live renderer (ApplyRenderer). */
+    {"Renderer", NULL, "gfx_renderer", &DisplayRenderer, SETTING_OR_DEFAULT, GPU_RENDERER_BACKEND_NONE,
+     0, GPU_RENDERER_BACKEND_COUNT - 1, NULL, NULL, ApplyRenderer, NULL,
+     "The renderer (0 = software, 1 = OpenGL/ES, 2 = SDL3 GPU); one that cannot start puts software back",
+     SETTING_NOT_RECORDED, SETTING_BEFORE(GPU_RENDERER_BACKEND_NONE)},
+    /* The GPU CLUT/overlay sampling flag (the Display submenu's Bilinear row).
+       Boot keeps the GL renderer's original default (bilinear on); the software
+       rasterizer reads the separate TextureFilter key. It only tunes the GPU
+       renderers, which the renderer's value from before (software) leaves unread,
+       so it has none of its own. */
+    {"GpuTexFilter", NULL, "gpu_texfilter", &DisplayTexFilter, SETTING_OR_DEFAULT, TRUE, 0, 1,
+     NULL, NULL, ApplyGpuTexFilter, NULL,
+     "Bilinear CLUT sampling on the GPU renderers (0 nearest, 1 bilinear)", SETTING_NOT_RECORDED, SETTING_BEFORE_NONE},
+    /* GPU render scale, the Display submenu's Quality tier. Read before
+       InitGraphics by Renderer_LoadBootQuality; the settings pass below reads
+       the same key into the same global, so the boot value and a runtime menu
+       change agree. The cvar write reaches the live backend via the hook. */
+    {"RenderQuality", NULL, "quality", &RenderQuality, SETTING_OR_DEFAULT, 1, 1, 4,
+     NULL, NULL, ApplyRenderQuality, NULL,
+     "GPU render scale (1 = native, 2 = 2x, 4 = 4x)", SETTING_NOT_RECORDED, SETTING_BEFORE(1)},
+    /* Phased move of scene layers onto the GPU renderers (GPU_SCENE_PLAN.md).
+       Off keeps today's hybrid: the interior room, sprites and the HUD draw
+       through the software path and composite as the Log overlay. The cvar is
+       the runtime surface until the phases read it. */
+    {"GpuScene", NULL, "gpuscene", &GpuScene, SETTING_OR_DEFAULT, FALSE, 0, 1,
+     NULL, NULL, ApplyGpuScene, NULL,
+     "Move scene layers to the GPU renderers (0 = software Log path, 1 = GPU)", SETTING_NOT_RECORDED, SETTING_BEFORE(FALSE)},
+    /* Paces frames to the display; how the platform shows the game, with
+       nothing to switch off. */
     {"VSync", NULL, NULL, &DisplayVSync, SETTING_OR_DEFAULT, TRUE, 0, 1, &StoredVSync, ForcedVSync, NULL, &SourceVSync,
-     NULL, SETTING_NOT_RECORDED},
+     NULL, SETTING_NOT_RECORDED, SETTING_BEFORE_NONE},
     {"DitherShading", NULL, "gfx_dither", &GfxDitherShading, SETTING_OR_DEFAULT, FALSE, 0, 1, NULL, NULL, NULL, NULL,
-     "Ordered dither on Gouraud shade rows (softens 16-step banding)", SETTING_NOT_RECORDED},
+     "Ordered dither on Gouraud shade rows (softens 16-step banding)", SETTING_NOT_RECORDED, SETTING_BEFORE(FALSE)},
     {"TextureFilter", NULL, "gfx_texfilter", &PolyTexFilter, SETTING_OR_DEFAULT, POLY_TEX_FILTER_OFF,
      POLY_TEX_FILTER_OFF, POLY_TEX_FILTER_BILINEAR, &StoredTexFilter, ForcedTexFilter, NULL, &SourceTexFilter,
-     "Texture filtering: 0 off, 1 horizontal, 2 bilinear", SETTING_NOT_RECORDED},
+     "Texture filtering: 0 off, 1 horizontal, 2 bilinear", SETTING_NOT_RECORDED, SETTING_BEFORE(POLY_TEX_FILTER_OFF)},
     {"PresentFilter", NULL, "gfx_presentfilter", &DisplayPresentFilter, SETTING_OR_DEFAULT, PLATFORM_FILTER_NEAREST,
      PLATFORM_FILTER_NEAREST, PLATFORM_FILTER_PIXELART, &StoredPresentFilter, ForcedPresentFilter, ApplyPresentFilter,
      &SourcePresentFilter, "Filter stretching the frame to the window: 0 nearest, 1 linear, 2 pixelart",
-     SETTING_NOT_RECORDED},
+     SETTING_NOT_RECORDED, SETTING_BEFORE(PLATFORM_FILTER_NEAREST)},
+    /* The exterior view (EXTFOV.H). Recorded: the original reads what is on
+       screen, so the view decides game state at any height but 480. Added after
+       the header carried every row, so a recording without it predates the
+       setting and replays on the fixed focal. On by default: off, a frame
+       taller than 480 lines shows more world than the original's view. */
+    {"ExteriorFov", NULL, "gfx_fov", &ExteriorFov, SETTING_TRUTHY, 1, 0, 1, NULL, NULL, ExtFov_Changed, NULL,
+     "Exterior view: 0 the fixed focal (a taller frame shows more world), 1 the 1997 vertical view",
+     SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
+    /* The interior view (ISOVIEW.H). Recorded for the exterior view's reason:
+       the classic camera recentres on where the hero is drawn. A recording
+       without it predates the setting and replays at the 1997 pixel scale. At
+       1 by default, as the exterior view is on. */
+    {"InteriorView", NULL, "gfx_iso_view", &InteriorView, SETTING_OR_DEFAULT, 1, 0, 2, NULL, NULL, IsoView_Changed,
+     NULL,
+     "Interior view: 0 the 1997 pixel scale, 1 the 1997 view (the room grows with the height), 2 in whole steps",
+     SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
+    /* The pictures shown with dialogue (IMAGE_LOAD.H, #429), apart from the movies'
+       FullScreen above, which is the 1997 game's. Recorded: the text wraps to the
+       picture, so its size decides how many pages a recording's keys turn. A
+       recording without it predates the setting and replays at the pictures' own
+       size. */
+    {"PictureSize", NULL, "gfx_picture_size", &PictureSize, SETTING_OR_DEFAULT, 1, 0, 1, NULL, NULL, NULL, NULL,
+     "Size of the pictures shown with dialogue: 0 original size (640x480, centred), 1 fit to screen",
+     SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
+    /* The port's own clock, part of the core: 0, the 1997 per-frame clock,
+       breaks the game at high refresh rates, so it has no value from before. */
     {"FixedTimestep", NULL, NULL, &FixedTimestep, SETTING_OR_DEFAULT, 16, 0, 100,
-     &StoredFixedTimestep, ForcedFixedTimestep, NULL, &SourceFixedTimestep, NULL, SETTING_NOT_RECORDED},
+     &StoredFixedTimestep, ForcedFixedTimestep, NULL, &SourceFixedTimestep, NULL, SETTING_NOT_RECORDED,
+     SETTING_BEFORE_NONE},
+    /* Which menu Options opens (GAMEMENU.H). Experimental, and no preset
+       sets it: switching menus changes no other value. */
+    {"MenuSystem", NULL, "menu_system", &MenuSystemChoice, SETTING_OR_DEFAULT, MENU_SYSTEM_ORIGINAL,
+     MENU_SYSTEM_ORIGINAL, MENU_SYSTEM_LBA2CC, NULL, NULL, NULL, NULL,
+     "Which menu the game shows, 0 original (today's), 1 lba2cc (the new one)", SETTING_NOT_RECORDED, SETTING_BEFORE(MENU_SYSTEM_ORIGINAL)},
+    {"MenuBackground", NULL, "menu_background", &MenuBackground, SETTING_OR_DEFAULT, MENU_BACKGROUND_PICTURE,
+     MENU_BACKGROUND_PICTURE, MENU_BACKGROUND_OFF, NULL, NULL, NULL, NULL,
+     "Behind the new menu when no game is: 0 the 1997 picture, 1 blue, 2 Twinsun turning, 3 black", SETTING_NOT_RECORDED, SETTING_BEFORE(MENU_BACKGROUND_PICTURE)},
+    {"MenuFont", NULL, "menu_font", &MenuFont, SETTING_OR_DEFAULT, MENU_FONT_GAME,
+     MENU_FONT_GAME, MENU_FONT_ZILLA, NULL, NULL, NULL, NULL,
+     "The new menu's font: 0 the game's, 1 Zilla Slab Bold", SETTING_NOT_RECORDED, SETTING_BEFORE(MENU_FONT_GAME)},
+    /* The new menu's two questions the 1997 menu did not ask (GAMEMENU.H). Recorded: with
+       them, the same keys do something else. */
+    {"AskBeforeOverwriting", NULL, "menu_ask_overwrite", &MenuAskOverwrite, SETTING_TRUTHY, 1, 0, 1, NULL, NULL, NULL,
+     NULL, "The new menu asks before a save or an unsaved game is lost: 0 no, as in 1997, 1 yes",
+     SETTING_RECORDED, SETTING_BEFORE(0)},
 };
 #define BOOT_SETTING_COUNT ((S32)(sizeof(BootSettings) / sizeof(BootSettings[0])))
 
@@ -189,11 +360,16 @@ static const T_SETTING BootSettings[] = {
  * load-bearing: cam_mouse_div divides the pointer's motion, and at 100 or
  * above cam_glide's tail never decays. */
 static const T_SETTING MouseSettings[] = {
-    {"MenuMouse", NULL, NULL, &FlagMenuMouse, SETTING_TRUTHY, TRUE, 0, 1, NULL, NULL, NULL, NULL},
-    /* Not recorded: it changes where the cursor may go, not what the game does with it. */
+    /* The 1997 menus took no pointer, but this only adds a way to drive them (a
+       finger on a touch screen); none of the game's behaviour goes with it. */
+    {"MenuMouse", NULL, "menu_mouse", &FlagMenuMouse, SETTING_TRUTHY, TRUE, 0, 1, NULL, NULL, MenuMouse_Changed, NULL,
+     "The mouse and touch in the menus: 0 keyboard and pad only, 1 on", SETTING_RECORDED, SETTING_BEFORE_NONE},
+    /* Not recorded: it changes where the cursor may go, not what the game does with it. Part
+       of the core, as the window is: the 1997 game had no window to keep the cursor in, so it
+       has no value from before. */
     {"MouseConfine", NULL, "mouse_confine", &MouseConfine, SETTING_CLAMP, MOUSE_CONFINE_DEFAULT, MOUSE_CONFINE_NEVER,
      MOUSE_CONFINE_ALWAYS, NULL, NULL, NULL, NULL, "Keep the cursor in the window: 0 never, 1 fullscreen, 2 always",
-     SETTING_NOT_RECORDED, SETTING_BEFORE(MOUSE_CONFINE_NEVER)},
+     SETTING_NOT_RECORDED, SETTING_BEFORE_NONE},
     {"MouseCamera", NULL, "cam_mouse", &FlagMouseCamera, SETTING_TRUTHY, TRUE, 0, 1, NULL, NULL, NULL, NULL,
      "Mouse camera enable", SETTING_RECORDED, SETTING_BEFORE_NONE},
     {"MouseCameraDrag", NULL, "cam_mouse_drag", &FlagMouseCameraDrag, SETTING_TRUTHY, TRUE, 0, 1,
@@ -202,6 +378,8 @@ static const T_SETTING MouseSettings[] = {
      NULL, NULL, NULL, NULL, "Mouse orbit sensitivity (1-10)", SETTING_RECORDED, SETTING_BEFORE_NONE},
     {"MouseSensitivityY", NULL, "cam_mouse_y", &MouseCameraSensY, SETTING_CLAMP, MOUSE_CAM_SENS_DEFAULT, 1, 10,
      NULL, NULL, NULL, NULL, "Mouse elevation sensitivity (1-10)", SETTING_RECORDED, SETTING_BEFORE_NONE},
+    {"MouseInvertX", NULL, "cam_mouse_invert_x", &MouseCameraInvertX, SETTING_TRUTHY, FALSE, 0, 1,
+     NULL, NULL, NULL, NULL, "Invert mouse orbit", SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
     {"MouseInvertY", NULL, "cam_mouse_invert", &MouseCameraInvertY, SETTING_TRUTHY, FALSE, 0, 1,
      NULL, NULL, NULL, NULL, "Invert mouse elevation", SETTING_RECORDED, SETTING_BEFORE_NONE},
     {"MouseCameraDivisor", NULL, "cam_mouse_div", &MouseCameraDivisor, SETTING_CLAMP, MOUSE_CAM_DIVISOR_DEFAULT, 1, 16,
@@ -219,13 +397,15 @@ static const T_SETTING MouseSettings[] = {
  * deadzone's ceiling is load-bearing too: JOYSTICK.CPP narrows it to S16. */
 static const T_SETTING GamepadSettings[] = {
     {"GamepadDeadzone", NULL, "pad_deadzone", &JoystickDeadzone, SETTING_CLAMP, LBA2_GAMEPAD_DEADZONE_DEFAULT, 0, 32767,
-     NULL, NULL, NULL, NULL, "Gamepad stick deadzone (SDL units 0-32767)"},
+     NULL, NULL, NULL, NULL, "Gamepad stick deadzone (SDL units 0-32767)", SETTING_RECORDED, SETTING_BEFORE_NONE},
     {"GamepadCameraAnalog", NULL, "cam_stick_analog", &GamepadCameraAnalog, SETTING_TRUTHY, TRUE, 0, 1,
      NULL, NULL, NULL, NULL, "Analog right-stick camera in Auto cam", SETTING_RECORDED, SETTING_BEFORE_NONE},
     {"GamepadCameraSensX", NULL, "cam_stick_x", &GamepadCameraSensX, SETTING_CLAMP, GAMEPAD_CAM_SENS_DEFAULT, 1, 10,
      NULL, NULL, NULL, NULL, "Right-stick orbit sensitivity (1-10)", SETTING_RECORDED, SETTING_BEFORE_NONE},
     {"GamepadCameraSensY", NULL, "cam_stick_y", &GamepadCameraSensY, SETTING_CLAMP, GAMEPAD_CAM_SENS_DEFAULT, 1, 10,
      NULL, NULL, NULL, NULL, "Right-stick elevation sensitivity (1-10)", SETTING_RECORDED, SETTING_BEFORE_NONE},
+    {"GamepadCameraInvertX", NULL, "cam_stick_invert_x", &GamepadCameraInvertX, SETTING_TRUTHY, FALSE, 0, 1,
+     NULL, NULL, NULL, NULL, "Invert right-stick orbit", SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
     {"GamepadCameraInvertY", NULL, "cam_stick_invert", &GamepadCameraInvertY, SETTING_TRUTHY, FALSE, 0, 1,
      NULL, NULL, NULL, NULL, "Invert right-stick elevation", SETTING_RECORDED, SETTING_BEFORE_NONE},
     {"GamepadCamMaxBeta", NULL, "cam_stick_max_x", &GamepadCamMaxBeta, SETTING_CLAMP, GAMEPAD_CAM_BETA_MAX_DEFAULT,
@@ -255,6 +435,10 @@ const T_SETTING *ConfigFile_SettingTable(S32 i, S32 *count) {
         return Audio_Settings(count);
     case 5:
         return RetailFix_Settings(count);
+    case 6:
+        return SceneKeep_Settings(count);
+    case 7:
+        return ExploitFix_Settings(count);
     default:
         *count = 0;
         return NULL;
@@ -283,6 +467,73 @@ void ConfigFile_MarkVSyncSetThisRun(void) {
 
 void ConfigFile_MarkFixedTimestepSetThisRun(void) {
     Settings_MarkSetThisRun(&SourceFixedTimestep);
+}
+
+/* The keys no table declares, one string each. A write leaves one out by the
+   tables' rule (Settings_WriteConfig): the game data's config gave it, it still
+   says the same, and the player's own file does not name it. */
+enum {
+    HAND_LANGUAGE,
+#ifdef CDROM
+    HAND_LANGUAGE_CD,
+#endif
+    HAND_LAST_SAVE,
+    HAND_CONSOLE_KEY,
+    HAND_DISPLAY_TEXT,
+    HAND_KEY_COUNT
+};
+
+static const char *const HandKeys[HAND_KEY_COUNT] = {
+    "Language",
+#ifdef CDROM
+    "LanguageCD",
+#endif
+    "LastSave",
+    "ConsoleToggleKey",
+    "FlagDisplayText",
+};
+
+/* What the game data's config gave each, as a write would put it. */
+static S32 HandKeyInherited[HAND_KEY_COUNT];
+static char HandKeyGiven[HAND_KEY_COUNT][256]; /* DEFFILE.CPP reads no longer a value */
+
+/* What a write puts for the key now. */
+static const char *HandKeyValue(S32 k) {
+    switch (k) {
+    case HAND_LANGUAGE:
+        return GetLanguageName(Settings_ValueToPersist(Language, StoredLanguage, ForcedLanguage()));
+#ifdef CDROM
+    case HAND_LANGUAGE_CD:
+        return VoiceLanguageConfigName();
+#endif
+    case HAND_LAST_SAVE:
+        return PlayerName;
+    case HAND_CONSOLE_KEY: {
+        static char key[48];
+        KeyNames_FormatValue(key, sizeof(key), (U32)Console_GetToggleScancode());
+        return key;
+    }
+    default: /* HAND_DISPLAY_TEXT */
+        return FlagDisplayText ? "ON" : "OFF";
+    }
+}
+
+/* With the player's file and the game data's both open, as boot reads them. */
+static void NoteHandKeys(void) {
+    for (S32 k = 0; k < HAND_KEY_COUNT; k++) {
+        HandKeyInherited[k] = (DefFileBufferKeyOrigin(HandKeys[k]) == DEFFILE_ORIGIN_LAYER);
+        snprintf(HandKeyGiven[k], sizeof(HandKeyGiven[k]), "%s", HandKeyValue(k));
+    }
+}
+
+static void WriteHandKey(S32 k) {
+    const char *value = HandKeyValue(k);
+    if (HandKeyInherited[k] AND !strcmp(ConfigOverlay_Lasting(HandKeys[k], value), HandKeyGiven[k])
+            AND DefFileBufferKeyOrigin(HandKeys[k]) == DEFFILE_ORIGIN_ABSENT) {
+        ConfigOverlay_LeaveOut(HandKeys[k], value);
+        return;
+    }
+    DefFileBufferWriteString(HandKeys[k], value);
 }
 
 void ReadConfigFile(void) {
@@ -349,8 +600,8 @@ void ReadConfigFile(void) {
     Window_SetVSync(DisplayVSync);
     ApplyPresentFilter(DisplayPresentFilter);
 
-    /* Console toggle scancode (SDL scancode integer); invalid values fall back to F12 in console module. */
-    Console_SetToggleScancode(DefFileBufferReadValueDefault("ConsoleToggleKey", K_F12));
+    /* Console toggle key, by scancode or by name; 0 falls back to F12 in the console module. */
+    Console_SetToggleScancode((int)ReadConfigKey("ConsoleToggleKey", K_F12, PLATFORM_SCANCODE_COUNT));
 
     ptr = DefFileBufferReadStringDefault("FlagDisplayText", "ON");
 
@@ -397,6 +648,10 @@ void ReadConfigFile(void) {
     Settings_ReadConfig(MouseSettings, MOUSE_SETTING_COUNT);
     FollowCam_ReadConfig();
     RetailFix_ReadConfig();
+    SceneKeep_ReadConfig();
+    ExploitFix_ReadConfig();
+
+    NoteHandKeys();
 }
 
 /*──────────────────────────────────────────────────────────────────────────*/
@@ -407,7 +662,7 @@ void ReadConfigFile(void) {
 
    So a write is three steps, not one: detach by re-reading the owned file
    alone, write, then stack the game data's config back. Anything persisting a
-   setting goes through OpenOwnedConfig / RestackDataConfig or through
+   setting goes through OpenOwnedConfig / ConfigFile_StackDataConfig or through
    WriteConfigValue below; reaching for DefFileBufferWrite* directly gets a
    refusal, and callers that do not check for one report success while storing
    nothing. */
@@ -420,7 +675,7 @@ static void OpenOwnedConfig(void) {
     DefFileBufferInit(PathConfigFile, OwnedConfigBuffer ? OwnedConfigBuffer : (void *)ScreenAux, OWNED_CONFIG_SIZE);
 }
 
-static void RestackDataConfig(void) {
+void ConfigFile_StackDataConfig(void) {
     char dataCfg[ADELINE_MAX_PATH];
     GetDefaultCfgPath(dataCfg, ADELINE_MAX_PATH, CFG_NAME);
     DefFileBufferAppendFile(dataCfg);
@@ -429,36 +684,36 @@ static void RestackDataConfig(void) {
 S32 WriteConfigValue(const char *ident, S32 value) {
     OpenOwnedConfig();
     const S32 ok = DefFileBufferWriteValue(ident, value);
-    RestackDataConfig();
+    ConfigFile_StackDataConfig();
     return ok;
 }
 
 /* The owned file alone, left open on its own: the first two of the three
-   steps. */
-static void WriteOwnedConfig(void) {
+   steps. `batch` 0 is for a capture (CONFIG_OVERLAY.H), whose writes the filter
+   drops, so there is nothing to commit and no temp file to make. */
+static void WriteOwnedConfigBody(S32 batch) {
     OpenOwnedConfig();
 
     // Batch the whole save into one fsync + atomic rename. Without this, each of
     // the ~30 writes below would fsync + rename on its own, which is noticeably
     // slow on a settings change. If a batch can't start, the writes fall back to
     // the per-call atomic path and still persist correctly.
-    S32 batched = DefFileBufferBeginBatch();
+    S32 batched = batch ? DefFileBufferBeginBatch() : FALSE;
 
     WriteInputConfig(); // Sauve Config Clavier dans LBA2.CFG
     Settings_WriteConfig(GamepadSettings, GAMEPAD_SETTING_COUNT);
     WriteGamepadConfig();  // Sauve Config Gamepad dans LBA2.CFG
     WriteVolumeSettings(); // Sauve volumes dans LBA2.CFG
 
-    DefFileBufferWriteString(
-        "Language", GetLanguageName(Settings_ValueToPersist(Language, StoredLanguage, ForcedLanguage())));
+    WriteHandKey(HAND_LANGUAGE);
 #ifdef CDROM
-    DefFileBufferWriteString("LanguageCD", GetLanguageName(LanguageCD));
+    WriteHandKey(HAND_LANGUAGE_CD);
 #endif
 
-    DefFileBufferWriteString("LastSave", PlayerName);
+    WriteHandKey(HAND_LAST_SAVE);
 
     Settings_WriteConfig(BootSettings, BOOT_SETTING_COUNT);
-    DefFileBufferWriteValue("ConsoleToggleKey", Console_GetToggleScancode());
+    WriteHandKey(HAND_CONSOLE_KEY);
     /* Render resolution. Read at boot by Res_LoadBootDimensions (CLI > cfg >
        auto-detect > compile-time default), but only two of those four are a
        preference to keep: the cfg's own value, and a resolution the player
@@ -466,38 +721,147 @@ static void WriteOwnedConfig(void) {
        size re-derives from the display each launch instead of freezing into the
        cfg, and a --resolution run leaves whatever the config already held. */
     if (Res_ResolutionShouldPersist()) {
-        U32 baseW = 0, baseH = 0;
-        Res_BaseDimensions(&baseW, &baseH);
-        DefFileBufferWriteValue("ResolutionX", (S32)baseW);
-        DefFileBufferWriteValue("ResolutionY", (S32)baseH);
+        DefFileBufferWriteValue("ResolutionX", (S32)ModeDesiredX);
+        DefFileBufferWriteValue("ResolutionY", (S32)ModeDesiredY);
     }
 
-    if (FlagDisplayText)
-        DefFileBufferWriteString("FlagDisplayText", "ON");
-    else
-        DefFileBufferWriteString("FlagDisplayText", "OFF");
+    WriteHandKey(HAND_DISPLAY_TEXT);
 
     Settings_WriteConfig(MouseSettings, MOUSE_SETTING_COUNT);
     FollowCam_WriteConfig();
     RetailFix_WriteConfig();
+    SceneKeep_WriteConfig();
+    ExploitFix_WriteConfig();
 
     if (batched) {
         DefFileBufferEndBatch();
     }
 }
 
+static void WriteOwnedConfig(void) {
+    WriteOwnedConfigBody(TRUE);
+}
+
+/* What a full write would put in the file, recorded and not written. In a buffer of
+   its own and with the reader's state put back, as WriteConfigFileAside does:
+   ScreenAux may hold the scene's background, and this runs around every command of
+   autoexec.cfg. Returns FALSE when there was no memory for it. */
+static S32 CaptureConfig(S32 which) {
+    void *buffer = malloc(OWNED_CONFIG_SIZE);
+    void *was = OwnedConfigBuffer;
+    T_DEFFILE_STATE saved;
+
+    if (!buffer)
+        return FALSE;
+    DefFileBufferSaveState(&saved);
+    OwnedConfigBuffer = buffer;
+    ConfigOverlay_CaptureBegin(which);
+    WriteOwnedConfigBody(FALSE);
+    ConfigOverlay_CaptureEnd();
+    OwnedConfigBuffer = was;
+    DefFileBufferRestoreState(&saved);
+    free(buffer);
+    return TRUE;
+}
+
+/* The run whose command is being folded, for the messages: autoexec.cfg, or a
+   `runonly` typed or replayed. */
+static char OverlayLabel[64] = "autoexec.cfg";
+
+static void ReportOverlay(const char *key, const char *kept, const char *now) {
+    if (now == NULL)
+        Console_Print("%s: %s does not fit among the %d settings held back; lba2.cfg will save it", OverlayLabel,
+                      key, CONFIG_OVERLAY_MAX_KEYS);
+    else if (kept == NULL)
+        Console_Print("%s: %s %s is for this run only; not saved to lba2.cfg", OverlayLabel, key, now);
+    else
+        Console_Print("%s: %s %s is for this run only; lba2.cfg keeps %s", OverlayLabel, key, now, kept);
+}
+
+/* Set between the two halves of a command from a run-only script: its writes are
+   being dropped and its changes are not folded yet. */
+static S32 OverlayLineOpen = FALSE;
+static S32 OverlayLineCaptured = FALSE;
+/* What overflows once (a key or value past the limits) overflows on every line
+   after it, so it is said once a run. */
+static S32 OverlayOverflowSaid = FALSE;
+
+/* The rows that keep where their value came from, and what they said before the
+   command. It sets values for the run and chooses none: a row it set to what the
+   game data gives would otherwise pass for the player's choice of it. */
+static T_SETTING_SOURCE *const TrackedSources[] = {&SourceTexFilter, &SourcePresentFilter, &SourceFixedTimestep,
+                                                   &SourceVSync};
+#define TRACKED_SOURCE_COUNT (sizeof(TrackedSources) / sizeof(TrackedSources[0]))
+static T_SETTING_SOURCE SourcesBefore[TRACKED_SOURCE_COUNT];
+
+static void OverlayLineBegin(void) {
+    for (U32 n = 0; n < TRACKED_SOURCE_COUNT; n++)
+        SourcesBefore[n] = *TrackedSources[n];
+    OverlayLineCaptured = CaptureConfig(0);
+    ConfigOverlay_Suppress(1);
+    OverlayLineOpen = TRUE;
+}
+
+static void OverlayLineEnd(void) {
+    ConfigOverlay_Suppress(0);
+    OverlayLineOpen = FALSE;
+    for (U32 n = 0; n < TRACKED_SOURCE_COUNT; n++)
+        *TrackedSources[n] = SourcesBefore[n];
+    if (!OverlayLineCaptured OR !CaptureConfig(1)) {
+        Console_Print("%s: no memory to hold its settings back; lba2.cfg may save them", OverlayLabel);
+        return;
+    }
+    ConfigOverlay_Fold(ReportOverlay);
+    if (ConfigOverlay_CaptureOverflowed() && !OverlayOverflowSaid) {
+        OverlayOverflowSaid = TRUE;
+        Console_Print("%s: lba2.cfg holds more than %d keys or one too long; a setting past them may be saved",
+                      OverlayLabel, CONFIG_OVERLAY_MAX_CAPTURE);
+    }
+}
+
+static void ScriptLineHook(int flags, int phase, const char *label) {
+    if (!(flags & CONSOLE_SCRIPT_OVERLAY))
+        return;
+    if (phase == 0) {
+        snprintf(OverlayLabel, sizeof OverlayLabel, "%s", label ? label : "runonly");
+        OverlayLineBegin();
+    } else if (OverlayLineOpen)
+        OverlayLineEnd();
+}
+
+void ConfigFile_InstallScriptOverlay(void) {
+    DefFileBufferSetWriteFilter(ConfigOverlay_Filter);
+    Console_ScriptSetLineHook(ScriptLineHook);
+}
+
+/* A full write in the middle of such a command (`exit` ends the game from inside
+   it; a menu it opened saves) would otherwise be dropped whole. Fold what the
+   command changed so far, write with that held back, and open the command again. */
+static void WriteOwnedConfigFolded(void) {
+    const S32 open = OverlayLineOpen;
+    if (open)
+        OverlayLineEnd();
+    WriteOwnedConfig();
+    if (open)
+        OverlayLineBegin();
+}
+
 /*──────────────────────────────────────────────────────────────────────────*/
 void WriteConfigFile(void) {
-    WriteOwnedConfig();
+    WriteOwnedConfigFolded();
     /* Reads after this point see what the boot assembled, which matters because
        this is also called mid-run: the options menu and a resolution switch. */
-    RestackDataConfig();
+    ConfigFile_StackDataConfig();
 }
 
 S32 WriteConfigFileAside(void) {
     void *buffer = malloc(OWNED_CONFIG_SIZE);
     if (!buffer)
         return FALSE;
+    /* Suspended in the middle of an autoexec command: as WriteOwnedConfigFolded. */
+    const S32 open = OverlayLineOpen;
+    if (open)
+        OverlayLineEnd();
     T_DEFFILE_STATE saved;
     DefFileBufferSaveState(&saved);
     OwnedConfigBuffer = buffer;
@@ -507,5 +871,7 @@ S32 WriteConfigFileAside(void) {
     OwnedConfigBuffer = NULL;
     DefFileBufferRestoreState(&saved);
     free(buffer);
+    if (open)
+        OverlayLineBegin();
     return TRUE;
 }

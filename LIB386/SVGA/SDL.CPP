@@ -40,6 +40,7 @@ static PrePresentNeedsArgbFn s_overlayPrePresentNeedsArgb = NULL;
    library has no GPU dependency: the ASM equivalence tests link it without one. */
 static GpuPresentFn s_gpuPresent = NULL;
 static GpuIsActiveFn s_gpuIsActive = NULL;
+static GpuFlattenFn s_gpuFlatten = NULL;
 /* The frame in ARGB, for a GPU present that an overlay has to draw on; kept
    between frames and remade when the frame's size changes. */
 static U32 *s_gpuArgb = NULL;
@@ -188,6 +189,8 @@ void SetOverlayPrePresentCallback(PrePresentFn fn) { s_overlayPrePresent = fn; }
 void SetPrePresentNeedsArgb(PrePresentNeedsArgbFn fn) { s_prePresentNeedsArgb = fn; }
 void SetOverlayPrePresentNeedsArgb(PrePresentNeedsArgbFn fn) { s_overlayPrePresentNeedsArgb = fn; }
 
+void SetGpuFlattenHook(GpuFlattenFn fn) { s_gpuFlatten = fn; }
+
 void SetGpuPresentHooks(GpuPresentFn present, GpuIsActiveFn isActive) {
     s_gpuPresent = present;
     s_gpuIsActive = isActive;
@@ -218,6 +221,12 @@ static void ApplyOverlays(U32 *pixels, U32 pitch, U32, U32, const U8 *palette) {
         s_overlayPrePresent(pixels, pitch, ModeResX, ModeResY, palette);
 }
 
+/* Whether an overlay draws on this frame. One registered without the question draws on every
+   frame. */
+static bool OverlayDraws(PrePresentFn overlay, PrePresentNeedsArgbFn draws) {
+    return overlay != NULL && (draws == NULL || draws());
+}
+
 static bool GpuOwnsPresent(void) { return s_gpuPresent != NULL && s_gpuIsActive != NULL && s_gpuIsActive(); }
 
 /* A GPU backend composes the frame over its own picture, palette index 0 the
@@ -226,7 +235,9 @@ static bool GpuOwnsPresent(void) { return s_gpuPresent != NULL && s_gpuIsActive 
    converted here with entry 0 transparent, drawn on, and handed over in ARGB;
    without memory for that, the overlays are left out of the frame instead. */
 static void PresentFrameGpu(const U8 *palette) {
-    const bool needsArgb = (s_prePresentNeedsArgb != NULL && s_prePresentNeedsArgb()) ||
+    S32 logOnly = FALSE;
+    const U8 *flat = s_gpuFlatten != NULL ? s_gpuFlatten(palette, ModeResX, ModeResY, &logOnly) : NULL;
+    const bool needsArgb = flat != NULL || (s_prePresentNeedsArgb != NULL && s_prePresentNeedsArgb()) ||
                            (s_overlayPrePresentNeedsArgb != NULL && s_overlayPrePresentNeedsArgb());
     const size_t pixels = (size_t)ModeResX * (size_t)ModeResY;
     if (needsArgb && s_gpuArgbPixels != pixels) {
@@ -247,13 +258,26 @@ static void PresentFrameGpu(const U8 *palette) {
     for (S32 i = 0; i < PAL_MAX_COLORS; ++i) {
         lut[i] = 0xFF000000u | ((U32)palette[i * 3] << 16) | ((U32)palette[i * 3 + 1] << 8) | (U32)palette[i * 3 + 2];
     }
-    lut[0] &= 0x00FFFFFFu;
     const U8 *src = (const U8 *)Phys;
-    for (U32 y = 0; y < ModeResY; ++y) {
-        const U8 *row = src + y * VideoSurfacePitch();
-        U32 *dst = argb + y * ModeResX;
-        for (U32 x = 0; x < ModeResX; ++x)
-            dst[x] = lut[row[x]];
+    if (flat != NULL) {
+        /* UI over a copy of the scene: the target shows live where the copy
+           is untouched, Log's colour elsewhere, its black opaque (the copy's
+           0, in the cutscene bars, included). */
+        for (U32 y = 0; y < ModeResY; ++y) {
+            const U8 *row = src + y * VideoSurfacePitch();
+            const U8 *copy = flat + y * ModeResX;
+            U32 *dst = argb + y * ModeResX;
+            for (U32 x = 0; x < ModeResX; ++x)
+                dst[x] = (!logOnly && row[x] != 0 && row[x] == copy[x]) ? (lut[row[x]] & 0x00FFFFFFu) : lut[row[x]];
+        }
+    } else {
+        lut[0] &= 0x00FFFFFFu;
+        for (U32 y = 0; y < ModeResY; ++y) {
+            const U8 *row = src + y * VideoSurfacePitch();
+            U32 *dst = argb + y * ModeResX;
+            for (U32 x = 0; x < ModeResX; ++x)
+                dst[x] = lut[row[x]];
+        }
     }
     const U32 pitch = ModeResX * (U32)sizeof(U32);
     ApplyOverlays(argb, pitch, ModeResX, ModeResY, palette);
@@ -287,9 +311,10 @@ static void PresentFrame() {
     }
     /* Log can hold an offscreen destination while only a growing zoom
        rectangle is copied to Phys. Pixels outside that rectangle stay visible. */
+    const bool overlays = OverlayDraws(s_prePresent, s_prePresentNeedsArgb) ||
+                          OverlayDraws(s_overlayPrePresent, s_overlayPrePresentNeedsArgb);
     PlatformFrame frame = {
-        (const U8 *)Phys, ModeResX, ModeResY, VideoSurfacePitch(), framePalette,
-        (s_prePresent || s_overlayPrePresent) ? ApplyOverlays : NULL};
+        (const U8 *)Phys, ModeResX, ModeResY, VideoSurfacePitch(), framePalette, overlays ? ApplyOverlays : NULL};
     g_platform.window.present(&frame);
 }
 

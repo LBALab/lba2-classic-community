@@ -26,7 +26,7 @@ reproducible byte-for-byte.
 
 | Variable | Role |
 |---|---|
-| `LastTime` | The most recent `TimerSystemHR` an *unlocked* `ManageTime()` saw. The next unlocked call computes `TimerRefHR += TimerSystemHR - LastTime`, then updates `LastTime` to the new `TimerSystemHR`. While locked, both `TimerRefHR` and `LastTime` are held frozen. |
+| `LastTime` | The most recent `TimerSystemHR` an *unlocked* `ManageTime()` saw. The next unlocked call computes `TimerRefHR += TimerSystemHR - LastTime`, then updates `LastTime` to the new `TimerSystemHR`. While locked, both `TimerRefHR` and `LastTime` are held frozen; `UnlockTimerDropping()` moves `LastTime` to now as it releases. |
 | `MemoTimerRefHR` | Snapshot of `TimerRefHR` taken by the outermost `SaveTimer()`. The outermost `RestoreTimer()` *assigns* `TimerRefHR` back to this snapshot (see below). |
 | `TimerLock` | Lock depth counter. Incremented by `LockTimer()`, decremented by `UnlockTimer()`. `ManageTime()` skips the `TimerRefHR`/`LastTime` updates while `TimerLock > 0`. |
 | `CmptMemoTimerRef` | `SaveTimer/RestoreTimer` nesting counter. Only the outermost pair runs the snapshot/restore. |
@@ -55,6 +55,16 @@ Choose by intent:
 
 `SaveTimer/RestoreTimer` discarding time is intentional, not a bug. `LockTimer/UnlockTimer`
 *used* to discard time too — see the history section below.
+
+The pause while the window is in the background is a lock that drops its interval.
+`HandleEventsTimer` ([LIB386/SYSTEM/TIMER.CPP](../LIB386/SYSTEM/TIMER.CPP)) locks on focus loss and
+releases with `UnlockTimerDropping` on focus gain, which moves `LastTime` to now first, so the time
+away never reaches `TimerRefHR`, as with the original's pause, where every lock dropped its interval.
+A plain lock there would credit the whole absence on the next `ManageTime`: every deadline on the game
+clock (a script's wait, a door) would end at once, and whatever moves at a speed would cover the whole
+absence in one frame, a lift mid-ride (`GetDeltaMove`, [LIB386/3D/MOVE.CPP](../LIB386/3D/MOVE.CPP))
+thrown that far past its stop. It releases only the lock it took, so a focus gain never frees a lock
+held around work (`tests/timer/test_focus_pause.cpp`).
 
 ## `ManageTime` and the call-site population
 
@@ -100,9 +110,9 @@ has to account for them separately:
 | `GamePlayCredits` (`SOURCES/CREDITS.CPP`), two sites | Swaps between a simulated credits clock and the real reference. |
 | `BeginDemoSlide` (`SOURCES/GAMEMENU.CPP`) | Zeroes it, as defence-in-depth for clock-derived state on the demo path. |
 
-`LastTime` likewise has writers outside `ManageTime`: `InitTimer`, `Timer_EnableFixedDt` and
-`Timer_DisableFixedDt`, all in `LIB386/SYSTEM/TIMER.CPP`, each resyncing it so that the next
-delta is not a jump.
+`LastTime` likewise has writers outside `ManageTime`: `InitTimer`, `UnlockTimerDropping`,
+`Timer_EnableFixedDt` and `Timer_DisableFixedDt`, all in `LIB386/SYSTEM/TIMER.CPP`, each resyncing
+it so that the next delta is not a jump.
 
 There are ~100 `ManageTime()` call sites across the engine. Most are inside modal/wait
 loops that pump the clock manually because the main loop's `ManageSystem()` macro
@@ -140,18 +150,22 @@ Inert in default builds. When `Timer_EnableFixedDt(dt_ms)` is called (from
 ### An overlay is not a frame
 
 The console redraws every frame while it is open, so typing is visible
-([SOURCES/INPUT.CPP](../SOURCES/INPUT.CPP)). That redraw is a `BoxUpdate`, and every
-`BoxBlit` is a present, so a tick with the console up presented twice and **the game clock
-ran at double rate for as long as the console was open**. Anything driven by `TimerRefHR`
-(animation frames, script waits, fades) ran twice as fast with it.
+([SOURCES/INPUT.CPP](../SOURCES/INPUT.CPP)). In play the main loop's own present carries it: the
+poll marks the whole screen for that present and makes none itself. A modal may draw nothing in an
+iteration, so there the poll presents, and beside a present of the modal's own that is two in one
+iteration.
+
+Counted as a frame, that redraw ran **the game clock at double rate for as long as the console was
+open**. Anything driven by `TimerRefHR` (animation frames, script waits, fades) ran twice as fast
+with it.
 
 Found through a session recording, which stores the clock per tick and so states the
 problem outright: 16 ms a tick until the console opened, 32 ms a tick from there to the
 end of the session.
 
 Hence the overlay marker. Both halves of it matter: an overlay present must not advance
-the clock, and it must not spend the free present either, because the main-loop render
-still follows and would then pay the step the overlay dodged. `tests/timer` covers both,
+the clock, and it must not spend the free present either, because the frame's own render
+may still follow and would then pay the step the overlay dodged. `tests/timer` covers both,
 including that a real modal present in the same tick still advances the clock, so nothing
 that relied on the clock moving inside an inner loop changed.
 

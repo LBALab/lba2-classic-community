@@ -4,7 +4,7 @@ Newest first. One entry per change to the bundle. Findings that bear on what the
 
 ## 2026-12-01
 
-**A Decision on the config file**, the first step of the menu plan's settings track. `lba2.cfg` becomes the player's file and a second file holds what the game keeps; a value in an old profile that a release or the install put there counts as not chosen, which replaces `Settings_MoveDefaults`; the embedded seed stops being written. It rests on measurements made the same day: a played session, a profile played since 0.12 classified key by key against every release's defaults, a three-line profile over two data sets, and the 1997 configs. No Subsystem owns the settings tables or `lba2.cfg`, so it is owned by the console Subsystem, as the retail-fix Decision is, until one does.
+**A Decision on the config file**, the first step of the menu plan's settings track. `lba2.cfg` becomes the player's file and a second file holds what the game keeps; a value in an old profile that a release or the install put there counts as not chosen, which replaces `Settings_MoveDefaults`; the embedded seed stops being written. It rests on measurements made the same day: a played session, a profile played since 0.12 classified key by key against every release's defaults, a three-line profile over two data sets, and the 1997 configs. No Subsystem owns the settings tables or `lba2.cfg`, so it is owned by the console Subsystem, as the retail-fix Decision is, until one does. Brought up to date on 2026-12-26: the second file is `lba2.state`, a binding layout is written whole or not at all (#1003), and `WinMode` stays in the reader, since the 1997 configs and the seed hold DOS key numbers.
 
 ## 2026-10-20
 

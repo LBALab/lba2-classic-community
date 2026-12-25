@@ -46,6 +46,7 @@ VENDORED = (
     "LIB386/libsmacker/",
     "LIB386/AIL/SDL/stb_vorbis.",
     "LIB386/FILEIO/stb_image_write.h",
+    "LIB386/SVGA/stb_truetype.",
 )
 
 # --- rule 8: macro names the standard headers already own -------------------
@@ -175,8 +176,9 @@ STL_HEADERS = frozenset(
 
 GOD_HEADER = "SOURCES/C_EXTERN.H"
 
-# 266 before the audio ownership move, 252 after it. The figure PR #563 quoted.
-GOD_HEADER_EXTERNS = 252
+# 266 before the audio ownership move, 252 after it (the figure PR #563 quoted), 249 once
+# MyKey, DisplayFullScreen and FlagShadeMenu took module headers for the new menu.
+GOD_HEADER_EXTERNS = 249
 
 # --- rule 5: the god header's aggregation -----------------------------------
 

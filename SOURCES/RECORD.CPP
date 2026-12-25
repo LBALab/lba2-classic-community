@@ -24,8 +24,9 @@
  *
  * Records that stand outside that encoding are told apart by the flags byte being
  * above 0x1F. 0x60 is a sync marker (see below), 0x50 is a keyframe: u32 tick, u16
- * count, then count * s32, and 0x52 is the input device: u8, the new value of
- * LastInputWasKeyboard.
+ * count, then count * s32, 0x52 is the input device: u8, the new value of
+ * LastInputWasKeyboard, and 0x54 is what is connected: u8, bit0 a pad, bit1 a mouse
+ * (format 18+).
  *
  * What a new record type costs, because its length is not carried outside its payload.
  *
@@ -88,6 +89,7 @@
 #include "CONSOLE/CONSOLE.H"
 #include "DIRECTORIES.H"
 #include "DISTRIB.H"
+#include "INPUT.H" /* GameKeys */
 #include "INPUT_BINDINGS.H"
 #include "MENU_INPUT.H"
 #include "RECORD_FORMAT.H"
@@ -105,6 +107,7 @@
 
 #include <SYSTEM/KEYBOARD.H>
 #include <SYSTEM/MOUSE.H>
+#include <GPU/GPURENDERER.H> /* GpuRenderer_Shutdown, before exit() */
 #include <SYSTEM/PLATFORM.H> /* Sys_PlatformName, so this file carries no #ifdef chain */
 #include <SYSTEM/RANDOM.H>   /* Rnd_StreamName for the numeric contract in the header */
 #include <SYSTEM/STRING.H>   /* ade_strcasestr, for the .rec suffix test */
@@ -128,7 +131,7 @@ extern "C" {
 /* ---- live state ---------------------------------------------------------- */
 
 #define REC_MAGIC "LBA2REC"
-#define REC_VERSION 17
+#define REC_VERSION 18
 
 /* The oldest format this build still reads. Optional poll fields and additional record
    types leave older recordings readable, so an older recording reads the same as
@@ -278,6 +281,19 @@ extern "C" {
 #define REC_SPLIT 0x53
 #define REC_SPLIT_COMPARED_FROM 16
 
+/* What is connected, as one byte: bit0 a pad (JoystickIsPresent), bit1 a mouse
+ * (Mouse_IsPresent). In two halves as REC_DEVICE is, and for the same reasons: the start
+ * in the header's `input.present=`, and a record for each change.
+ *
+ * The menu's rows read it. Controls and camera dims the stick's rows without a pad and has
+ * none for a mouse that is not there, so a replay on a machine with other hardware would
+ * step past a row the session changed, or put the cursor on another. Added in format 18;
+ * an older recording leaves both to the live run, but for a pad behind a moved stick
+ * (replay_inject). */
+#define REC_PRESENT 0x54
+#define REC_PRESENT_PAD 0x01
+#define REC_PRESENT_MOUSE 0x02
+
 /* The savegames the file carries: the state the session started from, written once
  * between the header and the first record, and the state it finished at, appended when
  * it stops. Framed by RECORD_FORMAT.H, which is also where the reasoning about a torn
@@ -377,6 +393,13 @@ static S32 s_mdx = 0, s_mdy = 0, s_click = 0;
    recordings that reached it by setting the cvar from the console. */
 static S32 s_device = -1;
 static S32 s_prevDevice = 0;
+/* What is connected, as the recording says (-1: it does not) and as the writer last wrote. */
+static S32 s_present = -1;
+static S32 s_prevPresent = 0;
+
+static S32 present_now(void) {
+    return (JoystickIsPresent() ? REC_PRESENT_PAD : 0) | (Mouse_IsPresent() ? REC_PRESENT_MOUSE : 0);
+}
 /* The live value from before a replay installed the recording's, and whether there is
    one to put back. Same reasoning as the binding tables: a replay installs the file's
    and the player gets theirs back when it stops. -1 is "nothing installed", so a stop
@@ -405,9 +428,12 @@ static char s_headerBuf[REC_HEADER_MAX];
    cannot reproduce a harness-driven fixture: the walkthrough drives with `teleport`,
    which is a command, not a key. */
 #define REC_CMD_MAX 512
+/* A whole console line (CONSOLE.CPP keeps 255 characters), so no command is
+   recorded cut. The file stores each command's length, so a reader with a smaller
+   buffer still steps over a longer one. */
 typedef struct {
     U32 tick;
-    char line[96];
+    char line[256];
 } T_RecCmd;
 static T_RecCmd s_cmds[REC_CMD_MAX];
 static int s_nCmds = 0;
@@ -534,21 +560,23 @@ static int s_bindingsInstalled = 0;
 static int s_kfReported = 0; /* keyframes reported since the mismatch, capped */
 
 static void bindings_install(void) {
-    if (!s_haveRecBindings || s_bindingsInstalled)
+    if (s_bindingsInstalled)
         return;
     memcpy(s_savedDefKeys, DefKeys, MAX_INPUT_SLOTS * sizeof DefKeys[0]);
     memcpy(s_savedGamepadKeys, GamepadKeys, MAX_INPUT_SLOTS * sizeof GamepadKeys[0]);
     s_savedBindingContext = Bindings_GetContext();
     s_savedMenuSuppression = MenuInput_Suppressed();
-    memcpy(DefKeys, s_recDefKeys, MAX_INPUT_SLOTS * sizeof DefKeys[0]);
-    memcpy(GamepadKeys, s_recGamepadKeys, MAX_INPUT_SLOTS * sizeof GamepadKeys[0]);
-    MenuInput_Reset(s_recMenuSuppression);
+    if (s_haveRecBindings) {
+        memcpy(DefKeys, s_recDefKeys, MAX_INPUT_SLOTS * sizeof DefKeys[0]);
+        memcpy(GamepadKeys, s_recGamepadKeys, MAX_INPUT_SLOTS * sizeof GamepadKeys[0]);
+        MenuInput_Reset(s_recMenuSuppression);
+    }
     /* The combined (key, mask) table is what CheckKey scans; changing the two source
        tables without rebuilding it changes nothing. */
     if (s_haveRecBindingContext)
         Bindings_SetContext(s_recBindingContext);
-    else
-        InitInput();
+    else // as old as that, it was made before the pad's fixed menu buttons too
+        Bindings_SetContext(s_savedBindingContext & ~BINDINGS_CONTEXT_MENU_BUTTONS);
     s_bindingsInstalled = 1;
 }
 
@@ -748,6 +776,7 @@ static S32 write_mode_lines(char *out, size_t n) {
                          "mode.resolution=%ux%u\n"
                          "mode.language=%d\n"
                          "input.keyboard=%d\n"
+                         "input.present=%d\n"
                          "input.menu_suppressed=%u\n"
                          "bindings.context=%u\n"
                          "setup.snapshot=%s\n"
@@ -772,6 +801,7 @@ static S32 write_mode_lines(char *out, size_t n) {
                          (unsigned)ModeDesiredX, (unsigned)ModeDesiredY,
                          (int)Language,
                          LastInputWasKeyboard ? 1 : 0,
+                         (int)present_now(),
                          (unsigned)MenuInput_Suppressed(),
                          (unsigned)Bindings_GetContext(),
                          s_snapInline ? "(inline)" : path_leaf(s_snapshot),
@@ -797,8 +827,8 @@ static S32 write_mode_lines(char *out, size_t n) {
 
 /* ---- record --------------------------------------------------------------- */
 
-static char s_armRecord[512];
-static char s_armReplay[512];
+static char s_armRecord[ADELINE_MAX_PATH];
+static char s_armReplay[ADELINE_MAX_PATH];
 /* Which of the two the flag asked for, rather than which of the two strings is not
    empty. The strings cannot answer it: an empty name is a name the recorder now picks
    for itself, so dispatching on `s_armRecord[0]` made `--record ""` arm the recorder and
@@ -834,10 +864,10 @@ static const char *expand_home(const char *path, char *buf, size_t n) {
  * It cannot pick the wrong one, because it only applies where the folder has nothing.
  *
  * `n` is the size of `buf`, and is passed on rather than assumed: every caller here
- * hands over more than GetRecordingsPath will write, and the first one that does not
+ * hands over all that GetRecordingsPath will write, and the first one that does not
  * should get a short path rather than a smashed stack. */
 static const char *rec_resolve(const char *path, char *buf, size_t n, int forWrite) {
-    char home[512];
+    char home[ADELINE_MAX_PATH];
     char here[ADELINE_MAX_PATH];
 
     path = expand_home(path, home, sizeof home);
@@ -1367,8 +1397,31 @@ static void record_reload_issue(void) {
     else if (s_reloadForPlay == REC_RELOAD_RECORD)
         s_reloadClock = (unsigned)TimerRefHR;
 
+    /* The recording's settings too, because the load places the camera under them: with the
+       Auto camera's own clearance the obstruction search is left out, without it the search
+       writes a pitch of its own over the savegame's. */
+    if (s_reloadForPlay == REC_RELOAD_PLAY && !Control_ReplayOwnSettings())
+        Control_InstallSettings(s_headerBuf);
+
     Control_BorrowSaveContext();
     Control_RequestLoad(s_reloadSave);
+}
+
+/* The file asked for a tick ago cannot be loaded (a full disk, say), so nothing is, and
+   the session it was for does not begin. The player's own is kept where it is. */
+static void record_reload_refused(void) {
+    Console_Print("rec: %s cannot be loaded", s_reloadSave);
+    if (s_reloadForPlay == REC_RELOAD_RESTORE) {
+        s_returnPoint[0] = 0; /* not removed: it is all there is of that game */
+        return;
+    }
+    if (s_f) {
+        fclose(s_f);
+        s_f = NULL;
+    }
+    s_recPath[0] = 0;
+    s_teleAsked = 0;
+    Control_RestoreSettings(); /* a replay from the command line had them since boot */
 }
 
 static void record_reload_landed(void) {
@@ -1403,7 +1456,7 @@ static void record_reload_landed(void) {
    getting here: re-saving it now would name a file the replay never loads, and the
    state a replay has to reach is the one this run reached from the file it took. */
 static int record_begin(const char *path, int haveSnapshot) {
-    char buf[512];
+    char buf[ADELINE_MAX_PATH];
     if (s_recording || s_replaying)
         return 0;
     path = rec_resolve(path, buf, sizeof buf, 1);
@@ -1484,6 +1537,7 @@ static int record_begin(const char *path, int haveSnapshot) {
        the same number only for as long as nothing between them can move the flag.
        Nothing can today; keeping them adjacent is what makes that not need checking. */
     s_prevDevice = LastInputWasKeyboard ? 1 : 0;
+    s_prevPresent = present_now();
     {
         /* Their own lines rather than part of the mode block: they are payload a replay
            installs, not a mode a reader compares, and bindings.digest above is the
@@ -1566,7 +1620,7 @@ static int record_begin(const char *path, int haveSnapshot) {
 }
 
 int Record_Start(const char *path, int verbose) {
-    char buf[512];
+    char buf[ADELINE_MAX_PATH];
     char snap[ADELINE_MAX_PATH];
     char named[ADELINE_MAX_PATH];
 
@@ -1903,6 +1957,8 @@ int Record_Stop(void) {
         LastInputWasKeyboard = s_deviceSaved;
         s_deviceSaved = -1;
     }
+    Joystick_SetReplayPresence(-1);
+    Mouse_SetReplayPresence(-1);
     Control_RestoreUncarried();
     Control_RestoreSettings();
     record_release_step();
@@ -1913,6 +1969,7 @@ int Record_Stop(void) {
 static void record_poll(void) {
     U8 flags = 0;
     U16 changed[TABKEYS_NUM_KEYS];
+    U8 keys[TABKEYS_NUM_KEYS];
     U16 nchg = 0;
     U16 i;
     U32 src = Timer_ClockSource();
@@ -1929,13 +1986,13 @@ static void record_poll(void) {
        keystrokes of whatever was typed at the console, and a replay -- which has no
        console open to swallow them -- presses them into the game. Measured on a real
        session: typing `exit` and Return went into the file as scancodes 8, 12, 23, 27 and
-       40, two of them bound to actions in that player's own config. */
+       40, two of them bound to actions in that player's own config. The Return outlives the
+       console, held a moment after the command it ran closed it, and is left out too. */
     mute = Console_IsOpen();
-    key = mute ? 0 : Key;
+    key = GameKeys(keys);
 
     for (i = 0; i < TABKEYS_NUM_KEYS; i++) {
-        U8 v = mute ? (U8)0 : TabKeys[i];
-        if (v != s_prevKeys[i]) {
+        if (keys[i] != s_prevKeys[i]) {
             changed[nchg++] = i;
         }
     }
@@ -1995,6 +2052,13 @@ static void record_poll(void) {
             put8(REC_DEVICE);
             put8((U8)dev);
         }
+        /* And what is connected, unmuted for the same reason. */
+        dev = present_now();
+        if (dev != s_prevPresent) {
+            s_prevPresent = dev;
+            put8(REC_PRESENT);
+            put8((U8)dev);
+        }
     }
 
     put8(flags);
@@ -2006,7 +2070,7 @@ static void record_poll(void) {
             fprintf(stderr, "[rec] warning: %u key changes in one poll, truncated\n", nchg);
         for (i = 0; i < nchg && i < 255; i++) {
             put16(changed[i]);
-            put8(mute ? (U8)0 : TabKeys[changed[i]]);
+            put8(keys[changed[i]]);
         }
     }
     if (flags & 0x02)
@@ -2028,10 +2092,7 @@ static void record_poll(void) {
     if (flags == 0)
         s_quietPolls++;
 
-    if (mute)
-        memset(s_prevKeys, 0, sizeof s_prevKeys);
-    else
-        memcpy(s_prevKeys, TabKeys, sizeof s_prevKeys);
+    memcpy(s_prevKeys, keys, sizeof s_prevKeys);
     s_prevKey = key;
     s_prevSrcDelta = delta;
     s_prevSrc = src;
@@ -2107,6 +2168,7 @@ static int mode_line_ignored(const char *line) {
         "state.choices=",
         "state.fade=",
         "state.blackpal=",
+        "state.camera=",
         "mode.verbose=", /* telemetry is diagnosis, and does not reach the simulation */
         /* Provenance, not contract. A cross-platform replay is the point, so this line
            differing is the expected case; the `numeric.` lines are what decide whether
@@ -2117,6 +2179,7 @@ static int mode_line_ignored(const char *line) {
            anything -- which is every run that started its replay by typing at the
            console. */
         "input.keyboard=",
+        "input.present=", /* installed too: what is connected here is the machine's */
         "input.menu_suppressed=",
     };
     S32 i;
@@ -2401,16 +2464,21 @@ static int replay_take_sync(U8 *flags) {
 static void replay_inject(void) {
     memcpy(TabKeys, s_prevKeys, sizeof s_prevKeys);
     MenuInput_SetReplaySample(s_menuSample);
+    if (s_menuSample >= 0) // which button confirmed on this poll, before it is folded
+        Bindings_SetEastConfirms(MenuInput_EastConfirms());
     Key = s_prevKey;
     Joystick_SetReplayState(s_padFirst, s_rsx, s_rsy);
     /* Restoring the axes is only half of it: the analog camera asks whether a pad is
        there before it reads them, so a pad session replayed on a machine with none puts
-       the values back into a run that never looks. Presence is taken from the axes
-       rather than carried in the header, because the header is written before the
-       session starts and the only thing gated on presence does nothing with a centred
-       stick, so a poll that carries no deflection and a poll with no pad behind it are
-       the same poll as far as the game is concerned. */
+       the values back into a run that never looks. From format 18 the file says whether
+       one was there, which the menu's rows ask too. An older one does not, and its pad is
+       taken from the axes: the camera does nothing with a centred stick, so for it a poll
+       that carries no deflection and a poll with no pad behind it are the same poll. */
     Joystick_SetVirtualPad(s_rsx != 0 || s_rsy != 0);
+    if (s_present >= 0) {
+        Joystick_SetReplayPresence(s_present & REC_PRESENT_PAD ? 1 : 0);
+        Mouse_SetReplayPresence(s_present & REC_PRESENT_MOUSE ? 1 : 0);
+    }
     /* Where a motion event would have put it, so ManageMouse drains it on this frame's
        own schedule. Overwrites rather than adds: a mouse moved over the window during a
        replay must not reach the game. */
@@ -2519,7 +2587,7 @@ static int replay_poll(void) {
         return 0;
     }
     if (flags > 0x1F && flags != REC_SYNC && flags != REC_KEY && flags != REC_TELE &&
-        flags != REC_DEVICE && flags != REC_SPLIT && flags != 0x40 && flags != REC_SNAP_START &&
+        flags != REC_DEVICE && flags != REC_PRESENT && flags != REC_SPLIT && flags != 0x40 && flags != REC_SNAP_START &&
         !(flags & 0x80)) {
         if (!replay_resync()) {
             s_eof = 1;
@@ -2564,6 +2632,11 @@ static int replay_poll(void) {
             if (!get8(&d))
                 return 0;
             s_device = d ? 1 : 0;
+        } else if (flags == REC_PRESENT) {
+            U8 d;
+            if (!get8(&d))
+                return 0;
+            s_present = d;
         } else if (flags == REC_SPLIT) {
             /* The tick path reads it behind its tick record; met here only after a
                resync or a stale poll, where its tick has gone by. */
@@ -2712,7 +2785,7 @@ static int replay_poll(void) {
             s_eof = 1;
             return 0;
         }
-        if (sample & ~(MENU_INPUT_ALL | MENU_INPUT_ISOLATED)) {
+        if (sample & ~MENU_INPUT_SAMPLE) {
             fprintf(stderr, "[rec] invalid UI input sample %u\n", (unsigned)sample);
             s_eof = 1;
             return 0;
@@ -2808,7 +2881,8 @@ static void replay_begin(void) {
     }
     /* The settings the recording was made under, borrowed where they differ from the
        player's. Before the mode report, so what it still names is what this run could
-       not match rather than what it was about to put right. */
+       not match rather than what it was about to put right. Again, because the load that
+       led here had them already, and a console command may have changed one since. */
     if (!Control_ReplayOwnSettings())
         Control_InstallSettings(s_headerBuf);
     /* The recorded commands are executed through the console, and a run that never used
@@ -2829,7 +2903,7 @@ static void replay_begin(void) {
 
 int Record_Play(const char *path) {
     char line[640]; /* a binding table is one line and does not fit in 256 */
-    char buf[512];
+    char buf[ADELINE_MAX_PATH];
     char newest[ADELINE_MAX_PATH];
 
     if (s_recording || s_replaying)
@@ -3010,6 +3084,9 @@ int Record_Play(const char *path) {
         s_device = -1;
         if (RecFmt_ReadInt(s_headerBuf, "input.keyboard=", &s_device))
             s_device = s_device ? 1 : 0;
+        /* What was connected, and a recording from before format 18 does not say. */
+        if (!RecFmt_ReadInt(s_headerBuf, "input.present=", &s_present))
+            s_present = -1;
     }
 
     report_extent();
@@ -3051,6 +3128,21 @@ int Record_Play(const char *path) {
             if (from != NULL && !Control_HasLiveScene()) {
                 Console_Print("rec: %s replays into a game, and none is in progress", path);
                 fprintf(stderr, "[rec] %s replays into a game, and none is in progress\n", path);
+                if (s_inlineSnap[0]) {
+                    remove(s_inlineSnap);
+                    s_inlineSnap[0] = 0;
+                }
+                fclose(s_f);
+                s_f = NULL;
+                s_recPath[0] = 0;
+                return 0;
+            }
+
+            /* Nor from a snapshot that cannot be loaded: its input would play into the
+               game in progress. */
+            if (from != NULL && !Control_CheckSave(from)) {
+                Console_Print("rec: the starting state of %s is damaged; not playing it", path);
+                fprintf(stderr, "[rec] the starting state of %s is damaged; not playing it\n", path);
                 if (s_inlineSnap[0]) {
                     remove(s_inlineSnap);
                     s_inlineSnap[0] = 0;
@@ -3109,6 +3201,45 @@ int Record_Play(const char *path) {
     return 1;
 }
 
+/* Open the recording this run was armed to replay and read its text header, up to and
+ * including the blank line, so the first chunk is what comes next. Returns its path, with
+ * s_f open on it, or NULL with s_f NULL. Record_Play reports a file it cannot open, by
+ * name, so this does not. */
+static const char *armed_replay_header(char *header, size_t n) {
+    static char resolved[ADELINE_MAX_PATH];
+    char line[640]; /* as Record_Play's: a longer line would be taken for two */
+    const char *path;
+
+    header[0] = 0;
+    if (s_armed != 2 || !s_armReplay[0])
+        return NULL;
+    path = rec_resolve(s_armReplay, resolved, sizeof resolved, 0);
+    if (!path[0])
+        return NULL;
+    s_f = fopen(path, "rb");
+    if (!s_f)
+        return NULL;
+    while (fgets(line, sizeof line, s_f)) {
+        if (line[0] == '\n' || line[0] == '\r')
+            break;
+        strncat(header, line, n - strlen(header) - 1);
+    }
+    return path;
+}
+
+/* The boot is about to load the game an armed replay starts from, and the load places the
+ * camera under the settings (record_reload_issue), so the recording's come first. Whichever
+ * save that is: a `--load` says which game to boot, not whose settings to replay under. */
+void Record_ArmedReplaySettings(void) {
+    char header[REC_HEADER_MAX];
+
+    if (Control_ReplayOwnSettings() || !armed_replay_header(header, sizeof header))
+        return;
+    fclose(s_f);
+    s_f = NULL;
+    Control_InstallSettings(header);
+}
+
 /* The starting state of the recording this run was armed to replay, as a savegame the
  * boot path can load. Returns 1 with *out set, 0 when this is none of our business, and
  * -1 when a replay is armed and its starting state cannot be obtained at all.
@@ -3138,10 +3269,8 @@ int Record_Play(const char *path) {
  * run's first load. Record_Play opens the file again for itself afterwards; this only
  * borrows s_f, which is NULL until then and NULL again on every path out. */
 int Record_ArmedReplayLoad(const char **out) {
-    char resolved[ADELINE_MAX_PATH];
     char header[REC_HEADER_MAX];
     char named[ADELINE_MAX_PATH];
-    char line[512];
     const char *path;
     S32 cube = 0;
 
@@ -3155,22 +3284,12 @@ int Record_ArmedReplayLoad(const char **out) {
         return 1;
     }
 
-    path = rec_resolve(s_armReplay, resolved, sizeof resolved, 0);
-    if (!path[0])
+    /* The snapshot chunk begins where the header ends, and `setup.snapshot=` is read out
+       of the header. The chunk cannot be found by probing, because a savegame contains
+       every byte a record header can. */
+    path = armed_replay_header(header, sizeof header);
+    if (!path)
         return 0;
-    s_f = fopen(path, "rb");
-    if (!s_f)
-        return 0; /* Record_Play reports a file it cannot open, by name */
-
-    /* Past the text header to the blank line, keeping it: the snapshot chunk begins there,
-       and `setup.snapshot=` is read out of what we walk over. The chunk cannot be found by
-       probing, because a savegame contains every byte a record header can. */
-    header[0] = 0;
-    while (fgets(line, sizeof line, s_f)) {
-        if (line[0] == '\n' || line[0] == '\r')
-            break;
-        strncat(header, line, sizeof header - strlen(header) - 1);
-    }
 
     /* A session recorded with no cube live began where a fresh boot begins, so a fresh
        boot is what reproduces it: nothing to hand back, and nothing missing either. The
@@ -3224,6 +3343,8 @@ void Record_PollHook(void) {
                     ok ? Record_Path() : (s_armRecord[0] ? s_armRecord : "(no name given)"));
         } else {
             int ok = Record_Play(s_armReplay);
+            if (!ok)
+                Control_RestoreSettings(); /* borrowed at boot, for this */
             fprintf(stderr, "[rec] %s %s\n", ok ? "replaying" : "cannot open",
                     ok ? Record_Path() : (s_armReplay[0] ? s_armReplay : "(no name given)"));
         }
@@ -3288,8 +3409,10 @@ void Record_PollHook(void) {
                    the end of one. Measured: without this the detector printed and the run
                    went on holding a core until an outside timeout, which is the behaviour
                    it exists to fix. */
-                if (s_replayFromCli)
+                if (s_replayFromCli) {
+                    GpuRenderer_Shutdown(); /* before exit(): see TheEnd */
                     exit(2);
+                }
             }
         } else {
             /* The engine is mid-session with nothing left to drive it, and whatever it
@@ -3318,8 +3441,10 @@ void Record_PollHook(void) {
             /* Only when nothing else is driving the run. With the harness armed it has
                a tick budget and artifacts to write, and exiting from here would skip
                the --dump-state the caller asked for. */
-            if (s_replayFromCli && !Control_IsActive())
+            if (s_replayFromCli && !Control_IsActive()) {
+                GpuRenderer_Shutdown(); /* before exit(): see TheEnd */
                 exit(s_hashMismatchTick < 0 ? 0 : 2);
+            }
         }
         /* Progress, so a long replay is not a silent one. */
         if ((s_polls % 20000) == 0)
@@ -3431,6 +3556,11 @@ void Record_TickHook(void) {
        first recorded or replayed frame is the first post-load one at both ends. */
     if (s_reloadState) {
         if (s_reloadState == 1) {
+            if (!Control_CheckSave(s_reloadSave)) {
+                s_reloadState = 0;
+                record_reload_refused();
+                return;
+            }
             record_reload_issue();
             s_reloadState = 2;
             return;
@@ -3822,7 +3952,7 @@ int Record_IsRecording(void) { return s_recording; }
    containers. Measures what it would give on a recording's payload rather than
    guessing, and leaves the file alone. */
 unsigned long Record_Squeeze(const char *path) {
-    char pbuf[512];
+    char pbuf[ADELINE_MAX_PATH];
     FILE *f;
     path = rec_resolve(path, pbuf, sizeof pbuf, 0);
     f = fopen(path, "rb");
@@ -3943,7 +4073,7 @@ void Record_Report(const char *path) {
 
     /* Read the header of a recording and name every line that differs from this run. */
     {
-        char pbuf[512];
+        char pbuf[ADELINE_MAX_PATH];
         FILE *f;
         char line[640];
         /* Sized against the buffer the header is built in rather than a round number:
@@ -4008,6 +4138,7 @@ void Record_Report(const char *path) {
                    mode_line_ignored keeps; that one filters what a starting replay
                    warns about, and the two have never had the same contents. */
                 if (p[0] && strncmp(p, "input.keyboard=", 15) != 0 &&
+                    strncmp(p, "input.present=", 14) != 0 &&
                     !line_present(live, p)) {
                     Console_Print("rec: MISMATCH %s", p);
                     diffs++;

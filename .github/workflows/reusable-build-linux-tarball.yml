@@ -21,6 +21,9 @@ on:
         required: false
         default: LinuxTarball
 
+permissions:
+  contents: read
+
 jobs:
   build:
     name: "Build ${{ matrix.arch }}"
@@ -36,7 +39,7 @@ jobs:
             arch: aarch64
     steps:
       - name: Code Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # Need full history so cmake/git_version.cmake can detect a clean
           # vs dirty tree (release tags are clean; -dirty is suppressed).
@@ -55,13 +58,17 @@ jobs:
           # Toolchain only. The X11/Wayland/ALSA dev packages a static SDL3
           # needs at the lba2cc link step come from the setup-sdl3 action
           # below, which installs them unconditionally for link: static.
+          # glslang-tools is the shader toolchain: glslangValidator compiles
+          # the backend's GLSL to SPIR-V, the format SDL's GPU backend loads on
+          # Linux. The configure only warns without it, so a tarball built
+          # here would carry a renderer that cannot create a device.
           for attempt in 1 2 3; do
             # Killing apt mid-transaction leaves dpkg interrupted, and every
             # later attempt aborts on that before fetching anything.
             sudo dpkg --configure -a || true
             if timeout -k 30 90 sudo apt-get "${apt_opts[@]}" update \
               && timeout -k 30 240 sudo apt-get "${apt_opts[@]}" install -y --no-install-recommends \
-                cmake ninja-build build-essential; then
+                cmake ninja-build build-essential glslang-tools; then
               exit 0
             fi
             if [ "${attempt}" = 3 ]; then
@@ -92,6 +99,17 @@ jobs:
                 -DLBA2_RELEASE_SYMBOLS=ON \
                 -DCMAKE_BUILD_TYPE=Release
 
+      # The configure warns rather than fails when no GLSL compiler is found,
+      # so the header is what says whether the tarball embeds a usable backend.
+      - name: Verify shaders are embedded (SPIR-V)
+        run: |
+          HDR="out/build/linux/LIB386/PLATFORM/SDL3/GPU/sdl3gpu_shader_formats.h"
+          if ! grep -q "SDL3GPU_SHADERFORMAT_SPIRV_AVAILABLE 1" "$HDR"; then
+            echo "expected SPIRV_AVAILABLE 1 in $HDR:" >&2
+            cat "$HDR" >&2
+            exit 1
+          fi
+
       - name: Build
         run: cmake --build --preset linux
 
@@ -109,7 +127,7 @@ jobs:
             --split-symbols
 
       - name: Upload temporary artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ inputs.artifact-prefix }}-${{ matrix.arch }}
           path: |
@@ -120,7 +138,7 @@ jobs:
       # assets on every push: scripts/dev/symbolize_crash.py --fetch finds it by the
       # commit in a crash block. A tag release also attaches it to the release.
       - name: Upload symbols
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ inputs.artifact-prefix }}-${{ matrix.arch }}-symbols
           path: dist/*-symbols.tar.xz

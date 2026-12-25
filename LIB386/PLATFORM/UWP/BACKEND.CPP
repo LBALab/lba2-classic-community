@@ -59,6 +59,7 @@ const char *LocalState() {
 }
 
 bool Ready() { return true; }
+void AppMetadata(const char *, const char *, const char *) {}
 void LogOutput(PlatformLogFn, void *) {}
 
 /* Every app has its own LocalState, so the org and app names add nothing. */
@@ -93,6 +94,11 @@ bool Headless() {
     s_headless = true;
     Platform_Log(PLATFORM_LOG_INFO, "UWP: --headless keeps the window; an app always has one");
     return true;
+}
+
+/* --headless-gpu keeps a hidden window for a GPU renderer, and UWP has none. */
+bool NoHiddenWindow() {
+    return Uwp_Fail("UWP has no GPU renderer to run in a hidden window");
 }
 
 /* Headless, the display is not measured, as with SDL's dummy driver and the
@@ -163,12 +169,15 @@ PlatformInterface Interface() {
     memset(&api, 0, sizeof api);
     api.name = "uwp";
     api.capabilities.windowed = false;
+    api.capabilities.keyboard = false;
     api.capabilities.transient_window_loss = false;
     api.capabilities.touch_overlay = false;
     api.capabilities.touch_recenter = false;
+    api.system.set_app_metadata = AppMetadata;
     api.system.init = Ready;
     api.system.shutdown = Shutdown;
     api.system.set_headless = Headless;
+    api.system.set_hidden_window = NoHiddenWindow;
     api.system.get_error = HostOs_Error;
     api.system.clear_error = HostOs_ClearError;
     api.system.ticks_ms = HostOs_Ticks;
@@ -224,6 +233,7 @@ PlatformInterface Interface() {
     api.input.open_gamepad = Uwp_OpenGamepad;
     api.input.close_gamepad = Uwp_CloseGamepad;
     api.input.gamepad_name = Uwp_GamepadName;
+    api.input.gamepad_kind = Uwp_GamepadKind;
     api.input.gamepad_button = Uwp_GamepadButton;
     api.input.gamepad_axis = Uwp_GamepadAxis;
     api.host.base_path = HostOs_BasePath;

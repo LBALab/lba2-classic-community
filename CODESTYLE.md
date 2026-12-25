@@ -14,7 +14,7 @@ The `.CPP`/`.H` extensions and `extern "C"` blocks are a compilation and linkage
 
 - Reach for a language feature only when it earns its keep; prefer the simplest construct that does the job.
 - Plain structs and value semantics over object hierarchies. No deep inheritance, no RTTI, no exceptions.
-- No STL in shipped or per-frame code. If a container is unavoidable, keep it explicit and allocation-aware. [scripts/ci/check-arch.py](scripts/ci/check-arch.py) holds `SOURCES/` and `LIB386/` to this on every push; `tests/` is exempt, as above.
+- No STL in shipped or per-frame code. If a container is unavoidable, keep it explicit and allocation-aware. [scripts/ci/check-arch.py](scripts/ci/check-arch.py) holds `SOURCES/` and `LIB386/` to this on every PR; `tests/` is exempt, as above.
 - Optimise for readability and predictable performance, not for abstraction.
 
 Within that, which features to reach for depends on the zone you are in:
@@ -91,7 +91,7 @@ That split is worth reaching for because it is the same line as the testable one
 
 ## Layers
 
-[LIB386/](LIB386/) is the engine kernel and the platform backends; [SOURCES/](SOURCES/) is the game. [docs/ENGINE_GAME_SEAM.md](docs/ENGINE_GAME_SEAM.md) labels every module and [docs/PLATFORM.md](docs/PLATFORM.md) gives the host seam. Two directions across those boundaries are load-bearing enough to be checked on every push.
+[LIB386/](LIB386/) is the engine kernel and the platform backends; [SOURCES/](SOURCES/) is the game. [docs/ENGINE_GAME_SEAM.md](docs/ENGINE_GAME_SEAM.md) labels every module and [docs/PLATFORM.md](docs/PLATFORM.md) gives the host seam. Two directions across those boundaries are load-bearing enough to be checked on every PR.
 
 **The engine never includes the game.** No file under `LIB386/` includes a header from `SOURCES/`. Where the kernel needs something only the game can answer, it declares a hook and the game fills it in: the console library declares `Console_SetVerbClaim`, and `CONSOLE_CMD.CPP`, compiled with the game rather than into the library, supplies the cheat-code lookup. A static archive links with undefined symbols either way, so this boundary never announces itself as a build failure and has to be checked.
 
@@ -105,6 +105,7 @@ That split is worth reaching for because it is the same line as the testable one
 
 - **Indentation:** 4 spaces in C/C++. Tabs are preserved in ASM. The original used tabs; there is an ongoing migration to 4 spaces, so new contributions use 4 spaces.
 - **Types:** use the fixed-width aliases `S32`/`U32`/`S16`/`U16`/`U8` from [`LIB386/H/SYSTEM/ADELINE_TYPES.H`](LIB386/H/SYSTEM/ADELINE_TYPES.H), not bare `int`/`unsigned`, in ported and engine code.
+- **File names:** engine files and the data files beside them in `SOURCES/` and `LIB386/` are upper case, as the 1997 tree is (`SOURCES/MENU_LABELS.TSV`); CMake scripts in `cmake/` are lower case, as CMake's own are (`cmake/gen_menu_text.cmake`).
 - **Standard:** C++98 for engine and game code; tests may use C11/C++11.
 - **Macro names:** a macro this project defines must not take a name the C or POSIX standard headers own. `MAX_INPUT` was ours for the 36 bindable actions and is also POSIX's, where `<linux/limits.h>` gives it the value 255; Bionic reaches it through `<limits.h>` and desktop glibc does not, so the collision compiled on every host but Android and surfaced only when someone cut a release. Whether it bites at all depends on include order, which makes it a landmine rather than a build failure. Names are cheap: `MAX_INPUT_SLOTS` costs nothing and cannot be clobbered.
 

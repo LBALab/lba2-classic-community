@@ -7,7 +7,7 @@ This repository is the community fork of the classic source release — a source
 ## Features
 
 - **The complete game** — the original 1997 engine, ported to 64-bit and modern compilers; bring your own copy of LBA2
-- **Native builds** — Linux, macOS, Windows, Android / Android TV (7.0+, API 24), and experimental Nintendo Switch homebrew
+- **Native builds** — Linux, macOS, Windows, Android / Android TV (7.0+, API 24), and experimental Nintendo Switch homebrew and iOS / iPadOS
 - **Widescreen and HD** — render resolutions up to 1080p, offered per monitor from the Display menu; the classic 640×480 4:3 mode is still there ([docs/RUNTIME_RESOLUTION.md](docs/RUNTIME_RESOLUTION.md))
 - **Reads disc images directly** — retail assets straight out of a raw ISO/BIN or `.cue` pair, so a GOG Original Edition install or a CD rip needs no extraction step
 - **Retail-compatible saves** — 1997 saves load directly, and every build of this port writes the same 32-bit save bytes
@@ -29,7 +29,7 @@ The original LBA2 engine source is the [`lba2-classic`](https://github.com/2poin
 
 We want this to be the way to play LBA2 today, made with the same love and care Adeline put into the original.
 
-Care here starts with the 1997 game as the reference. When the port drifts from the original DOS release without meaning to, that is a bug, and we check the original rather than guess. Where the original has a bug of its own, fixing it is the player's choice (Options → Advanced options → Fix retail bugs), not a silent change. What we learn about the engine goes into [docs/knowledge/](docs/knowledge/index.md) with the evidence behind it, so nobody has to find it out twice.
+Care here starts with the 1997 game as the reference. When the port drifts from the original DOS release without meaning to, that is a bug, and we check the original rather than guess. Where the original has a bug of its own, fixing it is the player's choice (Options → Advanced options → More options → Fix retail bugs), not a silent change. What we learn about the engine goes into [docs/knowledge/](docs/knowledge/index.md) with the evidence behind it, so nobody has to find it out twice.
 
 ## Playing
 
@@ -91,6 +91,10 @@ Saves, settings and logs live under `sdmc:/switch/lba2cc/user/`; back up this di
 
 Experimental build for an Xbox One or Series X|S in Developer Mode: download `lba2cc-<version>-xbox-x64.appx` from the [rolling pre-release](https://github.com/LBALab/lba2-classic-community/releases/tag/latest), install it from a web browser through the console's Device Portal, and upload your game files the same way. No game assets are included. [docs/XBOX.md](docs/XBOX.md) walks through it, from Developer Mode on.
 
+### iOS and iPadOS
+
+Experimental build for iOS / iPadOS 15 or later: download `lba2cc-<version>-ios.ipa` from the [rolling pre-release](https://github.com/LBALab/lba2-classic-community/releases/tag/latest). It is unsigned, so you sign it with your own Apple ID, through a sideloading tool or by building it on a Mac with Xcode. Copy your game files into the app's folder in the Files app. No game assets are included. See [docs/IOS.md](docs/IOS.md).
+
 ## Building from source quick start
 
 ### Prerequisites
@@ -102,7 +106,7 @@ Experimental build for an Xbox One or Series X|S in Developer Mode: download `lb
 - GNU Make — only required for the `make` shortcuts; plain CMake works without it
 - Optional: UASM — only required for `ENABLE_ASM=ON` workflows
 
-On macOS, install with `brew install ninja sdl3`.
+On macOS, install with `brew install ninja sdl3 glslang spirv-cross`. The last two build the SDL3 GPU renderer's Metal shaders, and configure stops without them.
 
 Run `./scripts/dev/check-tooling.sh` to see what your machine is missing. That covers the build; the tools needed for testing, linting, packaging, Android, and releasing are indexed by tier in [docs/TOOLING.md](docs/TOOLING.md).
 
@@ -192,6 +196,8 @@ This source code is licensed under the [GNU General Public License](https://gith
 
 Please note this license only applies to **Little Big Adventure 2** engine source code. **Little Big Adventure 2** game assets (art, models, textures, audio, etc.) are not open-source and therefore aren't redistributable.
 
+One piece of the game's art is in this repository: the LBA 2 logo in [assets/logo](assets/logo/README.md), the title of the new menu. It belongs to 2.21 and is used with their permission for that title only. It is not under the GPL, so any other use needs 2.21's own permission.
+
 ## How can I contribute?
 
 Read our [Contribution Guidelines](https://github.com/LBALab/lba2-classic-community/blob/main/CONTRIBUTING.md) and the [Code Style](https://github.com/LBALab/lba2-classic-community/blob/main/CODESTYLE.md) reference.
@@ -229,3 +235,5 @@ Use the `credits` command in the [console](docs/CONSOLE.md) to see the full orig
 
 The intellectual property is currently owned by [2.21]. Copyright [2.21]
 Originally developed by Adeline Software International in 1994
+
+The new menu's Zilla Slab font is copyright The Mozilla Foundation, under the [SIL Open Font License](assets/fonts/OFL.txt).

@@ -142,15 +142,25 @@ struct GpuRendererBackend;
 
 typedef struct PlatformCapabilities {
     bool windowed;
+    bool keyboard; /* a desktop, which has one; elsewhere one may still be plugged in */
     bool transient_window_loss;
     bool touch_overlay;
     bool touch_recenter; /* front-screen presses recenter during gameplay */
 } PlatformCapabilities;
 
 typedef struct PlatformSystem {
+    /* Before init: the program's display name, version and identifier, for a desktop
+       that shows its windows and audio streams by them. The identifier is the name of
+       the .desktop file without the extension, which is how a Linux desktop finds the
+       icon for a window. A host that takes them from the app's package ignores these. */
+    void (*set_app_metadata)(const char *name, const char *version, const char *identifier);
     bool (*init)(void);
     void (*shutdown)(void);
     bool (*set_headless)(void); /* before init; retain a present-capable offscreen target */
+    /* Before init: keep the real video driver but create every window hidden, so a GPU
+       renderer still gets a device and context. Fails, with the reason, on a platform
+       that has no GPU renderer. */
+    bool (*set_hidden_window)(void);
     const char *(*get_error)(void);
     void (*clear_error)(void);
     uint64_t (*ticks_ms)(void); /* wall clock; the engine owns its fixed-dt overlay */
@@ -232,6 +242,9 @@ typedef struct PlatformInput {
     PlatformGamepad *(*open_gamepad)(uint32_t id);
     void (*close_gamepad)(PlatformGamepad *pad);
     const char *(*gamepad_name)(PlatformGamepad *pad); /* borrowed while pad is open */
+    PlatformGamepadKind (*gamepad_kind)(PlatformGamepad *pad);
+    /* A Nintendo pad's A comes as SOUTH, by its label, where others give the place it is in. */
+    bool gamepad_buttons_by_label;
     bool (*gamepad_button)(PlatformGamepad *pad, PlatformGamepadButton button);
     int16_t (*gamepad_axis)(PlatformGamepad *pad, PlatformGamepadAxis axis);
 } PlatformInput;

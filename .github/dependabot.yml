@@ -1,0 +1,23 @@
+# Keeps the GitHub Actions the workflows use up to date. Actions are pinned
+# to commit SHAs with the version in a trailing comment; Dependabot bumps
+# both. GitHub retires the Node runtimes old action versions run on, which
+# fails the workflows still using them, so they can't be left to drift.
+#
+# Only GitHub Actions: SDL3 (.github/sdl3-version.txt), the Android SDK and
+# the Docker base images are pinned in ways Dependabot does not read.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    # "/" covers .github/workflows; the local composite action is listed
+    # on its own because Dependabot does not follow `uses: ./...`.
+    directories:
+      - "/"
+      - "/.github/actions/setup-sdl3"
+    schedule:
+      interval: monthly
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+    commit-message:
+      prefix: ci

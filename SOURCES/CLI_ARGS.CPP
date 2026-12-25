@@ -93,6 +93,9 @@ static const T_CLI_FLAG CliFlags[] = {
                                                  "game from a script: a visible window pauses the\n"
                                                  "game whenever it loses focus, which makes a run\n"
                                                  "unreproducible. Implies --no-audio."},
+    {"--headless-gpu", 0, 0, 0, 0, NULL, "", "--headless, but the window is only hidden, so the\n"
+                                             "OpenGL and SDL3 GPU renderers can run. Screenshots\n"
+                                             "show what the window would have shown."},
     {"--no-autosave", 0, 0, 0, 0, NULL, "", "don't write autosaves. Without this, walking the\n"
                                             "hero into a new scene rewrites your autosave.\n"
                                             "Saving from the menu still works."},
@@ -103,7 +106,18 @@ static const T_CLI_FLAG CliFlags[] = {
        are the player choosing, and they persist whether typed in-game or sent from here.
        That is the whole distinction this column draws, so these two are the flags that
        carry commands rather than name a mode. */
-    {"--exec", 1, 0, 0, 1, NULL, "<cmds>", "run ';'-separated console commands on the first tick"},
+    {"--exec", 1, 0, 0, 1, NULL, "<cmds>", "run ';'-separated console commands on the first tick.\n"
+                                           "Not repeatable, unlike --exec-at: chain commands\n"
+                                           "with ';' in one --exec."},
+    {"--exec-file", 1, 0, 0, 1, NULL, "<file>", "run a file of console commands on the first tick,\n"
+                                                "before --exec: one per line, `wait <ticks>`\n"
+                                                "between them. For a script too long for --exec"},
+    /* Describes the run: it only leaves the player's autoexec.cfg unread. */
+    {"--no-autoexec", 0, 0, 0, 0, NULL, "", "don't run autoexec.cfg from the user folder"},
+    {"--boot", 1, 0, 0, 0, NULL, "<title|logos>", "start as a player does instead of straight into\n"
+                                                  "a game: at the title menu, or the logos first.\n"
+                                                  "--exec and --exec-file start before it; drive\n"
+                                                  "it with waitfor and wait <n> polls"},
     {"--exec-at", 2, 0, 0, 1, NULL, "<tick> <cmds>", "run console commands at tick <tick>; repeatable.\n"
                                                      "Use this when a command depends on a scene change\n"
                                                      "having settled, which --exec cannot wait for."},
@@ -297,6 +311,7 @@ int Cli_FlagArity(const char *arg) {
 
 int Cli_ValidateArgs(int argc, char *argv[]) {
     int i = 1;
+    int saw_exec = 0;
 
     while (i < argc) {
         const char *a = argv[i];
@@ -333,6 +348,19 @@ int Cli_ValidateArgs(int argc, char *argv[]) {
                         flag->name, flag->args, argv[i + v]);
                 return 1;
             }
+        }
+
+        /* --exec writes one command string. A second flag would overwrite the first
+           and the run would only execute the last one. --exec-at is the repeatable
+           form. Several commands belong in one --exec, separated by ';'. */
+        if (!strcmp(flag->name, "--exec")) {
+            if (saw_exec) {
+                fprintf(stderr,
+                        "error: option '--exec' may be given only once. "
+                        "Put several commands in one --exec, separated by ';'.\n");
+                return 1;
+            }
+            saw_exec = 1;
         }
 
         i += 1 + flag->nvalues;

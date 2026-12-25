@@ -2,7 +2,7 @@
 // GPU renderer: backend vtable
 //──────────────────────────────────────────────────────────────────────────
 // A backend implements the raw API calls of one GPU API (OpenGL/GLES 2.0 or
-// SDL3 GPU). The common layer (LIB386/COMMON) owns all behaviour that does
+// SDL3 GPU). The common layer (LIB386/GPU/GPURENDERER.CPP) owns all behaviour that does
 // not need a specific API: polygon-type dispatch, vertex packing, batch
 // flushes, frame composition and the readback post-process (Y-flip, SSAA
 // downscale, aZ inverse). A backend is pure drawing: bind, set state, call.
@@ -16,7 +16,8 @@
 //     callback's coordinates.
 //   - DrawTriangles receives clip-space vertex data derived from engine
 //     (XE, YE) pixel pairs plus per-vertex texture/light/depth words; it
-//     maps them with the screenScale pair in GpuDrawParams (2/resX, 2/resY).
+//     maps them with the screenScale pair in GpuDrawParams (2/resX, 2/resY),
+//     after moving them down by its rowShift.
 //   - TargetReadDepth returns the depth buffer in bottom-up row order,
 //     normalised from whatever the native API produces (GL reads bottom-up,
 //     SDL3 GPU top-down). It is 16-bit unsigned in the GL window-depth
@@ -89,17 +90,21 @@ typedef struct GpuDrawParams {
     // page, a byte offset. An object's texture is a window inside its page
     // (PtrMap = page + offset); a texel is page[offset + wrapped index].
     float texOffset;
-    // The ground's texture is in tiles of this many texels (16), each a
-    // triangle's whole texture, and the smoothing keeps to a texel's own
-    // tile; 0 for any other texture.
-    float groundTile;
+    // 1 for the ground's textured triangles: the smoothing keeps inside each
+    // one's piece of the texture, which its vertices carry (GpuVertex UMin to
+    // BoxHalf); 0 for any other polygon, whose vertices leave those unset.
+    float ground;
+    // Rows (engine pixels) the vertices are drawn below their YE: a half for
+    // Fill_Poly's polygons (GPU_POLY_ROW_SHIFT in GPURENDERER.CPP); 0 for a
+    // quad laid round the pixels it covers.
+    float rowShift;
 } GpuDrawParams;
 
 //──────────────────────────────────────────────────────────────────────────
-// Packed per-vertex payload the common layer builds for a batch. Matches the
-// 14-byte stride the GL backend consumes: XE, YE, MapU, MapV, Light, ZO,
-// RepMask (Pt_W and the realigned RepMask layout of Struc_Point are folded
-// away by the packer).
+// Packed per-vertex payload the common layer builds for a batch, consumed as
+// it is by the GL backend: XE, YE, MapU, MapV, Light, ZO, RepMask (Pt_W and
+// the realigned RepMask layout of Struc_Point are folded away by the packer),
+// then a ground triangle's piece of the texture.
 #pragma pack(push, 1)
 typedef struct GpuVertex {
     S16 XE;      ///< Screen coordinate X
@@ -109,6 +114,14 @@ typedef struct GpuVertex {
     U16 Light;   ///< Intensity (0.8.0)
     U16 ZO;      ///< Normalized Z (GET_ZO)
     U16 RepMask; ///< Texture repeat mask
+    // Set in a ground batch only (GpuDrawParams.ground), the same in a
+    // triangle's three vertices: the box its texture coordinates span, in
+    // MapU's units, and the half of the box the triangle fills.
+    U16 UMin;
+    U16 VMin;
+    U16 UMax;
+    U16 VMax;
+    U16 BoxHalf; ///< 0 the whole box; 1 to 4 the half without the corner at UMin VMin, UMax VMin, UMin VMax, UMax VMax
 } GpuVertex;
 #pragma pack(pop)
 
@@ -146,8 +159,9 @@ typedef struct GpuRendererBackend {
     // unreadable.
     S32(*TargetReadDepth)
     (void *dst, U32 width, U32 height);
-    // Colour readback of the offscreen target: U32 0x00RRGGBB, bottom-up
-    // rows (GL's origin). width/height are the target's own size. FALSE if
+    // Colour readback of the offscreen target: U32 0xIIRRGGBB, II the
+    // palette index the pixel was drawn with (the alpha every draw records),
+    // bottom-up rows (GL's origin). width/height are the target's own size. FALSE if
     // the backend cannot read colour (the caller then falls back to Log).
     S32(*TargetReadColor)
     (void *dst, U32 width, U32 height);
@@ -223,10 +237,21 @@ typedef struct GpuRendererBackend {
     // x1<=x0 / y1<=y0 clears it): inside it index 0 / alpha 0 presents as
     // opaque black like the software present, outside it stays transparent.
     // The rect is a shader uniform so both the ARGB and R8 uploads honour it
-    // without a CPU patch of the staging buffer.
+    // without a CPU patch of the staging buffer. The cutscene bars take the
+    // same rule by rows: above barsTop and from barsBottom on (0 and a
+    // bottom past the frame: no bars). which 0 ignores both.
     void (*ClearBackbuffer)(void);
     void (*DrawPresentQuad)(S32 which, S32 linear, S32 opaqueX0, S32 opaqueY0,
-                            S32 opaqueX1, S32 opaqueY1);
+                            S32 opaqueX1, S32 opaqueY1, S32 barsTop, S32 barsBottom);
+    // The frame the window last showed, for a capture: the present's two
+    // quads drawn again, with its shaders and the opaque rect and bars it used, into
+    // a texture of the present's own size (no letterbox, no window scaling),
+    // then read back as top-down U32 0x00RRGGBB. width/height must be the
+    // present texture's size. Called between frames, after a present and
+    // before the next frame draws. FALSE if unavailable.
+    S32(*ReadPresented)
+    (void *dst, U32 width, U32 height, S32 linear, S32 opaqueX0, S32 opaqueY0,
+     S32 opaqueX1, S32 opaqueY1, S32 barsTop, S32 barsBottom);
 } GpuRendererBackend;
 
 //──────────────────────────────────────────────────────────────────────────

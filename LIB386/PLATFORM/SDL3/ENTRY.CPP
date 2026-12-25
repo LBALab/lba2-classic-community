@@ -1,4 +1,9 @@
+#include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
+
+#ifdef SDL_PLATFORM_IOS
+#include <unistd.h>
+#endif
 
 #ifdef __ANDROID__
 #include <stdio.h>
@@ -25,6 +30,14 @@ static void EndProcess(void) {
 int main(int argc, char *argv[]) {
 #ifdef __ANDROID__
     atexit(EndProcess);
+#endif
+#ifdef SDL_PLATFORM_IOS
+    /* An iOS app starts in its read-only bundle. The working directory is where
+       game-data discovery looks, so it becomes Documents/, the folder the Files
+       app shows: the player copies the game there, loose or in Common/. */
+    const char *documents = SDL_GetUserFolder(SDL_FOLDER_DOCUMENTS);
+    if (documents)
+        chdir(documents);
 #endif
     return Lba2Main(argc, argv);
 }

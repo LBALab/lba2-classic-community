@@ -49,6 +49,16 @@ S32 TypeProj = TYPE_3D;
 float FRatioX = 0.0f;
 float FRatioY = 0.0f;
 
+S32 IsoScale = ISO_SCALE_ONE;
+
+void SetIsoScale(S32 scale) {
+    if (scale < ISO_SCALE_ONE / 16)
+        scale = ISO_SCALE_ONE / 16;
+    if (scale > ISO_SCALE_ONE * 16)
+        scale = ISO_SCALE_ONE * 16;
+    IsoScale = scale;
+}
+
 U64 MMX_DEMI = (8192LL << 32) | 8192LL;
 U64 MMX_DEMI2 = (4096LL << 32) | 4096LL;
 

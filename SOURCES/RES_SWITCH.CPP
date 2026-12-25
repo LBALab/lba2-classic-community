@@ -10,18 +10,22 @@
 #include "ANIMTEX.H"     /* InitPlasmaMenu, DoTextureAnimation (plasma fire bar) */
 #include "RES_CATALOG.H" /* RES_MIN_W / RES_MAX_W / RES_MIN_H / RES_MAX_H bounds */
 #include "C_EXTERN.H"
+#include "CONFIG_FILE.H" /* ConfigFile_StackDataConfig */
 #include "CONTROL.H"     /* Control_HasResolution / Get */
 #include "DIRECTORIES.H" /* CFG_NAME */
 #include "FLOW.H"
 #include "GAMEMENU.H"
 #include "MENU_KEYNAV.H"
 #include "MENU_INPUT.H"
-#include "INTEXT.H" /* CameraCenter, SaveCamera / RestoreCamera */
-#include "INVENT.H" /* BackupScreen / RestoreScreen / DrawCadre / ALL_ANGLES */
-#include "PERSO.H"  /* WriteConfigFile (persist on dialog Keep) */
+#include "INTEXT.H"  /* CameraCenter, SaveCamera / RestoreCamera */
+#include "INVENT.H"  /* BackupScreen / RestoreScreen / DrawCadre / ALL_ANGLES */
+#include "PERSO.H"   /* WriteConfigFile (persist on dialog Keep) */
+#include "PLAYACF.H" /* Acf_IsPlaying */
 #include "PTRFUNC.H"
+#include "RENDER_SWITCH.H" /* Renderer_NoteFellBack */
 
 #include <3D/CAMERA.H>
+#include <GPU/GPURENDERER.H> /* GpuRenderer_Resize, GpuRenderer_IsActive */
 #include <SVGA/CLIP.H>
 #include <SVGA/DIRTYBOX.H>
 #include <SVGA/SCREEN.H>
@@ -63,59 +67,6 @@
 static bool g_resShouldPersist = false;
 bool Res_ResolutionShouldPersist(void) { return g_resShouldPersist; }
 
-/* The resolution the player chose. Tracked apart from ModeDesiredX/Y because
-   those hold whatever the current scene renders at, and an interior downshift
-   must neither be persisted nor become the size an exterior returns to. */
-static U32 g_baseW = 0;
-static U32 g_baseH = 0;
-
-void Res_BaseDimensions(U32 *outW, U32 *outH) {
-    *outW = (g_baseW != 0) ? g_baseW : ModeDesiredX;
-    *outH = (g_baseH != 0) ? g_baseH : ModeDesiredY;
-}
-
-/* Isometric interiors are drawn from pre-rendered brick sprites, and the iso
-   projectors take no focal argument, so nothing in an interior scales with the
-   framebuffer: a bigger one only reveals more empty space around the room.
-   Rendering interiors at 1/N and letting the present stretch them is therefore
-   magnification rather than a loss of detail. 1 disables it. */
-static S32 g_isoDiv = 0; /* 0 = not yet read from the environment */
-
-static S32 Res_InteriorDivisor(void) {
-    if (g_isoDiv == 0) {
-        const char *env = getenv("LBA2_ISO_DIV");
-        S32 v = (env != NULL) ? (S32)atoi(env) : 1;
-        if (v < 1)
-            v = 1;
-        if (v > 4)
-            v = 4;
-        g_isoDiv = v;
-    }
-    return g_isoDiv;
-}
-
-static bool Res_SwitchEx(U32 newW, U32 newH, bool playerChoice);
-
-/* What a base resolution actually renders at in the current scene. Interiors
-   may render smaller; everything else renders at the base. */
-static void Res_SceneTarget(U32 baseW, U32 baseH, U32 *outW, U32 *outH) {
-    const S32 div = Res_InteriorDivisor();
-
-    *outW = baseW;
-    *outH = baseH;
-    if (div <= 1 || CubeMode != CUBE_INTERIEUR)
-        return;
-
-    {
-        const U32 w = (baseW / (U32)div) & ~7u; /* width stays a multiple of 8 */
-        const U32 h = baseH / (U32)div;
-        if (w >= RES_MIN_W && h >= RES_MIN_H) {
-            *outW = w;
-            *outH = h;
-        }
-    }
-}
-
 /* Scratch-buffer size for the transient, heap-free boot reads of lba2.cfg
    (Res_LoadBootDimensions / Res_LoadBootFullscreen). A fully-populated valid
    cfg is already ~6 KB (72 keyboard + 72 gamepad bindings from MAX_INPUT_SLOTS, plus
@@ -154,15 +105,24 @@ static bool RebuildEngineBuffers(U32 w, U32 h) {
     return true;
 }
 
-static bool ResizeSdlSurfaces(U32 w, U32 h, bool keepWindowSize) {
+static bool ResizeSdlSurfaces(U32 w, U32 h) {
     /* Resize in place rather than destroy+recreate.  The SDL window itself
        (and therefore fullscreen state, focus, and the player's window
        position in windowed mode) survives the switch.  Only the streaming
        texture and the Phys present-buffer change dimensions. */
-    if (!ResizeWindowSurface(w, h, keepWindowSize))
+    if (!ResizeWindowSurface(w, h, false))
         return false;
     if (!ResizeVideoSurface(w, h))
         return false;
+    /* A GPU renderer draws at the size it was started with until it is told
+       otherwise: its target and its depth readback into PtrZBuffer, which
+       is now w x h, would keep the old size and write past a smaller buffer.
+       Does nothing when software draws. With no target at the new size it
+       stops and software draws, which the renderer choice then says. */
+    const S32 gpuWasActive = GpuRenderer_IsActive();
+    GpuRenderer_Resize(w, h);
+    if (gpuWasActive && !GpuRenderer_IsActive())
+        Renderer_NoteFellBack();
     /* Clip window MUST be set after ResizeVideoSurface — SetClipWindow
        clamps to ModeResX / ModeResY, which is the video-surface size, not
        the Log size.  If we set the clip with the old ModeResX still in
@@ -187,34 +147,6 @@ static bool ResizeSdlSurfaces(U32 w, U32 h, bool keepWindowSize) {
 }
 
 bool Res_Switch(U32 newW, U32 newH) {
-    /* A player picks a resolution, not a framebuffer size: the pick is the new
-       base, and what the current scene renders at follows from it. Committing
-       the base only once the switch has landed keeps a rejected or failed
-       target from becoming the size everything else is derived from -- and
-       from being persisted. */
-    const U32 prevBaseW = g_baseW;
-    const U32 prevBaseH = g_baseH;
-    U32 targetW, targetH;
-
-    if (!Res_ValidateDimensions(newW, newH)) {
-        LogPrintf("Res_Switch: invalid target %ux%u (need %d..%dx%d..%d, W%%8==0)\n",
-                  newW, newH, RES_MIN_W, RES_MAX_W, RES_MIN_H, RES_MAX_H);
-        return false;
-    }
-
-    g_baseW = newW;
-    g_baseH = newH;
-    Res_SceneTarget(newW, newH, &targetW, &targetH);
-
-    if (!Res_SwitchEx(targetW, targetH, true)) {
-        g_baseW = prevBaseW;
-        g_baseH = prevBaseH;
-        return false;
-    }
-    return true;
-}
-
-static bool Res_SwitchEx(U32 newW, U32 newH, bool playerChoice) {
     if (!Res_ValidateDimensions(newW, newH)) {
         LogPrintf("Res_Switch: invalid target %ux%u (need %d..%dx%d..%d, W%%8==0)\n",
                   newW, newH, RES_MIN_W, RES_MAX_W,
@@ -227,8 +159,7 @@ static bool Res_SwitchEx(U32 newW, U32 newH, bool playerChoice) {
        a frame.  The caller (console verb / menu) can rely on this. */
     if (ModeDesiredX == newW && ModeDesiredY == newH) {
         /* Confirming the current mode is still an explicit choice. */
-        if (playerChoice)
-            g_resShouldPersist = true;
+        g_resShouldPersist = true;
         return true;
     }
 
@@ -238,11 +169,11 @@ static bool Res_SwitchEx(U32 newW, U32 newH, bool playerChoice) {
 
     TeardownEngineBuffers();
 
-    if (!RebuildEngineBuffers(newW, newH) || !ResizeSdlSurfaces(newW, newH, !playerChoice)) {
+    if (!RebuildEngineBuffers(newW, newH) || !ResizeSdlSurfaces(newW, newH)) {
         LogPrintf("Res_Switch: rebuild at %ux%u failed, reverting to %ux%u\n",
                   newW, newH, oldW, oldH);
         TeardownEngineBuffers();
-        if (!RebuildEngineBuffers(oldW, oldH) || !ResizeSdlSurfaces(oldW, oldH, !playerChoice)) {
+        if (!RebuildEngineBuffers(oldW, oldH) || !ResizeSdlSurfaces(oldW, oldH)) {
             /* The previous mode worked moments ago, so this should be
                impossible.  If it does happen we have no surface to fall back
                to — the engine is wedged.  TheEnd() is the existing fail-fast
@@ -341,31 +272,9 @@ static bool Res_SwitchEx(U32 newW, U32 newH, bool playerChoice) {
                 (int)wasFullscreen, (int)isFullscreen);
     }
     /* The switch landed: this is now an explicit player resolution, so let
-       WriteConfigFile persist it across launches. A scene-driven switch is not
-       a preference and must never freeze an interior size into the cfg. */
-    if (playerChoice)
-        g_resShouldPersist = true;
+       WriteConfigFile persist it across launches. */
+    g_resShouldPersist = true;
     return true;
-}
-
-/*══════════════════════════════════════════════════════════════════════════*/
-void Res_ApplySceneRenderSize(void) {
-    U32 targetW, targetH;
-
-    if (Res_InteriorDivisor() <= 1)
-        return;
-
-    /* First scene of the run: whatever we are at is the player's baseline. */
-    if (g_baseW == 0 || g_baseH == 0) {
-        g_baseW = ModeDesiredX;
-        g_baseH = ModeDesiredY;
-    }
-
-    Res_SceneTarget(g_baseW, g_baseH, &targetW, &targetH);
-    if (targetW == ModeDesiredX && targetH == ModeDesiredY)
-        return;
-
-    Res_SwitchEx(targetW, targetH, false);
 }
 
 /*══════════════════════════════════════════════════════════════════════════*
@@ -480,12 +389,14 @@ bool Res_LoadBootFullscreen(void) {
        and it remains the authoritative path for the in-game menu toggle.
 
        Default fullscreen, matching ReadConfigFile's DisplayFullScreen default
-       (TRUE) and its <0/>1 clamp; keep the two in sync. */
-    if (PathConfigFile[0] != '\0' && ExistsFileOrDir(PathConfigFile)) {
+       (TRUE) and its <0/>1 clamp; keep the two in sync. With no file of the
+       player's yet, the game data's answers, as it does there. */
+    if (PathConfigFile[0] != '\0') {
         static char tmpCfgBuf[RES_BOOT_CFG_BUFSZ];
         T_DEFFILE_STATE savedDef;
         DefFileBufferSaveState(&savedDef);
         if (DefFileBufferInit(PathConfigFile, tmpCfgBuf, (S32)sizeof tmpCfgBuf)) {
+            ConfigFile_StackDataConfig();
             const long fs = DefFileBufferReadValueDefault("DisplayFullScreen", 1);
             DefFileBufferRestoreState(&savedDef);
             return fs == 1;
@@ -500,10 +411,11 @@ bool Res_LoadBootFullscreen(void) {
  *══════════════════════════════════════════════════════════════════════════*/
 
 const char *Res_SwitchAllowedReason(void) {
-    /* Refuse mid-cinematic: the Smacker decoder owns the framebuffer and
-       partial state would be lost. */
-    if (FlagPlayAcf)
-        return "Not now: a cinematic is playing - wait for it to finish.";
+    /* A cinematic goes on at the new size: PlayAcf lays its picture out again
+       when the render size is no longer the one it was laid out for. It needs
+       no scene: the first New Game plays the intro before there is one. */
+    if (Acf_IsPlaying())
+        return NULL;
     /* Refuse before the first scene loads. PtrInitGrille has nothing to
        reload, and the engine isn't in a steady main-loop state yet. */
     if (PtrScene == NULL || NumCube < 0)
@@ -721,7 +633,7 @@ ResRevertChoice Res_RunRevertDialogIfPending(void) {
            TimerRefHR via SDL_GetTicks(). */
         Timer_FixedDtPump();
         ManageTime();
-        MyGetInput();
+        MyGetMenuInput();
 
         /* The explicit key shortcuts below are what make this dialog answerable
            whatever the player has bound, so they have to see the keypad legend
@@ -738,9 +650,8 @@ ResRevertChoice Res_RunRevertDialogIfPending(void) {
             focused = RES_BTN_KEEP;
 
         /* Confirm selected. I_FIRE covers the action / inventory / return /
-           comportement bindings (so the gamepad's A button works regardless
-           of which keyboard mapping the player uses); Enter and Space are
-           explicit keyboard shortcuts. */
+           comportement bindings, and the pad's A, which a menu's poll makes
+           I_RETURN; Enter and Space are explicit keyboard shortcuts. */
         if ((Input & I_FIRE) || MyKey == K_ENTER || MyKey == K_SPACE) {
             choice = (focused == RES_BTN_KEEP) ? RES_REVERT_KEEP : RES_REVERT_REVERT;
             break;

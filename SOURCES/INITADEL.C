@@ -2,15 +2,19 @@
 
 #include "C_EXTERN.H"
 #include "DIRECTORIES.H"
-#include "PERSO.H"      /* BootFatal — fatal exit for init failures */
-#include "RES_SWITCH.H" /* Res_LoadBootDimensions — CLI > cfg > default */
+#include "PERSO.H"         /* BootFatal — fatal exit for init failures */
+#include "RES_SWITCH.H"    /* Res_LoadBootDimensions — CLI > cfg > default */
+#include "RENDER_SWITCH.H" /* Renderer_LoadBootChoice — the boot renderer */
 
 #include "AIL/COMMON.H"
 #include "CONSOLE/CONSOLE.H" /* console buffer sink printer adapter */
 #include "CONTROL.H"
 #include "JOYSTICK.H"
-#include "RES_DISCOVERY.H"  /* Res_GetDiscoverySource for the Assets banner line */
-#include <SYSTEM/ANDROID.H> /* Android_GetPreviousCrashNote for the banner */
+
+#include "RES_DISCOVERY.H" /* Res_GetDiscoverySource for the Assets banner line */
+#include <GPU/RENDER_GL.H>
+#include <GPU/GPURENDERER.H> /* GpuRenderer boot init for the chosen backend */
+#include <SYSTEM/ANDROID.H>  /* Android_GetPreviousCrashNote for the banner */
 #include <SYSTEM/LOG.H>
 #include "SVGA/INITMODE.H"
 #include "SVGA/SCREEN.H"
@@ -53,8 +57,13 @@ int WriteEmbeddedDefaultLba2Cfg(const char *destPath);
 #define BOOT_WINDOW_WAIT_MS 120000
 #define BOOT_WINDOW_POLL_MS 250
 
+#if defined(__APPLE__)
+#include <TargetConditionals.h>
+#endif
 #if defined(_WIN32)
 #define LOG_PLATFORM_NAME "Windows"
+#elif defined(__APPLE__) && TARGET_OS_IOS
+#define LOG_PLATFORM_NAME "iOS"
 #elif defined(__APPLE__)
 #define LOG_PLATFORM_NAME "macOS"
 #elif defined(__ANDROID__)
@@ -274,7 +283,10 @@ void InitAdeline(S32 argc, char *argv[]) {
     // ··········································································
     {
         InitJoystick();
-        Log_Info("Joystick   %s", JoystickGetName());
+        if (JoystickIsPresent())
+            Log_Info("Joystick   %s (%s)", JoystickGetName(), Joystick_KindName(JoystickGetKind()));
+        else
+            Log_Info("Joystick   %s", JoystickGetName());
     }
 
     // --- WINDOW ----------------------------------------------------------------
@@ -370,6 +382,19 @@ void InitAdeline(S32 argc, char *argv[]) {
            front; the later ReadConfigFile -> SetWindowFullscreen pass then just
            confirms it instead of flipping a windowed window. */
         const bool reqFullscreen = Res_LoadBootFullscreen();
+#ifdef USE_GPURENDERER
+        /* GPU renderer selection for this boot: the cfg "Renderer" key normally,
+           LBA2_GPU_RENDERER=opengl|sdl3gpu as a one-run dev override.
+           Absent or unrecognised keeps the software rasterizer. The window is
+           made with the surface the backend draws through, so the choice is made
+           before InitGraphics below. */
+        const GpuRendererBackendId bootBackend = Renderer_LoadBootChoice();
+        Renderer_PrepareBootSurface(bootBackend);
+        /* The player's stored GPU render scale, read in the same before-
+           InitGraphics window; it does not shape the window, so it is stashed
+           here and applied to the backend below once it is up. */
+        RenderQuality = Renderer_LoadBootQuality();
+#endif
         /* A window can be refused for a reason that passes: on Android the
            surface belongs to whatever is in front, so the All Files Access
            screen this boot may have opened takes it away, and SDL reports it as
@@ -398,6 +423,30 @@ void InitAdeline(S32 argc, char *argv[]) {
         if (waitedMs > 0) {
             Log_Warn("Window   arrived after %ums of waiting", waitedMs);
         }
+#ifdef USE_GPURENDERER
+        /* Closing the window stops the renderer before exit(), see TheEnd. Set
+           whatever the boot renderer: one can be switched on in game. It does
+           nothing while none runs. */
+        Window_BeforeQuit = GpuRenderer_Shutdown;
+        if (bootBackend != GPU_RENDERER_BACKEND_NONE) {
+            /* The renderer is opt-in; init failure falls back to software, so a
+               window that cannot host the requested backend keeps the game
+               playable. */
+            if (Renderer_InitBootBackend(bootBackend, reqResX, reqResY)) {
+                /* A fallback: the exits that can run from here on call it first,
+                   see TheEnd in BOOT_EXIT.CPP. */
+                atexit(GpuRenderer_Shutdown);
+                /* The stored render scale applies to whichever backend came up;
+                   a software fallback has no GPU target and ignores it. A
+                   target that cannot be made at any scale stops the renderer
+                   and gives the window back to software, as a failed init. */
+                GpuRenderer_SetRenderQuality((U32)RenderQuality);
+                if (!GpuRenderer_IsActive()) {
+                    Log_Warn("Renderer  no target at quality %d; using software", (int)RenderQuality);
+                }
+            }
+        }
+#endif
         /* The "Display" status line is logged from main() after InitProgram,
            alongside the rest of the post-init summary. */
     }

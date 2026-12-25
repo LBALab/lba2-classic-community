@@ -35,7 +35,7 @@ typedef enum {
     SETTING_CLAMP,      /* bring it to the nearer bound (DetailLevel) */
     SETTING_OR_DEFAULT, /* out of range is treated as unset (FullScreen, TextureFilter) */
     SETTING_TRUTHY,     /* any non-zero is on (the Auto camera's toggles) */
-    SETTING_RAW         /* no range at all; whatever the cfg said stands (AllCameras) */
+    SETTING_RAW         /* no range at all; whatever the cfg said stands (no row today) */
 } T_SETTING_TYPE;
 
 /* For a setting the engine deliberately leaves unbounded. Clamping against these
@@ -100,17 +100,19 @@ typedef enum {
  * behaviours switches the others to this value, so it says what it measures and
  * does not move when one of them ships on by default; `settings_before cam_`
  * does that from the rows rather than from a list each new setting has to be
- * added to by hand.
+ * added to by hand. With no prefix, `settings_before` sets every row and the
+ * game is the original's.
  *
  * Left out of a row, it is zero: the row has none. That is right for a setting
- * that only tunes another one, and for one whose value is the thing a fixture
- * sets itself. There is no value that would be safe to assume instead.
+ * the 1997 game already had, for one that only tunes another, and for one with
+ * nothing to switch off (the window, vsync). There is no value that would be
+ * safe to assume instead.
  *
- * Leaving it out and deciding there is none read the same here, so a row the
- * fixtures reset says which it is: SETTING_BEFORE(v) or SETTING_BEFORE_NONE.
- * A new setting that switched a later behaviour on and forgot would stay on in
- * every fixture, and nothing would fail. scripts/ci/check-settings-before.py
- * holds every row named by the fixtures' prefix (CAM_PLAIN in camlib.sh) to it. */
+ * Leaving it out and deciding there is none read the same here, so every row
+ * says which it is: SETTING_BEFORE(v) or SETTING_BEFORE_NONE. A new setting that
+ * switched a behaviour on and forgot would stay on in every fixture and in the
+ * original's settings, and nothing would fail. scripts/ci/check-settings-before.py
+ * holds every row to it. */
 typedef struct {
     S32 has; /* 0: no value from before the setting */
     S32 value;
@@ -230,20 +232,29 @@ static inline void Settings_Apply(const T_SETTING *s, S32 value) {
         s->on_change(*s->value);
 }
 
-/* Step a row on from `from` to its next value, wrapping at its range, as a menu
- * row does. `in_use`, for an owner that may refuse a value it was told (NULL
- * otherwise), says what it took: a refused value is stepped past, so the row ends
- * on one the owner uses, and neither shows nor keeps one it does not. */
-static inline void Settings_Cycle(const T_SETTING *s, S32 from, S32 (*in_use)(void)) {
+/* Step a row from `from` to its next value (dir > 0) or the one before (dir < 0),
+ * wrapping at its range, as a menu row does. `in_use`, for an owner that may refuse
+ * a value it was told (NULL otherwise), says what it took: a refused value is
+ * stepped past, so the row ends on one the owner uses, and neither shows nor keeps
+ * one it does not. */
+static inline void Settings_Step(const T_SETTING *s, S32 from, S32 dir, S32 (*in_use)(void)) {
     S32 value = from;
     S32 tries;
 
     for (tries = s->min; tries <= s->max; tries++) {
-        value = value >= s->max ? s->min : value + 1;
+        if (dir < 0)
+            value = value <= s->min ? s->max : value - 1;
+        else
+            value = value >= s->max ? s->min : value + 1;
         Settings_Apply(s, value);
         if (in_use == NULL || in_use() == value)
             return;
     }
+}
+
+/* Settings_Step forward: Enter on today's menu rows. */
+static inline void Settings_Cycle(const T_SETTING *s, S32 from, S32 (*in_use)(void)) {
+    Settings_Step(s, from, 1, in_use);
 }
 
 /* Set a row to its value from before it existed, as the console would set it.
@@ -286,10 +297,8 @@ static inline void Settings_MarkSetThisRun(T_SETTING_SOURCE *source) {
  * source to decide, which is why a row without one still gets the old answer
  * rather than a worse one.
  *
- * Left alone deliberately: a value from the game data's config is returned as it
- * stands. Not writing it back is the fix for an install's settings becoming the
- * player's, and it is a change to what the file ends up holding rather than to
- * this arithmetic. */
+ * A value from the game data's config is returned as it stands: whether to write
+ * it at all is Settings_WriteConfig's question, not this one's. */
 static inline S32 Settings_ValueToPersistFrom(S32 live, S32 stored, S32 forced, T_SETTING_SOURCE source) {
     if (forced < 0)
         return live; /* no flag touched it */
@@ -333,11 +342,17 @@ static inline S32 Settings_DescribeRecorded(const T_SETTING *table, S32 count, c
     return 1;
 }
 
-/* Apply the cfg to every row that names a key, clamped. */
+/* Apply the cfg to every row that names a key, clamped, and note the rows the
+ * game data's config gave. */
 extern void Settings_ReadConfig(const T_SETTING *table, S32 count);
 
-/* Persist every row that names a key, in table order. A row a replay has
- * borrowed persists the value it is to be given back, not the borrowed one. */
+/* Persist every row that names a key, in table order, into the player's own file,
+ * open on its own. A row a replay has borrowed persists the value it is to be given
+ * back, not the borrowed one.
+ *
+ * A row the game data's config gave is left out while it still holds that value and
+ * the player's file does not name it: an install's setting is real for the run and
+ * is not the player's, and written it would outlive the install. */
 extern void Settings_WriteConfig(const T_SETTING *table, S32 count);
 
 /* A default that changed after a release had written the old one into players'

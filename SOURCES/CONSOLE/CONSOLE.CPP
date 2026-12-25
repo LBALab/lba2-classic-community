@@ -1,4 +1,5 @@
 #include "CONSOLE.H"
+#include "CONSOLE_SCRIPT.H" /* runonly: how a run's commands are recorded */
 #include <ctype.h>
 
 #include <stdarg.h>
@@ -8,10 +9,12 @@
 #include <SVGA/AFFSTR.H>
 #include <SYSTEM/ADELINE_TYPES.H>
 #include <SYSTEM/KEYBOARD_KEYS.H>
+#include <SYSTEM/LIMITS.H> /* ADELINE_MAX_PATH */
 #include <SYSTEM/WINDOW.H> /* WindowToSurfaceCoords for mouse selection */
 #include <PLATFORM/PLATFORM.H>
 
 #define CONSOLE_TEXT_COLOUR 15
+#define CONSOLE_SCANCODE_BACK 282 /* SDL3 SDL_SCANCODE_AC_BACK: Android's Back */
 
 /* Bumped from 128 so the boot log (now fed in via the Log_* console sink) isn't
  * evicted by gameplay output before the player opens the console. */
@@ -64,6 +67,7 @@ struct cvar_entry {
 };
 
 static int s_console_open = 0;
+static int s_read_only = 0; /* opened from the menu by a pad: messages only */
 static Console_VerbClaimFn s_verb_claim = NULL;
 static struct cmd_entry s_cmds[CONSOLE_MAX_CMDS];
 static int s_cmd_count = 0;
@@ -140,8 +144,7 @@ static void scrsel_reset(void) {
 }
 
 /* Screenshot without console: path and format. PNG = game performs SavePNG; else PrePresent writes PPM. */
-#define CONSOLE_SCREENSHOT_PATH_MAX 256
-static char s_screenshot_path[CONSOLE_SCREENSHOT_PATH_MAX] = "";
+static char s_screenshot_path[ADELINE_MAX_PATH] = "";
 static int s_screenshot_png = 0;
 static Console_LineSinkFn s_line_sink_for_tests = NULL;
 
@@ -175,6 +178,7 @@ static void console_teardown(void) {
     s_r.buf = NULL;
     s_r.w = 0;
     input_clear();
+    s_read_only = 0;
     s_just_closed = 1;
 }
 
@@ -214,8 +218,8 @@ void Console_RequestScreenshot(const char *path, int use_png) {
         return;
     s_screenshot_path[0] = '\0';
     s_screenshot_png = use_png ? 1 : 0;
-    strncpy(s_screenshot_path, path, CONSOLE_SCREENSHOT_PATH_MAX - 1);
-    s_screenshot_path[CONSOLE_SCREENSHOT_PATH_MAX - 1] = '\0';
+    strncpy(s_screenshot_path, path, sizeof(s_screenshot_path) - 1);
+    s_screenshot_path[sizeof(s_screenshot_path) - 1] = '\0';
     s_console_open = 0;
     console_teardown();
 }
@@ -248,18 +252,42 @@ void Console_EnsureRegistered(void) {
     }
 }
 
-void Console_Toggle(void) {
-    s_console_open = !s_console_open;
-    if (s_console_open) {
-        Console_EnsureRegistered();
-        s_history_index = -1;
-        s_in.sel_anchor = -1;
-        scrsel_reset();
+static void console_open(int read_only) {
+    s_console_open = 1;
+    s_read_only = read_only ? 1 : 0;
+    Console_EnsureRegistered();
+    s_history_index = -1;
+    s_in.sel_anchor = -1;
+    scrsel_reset();
+    /* Read-only takes no text: no on-screen keyboard over the messages, and no OS cursor for a
+       player who has no mouse in hand. */
+    if (!s_read_only) {
         console_set_text_input(1);
         console_set_os_cursor(1);
-    } else {
-        console_teardown();
     }
+}
+
+void Console_Toggle(void) {
+    if (s_console_open) {
+        s_console_open = 0;
+        console_teardown();
+    } else {
+        console_open(0);
+    }
+}
+
+void Console_Open(int read_only) {
+    if (!s_console_open)
+        console_open(read_only);
+}
+
+int Console_IsReadOnly(void) {
+    return s_console_open && s_read_only;
+}
+
+void Console_Pressed(int is_pad_button) {
+    if (s_console_open && (is_pad_button || s_read_only))
+        Console_Close();
 }
 
 void Console_Close(void) {
@@ -725,7 +753,7 @@ static void complete_consider(const char *name, const char *prefix, size_t plen,
  * match); `matches` receives up to `max` name pointers. Returns the match count.
  * Non-static so host tests can exercise it against a registered table. */
 int Console_CompletePrefix(const char *prefix, char *out, size_t outsz, const char **matches, int max) {
-    static const char *const builtins[] = {"help", "cmdlist", "varlist"};
+    static const char *const builtins[] = {"help", "cmdlist", "varlist", "get"};
     size_t plen = prefix ? strlen(prefix) : 0;
     int count = 0;
     int have_first = 0;
@@ -1198,7 +1226,10 @@ static void Console_Draw(void) {
     {
         char prompt[CONSOLE_INPUT_MAX + 8];
         char rendered[CONSOLE_INPUT_MAX + 8];
-        snprintf(prompt, sizeof(prompt), "]> %s", s_in.line);
+        if (s_read_only)
+            snprintf(prompt, sizeof(prompt), "Read only. Any button closes it.");
+        else
+            snprintf(prompt, sizeof(prompt), "]> %s", s_in.line);
         utf8_to_cp437(prompt, rendered, sizeof rendered);
         AffStringToBuffer(s_r.buf, s_r.w, 8, y, rendered, CONSOLE_TEXT_COLOUR);
         s_r.input_row = y / CONSOLE_LINE_HEIGHT;
@@ -1223,13 +1254,22 @@ static void Console_Draw(void) {
      * Hidden while the input row is selected (the block marks the spot). */
     {
         int sel_on_input = (s_r.input_row >= 0 && s_r.input_row < CONSOLE_MAX_ROWS && s_r.row_sel_start[s_r.input_row] >= 0);
-        if (!sel_on_input && s_r.input_row >= 0 && ((s_in.blink >> 5) & 1u) == 0u) {
+        if (!s_read_only && !sel_on_input && s_r.input_row >= 0 && ((s_in.blink >> 5) & 1u) == 0u) {
             S32 cx = 8 + (3 + s_in.cursor) * 8;
             S32 cy = (S32)s_r.input_row * CONSOLE_LINE_HEIGHT;
             if (cx + 8 <= (S32)s_r.w)
                 AffStringToBuffer(s_r.buf, s_r.w, cx, cy, "_", CONSOLE_TEXT_COLOUR);
         }
     }
+}
+
+int Console_PrePresentNeedsArgb(void) {
+    /* PPM screenshots are written from the ARGB buffer inside
+       Console_PrePresent; PNG screenshots go through SavePNG on Log and do
+       not need the conversion. The console itself draws into the buffer. */
+    if (s_screenshot_path[0] && !s_screenshot_png)
+        return 1;
+    return s_console_open;
 }
 
 void Console_PrePresent(U32 *frameBuffer, U32 pitch, U32 width, U32 height, const U8 *palette_rgb) {
@@ -1371,6 +1411,10 @@ int Console_FeedEvent(const PlatformEvent *event) {
         int dbl;
         if (!s_console_open)
             return 0;
+        if (s_read_only) { /* a click or a touch closes it, as any key does */
+            Console_Close();
+            return 1;
+        }
         if (ev->button.button == PLATFORM_BUTTON_RIGHT) {
             /* Right-click copies the current selection, then clears it. */
             if (s_scrsel.active || sel_span(&lo, &hi))
@@ -1469,6 +1513,8 @@ int Console_FeedEvent(const PlatformEvent *event) {
         const char *t;
         if (!s_console_open)
             return 0;
+        if (s_read_only)
+            return 1; /* nothing is typed into a read-only console */
         for (t = ev->text.text; t && *t; t++) {
             unsigned char c = (unsigned char)*t;
             int next;
@@ -1502,6 +1548,15 @@ int Console_FeedEvent(const PlatformEvent *event) {
     }
     if (!s_console_open)
         return 0;
+    /* Android's Back closes either console, as Esc on an empty line does. A read-only console
+       closes on any key; it is not queued as typing. Console_Pressed sees a key from the polled
+       state too, but only one held across a poll: a press that goes down and up between two
+       polls (adb's on Android) arrives here alone. */
+    if (scan == CONSOLE_SCANCODE_BACK || s_read_only) {
+        if (!ev->key.repeat)
+            Console_Close();
+        return 1;
+    }
 
     /* Don't queue key repeat for Enter so we only submit once per keypress */
     if (ev->key.repeat && (scan == (S32)K_ENTER || scan == (S32)K_NUMPAD_ENTER))
@@ -1613,11 +1668,49 @@ static void console_execute_body(const char *line);
 extern "C" void Record_CommandHook(const char *line);
 extern "C" __attribute__((weak)) void Record_CommandHook(const char *line) { (void)line; }
 
+/* `exec`, `wait` and `waitfor` steer a script and are not recorded: the commands the
+   script runs are, where they run, so a replay needs neither the file, which may have
+   changed, nor the waits, and does not run the file's lines a second time. */
+static int console_verb_is_script_control(const char *line) {
+    static const char *const verbs[] = {"exec", "wait", "waitfor", "runonly"};
+    size_t i;
+    while (*line && (unsigned char)*line <= ' ')
+        line++;
+    for (i = 0; i < sizeof verbs / sizeof verbs[0]; i++) {
+        size_t n = strlen(verbs[i]);
+        if (!strncmp(line, verbs[i], n) && (unsigned char)line[n] <= ' ')
+            return 1;
+    }
+    return 0;
+}
+
 void Console_Execute(const char *line) {
-    Record_CommandHook(line);
+    if (!console_verb_is_script_control(line)) {
+        /* A command from a run whose settings last for the run (autoexec.cfg) is
+           recorded so a replay runs it the same way, or the replay would save what
+           autoexec only lent. */
+        int flags = 0;
+        if (Console_ScriptExecuting(&flags) && (flags & CONSOLE_SCRIPT_OVERLAY)) {
+            char wrapped[CONSOLE_LINE_MAX + 16];
+            snprintf(wrapped, sizeof wrapped, "%s%s", CONSOLE_SCRIPT_RUNONLY_PREFIX, line);
+            Record_CommandHook(wrapped);
+        } else {
+            Record_CommandHook(line);
+        }
+    }
     s_executing++;
     console_execute_body(line);
     s_executing--;
+}
+
+/* "name = value", as every cvar reply prints it, read through the cvar's own type. */
+static void cvar_print(const struct cvar_entry *cv) {
+    if (cv->type == CONSOLE_CVAR_INT)
+        Console_Print("%s = %d", cv->name, *(int *)cv->ptr);
+    else if (cv->type == CONSOLE_CVAR_BOOL_U8)
+        Console_Print("%s = %s", cv->name, *(unsigned char *)cv->ptr ? "1" : "0");
+    else
+        Console_Print("%s = %s", cv->name, *(int *)cv->ptr ? "1" : "0");
 }
 
 static void console_execute_body(const char *line) {
@@ -1641,6 +1734,8 @@ static void console_execute_body(const char *line) {
         if (*p)
             *p++ = '\0';
     }
+    while (*p && (unsigned char)*p <= ' ')
+        p++;
 
     if (argc == 0)
         return;
@@ -1667,12 +1762,16 @@ static void console_execute_body(const char *line) {
                     Console_Print("cvar %s - %s", s_cvars[i].name, s_cvars[i].help ? s_cvars[i].help : "");
                     if (s_cvars[i].type == CONSOLE_CVAR_INT)
                         Console_Print("  Usage: %s <integer>", s_cvars[i].name);
-                    else if (s_cvars[i].type == CONSOLE_CVAR_BOOL_U8)
-                        Console_Print("  Usage: %s  (0|1)", s_cvars[i].name);
                     else
-                        Console_Print("  Usage: %s  (no arg toggles; or %s 0|1)", s_cvars[i].name, s_cvars[i].name);
+                        Console_Print("  Usage: %s 0|1  (no value toggles it; get %s reads it)", s_cvars[i].name,
+                                      s_cvars[i].name);
                     return;
                 }
+            }
+            if (strcmp(topic, "get") == 0) {
+                Console_Print("get - print a cvar's value without changing it");
+                Console_Print("  Usage: get <cvar> [cvar...]");
+                return;
             }
             Console_Print("Unknown help topic: %s (try: cmdlist, varlist)", topic);
             return;
@@ -1688,7 +1787,7 @@ static void console_execute_body(const char *line) {
             const struct cmd_entry *ce = &s_cmds[idx[i]];
             Console_Print("  %s - %s", ce->name, ce->help ? ce->help : "");
         }
-        Console_Print("Use: help <name> for usage and context. Try: cmdlist, varlist");
+        Console_Print("Use: help <name> for usage and context. Try: cmdlist, varlist, get <cvar>");
         return;
     }
     if (strcmp(argv[0], "cmdlist") == 0) {
@@ -1715,6 +1814,34 @@ static void console_execute_body(const char *line) {
             const struct cvar_entry *cv = &s_cvars[idx[i]];
             Console_Print("  %s - %s", cv->name, cv->help ? cv->help : "");
         }
+        return;
+    }
+
+    /* get: read a cvar without changing it. A bare name toggles a bool, and the
+       toggle persists like any other write. */
+    if (strcmp(argv[0], "get") == 0) {
+        int a;
+        if (argc < 2) {
+            Console_Print("Usage: get <cvar> [cvar...]  (prints each value, changes nothing)");
+            return;
+        }
+        /* A line past the buffer was cut, maybe inside a name, and a cut name can
+           match a shorter cvar. Read nothing rather than the wrong setting. */
+        if (strlen(line) > CONSOLE_LINE_MAX - 1) {
+            Console_Print("get: line longer than %d characters; nothing read, split it", CONSOLE_LINE_MAX - 1);
+            return;
+        }
+        for (a = 1; a < argc; a++) {
+            for (i = 0; i < s_cvar_count; i++)
+                if (strcmp(s_cvars[i].name, argv[a]) == 0)
+                    break;
+            if (i < s_cvar_count)
+                cvar_print(&s_cvars[i]);
+            else
+                Console_Print("get: no cvar named %s (try: varlist)", argv[a]);
+        }
+        if (*p)
+            Console_Print("get: read the first %d names only; the rest were not read", CONSOLE_MAX_ARGV - 1);
         return;
     }
 

@@ -27,8 +27,6 @@ times every fixture, reports the ones over their tier's budget, and keeps the ti
 Attaching the run record to a PR that touches engine behaviour is the cheapest way to show the
 suite still passes, since CI cannot say so.
 
-97 fixtures: 55 small, 30 medium, 12 big.
-
 | Fixture | Tier | What it pins | Also needs |
 |---|---|---|---|
 | [test_action_substep.sh](test_action_substep.sh) | medium | Hero action input is frame-rate independent under fixed-timestep sub-stepping (issue #456). | - |
@@ -38,9 +36,11 @@ suite still passes, since CI cannot say so.
 | [test_autocam_orbit_snap.sh](test_autocam_orbit_snap.sh) | small | Auto camera: touching the stick must not snap the view through rotation the hero accumulated while turning in place (#450). | - |
 | [test_behaviour_cancels_jump.sh](test_behaviour_cancels_jump.sh) | medium | A behaviour press cancels the animation in progress, on the frame it arrives. | - |
 | [test_blowgun_release_throttle.sh](test_blowgun_release_throttle.sh) | medium | #407 regression: the fixed-timestep throttle must not drop a hero input EDGE. | - |
+| [test_boot_title.sh](test_boot_title.sh) | medium | --boot: a harness run that starts as a player does, at the title menu, driven by a script. | save fixture |
 | [test_camera_axes.sh](test_camera_axes.sh) | medium | Elevation and zoom: the two Auto-camera axes that are not orbit. | - |
 | [test_camera_interior.sh](test_camera_interior.sh) | small | The Auto camera must stay out of interiors, whatever the player has it set to. | - |
 | [test_camera_interior_follow.sh](test_camera_interior_follow.sh) | medium | The interior follow keeps the hero in the middle of the isometric view, the switch is what does it, and a camera zone still owns the view. | - |
+| [test_camera_invert.sh](test_camera_invert.sh) | small | Invert turns the Auto camera the other way: up and down, left and right, or both, for the mouse and for the stick apart. | - |
 | [test_camlib_tsv.sh](test_camlib_tsv.sh) | small | camlib's trace reader returns every frame the log recorded, including the ones glued behind a console echo. | - |
 | [test_camzone_blend.sh](test_camzone_blend.sh) | medium | A scripted shot taking the view from the Auto camera, and giving it back, is a blend with cam_shot_blend_ms on, not a cut. | - |
 | [test_camzone_height.sh](test_camzone_height.sh) | big | A scripted shot lent to the Auto camera keeps its eye off the ground with cam_zone_height on. | - |
@@ -48,22 +48,32 @@ suite still passes, since CI cannot say so.
 | [test_camzone_model.sh](test_camzone_model.sh) | small | Camera zones come in two shapes, and the difference is a flag in the authored data. | - |
 | [test_camzone_return.sh](test_camzone_return.sh) | big | A scripted shot borrows the Auto camera: with cam_zone_return on, the yaw and pitch it took are given back when the hero leaves its box. | - |
 | [test_camzone_skip.sh](test_camzone_skip.sh) | medium | With cam_zone_skip on, a camera zone that only latches is left unfired while the player steers under the Auto camera; forced zones and the classic camera are unaffected. | - |
+| [test_cinema_load.sh](test_cinema_load.sh) | small | A save made with the cutscene bars in, or part way in, loads with both of them, at any resolution. | - |
 | [test_classiccam_controls.sh](test_classiccam_controls.sh) | small | The classic camera's own controls: quarter turns, recentre, and the two view presets. | - |
 | [test_cli_contract.sh](test_cli_contract.sh) | small | The CLI contract that automation depends on (#433). | save fixture |
 | [test_cli_flag_contract.sh](test_cli_flag_contract.sh) | medium | Every flag against the contract its own table declares. | - |
 | [test_cli_override_persistence.sh](test_cli_override_persistence.sh) | small | A flag that says "this run only" leaves nothing behind, and still takes effect. | - |
 | [test_combo_baseline.sh](test_combo_baseline.sh) | medium | The input baseline: what the engine did before the input work started moving it. | - |
+| [test_config_install_layer.sh](test_config_install_layer.sh) | medium | The settings an install ships in its own lba2.cfg are used, and never become the player's (#495). | - |
+| [test_config_key_names.sh](test_config_key_names.sh) | medium | lba2.cfg takes a key by name wherever it takes a scancode, and a value that is no key leaves the default in place (#61). | - |
 | [test_config_upgrade.sh](test_config_upgrade.sh) | small | An lba2.cfg that already exists keeps working across an engine update. | - |
 | [test_config_volumes.sh](test_config_volumes.sh) | small | The volume keys survive a boot, and an out-of-range one is brought into range rather than passed through. | - |
 | [test_console_audio_cvars.sh](test_console_audio_cvars.sh) | small | The audio cvars are the same settings the cfg holds, from the other end. | - |
 | [test_console_audio_stereo.sh](test_console_audio_stereo.sh) | small | What the console does to reverse stereo is what the cfg holds afterwards. | - |
+| [test_console_close_keys.sh](test_console_close_keys.sh) | medium | The key that closes the console does nothing in the game until it is pressed again (#723). | - |
 | [test_console_config_write.sh](test_console_config_write.sh) | small | The console verbs that persist a setting actually persist it. | - |
+| [test_console_cube_palette.sh](test_console_cube_palette.sh) | medium | The console's cube command shows an outdoor scene of another island in that scene's own colours. | - |
 | [test_console_cube_range.sh](test_console_cube_range.sh) | small | The console's cube command refuses a cube the game data does not have. | - |
+| [test_console_setting_names.sh](test_console_setting_names.sh) | small | The settings the console could not name until they were given one: the 1997 game's detail level, shadows, movie size and movie camera, and the port's window and menu mouse. | - |
+| [test_damaged_saves.sh](test_damaged_saves.sh) | small | Save files that are empty, cut short or no save at all, in the save folder: the menus come up, and such a save is turned down while the game being played is still there. | - |
 | [test_demo.sh](test_demo.sh) | medium | --demo: deterministic scripted-playthrough fixture. | - |
 | [test_demo_behaviour_menu.sh](test_demo_behaviour_menu.sh) | big | #358 regression: the fixed-timestep throttle must not skip a full-scene-flip frame. | - |
+| [test_devices.sh](test_devices.sh) | small | `devices` says what the game thinks is plugged in, and pretends otherwise on request. | - |
 | [test_dodge_direction.sh](test_dodge_direction.sh) | medium | The dodge is a modifier: it changes what a direction means rather than doing anything itself. | - |
 | [test_dump.sh](test_dump.sh) | small | --dump-state: the hand-written JSON is well-formed and has the expected shape. | save fixture |
 | [test_exec.sh](test_exec.sh) | small | --exec: console commands mutate observable state. | save fixture |
+| [test_exec_script.sh](test_exec_script.sh) | medium | Console scripts in the engine: autoexec.cfg, --exec-file, exec and wait. | save fixture |
+| [test_exploit_magic_overflow.sh](test_exploit_magic_overflow.sh) | medium | The Protective spell ends at the hero's last magic point, and with Fix retail exploits off it runs past it, the magic overflow speedruns use (docs/SPEEDRUN_MECHANICS.md, section 7). | - |
 | [test_first_frame_screens.sh](test_first_frame_screens.sh) | medium | A screen opened on the first frame back from the pause menu shows the scene, not the menu. | save fixture |
 | [test_followcam_ease.sh](test_followcam_ease.sh) | big | The two eases the Auto camera paces by the game clock. | - |
 | [test_followcam_hold.sh](test_followcam_hold.sh) | small | Hold-angle is the free-camera contract: once the player has set an angle, the camera keeps it while the hero turns underneath, and gives it up only on a scene change or Center camera. | - |
@@ -76,15 +86,42 @@ suite still passes, since CI cannot say so.
 | [test_followcam_world_anchor.sh](test_followcam_world_anchor.sh) | big | cam_world_anchor: the Auto camera holds a direction in the world instead of an offset from the hero's facing. | - |
 | [test_found_obj_held_walk.sh](test_found_obj_held_walk.sh) | medium | A direction held through the found-object popup must still move the hero afterwards (#747). | - |
 | [test_getascii_text_input.sh](test_getascii_text_input.sh) | medium | Typed characters come from the engine's polled sample, so an injected key reaches the screens that read them. | save fixture |
+| [test_gpu_backends_match.sh](test_gpu_backends_match.sh) | medium | OpenGL and SDL3 GPU draw the same outdoor scene: their shaders are written twice, and must agree. | - |
+| [test_gpu_ground_smoothing.sh](test_gpu_ground_smoothing.sh) | medium | Texture smoothing takes nothing from outside a ground triangle's own piece of the texture (#960). | - |
+| [test_gpu_menu_leave.sh](test_gpu_menu_leave.sh) | big | Leaving a menu for another game looks on the GPU renderers as it does on software. | - |
+| [test_gpu_polygon_rows.sh](test_gpu_polygon_rows.sh) | medium | A GPU renderer puts the polygons on the software's rows: the same outdoor scene, pixel by pixel. | - |
+| [test_gpu_ui_parity.sh](test_gpu_ui_parity.sh) | big | 2D UI over a GPU scene looks as it does on software (#883): the dialogue box, the options menu (the original and the new one, MenuSystem 1), the main menu Esc opens in play, the inventory, the cutscene bars, and a dialogue with the bars up, each captured from the window under OpenGL and SDL3 GPU and compared with software in the places the UI draws. | - |
+| [test_headless_gpu.sh](test_headless_gpu.sh) | big | --headless-gpu runs the OpenGL and SDL3 GPU renderers with no visible window, and its screenshot is what the window showed. | save fixture |
 | [test_icon_blend_camera.sh](test_icon_blend_camera.sh) | medium | A 3D icon puts back the camera the frame was drawn with, so actors stay on the scenery on frames that run no simulation step. | - |
 | [test_input_combos.sh](test_input_combos.sh) | medium | Contradictory input: what the engine does when two inputs ask for opposite things. | - |
 | [test_input_hold_throttle.sh](test_input_hold_throttle.sh) | medium | Phase 1 harness regression (docs/plan/INPUT_SIM_PLAN.md): a sustained `input` hold is metered in SIM ticks and OR'd into Input every rendered frame, so it is consumed on every sim step and drives the hero the same over equal game-time whatever the fixed-timestep throttle does. | - |
 | [test_input_injection.sh](test_input_injection.sh) | small | `input` console command: the harness can drive the hero's input without a keyboard. | - |
 | [test_item_use_throttle.sh](test_item_use_throttle.sh) | small | #392 regression: the fixed-timestep throttle must not drop a one-frame inventory item-use. | - |
+| [test_jetpack_descent_turn.sh](test_jetpack_descent_turn.sh) | medium | The Super Jetpack must turn while it comes down from a height to its float level (#748). | - |
 | [test_jump_hold_repress.sh](test_jump_hold_repress.sh) | small | A jump survives Up being held through it, and ends on the frame Up is re-pressed. | - |
 | [test_jump_takeoff_foot.sh](test_jump_takeoff_foot.sh) | small | The running jump takes off from whichever foot is down, and the press frame decides which. | - |
 | [test_load.sh](test_load.sh) | small | --load: restore a save before the loop, then advance and dump. | save fixture |
 | [test_melee_throttle.sh](test_melee_throttle.sh) | small | The fixed-timestep throttle must not drop the hero's melee press EDGE (#407 case 1). | - |
+| [test_menu_advanced.sh](test_menu_advanced.sh) | medium | The new menu's Advanced and reset page (SOURCES/OPTIONS/, docs/plan/MENU_PLAN.md M2), walked by its keys from play. | - |
+| [test_menu_background.sh](test_menu_background.sh) | medium | The new menu's Background (MenuBackground, SOURCES/OPTIONS/): it takes the place of the title's picture, and never of a scene. | - |
+| [test_menu_baseline.sh](test_menu_baseline.sh) | big | The new menu's pages as they are, kept so a change that should leave them alone can show it did (docs/plan/MENU_PLAN.md, before S2). | - |
+| [test_menu_console.sh](test_menu_console.sh) | medium | The new menu's Console row (#679, docs/plan/MENU_PLAN.md M2), the last row of Advanced and reset. | - |
+| [test_menu_controls.sh](test_menu_controls.sh) | medium | The new menu's Controls and camera page (SOURCES/OPTIONS/, docs/plan/MENU_PLAN.md M2), walked by its keys from play. | - |
+| [test_menu_display.sh](test_menu_display.sh) | medium | The new menu's Display and graphics page (SOURCES/OPTIONS/, docs/plan/MENU_PLAN.md M2), walked by its keys from play. | - |
+| [test_menu_font.sh](test_menu_font.sh) | medium | The new menu's Font row (MenuFont, SOURCES/OPTIONS/OPTIONS_FONT.CPP): its text in Zilla Slab Bold, drawn over the frame at the screen's resolution. | - |
+| [test_menu_game_menu.sh](test_menu_game_menu.sh) | big | The new menu's game menu (SOURCES/OPTIONS/, docs/plan/MENU_PLAN.md): the main menu, at the title and over a game, with `menu_system` on lba2cc. | - |
+| [test_menu_hub_sound.sh](test_menu_hub_sound.sh) | medium | The new menu's hub and its Sound page (SOURCES/OPTIONS/, docs/plan/MENU_PLAN.md M2), walked by their keys from play. | - |
+| [test_menu_keys.sh](test_menu_keys.sh) | big | The new menu's Keys and buttons page (SOURCES/OPTIONS/OPTIONS_KEYS.CPP, docs/plan/MENU_PLAN.md M6), walked by its keys, and by a pad's buttons, from play. | - |
+| [test_menu_language.sh](test_menu_language.sh) | medium | The new menu's Language and interface page (SOURCES/OPTIONS/, docs/plan/MENU_PLAN.md M2), walked by its keys from play. | - |
+| [test_menu_load_game.sh](test_menu_load_game.sh) | big | The new menu's Load game page (SOURCES/OPTIONS/, docs/plan/MENU_PLAN.md): the saves in the save folder, from the title, over a game and by play's Load key. | - |
+| [test_menu_logo.sh](test_menu_logo.sh) | small | The new menu's game menu has the LBA 2 logo with the cc for its title (SOURCES/OPTIONS/ OPTIONS_LOGO.CPP), painted over the frame as it is presented. | - |
+| [test_menu_more_options.sh](test_menu_more_options.sh) | medium | More options, the new menu's first page (SOURCES/OPTIONS/, docs/plan/MENU_PLAN.md M1), walked by its keys from play. | - |
+| [test_menu_pad_buttons.sh](test_menu_pad_buttons.sh) | medium | The pad's own menu buttons, which no binding moves (Bindings_SetMenu, INPUT_BINDINGS.CPP): in both menus A confirms and B goes back, on a Nintendo pad the other way round, as its A is on the right, and Start opens the game menu. | - |
+| [test_menu_save_game.sh](test_menu_save_game.sh) | big | The new menu's Save game page (SOURCES/OPTIONS/, docs/plan/MENU_PLAN.md), from the game menu and by play's Save key. | - |
+| [test_menu_scroll.sh](test_menu_scroll.sh) | medium | The new menu's window over a list longer than the screen (SOURCES/OPTIONS/, docs/plan/MENU_PLAN.md M2, #738), walked by its keys and the mouse wheel from play. | - |
+| [test_menu_size.sh](test_menu_size.sh) | medium | The new menu grows with the screen (SOURCES/OPTIONS/OPTIONS_CANVAS.CPP): a 960x540 composition on a screen 3:2 or wider, the 640x480 column on any other, as large as it fits. | - |
+| [test_menu_stick.sh](test_menu_stick.sh) | small | The left stick steps a row of the new menu once a push, as it springs back too. | save fixture |
+| [test_menu_system_row.sh](test_menu_system_row.sh) | medium | The Menu system row (docs/plan/MENU_PLAN.md, open question 19): the last row of today's Options and of the new menu's Language and interface. | - |
 | [test_mouse_capture.sh](test_mouse_capture.sh) | small | The mouse camera's relative mode must end when the camera stops asking for it. | - |
 | [test_move_framerate.sh](test_move_framerate.sh) | small | High-frame-rate movement invariance (issue #358). | save fixture |
 | [test_move_substep.sh](test_move_substep.sh) | small | Low-frame-rate movement invariance (issue #358, phase 2). | save fixture |
@@ -96,7 +133,9 @@ suite still passes, since CI cannot say so.
 | [test_projection_corpus.sh](test_projection_corpus.sh) | medium | projection corpus: capture the per-save projection-pipeline FNV-1a digest for every committed save in tests/savegame/corpus/, byte-compare to the committed golden. | - |
 | [test_projection_demo.sh](test_projection_demo.sh) | big | projection demo: capture the projection-pipeline FNV-1a digest of a 30000-tick attract-mode snapshot, byte-compare to the committed golden. | - |
 | [test_record_analog.sh](test_record_analog.sh) | medium | The analog camera survives a recording: mouse and right stick both round-trip. | - |
+| [test_record_camera.sh](test_record_camera.sh) | big | A recording's camera replays: what it remembers between two frames is in no savegame, so the file carries it (`state.camera=`), and the settings it runs under are in place before the load that reads them (issue #642). | - |
 | [test_record_input_device.sh](test_record_input_device.sh) | big | A recording carries which device the player was last on, so a replay saves under the name the session typed. | save fixture |
+| [test_record_present.sh](test_record_present.sh) | medium | A recording carries which of a pad and a mouse was connected, so a replay's menu has the session's rows. | save fixture |
 | [test_record_replay.sh](test_record_replay.sh) | big | Session recorder: a recording replays into the same simulation it captured. | save fixture |
 | [test_release_detection.sh](test_release_detection.sh) | small | The release line reports what the config declared and what the data measures as. | - |
 | [test_res_catalog_sweep.sh](test_res_catalog_sweep.sh) | medium | Resolution catalog sweep: boot the engine at every resolution the catalog can offer and confirm each one boots, renders the resolution sub-page, and writes a frame at exactly that size. | - |
@@ -104,10 +143,20 @@ suite still passes, since CI cannot say so.
 | [test_res_switch_cfg.sh](test_res_switch_cfg.sh) | small | Persistence: lba2.cfg's ResolutionX / ResolutionY are read at boot. | save fixture |
 | [test_res_switch_console.sh](test_res_switch_console.sh) | medium | Console verb `resolution`: drive Res_Switch through the user-facing path. | save fixture |
 | [test_res_switch_dialog.sh](test_res_switch_dialog.sh) | small | Resolution confirmation: timeout reverts; held D-pad navigation cannot activate jetpack or advance gameplay time after confirmation. | save fixture |
+| [test_res_switch_movie.sh](test_res_switch_movie.sh) | medium | A movie goes on at the new size when `resolution` changes it while it plays. | save fixture |
+| [test_retail_bazaar_holomap.sh](test_retail_bazaar_holomap.sh) | medium | The holomap bought at the White Leaf Desert bazaar must work, and stay sold. | - |
+| [test_retail_penguin_pickups.sh](test_retail_penguin_pickups.sh) | medium | Three Meca-Penguins found lying about must add one to the count, not set it to one (#749). | - |
+| [test_retail_shared_clover.sh](test_retail_shared_clover.sh) | medium | The clover boxes in the hideout under Celebration and in Island CX's secret passage must each be had once (#751). | - |
 | [test_ring_off_is_gone.sh](test_ring_off_is_gone.sh) | big | With the Auto camera off, none of its settings changes anything: the game, the camera or the picture. | - |
 | [test_ring_watch_not_play.sh](test_ring_watch_not_play.sh) | big | With the Auto camera on, flipping any of its settings changes how a run is seen, never what happens in it. | - |
 | [test_save_auto_name_refresh.sh](test_save_auto_name_refresh.sh) | big | Overwriting a save with an automatic name gives it a fresh one. | save fixture |
+| [test_scene_asm.sh](test_scene_asm.sh) | medium | A cube's scripts edited as text run in the engine, and unedited come back byte for byte. | - |
+| [test_scene_keep.sh](test_scene_keep.sh) | medium | scene_keep: an outdoor scene walked back into resumes as it was left; doors only with scene_keep_indoors (#538). | - |
+| [test_scene_ownership.sh](test_scene_ownership.sh) | medium | A particle flow staged behind Twinsen stays behind him under every renderer that draws the scene itself: the class of the ferry's wake showing through its hull, without the reel. | - |
+| [test_scene_ownership_ferry.sh](test_scene_ownership_ferry.sh) | big | The ferry's wake stays behind the ferry under every renderer that draws the scene itself. | - |
 | [test_screenshot.sh](test_screenshot.sh) | small | --screenshot: writes a real PNG of the rendered frame. | save fixture |
+| [test_screenshot_report.sh](test_screenshot_report.sh) | small | What a run says about its screenshots is what is on disk (#669). | - |
+| [test_script_waitfor.sh](test_script_waitfor.sh) | medium | A script steps through a menu with waitfor and `wait <n> polls`, from inside it. | save fixture |
 | [test_skip_modals.sh](test_skip_modals.sh) | small | `skipmodals` console command: a headless run gets past a give/talk dialog instead of hanging. | - |
 | [test_spell_keys_bypass.sh](test_spell_keys_bypass.sh) | small | The spell keys reach the game without reaching Input, and this is what that costs. | - |
 | [test_tick.sh](test_tick.sh) | small | --tick: the keystone differential test. | save fixture |
@@ -121,10 +170,13 @@ suite still passes, since CI cannot say so.
 | [test_ui_menu_main.sh](test_ui_menu_main.sh) | small | ui menu-main: the boot main menu as a returning player sees it (Resume / New / Load / Options / Quit over the cloudy-sky background, save thumbnail on top), byte-compared to the committed golden. | UI goldens |
 | [test_ui_menu_main_fresh.sh](test_ui_menu_main_fresh.sh) | small | ui menu-main on a new install: New Game / Options Menu / Quit, no Resume row, no Load row, no save thumbnail, and the menu sitting at its higher vertical centre (275 rather than the 335 a Resume row moves it to). | UI goldens |
 | [test_ui_menu_main_options.sh](test_ui_menu_main_options.sh) | medium | The presented Options page must replace every pixel of the main menu. | save fixture |
+| [test_ui_menu_new_main.sh](test_ui_menu_new_main.sh) | small | ui menu-main with `menu_system` on lba2cc: the new menu's game menu as a returning player sees it at the title, with the current save's picture over Resume Game, byte-compared to the committed golden. | UI goldens |
 | [test_ui_menu_options.sh](test_ui_menu_options.sh) | small | ui menu-options: capture the in-game options/pause menu (the screen pressing ESC during gameplay opens), byte-compare to the committed golden. | UI goldens |
 | [test_ui_menu_options_hd.sh](test_ui_menu_options_hd.sh) | small | ui menu-options @ 1280x720: the first mode the resolution menu offers where the framebuffer is taller than the 480-line authored canvas, so UI_VCENTER_OFS is non-zero and the UI floats vertically as well as horizontally. | UI goldens |
 | [test_ui_menu_options_uhd.sh](test_ui_menu_options_uhd.sh) | small | ui menu-options @ 1920x1080: the tallest framebuffer the engine accepts (ADELINE_MAX_Y_RES, which sizes TabOffLine[]), and so the largest vertical float the authored canvas ever sits at: UI_VCENTER_OFS is 300 here against 120 at 720. | UI goldens |
 | [test_ui_menu_options_wide.sh](test_ui_menu_options_wide.sh) | small | ui menu-options @ 768x480: re-renders the in-game options/pause menu at the Steam Deck render width and asserts the centred 640x480 crop of the capture is byte-identical to the existing 640 golden. | UI goldens |
+| [test_ui_pcx_fit.sh](test_ui_pcx_fit.sh) | medium | ui pcx-message: a dialogue picture fitted to the frame, or left at its own size (#429). | - |
 | [test_ui_video.sh](test_ui_video.sh) | small | ui video: capture the first composited frame of the INTRO cinematic, byte- compare to the committed golden. | UI goldens |
 | [test_user_dirs.sh](test_user_dirs.sh) | small | The folders the engine writes into have to exist before it writes into them, and it has to say so when one cannot be made. | - |
+| [test_video_volume.sh](test_video_volume.sh) | medium | A movie's sound must play at the sound-effect volume scaled by the master volume (#872). | - |
 | [test_walkthrough_opening.sh](test_walkthrough_opening.sh) | medium | Walkthrough e2e: drive the OPENING of the game through the engine, from a cold boot, with no savegame. | - |

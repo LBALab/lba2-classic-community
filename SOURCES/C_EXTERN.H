@@ -63,8 +63,6 @@ extern XPL_HEADER *PtrXplHeader;
 extern S32 IdxPalette;     // numéro de palette dans le HQR
 extern S32 LastIdxPalette; // numéro de la palette précédente dans le HQR
 
-extern S32 MyKey;
-
 // 1 = the most recent user input was a physical keyboard key-down; 0 = any
 // other device (mouse, gamepad, touch). Last-input-wins, updated from the SDL
 // event loop. Read by the save menu to offer text entry only when a real
@@ -107,7 +105,6 @@ extern U32 ParmSampleFrequence;
 
 extern S32 DetailLevel;
 extern S32 VideoFullScreen;
-extern S32 DisplayFullScreen;
 extern S32 DisplayVSync;
 extern S32 FixedTimestep; ///< #358: min ms of game-time per sim step (0 = off). See docs/MOVEMENT_FRAMERATE.md.
 
@@ -122,8 +119,6 @@ extern S32 FlagPal;
 extern S32 FadeMenu;
 extern S32 FlagMessageShade;
 extern S32 FlagBlackPal;
-
-extern S32 FlagShadeMenu;
 
 extern S32 DrawZVObjets;
 

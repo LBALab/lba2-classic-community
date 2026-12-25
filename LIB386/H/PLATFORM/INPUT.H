@@ -218,6 +218,18 @@ typedef enum PlatformGamepadAxis {
     PLATFORM_GAMEPAD_AXIS_COUNT
 } PlatformGamepadAxis;
 
+/* The family a pad belongs to, which is what its buttons are called and where its
+   confirm button sits. OTHER is a pad with none of the three marks on it, or one the
+   host cannot place: many copies of the Xbox layout answer that. NONE is no pad. */
+typedef enum PlatformGamepadKind {
+    PLATFORM_GAMEPAD_KIND_NONE,
+    PLATFORM_GAMEPAD_KIND_XBOX,
+    PLATFORM_GAMEPAD_KIND_PLAYSTATION,
+    PLATFORM_GAMEPAD_KIND_NINTENDO,
+    PLATFORM_GAMEPAD_KIND_OTHER,
+    PLATFORM_GAMEPAD_KIND_COUNT
+} PlatformGamepadKind;
+
 typedef enum PlatformMouseButton {
     PLATFORM_BUTTON_LEFT = 1,
     PLATFORM_BUTTON_MIDDLE = 2,

@@ -22,11 +22,17 @@ struct T_SETTING; /* SETTINGS.H; a pointer to a table needs no more */
  *
  * A fix site asks one thing, RetailFix_On. Adding a fix is an enum entry, a row
  * in RETAILFIX.CPP and an `if` at the site. Which issues get a fix here rather
- * than an option of their own: docs/knowledge/decisions/a-retail-fix-is-a-switch-under-one-row.md. */
+ * than an option of their own: docs/knowledge/decisions/a-retail-fix-is-a-switch-under-one-row.md.
+ * A fix to a bug speedruns use goes under EXPLOITFIX.H instead. */
 
 typedef enum {
-    RETAIL_FIX_FOUND_OBJ_WALK, /* a direction held through the found-item popup sticks */
-    RETAIL_FIX_TERRAIN_SEAMS,  /* hairline seams between the outdoor ground's cubes */
+    RETAIL_FIX_FOUND_OBJ_WALK,  /* a direction held through the found-item popup sticks */
+    RETAIL_FIX_TERRAIN_SEAMS,   /* hairline seams between the outdoor ground's cubes */
+    RETAIL_FIX_PENGUIN_PICKUPS, /* three Meca-Penguin pickups set the count to 1 (RETAILSCRIPT.H) */
+    RETAIL_FIX_WANNIES_CLOVER,  /* the Wannie mine's clover box never sets its flag (RETAILSCRIPT.H) */
+    RETAIL_FIX_SHARED_CLOVER,   /* two clover boxes share one flag (RETAILSCRIPT.H) */
+    RETAIL_FIX_JETPACK_TURN,    /* the Super Jetpack can't turn coming down to its float height */
+    RETAIL_FIX_BAZAAR_HOLOMAP,  /* the holomap bought at the Desert bazaar never works (RETAILSCRIPT.H) */
     RETAIL_FIX_COUNT
 } T_RETAIL_FIX;
 
@@ -40,9 +46,10 @@ extern S32 RetailFixes;
 /* Whether a fix applies now. */
 extern S32 RetailFix_On(T_RETAIL_FIX fix);
 
-/* The options menu's row: the value it moves to when selected, written through
- * the setting so it is coerced and persisted like any other. */
-extern void RetailFix_MenuSelect(void);
+/* More options' Fix retail bugs row: the value Right (dir > 0) or Left moves it to,
+ * which the menu writes through the setting so it is coerced and persisted like any
+ * other. */
+extern S32 RetailFix_MenuNext(S32 dir);
 
 /* The cfg keys, the console cvars and the table, for the surfaces that serve
  * every setting (CONFIG_FILE.CPP, CONSOLE_CMD.CPP), as FOLLOWCAM.H's are. */
@@ -71,6 +78,18 @@ static inline S32 RetailFix_NextMenuValue(S32 master, S32 anyFixOffDefault) {
         return anyFixOffDefault ? RETAIL_FIXES_CUSTOM : RETAIL_FIXES_YES;
     default:
         return RETAIL_FIXES_YES;
+    }
+}
+
+/* The same cycle walked back. */
+static inline S32 RetailFix_PrevMenuValue(S32 master, S32 anyFixOffDefault) {
+    switch (master) {
+    case RETAIL_FIXES_YES:
+        return anyFixOffDefault ? RETAIL_FIXES_CUSTOM : RETAIL_FIXES_NO;
+    case RETAIL_FIXES_NO:
+        return RETAIL_FIXES_YES;
+    default:
+        return RETAIL_FIXES_NO;
     }
 }
 

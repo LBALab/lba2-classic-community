@@ -35,7 +35,7 @@ Main Menu
 │   ├── Choose language [custom localized label]
 │   │   ├── Back (26)
 │   │   ├── Texts: <language> [custom localized label]
-│   │   └── Voices: <language> [custom localized label, CDROM builds]
+│   │   └── Voices: <language or None> [custom localized label, CDROM builds]
 │   ├── Advanced options [custom localized label]
 │   │   ├── Back (26)
 │   │   ├── Reverse stereo channels OFF/ON (12/13)
@@ -43,8 +43,8 @@ Main Menu
 │   │   ├── Movie camera OFF/ON (46/47)
 │   │   ├── Camera [custom localized label, community addition]
 │   │   │   ├── Back (26)
-│   │   │   ├── Outdoors: Auto / Classic [custom localized label]
-│   │   │   └── Indoors: Follow / Classic [custom localized label]
+│   │   │   ├── Outdoors: Auto / Original [custom localized label]
+│   │   │   └── Indoors: Auto / Original [custom localized label]
 │   │   ├── Movies at original size / Movies fit to screen [custom localized label]
 │   │   └── Don't display text / Display text (16/17)
 │   └── Controls [custom localized label]
@@ -69,7 +69,15 @@ Fixed UI controls navigate ordinary menus and save lists, inventory and memo pag
 
 These controls are not configurable and do not consume the 36 gameplay slots or their 32-bit action word. Rebinding gameplay movement does not change UI navigation: custom movement keys such as WASD move the hero but do not navigate menus; use the fixed arrows/keypad or left stick/D-pad instead. RT/LT retain forward/backward in gameplay but do not navigate UI. Confirm, back, item use, page shortcuts and mouse controls are unchanged. Inventory and holomap drain held UI directions before returning, so a D-pad navigation gesture cannot cast its gameplay spell on exit.
 
-Options → Controls contains only the gameplay keyboard and gamepad binding editors. Fixed navigation remains available inside those editors as a recovery path. Controller confirmation/back gestures in those editors still use their existing gameplay bindings and Start/Back rescue buttons.
+Options → Controls contains only the gameplay keyboard and gamepad binding editors. Fixed navigation remains available inside those editors as a recovery path. On a pad the editors take the menu's own buttons, below, with Start and Back beside them.
+
+### The pad's buttons
+
+In both menus A confirms and B goes back, whatever the player bound them to. On a Nintendo pad they are the buttons marked A and B there, the other way round; on the Vita Circle confirms and Cross goes back. A menu's loop asks for this by polling with `MyGetMenuInput`; other screens, such as the inventory and the holomap, poll with `MyGetInput` and keep the bindings. A button held while a menu opens or closes does nothing until it is let go.
+
+Start opens the game menu. The gamepad editor binds it to nothing else, and there it cancels the wait for a button. An `lba2.cfg` that already gave Start to another action keeps it, as long as another button of the pad opens the menu.
+
+The new menu's Keys and buttons page ([OPTIONS_KEYS.CPP](../SOURCES/OPTIONS/OPTIONS_KEYS.CPP)) shows Start on Game menu as fixed, with room for a second button beside it. It changes the same tables as the 1997 screens, a key at a time, through [BINDINGS_EDIT.H](../SOURCES/BINDINGS_EDIT.H), and `lba2.cfg` keeps them under the same names.
 
 [MENU_INPUT.CPP](../SOURCES/MENU_INPUT.CPP) reads the fixed physical keys and owns held-until-release suppression. `MyGetInput` in [INPUT.CPP](../SOURCES/INPUT.CPP) samples UI directions from the same keyboard/gamepad snapshot as gameplay without a second poll, isolates them while the console is open, and drains held UI keys in input waits. There are no UI binding tables or config entries.
 
@@ -89,7 +97,7 @@ Inventory uses `WaitNoMenuInput` to drain UI directions in its own timer-save br
 ## Entry and flow
 
 - `MainGameMenu(load, resumeInGame)` in [SOURCES/GAMEMENU.CPP](../SOURCES/GAMEMENU.CPP). The game runs inside its loop: `MainLoop` returns when the player presses Menus, and the loop shows the menu again. `resumeInGame` is set only by a control-harness run, whose load is already done
-- First-time vs returning: `IsFirstGameLaunched()` skips to intro; otherwise `BuildGameMainMenu()` builds the visible entries
+- `BuildGameMainMenu()` builds the visible entries. With no save, as on a fresh install, they are New Game, Options Menu and Quit; the 1997 game went straight into the intro instead
 - Plasma background, `InitPlasmaMenu()`, `FlagShadeMenu`
 
 ## Main menu structure
@@ -104,14 +112,20 @@ The main menu uses a template → build → drive flow:
 
 Flow: `RealGameMainMenu` (template) → `BuildGameMainMenu(firstloop)` → `GameMainMenu` (filtered) → `DoGameMenu(GameMainMenu)` → returns 70–75 or 1000.
 
+With `menu_system` on lba2cc, `ChooseInGameMenu` hands `GameMainMenu` to the new menu instead (`Options_RunGameMenu`, [SOURCES/OPTIONS/](../SOURCES/OPTIONS/)). It returns the same numbers, and `MainGameMenu` carries the choice out either way. Its title, the LBA 2 logo, is painted in true colour over the presented frame ([OPTIONS_LOGO.CPP](../SOURCES/OPTIONS/OPTIONS_LOGO.CPP), called from the pre-present hook in [PERSO.CPP](../SOURCES/PERSO.CPP)), so it is in no 8-bit buffer.
+
+Its Load game page lists the save folder through [SOURCES/SAVELIST.CPP](../SOURCES/SAVELIST.CPP), where each row keeps its own file. The save the player picks is checked and put in `GamePathname` and `PlayerName` (`GameMenu_TakeSave`), and the menu returns `GAME_CHOICE_LOAD_TAKEN`. Play's Load key asks `GameMenu_ChooseSaveToLoad`, which opens that page alone, or today's list.
+
+Its Save game page lists the same folder. The menu makes the save itself and stays up (`GameMenu_Save`), so `MainGameMenu` never sees the choice. Play's Save key calls `GameMenu_SaveFromPlay`, which opens that page alone, or today's list, and then shows "Game saved".
+
 ## Submenus
 
-- **Options** (`OptionsMenu`): top-level submenu for Display, Sound volume, Choose language, Advanced options, and Controls. Reuses original `TEXT.HQR` labels where they already exist and keeps custom localized labels for new submenu concepts. Controls groups gameplay keyboard/gamepad remapping. Calls `GereDisplayMenu()`, `GereVolumeMenu()`, `GereLanguageMenu()`, `GereAdvancedOptionsMenu()`, and `GereControllerMenu()`. Calls `SetDetailLevel()` on exit.
-- **Display** (`GereDisplayMenu`, `DisplayMenu`): the resolution row opens `GereResolutionMenu`, a page built at run time from the resolution catalog; the Vsync and Fullscreen rows toggle. Fullscreen is the last row, so on always-fullscreen devices the menu drops it by count. Three rows cycle a rendering option from [GFX_OPTIONS.md](GFX_OPTIONS.md): texture filter, dithered shading, and the filter that scales the frame to the window. Each reads and steps its `T_SETTING` through `ConfigFile_Setting` and `Settings_Cycle`, so the range, the hook and the "set this run" mark stay in the table, and persists through `WriteConfigFile` with the other rows. Scaling applies on the frame being shown; the texture filter and the dither show after leaving the menu, whose backdrop is a copy of the scene. Scaling shows the filter in use (`ConfigFile_PresentFilterInUse`) and steps past one the build cannot do, so the row never shows or saves a filter the window does not use; a stored preference for one survives until the row is changed. Interior render scaling (`LBA2_ISO_DIV`) has no row: it is read once at startup.
+- **Options** (`OptionsMenu`): top-level submenu for Display, Sound volume, Choose language, Advanced options, Controls, and Menu system. Menu system hands over to the new menu at once (`Options_Run`), and the same row there, on Language and interface, comes back: `OptionsMenu` runs whichever is chosen until the player leaves. Reuses original `TEXT.HQR` labels where they already exist and keeps custom localized labels for new submenu concepts. Controls groups gameplay keyboard/gamepad remapping. Calls `GereDisplayMenu()`, `GereVolumeMenu()`, `GereLanguageMenu()`, `GereAdvancedOptionsMenu()`, and `GereControllerMenu()`. Calls `SetDetailLevel()` on exit.
+- **Display** (`GereDisplayMenu`, `DisplayMenu`): the resolution row opens `GereResolutionMenu`, a page built at run time from the resolution catalog; the Vsync and Fullscreen rows toggle. Fullscreen is the last row, so on always-fullscreen devices the menu drops it by count. Three rows cycle a rendering option from [GFX_OPTIONS.md](GFX_OPTIONS.md): texture filter, dithered shading, and the filter that scales the frame to the window. Each reads and steps its `T_SETTING` through `ConfigFile_Setting` and `Settings_Cycle`, so the range, the hook and the "set this run" mark stay in the table, and persists through `WriteConfigFile` with the other rows. Scaling applies on the frame being shown; the texture filter and the dither show after leaving the menu, whose backdrop is a copy of the scene. Scaling shows the filter in use (`ConfigFile_PresentFilterInUse`) and steps past one the build cannot do, so the row never shows or saves a filter the window does not use; a stored preference for one survives until the row is changed.
 - **Volume** (`GereVolumeMenu`): `VolumeMenuVoice` / `VolumeMenuNoVoice` depending on `FlagSpeak`. Sliders for Sample, Voice, Music, and General volume. Persisted via [CONFIG.md](CONFIG.md).
 - **Language** (`GereLanguageMenu`): cycles text language and voice language independently. Text changes reload `TEXT.HQR` immediately; voice changes update the active `LanguageCD` setting.
-- **Advanced options** (`GereAdvancedOptionsMenu`): toggles stereo handling, movie cameras, video playback size, subtitle display and Fix retail bugs; includes the existing Detail Level slider; the Camera row opens the Camera page. Fullscreen moved to Display. The page has eight rows, which fill the screen at 640x480, so a new setting goes on a sub-page.
-- **Camera** (`GereCameraMenu`, `CameraMenu`): the outdoor camera (`FollowCamera`, Auto or Classic) and the indoor one (`FollowCamInterior`, Follow or Classic), two separate switches.
+- **Advanced options** (`GereAdvancedOptionsMenu`): toggles stereo handling, movie cameras, video playback size and subtitle display; includes the existing Detail Level slider; the Camera row opens the Camera page. The last row, More options, opens the new menu's More options page ([SOURCES/OPTIONS/](../SOURCES/OPTIONS/), [MENU_PLAN.md](plan/MENU_PLAN.md)): every tuning and experimental setting with no row elsewhere, Fix retail bugs and its fixes among them, read from the settings tables and written through `Settings_Apply`. Fullscreen moved to Display. The page has eight rows, which fill the screen at 640x480, so a new setting goes on a sub-page.
+- **Camera** (`GereCameraMenu`, `CameraMenu`): the outdoor camera (`FollowCamera`) and the indoor one (`FollowCamInterior`), two separate switches, each Auto or Original.
 - **Save/Load** (`SavedGameManagement`, `ChoosePlayerName`): Player name selection, save slots, `GameChoiceMenu[]`, `SavedConfirmMenu[]` for delete
 - **Controls** (`GereControllerMenu`, `ControllerMenu`): `MenuConfig` and `MenuGamepadConfig` edit gameplay bindings (both in [SOURCES/CONFIG.CPP](../SOURCES/CONFIG.CPP)). The standalone legacy config tool remains in [SOURCES/CONFIG/](../SOURCES/CONFIG/).
 
@@ -146,7 +160,7 @@ The main menu still uses only the six template actions (70–75). Top-level `Gam
 | Mechanism | Where | Notes |
 |-----------|--------|--------|
 | **`BuildCustomMenuText`** | [SOURCES/GAMEMENU.CPP](../SOURCES/GAMEMENU.CPP) (`DrawOneChoice`) | Rows use either `GetMultiText` (classic dialogue IDs) or synthetic menu IDs (e.g. `MENU_ID_CHOOSE_LANGUAGE`); new headings can use in-code UTF-8 strings converted to CP850 for the font. |
-| **Language submenu** (`GereLanguageMenu` / `LanguageMenu`) | Types 8 / 9 in `DoGameMenu` | 8: cycle UI text language (`Language`, left/right); `ReloadMultiTextFile` applies immediately. 9 (CDROM): cycle voice language (`LanguageCD`). |
+| **Language submenu** (`GereLanguageMenu` / `LanguageMenu`) | Types 8 / 9 in `DoGameMenu` | 8: cycle UI text language (`Language`, left/right); `ReloadMultiTextFile` applies immediately. 9 (CDROM): cycle voice language through the languages this copy has voices for, then None (`StepVoiceLanguage`). |
 | **`Language` / `LanguageCD` in lba2.cfg** | `InitLanguage()` / `WriteConfigFile()` | Read at startup; written at process exit with other settings (see [CONFIG.md](CONFIG.md)). Not flushed when leaving Options mid-session. |
 | **Long translated labels** | `DrawOneChoice` | If `SizeFont(string) > LargeurMenu`, the selected row scrolls the label horizontally inside the clip; unselected rows align left inside the bar. |
 | **Voice preview (Volume menu)** | `DrawOneChoice`, type 3 | Uses `SAMPLE_VOICE_MENU + LanguageCD` so the voice test matches CD/voice language. |
@@ -156,7 +170,7 @@ The main menu still uses only the six template actions (70–75). Top-level `Gam
 The reworked Options screen uses two sources of copy, by design:
 
 - **`TEXT.HQR` via `GetMultiText`** — Original dialogue IDs for volume, stereo, movie camera, video size, subtitles, and other strings that already existed in the retail game.
-- **In-code `LocalizedMenuLabels`** in [SOURCES/MENU_LABELS.CPP](../SOURCES/MENU_LABELS.CPP): UTF-8 strings, converted with `CopyUtf8ToCp850` / `FormatUtf8ToCp850` for the menu font. The table is **one row per label**, each row carrying its own enum id plus all six translations; the column follows `Language` (same index as the UI language). Used for new submenu titles (“Choose language”, “Advanced options”, …), the display fullscreen OFF/ON lines, and the key-config footer. Its contract (id equals index, no missing translation, matching printf specifiers across languages) is pinned by [tests/menu_labels](../tests/menu_labels).
+- **`LocalizedMenuLabels`**, made from [SOURCES/MENU_LABELS.TSV](../SOURCES/MENU_LABELS.TSV) when CMake configures: UTF-8 strings, converted with `CopyUtf8ToCp850` / `FormatUtf8ToCp850` for the menu font. The table is **one row per label**, each row carrying its own enum id plus all six translations; the column follows `Language` (same index as the UI language). Used for new submenu titles (“Choose language”, “Advanced options”, …), the display fullscreen OFF/ON lines, and the key-config footer. Its contract (id equals index, no missing translation, matching printf specifiers across languages) is checked by [cmake/gen_menu_text.cmake](../cmake/gen_menu_text.cmake) and [tests/menu_labels](../tests/menu_labels).
 
 When the player changes UI language, `ReloadMultiTextFile` refreshes `TEXT.HQR` strings and the `LocalizedMenuLabels` index updates together, so both layers stay aligned.
 
@@ -204,7 +218,7 @@ When `MenuMouse` is enabled (`FlagMenuMouse`, default on), the game shows the so
 
 **Logo screens** (`AdelineLogo`, `ShowLogo`): no menu pointer; left click still skips the wait (`Click` from SDL). **Name entry / “dialog” caret:** `CursorActif` and `DrawCursor()` in [SOURCES/GAMEMENU.CPP](../SOURCES/GAMEMENU.CPP) (`DrawOneString`) draw a blinking text caret from `HQR_Get(HQRPtrSprite, 9)` — that is not the mouse pointer; it only indicates the typing position when editing the save name. While editing, a name too wide for the box is drawn with its end at the box's right edge and the caret after it; elsewhere a selected long name scrolls back and forth.
 
-Set `MenuMouse: 0` in `lba2.cfg` for keyboard/joystick-only menus.
+Set `MenuMouse: 0` in `lba2.cfg`, or `menu_mouse 0` in the console, for keyboard/joystick-only menus, today's and the new one.
 
 ### Why the menu pointer matches the game (`SPRITE_CURSOR`)
 

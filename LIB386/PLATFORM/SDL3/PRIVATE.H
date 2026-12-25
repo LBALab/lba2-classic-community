@@ -7,8 +7,10 @@
 extern "C" {
 #endif
 
+void SDL3_SetAppMetadata(const char *name, const char *version, const char *identifier);
 bool SDL3_Init(void);
 bool SDL3_SetHeadless(void);
+bool SDL3_SetHiddenWindow(void);
 void SDL3_ClearError(void);
 uint64_t SDL3_Ticks(void);
 uint64_t SDL3_Counter(void);
@@ -16,6 +18,7 @@ uint64_t SDL3_Frequency(void);
 uint64_t SDL3_ThreadID(void);
 int32_t SDL3_CPUCount(void);
 int32_t SDL3_RAM(void);
+char *SDL3_PrefPath(const char *org, const char *app);
 bool SDL3_InitVideo(void);
 void SDL3_SetLogOutput(PlatformLogFn callback, void *userdata);
 
@@ -75,6 +78,7 @@ uint32_t *SDL3_Gamepads(int32_t *count);
 PlatformGamepad *SDL3_OpenGamepad(uint32_t id);
 void SDL3_CloseGamepad(PlatformGamepad *pad);
 const char *SDL3_GamepadName(PlatformGamepad *pad);
+PlatformGamepadKind SDL3_GamepadKind(PlatformGamepad *pad);
 bool SDL3_GamepadButton(PlatformGamepad *pad, PlatformGamepadButton button);
 int16_t SDL3_GamepadAxis(PlatformGamepad *pad, PlatformGamepadAxis axis);
 

@@ -112,7 +112,7 @@ runs:
 
     - name: Restore SDL3 from the cache
       id: restore
-      uses: actions/cache/restore@v4
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ steps.plan.outputs.prefix }}
         key: ${{ steps.plan.outputs.key }}
@@ -251,7 +251,7 @@ runs:
     # leg. setup-sdl behaved the same way.
     - name: Save SDL3 to the cache
       if: steps.restore.outputs.cache-hit != 'true'
-      uses: actions/cache/save@v4
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ steps.plan.outputs.prefix }}
         key: ${{ steps.plan.outputs.key }}

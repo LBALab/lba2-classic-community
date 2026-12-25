@@ -4,9 +4,33 @@ How the manual camera works and which input sources drive it.
 
 ## Menu navigation
 
-UI navigation uses fixed controls, independent of gameplay movement: the left stick and D-pad navigate menus, save lists, inventory, memo pages, the behaviour selector and holomap. RT/LT remain gameplay forward/backward and do not navigate these screens. Confirm, back and item-use buttons retain their existing bindings.
+UI navigation uses fixed controls, independent of gameplay movement: the left stick and D-pad navigate menus, save lists, inventory, memo pages, the behaviour selector and holomap. RT/LT remain gameplay forward/backward and do not navigate these screens. In the menus A confirms, B goes back and Start opens the game menu, whatever they are bound to ([MENU.md](MENU.md#the-pads-buttons)); in the inventory and the other screens the bindings hold.
 
-Keyboard navigation uses arrows and keypad 8/2/4/6. These UI controls are not configurable and have no binding editor or config entries; Options → Controls edits gameplay bindings only. See [MENU.md](MENU.md#navigation).
+Keyboard navigation uses arrows and keypad 8/2/4/6. These UI controls are not configurable and have no binding editor or config entries; Options → Controls, and Keys and buttons in the new menu, edit gameplay bindings only. See [MENU.md](MENU.md#navigation).
+
+## Which gamepad
+
+Every connected gamepad is open, up to eight, and the game follows the one last touched. A button
+on another pad takes over at once. A stick or a trigger does only from a pad with nothing held, and
+past half its travel, so a worn stick on a pad lying on the table does not. Unplugging the pad in
+use hands over to one that is still connected.
+
+A pad has a kind: `xbox`, `playstation`, `nintendo` or `other`. SDL knows it by the USB vendor and
+product, not by the name. `other` is every pad SDL has no mark for, many with an Xbox layout among
+them, and an adapter that poses as an Xbox pad reads as `xbox`. The log gives the kind beside the
+name (`Gamepad connected: ... (nintendo)`).
+
+There is always a mouse on a desktop. On a phone or a console there is one once it has moved,
+clicked or scrolled; a finger does not count.
+
+### Trying another pad than yours
+
+The console's `devices` lists what is connected. `devices pad playstation` makes the game answer as
+if that pad were there, and a real pad then plays as it; `devices pad none` hides a pad that is
+plugged in, `devices mouse none` the mouse, and `devices real` ends it. To test SDL's side with an
+Xbox pad in hand, name its vendor and product in `SDL_GAMECONTROLLERTYPE`, for example
+`SDL_GAMECONTROLLERTYPE=0x045e/0x0b13=PS5`. Neither shows how another pad's own buttons and
+wireless behave; only the pad does.
 
 ## Manual camera (Auto camera mode)
 
@@ -55,6 +79,7 @@ recenters behind the hero. Tunables in `lba2.cfg`:
 | `MouseCameraDrag` | 1 | 1 = right-drag to orbit, 0 = free orbit on move |
 | `MouseSensitivityX` | 4 | horizontal orbit speed (1-10) |
 | `MouseSensitivityY` | 4 | elevation speed (1-10) |
+| `MouseInvertX` | 0 | invert horizontal orbit |
 | `MouseInvertY` | 0 | invert elevation axis |
 | `MouseCameraDivisor` | 4 | pixel-to-angle scaling (lower = faster, 1-16) |
 | `MouseCameraSmoothing` | 2 | orbit lerp (1 = snap, higher = laggier, 1-16) |
@@ -89,6 +114,7 @@ on their own behalf, so neither needs a device plugged in
 | `GamepadCameraAnalog` | 1 | analog right-stick camera in Auto cam (0 = digital bindings only) |
 | `GamepadCameraSensX` | 5 | orbit sensitivity (1-10) |
 | `GamepadCameraSensY` | 5 | elevation sensitivity (1-10) |
+| `GamepadCameraInvertX` | 0 | invert orbit axis |
 | `GamepadCameraInvertY` | 0 | invert elevation axis |
 
 The deadzone is shared with the rest of the gamepad (`GamepadDeadzone`). There is
@@ -105,14 +131,15 @@ completes names.
 | cvar | setting |
 |------|---------|
 | `cam_stick_x` / `cam_stick_y` | right-stick orbit / elevation sensitivity (1-10) |
-| `cam_stick_invert` | invert right-stick elevation |
+| `cam_stick_invert_x` / `cam_stick_invert` | invert right-stick orbit / elevation |
 | `cam_stick_analog` | analog right-stick camera in Auto cam (off = digital bindings) |
 | `cam_stick_max_x` / `cam_stick_max_y` | right-stick orbit / elevation speed ceiling (at sens 10) |
 | `pad_deadzone` | gamepad stick deadzone (SDL units) |
 | `cam_mouse` / `cam_mouse_drag` | mouse camera enable / right-drag vs free orbit |
 | `mouse_confine` | keep the cursor in the window: 0 never, 1 fullscreen, 2 always |
 | `cam_mouse_x` / `cam_mouse_y` | mouse orbit / elevation sensitivity (1-10) |
-| `cam_mouse_invert` / `cam_mouse_div` | invert mouse elevation / pixel-to-angle divisor |
+| `cam_mouse_invert_x` / `cam_mouse_invert` | invert mouse orbit / elevation |
+| `cam_mouse_div` | pixel-to-angle divisor |
 | `cam_smooth` | manual orbit lerp (1 = snap, higher = laggier) |
 | `cam_recenter_delay` | frames before Auto cam re-centers after a manual pan |
 | `cam_recenter_drift` | re-center drift divisor (higher = gentler) |

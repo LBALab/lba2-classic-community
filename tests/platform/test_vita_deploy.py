@@ -149,6 +149,7 @@ class VitaTest(unittest.TestCase):
                 "eboot.bin", "sce_sys/param.sfo", "sce_sys/icon0.png",
                 "sce_sys/livearea/contents/bg.png", "sce_sys/livearea/contents/startup.png",
                 "sce_sys/livearea/contents/template.xml", "README.txt", "LICENSE",
+                "ZillaSlab-OFL.txt",
             }
             if diagnostic:
                 expected.add("DEBUGNET-NOTICE.txt")

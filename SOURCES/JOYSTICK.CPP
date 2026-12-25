@@ -40,12 +40,30 @@ static S16 s_rstickX = 0;
 static S16 s_rstickY = 0;
 /* A pad the session is standing in for: a replayed one, or the `stick` command. */
 static S32 s_virtualPad = 0;
+static S32 s_replayPresence = -1; // Joystick_SetReplayPresence
 
 //***************************************************************************
 S32 JoystickDeadzone = LBA2_GAMEPAD_DEADZONE_DEFAULT;
 
+// Every connected pad is open, so that whichever one is picked up can take over: a pad
+// that is not open sends no events. s_gamepad is the one being played with, or NULL.
+#define MAX_OPEN_PADS 8
+typedef struct T_OpenPad {
+    PlatformGamepad *pad;
+    U32 id;
+} T_OpenPad;
+static T_OpenPad s_pads[MAX_OPEN_PADS]; // in the order they came, packed
+static S32 s_padCount = 0;
 static PlatformGamepad *s_gamepad = NULL;
 static U32 s_gamepadId = 0;
+
+// How far a stick has to go before it takes over from another pad: half way, well past
+// where a worn one rests.
+static const S32 TAKE_OVER_AXIS = 16384;
+
+// `devices pad`: answer as if this kind of pad, or none, were connected.
+static bool s_pretend = false;
+static PlatformGamepadKind s_pretendKind = PLATFORM_GAMEPAD_KIND_NONE;
 static bool s_subsystemInit = false;
 
 // Scancode of the first gamepad button/stick/trigger newly pressed this frame,
@@ -76,26 +94,90 @@ static inline void ClearGamepadBits(void) {
 }
 
 //***************************************************************************
-// Open the first available pad. Silent: at boot the structured "Joystick" line
-// (InitAdeline) reports the device, and the runtime hot-plug handlers below log
-// connect events — so this helper would only duplicate them.
-static void OpenFirstAvailableGamepad(void) {
-    if (s_gamepad != NULL) {
-        return;
+static S32 FindOpenPad(U32 id) {
+    for (S32 i = 0; i < s_padCount; i++) {
+        if (s_pads[i].id == id)
+            return i;
     }
+    return -1;
+}
+
+// Make an open pad the one being played with (index -1: none). What the last one held stays
+// in TabKeys until the next poll, on purpose: some systems list one pad as two devices, and
+// each press on it then changes pad without being a second press.
+static void UsePad(S32 index) {
+    s_gamepad = index >= 0 ? s_pads[index].pad : NULL;
+    s_gamepadId = index >= 0 ? s_pads[index].id : 0;
+    s_prevLeftDir = DIR_NEUTRAL;
+    s_prevRightDir = DIR_NEUTRAL;
+}
+
+// Open a pad, once: the host announces at start the pads InitJoystick already listed.
+// The first one open is the one in use until another is picked up.
+static bool OpenPad(U32 id) {
+    if (s_padCount == MAX_OPEN_PADS || FindOpenPad(id) >= 0)
+        return false;
+    PlatformGamepad *pad = g_platform.input.open_gamepad(id);
+    if (pad == NULL)
+        return false;
+    s_pads[s_padCount].pad = pad;
+    s_pads[s_padCount].id = id;
+    s_padCount++;
+    if (s_gamepad == NULL)
+        UsePad(0);
+    return true;
+}
+
+static void ClosePad(S32 index) {
+    const bool inUse = s_pads[index].pad == s_gamepad;
+    g_platform.input.close_gamepad(s_pads[index].pad);
+    s_padCount--;
+    for (S32 i = index; i < s_padCount; i++)
+        s_pads[i] = s_pads[i + 1];
+    if (inUse) {
+        ClearGamepadBits();
+        UsePad(s_padCount > 0 ? 0 : -1);
+    }
+}
+
+// Silent: at boot the structured "Joystick" line (InitAdeline) reports the device, and the
+// runtime hot-plug handlers below log connect events, so this would only duplicate them.
+static void OpenAvailableGamepads(void) {
     S32 count = 0;
     U32 *ids = g_platform.input.gamepads(&count);
     if (ids != NULL) {
-        for (S32 i = 0; i < count; i++) {
-            PlatformGamepad *pad = g_platform.input.open_gamepad(ids[i]);
-            if (pad != NULL) {
-                s_gamepad = pad;
-                s_gamepadId = ids[i];
-                break;
-            }
-        }
+        for (S32 i = 0; i < count; i++)
+            OpenPad(ids[i]);
         g_platform.host.free_memory(ids);
     }
+}
+
+// Nothing held on the pad in use: no button, no stick or trigger past half way. Not the
+// deadzone: a worn stick may rest past that, and would keep its pad in use for good.
+static bool PadInUseAtRest(void) {
+    for (S32 b = 0; b < PLATFORM_GAMEPAD_BUTTON_COUNT; b++) {
+        if (g_platform.input.gamepad_button(s_gamepad, (PlatformGamepadButton)b))
+            return false;
+    }
+    for (S32 a = 0; a < PLATFORM_GAMEPAD_AXIS_COUNT; a++) {
+        const S32 v = g_platform.input.gamepad_axis(s_gamepad, (PlatformGamepadAxis)a);
+        if (v > TAKE_OVER_AXIS || v < -TAKE_OVER_AXIS)
+            return false;
+    }
+    return true;
+}
+
+// A pad was touched: play with that one from here on. A button always takes over. A stick
+// or a trigger does only from a pad left alone, or a worn stick would pull against the pad
+// in the player's hands.
+static void FollowPad(U32 id, bool button) {
+    if (s_gamepad != NULL && s_gamepadId == id)
+        return;
+    const S32 index = FindOpenPad(id);
+    if (index < 0)
+        return;
+    if (button || s_gamepad == NULL || PadInUseAtRest())
+        UsePad(index);
 }
 
 //***************************************************************************
@@ -107,16 +189,13 @@ void InitJoystick(void) {
         }
         s_subsystemInit = true;
     }
-    OpenFirstAvailableGamepad();
+    OpenAvailableGamepads();
 }
 
 //***************************************************************************
 void EndJoystick(void) {
-    if (s_gamepad != NULL) {
-        g_platform.input.close_gamepad(s_gamepad);
-        s_gamepad = NULL;
-        s_gamepadId = 0;
-    }
+    while (s_padCount > 0)
+        ClosePad(s_padCount - 1);
     if (s_subsystemInit) {
         g_platform.input.shutdown_gamepads();
         s_subsystemInit = false;
@@ -125,9 +204,14 @@ void EndJoystick(void) {
 
 //***************************************************************************
 // Legacy entry point kept for existing call-sites (SCAN.CPP). Ensures the
-// subsystem is up and the first available pad is opened.
+// subsystem is up and the connected pads are open.
 void DetectJoys(void) {
     InitJoystick();
+}
+
+//***************************************************************************
+static bool PretendingNoPad(void) {
+    return s_pretend && s_pretendKind == PLATFORM_GAMEPAD_KIND_NONE;
 }
 
 //***************************************************************************
@@ -135,38 +219,41 @@ void HandleEventsJoystick(const PlatformEvent *event) {
     const PlatformEvent *ev = event;
     switch (ev->type) {
     case PLATFORM_EVENT_GAMEPAD_ADDED:
-        if (s_gamepad == NULL) {
-            PlatformGamepad *pad = g_platform.input.open_gamepad(ev->gdevice.which);
-            if (pad != NULL) {
-                s_gamepad = pad;
-                s_gamepadId = ev->gdevice.which;
-                Log_Info("Gamepad connected: %s", g_platform.input.gamepad_name(pad));
-            }
+        if (OpenPad(ev->gdevice.which)) {
+            PlatformGamepad *pad = s_pads[s_padCount - 1].pad;
+            Log_Info("Gamepad connected: %s (%s)", g_platform.input.gamepad_name(pad),
+                     Joystick_KindName(g_platform.input.gamepad_kind(pad)));
         }
         break;
-    case PLATFORM_EVENT_GAMEPAD_REMOVED:
-        if (s_gamepad != NULL && s_gamepadId == ev->gdevice.which) {
-            g_platform.input.close_gamepad(s_gamepad);
-            s_gamepad = NULL;
-            s_gamepadId = 0;
-            ClearGamepadBits();
-            s_prevLeftDir = DIR_NEUTRAL;
-            s_prevRightDir = DIR_NEUTRAL;
-            // A device removal is not an input, so it leaves LastInputWasKeyboard
-            // alone: it is already 0 from the pad's own activity, and the next
-            // real key/mouse/pad event sets it correctly.
-            OpenFirstAvailableGamepad();
-            if (s_gamepad != NULL)
-                Log_Info("Gamepad connected: %s", g_platform.input.gamepad_name(s_gamepad));
+    case PLATFORM_EVENT_GAMEPAD_REMOVED: {
+        // A device removal is not an input, so it leaves LastInputWasKeyboard
+        // alone: it is already 0 from the pad's own activity, and the next
+        // real key/mouse/pad event sets it correctly.
+        const S32 index = FindOpenPad(ev->gdevice.which);
+        if (index >= 0) {
+            Log_Info("Gamepad disconnected: %s", g_platform.input.gamepad_name(s_pads[index].pad));
+            ClosePad(index);
+            // One there was no room for, or that would not open when it came.
+            OpenAvailableGamepads();
         }
-        break;
+    } break;
     case PLATFORM_EVENT_GAMEPAD_BUTTON_DOWN:
+        if (PretendingNoPad())
+            break;
+        FollowPad(ev->gdevice.which, true);
         LastInputWasKeyboard = 0;
         // The pad is in the player's hands: the touch overlay stands down until
         // a finger says otherwise.
         LastInputWasTouch = 0;
         break;
     case PLATFORM_EVENT_GAMEPAD_AXIS_MOTION:
+        if (PretendingNoPad())
+            break;
+        if (ev->gaxis.value > TAKE_OVER_AXIS || ev->gaxis.value < -TAKE_OVER_AXIS)
+            FollowPad(ev->gaxis.which, false);
+        // A pad lying on the table is not an input, however its stick rests.
+        if (s_gamepad != NULL && ev->gaxis.which != s_gamepadId)
+            break;
         // Past-deadzone test: rest-state jitter on the sticks fires constant
         // axis events and would otherwise pin the flag forever.
         if (ev->gaxis.value > JoystickDeadzone || ev->gaxis.value < -JoystickDeadzone) {
@@ -288,7 +375,7 @@ void UpdateJoystick(void) {
     s_rstickX = 0;
     s_rstickY = 0;
 
-    if (s_gamepad == NULL) {
+    if (s_gamepad == NULL || PretendingNoPad()) {
         return;
     }
 
@@ -398,6 +485,8 @@ void Joystick_SetVirtualPad(S32 present) {
     s_virtualPad = present ? 1 : 0;
 }
 
+void Joystick_SetReplayPresence(S32 present) { s_replayPresence = present; }
+
 //***************************************************************************
 // True if a gamepad *button* was newly pressed this frame -- face buttons,
 // Start/Back/Guide, shoulders, D-pad, or a stick-click. Excludes the analog
@@ -406,8 +495,13 @@ void Joystick_SetVirtualPad(S32 present) {
 // Reads the edge-detected first-pressed scancode, so poll the pad
 // (UpdateJoystick/GetJoys) earlier in the same frame before calling this.
 S32 JoystickButtonPressed(void) {
-    switch (s_firstPressedThisFrame) {
-    case 0: // nothing newly pressed
+    return Joystick_IsButtonScancode(s_firstPressedThisFrame);
+}
+
+S32 Joystick_IsButtonScancode(U32 scancode) {
+    if (scancode < K_GAMEPAD_BASE || scancode >= K_GAMEPAD_BASE + K_GAMEPAD_COUNT)
+        return 0;
+    switch (scancode) {
     case K_GAMEPAD_LSTICK_UP:
     case K_GAMEPAD_LSTICK_DOWN:
     case K_GAMEPAD_LSTICK_LEFT:
@@ -426,7 +520,56 @@ S32 JoystickButtonPressed(void) {
 
 //***************************************************************************
 S32 JoystickIsPresent(void) {
-    return (s_gamepad != NULL || s_virtualPad) ? 1 : 0;
+    return JoystickGetKind() != PLATFORM_GAMEPAD_KIND_NONE ? 1 : 0;
+}
+
+//***************************************************************************
+PlatformGamepadKind JoystickGetKind(void) {
+    PlatformGamepadKind kind = PLATFORM_GAMEPAD_KIND_NONE;
+    if (s_replayPresence == 0)
+        return kind;
+    if (s_pretend)
+        kind = s_pretendKind;
+    else if (s_gamepad != NULL)
+        kind = g_platform.input.gamepad_kind(s_gamepad);
+    // The session's stand-in is a pad of no kind in particular.
+    if (kind == PLATFORM_GAMEPAD_KIND_NONE && (s_virtualPad || s_replayPresence == 1))
+        kind = PLATFORM_GAMEPAD_KIND_OTHER;
+    return kind;
+}
+
+S32 Joystick_EastConfirms(void) {
+    return JoystickGetKind() == PLATFORM_GAMEPAD_KIND_NINTENDO &&
+           (s_pretend || !g_platform.input.gamepad_buttons_by_label);
+}
+
+void Joystick_Pretend(PlatformGamepadKind kind) {
+    s_pretend = true;
+    s_pretendKind = kind;
+}
+
+void Joystick_PretendOff(void) { s_pretend = false; }
+
+S32 Joystick_IsPretending(void) { return s_pretend ? 1 : 0; }
+
+const char *Joystick_KindName(PlatformGamepadKind kind) {
+    static const char *const names[PLATFORM_GAMEPAD_KIND_COUNT] = {
+        "none", "xbox", "playstation", "nintendo", "other"};
+    const int i = (int)kind;
+    return i >= 0 && i < PLATFORM_GAMEPAD_KIND_COUNT ? names[i] : "none";
+}
+
+//***************************************************************************
+S32 JoystickGetCount(void) { return s_padCount; }
+
+const char *JoystickGetInfo(S32 index, PlatformGamepadKind *kind, S32 *inUse) {
+    if (index < 0 || index >= s_padCount)
+        return NULL;
+    PlatformGamepad *pad = s_pads[index].pad;
+    *kind = g_platform.input.gamepad_kind(pad);
+    *inUse = pad == s_gamepad ? 1 : 0;
+    const char *name = g_platform.input.gamepad_name(pad);
+    return name != NULL ? name : "unknown controller";
 }
 
 //***************************************************************************

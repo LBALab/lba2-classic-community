@@ -16,9 +16,11 @@
 #include <SVGA/SCREEN.H>
 #include <SYSTEM/KEYBOARD_KEYS.H>
 #include <SYSTEM/MOUSE.H>
+#include <GPU/GPURENDERER.H> /* SetSoftwarePolys: exterior Screen plate */
 #include "FOLLOWCAM.H"
 #include "FOLLOWCAM_CFG.H"
 #include "FOLLOWCAM_MATH.H"
+#include "EXTFOV.H" /* the focal and near clip for this framebuffer */
 #include "JOYSTICK.H"
 #include "BOOT_EXIT.H"
 #include "MOUSE_CAPTURE.H"
@@ -101,22 +103,28 @@ void Init3DExtView(void) {
     // At the default 640x480 this is the original (320, 240) — the hardcoded
     // literal Phase 0 of the widescreen plan flagged; see docs/WIDESCREEN.md
     // and docs/WIDESCREEN_PROJECTION_AUDIT.md.
-    // Near clip scales down as the framebuffer grows taller. The focal is fixed
-    // (ChampX/ChampZ), so a taller frame reveals more vertical FOV, which pulls
-    // the bottom of the frustum's ground intersection closer to the camera. The
-    // terrain trivial-rejects whole cells whose depth is within the near plane
-    // (zr <= NearClip in TERRAIN.CPP MaskVisible), so a fixed plane drops near
-    // terrain/buildings that are plainly in view at HD ("clipped on the right").
-    // Scale it with height to keep the near plane at the original screen-space
-    // position. Exact CLIP_NEAR at the original 480, so 480 is unchanged.
-    S32 nearClip = CLIP_NEAR;
-    if (ModeDesiredY > 480)
-        nearClip = CLIP_NEAR * 480 / (S32)ModeDesiredY;
-    SetProjection((S32)(ModeDesiredX / 2), (S32)(ModeDesiredY / 2),
-                  nearClip, ChampX, ChampZ);
+    // The focal and the near clip depend on the frame's height and on whether
+    // the exterior view keeps its 1997 vertical extent (EXTFOV.H): with the
+    // fixed focal a taller frame shows more world and the near plane moves in
+    // with it; with the lock the focal grows with the height and the plane is
+    // the original's. Both are exact at 480.
+    SetProjection((S32)(ModeDesiredX / 2), (S32)(ModeDesiredY / 2), ExtFov_NearClipNow(CLIP_NEAR),
+                  ExtFov_FocalNow(ChampX), ExtFov_FocalNow(ChampZ));
     FollowCamApplyShownView();
+    SetIsoScale(ISO_SCALE_ONE); /* the interior view's scale is an interior's (ISOVIEW.H) */
 
     SetLightVector(AlphaLight, BetaLight, 0);
+}
+
+/* EXTFOV.H. A gfx_fov change sets the projection again here, from MainLoop, and
+   redraws the whole frame on it. */
+void ExtFov_ApplyPending(void) {
+    if (!ExtFov_TakePending())
+        return;
+    if (CubeMode == CUBE_EXTERIEUR && PtrInit3DView != NULL) {
+        PtrInit3DView();
+        FirstTime = AFF_ALL_FLIP;
+    }
 }
 
 /*──────────────────────────────────────────────────────────────────────────*/
@@ -359,6 +367,20 @@ void AffGrilleExt() {
         DrawCameraInfos();
     }
 #endif
+}
+
+void AffGrilleExt_BuildScreenPlate(void) {
+    /* Terrain lives only in the FBO under a GPU backend, so after AFF_ALL
+       CopyScreen(Log, Screen) the exterior Screen plate is zeros. 2D modals
+       (OpenInventory) shade Screen through the CLUT and would darken holes
+       instead of scene colours. One software AffGrilleExt pass rebuilds the
+       plate; forcing the fillers keeps the backend from re-batching into the
+       FBO it must not disturb. Log is cleared afterward so the present
+       composite still shows the GPU frame under the overlay. */
+    GpuRenderer_SetSoftwarePolys(1);
+    AffGrilleExt();
+    GpuRenderer_SetSoftwarePolys(0);
+    memset(Log, 0, (size_t)ModeDesiredX * (size_t)ModeDesiredY);
 }
 
 /*══════════════════════════════════════════════════════════════════════════*
@@ -2048,8 +2070,8 @@ static S32 ApplyManualCameraNudge(S32 dBeta, S32 dAlpha, S32 dZoom) {
         changed = 1;
     }
 
-    /* Any manual camera input yields the pitch/distance auto-assist (HD recompose
-     * + ground-lift) for a grace window; it eases back in afterward, so the
+    /* Any manual camera input yields the pitch/distance auto-assist (the
+     * ground lift) for a grace window; it eases back in afterward, so the
      * assist never fights the player's tilt/zoom/orbit while they are driving. */
     if (dBeta != 0 OR dAlpha != 0 OR dZoom != 0)
         FollowCamManualHold = FollowCamManualHoldFrames;
@@ -2437,6 +2459,8 @@ S32 GereExtKeys(U32 key)
 
                 S32 dx = rawX * MouseCameraSensX / MouseCameraDivisor;
                 S32 dy = rawY * MouseCameraSensY / MouseCameraDivisor;
+                if (MouseCameraInvertX)
+                    dx = -dx;
                 if (MouseCameraInvertY)
                     dy = -dy;
 
@@ -2464,6 +2488,8 @@ S32 GereExtKeys(U32 key)
             JoystickGetRightStick(&rsx, &rsy);
             S32 dBeta = StickAxisToCamStep(rsx, GamepadCameraSensX, GamepadCamMaxBeta);
             S32 dAlpha = StickAxisToCamStep(rsy, GamepadCameraSensY, GamepadCamMaxAlpha);
+            if (GamepadCameraInvertX)
+                dBeta = -dBeta;
             if (GamepadCameraInvertY)
                 dAlpha = -dAlpha;
             if (dBeta != 0 OR dAlpha != 0)

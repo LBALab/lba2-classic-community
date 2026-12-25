@@ -3,6 +3,8 @@
 
 extern U8 *PtrSave;
 
+#define MAX_SIZE_PLAYER_NAME 100 // Calculé avec des ',' par Isabelle
+
 /* Layout of the object records LoadContexte reads. AUTO tries the legacy
  * 64-bit stride first and falls back to the 32-bit wire one; that guess is
  * unreliable when the context holds one or two objects, so a caller that knows
@@ -39,18 +41,30 @@ extern void AutoSaveGame(void);
 /*--------------------------------------------------------------------------*/
 extern void CurrentSaveGame(void);
 /*--------------------------------------------------------------------------*/
-/* TRUE when the whole save reached the file. */
+/* TRUE when the whole save reached the file. FALSE leaves the file GamePathname
+ * names as it was (SaveReplace). */
 extern S32 SaveGame(S32 flagmess);
+/* The 160x120 picture a save of this whole frame holds. */
+extern void SavePictureOf(U8 *frame, U8 *out);
 /*--------------------------------------------------------------------------*/
 extern void LoadGameNumCube(void);
 /*--------------------------------------------------------------------------*/
-extern void LoadGamePlayerName(void);
+/* FALSE, and PlayerName left alone, when GamePathname names no save. */
+extern S32 LoadGamePlayerName(void);
+/*--------------------------------------------------------------------------*/
+/* The name inside the save at path, into MAX_SIZE_PLAYER_NAME + 1 bytes. FALSE
+ * for a file that is no save (empty, or cut short in its first bytes). */
+extern S32 ReadSaveName(const char *path, char *name);
+/*--------------------------------------------------------------------------*/
+/* FALSE when the save GamePathname names is cut short or damaged. For before a
+ * load: InitGame(-1) lets the game being played go. */
+extern S32 LoadGameCheck(void);
 /*--------------------------------------------------------------------------*/
 extern U8 *LoadGameScreen(void);
 /*--------------------------------------------------------------------------*/
 /* LoadContexte() returns SAVELOAD_CTX_ERR on bounds/truncation failure (-1).
- * LoadGame() translates that to LOADGAME_ERR_CONTEXT (-2) for ChangeCube and
- * RestartValidePos so they can skip post-load steps that deref ListObjet. */
+ * LoadGame() returns LOADGAME_ERR_CONTEXT (-2) for that and for any other file
+ * it cannot read whole; ChangeCube then starts the scene afresh. */
 #define SAVELOAD_CTX_ERR ((S32)(-1))
 #define LOADGAME_ERR_CONTEXT ((S32)(-2))
 extern S32 LoadGame(void);
@@ -60,6 +74,12 @@ extern S32 LoadGameOldVersion(void);
 extern void SaveContexte(S32 savetimerrefhr);
 /*--------------------------------------------------------------------------*/
 extern S32 LoadContexte(S32 *savetimerrefhr);
+/*--------------------------------------------------------------------------*/
+/* The scene's part of the two above, on its own: scene_keep keeps a scene
+   that was left with them (#538; ChangeCube, OBJECT.CPP). LoadContexteScene returns 0 or
+   SAVELOAD_CTX_ERR. */
+extern void SaveContexteScene(void);
+extern S32 LoadContexteScene(void);
 /*--------------------------------------------------------------------------*/
 
 #ifndef EDITLBA2

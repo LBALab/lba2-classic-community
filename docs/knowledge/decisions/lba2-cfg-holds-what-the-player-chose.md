@@ -37,6 +37,12 @@ sources:
   - id: pr-plan
     resource: https://github.com/LBALab/lba2-classic-community/pull/856
     title: The menu and settings plan
+  - id: overlay
+    resource: ../../../SOURCES/CONFIG_OVERLAY.H
+    title: CONFIG_OVERLAY.H, autoexec.cfg's settings last for the run
+  - id: pr-install
+    resource: https://github.com/LBALab/lba2-classic-community/pull/1003
+    title: An install's own settings stay out of the player's file
   - id: pr-move
     resource: https://github.com/LBALab/lba2-classic-community/pull/869
     title: The camera defaults and the one-time default move
@@ -80,38 +86,50 @@ a value chosen on purpose that equals the old default moves too.[^settings][^fol
 
 # Decision
 
-1. **Two files in the profile, split by who writes them.** `lba2.cfg` is the player's: the chosen
-   preset, the settings and the bindings. The game writes it only when the player changes
-   something, and it is what a player shares, imports, keeps as a settings backup and resets. A
-   second file beside it holds what the game keeps about the player: `LastSave`, `LastBuildRun`,
-   `NewSeen` and markers such as `GpuAutoTuned`. The game writes it whenever it needs to; nobody
-   shares it, and deleting it loses nothing a player set. Both stay `Key: value` lines read by
-   `DEFFILE.CPP`. `LastSave` moves there on the first write in the new form.
+1. **Two files the game writes in the profile, split by who they are about.** `lba2.cfg` is the
+   player's: the chosen preset, the settings and the bindings. The game writes it only when the
+   player changes something, and it is what a player shares, imports, keeps as a settings backup
+   and resets. `lba2.state` beside it holds what the game keeps about the player: `LastSave`,
+   `LastBuildRun`, `NewSeen` and markers. The game writes it whenever it needs to; nobody shares
+   it, and deleting it loses nothing a player set. Both stay `Key: value` lines read by
+   `DEFFILE.CPP`. `LastSave` moves there on the first write in the new form. `autoexec.cfg` is
+   neither: the player writes it, the game only reads it, and what it sets lasts for the run.[^overlay]
 2. **The player's file holds the preset and what differs from it,** as the plan's point 2 has
    it: a value only where it differs from its base, the chosen preset's value for a setting
    presets set and the default for the rest.[^plan]
+   Bindings are the exception: a layout, the keyboard's or the pad's, is left out while every
+   binding is its base's and written whole once one is not. #1003 writes them this way for an
+   install's layout, because half of one layout over half of another can put two actions on one
+   key.[^input][^pr-install] The cost is accepted: a player who rebound one key does not get a later
+   change to that layout's defaults. Whether a player's changes are kept per preset is the plan's
+   open question 15, settled with the presets; the format has to leave room for it.
 3. **In a file from before, a value the release or the install put there is not the player's.**
    A value in a profile written before the new writer counts as not named, and follows its
    base, when it equals what was there without the player: a default some release shipped for
    that key, the seed's value, or the install's own config. Any other value is kept as the
-   player's. The build carries, per key, the values releases shipped as its default, made from
-   the release tags and the seed, and each release adds its row. This replaces
+   player's. A layout of bindings is compared whole. #1003 already leaves an install's values
+   out of a new write; this is for the files written before it. The build carries, per key, the
+   values releases shipped as its default, made from the release tags and the seed, and each
+   release adds its row. This replaces
    `Settings_MoveDefaults` and its `FollowCamDefaults` marker. The cost is accepted: a value a
    player chose on purpose that equals a shipped default follows its base from then on.
 4. **The seed stops being written.** The settings tables, and the reader's defaults for the few
    keys outside them, are the one source of defaults, and where the 1997 release shipped a value
    for a key the game reads, the default is that value (`WaveVolume` 97, `CompressSave` 1, which
    today reads as off when absent). The game data's own config stays a layer under the
-   profile, and its keys win over the same keys in a profile.
+   profile. The installer's keys, `Version` and the like, are the exception: they are the game
+   data's, so there its value wins over a profile's.
 5. **`FlagKeepVoice` stays, at ON.** `OFF` was the 1997 installer's choice to delete speech
    copied from the CD to the hard disk once it was played (`ClearVoiceFile`), and no one wants
    that today. The key is read as now, the installer's and never written by the profile's
    writer, and the guard that never deletes a file under the game data folder stays, so an EA
    config's `OFF` can clear only a copy the game made itself.[^message]
-6. **`WinMode` goes with the bindings and then goes away.** It names the keycode set the `Input`
-   lines use (DOS scancodes in every retail config, SDL scancodes in the port's). The reader
-   stops gating on it and reads each binding on its own, falling back to the default as it does
-   once the mark is set.[^input]
+6. **`WinMode` goes away from the player's file, not from the reader.** It says whose key numbers
+   the `Input` lines use: DOS scancodes at 0, as in the 1997 configs and the seed (Up is 200), the
+   port's at 1 (Up is 82). The new writer leaves it out, and a player's file that has none holds the
+   port's numbers, so a hand-written binding works. A file that says 0 has its keyboard lines passed
+   over as today, and an install's need its own 1: read without that check, every key of a 1997
+   config would be a wrong one.[^input]
 
 # Non-goals
 
@@ -122,7 +140,6 @@ a value chosen on purpose that equals the old default moves too.[^settings][^fol
   `lba2.cfg` until profiles are synced between devices, which is when that line is worth a file.
 - **Bindings in files of their own.** Whether pad bindings are kept per pad is the plan's open
   question 18; this does not decide it.
-- **The second file's name.** Open; `lba2.state` was the name the mocks used.
 - **Older builds reading a profile written in the new form.** The port is at 0.13.2, and an older
   build that finds `LastSave` gone loses only which save its list starts on.
 - **Code.** The writer and the reader change in the plan's later steps (S3 and S4).
@@ -130,6 +147,8 @@ a value chosen on purpose that equals the old default moves too.[^settings][^fol
 [^plan]: [docs/plan/MENU_PLAN.md](../../plan/MENU_PLAN.md), "The config file" and "What an update may change". Pull request 856 on origin.
 [^config]: [SOURCES/CONFIG_FILE.CPP](../../../SOURCES/CONFIG_FILE.CPP), `WriteOwnedConfig`, which writes every row and `LastSave`.
 [^settings]: [SOURCES/SETTINGS.H](../../../SOURCES/SETTINGS.H), the comment above `Settings_MoveDefaults`.
+[^overlay]: [SOURCES/CONFIG_OVERLAY.H](../../../SOURCES/CONFIG_OVERLAY.H).
+[^pr-install]: Pull request 1003 on origin.
 [^followcam]: [SOURCES/FOLLOWCAM.CPP](../../../SOURCES/FOLLOWCAM.CPP), `FollowCamDefaultMoves` and `FOLLOW_CAM_DEFAULTS_VERSION`.
 [^pr-move]: Pull request 869 on origin.
 [^input]: [SOURCES/INPUT.CPP](../../../SOURCES/INPUT.CPP), `ReadInputConfig` and `WriteInputConfig`.

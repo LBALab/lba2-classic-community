@@ -28,6 +28,7 @@ precheck
 
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
+printf 'vsync off\n' > "$tmp/contract.cfg" # --exec-file's script
 
 SAVE="$REPO/tests/savegame/corpus/saves/steam_classic_2023/Anon1.LBA"
 [ -f "$SAVE" ] || skip "fixture save missing: $SAVE"
@@ -48,7 +49,10 @@ MODES="
 --data-dir|--data-dir \"$LBA2_GAME_DIR\"
 --user-dir|
 --headless|--headless
+--headless-gpu|--headless-gpu
 --no-autosave|--no-autosave
+--no-autoexec|--no-autoexec
+--boot|--boot title
 --tick|--tick 3
 --exit|--exit
 --fixed-dt|--fixed-dt 16
@@ -85,11 +89,20 @@ WRITERS="
 --load|--load \"$SAVE\"
 --exec|--exec \"vsync off\"
 --exec-at|--exec-at 1 \"vsync off\"
+--exec-file|--exec-file \"$tmp/contract.cfg\"
 "
 # --listen declares that it writes because it carries console commands, exactly as
 # --exec does. Proving it needs a client on the socket sending one, which is the
 # control server's own test rather than this one's job.
 NOT_RUN="--help -h --version --help-all --pick-game-dir --disc --listen"
+
+# --headless-gpu stops the run on a platform with no GPU renderer to hide (SDL2, null,
+# UWP), before any settings exist, so there it is listed as not run.
+if ! ctl --user-dir "$tmp/hgpu-probe" --language English --no-audio --tick 1 --exit \
+        --headless-gpu >/dev/null 2>&1 </dev/null; then
+    MODES=$(printf '%s\n' "$MODES" | grep -v '^--headless-gpu|')
+    NOT_RUN="$NOT_RUN --headless-gpu"
+fi
 
 settings_snapshot() { # settings_snapshot <user-dir> <out-file>
     ( cd "$1" 2>/dev/null && find . -type f ! -name 'adeline.log' ! -name 'adeline.prev.log' | sort | while read -r f; do

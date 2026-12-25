@@ -33,17 +33,13 @@ RING_FLIPS=(
     cam_glide=0
     cam_ground=0
     cam_ground_clear=2000
-    cam_hd=0
-    cam_hd_cap=70
-    cam_hd_dist=60
-    cam_hd_lean=0
-    cam_hd_pitch=400
     cam_hold_angle=1
     cam_manual_hold=0
     cam_mouse=0
     cam_mouse_div=1
     cam_mouse_drag=0
     cam_mouse_invert=1
+    cam_mouse_invert_x=1
     cam_mouse_x=10
     cam_mouse_y=10
     cam_obstruct=0
@@ -55,6 +51,7 @@ RING_FLIPS=(
     cam_smooth=1
     cam_stick_analog=0
     cam_stick_invert=1
+    cam_stick_invert_x=1
     cam_stick_max_x=200
     cam_stick_max_y=100
     cam_stick_x=10
@@ -90,7 +87,7 @@ ring_check_rows() {
 #   forced97  a shot that is forced (cube 97), walked through
 #   orbit97   the camera turned by the console, a stick and a mouse (cube 97), sideways
 #             and up and down, then a walk long enough for a recentre to start
-#   hd97      orbit97 at 1920x1080, where the HD recompose acts
+#   hd97      orbit97 at 1920x1080
 #   seam42    a walk over the seam into the next outdoor scene (cube 42 into 43)
 #   door131   a door into an interior and out (cube 131)
 #
@@ -138,8 +135,8 @@ RING_SCENES="latch90 latch90s forced97 orbit97 orbit97r hd97 seam42 door131"
 # ring_engine <user-dir> <follow> <res> <cfg> <args...>: one engine run in a folder of its
 # own, with the Auto camera switch and the scene's base written to its lba2.cfg.
 #
-# Each run gets a fresh folder because a console write persists to its lba2.cfg, and a
-# bare bool name toggles: a shared folder would carry one run's flip into the next.
+# Each run gets a fresh folder because a console write persists to its lba2.cfg: a shared
+# folder would carry one run's flip into the next.
 #
 # The base is written to the file, not set on the console: a console write lands after
 # the first tick, so a replay that set cam_follow the same way as its recording still
@@ -165,27 +162,16 @@ ring_record() {
 }
 
 # ring_defaults <work> <scene> <follow>: what each camera setting holds at the start of the
-# scene's runs, into RING_DEFAULTS as name=value lines.
-#
-# Each name is run bare twice. A number prints its value both times; a bool toggles and
-# prints the opposite, then toggles back and prints its value. So the second line is the
-# value either way, in a run of its own that nothing else reads.
+# scene's runs, into RING_DEFAULTS as name=value lines. Read with `get`, which changes
+# nothing; a bare name would toggle a bool and save it.
 ring_defaults() {
-    local work="$1" scene="$2" follow="$3" flip line="" tick=1 n=0 execs=()
+    local work="$1" scene="$2" follow="$3" flip
     ring_scene "$scene"
-    # In chunks on ticks of their own: a console line is cut off at its buffer, about a
-    # kilobyte, and only the last --exec of a run is kept.
-    for flip in "${RING_FLIPS[@]}"; do
-        line="$line${flip%%=*}; ${flip%%=*}; "
-        n=$((n + 1))
-        if [ $((n % 8)) = 0 ]; then execs+=(--exec-at "$tick" "$line"); line=""; tick=$((tick + 1)); fi
-    done
-    [ -z "$line" ] || execs+=(--exec-at "$tick" "$line")
+    for flip in "${RING_FLIPS[@]}"; do printf 'get %s\n' "${flip%%=*}"; done >"$work/$scene.defaults.cfg"
     ring_engine "$work/$scene.defaults-ud" "$follow" "$SCENE_RES" "$SCENE_CFG" \
-        "${execs[@]}" --tick $((tick + 2)) --exit >"$work/$scene.defaults.out" 2>&1 ||
+        --exec-file "$work/$scene.defaults.cfg" --tick 2 --exit >"$work/$scene.defaults.out" 2>&1 ||
         fail "$scene: the defaults probe exited non-zero ($?)"
-    RING_DEFAULTS="$(sed -n 's/^\[control\] *\(cam_[a-z_]*\) = \(-*[0-9]*\)$/\1=\2/p' "$work/$scene.defaults.out" |
-        awk -F= '{ n[$1]++; if (n[$1] == 2) print }')"
+    RING_DEFAULTS="$(sed -n 's/^\[control\] *\(cam_[a-z_]*\) = \(-*[0-9]*\)$/\1=\2/p' "$work/$scene.defaults.out")"
     printf '%s\n' "$RING_DEFAULTS" >"$work/$scene.defaults"
     [ "$(printf '%s\n' "$RING_DEFAULTS" | grep -c =)" = "${#RING_FLIPS[@]}" ] ||
         fail "$scene: the defaults probe read $(printf '%s\n' "$RING_DEFAULTS" | grep -c =) of ${#RING_FLIPS[@]} settings"

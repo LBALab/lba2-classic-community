@@ -35,7 +35,8 @@ extern S32 Dial_ForceFlag;
 
 extern S32 FlagAnimWhoSpeak;
 
-extern S32 Language; // English
+extern S32 Language;  // English
+extern S32 FlagSpeak; // the data has speech in the voice language (InitLanguage)
 
 #ifdef CDROM
 extern S32 LanguageCD; // Français, a changer of course!
@@ -70,8 +71,23 @@ extern S32 IsVoiceFileOnHD(S32 island);
 extern void InitLanguage(void);
 extern S32 GetLanguageCount(void);
 extern const char *GetLanguageName(S32 language);
+/* The Text language, stepped round the six; the game's text reloads at once. */
+extern void StepTextLanguage(S32 step);
 #ifdef CDROM
 extern S32 GetVoiceLanguageCount(void);
+/* The voice languages this copy has banks for, found once by InitLanguage: the US and
+   Brazilian CDs have English alone, GOG, Steam and the EA CD English, French and German. */
+extern S32 VoiceLanguagePresent(S32 language);
+extern S32 VoiceLanguagesPresentCount(void);
+/* The player chose no voices: None in the menu, or LanguageCD None or empty in lba2.cfg. */
+extern S32 VoicesChosenNone(void);
+/* The Voices row's choices: the languages present in order, then None. Steps round them;
+   choosing None turns the dialogue text on, as a game with no speech always has it. */
+extern void StepVoiceLanguage(S32 step);
+/* The choice as its row shows it: the index among the choices, None last. */
+extern S32 VoiceChoice(void);
+/* What lba2.cfg's LanguageCD says: the language's name, or None. */
+extern const char *VoiceLanguageConfigName(void);
 #endif
 extern void ReloadMultiTextFile(S32 file);
 extern S32 FindText(S32 text);
@@ -106,11 +122,16 @@ extern void SpeakAnimation(void);
 extern void Dial(S32 text, S32 drawscene);
 /* Harness hook: arm a one-shot screenshot inside the next Dial call.
    When the dialogue's typewriter completes the current page (NextDialCar
-   returns 0 or 2), SavePNG is called with the supplied path and flagabort
-   is set so Dial exits cleanly without waiting for input.  Pass NULL or
-   "" to disarm.  Used by the console "ui dialog <text-id> <path>" verb. */
+   returns 0 or 2), Control_ScreenshotTo writes the settled frame to the
+   supplied path and flagabort is set so Dial exits cleanly without waiting
+   for input.  Pass NULL or ""
+   to disarm.  Used by the console "ui dialog <text-id> <path>" verb. */
 extern void Dial_RequestCapture(const char *path);
 extern S32 MyDial(S32 nummess);
+/* For a script's `waitfor dialog`: 0 no dialogue, 1 a dialogue is open and still
+   writing or speaking, 2 a page is written and the box waits for a key. The attract
+   reel's dialogues, which turn their own pages, count as none. */
+extern S32 Dial_ScriptState(void);
 /*	GetMultiText() copies up to 255 bytes of the entry and always terminates at
     dst[255] when the entry is that long, so a destination is 256 bytes or it
     gets written past. The entry lengths are whatever TEXT.HQR holds for the

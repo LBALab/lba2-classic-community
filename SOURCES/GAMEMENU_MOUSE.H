@@ -13,7 +13,10 @@ void MenuMouseApplyCursorSprite(void);
 void GameMenuMouseResetPress(void);
 void GameMenuMousePollFocus(void);
 
-/// Non-zero when menu mouse cursor should be active (config + refcount).
+/// The MenuMouse setting was written during the run: the pointer of an open menu follows.
+void MenuMouse_Changed(S32 on);
+
+/// How many menus are open, counted with the menu mouse off too; callers also ask FlagMenuMouse.
 S32 MenuMouse_GetRefCount(void);
 
 /// Hit-test which menu row (0..nb-1) contains (mx,my), or -1. Mirrors DrawGameMenu geometry.

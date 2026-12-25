@@ -80,6 +80,15 @@ static void test_complete_backend_and_key_identity() {
         ASSERT_EQ_UINT(i < count && native[i] ? 1 : 0, state[i]);
 }
 
+static void test_app_metadata_given_before_init() {
+    const char *name = SDL_GetAppMetadataProperty(SDL_PROP_APP_METADATA_NAME_STRING);
+    const char *version = SDL_GetAppMetadataProperty(SDL_PROP_APP_METADATA_VERSION_STRING);
+    const char *identifier = SDL_GetAppMetadataProperty(SDL_PROP_APP_METADATA_IDENTIFIER_STRING);
+    ASSERT_TRUE(name != NULL && strcmp(name, "PAL fixture") == 0);
+    ASSERT_TRUE(version != NULL && strcmp(version, "1.2-fixture") == 0);
+    ASSERT_TRUE(identifier != NULL && strcmp(identifier, "pal-fixture") == 0);
+}
+
 static void test_window_and_audio_initialization_ownership() {
     ASSERT_TRUE(g_platform.window.initialized());
     ASSERT_TRUE(InitWindow("SDL3 PAL fixture"));
@@ -344,6 +353,7 @@ static void test_window_and_input_modes() {
     /* A scaled display otherwise gets a drawable in points, upscaled by the system. */
     ASSERT_TRUE((SDL_GetWindowFlags(window) & SDL_WINDOW_HIGH_PIXEL_DENSITY) != 0);
     ASSERT_TRUE(g_platform.capabilities.windowed);
+    ASSERT_TRUE(g_platform.capabilities.keyboard);
     ASSERT_TRUE(!g_platform.capabilities.transient_window_loss);
     ASSERT_TRUE(!g_platform.capabilities.touch_overlay);
     SDL3_SetTextInputFocusProbe(test_window);
@@ -462,6 +472,42 @@ static void test_native_window_housekeeping_during_poll() {
         }
         ASSERT_TRUE(!SDL_CursorVisible());
         ASSERT_TRUE(!AppActive);
+    }
+    SDL3_SetPresentationProbe(NULL);
+}
+
+/* The console's blend: every other pixel darkened from what is under it, the rest left. */
+static void darken_overlay(uint32_t *pixels, uint32_t pitch, uint32_t width, uint32_t height, const uint8_t *) {
+    for (uint32_t y = 0; y < height; ++y) {
+        uint32_t *row = (uint32_t *)((uint8_t *)pixels + y * pitch);
+        for (uint32_t x = y & 1; x < width; x += 2)
+            row[x] = 0xFF000000 | ((row[x] >> 1) & 0x7F7F7F);
+    }
+}
+
+/* A frame with an overlay and one without reach the texture by different roads. What is shown
+   is the frame's own pixels either way, with nothing of the frame before. */
+static void test_frames_with_and_without_an_overlay() {
+    std::vector<U8> indexed(32 * 24);
+    U8 palette[768];
+    for (int i = 0; i < 768; ++i)
+        palette[i] = (U8)(i * 7);
+    SDL3_SetPresentationProbe(read_presentation);
+    for (int round = 0; round < 6; ++round) {
+        for (size_t i = 0; i < indexed.size(); ++i)
+            indexed[i] = (U8)(i * 5 + round * 31);
+        const bool overlaid = round % 3 != 0;
+        PlatformFrame frame = {&indexed[0], 32, 24, 32, palette, overlaid ? darken_overlay : NULL};
+        ASSERT_TRUE(g_platform.window.present(&frame));
+        std::vector<U32> expected(32 * 24);
+        for (size_t i = 0; i < expected.size(); ++i) {
+            const U8 *c = palette + indexed[i] * 3;
+            expected[i] = 0xFF000000 | ((U32)c[0] << 16) | ((U32)c[1] << 8) | c[2];
+        }
+        if (overlaid)
+            darken_overlay(&expected[0], 32 * 4, 32, 24, palette);
+        ASSERT_EQ_UINT(expected.size(), rendered.size());
+        ASSERT_MEM_EQ(&expected[0], &rendered[0], expected.size() * sizeof(U32));
     }
     SDL3_SetPresentationProbe(NULL);
 }
@@ -784,6 +830,53 @@ static void test_gamepad_button_axis_and_handle_mapping() {
     g_platform.input.shutdown_gamepads();
 }
 
+/* SDL's stand-in pads carry a vendor and a product, so the kinds are checked with no
+   hardware. A Switch pad is known whatever its name says. */
+static PlatformGamepadKind VirtualPadKind(const char *name, U16 vendor, U16 product) {
+    SDL_VirtualJoystickDesc description;
+    SDL_INIT_INTERFACE(&description);
+    description.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+    description.naxes = SDL_GAMEPAD_AXIS_COUNT;
+    description.nbuttons = PLATFORM_GAMEPAD_BUTTON_COUNT;
+    description.vendor_id = vendor;
+    description.product_id = product;
+    description.name = name;
+    const SDL_JoystickID id = SDL_AttachVirtualJoystick(&description);
+    PlatformGamepad *pad = id ? g_platform.input.open_gamepad(id) : NULL;
+    ASSERT_TRUE(pad != NULL);
+    const PlatformGamepadKind kind = g_platform.input.gamepad_kind(pad);
+    if (pad)
+        g_platform.input.close_gamepad(pad);
+    if (id)
+        SDL_DetachVirtualJoystick(id);
+    return kind;
+}
+
+static void test_gamepad_kinds() {
+    static const struct {
+        const char *name;
+        U16 vendor, product;
+        PlatformGamepadKind kind;
+    } pads[] = {
+        {"Xbox Wireless Controller", 0x045e, 0x0b13, PLATFORM_GAMEPAD_KIND_XBOX},
+        {"Xbox 360 Controller", 0x045e, 0x028e, PLATFORM_GAMEPAD_KIND_XBOX},
+        {"PS4 Controller", 0x054c, 0x09cc, PLATFORM_GAMEPAD_KIND_PLAYSTATION},
+        {"DualSense Wireless Controller", 0x054c, 0x0ce6, PLATFORM_GAMEPAD_KIND_PLAYSTATION},
+        {"Wireless Gamepad", 0x057e, 0x2009, PLATFORM_GAMEPAD_KIND_NINTENDO},
+        {"8BitDo SN30 Pro", 0x2dc8, 0x6001, PLATFORM_GAMEPAD_KIND_OTHER},
+        {"USB pad", 0x0079, 0x0006, PLATFORM_GAMEPAD_KIND_OTHER},
+    };
+    ASSERT_TRUE(g_platform.input.init_gamepads());
+    for (size_t i = 0; i < sizeof(pads) / sizeof(pads[0]); ++i)
+        ASSERT_EQ_INT(pads[i].kind, VirtualPadKind(pads[i].name, pads[i].vendor, pads[i].product));
+    /* The way to play as another pad with an Xbox one in hand (docs/CONTROLLER.md). */
+    SDL_SetHint(SDL_HINT_GAMECONTROLLERTYPE, "0x045e/0x0b13=PS5");
+    ASSERT_EQ_INT(PLATFORM_GAMEPAD_KIND_PLAYSTATION, VirtualPadKind(pads[0].name, pads[0].vendor, pads[0].product));
+    SDL_ResetHint(SDL_HINT_GAMECONTROLLERTYPE);
+    ASSERT_EQ_INT(PLATFORM_GAMEPAD_KIND_NONE, g_platform.input.gamepad_kind(NULL));
+    g_platform.input.shutdown_gamepads();
+}
+
 struct DialogCompletion {
     PlatformFolderDialog *dialog;
     int result;
@@ -837,11 +930,13 @@ int main() {
     TEST_SDL_MAIN_READY();
     SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, "dummy", SDL_HINT_OVERRIDE);
     SDL_SetHintWithPriority(SDL_HINT_AUDIO_DRIVER, "dummy", SDL_HINT_OVERRIDE);
+    g_platform.system.set_app_metadata("PAL fixture", "1.2-fixture", "pal-fixture");
     if (!g_platform.system.set_headless() || !g_platform.system.init() ||
         !g_platform.events.init() || !InitWindow("SDL3 PAL fixture")) {
         fprintf(stderr, "Platform init failed: %s\n", g_platform.system.get_error());
         return 1;
     }
+    RUN_TEST(test_app_metadata_given_before_init);
     RUN_TEST(test_complete_backend_and_key_identity);
     RUN_TEST(test_window_and_audio_initialization_ownership);
     RUN_TEST(test_event_translation_exact_fields);
@@ -850,6 +945,7 @@ int main() {
     RUN_TEST(test_window_and_input_modes);
     RUN_TEST(test_fullscreen_failed_request_rollback);
     RUN_TEST(test_native_window_housekeeping_during_poll);
+    RUN_TEST(test_frames_with_and_without_an_overlay);
     RUN_TEST(test_present_filter_smooths_the_stretch);
     RUN_TEST(test_palette_and_actual_renderer_bytes);
     RUN_TEST(test_host_ownership_and_time);
@@ -857,6 +953,7 @@ int main() {
     RUN_TEST(test_host_directory_and_preference_ownership);
     RUN_TEST(test_diagnostic_callback_behavior);
     RUN_TEST(test_gamepad_button_axis_and_handle_mapping);
+    RUN_TEST(test_gamepad_kinds);
     RUN_TEST(test_dialog_worker_result_and_error_ownership);
     g_platform.window.destroy();
     RUN_TEST(test_surfaces);

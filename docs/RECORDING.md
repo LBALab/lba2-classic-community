@@ -332,6 +332,14 @@ default: nothing in those files can recover the value, and driving them to a gue
 change what every one of them does at that screen. In practice: an older recording of a typed save
 name still writes whatever branch the operator's keyboard selects, so re-record it if that matters.
 
+### What was connected is carried too
+
+The new menu dims the stick's rows without a gamepad and leaves out the mouse's without a mouse, and
+no poll holds either. From format 18 the header's `input.present=` says what the session started with
+(1 a pad, 2 a mouse, 3 both) and a `0x54` record each change. A replay answers with those whatever is
+plugged into its machine. An older recording leaves both to the machine, except that a moved right
+stick still counts as a pad.
+
 ## Holding a recorded session to real time
 
 A pinned clock hands out its step from three places, not one: the tick advance, an extra present
@@ -352,6 +360,15 @@ mint site the same fade spends 208 ms of wall for 208 ms of clock.
 None of this moves the step *sequence*. Each of the three sites mints the same number of steps
 whether the clock is held to real time or not, which is what makes pacing safe for a format that
 compares per-tick hashes: it spends wall time and changes no value the simulation reads.
+
+A step that runs late is repaid by the next ones coming early, which is what keeps a session at real
+time over sleeps that wake late and the odd slow frame. Only up to `PACE_GIVEUP_MS`, 32 ms: repaying
+is the game running fast, and what is owed is spent wherever the next steps are. A scene load runs
+right before a fade, so a load repaid in full leaves the fade nothing. Measured on the way into the
+Tavern, where the fade-in is 208 ms of game time, with the load slowed on purpose and a limit of
+1000 ms: 73 ms after a load that ran up 150 ms, and 4 ms after one that ran up 400, against 219 to
+223 ms with nothing owed (#850). Past the limit the time is given up: the game plays slow for as long
+as its frames take longer than a step, and at its own speed from the first one that does not (#722).
 
 Off unless a recording asks for it. A batch run under `--fixed-dt` wants the opposite, and
 outrunning real time is most of why the harness has the flag.
@@ -398,14 +415,16 @@ wrong.
 | The mouse, the right stick and the pad's first-pressed scancode | None of the three has a scancode, so none rides the key table the rest of the input rides. Twenty bytes on the polls that carry any of them, nothing on the polls that do not |
 | The console commands the session was driven with | Otherwise a recording cannot stand in for a harness-driven fixture |
 | Gameplay keyboard/gamepad binding tables | A replay borrows both tables for its duration and returns the player's own on exit. UI navigation uses fixed physical keys, not binding tables; recordings made with gameplay-driven UI directions can diverge when replayed through a modal |
-| Controller binding context | `bindings.context` carries the modal Circle remapping mode, gameplay/modal selection and physical release latch. Replay borrows and restores them with the tables, so handheld recordings retain Circle's modal Return action on desktop builds. Older recordings without the field keep the replaying run's controller mode and report that limitation; malformed or unsupported context metadata is refused before replay starts |
+| Controller binding context | `bindings.context` carries the modal Circle remapping mode, gameplay/modal selection and physical release latch, and whether the pad's fixed menu buttons are in force, with their own latch. A recording from before those buttons replays without them, except inside the 1997 gamepad editor, whose own buttons are fixed now. Replay borrows and restores them with the tables, so handheld recordings retain Circle's modal Return action on desktop builds. Older recordings without the field keep the replaying run's controller mode and report that limitation; malformed or unsupported context metadata is refused before replay starts |
 | UI release latch | `input.menu_suppressed` carries directions suppressed until release, so starting replay does not discard an unsuppressed first UI press |
-| UI input samples | From format 17, poll flag `0x10` carries one byte when fixed UI directions or console isolation change. This preserves held directions hidden from the gameplay key stream while the console is open, including its closing frame; replay keeps them suppressed until release |
+| UI input samples | From format 17, poll flag `0x10` carries one byte when fixed UI directions, console isolation or the side the pad's A is on change. This preserves held directions hidden from the gameplay key stream while the console is open, including its closing frame; replay keeps them suppressed until release |
 | A savegame at each end | Where the session started, and where it finished. Both inside the file |
+| What no savegame holds of the state it began in | The `state.` lines: the open modal's, the fade's, and what the camera remembers between two frames |
 | An FNV-1a digest of simulation state, per tick | Scene, hero, camera, the other actors, the open modal, and all 336 script variables |
 | A keyframe of named state, every 32 ticks | The digest says *when* a replay stopped matching; this says *what* moved |
 | Every value the digest mixes, per tick, with `--record-telemetry` or `rec start verbose` | The keyframe names 23 fields. This names all of them, so a divergence in another actor or a script variable is named too |
 | Which device the player was last on | The save menu offers a text field to a keyboard and an auto-generated name to anything else, so a replay that does not know writes a differently named file |
+| Whether a pad and a mouse were connected | The menu dims or leaves out their rows, so the same presses would land on other rows |
 | The settings a replay is known to turn on | They are not in the save, and a config edited in between reads as the simulation diverging |
 | The mode the session ran in, audio included | Whether a sample driver came up decides what the simulation computes, and no save or config records it |
 
@@ -606,13 +625,18 @@ passed. A replay made to diverge deliberately reports the same divergence either
 
 The limits below are unaffected by it.
 
-**A deep exterior save can diverge at tick 0, and `--load` is not what decides it.** The camera
-fields the digest mixes -- `BetaCam` and `VueOffsetX/Y/Z` -- come out differently from the
-recorder's own deferred reload than from a cold load of the same savegame bytes, so a recording
-made mid-session in a deep exterior scene reports a tick 0 mismatch in them and never converges
-(issue #642). It fires whether or not the replay is given a `--load`, and an early-game save does
-not show it, which is why the shipped fixtures never see it. Nothing in the file is wrong: the same
-bytes read two ways.
+**The camera remembers what no savegame holds, so the file carries it.** A load gives a replay the
+recording's view, and the first frame after it works on from there with what the camera remembered
+from before the load: whether something other than the player set its pitch, whether it has already
+been recentred for a hero hidden behind the scenery, and what the Auto camera eases from (the
+player's zoom, the yaw it is turning to, the ground lift, the last view it showed). A replay that
+starts on its own turns the same view another way: at tick 0 in `AlphaCam` and `VueOffsetX/Y/Z` with
+the hero behind something, or some dozens of ticks in, by the unit an ease had left over (issue
+#642). The world hash matches throughout, since all of this is the view's.
+
+The header's `state.camera` line holds those values, and a replay installs them where it begins and
+gives the run its own back when it ends. A recording made before that line has none of them and is
+replayed on this run's, so its view hash can differ where nothing else does.
 
 **Some settings have to match, and they are not in the save, so a replay borrows them.** Left to
 the live config, a setting edited between recording and replay reads as the simulation diverging.
@@ -663,11 +687,16 @@ way it borrows the key tables, and says so as it starts, by the key the player w
 [rec] borrowed for this replay: settings.MouseSensitivityX=4 (yours: 8, given back when it ends)
 ```
 
+It borrows them before it loads the state the recording began from, because the load places the
+camera under them: with the hero behind the scenery the classic camera's search writes a steeper
+pitch over the savegame's, and the Auto camera leaves that search out. It looks again where the
+replay begins, for a setting a console command changed in between.
+
 The player's values come back when the replay ends, however it ends, and `lba2.cfg` is never
 written with a borrowed one: the cfg writer persists the value it is to give back, and on the way
 out the recorder's exit handler returns the borrow before the one that writes the cfg runs.
 `DetailLevel` re-derives rain and shadows when it is borrowed and when it is given back, because
-`MainLoop` derives them once on entry and the replay starts after that.
+`MainLoop` derives them once on entry and a `rec play` starts after that.
 
 `--replay-own-settings` replays on the live config instead, and reports the differences without
 borrowing them:
@@ -701,13 +730,30 @@ absent. Neither is a divergence; both say which settings the replay could not ch
 
 The exception is a setting added after the header carried every setting: a recording without it was
 made before it existed, so it ran on the setting's value from before, and the replay borrows that
-and says so (`SETTING_ABSENT_BEFORE` in `SETTINGS.H`). The terrain-seams retail fix,
-`RetailFixTerrainSeams`, is the one that does, because its depths reach rain splashes and the
-random stream: an older recording replays with the outdoor ground on the float path it was made
-on, whatever **Fix retail bugs** says, and the console reads
+and says so (`SETTING_ABSENT_BEFORE` in `SETTINGS.H`). Six rows do. The terrain-seams retail fix,
+`RetailFixTerrainSeams`, because its depths reach rain splashes and the random stream: an older
+recording replays with the outdoor ground on the float path it was made on, whatever **Fix retail
+bugs** says. The exterior view's lock, `ExteriorFov`, because the original reads what is on
+screen: an older recording replays with the fixed focal, whatever `gfx_fov` says. The interior
+view, `InteriorView`, for the same reason: an older recording replays at the 1997 pixel scale. The
+dialogue pictures' size, `PictureSize`, because the text wraps to the picture and so decides how many
+pages the recorded keys turn: an older recording replays at the original size. The two that invert
+the camera's turn, `MouseInvertX` and `GamepadCameraInvertX`: an older recording turns the way it was
+played. For the first,
+the console reads
 
 ```
 [rec] this recording predates RetailFixTerrainSeams: replaying at its value from before, 0 (yours: 1, given back when it ends)
+```
+
+A setting the build no longer has cannot be borrowed, so a recording made with it on can replay
+differently. The one so far is the Auto camera's HD recompose, `cam_hd`, retired when the exterior
+view lock became the default: a recording made above 480 lines with the Auto camera and `cam_hd` on
+replays its camera without the recompose, and the console says so
+(`Control_WarnRetiredSettings` in [SOURCES/CONTROL.CPP](../SOURCES/CONTROL.CPP)):
+
+```
+[rec] this recording was made at 960x720 with the Auto camera's HD recompose (cam_hd), which this build no longer has; its camera will not replay as recorded
 ```
 
 **The console is not recorded, and used to take the clock with it.** Its toggle arrives as an
@@ -716,12 +762,14 @@ opens it. Two consequences, both found by replaying a real session and both now 
 
 - Its every-frame redraw was a second present, and under `--fixed-dt` every present past the first
   steps the virtual clock, so the game clock ran at double rate while the console was open. The
-  redraw is now marked as an overlay ([TIMING.md](TIMING.md)).
+  redraw is now marked as an overlay, and in play the frame's own present carries the console, so
+  there is no second one ([TIMING.md](TIMING.md)).
 - The keys typed into it were recorded as gameplay input, because the recorder samples upstream of
   where `SOURCES/INPUT.CPP` clears them. Typing `exit` put scancodes 8, 12, 23, 27 and 40 into the
   file, two of them bound to actions in that player's config, and a replay with no console open
   would have pressed them into the game. The recorder now records what gameplay is given, which is
-  nothing while the console is up.
+  nothing while the console is up, and nothing of a key held as it closes until that key comes up
+  (`GameKeys` in [SOURCES/INPUT.CPP](../SOURCES/INPUT.CPP)).
 
 - A command typed at the console is written where it ran, which is the input path, so it lands
   after the last poll of the tick and before that tick's own record. The reader expected commands
@@ -733,10 +781,10 @@ Recordings made before those fixes still diverge where the console was opened: t
 in the file, and no replay reproduces it.
 
 Worth knowing about the coverage: `--exec-at` writes a command straight after the tick record, so
-the automation fixture exercises the harness layout and not this one. The console layout cannot be
-produced headlessly, because the toggle is an SDL key event. It is covered by a real recorded
-session that opens the console, types, closes it and plays on, which replays with no mismatch and
-no clock drift.
+a fixture driven by it exercises the harness layout and not this one. The console layout comes from
+`key`, whose presses reach the console as key events:
+[test_console_close_keys.sh](../tests/automation/test_console_close_keys.sh) opens the console,
+types a command, runs it with Enter and plays on, and replays that with no mismatch.
 
 ### Where a replayed command runs
 
@@ -758,9 +806,9 @@ early, above `Timer_FixedDtAdvance` rather than below it. That is invisible to a
 spend clock -- `teleport actor 1`, `varcube 0 7` and `behaviour 2` all replay clean over 301 ticks
 with it -- and a modal sees it, because a modal's inner loop presents and every present is a step:
 `ui inventory` at tick 60 diverges at tick 61, `sim.carry` one 16 ms sub-step apart. A console
-command lands a whole tick late, which any verb that moves the digest can see. The console cannot be
-driven headlessly, so that half is measured through the control socket, which issues from the present
-path and writes into the same layout: `varcube 0 7` recorded at tick 155 ran at 156, and the digest
+command lands a whole tick late, which any verb that moves the digest can see. That half was
+measured through the control socket, which issues from the present path and writes into the same
+layout: `varcube 0 7` recorded at tick 155 ran at 156, and the digest
 failed at 155 -- the same verb that is clean in the other layout.
 
 `cube` sees neither, and that is the control that names the mechanism rather than merely agreeing
@@ -830,8 +878,9 @@ It records whether a sample driver actually came up rather than which flag was p
 and the last of those is nobody's choice. A recording written before that line existed carries no
 answer, and a replay compares only the lines the file has.
 
-**Recording from boot headlessly needs `--exec "skipmodals 1"`.** The opening dialogue waits for a
-keypress that a headless run never sends.
+**Recording from boot headlessly needs `--exec "skipmodals 1"`, or a script that turns the
+dialogue's pages.** The opening dialogue waits for a keypress that a headless run never sends on
+its own; `waitfor dialog` followed by a `key` sends one per page.
 
 **A harness-driven recording carries its own commands, so the sample stream is not its only
 carrier.** A replay re-executes every console command the session was driven with, which for a
@@ -852,9 +901,11 @@ game is concerned.
 
 | Layer | What it covers |
 |---|---|
-| `tests/record_format` | Header field lookup and binding round trips. Host test, no retail data, runs in CI |
+| `tests/record_format` | Header field lookup, and binding and camera-list round trips. Host test, no retail data, runs in CI |
 | `tests/automation/test_record_replay.sh` | A real engine records and replays, with and without a tick budget, and with verbose telemetry. Needs retail data, so it does not run in CI |
 | `tests/automation/test_record_analog.sh` | The mouse and the stick round trip: the file carries the input at the poll it happened, and beats a device moving under the replay. Needs retail data and the exterior corpus save |
+| `tests/automation/test_record_camera.sh` | A session's camera from its first tick, replayed in a folder with the default settings: the Auto camera after the player zoomed it, the classic one with the hero behind the scenery, and a recording from the command line; and a file without `state.camera`. Needs retail data and the exterior corpus save |
+| `tests/automation/test_record_present.sh` | Pad and mouse presence round trip, in the header and in the stream, against a replaying machine with the opposite. Needs retail data |
 | `tests/automation/test_record_input_device.sh` | The device flag round trips in both halves, a control says the arm measures the flag rather than the screen, and a committed pre-field recording still does what it did. Needs retail data and a save fixture |
 
 The telemetry arm changes a game variable part-way through a replay and requires the report to name

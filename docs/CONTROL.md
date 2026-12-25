@@ -7,7 +7,10 @@ and for record/replay regression nets.
 
 This is an outside-in harness. It reuses existing engine seams — the
 [console command bus](CONSOLE.md) for `--exec`, the normal save-load sequence for
-`--load`, the existing `SavePNG` for `--screenshot` — rather than changing game logic. It
+`--load`, the existing PNG writer for `--screenshot` (Log alone under software; under a
+GPU backend, the frame the window showed, which the backend draws again with its present
+shaders into a texture and reads back through `GpuRenderer_ReadbackWindow`) — rather than
+changing game logic. It
 is not a scripting runtime. See
 [AUTOMATION_RESEARCH.md](plan/AUTOMATION_RESEARCH.md) and
 [AUTOMATION_PLAN.md](plan/AUTOMATION_PLAN.md) for the design.
@@ -27,6 +30,13 @@ and off by default there too.
 > `--no-audio`, since a live audio thread branches the simulation too.
 >
 > Pair it with `--no-autosave` unless you want the run rewriting your `autosave.lba`.
+>
+> **`--headless` runs on software only.** Its video driver has no OpenGL or GPU device, so a
+> configured GPU renderer falls back to software. `--headless-gpu` is the same mode with the
+> real video driver and a hidden window, so the OpenGL and SDL3 GPU renderers start, and
+> `--screenshot` saves what the window would have shown. On Linux with no display server it
+> uses SDL's offscreen driver, where Mesa's llvmpipe and lavapipe stand in for a GPU. Check
+> the log's `renderer active:` line: a machine with no GPU device still falls back.
 >
 > **`--headless` does not hide a connected gamepad.** The engine opens every controller it
 > finds, window or not, so a stick moved while a run is in flight lands in that run. The
@@ -53,18 +63,41 @@ lba2cc --help                 print the player-facing flag list and exit (an unk
                               table, so it can't drift from what the engine accepts
        --headless             no window, no audio device: the supported mode for
                               automation. See the note above.
+       --headless-gpu         --headless with a hidden window on the real video driver,
+                              so the GPU renderers can run. See the note above.
        --no-autosave          don't write autosaves (autosave.lba / current.lba), which an
                               in-game scene transition would otherwise rewrite on your own
                               install. Explicit saves still work: the menu's Save, and the
                               console's `savebug`, which writes to the bugs directory
        --load <slot>          restore a save before the loop starts
-       --exec "<cmd>;<cmd>"   run console commands (';'-separated) on the first tick
+       --exec "<cmd>;<cmd>"   run console commands (';'-separated) on the first tick.
+                              A second --exec is refused; put several commands in
+                              one --exec, separated by ';'.
        --exec-at <T> "<cmds>" run console commands at tick T; repeatable. Use this when a
                               command depends on a scene change having settled: a `cube`
                               change only applies on the NEXT frame, so
                               --exec "cube 154; teleport actor 3" teleports in the OLD
                               cube and the pending change then resets the hero. Instead:
                               --exec "cube 154" --exec-at 10 "teleport actor 3"
+                              Each --exec or --exec-at holds at most 1023 characters;
+                              a longer one is refused: use --exec-file.
+                              Both run as console scripts, so `wait <ticks>` works
+                              inside them: --exec "cube 154; wait 10; teleport actor 3"
+                              and so do `wait <n> polls` and `waitfor`, for menus
+                              `//` is a comment only where a command starts. A script
+                              still waiting at the end, or refused, fails the run.
+       --exec-file <file>     run a file of console commands on the first tick, before
+                              --exec: one per line or ';'-separated, `//` comments,
+                              `wait <ticks>` and `exec <name>` between them. Up to 16383
+                              bytes; a missing or longer file refuses the run (exit 2).
+                              See CONSOLE.md, Scripts
+       --no-autoexec          don't run autoexec.cfg from the user folder
+       --boot <title|logos>   start as a player does instead of straight into a game: at
+                              the title menu, or the logos first. --exec-file and --exec
+                              start before it, right after autoexec.cfg; --exec-at, --tick
+                              and the budget count from the first tick of the game the
+                              title starts (the attract demo's ticks do not count). No
+                              --load, --replay or --demo. See "Driving a menu from a script"
        --tick <N>             advance N simulation ticks
        --fixed-dt <ms>        advance the clock by a constant <ms> per tick (deterministic,
                               but only in a --headless run)
@@ -85,7 +118,7 @@ lba2cc --help                 print the player-facing flag list and exit (an unk
                               (~58% of sys time in projection_demo without this)
        --resolution WxH       override the boot render resolution; overrides both the
                               compile-time default and lba2.cfg's ResolutionX/Y. Width
-                              must be a multiple of 8, range 320x200 - 1920x1080.
+                              must be a multiple of 8, range 640x480 - 1920x1080.
                               Also the recovery escape hatch ("I can't see anything,
                               get me back": run with --resolution 640x480).
        --log-level <level>    master log verbosity for every sink (adeline.log, the
@@ -114,8 +147,11 @@ distributor/Adeline logos. Flags that only describe the environment (`--headless
 `--no-autosave`, `--resolution`, `--language`, `--no-audio`, `--vsync`) do not, so
 `lba2cc --headless` on its own is still just the game, with no window.
 
-Order of operations: `--load` (or a fresh start) → first tick runs `--exec` →
-advance to N ticks → `--dump-state` + `--screenshot` → `--exit`.
+Order of operations: `autoexec.cfg` at startup → `--load` (or a fresh start) → first tick
+runs `--exec-file`, then `--exec` → advance to N ticks → `--dump-state` + `--screenshot` →
+`--exit`. A script still waiting when the run ends fails it, as an `--exec-at` the run
+never reached does. Under `--boot`, `--exec-file` and `--exec` run at startup instead, and
+the title menu starts the game.
 
 ### Examples
 
@@ -215,6 +251,14 @@ Console output is mirrored to stdout, so any command's output is readable from a
 - **A rendered artifact needs a tick.** `--screenshot` forces a minimum of one tick (you
   can't screenshot a frame that was never drawn). A `--dump-state` with `--tick 0` reflects
   the loaded state before any simulation step.
+- **A screenshot that was not written fails the run.** That goes for `--screenshot`, the
+  console's `screenshot` and the `ui` captures: a folder that does not exist, a full disk, a
+  `screenshot` asked for in a menu the run ends in, or a script's `exit` before the tick
+  `--screenshot` was waiting for. The run goes on to its end, then says how many are missing and
+  names the first on stderr, and exits non-zero. The reply to `screenshot` ends in `(queued)`;
+  `Screenshot saved: <path>` is the line that says the file is there. A `screenshot` on the last
+  tick, or right before `exit`, is taken before the run ends. `--screenshot` refuses a path over
+  1023 characters (exit 2).
 - **Vsync is off under the harness.** A `--exit` run disables the renderer's vsync cap so
   the loop runs flat-out instead of at ~60 fps — a long `--tick N` run is ~10-14x faster
   (e.g. 2000 ticks: ~34 s to ~2.5 s here). Presentation only: the dumped state and rendered
@@ -248,7 +292,7 @@ Console output is mirrored to stdout, so any command's output is readable from a
   headroom: the wall is ~3.9s of simulated time either way (244 ticks at `--fixed-dt 16`
   survive, 248 do not; 480 at dt 8 survive, 520 do not).
 
-  Three ways past it:
+  Four ways past it:
 
   ```bash
   # Start somewhere else: --load lands in another cube and never meets the script.
@@ -259,6 +303,10 @@ Console output is mirrored to stdout, so any command's output is readable from a
 
   # Or dismiss it: arm esc just before the dialogue opens.
   lba2cc --headless --fixed-dt 16 --exec-at 240 "key esc 40" --tick 300 --exit
+
+  # Or read it as a player does: turn each page once it is written.
+  lba2cc --headless --fixed-dt 16 \
+      --exec "waitfor dialog; key space 2; waitfor dialog; key space 2" --tick 300 --exit
   ```
 
   Arming the key early does **not** work. `--exec "key esc 400"` from tick 1 still hangs:
@@ -455,9 +503,10 @@ One command per line in; that command's console output back verbatim, terminated
 reading `<<END>>`. Anything the engine logs while the command runs lands in the response
 too, since the log fans out to the console. `stream on` additionally pushes every log
 record as it happens, each prefixed `! `, which is how the trace verbs (`objtrace`,
-`lifetrace`, `cubetrace`, `camtrace`, `input trace`) reach a driver live rather than only
-`adeline.log`. One client at a time; `exit` shuts the engine down and is the last command a
-connection gets an answer to.
+`lifetrace`, `cubetrace`, `camtrace`, `menutrace`, `input trace`) reach a driver live rather than only
+`adeline.log`. The reply to `screenshot` comes before the picture is taken, so the stream is also
+where `Screenshot saved: <path>` arrives. One client at a time; `exit` shuts the engine down
+and is the last command a connection gets an answer to.
 
 ### Two traps worth knowing before reading any number off a session
 
@@ -547,21 +596,45 @@ whole savegame baseline corpus) are byte-identical to the merged behaviour. See
 ## UI capture
 
 Console verbs drive each modal UI surface from the harness, render a settled frame,
-write a PNG via `SavePNG`, then exit cleanly. The world-space `--dump-state` is the
-guardrail for *simulation* state; these are the guardrail for *UI* rendering — what
-widescreen, font, palette, or layout changes are most likely to disturb.
+write the PNG, then exit cleanly. Most of them write through `Control_ScreenshotTo`: Log
+under a software backend; under a GPU backend, the frame the window showed (the last
+present drawn again and read back), or Log composed over a colour readback of the offscreen
+target, with a warning, when something changed the target since — the same write
+`--screenshot` uses, so the capture shows the frame the player sees rather than the overlay
+alone. The menu verbs write `Phys` on software, and the window under a GPU backend. `ui video`
+writes, once the movie frame is presented, the window under a GPU backend and otherwise Log
+with the cinematic's own palette. The
+world-space `--dump-state` is the guardrail for *simulation* state; these are the guardrail
+for *UI* rendering — what widescreen, font, palette, or layout changes are most likely to
+disturb.
 
 | Verb | Captures |
 |---|---|
 | `ui inventory <path>` | The inventory wheel + items + scene background |
 | `ui holomap <path>` | The rotating planet globe + island name strip |
+| `ui holoplan <island> <path>` | The zoomed-in planet/island view for one island index |
 | `ui dialog <text-id> <path>` | The dialogue bubble + portrait + typewriter text for that text-id |
-| `ui menu-options <path>` | The in-game ESC menu (Volume / Language / Advanced / Controls) over the shaded scene |
-| `ui menu-advanced <path>` | The Advanced options page (movies, text, Fix retail bugs, the Camera row) |
+| `ui menu-options <path>` | The in-game ESC menu (Volume / Language / Advanced / Controls) over the scene, shaded only in a session opened from the boot menu (below) |
+| `ui menu-advanced <path>` | The Advanced options page (movies, text, the Camera row, the More options row) |
 | `ui menu-camera <path>` | The Camera page opened from Advanced options (Outdoors, Indoors) |
 | `ui menu-main <path>` | The boot-time main menu (Resume / New Game / Load / Options / Quit) |
 | `ui menu-main-options <path>` | Options entered from the boot main menu |
+| `ui menu-pause <path>` | The main game menu as Esc opens it in play, over the dimmed scene; the game resumes after |
+| `ui display <path>` | The Display submenu (resolution, vsync, renderer, filter rows) |
+| `ui resolution <path>` | The resolution catalog submenu |
+| `ui config <path>` | The controls-remapping screen over the boot-menu backdrop |
 | `ui found-object <numvar> <path>` | The found-object cinematic — 3D rotation of `TabInv[numvar]`'s item + dialogue |
+| `ui video <name> <path>` | A settled frame of a named ACF / Smacker cinematic |
+| `ui slideshow <path>` | The end-of-island still-image montage |
+| `ui pcx-message <pcx-idx> <text-id> <path> …` | A `screen.hqr` PCX with a dialogue caption over it |
+
+`--black-bg` before the verb zeroes the backdrop for a cleanroom golden: `Log` and `Screen`
+the same way a software capture wants them, and — through `Control_ClearCaptureTarget` — the
+offscreen target as well, or the scene a GPU backend left there composes behind the UI.
+
+`ui menu-options` captures the backdrop its own harness path renders. `FlagShadeMenu`, which
+dims the scene behind the menu items, is set only for a session opened from the boot menu
+the way a player opens one, so a `--load` run captures the menu unshaded.
 
 Each verb takes the destination path as its last argument. Compose with `--load` and
 `--exec` like any other console command; the verb opens the modal, captures, and exits
@@ -603,8 +676,10 @@ every wait-for-the-line loop falls straight through. `ctl_voice` in `tests/autom
 is the windowless-but-audible pairing; see `test_askchoice_menus_consume.sh`.
 
 `ui config-pad` opens the Game Controller screen and neither captures nor exits on its own: it
-runs until something accepts or leaves it. No command runs while it is up, so arm the `key`
-holds that drive it in the same command line, before the verb, each with its own delay:
+runs until something accepts or leaves it. The script that typed the verb waits until it closes,
+so either arm the `key` holds that drive it in the same command line, before the verb, each with
+its own delay, or walk it from a second script (see the next section). Up to
+256 holds can wait at once; one more is refused with a `could not schedule` line:
 
 ```bash
 lba2cc --headless --fixed-dt 16 --user-dir /tmp/u \
@@ -618,9 +693,73 @@ accept. A run reads its result back from the saved `Gamepad<n>` and `Gamepad<n>_
 pad input no binding already uses: the screen refuses a duplicate and silently puts the old one
 back. See `test_pad_config_columns.sh`.
 
+### Driving a menu from a script
+
+Ticks stand still while a menu has the frame, so an `--exec-at` cannot reach inside one, and a
+pre-armed `key ... <delay>` has to guess how many polls each step takes. A script can step
+through instead, one key at a time, waiting for the menu to get where the key leads:
+
+```bash
+cat >walk.cfg <<'EOF'
+wait 60
+menu_system 1
+key 61 3                              // Options, from play
+waitfor menu Options
+key down 2
+waitfor cursor Display and graphics
+key enter 2
+waitfor menu Display and graphics
+key esc 2
+waitfor menu Options
+key esc 2
+waitfor play
+EOF
+lba2cc --headless --load mysave --fixed-dt 16 --exec-file walk.cfg --tick 200 --exit
+```
+
+`waitfor` and `wait <n> polls` are checked at every keyboard poll. While a menu or a dialogue
+polls (no tick between two polls), a script they let go runs at that poll, inside the menu; in
+play it runs at the next tick, where `--exec-at` does. The conditions are in
+[CONSOLE.md](CONSOLE.md#scripts); `onscreen` prints what is on screen in their words. Three
+rules keep a walk honest:
+
+- **A menu condition means the menu takes the next key.** It, and `dialog`, hold only once
+  every key the harness holds is up, and every key asked for now has gone down and up (one
+  armed for a later poll counts once it is down; `play` ignores keys), so an Enter after `waitfor cursor` is never swallowed by the Down still
+  held; and a 1997 menu counts as up only after its first poll, past the latch that drops a key
+  pressed as it opens.
+- **Two presses of one key stay two.** A `key` for a key still held or armed starts one poll
+  after that hold lifts.
+- **A `waitfor` that never holds fails the run**, after 30 seconds of real time, naming the
+  condition and what was on screen. Real time because the limit only decides when to give up:
+  the logos poll thousands of times a second, and a run that gets there behaves the same.
+
+A `ui` verb opens its menu inside the command, and the script that typed it waits until the
+menu closes. Walk such a menu from a second script: `--exec` is one, `--exec-file` another.
+`test_menu_baseline.sh` captures each page this way, `--exec-file` holding
+`ui --black-bg menu-options <png>` and `--exec` the walk from the hub.
+
+`--boot title` starts the run at the title menu rather than in a game: autoexec.cfg, then
+`--exec-file` and `--exec`, then the title. With a save in the user folder, as a returning
+player has, the title's rows are Resume Game, New Game, Load Game, Options Menu and Quit; with
+none they are New Game, Options Menu and Quit:
+
+```bash
+printf 'waitfor title\nkey down 2\nwaitfor cursor New Game\nkey enter 2\nwaitfor play\n' >new.cfg
+lba2cc --headless --boot title --user-dir returning --fixed-dt 16 --exec-file new.cfg \
+    --tick 20 --dump-state new.json --exit
+```
+
+`--tick` counts from the first tick of the game the title started. `--boot logos` shows the
+distributor and Adeline logos first. Left at the title, the attract demo starts after a minute
+of game time, which `--fixed-dt` without pacing reaches in a few seconds; `title` does not hold
+while it plays. A run with `--exit` whose scripts end at a menu, keys up, with no game started
+and no `exit`, fails after two seconds there and says so, as no tick budget can end it. See
+`test_boot_title.sh`.
+
 ### Test fixtures and goldens
 
-Ten `tests/automation/test_ui_*.sh` fixtures byte-compare each verb's output against a
+Fourteen `tests/automation/test_ui_*.sh` fixtures byte-compare each verb's output against a
 committed PNG golden under `tests/savegame/corpus/baselines/ui/`. They run in
 `tests/automation/run.sh` alongside the other harness tests. The goldens were rendered
 under the dummy video driver, so the comparison must be too; `ctl_headless` in `lib.sh`
@@ -696,8 +835,11 @@ ships `Language: Français`.
 
 A fresh profile is not an empty one. It is engine defaults plus the install's layered
 `lba2.cfg`, which is where `DisplayFullScreen: 1` comes from, since the engine's own
-default for that key is `FALSE`. That layer is a separate problem: values in it become the
-player's own settings on first exit, which is #495.
+default for that key is `FALSE`. The layer answers in every run and is never copied into
+the profile ([CONFIG.md](CONFIG.md#lifecycle)), so a key the install names is missing from
+the profile's own `lba2.cfg` until something changes it. A fixture that reads a setting
+back from that file after an exit has to allow for that, or ask the running engine
+(`get <cvar>`).
 
 ### Adding a new UI surface — the family pattern
 
@@ -713,7 +855,7 @@ following:
   normal call site and replicate everything it does, gated on capture-armed so
   non-harness callers see no behaviour change.
 
-- **Distinguish the composed page from the visible frame.** `Log` is the render buffer, `Screen` is the clean backdrop, and `BoxUpdate` copies dirty rectangles to persistent `Phys` for presentation. Most modal captures read `Log`; inventory's render path leaves `Screen` valid. Menu captures read `Phys` so missing backdrop updates cannot hide behind a correct offscreen image. They hide the menu pointer and present once more first, so a host pointer crossing the window does not end up in the capture. Every menu verb (`menu-options`, `menu-advanced`, `menu-camera`, `menu-main`, `menu-main-options`, `display`, `resolution`) also compares the entire indexed `Phys` and `Log` buffers at capture time and reports `presented_matches_rendered=1` only if every visible pixel matches the composed page.
+- **Distinguish the composed page from the visible frame.** `Log` is the render buffer, `Screen` is the clean backdrop, and `BoxUpdate` copies dirty rectangles to persistent `Phys` for presentation. Most modal captures read `Log`, the inventory's included: `Screen` holds only the plate under the wheel, without the selected item's name. Menu captures read `Phys` so missing backdrop updates cannot hide behind a correct offscreen image. They hide the menu pointer and present once more first, so a host pointer crossing the window does not end up in the capture. Every menu verb (`menu-options`, `menu-advanced`, `menu-camera`, `menu-main`, `menu-main-options`, `menu-pause`, `display`, `resolution`) also compares the entire indexed `Phys` and `Log` buffers at capture time and reports `presented_matches_rendered=1` only if every visible pixel matches the composed page. Under a GPU backend every one of these captures takes the frame the window showed, so a hole the present opens through index 0 is in the picture.
 
 - **Pre-arm `PtrMap`/`ObjPtrMap`** for any modal that renders 3D bodies via
   `BodyDisplay`. Without it the texture filler dereferences a null/stale pointer and
@@ -727,8 +869,9 @@ following:
   cleanly.
 
 The pieces of a new surface are: a public `Modal_RequestCapture(path)` setter that
-arms a static path + iteration countdown; a capture hook in the modal's loop that
-SavePNGs and triggers the exit sentinel; a `cmd_ui` dispatcher branch; one
+arms a static path + iteration countdown; a capture hook in the modal's loop that writes
+the frame through `Control_ScreenshotTo` and triggers the exit sentinel; a `cmd_ui`
+dispatcher branch; one
 `test_ui_modal.sh` + one committed golden PNG under
 `tests/savegame/corpus/baselines/ui/`.
 
@@ -931,25 +1074,6 @@ Two divergences are the platform rather than the harness, and are expected to fa
   the rounding the `long double` + `lrintl` x87 emulation exists to pin, and 6 by event
   count, which is a different path through the replay and not explained by rounding.
 
-`test_res_catalog_sweep.sh` is a third case, and a different kind: the engine segfaults
-on Windows at the sub-640 widths, intermittently, so the sweep passes or fails depending
-on the run. Ten captures per mode, same build, same verb:
-
-| mode | Windows | Linux |
-| --- | --- | --- |
-| 320x200 | 3/10 crashed | 0/10 |
-| 320x240 | 2/10 crashed | 0/10 |
-| 640x480 | 0/10 | 0/10 |
-
-Not the fixture, and not a golden that needs deciding: an intermittent crash in a real
-mode the resolution catalogue offers. Reproduce with a bare capture at that size rather
-than through the sweep, which only reports which modes failed:
-
-```bash
-lba2cc --headless --no-autosave --resolution 320x200 \
-       --exec "ui resolution D:/cap.png" --tick 6 --exit
-```
-
 `test_cli_flag_contract.sh` is the one that keeps the harness honest about the machine it
 runs on. A flag names a mode for one run, so a run told to render at 640x480 or throttle the
 sim must leave the player's settings exactly as it found them; the exceptions are the flags
@@ -1016,9 +1140,9 @@ Done (independent of the above): `--polyrec <path>` triggers the existing polygo
 recording (`tests/SNAPSHOT/`, previously a manual Alt+F9) at a scripted `--load X --tick N`
 state, making ASM↔CPP captures reproducible. Requires an `ENABLE_POLY_RECORDING` build.
 
-Done (UI side of the regression net): six `ui <surface>` console verbs (see "UI capture"
-above) cover every modal UI surface — inventory wheel, planet globe, dialogue bubble,
-options menu, main menu, found-object cinematic — with byte-identical PNG goldens
-committed under `tests/savegame/corpus/baselines/ui/`. Pairs with (1)'s world-space
+Done (UI side of the regression net): seven `ui <surface>` console verbs (see "UI capture"
+above) cover every modal UI surface — inventory wheel, behaviour wheel, planet globe,
+dialogue bubble, options menu, main menu, found-object cinematic — with byte-identical
+PNG goldens committed under `tests/savegame/corpus/baselines/ui/`. Pairs with (1)'s world-space
 guardrail: that one catches simulation perturbations from rendering changes; this one
 catches UI rendering changes directly. Most useful for the widescreen work.

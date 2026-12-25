@@ -40,6 +40,10 @@ void BoxCls(S32 x0, S32 y0, S32 x1, S32 y1);
 void BoxStaticFullflip();
 void BoxBlitStaticListToScreen();
 void BoxBlit();
+/* During BoxBlit's present, the mouse pointer in the frame: its box (x1, y1 past the end) and, for
+   each pixel of it a row at a time, the pixel under it and whether the pointer covers it. FALSE
+   when no pointer is drawn, or its box has more than `room` pixels. */
+S32 BoxPointer(T_BOX *box, U8 *under, U8 *covers, U32 room);
 void BoxClean();
 void BoxUpdate();
 void BoxReset();

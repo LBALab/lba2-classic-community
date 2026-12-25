@@ -18,16 +18,20 @@
 #include "RES_SWITCH.H"  /* Res_Switch for --res-switch-test */
 #include "SAVEGAME.H"    /* Save_SetAutoDisabled for --no-autosave */
 #include "CONSOLE/CONSOLE.H"
-#include "CONTROL_SERVER.H" /* --listen: interactive command socket */
+#include "CONSOLE/CONSOLE_SCRIPT.H" /* --exec-file, autoexec.cfg, the runs --exec feeds */
+#include "CONTROL_SERVER.H"         /* --listen: interactive command socket */
+#include "OPTIONS/OPTIONS_RUN.H"    /* Options_ScriptState, for waitfor; Options_PaintOver */
 
 #include <3D/PROJREC.H> /* Projrec_BeginCapture / Projrec_EndCapture */
 #include <AIL/SAMPLE.H> /* Sample_DriverPlaysSound: whether audio actually came up */
 #include <FILEIO/SAVEPNG.H>
-#include <SVGA/SCREEN.H>   /* Screen, ModeDesiredX/Y */
-#include <SVGA/VIDEO.H>    /* Palette() */
-#include <SYSTEM/STRING.H> /* EqualsIgnoringCaseAndEncoding for --language */
-#include <SYSTEM/TIMER.H>  /* TimerRefHR, NbFramePerSecond */
-#include <SYSTEM/WINDOW.H> /* Window_SetVSync */
+#include <GPU/GPURENDERER.H> /* GpuRenderer_ReadbackWindow: capture what the window showed */
+#include <SVGA/SCREEN.H>     /* Screen, ModeDesiredX/Y */
+#include <SVGA/SDL.H>        /* GL_GetPaletteLUT: the palette in force, for framedump */
+#include <SVGA/VIDEO.H>      /* Palette() */
+#include <SYSTEM/STRING.H>   /* EqualsIgnoringCaseAndEncoding for --language */
+#include <SYSTEM/TIMER.H>    /* TimerRefHR, NbFramePerSecond */
+#include <SYSTEM/WINDOW.H>   /* Window_SetVSync */
 
 #include <PLATFORM/PLATFORM.H>
 #include <AIL/COMMON.H>
@@ -71,6 +75,28 @@ typedef struct {
 static T_CONTROL_EXEC_AT s_exec_at[CONTROL_EXEC_AT_MAX];
 static int s_exec_at_count = 0;
 
+/* --exec-file <path>: read when the flag is parsed, so a missing or oversized file
+   refuses the run before boot rather than at the first tick. */
+static int s_have_exec_file = 0;
+static char s_exec_file_label[CONTROL_EXEC_MAX];
+static char s_exec_file[CONSOLE_SCRIPT_MAX_BYTES];
+
+/* autoexec.cfg in the user folder runs once, at startup (Control_RunAutoexec), so
+   the command line's own commands, which run at the first game tick, win.
+   --no-autoexec skips it, and so does a --replay: the recording's header carries the
+   settings it was made under, and its commands the lines that ran during it. */
+#define CONTROL_AUTOEXEC_NAME "autoexec.cfg"
+static int s_no_autoexec = 0;
+static int s_autoexec_done = 0;
+
+/* Command-line scripts the console refused (no free run, a control byte): they
+   never ran, so the run must not pass. */
+static int s_scripts_refused = 0;
+
+/* Pictures asked for that are not on disk, and the first of them. */
+static int s_shots_missing = 0;
+static char s_shot_missing[ADELINE_MAX_PATH];
+
 /* The attract/demo reel: the menu enters it at cube 193 (GAMEMENU.CPP) and the authored
    demo copies run to 221 (docs/SCENES.md). Used only to warn that --demo is a no-op
    elsewhere, so an off-by-one here costs a spurious warning, not behaviour. */
@@ -111,8 +137,7 @@ static long s_res_y = 0;
 /* Resolution bounds (RES_MIN_W / RES_MAX_W / RES_MIN_H / RES_MAX_H, W%8==0) are
    the shared limits in RES_CATALOG.H: same constants Res_ValidateDimensions and
    the console verb use, so the CLI can't drift from what Res_Switch accepts.
-   Min = VGA 320x200 (below this the iso projection origin ModeDesiredX/2 - 32 can
-   go negative and the 640x480-authored UI clips heavily); max Y = ADELINE_MAX_Y_RES,
+   Min = 640x480, the size the UI is authored for; max Y = ADELINE_MAX_Y_RES,
    the size of TabOffLine[]/TabOffPhysLine[]. Reachable HD modes: 1280x720, 1920x1080. */
 
 /* --language <name>: override the engine's Language global at boot, bypassing
@@ -142,6 +167,13 @@ static int s_ignore_focus = 0; /* --ignore-focus */
    are thinnest and where a verb can never reach. */
 static const char *s_record_path = NULL;
 static const char *s_replay_path = NULL;
+/* --boot: 0 the harness's own straight path, else the start-up a player gets. */
+#define CONTROL_BOOT_TITLE 1
+#define CONTROL_BOOT_LOGOS 2
+static int s_boot = 0;
+/* Under --boot, until the first tick of a game the player started (not the attract
+   reel): the tick count, --exec-at and the budget all start from there. */
+static int s_boot_waiting = 0;
 
 /* --res-switch-test WxH@TICK: harness validation for the runtime
    resolution-switch orchestrator (see docs/RUNTIME_RESOLUTION.md and
@@ -176,7 +208,6 @@ static int s_captured_at_stream_end = 0;
 static long s_left_for_menu_tick = -1;
 
 static void control_dump_state(const char *path);
-static void control_screenshot(const char *path);
 static void control_console_echo(const char *line);
 int Control_UnfiredExecAt(void);
 
@@ -184,6 +215,17 @@ int Control_UnfiredExecAt(void);
 static void copy_arg(char *dst, size_t cap, const char *src) {
     strncpy(dst, src, cap - 1);
     dst[cap - 1] = '\0';
+}
+
+/* A command line cut short runs its first commands and drops the rest, which reads as the
+   game not doing what the line says: a menu walk loses its last keys and waits forever. */
+static void copy_cmds(char *dst, size_t cap, const char *flag, const char *src) {
+    if (strlen(src) >= cap) {
+        fprintf(stderr, "[control] %s: commands are %lu characters, at most %lu; split them over more --exec-at\n",
+                flag, (unsigned long)strlen(src), (unsigned long)(cap - 1));
+        exit(2);
+    }
+    copy_arg(dst, cap, src);
 }
 
 void Control_ParseArgs(int *argc, char *argv[]) {
@@ -199,10 +241,52 @@ void Control_ParseArgs(int *argc, char *argv[]) {
             continue;
         }
         if (!strcmp(a, "--exec") && has_val) {
-            copy_arg(s_exec, sizeof(s_exec), argv[read + 1]);
+            copy_cmds(s_exec, sizeof(s_exec), "--exec", argv[read + 1]);
             s_have_exec = 1;
             s_active = 1;
             read += 2;
+            continue;
+        }
+        if (!strcmp(a, "--exec-file") && has_val) {
+            long len = 0;
+            if (s_have_exec_file) {
+                fprintf(stderr, "[control] --exec-file: given twice; put the commands in one file, "
+                                "or exec one file from the other\n");
+                exit(2);
+            }
+            if (!Console_ScriptReadFile(argv[read + 1], s_exec_file, sizeof s_exec_file, &len)) {
+                if (len < 0)
+                    fprintf(stderr, "[control] --exec-file: cannot read %s\n", argv[read + 1]);
+                else
+                    fprintf(stderr, "[control] --exec-file: %s is %ld bytes, at most %d\n", argv[read + 1],
+                            len, CONSOLE_SCRIPT_MAX_BYTES - 1);
+                exit(2);
+            }
+            copy_arg(s_exec_file_label, sizeof s_exec_file_label, argv[read + 1]);
+            s_have_exec_file = 1;
+            s_active = 1;
+            read += 2;
+            continue;
+        }
+        if (!strcmp(a, "--boot") && has_val) {
+            const char *v = argv[read + 1];
+            if (!strcmp(v, "title"))
+                s_boot = CONTROL_BOOT_TITLE;
+            else if (!strcmp(v, "logos"))
+                s_boot = CONTROL_BOOT_LOGOS;
+            else {
+                fprintf(stderr, "[control] --boot: '%s'; title or logos\n", v);
+                exit(2);
+            }
+            s_active = 1;
+            read += 2;
+            continue;
+        }
+        if (!strcmp(a, "--no-autoexec")) {
+            /* Describes the run rather than asking for the automated boot path, like
+               --no-autosave, so it does not set s_active. */
+            s_no_autoexec = 1;
+            read += 1;
             continue;
         }
         if (!strcmp(a, "--exec-at")) {
@@ -230,8 +314,8 @@ void Control_ParseArgs(int *argc, char *argv[]) {
             } else {
                 s_exec_at[s_exec_at_count].tick = t;
                 s_exec_at[s_exec_at_count].fired = 0;
-                copy_arg(s_exec_at[s_exec_at_count].cmds,
-                         sizeof(s_exec_at[s_exec_at_count].cmds), argv[read + 2]);
+                copy_cmds(s_exec_at[s_exec_at_count].cmds,
+                          sizeof(s_exec_at[s_exec_at_count].cmds), "--exec-at", argv[read + 2]);
                 s_exec_at_count++;
             }
             s_active = 1;
@@ -332,6 +416,12 @@ void Control_ParseArgs(int *argc, char *argv[]) {
             continue;
         }
         if (!strcmp(a, "--screenshot") && has_val) {
+            if (strlen(argv[read + 1]) >= sizeof(s_shot_path)) {
+                /* Cut short it names another file, most likely one with no extension. */
+                fprintf(stderr, "[control] --screenshot: the path is %lu characters, at most %lu\n",
+                        (unsigned long)strlen(argv[read + 1]), (unsigned long)(sizeof(s_shot_path) - 1));
+                exit(2);
+            }
             copy_arg(s_shot_path, sizeof(s_shot_path), argv[read + 1]);
             s_have_shot = 1;
             s_active = 1;
@@ -534,6 +624,25 @@ void Control_ParseArgs(int *argc, char *argv[]) {
             read += 1;
             continue;
         }
+        if (!strcmp(a, "--headless-gpu")) {
+            /* --headless for the GPU renderers: no audio device and no visible window, but
+               the real video driver, whose windows are created hidden. The dummy driver of
+               --headless has no OpenGL or GPU device, so a GPU renderer falls back to
+               software there; a hidden window keeps the device, and the frames it would
+               have shown are still read back by --screenshot. */
+            if (!g_platform.system.set_hidden_window()) {
+                Log_Error("--headless-gpu: %s", g_platform.system.get_error());
+                exit(EXIT_FAILURE);
+            }
+            if (!AIL_SetHeadless()) {
+                Log_Error("Unable to select device-free audio for headless mode");
+                exit(EXIT_FAILURE);
+            }
+            s_headless = 1;
+            s_no_audio = 1;
+            read += 1;
+            continue;
+        }
         if (!strcmp(a, "--headless")) {
             /* No window and no audio device: the supported way to run automation. A visible
                window pauses the game on focus loss (HandleEventsTimer) and a live audio thread
@@ -591,6 +700,20 @@ void Control_ParseArgs(int *argc, char *argv[]) {
     }
     argv[write] = NULL;
     *argc = write;
+
+    /* --boot starts at the title, where the player picks the game; a --load or a replay
+       would pick it for them. */
+    if (s_boot && (s_load_name || s_replay_path)) {
+        fprintf(stderr, "[control] --boot: starts at the title menu, so it takes no %s; "
+                        "load from the menu instead\n",
+                s_load_name ? "--load" : "--replay");
+        exit(2);
+    }
+    /* --demo makes every tick the attract reel's, and those never start the run. */
+    if (s_boot && s_demo) {
+        fprintf(stderr, "[control] --boot: starts at the title menu, so it takes no --demo\n");
+        exit(2);
+    }
 
     /* A batch run (one that advances ticks or quits on its own) has nobody watching the
        window, so never let focus loss stop its clock.
@@ -749,6 +872,12 @@ int Control_Begin(void) {
     if (s_have_fixed_dt) {
         Timer_EnableFixedDt((U32)s_fixed_dt);
         Control_NoteStepArmed();
+        /* A present steps the clock only once a tick has advanced it, so boot presents
+           leave it alone. Under --boot the title menu comes before any tick, and its fade
+           waits on the clock: one step here lets every menu present step it, as a modal's
+           do in play. */
+        if (s_boot)
+            Timer_FixedDtAdvance();
     }
 
     /* No human is watching a --exit run, so drop the ~60 fps vsync cap and let the loop
@@ -799,6 +928,7 @@ int Control_Begin(void) {
        and WITHOUT Control_End follows the setup-failure path directly below, and for the
        same reason it gives: artifacts written from a game that never loaded are plausible
        artifacts of the wrong scene. */
+    Record_ArmedReplaySettings();
     if (!s_load_name) {
         const char *snap = NULL;
         switch (Record_ArmedReplayLoad(&snap)) {
@@ -816,7 +946,10 @@ int Control_Begin(void) {
         }
     }
 
-    if (s_load_name) {
+    if (s_boot) {
+        /* No game yet: the title menu starts one. */
+        s_boot_waiting = 1;
+    } else if (s_load_name) {
         if (!control_resolve_save(s_load_name)) {
             /* Report and bail without arming. The caller skips MainLoop and exits, so
                we don't depend on TheEnd being noreturn from inside here. */
@@ -826,6 +959,11 @@ int Control_Begin(void) {
                Name the way to list what it can. */
             fprintf(stderr, "[control] load: a name resolves in the save directory; pass a path,\n"
                             "[control]       or list the names with --exec \"listsaves\".\n");
+            fflush(stderr);
+            return 0;
+        }
+        if (!LoadGameCheck()) {
+            fprintf(stderr, "[control] load: cut short or damaged, not loaded: %s\n", GamePathname);
             fflush(stderr);
             return 0;
         }
@@ -934,41 +1072,243 @@ static long control_effective_ticks(void) {
     return n;
 }
 
-static void control_run_commands(const char *cmds) {
-    char buf[CONTROL_EXEC_MAX];
-    char *p, *seg;
+/* The command line's commands run as a console script, so `wait` and `exec` work in
+   them: `--exec "cube 154; wait 10; teleport actor 3"` is one flag. `flags` adds to
+   COMMAND_LINE: --exec and --exec-at text keeps a `//` inside an argument. */
+/* ===== waitfor ===================================================================
+ *
+ * The engine's half of a script's `waitfor <condition>` (CONSOLE_SCRIPT.H). Asked at
+ * every poll while a menu or a dialogue has the frame, and at every tick. */
 
+/* Keyboard polls since the last tick. Two or more means something other than MainLoop
+   is polling: a menu, a dialogue, a fade. */
+static U32 s_polls_since_tick = 0;
+/* A game tick has run (not the attract reel's): before one there is no play to be in. */
+static int s_game_ticked = 0;
+static int control_key_any_pressing(void); /* with the key holds, below */
+
+/* The game's own loop is ticking: at most the one poll MainLoop takes each tick, and not
+   the attract reel, which ticks MainLoop with DemoSlide set. */
+static int control_in_play(void) {
+    return s_game_ticked && s_polls_since_tick <= 1 && !DemoSlide;
+}
+
+/* ASCII case folded; the game font's own bytes compare as they are. */
+static int control_cond_same(const char *a, const char *b, size_t n) {
+    size_t i;
+    for (i = 0; i < n; i++) {
+        unsigned char x = (unsigned char)a[i], y = (unsigned char)b[i];
+        if (x >= 'A' && x <= 'Z')
+            x = (unsigned char)(x - 'A' + 'a');
+        if (y >= 'A' && y <= 'Z')
+            y = (unsigned char)(y - 'A' + 'a');
+        if (x != y)
+            return 0;
+        if (x == 0)
+            return 1;
+    }
+    return 1;
+}
+
+static int control_cond_equal(const char *a, const char *b) {
+    return strlen(a) == strlen(b) && control_cond_same(a, b, strlen(a));
+}
+
+/* The first word, and the rest after the blanks that follow it. */
+static int control_cond_word(const char *cond, const char *word, const char **rest) {
+    size_t n = strlen(word);
+    if (!control_cond_same(cond, word, n) || (cond[n] != '\0' && cond[n] != ' '))
+        return 0;
+    cond += n;
+    while (*cond == ' ')
+        cond++;
+    *rest = cond;
+    return 1;
+}
+
+/* What is on screen, in the words the conditions use, for a waitfor that never held. */
+static void control_cond_describe(char *why, size_t cap) {
+    char page[128], cursor[256];
+    S32 isMain = 0;
+    S32 dial = Dial_ScriptState();
+    if (dial)
+        snprintf(why, cap, "%s", dial == 2 ? "dialog" : "dialog, still writing");
+    else if (Options_ScriptState(page, sizeof page, cursor, sizeof cursor))
+        snprintf(why, cap, "menu %s, cursor %s", page, cursor);
+    else if (GameMenu_ScriptState(&isMain, cursor, sizeof cursor))
+        snprintf(why, cap, "%s, cursor %s", isMain ? "title" : "gamemenu", cursor);
+    else if (control_in_play())
+        snprintf(why, cap, "play");
+    else
+        snprintf(why, cap, "none of the conditions (a cutscene, a video, a fade?)");
+}
+
+/* The conditions themselves; control_script_condition adds what is on screen. */
+static int control_script_condition_1(const char *cond, char *why, size_t cap) {
+    char page[128], cursor[256];
+    const char *arg;
+    S32 isMain = 0;
+    /* A dialogue opened over a menu has the frame and takes the keys. */
+    const int dialog = Dial_ScriptState() != 0;
+
+    if (control_cond_word(cond, "menu", &arg)) {
+        if (dialog)
+            return 0;
+        if (!Options_ScriptState(page, sizeof page, NULL, 0))
+            return 0;
+        return !arg[0] || control_cond_equal(page, arg);
+    }
+    if (control_cond_word(cond, "cursor", &arg)) {
+        if (!arg[0]) {
+            snprintf(why, cap, "name the row: waitfor cursor <row>");
+            return -1;
+        }
+        if (dialog)
+            return 0;
+        if (Options_ScriptState(NULL, 0, cursor, sizeof cursor) ||
+            GameMenu_ScriptState(&isMain, cursor, sizeof cursor))
+            return control_cond_equal(cursor, arg);
+        return 0;
+    }
+    /* The main game menu, whichever menu draws it. */
+    if (control_cond_word(cond, "title", &arg) && !arg[0])
+        return !dialog && ((GameMenu_ScriptState(&isMain, NULL, 0) && isMain) ||
+                           (Options_ScriptState(page, sizeof page, NULL, 0) && control_cond_equal(page, "Game menu")));
+    if (control_cond_word(cond, "gamemenu", &arg) && !arg[0])
+        return !dialog && GameMenu_ScriptState(NULL, NULL, 0);
+    if (control_cond_word(cond, "play", &arg) && !arg[0])
+        return control_in_play();
+    /* A dialogue box with its page written, waiting for a key; the next one turns it. */
+    if (control_cond_word(cond, "dialog", &arg) && !arg[0])
+        return Dial_ScriptState() == 2;
+    snprintf(why, cap, "conditions are menu [page], cursor <row>, title, gamemenu, play, dialog");
+    return -1;
+}
+
+static int control_script_condition(const char *cond, char *why, size_t cap) {
+    const char *arg;
+    int got = control_script_condition_1(cond, why, cap);
+    int pressing = 0;
+    /* A menu is ready for the next key once the last one is up: the 1997 menus take no
+       Enter while the Down that moved the cursor is still held. A key asked for at once
+       but not down yet counts too, or a condition that holds before the key lands, as a
+       dialogue's page wait does, would let the script arm every press at once. Not for
+       play, where a script may be holding a walk while it waits. */
+    if (got > 0 && !control_cond_word(cond, "play", &arg) && control_key_any_pressing()) {
+        got = 0;
+        pressing = 1;
+    }
+    if (got == 0) {
+        control_cond_describe(why, cap);
+        if (pressing) {
+            size_t n = strlen(why);
+            snprintf(why + n, cap - n, "; a key the script pressed is not up yet");
+        }
+    }
+    return got;
+}
+
+/* A run from the command line that stops short did not do what the command line asked:
+   end the run now, failed, rather than leave it standing in a menu until the timeout. */
+static void control_script_failed(int flags, const char *label, const char *why) {
+    if (!s_active || !(flags & CONSOLE_SCRIPT_COMMAND_LINE))
+        return;
+    fprintf(stderr, "[control] %s: %s\n", label, why);
+    fflush(stdout);
+    TheEnd(PROGRAM_FAIL, "control: a script from the command line stopped short");
+}
+
+static unsigned long control_script_clock(void) {
+    return (unsigned long)g_platform.system.ticks_ms();
+}
+
+/* onscreen: what waitfor sees now, so a script's author can read the words to wait on. */
+static void cmd_onscreen(int argc, const char *argv[]) {
+    char now[256];
+    (void)argc;
+    (void)argv;
+    control_cond_describe(now, sizeof now);
+    Console_Print("onscreen: %s", now);
+}
+
+static void control_script_hooks(void) {
+    static int registered = 0;
+    if (!registered) {
+        registered = 1;
+        Console_EnsureRegistered();
+        Console_RegisterCommandEx("onscreen", cmd_onscreen, "Say what a script's waitfor sees now",
+                                  "onscreen",
+                                  "Prints the menu and the row under the cursor, the title menu, a "
+                                  "dialogue, or play, in the words waitfor takes.");
+    }
+    Console_ScriptSetConditionHook(control_script_condition);
+    Console_ScriptSetClock(control_script_clock);
+    Console_ScriptSetFailHook(control_script_failed);
+}
+
+static void control_run_commands(const char *cmds, const char *label, int flags) {
     if (!cmds || !cmds[0])
         return;
+    control_script_hooks();
 
     /* Mirror console output to stdout so --exec results are observable / testable. */
     Console_SetLineSinkForTests(control_console_echo);
     Console_EnsureRegistered();
-
-    copy_arg(buf, sizeof(buf), cmds);
-    p = buf;
-    while (p && *p) {
-        seg = p;
-        p = strchr(p, ';');
-        if (p)
-            *p++ = '\0';
-        /* trim */
-        while (*seg == ' ' || *seg == '\t')
-            seg++;
-        {
-            size_t len = strlen(seg);
-            while (len > 0 && (seg[len - 1] == ' ' || seg[len - 1] == '\t'))
-                seg[--len] = '\0';
-        }
-        if (*seg)
-            Console_Execute(seg);
+    if (!Console_ScriptRunText(cmds, label, CONSOLE_SCRIPT_COMMAND_LINE | flags)) {
+        fprintf(stderr, "[control] %s was refused, so it never ran (the reason is on stdout)\n", label);
+        s_scripts_refused++;
     }
 }
 
 static void control_run_exec(void) {
-    if (!s_have_exec)
+    if (s_have_exec_file)
+        control_run_commands(s_exec_file, s_exec_file_label, 0);
+    if (s_have_exec)
+        control_run_commands(s_exec, "--exec", CONSOLE_SCRIPT_NO_INLINE_COMMENTS);
+}
+
+int Control_BootTitle(void) {
+    return s_boot != 0;
+}
+
+int Control_BootLogos(void) {
+    return s_boot == CONTROL_BOOT_LOGOS;
+}
+
+void Control_BootScripts(void) {
+    if (s_boot)
+        control_run_exec();
+}
+
+/* Once, at startup, before the logos and the title menu, armed or not, as Quake
+   runs its autoexec. A missing file is the usual case and says nothing. What
+   follows a `wait` runs on game ticks; the title screen's attract reel ticks
+   MainLoop too, with DemoSlide set, and the tick hook holds autoexec through it. */
+void Control_RunAutoexec(void) {
+    char path[ADELINE_MAX_PATH];
+    char dir[ADELINE_MAX_PATH];
+    FILE *f;
+
+    control_script_hooks(); /* for a player's exec too, autoexec or not */
+    if (s_autoexec_done || s_no_autoexec || s_replay_path)
         return;
-    control_run_commands(s_exec);
+    s_autoexec_done = 1;
+    GetDefaultUserDir(dir);
+    snprintf(path, sizeof path, "%s%s%s", dir,
+             (dir[0] && dir[strlen(dir) - 1] != '/' && dir[strlen(dir) - 1] != '\\') ? "/" : "",
+             CONTROL_AUTOEXEC_NAME);
+    f = fopen(path, "rb");
+    if (f == NULL)
+        return;
+    fclose(f);
+    /* In the log as well, where a player who never opens the console can see it ran. */
+    Log_Info("Autoexec   %s", path);
+    /* A harness run mirrors it like its own commands, so a fixture sees what ran. At
+       startup the harness is asked for (s_active) but not armed yet. */
+    if (s_active)
+        Console_SetLineSinkForTests(control_console_echo);
+    Console_EnsureRegistered();
+    Console_ScriptRunFile(path, CONTROL_AUTOEXEC_NAME, CONSOLE_SCRIPT_OVERLAY | CONSOLE_SCRIPT_AUTOEXEC);
 }
 
 /* Fire any --exec-at whose tick has come. `tick` is 0-based, matching --verbose and
@@ -978,8 +1318,10 @@ static void control_run_exec_at(long tick) {
     int i;
     for (i = 0; i < s_exec_at_count; i++) {
         if (!s_exec_at[i].fired && tick >= s_exec_at[i].tick) {
+            char label[32];
             s_exec_at[i].fired = 1;
-            control_run_commands(s_exec_at[i].cmds);
+            snprintf(label, sizeof label, "--exec-at %ld", s_exec_at[i].tick);
+            control_run_commands(s_exec_at[i].cmds, label, CONSOLE_SCRIPT_NO_INLINE_COMMENTS);
         }
     }
 }
@@ -1168,11 +1510,184 @@ static void control_dump_state(const char *path) {
     fclose(f);
 }
 
-static void control_screenshot(const char *path) {
-    /* Capture Log, the presented buffer (SDL PresentFrame uploads Log). Screen is
-       a secondary buffer that only holds the clean brick background, so it misses
-       the per-frame 3D models and the foreground-brick re-blit. */
-    SavePNG((char *)path, Log, (S32)ModeDesiredX, (S32)ModeDesiredY, PtrPal);
+int Control_ScreenshotWindow(const char *path) {
+    const U32 w = (U32)ModeDesiredX;
+    const U32 h = (U32)ModeDesiredY;
+    if (!GpuRenderer_IsActive() || w == 0 || h == 0)
+        return 0;
+    U32 *shown = (U32 *)malloc(w * h * sizeof(U32));
+    const int ok = shown && GpuRenderer_ReadbackWindow(shown, w, h);
+    if (ok) {
+        const S32 saved = SavePNGRGB((char *)path, shown, (S32)w, (S32)h);
+        Control_NoteScreenshot(path, saved);
+        if (saved)
+            Log_Info("[control] %s: saved what the window showed", path);
+    }
+    free(shown);
+    return ok;
+}
+
+static char s_framedump[ADELINE_MAX_PATH] = "";
+static int s_framedumpCount = 0;
+
+int Control_Framedump(const char *folder) {
+    const int count = s_framedumpCount;
+    snprintf(s_framedump, sizeof(s_framedump), "%s", folder ? folder : "");
+    s_framedumpCount = 0;
+    return count;
+}
+
+/* An 8-bit frame as software presents it, the new menu's title painted over it. */
+static void FrameInColour(U32 *out, U8 *pixels, U32 w, U32 h, const U8 *palette) {
+    for (U32 i = 0; i < w * h; i++) {
+        const U8 *c = palette + pixels[i] * 3;
+        out[i] = 0xFF000000u | (U32)c[0] << 16 | (U32)c[1] << 8 | c[2];
+    }
+    Options_PaintOver(out, w * (U32)sizeof(U32), w, h, pixels, palette);
+}
+
+void Control_FramedumpPresented(void) {
+    if (!s_framedump[0])
+        return;
+    const U32 w = ModeResX;
+    const U32 h = ModeResY;
+    U32 *shown = (U32 *)malloc(w * h * sizeof(U32));
+    if (!shown)
+        return;
+    /* Software: Phys in the palette in force, which a fade moves away from PtrPal. */
+    if (!GpuRenderer_IsActive() || !GpuRenderer_ReadbackWindow(shown, w, h)) {
+        U8 palette[256 * 3];
+        const U32 *lut = GL_GetPaletteLUT();
+        for (S32 i = 0; i < 256; i++) {
+            palette[i * 3] = (U8)(lut[i] >> 16);
+            palette[i * 3 + 1] = (U8)(lut[i] >> 8);
+            palette[i * 3 + 2] = (U8)lut[i];
+        }
+        FrameInColour(shown, (U8 *)Phys, w, h, palette);
+    }
+    char path[ADELINE_MAX_PATH + 16];
+    snprintf(path, sizeof(path), "%s/%05d.png", s_framedump, ++s_framedumpCount);
+    SavePNGRGB(path, shown, (S32)w, (S32)h);
+    free(shown);
+}
+
+void Control_NoteScreenshot(const char *path, S32 saved) {
+    if (!saved && s_shots_missing++ == 0)
+        snprintf(s_shot_missing, sizeof(s_shot_missing), "%s", path);
+}
+
+void Control_TakePendingScreenshot(void) {
+    char path[ADELINE_MAX_PATH];
+    int isPng = 0;
+    if (!Console_HasPendingScreenshot(path, sizeof(path), &isPng) || !isPng)
+        return;
+    Console_ClearPendingScreenshot();
+    Control_ScreenshotTo(path);
+}
+
+static void control_screenshot_lost(const char *path, const char *why) {
+    LogPrintf("Error: Failed to save screenshot to %s (%s)\n", path, why);
+    Control_NoteScreenshot(path, FALSE);
+}
+
+void Control_DropPendingScreenshot(const char *why) {
+    char path[ADELINE_MAX_PATH];
+    if (!Console_HasPendingScreenshot(path, sizeof(path), NULL))
+        return;
+    Console_ClearPendingScreenshot();
+    control_screenshot_lost(path, why);
+}
+
+int Control_ScreenshotsMissing(void) {
+    if (control_in_play())
+        Control_TakePendingScreenshot();
+    Control_DropPendingScreenshot("the run ended first");
+    /* `exit` before the tick budget is spent never gets to --screenshot's. */
+    if (s_have_shot && !s_finalized)
+        control_screenshot_lost(s_shot_path, "the run ended first");
+    if (!s_active || s_shots_missing == 0)
+        return 0;
+    fprintf(stderr, "[control] %d screenshot(s) asked for and not written, the first %s\n",
+            s_shots_missing, s_shot_missing);
+    fflush(stderr);
+    return s_shots_missing;
+}
+
+void Control_ScreenshotTo(const char *path) {
+    /* Capture the frame the player sees. On software that is Log (the
+       presented buffer). Under a GPU backend the window shows the offscreen
+       target with Log's overlay drawn over it by the present's shaders, so
+       ask the backend for that frame: the same quads drawn again into a
+       texture and read back, which shows what the window did, holes and
+       opaque rects included. Screen is a secondary buffer that only holds
+       the clean brick background, so it misses the per-frame 3D models and
+       the foreground-brick re-blit. */
+    if (Control_ScreenshotWindow(path))
+        return;
+    if (GpuRenderer_IsActive())
+        Log_Warn("[control] %s: no window capture, composing Log over the target instead", path);
+    Control_ScreenshotFrom(path, (const U8 *)Log, (U32)ModeDesiredX, (U32)ModeDesiredY);
+}
+
+void Control_ScreenshotFrom(const char *path, const U8 *pixels, U32 width, U32 height) {
+    const U32 w = width;
+    const U32 h = height;
+    if (GpuRenderer_IsActive() && w > 0 && h > 0) {
+        U32 *presented = (U32 *)malloc(w * h * sizeof(U32));
+        if (presented && GpuRenderer_ReadbackPresented(presented, w, h)) {
+            U32 *composed = (U32 *)malloc(w * h * sizeof(U32));
+            if (composed) {
+                const U8 *logMem = pixels;
+                const U8 *pal = (const U8 *)PtrPal;
+                for (U32 y = 0; y < h; y++) {
+                    for (U32 x = 0; x < w; x++) {
+                        const U8 idx = logMem[y * w + x];
+                        if (idx == 0) {
+                            /* Transparent overlay: the FBO 3D shows through,
+                               matching PresentFrame's paletteLUT[0] alpha 0. */
+                            composed[y * w + x] = presented[y * w + x];
+                        } else {
+                            composed[y * w + x] =
+                                ((U32)pal[idx * 3 + 0] << 16) |
+                                ((U32)pal[idx * 3 + 1] << 8) |
+                                (U32)pal[idx * 3 + 2];
+                        }
+                    }
+                }
+                Control_NoteScreenshot(path, SavePNGRGB((char *)path, composed, (S32)w, (S32)h));
+                free(composed);
+                free(presented);
+                return;
+            }
+            free(presented);
+        } else {
+            free(presented);
+        }
+    }
+    if (Options_PaintsOver()) { /* what is painted over the palette's frame needs true colour */
+        U32 *shown = (U32 *)malloc(w * h * sizeof(U32));
+        if (shown) {
+            FrameInColour(shown, (U8 *)pixels, w, h, (const U8 *)PtrPal);
+            Control_NoteScreenshot(path, SavePNGRGB((char *)path, shown, (S32)w, (S32)h));
+            free(shown);
+            return;
+        }
+    }
+    Control_NoteScreenshot(path, SavePNG((char *)path, (void *)pixels, (S32)w, (S32)h, PtrPal));
+}
+
+void Control_ClearCaptureTarget(void) {
+    if (!GpuRenderer_IsActive()) {
+        return;
+    }
+    /* Index 0, not the scene's clear colour: the cleanroom golden is black
+       behind the UI, and an exterior's fog fill would show through wherever
+       Log stays transparent. */
+    GpuRenderer_SetSceneClearIndex(0);
+    /* Deferred by the backend until the frame's first pass or present, so the
+       target goes black on the next present even though a modal menu draws no
+       GPU geometry of its own. */
+    GpuRenderer_ClearFBO();
 }
 
 /* The capture half of finalize: dump/screenshot only, no exit. Shared by the tick-budget
@@ -1185,7 +1700,7 @@ static void control_capture(void) {
     if (s_have_dump)
         control_dump_state(s_dump_path);
     if (s_have_shot)
-        control_screenshot(s_shot_path);
+        Control_ScreenshotTo(s_shot_path);
     /* Flush projection capture last so any final-frame SetProjection from the dump/
        screenshot present path is included. End is idempotent; safe even if never armed,
        and closes both sinks in one call. */
@@ -1194,6 +1709,8 @@ static void control_capture(void) {
 }
 
 static void control_finalize(void) {
+    /* One asked for on this very tick: the run ends before MainLoop gets to it. */
+    Control_TakePendingScreenshot();
     control_capture();
 
     /* The tick budget is spent, so the hook that polls the socket is about to stop
@@ -1205,10 +1722,13 @@ static void control_finalize(void) {
            asked for, so it must not pass for a clean run. This is where an --exit run ends,
            so the check belongs here as well as on main()'s natural-end path. */
         int unfired = Control_UnfiredExecAt();
+        int missing = Control_ScreenshotsMissing();
 
         fflush(stdout);
-        TheEnd(unfired > 0 ? PROGRAM_FAIL : PROGRAM_OK,
-               unfired > 0 ? "control: --exec-at never ran" : "");
+        TheEnd(unfired > 0 || missing > 0 ? PROGRAM_FAIL : PROGRAM_OK,
+               unfired > 0   ? "control: a command from the command line never ran"
+               : missing > 0 ? "control: a screenshot was not written"
+                             : "");
     }
     /* Not exiting: stop mirroring console output (the game keeps running and would
        otherwise echo every later console line), disarm, and hand control back. */
@@ -1264,6 +1784,7 @@ void Control_End(void) {
             fprintf(stderr, "[control] no --dump-state or --screenshot written: they would "
                             "describe the state the menu opened in.\n");
         fflush(stderr);
+        s_finalized = 1; /* settled, and said: Control_ScreenshotsMissing does not count it */
         return;
     }
 
@@ -1357,11 +1878,30 @@ int Control_UnfiredExecAt(void) {
             n++;
         }
     }
+    /* Likewise a script from the command line still waiting when the run ended, or one
+       the console refused: its commands never ran. Only the command line's: a script
+       the player typed, or autoexec.cfg, is not what this run was asked to do. */
+    n += s_scripts_refused;
+    {
+        char label[64], what[300];
+        int pending = Console_ScriptPending(CONSOLE_SCRIPT_COMMAND_LINE, label, sizeof label, NULL);
+        if (pending > 0) {
+            Console_ScriptPendingWhat(CONSOLE_SCRIPT_COMMAND_LINE, what, sizeof what);
+            fprintf(stderr,
+                    "[control] %s never finished: still waiting %s when the run ended at "
+                    "tick %ld. Raise --tick, or wait less.\n",
+                    label, what, s_hook_calls > 0 ? s_hook_calls - 1 : 0);
+            n += pending;
+        }
+    }
     fflush(stderr);
     return n;
 }
 
 void Control_TickHook(void) {
+    s_polls_since_tick = 0;
+    if (!DemoSlide)
+        s_game_ticked = 1;
     /* The deferred close from the load path, taken at the first tick the step is armed.
        A run that never arms one keeps the bracket open, which is what it had before this
        existed: such a run has no replay to disagree with, so there is nothing for the
@@ -1391,7 +1931,20 @@ void Control_TickHook(void) {
            all. The step above is minted either way, so this is the same point in the
            frame as the drain below. */
         Record_ExecHook();
+        Console_ScriptTick(DemoSlide ? CONSOLE_SCRIPT_AUTOEXEC : 0);
         return;
+    }
+    if (s_boot_waiting) {
+        /* The title's attract reel ticks MainLoop with DemoSlide set. Its ticks are not
+           the run's: keep its clock moving and its scripts going, count nothing. */
+        if (DemoSlide) {
+            if (s_have_fixed_dt)
+                Timer_FixedDtAdvance();
+            Record_ExecHook();
+            Console_ScriptTick(CONSOLE_SCRIPT_AUTOEXEC);
+            return;
+        }
+        s_boot_waiting = 0;
     }
     s_hook_calls++;
     /* Apply --fixed-timestep once, on the first tick: it must land after ReadConfigFile (which
@@ -1430,7 +1983,11 @@ void Control_TickHook(void) {
        from there is one minted step early -- which nothing shows until a verb spends
        clock inline, because a modal's inner loop presents and every present is a step. */
     Record_ExecHook();
-    if (s_hook_calls == 1)
+    /* Waiting scripts first: one started below has already run as far as it can this
+       tick. autoexec.cfg ran at startup, so the command line wins over it, but for
+       what autoexec left waiting past this tick. */
+    Console_ScriptTick(DemoSlide ? CONSOLE_SCRIPT_AUTOEXEC : 0);
+    if (s_hook_calls == 1 && !s_boot) /* --boot started them at startup */
         control_run_exec();
     control_run_exec_at(s_hook_calls - 1);
 
@@ -1616,12 +2173,16 @@ int Control_InputPending(void) {
  * is polling, a poll is a rendered frame.
  */
 
-#define CONTROL_KEY_MAX_HOLDS 8
+/* Two hundred and fifty-six: a press on every row of More options and a step down after each,
+   armed at once with the walk to it, about 110. A key past the limit is refused with a
+   "could not schedule" line. */
+#define CONTROL_KEY_MAX_HOLDS 256
 
 typedef struct {
     U32 scancode;
     U32 start; /* first poll the key is down (inclusive) */
     U32 end;   /* first poll it is up (exclusive)        */
+    U8 now;    /* asked for at once, not for a later poll */
 } T_ControlKeyHold;
 
 static T_ControlKeyHold s_key_holds[CONTROL_KEY_MAX_HOLDS];
@@ -1655,12 +2216,27 @@ void Control_KeyClear(void) {
     s_key_hold_count = 0;
 }
 
+/* A key the harness holds is down on this poll, or was asked for at once and has not
+   gone down and up yet (it lands on the next poll, or after a press of the same key).
+   A key armed for a later poll counts only once it is down. */
+static int control_key_any_pressing(void) {
+    int i;
+    for (i = 0; i < s_key_hold_count; i++) {
+        if (s_key_poll >= s_key_holds[i].end)
+            continue;
+        if (s_key_holds[i].now || s_key_poll >= s_key_holds[i].start)
+            return 1;
+    }
+    return 0;
+}
+
 U32 Control_KeyPollCount(void) {
     return s_key_poll;
 }
 
 int Control_KeyHold(U32 scancode, U32 delayPolls, U32 durPolls) {
     int r, w = 0;
+    const U8 now = delayPolls == 0;
 
     /* Scancode 0 is SDL_SCANCODE_UNKNOWN, and it is also the filler in every unset
        DefKeys/GamepadKeys Key2 slot, so holding it would light up most of the input
@@ -1669,13 +2245,40 @@ int Control_KeyHold(U32 scancode, U32 delayPolls, U32 durPolls) {
         return 0;
 
     /* Drop elapsed holds so a test that arms repeatedly cannot fill the table. */
-    for (r = 0; r < s_key_hold_count; r++)
+    for (r = 0; r < s_key_hold_count; r++) {
         if (s_key_holds[r].end > s_key_poll)
             s_key_holds[w++] = s_key_holds[r];
+        else
+            /* Lifted as the expiry in ApplyHarnessKeys lifts it: a script arms keys from
+               inside a poll, ahead of that expiry, and a pad bit left set stays down. */
+            control_key_poke(s_key_holds[r].scancode, 0);
+    }
     s_key_hold_count = w;
 
     if (s_key_hold_count >= CONTROL_KEY_MAX_HOLDS)
         return 0;
+
+    /* A press of a key already down, or armed, starts one poll after that hold lifts,
+       so two presses stay two: back to back they would read as one long hold, which a
+       menu takes as a single press. A script that presses again as soon as the menu
+       has moved does exactly that. */
+    {
+        /* Until nothing moves: a press pushed past one hold may land on another the
+           pass already went by. Each move is past a hold's end, so it is bounded by the
+           holds there are. */
+        int pass, moved = 1;
+        for (pass = 0; moved && pass <= s_key_hold_count; pass++) {
+            moved = 0;
+            for (r = 0; r < s_key_hold_count; r++) {
+                U32 from = s_key_poll + delayPolls + 1;
+                if (s_key_holds[r].scancode == scancode && s_key_holds[r].end >= from &&
+                    s_key_holds[r].start <= from + durPolls) {
+                    delayPolls = s_key_holds[r].end + 1 - (s_key_poll + 1);
+                    moved = 1;
+                }
+            }
+        }
+    }
 
     s_key_holds[s_key_hold_count].scancode = scancode;
     /* +1 because s_key_poll counts polls already taken: the earliest poll this hold can
@@ -1683,6 +2286,7 @@ int Control_KeyHold(U32 scancode, U32 delayPolls, U32 durPolls) {
        one-poll hold never fires at all. */
     s_key_holds[s_key_hold_count].start = s_key_poll + delayPolls + 1;
     s_key_holds[s_key_hold_count].end = s_key_poll + delayPolls + 1 + durPolls;
+    s_key_holds[s_key_hold_count].now = now;
     s_key_hold_count++;
     return 1;
 }
@@ -1787,6 +2391,47 @@ static void control_mouse_apply(void) {
     Click |= (S32)s_mouse_buttons;
 }
 
+/* Wheel turns, each on one poll. A table rather than one at a time, unlike the mouse: the
+   wheel is a count of notches, not a level, so two turns never fight over a value, and a
+   fixture turning down then up inside one menu (where ticks stand still and --exec-at cannot
+   place a second command) needs both armed at once. */
+#define CONTROL_WHEEL_MAX_TURNS 8
+typedef struct {
+    S32 notches;
+    U32 at; /* the poll it lands on */
+} T_ControlWheelTurn;
+static T_ControlWheelTurn s_wheel_turns[CONTROL_WHEEL_MAX_TURNS];
+static int s_wheel_turn_count = 0;
+
+void Control_WheelClear(void) {
+    s_wheel_turn_count = 0;
+    /* And what landed unread: where nothing reads the wheel (an interior), a turn sits in the
+       accumulator for the next reader, as Control_MouseClear says of the motion. */
+    ConsumeMouseWheelY();
+}
+
+int Control_WheelTurn(S32 notches, U32 delayPolls) {
+    if (notches == 0 || s_wheel_turn_count >= CONTROL_WHEEL_MAX_TURNS)
+        return 0;
+    /* +1 as for the key holds: the earliest poll it can be seen on is the next one. */
+    s_wheel_turns[s_wheel_turn_count].notches = notches;
+    s_wheel_turns[s_wheel_turn_count].at = s_key_poll + delayPolls + 1;
+    s_wheel_turn_count++;
+    return 1;
+}
+
+static void control_wheel_apply(void) {
+    int i, w = 0;
+
+    for (i = 0; i < s_wheel_turn_count; i++) {
+        if (s_wheel_turns[i].at == s_key_poll)
+            TurnMouseWheelY(s_wheel_turns[i].notches);
+        else if (s_wheel_turns[i].at > s_key_poll)
+            s_wheel_turns[w++] = s_wheel_turns[i];
+    }
+    s_wheel_turn_count = w;
+}
+
 static S16 s_stick_x = 0, s_stick_y = 0;
 static T_ControlSpan s_stick_span;
 
@@ -1825,6 +2470,62 @@ static void control_stick_apply(void) {
     Joystick_SetRightStick(s_stick_x, s_stick_y);
 }
 
+/* A --boot run that quits on its own, whose scripts are done and whose keys are up while
+   no game has started, would cycle the title and its attract reel until something kills
+   it: the --tick budget counts game ticks only. Only time with a menu up (or the reel)
+   counts, so a game loading after the last key never does; then fail, saying so. */
+#define CONTROL_BOOT_IDLE_MS 2000
+static void control_boot_idle_check(void) {
+    static int idle = 0;
+    static unsigned long since = 0;
+    unsigned long now = control_script_clock();
+    int i, busy = Console_ScriptPending(CONSOLE_SCRIPT_COMMAND_LINE, NULL, 0, NULL) > 0 ||
+                  !(DemoSlide || GameMenu_ScriptState(NULL, NULL, 0) || Options_ScriptState(NULL, 0, NULL, 0));
+
+    for (i = 0; i < s_key_hold_count && !busy; i++)
+        busy = s_key_holds[i].end > s_key_poll;
+    if (busy) {
+        idle = 0;
+        return;
+    }
+    if (!idle) {
+        idle = 1;
+        since = now;
+        return;
+    }
+    if (now - since > CONTROL_BOOT_IDLE_MS) {
+        fprintf(stderr, "[control] --boot: the scripts are done and no game started in %d seconds; "
+                        "start one from the menu, or end the script with exit\n",
+                CONTROL_BOOT_IDLE_MS / 1000);
+        fflush(stderr);
+        TheEnd(PROGRAM_FAIL, "control: --boot ended at the title");
+    }
+}
+
+/* The console reads key events rather than the table the holds are written to, so a press
+   goes to it as the keyboard's would: the key, then the character it types. Not in a replay,
+   whose `key` commands run again beside the console commands those presses typed. */
+static void control_key_to_console(U32 sc) {
+    PlatformEvent event;
+    char typed[2] = {0, 0};
+    U32 character;
+
+    if (sc >= PLATFORM_SCANCODE_COUNT || Record_IsReplaying())
+        return;
+    memset(&event, 0, sizeof event);
+    event.type = PLATFORM_EVENT_KEY_DOWN;
+    event.key.scancode = (S32)sc;
+    if (!Console_FeedEvent(&event))
+        return;
+    character = g_platform.input.keycode((S32)sc, PLATFORM_KMOD_NONE);
+    if (character < 32 || character >= 127)
+        return;
+    typed[0] = (char)character;
+    event.type = PLATFORM_EVENT_TEXT_INPUT;
+    event.text.text = typed;
+    Console_FeedEvent(&event);
+}
+
 /* Strong override of the weak hook in LIB386/SYSTEM/KEYBOARD.CPP. Runs inside
    UpdateKeyboardState, after it has rebuilt TabKeys[0..255] from SDL and after
    GetJoys has written the joystick tail, and before GetInput's CheckKey scan. */
@@ -1832,7 +2533,15 @@ extern "C" void ApplyHarnessKeys(void) {
     int i, w = 0;
 
     s_key_poll++;
+    s_polls_since_tick++;
+    /* Scripts waiting on polls or a condition, before the holds below, so a `key` one
+       of them arms now is down from the next poll. They drain here only while
+       something other than MainLoop polls; in play they drain at the next tick. */
+    Console_ScriptPoll(s_polls_since_tick >= 2, DemoSlide ? CONSOLE_SCRIPT_AUTOEXEC : 0);
+    if (s_boot_waiting && s_exit)
+        control_boot_idle_check();
     control_mouse_apply();
+    control_wheel_apply();
     control_stick_apply();
 
     for (i = 0; i < s_key_hold_count; i++) {
@@ -1854,6 +2563,8 @@ extern "C" void ApplyHarnessKeys(void) {
             continue;
 
         control_key_poke(sc, 1);
+        if (s_key_poll == s_key_holds[i].start)
+            control_key_to_console(sc);
 
         /* UpdateKeyboardState takes the first held scancode into Key, which MyGetInput
            passes to MyKey; mirror that so the MyKey == K_ESC paths see an injected Esc.
@@ -2326,6 +3037,64 @@ static void uncarried_set(S32 i, S32 v) {
     }
 }
 
+/* The camera has more of it, on one line known by position: whether something other than
+   the player set its pitch, whether it has already been recentred for the hidden hero, and
+   what the Auto camera eases from (FollowCam_UnsavedState). None of it is in the digest,
+   and all of it decides the angles that are: a load gives the replay the recording's view,
+   and without these the first frame drawn after it moves that view another way.
+
+   Apart from the table above because a recording may have the five and not these. Then
+   nothing is installed and the camera starts from this run's.
+
+   CAMERA_MAX of the longest numbers have to fit the 640 characters a header line is read
+   back with. */
+#define CAMERA_KEY "state.camera="
+#define CAMERA_MAX 48
+static S32 s_cameraSaved[CAMERA_MAX];
+static S32 s_cameraHeld = 0; /* how many of them */
+
+static S32 *camera_slot(S32 i) {
+    switch (i) {
+    case 0:
+        return &FlagCameraForcee;
+    case 1:
+        return &TestNumObjFollow;
+    default:
+        return i < CAMERA_MAX ? FollowCam_UnsavedState(i - 2) : NULL;
+    }
+}
+
+static S32 camera_write(char *out, size_t n) {
+    S32 v[CAMERA_MAX];
+    S32 count;
+
+    for (count = 0; camera_slot(count) != NULL; count++)
+        v[count] = *camera_slot(count);
+    return RecFmt_WriteList(out, n, v, count, CAMERA_KEY);
+}
+
+static void camera_install(const char *hdr) {
+    S32 want[CAMERA_MAX];
+    S32 count, i;
+
+    if (s_cameraHeld)
+        return;
+    count = RecFmt_ReadList(hdr, CAMERA_KEY, want, CAMERA_MAX);
+    for (i = 0; i < count && camera_slot(i) != NULL; i++) {
+        s_cameraSaved[i] = *camera_slot(i);
+        *camera_slot(i) = want[i];
+    }
+    s_cameraHeld = i;
+}
+
+static void camera_restore(void) {
+    S32 i;
+
+    for (i = 0; i < s_cameraHeld; i++)
+        *camera_slot(i) = s_cameraSaved[i];
+    s_cameraHeld = 0;
+}
+
 S32 Control_WriteUncarried(char *out, size_t n) {
     size_t at = 0;
     S32 i;
@@ -2337,13 +3106,14 @@ S32 Control_WriteUncarried(char *out, size_t n) {
             return 0;
         at += (size_t)wrote;
     }
-    return 1;
+    return camera_write(out + at, n - at);
 }
 
 S32 Control_InstallUncarried(const char *hdr) {
     S32 want[UNCARRIED_COUNT];
     S32 i;
 
+    camera_install(hdr);
     if (s_uncarriedHeld)
         return 1;
     /* All or nothing. A file from before these lines existed carries none of them, and
@@ -2365,6 +3135,7 @@ S32 Control_InstallUncarried(const char *hdr) {
 void Control_RestoreUncarried(void) {
     S32 i;
 
+    camera_restore();
     if (!s_uncarriedHeld)
         return;
     for (i = 0; i < UNCARRIED_COUNT; i++)
@@ -2373,6 +3144,29 @@ void Control_RestoreUncarried(void) {
 }
 
 /* ---- the settings a recording was made under -------------------------------- */
+
+/* A recorded setting this build no longer has is not borrowed: no table holds its row, so
+   the loop below never asks for its line. Where the build now does what the setting did
+   when it was off, nothing changes; where the recording had it on, its replay can differ,
+   and this says so instead of leaving the replay to diverge without a word.
+
+   cam_hd, the Auto camera's HD recompose, pulled the boom in and shortened its lead above
+   480 lines; the exterior view lock (EXTFOV.H) answers the taller view instead. */
+static void Control_WarnRetiredSettings(const char *hdr) {
+    S32 recompose = 0, follow = 0;
+    unsigned w = 0, h = 0;
+    char res[32];
+
+    if (!RecFmt_ReadInt(hdr, "settings.FollowCamHDRecompose=", &recompose) || !recompose)
+        return;
+    if (!RecFmt_ReadInt(hdr, "settings.FollowCamera=", &follow) || !follow)
+        return;
+    if (!RecFmt_ReadStr(hdr, "mode.resolution=", res, sizeof res) || sscanf(res, "%ux%u", &w, &h) != 2 || h <= 480)
+        return;
+    fprintf(stderr, "[rec] this recording was made at %ux%u with the Auto camera's HD recompose (cam_hd), "
+                    "which this build no longer has; its camera will not replay as recorded\n",
+            w, h);
+}
 
 /* A replay reads the live config, so a setting the player has changed since the
    recording was made reads as the simulation diverging: the camera is in the digest,
@@ -2389,8 +3183,14 @@ void Control_RestoreUncarried(void) {
    the header carried every row has only the first case, and says so with
    SETTING_ABSENT_BEFORE (SETTINGS.H): its value from before is borrowed instead.
 
+   A replay asks before its load, which reads the settings, and again where it begins, for
+   what a console command has changed in between. A row that already has its value is
+   passed over, so the second time says nothing where nothing has changed.
+
    --replay-own-settings skips this, for the sweeps that find which settings a replay
    turns on, which work by changing one on the replay side. */
+static S32 s_retiredWarned = 0; /* once for a replay */
+
 S32 Control_InstallSettings(const char *hdr) {
     const T_SETTING *table;
     S32 count;
@@ -2410,6 +3210,8 @@ S32 Control_InstallSettings(const char *hdr) {
                 if (s->absent != SETTING_ABSENT_BEFORE)
                     continue;
                 mine = *s->value;
+                if (Settings_BorrowedAbsent(s) && mine == Settings_Coerce(s, s->before.value))
+                    continue;
                 if (!Settings_BorrowAbsent(s)) {
                     fprintf(stderr, "[rec] this recording predates %s, but its value from before could not be "
                                     "borrowed; the replay runs on yours (%d)\n",
@@ -2435,10 +3237,14 @@ S32 Control_InstallSettings(const char *hdr) {
             borrowed++;
         }
     }
+    if (!s_retiredWarned)
+        Control_WarnRetiredSettings(hdr);
+    s_retiredWarned = 1;
     return borrowed;
 }
 
 void Control_RestoreSettings(void) {
+    s_retiredWarned = 0;
     Settings_ReturnBorrowed();
 }
 
@@ -2489,7 +3295,9 @@ S32 Control_DescribeState(char *out, size_t n) {
    borrowing happens once and is restored on the one path.
 
    Measured, a save restores everything the state digest covers except the position and
-   heading of actors that were moving, which are re-derived from their scripts on load. */
+   heading of actors that were moving, which are re-derived from their scripts on load. What
+   the camera's angles become on the first frame after the load is not only the save's to
+   say (Control_WriteUncarried). */
 /* The save context is the player's name, the path and the format version. Writing a
    save anywhere but "here" means borrowing all three, and so does driving a load, so the
    borrow lives in one place with one saved copy. Not reentrant on purpose: nothing here
@@ -2538,6 +3346,17 @@ S32 Control_WriteSnapshot(const char *path) {
    so the flag stays set where a fresh --load's would be clear, and several places in the
    object loop branch on it. */
 void Control_ClearLoadFlag(void) { FlagLoadGame = FALSE; }
+
+S32 Control_CheckSave(const char *path) {
+    char memo[ADELINE_MAX_PATH];
+    S32 whole;
+
+    snprintf(memo, sizeof memo, "%s", GamePathname);
+    snprintf(GamePathname, ADELINE_MAX_PATH, "%s", path);
+    whole = LoadGameCheck();
+    snprintf(GamePathname, ADELINE_MAX_PATH, "%s", memo);
+    return whole;
+}
 
 /* Ask the engine to load a save. It lands on MainLoop's own `NewCube != -1` block at
    the top of the next tick, which is why the caller needs Control_LoadSettled to know

@@ -55,6 +55,16 @@ void Console_FormatStatusIslandLine_FromState(char *buf, size_t buflen,
 void Console_FormatVarGameLine(char *buf, size_t buflen, S32 index, S32 value,
                                const char *name);
 
+/**
+ * The `screenshot` reply: "Screenshot (no console): <path> (queued)". Parsed as well,
+ * so the path stays directly after the colon and the rest follows it.
+ *
+ * The picture is taken when the game's loop next comes round, and a menu, a dialogue
+ * or a video keeps it waiting, so the reply only says it was asked for. "Screenshot
+ * saved: <path>" is the line that says the file is there.
+ */
+void Console_FormatScreenshotLine(char *buf, size_t buflen, const char *path);
+
 #ifdef __cplusplus
 }
 #endif

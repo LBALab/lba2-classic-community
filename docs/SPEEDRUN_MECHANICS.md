@@ -1,6 +1,6 @@
 # Speedrunning mechanics
 
-Why the movement techniques used in LBA2 runs work, read from the engine rather than inferred
+Why the techniques used in LBA2 runs work, read from the engine rather than inferred
 from play. Written for the speedrunning community, which is still active, and for anyone changing
 input or animation code in this port.
 
@@ -8,9 +8,13 @@ Truth hierarchy: code > this document > external sources. Line numbers were veri
 working tree; re-grep before relying on an exact one.
 
 **This doubles as a specification.** Every behaviour below is depended on by people, so it is
-regression surface. Several are original bugs, and the comments prove the 1997 team knew. They
-stay bugs: [BIT_EXACTNESS.md](BIT_EXACTNESS.md) decides what may change in this port, and for
-anything here the answer is nothing.
+regression surface. Several are original bugs, and the comments prove the 1997 team knew.
+[BIT_EXACTNESS.md](BIT_EXACTNESS.md) decides what may change in this port. For the movement
+techniques, sections 1 to 6, the answer is nothing: they stay as they are. A bug that is fixed even
+though runs use it, section 7, is fixed under a switch that gives it back: **Fix retail exploits**,
+in Options → Advanced options → More options. It is on by default. **Set it to No for a run**
+(`fix_exploits 0` in the console, `ExploitFixes: 0` in `lba2.cfg`), and the trick works as in the
+original with every other fix still on.
 
 **Attribution.** The French comments quoted below are from the original Adeline codebase and
 reflect the 1990s team, not this community, following the practice in
@@ -223,6 +227,67 @@ Three things follow that have not been tested and would be worth a runner's atte
 If the community has frame-rate rules already, they are likely to be empirical versions of these,
 and comparing notes would settle whether the mechanism above matches what runs actually show.
 
+## 7. The magic points wrap round when the Protective spell overdraws them
+
+**Kept by Fix retail exploits set to No.** With it on, the default, both methods below end at
+0 points and the spell ends.
+
+**What runners do.** Let the Protective spell take more magic than is left, in one go. The bar
+comes back far over full, with the spell still on. Two ways are in use, both from runs epmager
+shared on [#926](https://github.com/LBALab/lba2-classic-community/pull/926).
+
+**Why it works.** The spell takes 2 points a second, in `GereExtras`
+([SOURCES/EXTRA.CPP](../SOURCES/EXTRA.CPP)). The original is two lines:
+
+```c
+MagicPoint -= GetDeltaMove( &ptrextra->U.Move ) ;
+
+if( MagicPoint<=0 )
+```
+
+`MagicPoint` is a `U8`. Taking exactly what is left gives 0 and ends the spell. Taking more wraps
+round: 3 points less 8 is 251, which is not 0 or below, so the spell carries on from 251. An
+ordinary frame takes one point at most and lands on 0. What it needs is **one frame that owes more
+than is left**. The drain is worked out from the game clock, so a frame owes several points when the
+clock has run on with nothing else running. A single point is enough when something else has just
+taken the last one, such as a magic ball's throw, but that is one frame wide.
+
+The game normally holds its clock across anything that covers the screen (`SaveTimer` going in,
+`RestoreTimer` coming out). Both methods are a place where it does not.
+
+### The Holomap, opened from the inventory
+
+`MenuInventory` ([SOURCES/INVENT.CPP](../SOURCES/INVENT.CPP)) ends with a `RestoreTimer` and has no
+`SaveTimer` of its own, so it gives back the hold its caller took. A Holomap picked from the
+inventory opens after that, with the clock running, and the first frame back pays for the whole
+visit. **The Holomap's own key does not do this**: there the hold is still in place.
+
+- **With the Lightning spell.** Protective spell on, full magic, cast Lightning. It takes every
+  point, and in the one frame after it takes the last of them, before the Protective spell sees
+  0 and ends, open the inventory and pick the Holomap. About 3.5 seconds there gives 249 points.
+  Of 21 consecutive frames tried, one worked; on the others the spell ends at 0.
+- **With the Protective spell alone.** Open the Holomap from the inventory and stay longer than the
+  points last. At 20 points that is about 11 seconds, for 253 points. There is no frame to hit.
+
+Lightning without the Protective spell does not wrap: the drain is the Protective spell's.
+
+### The Save menu, with Escape held
+
+On the way out of the Save menu the main loop ([SOURCES/PERSO.CPP](../SOURCES/PERSO.CPP)) calls
+`RestoreTimer` and only then waits for the key to be let go, so the clock runs for as long as Escape
+is held and the next frame pays for all of it. With 3 points left, about 2 seconds gives 251 points
+and about 6 seconds 243. A tap gives 0, and the spell ends.
+
+Holding longer only lowers the result, by 2 points a second. The aim is to pass 0, not to stay.
+
+### What was checked
+
+Both were run in this engine, on retail GOG data at magic level 1, with the switch on and off. They
+were not run on the 1997 builds; the clips on #926 show the Holomap one in the Classic release and
+the Save menu one in the Activision Windows build. The overflow itself is held both ways by
+[tests/automation/test_exploit_magic_overflow.sh](../tests/automation/test_exploit_magic_overflow.sh),
+which reaches it with long frames, not with either method's timing.
+
 ## What is here that is not on the internet
 
 For anyone checking this against community knowledge rather than reading it fresh:
@@ -235,6 +300,7 @@ For anyone checking this against community knowledge rather than reading it fres
 | nothing | holding versus re-pressing a direction changes whether a jump survives |
 | nothing | simultaneous opposite directions resolve first-listed-wins |
 | nothing | two behaviour keys in one frame resolve by list order |
+| the magic overflow, by the Holomap or by holding Escape | both are the clock left running, so one frame owes the whole wait; the Holomap only from the inventory, not from its key; staying longer lowers the result |
 | the game behaves oddly at unusual frame rates | which parts are animation-driven and which are time-driven, and that the split predicts arcs and jump windows changing shape |
 
 ## Could the original behaviour be preserved alongside fixes?
@@ -261,7 +327,7 @@ translated those to C++, and some translations were wrong. The clearest is #357,
 
 So `lba2-classic` faithfully records **what 2point21 released**, not **what retail did**. Where the
 two disagree, this fork has the better oracle: 81 of the original `.ASM` files are still in the
-tree and the equivalence suite runs them in CI on every push.
+tree and the equivalence suite runs them in CI on every PR.
 
 **That makes the delta two-directional, which is the useful finding.** Changes since the import
 fall into three buckets, not two:
@@ -299,7 +365,9 @@ actually be asking for.
 
 Everything above is behaviour somebody relies on. The input work planned in
 [plan/INPUT_PLAN.md](plan/INPUT_PLAN.md) records these as fixtures precisely so that they are
-pinned before anything moves. Two of them need care beyond that:
+pinned before anything moves. A fix to a bug listed here goes under Fix retail exploits
+([SOURCES/EXPLOITFIX.H](../SOURCES/EXPLOITFIX.H)), so that a run can have it back, and its section
+says so. Two need care beyond that:
 
 - The Aggressive-attack guard is an original bug. Removing it would look like a fix and would
   change combat for every existing run.

@@ -19,6 +19,7 @@
 
 #include <stddef.h>
 #include "AMBIANCE.H"
+#include "INPUT.H" /* MyKey */
 
 /* The on-disk record layout (S_CRED_OBJ_2_DISK), the size assertions, and
  * the parser itself all live in CREDITS_PARSE.{H,CPP} so tests/credits/ can

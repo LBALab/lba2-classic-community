@@ -6,7 +6,7 @@ How the cameras work inside the engine is in [CAMERA_INTERNALS.md](CAMERA_INTERN
 
 ## Switching it on
 
-- In the game: Options → Advanced options → Camera → **Outdoors: Auto** (it reads **Outdoors: Classic** when it is off).
+- In the game: Options → Advanced options → Camera → **Outdoors: Auto** (it reads **Outdoors: Original** when it is off).
 - In the console (`F12`): `cam_follow 1`, or `cam_follow 0` for the classic camera.
 - In `lba2.cfg`: `FollowCamera: 1`.
 
@@ -59,11 +59,10 @@ When a default changes, an `lba2.cfg` written by an earlier version moves to it 
 | `cam_scene_carry` | `FollowCamSceneCarry` | 1 | Starts behind Twinsen out of a building; keeps your angle between two outdoor scenes a script changes | the camera arrives to one side and swings round |
 | `cam_obstruct` | `FollowCamObstruct` | 1 | Tilts over scenery only while it is in the way | a steep tilt can stay after it is clear |
 | `cam_ground` | `FollowCamGround` | 1 | Rises over hills between the camera and Twinsen | a hill can hide him |
-| `cam_hd` | `FollowCamHDRecompose` | 1 | Reframes at tall resolutions | Twinsen small under a lot of sky |
 | `cam_world_anchor` | `FollowCamWorldAnchor` | 1 | Holds a direction in the world: Twinsen turns, the camera does not. With `cam_hold_angle 0` it comes back behind him as he walks, paced by `cam_world_return` (700) | the camera turns with Twinsen |
 | `cam_zone_anchor` | `FollowCamZoneAnchor` | 0 | **Experimental.** Inside a shot that fires once, holds the shot's angle as Twinsen turns | |
 
-`settings_before cam_` in the console switches off, at once, every behaviour added since the Auto camera first shipped: the rows from `cam_ease_ms` to `cam_obstruct`, `cam_world_anchor` and the experimental `cam_zone_anchor`. The finer tuning values (`cam_hd_*`, `cam_ground_clear`, `cam_obstruct_hurry`, `cam_manual_hold`, `cam_recenter_*`) are described in [CAMERA_INTERNALS.md](CAMERA_INTERNALS.md), and `help <name>` in the console explains any of them.
+`settings_before cam_` in the console switches off, at once, every behaviour added since the Auto camera first shipped: the rows from `cam_ease_ms` to `cam_obstruct`, `cam_world_anchor` and the experimental `cam_zone_anchor`. The finer tuning values (`cam_ground_clear`, `cam_obstruct_hurry`, `cam_manual_hold`, `cam_recenter_*`) are described in [CAMERA_INTERNALS.md](CAMERA_INTERNALS.md), and `help <name>` in the console explains any of them.
 
 A session recording carries the camera settings it was made with. A replay uses them for its length and then gives yours back.
 
@@ -71,7 +70,7 @@ A session recording carries the camera settings it was made with. A replay uses 
 
 Indoors the view is the original isometric one, and it moves only when Twinsen nears the edge of the screen. The **interior follow** is an experimental community addition, contributed by SIN, that keeps him in the middle instead: the room slides under him as he walks rather than jumping a brick at a time. Camera shots placed by the game's designers still hold their rooms, and the view glides into and out of them: over `cam_shot_blend_ms` at least, and longer when it has far to go, so it never moves much faster than Twinsen walks. A room opens on the view it keeps, without sliding. It works with either outdoor camera and is off by default.
 
-- In the game: Options → Advanced options → Camera → **Indoors: Follow** (it reads **Indoors: Classic** when it is off).
+- In the game: Options → Advanced options → Camera → **Indoors: Auto** (it reads **Indoors: Original** when it is off).
 - In the console (`F12`): `cam_interior 1`, or `cam_interior 0` for the original view.
 - In `lba2.cfg`: `FollowCameraInterior: 1`.
 

@@ -32,24 +32,40 @@ void MenuMouseApplyCursorSprite(void) {
     /* No-op: menus use the default BinGphMouse arrow set by InitMouse(). */
 }
 
+/* Menus are counted whether or not the mouse is on: the console can switch it with a menu
+   open, and a menu counted in but not out would leave the pointer over the game. */
 void MenuMouseAcquire(void) {
-    if (!FlagMenuMouse)
-        return;
     s_menuMouseRefCount++;
-    if (s_menuMouseRefCount == 1) {
+    if (FlagMenuMouse && s_menuMouseRefCount == 1) {
         ShowMouseAfterFirstMotion();
     }
 }
 
+static void HideMenuMouse(void) {
+    GameMenuMouseResetPress();
+    ShowMouse(false);
+    InitMouse();
+}
+
 void MenuMouseRelease(void) {
-    if (!FlagMenuMouse)
-        return;
     if (s_menuMouseRefCount > 0)
         s_menuMouseRefCount--;
-    if (s_menuMouseRefCount == 0) {
+    if (FlagMenuMouse && s_menuMouseRefCount == 0)
+        HideMenuMouse();
+}
+
+void MenuMouse_Changed(S32 on) {
+    if (s_menuMouseRefCount == 0)
+        return;
+    if (on) {
+        /* No menu read the wheel or the motion while the mouse was off: what it did then
+           must not land on the row under the cursor now. */
+        ConsumeMouseWheelY();
+        MouseConsumeMotionFlag();
         GameMenuMouseResetPress();
-        ShowMouse(false);
-        InitMouse();
+        ShowMouseAfterFirstMotion();
+    } else {
+        HideMenuMouse();
     }
 }
 
