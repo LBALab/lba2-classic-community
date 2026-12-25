@@ -128,9 +128,8 @@ extern void WriteGamepadConfig(void);
 //-------------------------------------------------------------------------
 /* One key setting of the config, by scancode or by name (KEY_NAMES.H). A value that
    is neither, or not below `limit`, is warned about and gives `def`, as an absent
-   one does. Written with both, the number first. */
+   one does. Both writers put the number first and the name in a comment. */
 extern U32 ReadConfigKey(const char *ident, U32 def, U32 limit);
-extern void WriteConfigKey(const char *ident, U32 key);
 //-------------------------------------------------------------------------
 
 #endif // INPUT_H
