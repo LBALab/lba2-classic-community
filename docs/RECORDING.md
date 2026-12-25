@@ -361,6 +361,15 @@ None of this moves the step *sequence*. Each of the three sites mints the same n
 whether the clock is held to real time or not, which is what makes pacing safe for a format that
 compares per-tick hashes: it spends wall time and changes no value the simulation reads.
 
+A step that runs late is repaid by the next ones coming early, which is what keeps a session at real
+time over sleeps that wake late and the odd slow frame. Only up to `PACE_GIVEUP_MS`, 32 ms: repaying
+is the game running fast, and what is owed is spent wherever the next steps are. A scene load runs
+right before a fade, so a load repaid in full leaves the fade nothing. Measured on the way into the
+Tavern, where the fade-in is 208 ms of game time, with the load slowed on purpose and a limit of
+1000 ms: 73 ms after a load that ran up 150 ms, and 4 ms after one that ran up 400, against 219 to
+223 ms with nothing owed (#850). Past the limit the time is given up: the game plays slow for as long
+as its frames take longer than a step, and at its own speed from the first one that does not (#722).
+
 Off unless a recording asks for it. A batch run under `--fixed-dt` wants the opposite, and
 outrunning real time is most of why the harness has the flag.
 
@@ -742,12 +751,14 @@ opens it. Two consequences, both found by replaying a real session and both now 
 
 - Its every-frame redraw was a second present, and under `--fixed-dt` every present past the first
   steps the virtual clock, so the game clock ran at double rate while the console was open. The
-  redraw is now marked as an overlay ([TIMING.md](TIMING.md)).
+  redraw is now marked as an overlay, and in play the frame's own present carries the console, so
+  there is no second one ([TIMING.md](TIMING.md)).
 - The keys typed into it were recorded as gameplay input, because the recorder samples upstream of
   where `SOURCES/INPUT.CPP` clears them. Typing `exit` put scancodes 8, 12, 23, 27 and 40 into the
   file, two of them bound to actions in that player's config, and a replay with no console open
   would have pressed them into the game. The recorder now records what gameplay is given, which is
-  nothing while the console is up.
+  nothing while the console is up, and nothing of a key held as it closes until that key comes up
+  (`GameKeys` in [SOURCES/INPUT.CPP](../SOURCES/INPUT.CPP)).
 
 - A command typed at the console is written where it ran, which is the input path, so it lands
   after the last poll of the tick and before that tick's own record. The reader expected commands
@@ -759,10 +770,10 @@ Recordings made before those fixes still diverge where the console was opened: t
 in the file, and no replay reproduces it.
 
 Worth knowing about the coverage: `--exec-at` writes a command straight after the tick record, so
-the automation fixture exercises the harness layout and not this one. The console layout cannot be
-produced headlessly, because the toggle is an SDL key event. It is covered by a real recorded
-session that opens the console, types, closes it and plays on, which replays with no mismatch and
-no clock drift.
+a fixture driven by it exercises the harness layout and not this one. The console layout comes from
+`key`, whose presses reach the console as key events:
+[test_console_close_keys.sh](../tests/automation/test_console_close_keys.sh) opens the console,
+types a command, runs it with Enter and plays on, and replays that with no mismatch.
 
 ### Where a replayed command runs
 
@@ -784,9 +795,9 @@ early, above `Timer_FixedDtAdvance` rather than below it. That is invisible to a
 spend clock -- `teleport actor 1`, `varcube 0 7` and `behaviour 2` all replay clean over 301 ticks
 with it -- and a modal sees it, because a modal's inner loop presents and every present is a step:
 `ui inventory` at tick 60 diverges at tick 61, `sim.carry` one 16 ms sub-step apart. A console
-command lands a whole tick late, which any verb that moves the digest can see. The console cannot be
-driven headlessly, so that half is measured through the control socket, which issues from the present
-path and writes into the same layout: `varcube 0 7` recorded at tick 155 ran at 156, and the digest
+command lands a whole tick late, which any verb that moves the digest can see. That half was
+measured through the control socket, which issues from the present path and writes into the same
+layout: `varcube 0 7` recorded at tick 155 ran at 156, and the digest
 failed at 155 -- the same verb that is clean in the other layout.
 
 `cube` sees neither, and that is the control that names the mechanism rather than merely agreeing

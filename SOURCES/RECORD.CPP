@@ -89,6 +89,7 @@
 #include "CONSOLE/CONSOLE.H"
 #include "DIRECTORIES.H"
 #include "DISTRIB.H"
+#include "INPUT.H" /* GameKeys */
 #include "INPUT_BINDINGS.H"
 #include "MENU_INPUT.H"
 #include "RECORD_FORMAT.H"
@@ -824,8 +825,8 @@ static S32 write_mode_lines(char *out, size_t n) {
 
 /* ---- record --------------------------------------------------------------- */
 
-static char s_armRecord[512];
-static char s_armReplay[512];
+static char s_armRecord[ADELINE_MAX_PATH];
+static char s_armReplay[ADELINE_MAX_PATH];
 /* Which of the two the flag asked for, rather than which of the two strings is not
    empty. The strings cannot answer it: an empty name is a name the recorder now picks
    for itself, so dispatching on `s_armRecord[0]` made `--record ""` arm the recorder and
@@ -861,10 +862,10 @@ static const char *expand_home(const char *path, char *buf, size_t n) {
  * It cannot pick the wrong one, because it only applies where the folder has nothing.
  *
  * `n` is the size of `buf`, and is passed on rather than assumed: every caller here
- * hands over more than GetRecordingsPath will write, and the first one that does not
+ * hands over all that GetRecordingsPath will write, and the first one that does not
  * should get a short path rather than a smashed stack. */
 static const char *rec_resolve(const char *path, char *buf, size_t n, int forWrite) {
-    char home[512];
+    char home[ADELINE_MAX_PATH];
     char here[ADELINE_MAX_PATH];
 
     path = expand_home(path, home, sizeof home);
@@ -1446,7 +1447,7 @@ static void record_reload_landed(void) {
    getting here: re-saving it now would name a file the replay never loads, and the
    state a replay has to reach is the one this run reached from the file it took. */
 static int record_begin(const char *path, int haveSnapshot) {
-    char buf[512];
+    char buf[ADELINE_MAX_PATH];
     if (s_recording || s_replaying)
         return 0;
     path = rec_resolve(path, buf, sizeof buf, 1);
@@ -1610,7 +1611,7 @@ static int record_begin(const char *path, int haveSnapshot) {
 }
 
 int Record_Start(const char *path, int verbose) {
-    char buf[512];
+    char buf[ADELINE_MAX_PATH];
     char snap[ADELINE_MAX_PATH];
     char named[ADELINE_MAX_PATH];
 
@@ -1959,6 +1960,7 @@ int Record_Stop(void) {
 static void record_poll(void) {
     U8 flags = 0;
     U16 changed[TABKEYS_NUM_KEYS];
+    U8 keys[TABKEYS_NUM_KEYS];
     U16 nchg = 0;
     U16 i;
     U32 src = Timer_ClockSource();
@@ -1975,13 +1977,13 @@ static void record_poll(void) {
        keystrokes of whatever was typed at the console, and a replay -- which has no
        console open to swallow them -- presses them into the game. Measured on a real
        session: typing `exit` and Return went into the file as scancodes 8, 12, 23, 27 and
-       40, two of them bound to actions in that player's own config. */
+       40, two of them bound to actions in that player's own config. The Return outlives the
+       console, held a moment after the command it ran closed it, and is left out too. */
     mute = Console_IsOpen();
-    key = mute ? 0 : Key;
+    key = GameKeys(keys);
 
     for (i = 0; i < TABKEYS_NUM_KEYS; i++) {
-        U8 v = mute ? (U8)0 : TabKeys[i];
-        if (v != s_prevKeys[i]) {
+        if (keys[i] != s_prevKeys[i]) {
             changed[nchg++] = i;
         }
     }
@@ -2059,7 +2061,7 @@ static void record_poll(void) {
             fprintf(stderr, "[rec] warning: %u key changes in one poll, truncated\n", nchg);
         for (i = 0; i < nchg && i < 255; i++) {
             put16(changed[i]);
-            put8(mute ? (U8)0 : TabKeys[changed[i]]);
+            put8(keys[changed[i]]);
         }
     }
     if (flags & 0x02)
@@ -2081,10 +2083,7 @@ static void record_poll(void) {
     if (flags == 0)
         s_quietPolls++;
 
-    if (mute)
-        memset(s_prevKeys, 0, sizeof s_prevKeys);
-    else
-        memcpy(s_prevKeys, TabKeys, sizeof s_prevKeys);
+    memcpy(s_prevKeys, keys, sizeof s_prevKeys);
     s_prevKey = key;
     s_prevSrcDelta = delta;
     s_prevSrc = src;
@@ -2891,7 +2890,7 @@ static void replay_begin(void) {
 
 int Record_Play(const char *path) {
     char line[640]; /* a binding table is one line and does not fit in 256 */
-    char buf[512];
+    char buf[ADELINE_MAX_PATH];
     char newest[ADELINE_MAX_PATH];
 
     if (s_recording || s_replaying)
@@ -3911,7 +3910,7 @@ int Record_IsRecording(void) { return s_recording; }
    containers. Measures what it would give on a recording's payload rather than
    guessing, and leaves the file alone. */
 unsigned long Record_Squeeze(const char *path) {
-    char pbuf[512];
+    char pbuf[ADELINE_MAX_PATH];
     FILE *f;
     path = rec_resolve(path, pbuf, sizeof pbuf, 0);
     f = fopen(path, "rb");
@@ -4032,7 +4031,7 @@ void Record_Report(const char *path) {
 
     /* Read the header of a recording and name every line that differs from this run. */
     {
-        char pbuf[512];
+        char pbuf[ADELINE_MAX_PATH];
         FILE *f;
         char line[640];
         /* Sized against the buffer the header is built in rather than a round number:

@@ -18,6 +18,8 @@ U8 TabKeys[TABKEYS_NUM_KEYS];
 int TestConsoleOpen = 0;
 int TestConsoleSuppress = 0;
 S32 TestTouchGameplay = 0;
+int TestPresents = 0;
+int TestStaticBoxes = 0;
 bool AppActive = true;
 
 // --- Screen geometry the console's forced present reads ---------------------
@@ -25,13 +27,14 @@ U32 ModeDesiredX = 640;
 U32 ModeDesiredY = 480;
 
 extern "C" {
-void BoxStaticAdd(S32, S32, S32, S32) {}
-void BoxUpdate(void) {}
+void BoxStaticAdd(S32, S32, S32, S32) { TestStaticBoxes++; }
+void BoxUpdate(void) { TestPresents++; }
 int Console_IsOpen(void) { return TestConsoleOpen; }
 void Console_Update(void) {}
 int Console_GetToggleScancode(void) { return 0; }
 void Console_Pressed(int) {}
 int Console_ShouldSuppressInputThisFrame(void) { return TestConsoleSuppress; }
+int Console_InputIsolated(void) { return TestConsoleOpen || TestConsoleSuppress; }
 
 void GetJoys(U32 *) {}
 void TouchInput_SetGameplay(S32 gameplay) { TestTouchGameplay = gameplay; }

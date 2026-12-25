@@ -121,7 +121,8 @@ When DEBUG_TOOLS is enabled, the game may display:
 
 ### Screenshots not saving
 
-If F9 screenshots are not being saved, check:
+If F9 screenshots are not being saved, the line over the game reads `Could not write to` and the
+file's path instead of `Saving Screen into`, and `adeline.log` says it too. Check:
 1. The `save/shoot/` directory exists and is writable
 2. File permissions on your user data directory
 

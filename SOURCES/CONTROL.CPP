@@ -93,6 +93,10 @@ static int s_autoexec_done = 0;
    never ran, so the run must not pass. */
 static int s_scripts_refused = 0;
 
+/* Pictures asked for that are not on disk, and the first of them. */
+static int s_shots_missing = 0;
+static char s_shot_missing[ADELINE_MAX_PATH];
+
 /* The attract/demo reel: the menu enters it at cube 193 (GAMEMENU.CPP) and the authored
    demo copies run to 221 (docs/SCENES.md). Used only to warn that --demo is a no-op
    elsewhere, so an off-by-one here costs a spurious warning, not behaviour. */
@@ -412,6 +416,12 @@ void Control_ParseArgs(int *argc, char *argv[]) {
             continue;
         }
         if (!strcmp(a, "--screenshot") && has_val) {
+            if (strlen(argv[read + 1]) >= sizeof(s_shot_path)) {
+                /* Cut short it names another file, most likely one with no extension. */
+                fprintf(stderr, "[control] --screenshot: the path is %lu characters, at most %lu\n",
+                        (unsigned long)strlen(argv[read + 1]), (unsigned long)(sizeof(s_shot_path) - 1));
+                exit(2);
+            }
             copy_arg(s_shot_path, sizeof(s_shot_path), argv[read + 1]);
             s_have_shot = 1;
             s_active = 1;
@@ -1507,8 +1517,10 @@ int Control_ScreenshotWindow(const char *path) {
     U32 *shown = (U32 *)malloc(w * h * sizeof(U32));
     const int ok = shown && GpuRenderer_ReadbackWindow(shown, w, h);
     if (ok) {
-        SavePNGRGB((char *)path, shown, (S32)w, (S32)h);
-        Log_Info("[control] %s: saved what the window showed", path);
+        const S32 saved = SavePNGRGB((char *)path, shown, (S32)w, (S32)h);
+        Control_NoteScreenshot(path, saved);
+        if (saved)
+            Log_Info("[control] %s: saved what the window showed", path);
     }
     free(shown);
     return ok;
@@ -1558,6 +1570,48 @@ void Control_FramedumpPresented(void) {
     free(shown);
 }
 
+void Control_NoteScreenshot(const char *path, S32 saved) {
+    if (!saved && s_shots_missing++ == 0)
+        snprintf(s_shot_missing, sizeof(s_shot_missing), "%s", path);
+}
+
+void Control_TakePendingScreenshot(void) {
+    char path[ADELINE_MAX_PATH];
+    int isPng = 0;
+    if (!Console_HasPendingScreenshot(path, sizeof(path), &isPng) || !isPng)
+        return;
+    Console_ClearPendingScreenshot();
+    Control_ScreenshotTo(path);
+}
+
+static void control_screenshot_lost(const char *path, const char *why) {
+    LogPrintf("Error: Failed to save screenshot to %s (%s)\n", path, why);
+    Control_NoteScreenshot(path, FALSE);
+}
+
+void Control_DropPendingScreenshot(const char *why) {
+    char path[ADELINE_MAX_PATH];
+    if (!Console_HasPendingScreenshot(path, sizeof(path), NULL))
+        return;
+    Console_ClearPendingScreenshot();
+    control_screenshot_lost(path, why);
+}
+
+int Control_ScreenshotsMissing(void) {
+    if (control_in_play())
+        Control_TakePendingScreenshot();
+    Control_DropPendingScreenshot("the run ended first");
+    /* `exit` before the tick budget is spent never gets to --screenshot's. */
+    if (s_have_shot && !s_finalized)
+        control_screenshot_lost(s_shot_path, "the run ended first");
+    if (!s_active || s_shots_missing == 0)
+        return 0;
+    fprintf(stderr, "[control] %d screenshot(s) asked for and not written, the first %s\n",
+            s_shots_missing, s_shot_missing);
+    fflush(stderr);
+    return s_shots_missing;
+}
+
 void Control_ScreenshotTo(const char *path) {
     /* Capture the frame the player sees. On software that is Log (the
        presented buffer). Under a GPU backend the window shows the offscreen
@@ -1599,7 +1653,7 @@ void Control_ScreenshotFrom(const char *path, const U8 *pixels, U32 width, U32 h
                         }
                     }
                 }
-                SavePNGRGB((char *)path, composed, (S32)w, (S32)h);
+                Control_NoteScreenshot(path, SavePNGRGB((char *)path, composed, (S32)w, (S32)h));
                 free(composed);
                 free(presented);
                 return;
@@ -1613,12 +1667,12 @@ void Control_ScreenshotFrom(const char *path, const U8 *pixels, U32 width, U32 h
         U32 *shown = (U32 *)malloc(w * h * sizeof(U32));
         if (shown) {
             FrameInColour(shown, (U8 *)pixels, w, h, (const U8 *)PtrPal);
-            SavePNGRGB((char *)path, shown, (S32)w, (S32)h);
+            Control_NoteScreenshot(path, SavePNGRGB((char *)path, shown, (S32)w, (S32)h));
             free(shown);
             return;
         }
     }
-    SavePNG((char *)path, (void *)pixels, (S32)w, (S32)h, PtrPal);
+    Control_NoteScreenshot(path, SavePNG((char *)path, (void *)pixels, (S32)w, (S32)h, PtrPal));
 }
 
 void Control_ClearCaptureTarget(void) {
@@ -1654,6 +1708,8 @@ static void control_capture(void) {
 }
 
 static void control_finalize(void) {
+    /* One asked for on this very tick: the run ends before MainLoop gets to it. */
+    Control_TakePendingScreenshot();
     control_capture();
 
     /* The tick budget is spent, so the hook that polls the socket is about to stop
@@ -1665,10 +1721,13 @@ static void control_finalize(void) {
            asked for, so it must not pass for a clean run. This is where an --exit run ends,
            so the check belongs here as well as on main()'s natural-end path. */
         int unfired = Control_UnfiredExecAt();
+        int missing = Control_ScreenshotsMissing();
 
         fflush(stdout);
-        TheEnd(unfired > 0 ? PROGRAM_FAIL : PROGRAM_OK,
-               unfired > 0 ? "control: a command from the command line never ran" : "");
+        TheEnd(unfired > 0 || missing > 0 ? PROGRAM_FAIL : PROGRAM_OK,
+               unfired > 0   ? "control: a command from the command line never ran"
+               : missing > 0 ? "control: a screenshot was not written"
+                             : "");
     }
     /* Not exiting: stop mirroring console output (the game keeps running and would
        otherwise echo every later console line), disarm, and hand control back. */
@@ -1724,6 +1783,7 @@ void Control_End(void) {
             fprintf(stderr, "[control] no --dump-state or --screenshot written: they would "
                             "describe the state the menu opened in.\n");
         fflush(stderr);
+        s_finalized = 1; /* settled, and said: Control_ScreenshotsMissing does not count it */
         return;
     }
 
@@ -2441,6 +2501,30 @@ static void control_boot_idle_check(void) {
     }
 }
 
+/* The console reads key events rather than the table the holds are written to, so a press
+   goes to it as the keyboard's would: the key, then the character it types. Not in a replay,
+   whose `key` commands run again beside the console commands those presses typed. */
+static void control_key_to_console(U32 sc) {
+    PlatformEvent event;
+    char typed[2] = {0, 0};
+    U32 character;
+
+    if (sc >= PLATFORM_SCANCODE_COUNT || Record_IsReplaying())
+        return;
+    memset(&event, 0, sizeof event);
+    event.type = PLATFORM_EVENT_KEY_DOWN;
+    event.key.scancode = (S32)sc;
+    if (!Console_FeedEvent(&event))
+        return;
+    character = g_platform.input.keycode((S32)sc, PLATFORM_KMOD_NONE);
+    if (character < 32 || character >= 127)
+        return;
+    typed[0] = (char)character;
+    event.type = PLATFORM_EVENT_TEXT_INPUT;
+    event.text.text = typed;
+    Console_FeedEvent(&event);
+}
+
 /* Strong override of the weak hook in LIB386/SYSTEM/KEYBOARD.CPP. Runs inside
    UpdateKeyboardState, after it has rebuilt TabKeys[0..255] from SDL and after
    GetJoys has written the joystick tail, and before GetInput's CheckKey scan. */
@@ -2478,6 +2562,8 @@ extern "C" void ApplyHarnessKeys(void) {
             continue;
 
         control_key_poke(sc, 1);
+        if (s_key_poll == s_key_holds[i].start)
+            control_key_to_console(sc);
 
         /* UpdateKeyboardState takes the first held scancode into Key, which MyGetInput
            passes to MyKey; mirror that so the MyKey == K_ESC paths see an injected Esc.
