@@ -319,4 +319,9 @@ extern const T_SETTING *FollowCam_Settings(S32 *count);
 extern void FollowCam_RegisterCvars(void);
 extern void FollowCam_RegisterCommands(void);
 
+/* The i-th of the values the Auto camera keeps between frames that a savegame does not hold
+ * and a load does not set, or NULL past the last. The first frame after a load is eased from
+ * them, so a session recording carries them (CONTROL.CPP, `state.camera`). */
+extern S32 *FollowCam_UnsavedState(S32 i);
+
 #endif /* FOLLOWCAM_H */

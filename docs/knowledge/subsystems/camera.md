@@ -57,6 +57,7 @@ Distilled from [docs/CAMERA_INTERNALS.md](../../CAMERA_INTERNALS.md), which stay
 | Contract | Statement |
 |---|---|
 | Opt-in | `FollowCamera` (cfg) / `cam_follow` (console) is 0 by default. With it off every exterior frame is the classic camera's; the later switches act only while it is on.[^player] |
+| A recording carries what a load leaves | A value the Auto camera keeps from one frame to the next, which a load neither restores nor resets, is in `FollowCamUnsaved`; one that is not makes a recording's view differ from its own replay. A recording holds the list by position, so a new value goes at its end.[^followcam] |
 | Off is before | With every switch whose row says `SETTING_BEFORE(v)` set to `v` (the console's `settings_before cam_`), the camera's state matches the build without those behaviours frame for frame. Each behaviour's pull request measured this against main over several scenarios, and the fixtures start from it.[^settings][^testing] |
 | Where the update runs | `UpdateFollowCameraExt` runs inside the fixed simulation step and only outside a camera zone's frame, a cutscene and an interior, so a per-update share is frame-rate independent with the step on, and a frame without the update is a gap the clock-paced eases treat as no time at all.[^perso][^followcam] |
 | Cuts | Center camera, every `CameraCenter(1)` and `(2)`, the quarter-turn key, a scene change, a building, a cutscene and a load are cuts: `FollowCamSyncTarget` restarts the eases and ends a blend, and a blend never runs across one.[^followcam] |

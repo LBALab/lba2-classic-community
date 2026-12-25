@@ -9,6 +9,9 @@
 #   OUT_HDR           — path to write generated header (build/VERSION_GENERATED.h)
 #   GIT_EXECUTABLE    — full path to `git`, or empty if not found
 #
+# And from the environment:
+#   LBA2_BUILD_COMMIT — the commit, for a tree git cannot name one for
+#
 # Source of truth: the `VERSION` file at the repo root (Plan C — checked-in
 # canonical value). Git is used only to mark a dirty working tree, so:
 #
@@ -53,7 +56,11 @@ if(GIT_EXECUTABLE AND EXISTS "${SOURCE_DIR}/.git")
 endif()
 
 # The commit the build came from, so a log or crash report names the exact source
-# even when every rolling build carries the same VERSION. "unknown" without git.
+# even when every rolling build carries the same VERSION. Git's answer comes first;
+# without one (no .git, no git, a .git that git refuses to read) the builder can name
+# the commit in LBA2_BUILD_COMMIT, abbreviated here to the same length. An explicit
+# variable rather than CI's own GITHUB_SHA: in somebody else's workflow that names
+# their repository's commit. "unknown" when neither gives one.
 set(_commit "unknown")
 if(GIT_EXECUTABLE AND EXISTS "${SOURCE_DIR}/.git")
     execute_process(
@@ -67,6 +74,9 @@ if(GIT_EXECUTABLE AND EXISTS "${SOURCE_DIR}/.git")
     if(_git_commit_rc EQUAL 0 AND NOT _git_commit STREQUAL "")
         set(_commit "${_git_commit}")
     endif()
+endif()
+if(_commit STREQUAL "unknown" AND "$ENV{LBA2_BUILD_COMMIT}" MATCHES "^[0-9a-f]+$")
+    string(SUBSTRING "$ENV{LBA2_BUILD_COMMIT}" 0 12 _commit)
 endif()
 
 # Header content. C++98-clean: plain #defines.

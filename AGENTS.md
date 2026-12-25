@@ -23,7 +23,7 @@ The project's principles, each with why it holds and what follows, are in
 - Never point a user-facing string at the repo: no `docs/*.md`, no source paths, no issue numbers. Point at `README.txt` (it ships) or, better, say the thing itself. See [CODESTYLE.md "Strings a player reads"](CODESTYLE.md#strings-a-player-reads).
 - Never leak the session into a comment. Comments state the constraint or intent that outlives the merge, in the present tense, as if the code had always looked this way. No "used to", no "the old code assumed", no narrating the change you just made or the evidence that motivated it: that belongs in the commit message and the PR body, which is where a reader goes looking for it. Stripping the story must not strip the *why*, so keep the invariant, the hazard, or the non-obvious coupling the code can't show on its own. Bad: `/* a spelling that used to work would now be rejected */`. Good: `/* RES_DISCOVERY parses these with strcasecmp, so the validator must too, or it would reject a spelling that parser accepts. */`
 - Never remove French comments or ASCII art
-- Never add `__asm__` / inline x86 in LIB386 C++ files
+- Never add `__asm__` / inline x86 in LIB386 C++ files. Compiler intrinsics are allowed in one place, `LIB386/H/POLYGON/POLYREAL.H`, which has a portable branch beside them
 - Never change gameplay, timing, or feel without explicit approval
 - Never assume platform; never add unapproved dependencies
 - Never "modernize" C++98 to C++11+ in game code (tests may use newer)
