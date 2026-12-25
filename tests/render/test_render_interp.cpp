@@ -1,4 +1,4 @@
-/* Render-interpolation core (issue #412, docs/RENDER_INTERP_PLAN.md Phase 1).
+/* Render-interpolation core (issue #412, docs/plan/RENDER_INTERP_PLAN.md Phase 1).
  *
  * Render_LerpCoord draws a world coordinate between the previous and current sim-step positions by a
  * banked-time fraction, so held movement is smooth on a display faster than the ~60 Hz sim. The two
@@ -43,6 +43,18 @@ static void test_lerp_off_and_bounds(void) {
     ASSERT_EQ_INT(2000, Render_LerpCoord(1000, 2000, 99, 16)); /* num past den -> cur */
 }
 
+/* An angle goes the shortest way round, over the 0/4095 seam too, and keeps its ends as given. */
+static void test_lerp_angle(void) {
+    ASSERT_EQ_INT(150, Render_LerpAngle(100, 200, 8, 16));
+    ASSERT_EQ_INT(150, Render_LerpAngle(200, 100, 8, 16));
+    ASSERT_EQ_INT(0, Render_LerpAngle(4000, 96, 8, 16));    /* up over the seam */
+    ASSERT_EQ_INT(0, Render_LerpAngle(96, 4000, 8, 16));    /* down over it */
+    ASSERT_EQ_INT(4048, Render_LerpAngle(4000, 96, 4, 16)); /* a quarter of 192 */
+    ASSERT_EQ_INT(-10, Render_LerpAngle(-10, 20, 0, 16));   /* the ends are not wrapped */
+    ASSERT_EQ_INT(4100, Render_LerpAngle(4000, 4100, 16, 16));
+    ASSERT_EQ_INT(4100, Render_LerpAngle(4000, 4100, 3, 0)); /* off */
+}
+
 /* Banked fraction numerator sweeps [0, dt] and clamps at the boundary. */
 static void test_interp_num_sweep(void) {
     ASSERT_EQ_UINT(0u, Render_InterpNum(1000, 1000, 16));  /* just stepped */
@@ -62,6 +74,7 @@ int main(void) {
     RUN_TEST(test_lerp_midpoint_and_fractions);
     RUN_TEST(test_lerp_no_overflow_large_span);
     RUN_TEST(test_lerp_off_and_bounds);
+    RUN_TEST(test_lerp_angle);
     RUN_TEST(test_interp_num_sweep);
     RUN_TEST(test_interp_num_off_and_backwards);
     TEST_SUMMARY();
