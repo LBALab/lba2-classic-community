@@ -100,7 +100,7 @@ set ask_overwrite=Off
 cfg AskBeforeOverwriting: 1 -> 0
 cfg RetailFixes: 1 -> 0
 # More options
-rows cam_recenter_delay,cam_recenter_drift,cam_scene_carry,cam_zone_skip,cam_obstruct,cam_obstruct_hurry,cam_ground,cam_ground_clear,cam_manual_hold,cam_hold_angle,cam_zone_return,cam_zone_anchor,cam_zone_height,cam_world_anchor,cam_world_return,cam_ease_ms,cam_target_ms,cam_shot_blend_ms,mouse_confine,cam_mouse,cam_mouse_drag,cam_mouse_x,cam_mouse_y,cam_mouse_invert_x,cam_mouse_invert,cam_mouse_div,cam_smooth,cam_glide,pad_deadzone,cam_stick_analog,cam_stick_x,cam_stick_y,cam_stick_invert_x,cam_stick_invert,cam_stick_max_x,cam_stick_max_y,gfx_renderer,gpu_texfilter,quality,gpuscene,gfx_fov,gfx_iso_view,gfx_picture_size,snd_cd,scene_keep,scene_keep_indoors,fix_retail,fix_found_obj_walk,fix_terrain_seams,fix_penguin_pickups,fix_wannies_clover,fix_shared_clover,fix_jetpack_turn,fix_bazaar_holomap,fix_exploits
+rows cam_recenter_delay,cam_recenter_drift,cam_scene_carry,cam_zone_skip,cam_obstruct,cam_obstruct_hurry,cam_ground,cam_ground_clear,cam_manual_hold,cam_hold_angle,cam_zone_return,cam_zone_anchor,cam_zone_height,cam_world_anchor,cam_world_return,cam_ease_ms,cam_target_ms,cam_shot_blend_ms,mouse_confine,cam_mouse,cam_mouse_drag,cam_mouse_x,cam_mouse_y,cam_mouse_invert_x,cam_mouse_invert,cam_mouse_div,cam_smooth,cam_glide,pad_deadzone,cam_stick_analog,cam_stick_x,cam_stick_y,cam_stick_invert_x,cam_stick_invert,cam_stick_max_x,cam_stick_max_y,gfx_renderer,gpu_texfilter,quality,gpuscene,gfx_fov,gfx_iso_view,gfx_picture_size,snd_cd,scene_keep,scene_keep_indoors,jetpack_hover,fix_retail,fix_found_obj_walk,fix_terrain_seams,fix_penguin_pickups,fix_wannies_clover,fix_shared_clover,fix_jetpack_turn,fix_bazaar_holomap,fix_exploits
 ## right
 set cam_recenter_delay=65
 set cam_recenter_drift=25
@@ -150,6 +150,7 @@ set gfx_picture_size=Original size
 set snd_cd=74
 set scene_keep=1
 set scene_keep_indoors=On
+set jetpack_hover=On
 set fix_retail=No
 set fix_found_obj_walk=Off
 set fix_terrain_seams=Off
@@ -191,6 +192,7 @@ cfg GamepadDeadzone: 8000 -> 8500
 cfg GpuScene: 0 -> 1
 cfg GpuTexFilter: 1 -> 0
 cfg InteriorView: 1 -> 2
+cfg JetpackHover: 0 -> 1
 cfg ManualCameraSmoothing: 2 -> 3
 cfg MouseCamera: 1 -> 0
 cfg MouseCameraDivisor: 4 -> 5
@@ -260,6 +262,7 @@ set gfx_iso_view=0
 set gfx_picture_size=Original size
 set snd_cd=58
 set scene_keep_indoors=On
+set jetpack_hover=On
 set fix_retail=No
 set fix_found_obj_walk=Off
 set fix_terrain_seams=Off
@@ -302,6 +305,7 @@ cfg GamepadDeadzone: 8000 -> 7500
 cfg GpuScene: 0 -> 1
 cfg GpuTexFilter: 1 -> 0
 cfg InteriorView: 1 -> 0
+cfg JetpackHover: 0 -> 1
 cfg ManualCameraSmoothing: 2 -> 1
 cfg MouseCamera: 1 -> 0
 cfg MouseCameraDivisor: 4 -> 3

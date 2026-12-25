@@ -16,6 +16,7 @@
 #include "../DISTRIB.H"
 #include "../EXPLOITFIX.H"          // fix_exploits
 #include "../FOLLOWCAM.H"           // cam_* cvars and the camtrace toggle
+#include "../JETHOVER.H"            // jetpack_hover
 #include "../OPTIONS/OPTIONS_RUN.H" // Options_RegisterCommands (menutrace)
 #include "../PLAYACF.H"
 #include "../RETAILFIX.H" // fix_* cvars
@@ -3169,6 +3170,7 @@ void Console_RegisterAll(void) {
     FollowCam_RegisterCvars();
     RetailFix_RegisterCvars();
     SceneKeep_RegisterCvars();
+    JetHover_RegisterCvars();
     ExploitFix_RegisterCvars();
     ConfigFile_RegisterCvars();
     Audio_RegisterCvars();
