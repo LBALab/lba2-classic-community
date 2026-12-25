@@ -6197,7 +6197,7 @@ startaffscene:
 #ifdef ENABLE_POLY_RECORDING
     // Polygon call recording (Alt+F9) — start recording before ANY rendering
     // (terrain + objects). Must be before RefreshGrille/DrawAnimatedPolys.
-    static char polyrec_pending_name[256] = {0};
+    static char polyrec_pending_name[ADELINE_MAX_PATH] = {0};
     if (SnapshotRequested) {
         static int polyrec_counter = 0;
         if (SnapshotName && SnapshotName[0]) {
