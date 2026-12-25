@@ -210,6 +210,7 @@ dormant: `COPY`, `DEC`, `DEC_XCF`, `HERCUL_A`, `KEYB`.
 | `GAMEMENU_MOUSE`, `AUDIO_BALANCE`, `EXIT_SCREEN`, `FOLLOWCAM_CFG` | platform | live | QoL / port features |
 | `SAVEGAME_LOAD_BOUNDS`, `SAVENAME_VALIDATION` | platform | live | Save-path hardening |
 | `BUILD_INFO`, `EMBEDDED_CFG_WRITE` | platform | live | Build metadata / embedded default config |
+| `GAMEPROFILE`, `LBA1BODY`, `BODYVIEW` | engine | live | Which game's files a run reads / LBA1's bodies, built for the renderer at load / a picture of one |
 
 ### Dormant register (present in tree, not in the shipping binary)
 

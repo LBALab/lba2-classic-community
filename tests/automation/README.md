@@ -100,6 +100,7 @@ suite still passes, since CI cannot say so.
 | [test_jetpack_descent_turn.sh](test_jetpack_descent_turn.sh) | medium | The Super Jetpack must turn while it comes down from a height to its float level (#748). | - |
 | [test_jump_hold_repress.sh](test_jump_hold_repress.sh) | small | A jump survives Up being held through it, and ends on the frame Up is re-pressed. | - |
 | [test_jump_takeoff_foot.sh](test_jump_takeoff_foot.sh) | small | The running jump takes off from whichever foot is down, and the press frame decides which. | - |
+| [test_lba1_body.sh](test_lba1_body.sh) | medium | `--game lba1 --body <n>`: every body of an LBA1 install loads and draws, and what can't be is refused with a reason instead of crashing or booting LBA2. | - |
 | [test_load.sh](test_load.sh) | small | --load: restore a save before the loop, then advance and dump. | save fixture |
 | [test_melee_throttle.sh](test_melee_throttle.sh) | small | The fixed-timestep throttle must not drop the hero's melee press EDGE (#407 case 1). | - |
 | [test_menu_advanced.sh](test_menu_advanced.sh) | medium | The new menu's Advanced and reset page (SOURCES/OPTIONS/, docs/plan/MENU_PLAN.md M2), walked by its keys from play. | - |

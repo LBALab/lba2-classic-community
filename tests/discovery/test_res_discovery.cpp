@@ -410,6 +410,40 @@ static bool test_game_data_in_a_long_folder() {
 }
 
 /**
+ * Another game's folder is known by another file. Each marker finds its own folder and not the
+ * other game's: an LBA1 folder named without --game lba1 is refused, not booted.
+ */
+static bool test_marker_of_another_game() {
+    const char *own = Directories_GetResMarker();
+    char lba2[ADELINE_MAX_PATH];
+    char lba1[ADELINE_MAX_PATH];
+    if (!make_temp_dir(lba2, sizeof(lba2), "two") || !make_temp_dir(lba1, sizeof(lba1), "one")) {
+        return false;
+    }
+    create_marker_hqr(lba2);
+    const bool before = IsValidResourceDir(lba2) && !IsValidResourceDir(lba1);
+
+    Directories_SetResMarker("FILE3D.HQR");
+    create_marker_hqr(lba1);
+    const bool named = !strcmp(Directories_GetResMarker(), "FILE3D.HQR");
+    const bool other = IsValidResourceDir(lba1) && !IsValidResourceDir(lba2);
+
+    Directories_SetResMarker(own);
+    const bool after = IsValidResourceDir(lba2) && !IsValidResourceDir(lba1);
+
+    unlink_portable((std::string(lba2) + "/" + own).c_str());
+    unlink_portable((std::string(lba1) + "/FILE3D.HQR").c_str());
+    rmdir_portable(lba2);
+    rmdir_portable(lba1);
+    if (!before || !named || !other || !after) {
+        fprintf(stderr, "test_marker_of_another_game: LBA2's %d, LBA1's %d %d, LBA2's again %d\n",
+                before, named, other, after);
+        return false;
+    }
+    return true;
+}
+
+/**
  * Simulates: clone at parent/repo_clone, retail at parent/RetailGame/lba2.hqr.
  * Discovery scans siblings of parent(repo_clone) and finds RetailGame.
  *
@@ -2346,6 +2380,9 @@ int main() {
         failed++;
     }
     if (!test_game_data_in_a_long_folder()) {
+        failed++;
+    }
+    if (!test_marker_of_another_game()) {
         failed++;
     }
     if (!test_embedded_cfg_write()) {

@@ -195,7 +195,8 @@ Against that, today's `main()` is three separate things:
 
 The first and third can move without anyone deciding who owns the entry point. The second must
 not: [LBA1_PORT_PLAN.md](LBA1_PORT_PLAN.md) section 5 calls `GameId`/`GameProfile` the keystone
-and the one dispatch point that selects per-game asset loading, and says it does not exist yet. A
+and the one dispatch point that selects per-game asset loading. It holds only what LBA1's bodies need
+so far (`SOURCES/GAMEPROFILE.H`), and nothing LBA2 loads goes through it. A
 boot module hardcoding LBA2's asset list would be building the wrong side of that seam.
 
 Inverting control needs an interface that is not there either: the only "run the game" entry

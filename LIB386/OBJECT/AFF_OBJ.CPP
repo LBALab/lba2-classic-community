@@ -19,9 +19,6 @@
 #include <math.h>
 #include <SYSTEM/DEBUG_TRACES.H>
 
-#define MAX_NB_POINTS 550
-#define MAX_NB_POLYS 550
-#define MAX_NB_GROUPES 30
 #define SIZE_MATRICE (sizeof(S16) * 15)
 #define W_NORM (1 << 30)
 
@@ -1498,6 +1495,12 @@ S32 EntityCreation(T_BODY_HEADER *body) {
             if (z < BodyNearZ)
                 BodyNearZ = z;
         }
+    }
+
+    if ((body->Info & MASK_OBJECT_SORT_HEIGHT) && TypeProj != TYPE_3D) {
+        // ProjectListIso leaves (X + Z) >> 1 in Z: LBA1 sorts by X + Y + Z
+        for (S32 i = 0; i < body->NbPoints; i++)
+            Obj_ListRotatedPoints[i].Z = (S16)(Obj_ListRotatedPoints[i].Z + (Obj_ListRotatedPoints[i].Y >> 1));
     }
 
     // *****************

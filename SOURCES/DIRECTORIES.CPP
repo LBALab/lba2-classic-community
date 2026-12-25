@@ -97,6 +97,8 @@ static char directoriesUnwritableRoot[ADELINE_MAX_PATH] = "";
 static char directoriesMigratedFrom[ADELINE_MAX_PATH] = "";
 static char directoriesRivalUserDir[ADELINE_MAX_PATH] = "";
 static bool directoriesMigrationPartial = false;
+/* The file that says a folder holds the game's data. */
+static const char *directoriesResMarker = FILE_VALID_RES_DIR;
 
 // --- Private functions -------------------------------------------------------
 /**
@@ -300,7 +302,7 @@ bool IsValidResourceDir(const char *path) {
     }
 
     // Check if path contain required file
-    return Discover(NULL, 0, path, FILE_VALID_RES_DIR);
+    return Discover(NULL, 0, path, directoriesResMarker);
 }
 
 bool IsValidResourceDirOrImage(const char *path) {
@@ -319,10 +321,12 @@ bool IsValidResourceDirOrImage(const char *path) {
     // directory walk is enough to hang a CI runner whose build tree happens to
     // sit in the path. Callers on the speculative side must stay on the cheap
     // check above.
-    return DiscImage_DirHoldsMarker(path, FILE_VALID_RES_DIR);
+    return DiscImage_DirHoldsMarker(path, directoriesResMarker);
 }
 
-const char *Directories_GetResMarker(void) { return FILE_VALID_RES_DIR; }
+const char *Directories_GetResMarker(void) { return directoriesResMarker; }
+
+void Directories_SetResMarker(const char *marker) { directoriesResMarker = marker; }
 
 bool Directories_IsUnderResDir(const char *path) {
     // Every Get*Path under the resource tree is built by appending to

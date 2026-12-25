@@ -114,10 +114,67 @@ LBA1 / Time Commando (16-bit):           LBA2 (32-bit):
 
 The widening from 16-bit fields + sequential blocks to 32-bit fields + a random-access
 count/offset table (and added `textures` section) happened **between TC (1996) and LBA2
-(1997)** — TC bodies still use the LBA1-style 16-bit header. Full byte-diff, the per-poly
-record layouts, and the LBA1→LBA2 transcoder spec are in
+(1997)** — TC bodies still use the LBA1-style 16-bit header. The LBA1 layout is
+[below](#lba1-body); the byte-diff of the headers and LBA2's per-poly records are in
 [LBA1_PORTING_SURFACE.md § body](LBA1_PORTING_SURFACE.md#body-header-byte-diff). The `MASK_OBJECT_ANIMATED`
 flag (`AFF_OBJ.H:129`, bit 8) marks a body that carries bone groups.
+
+### LBA1 body
+
+What `SOURCES/LBA1BODY.CPP` reads, checked against the original renderer
+(`lba1-classic/LIB386/LIB_3D/P_OB_ISO.ASM`, the one its makefile builds) and against all 132
+entries of LBA1's `BODY.HQR` and the 28 of `INVOBJ.HQR`. Everything is little-endian, and each
+section starts where the last one ends:
+
+```
+u16 Info                      bit 1: the body has groups. 3 in every retail body
+s16 bbox[6]                   Xmin, Xmax, Ymin, Ymax, Zmin, Zmax
+u16 ZoneSize, then that many bytes nothing reads
+
+u16 NbPoints,   points        {s16 x, y, z}
+u16 NbGroups,   groups        38 bytes each; only when Info has bit 1
+                                +0  u16 first point        +8  u16 type of its pose
+                                +2  u16 number of points   +10 u16 its three angles
+                                +4  u16 point it turns     +18 u16 number of normals
+                                    about                  +20 a 3x3 matrix the renderer
+                                +6  u16 parent group           works out over what is here
+u16 NbNormals,  normals       {s16 x, y, z, range}, in the order of the groups
+u16 NbPolys,    polygons      {u8 material, corners, colour, colour2}, then
+                                material 0..6:  a point per corner
+                                material 7..8:  a normal, then a point per corner
+                                material 9..10: a normal and a point per corner
+u16 NbLines,    lines         {u8 material, colour, 2 unread, u16 point, point}
+u16 NbSpheres,  spheres       {u8 material, colour, 2 unread, u16 radius, point}
+```
+
+A point is named by its byte offset in the points (6 to a point), a group by its byte offset in the
+groups (38 to a group, `0xFFFF` for no parent), and a normal by its number. The points of a group are
+stored from the point it turns about. The lines ignore their material.
+
+A normal lights with `floor((N . L) / range)`, where `L` is 59 long, and the result is added to the
+colour. The sort is a painter's: polygons, lines and spheres by their farthest point, by
+`x + y + z`, where LBA2's isometric views leave the height out. The loader asks the renderer for the
+height with a bit of the body's `Info` (`MASK_OBJECT_SORT_HEIGHT`), which no LBA2 body has.
+
+What each material becomes in the engine's own body:
+
+| Material | LBA1 fills it with | Drawn as |
+|---|---|---|
+| 0 triste | its colour | the same (`POLY_SOLID`) |
+| 1 tele | noise | its colour |
+| 2 copper, 3 bopper | bands down the polygon | its colour |
+| 4 marbre | a run from `colour` to `colour2` | `colour` |
+| 5 trans | the row of its colour over what is there | the same (`POLY_TRANS`) |
+| 6 trame | every other pixel | the same (`POLY_TRAME`) |
+| 7 flat | its colour and its light | the same (`POLY_FLAT`) |
+| 8 flat tele | noise over 7 | as 7 |
+| 9 gouraud, 10 dither | the light between its corners, and dithered | the same (`POLY_GOURAUD`, `POLY_DITHER`) |
+
+Three limits of the engine's body are LBA1's habit but not its format, and a body past one is
+refused: a point is lit by one normal, that normal belongs to the point's group, and one body has at
+most 550 points, 30 groups, and 550 triangles, quadrilaterals, lines and spheres together. Retail
+keeps to all three; its fullest bodies have 257 points, 25 groups and 321 to draw. 361 of its 21,866
+polygons are of the five materials the engine has no filler for (1 to 4, and the noise of 8).
 
 ## Animation
 
