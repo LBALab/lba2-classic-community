@@ -3,14 +3,78 @@
 #include "SETTINGS.H"
 #include "CONSOLE/CONSOLE.H"
 #include <SYSTEM/DEFFILE.H>
+#include <SYSTEM/LOG.H>
 
 #include <string.h>
+
+/* Rows the game data's config gave, with the value each came to hold. Every row's
+ * source is known here; T_SETTING's `source` is for the few a flag can force.
+ * Sized well past all the tables together. A row past it is written as if the
+ * player's own file had held it, and the log says so. */
+#define SETTINGS_INHERITED_MAX 256
+
+typedef struct {
+    const T_SETTING *row;
+    S32 value;
+} T_SETTING_INHERITED;
+
+static T_SETTING_INHERITED s_inherited[SETTINGS_INHERITED_MAX];
+static S32 s_inheritedCount = 0;
+
+static T_SETTING_INHERITED *find_inherited(const T_SETTING *s) {
+    S32 i;
+
+    for (i = 0; i < s_inheritedCount; i++) {
+        if (s_inherited[i].row == s)
+            return &s_inherited[i];
+    }
+    return NULL;
+}
+
+/* Keep or forget the row's value as the game data's, for the read just made. */
+static void note_inherited(const T_SETTING *s, S32 inherited) {
+    T_SETTING_INHERITED *in = find_inherited(s);
+
+    if (!inherited) {
+        if (in != NULL)
+            *in = s_inherited[--s_inheritedCount];
+        return;
+    }
+    if (in == NULL) {
+        if (s_inheritedCount >= SETTINGS_INHERITED_MAX) {
+            Log_Warn("%s comes from the game data's config and will be saved as the player's: "
+                     "more than %d settings do",
+                     s->key, SETTINGS_INHERITED_MAX);
+            return;
+        }
+        in = &s_inherited[s_inheritedCount++];
+        in->row = s;
+    }
+    in->value = *s->value;
+}
+
+/* TRUE while a row about to be written as `value` is still the game data's: its
+ * config gave that value, nothing in the run has set the row, and the player's own
+ * file, the only one open during a write, does not name it. A row with no `source`
+ * has only the value to tell by, so one set to the value it already had, or changed
+ * and changed back, stays the game data's. The file's own line decides over both: a
+ * change an earlier write recorded is followed, not left at what it said then. */
+static S32 still_inherited(const T_SETTING *s, S32 value) {
+    const T_SETTING_INHERITED *in = find_inherited(s);
+
+    if (in == NULL || in->value != value)
+        return 0;
+    if (s->source != NULL && *s->source != SETTING_FROM_DATA)
+        return 0;
+    return DefFileBufferKeyOrigin(s->key) == DEFFILE_ORIGIN_ABSENT;
+}
 
 void Settings_ReadConfig(const T_SETTING *table, S32 count) {
     S32 i;
 
     for (i = 0; i < count; i++) {
         const T_SETTING *s = &table[i];
+        T_DEFFILE_ORIGIN from;
         S32 def;
 
         if (s->key == NULL)
@@ -29,11 +93,12 @@ void Settings_ReadConfig(const T_SETTING *table, S32 count) {
         /* Which of the stacked configs answered, asked under the current key and
            then the legacy one, since a renamed key is still the player's if their
            file spells it the old way. */
-        if (s->source != NULL) {
-            T_DEFFILE_ORIGIN from = DefFileBufferKeyOrigin(s->key);
-            if (from == DEFFILE_ORIGIN_ABSENT && s->legacy != NULL)
-                from = DefFileBufferKeyOrigin(s->legacy);
+        from = DefFileBufferKeyOrigin(s->key);
+        if (from == DEFFILE_ORIGIN_ABSENT && s->legacy != NULL)
+            from = DefFileBufferKeyOrigin(s->legacy);
+        note_inherited(s, from == DEFFILE_ORIGIN_LAYER);
 
+        if (s->source != NULL) {
             switch (from) {
             case DEFFILE_ORIGIN_OWNED:
                 *s->source = SETTING_FROM_PROFILE;
@@ -153,6 +218,8 @@ void Settings_WriteConfig(const T_SETTING *table, S32 count) {
                         ? Settings_ValueToPersistFrom(value, *s->stored, s->forced(), *s->source)
                         : Settings_ValueToPersist(value, *s->stored, s->forced());
         }
+        if (still_inherited(s, value))
+            continue;
         DefFileBufferWriteValue(s->key, value);
     }
 }

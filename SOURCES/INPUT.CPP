@@ -28,6 +28,58 @@ U32 WaitNoClick = 0;
 
 U32 LastInput = 0;
 
+/* A binding table as the game data's config gave it, for the writers below. Real for
+   the run, not the player's: written into their file it would outlive the install.
+
+   A table is one layout, so it is the install's or the player's as a whole and is
+   written whole or not at all. Half of one layout under half of another install's
+   could put two actions on one key; and WinMode, which says whose key numbers the
+   Input lines use, speaks for all of them, so a profile holding it and a few lines
+   would have another install's DOS numbers read as the port's. */
+typedef struct {
+    const char *line[2]; /* the names of a slot's two lines */
+    S32 fromInstall;     /* the game data gave lines of it, and the player's file none */
+    T_DEF_KEY keys[MAX_INPUT_SLOTS];
+} T_INSTALL_BINDINGS;
+
+static T_INSTALL_BINDINGS InstallKeys = {{"Input%d_1", "Input%d_2"}, FALSE};
+static T_INSTALL_BINDINGS InstallPad = {{"Gamepad%d", "Gamepad%d_2"}, FALSE};
+
+/* Where the table's lines come from in the open config: the player's file when it
+   has any, else the game data's when that does. */
+static T_DEFFILE_ORIGIN BindingsOrigin(const T_INSTALL_BINDINGS *table) {
+    T_DEFFILE_ORIGIN origin = DEFFILE_ORIGIN_ABSENT;
+    char id[32];
+
+    for (S32 n = 0; n < MAX_INPUT_SLOTS * 2; n++) {
+        snprintf(id, sizeof(id), table->line[n & 1], (int)(n / 2));
+        switch (DefFileBufferKeyOrigin(id)) {
+        case DEFFILE_ORIGIN_OWNED:
+            return DEFFILE_ORIGIN_OWNED;
+        case DEFFILE_ORIGIN_LAYER:
+            origin = DEFFILE_ORIGIN_LAYER;
+            break;
+        default:
+            break;
+        }
+    }
+    return origin;
+}
+
+/* `used` is FALSE when the read passed the lines over for the default layout. */
+static void NoteBindingsRead(T_INSTALL_BINDINGS *table, const T_DEF_KEY *live, S32 used) {
+    table->fromInstall = used AND BindingsOrigin(table) == DEFFILE_ORIGIN_LAYER;
+    memcpy(table->keys, live, sizeof(table->keys));
+}
+
+/* TRUE when a write leaves the table out: every key is still the one the install
+   gave, and the player's own file, the only one open during a write, has no line of
+   it, from this run or an earlier one. */
+static S32 BindingsStillInstalls(const T_INSTALL_BINDINGS *table, const T_DEF_KEY *live) {
+    return table->fromInstall AND !memcmp(table->keys, live, sizeof(table->keys))
+               AND BindingsOrigin(table) == DEFFILE_ORIGIN_ABSENT;
+}
+
 /*══════════════════════════════════════════════════════════════════════════*
 			██████┐ ██┐ ██┐ ██████┐ ██████┐
 			└─██┌─┘ ███┐██│ └─██┌─┘ └─██┌─┘
@@ -103,6 +155,7 @@ void ReadInputConfig(void) {
             RestoreInput();
         }
     }
+    NoteBindingsRead(&InstallKeys, DefKeys, winmode AND initkeys);
 
     InitInput();
 }
@@ -119,6 +172,9 @@ void WriteInputConfig(void) {
        binding on that first exit while the settings written after it created the
        file anyway, so a rebind made in the first session vanished. The writes
        below create the file like any other. */
+
+    if (BindingsStillInstalls(&InstallKeys, DefKeys))
+        return;
 
     DefFileBufferWriteValue("WinMode", TRUE);
 
@@ -148,6 +204,7 @@ void ReadGamepadConfig(void) {
         GamepadKeys[n].Key2 =
             DefFileBufferReadValueDefault(id, GamepadKeysDefault[n].Key2);
     }
+    NoteBindingsRead(&InstallPad, GamepadKeys, TRUE);
 
     // Fold the freshly-loaded gamepad bindings into the combined input table.
     // Boot order runs this after ReadInputConfig()'s InitInput(), so this is
@@ -159,6 +216,9 @@ void ReadGamepadConfig(void) {
 void WriteGamepadConfig(void) {
     /* Same as WriteInputConfig above: no file yet is the ordinary first-exit
        state of a fresh profile, not a reason to drop the pad bindings. */
+    if (BindingsStillInstalls(&InstallPad, GamepadKeys))
+        return;
+
     char id[32];
     for (S32 n = 0; n < MAX_INPUT_SLOTS; n++) {
         snprintf(id, sizeof(id), "Gamepad%d", n);
