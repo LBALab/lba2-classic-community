@@ -159,7 +159,7 @@ static inline S32 FollowCamEasePan(S32 pan, S32 target, S32 divisor, S32 minStep
     return (pan + FollowCamRotStep(diff, divisor, minStep)) & 4095;
 }
 
-/* The same for a value that does not wrap (the pitch). */
+/* The same for a value that does not wrap (what the clearance adds to the pitch). */
 static inline S32 FollowCamEaseValue(S32 value, S32 target, S32 divisor, S32 minStep) {
     return value + FollowCamRotStep(target - value, divisor, minStep);
 }

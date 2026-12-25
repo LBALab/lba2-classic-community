@@ -352,7 +352,7 @@ static void FollowCamShownView(T_FOLLOW_CAM_VIEW *v) {
     v->X = FollowCamBlendValue(FollowCamBlendFrom.X, v->X, w);
     v->Y = FollowCamBlendValue(FollowCamBlendFrom.Y, v->Y, w);
     v->Z = FollowCamBlendValue(FollowCamBlendFrom.Z, v->Z, w);
-    v->Alpha = FollowCamBlendValue(FollowCamBlendFrom.Alpha, v->Alpha, w);
+    v->Alpha = FollowCamBlendAngle(FollowCamBlendFrom.Alpha, v->Alpha, w); /* a shot from below is written as just under a whole turn */
     v->Beta = FollowCamBlendAngle(FollowCamBlendFrom.Beta, v->Beta, w);
     v->Gamma = FollowCamBlendAngle(FollowCamBlendFrom.Gamma, v->Gamma, w);
     v->Dist = FollowCamBlendValue(FollowCamBlendFrom.Dist, v->Dist, w);
@@ -865,7 +865,7 @@ void UpdateFollowCameraExt(void) {
                 FollowCamLoan &= ~FOLLOW_CAM_LOAN_YAW;
         }
         if (FollowCamLoan & FOLLOW_CAM_LOAN_PITCH) {
-            AlphaCam = FollowCamEaseValue(AlphaCam, FollowCamLentAlpha, div, FOLLOW_CAM_RETURN_PITCH_MIN_STEP);
+            AlphaCam = FollowCamEasePan(AlphaCam, FollowCamLentAlpha, div, FOLLOW_CAM_RETURN_PITCH_MIN_STEP); /* round the turn: a shot from below is just under a whole one */
             if (AlphaCam == FollowCamLentAlpha)
                 FollowCamLoan &= ~FOLLOW_CAM_LOAN_PITCH;
         }

@@ -595,6 +595,29 @@ static void test_blend_values_take_the_short_way_and_do_not_overflow(void) {
     ASSERT_EQ_INT(3072, FollowCamBlendAngle(-1024, -1024, 500));
 }
 
+/* A shot from below writes its pitch as just under a whole turn. A blend to it, and the return from
+ * it, dip through level, and never go up over the hero's head and down the other side. */
+static void test_a_pitch_from_below_is_met_through_level(void) {
+    S32 pitch = 4095;
+    S32 w, i;
+    S32 bad = 0;
+
+    for (w = 0; w <= 1000; w++) {
+        S32 a = FollowCamAngleDiff(FollowCamBlendAngle(315, 3919, w), 0);
+        if (a > 315 || a < 3919 - 4096)
+            bad++;
+    }
+    ASSERT_EQ_INT(0, bad);
+
+    for (i = 0; i < 500 && pitch != 315; i++) {
+        pitch = FollowCamEasePan(pitch, 315, 16, 1);
+        if (FollowCamAngleDiff(pitch, 0) > 315 || FollowCamAngleDiff(pitch, 0) < -1)
+            bad++;
+    }
+    ASSERT_EQ_INT(315, pitch);
+    ASSERT_EQ_INT(0, bad);
+}
+
 int main(void) {
     RUN_TEST(test_pan_round_trips_for_every_angle);
     RUN_TEST(test_angles_stay_within_the_turn);
@@ -614,6 +637,7 @@ int main(void) {
     RUN_TEST(test_timed_ease_arrives_with_no_floor_asked_for);
     RUN_TEST(test_blend_weight_starts_ends_and_rises);
     RUN_TEST(test_blend_values_take_the_short_way_and_do_not_overflow);
+    RUN_TEST(test_a_pitch_from_below_is_met_through_level);
     RUN_TEST(test_iso_step_never_passes_the_target);
     RUN_TEST(test_iso_step_arrives_in_a_few_frames);
     RUN_TEST(test_the_classic_recentre_formula_overshoots);
