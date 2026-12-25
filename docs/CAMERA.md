@@ -20,7 +20,7 @@ These work outdoors with the Auto camera on.
 | --- | --- | --- | --- |
 | Orbit round Twinsen | `[` / `]` | drag with the right button | right stick left / right |
 | Tilt up and down | numpad `+` / `-`, or Page Up / Page Down | drag with the right button | right stick up / down |
-| Zoom in / out | numpad `/` / `*` | wheel | none |
+| Zoom in / out | numpad `/` / `*` | wheel | none (see `cam_pitch_zoom` below) |
 | Put the camera behind Twinsen | Enter | middle button | B |
 | Quarter turn | Backspace | none | none |
 
@@ -61,8 +61,9 @@ When a default changes, an `lba2.cfg` written by an earlier version moves to it 
 | `cam_ground` | `FollowCamGround` | 1 | Rises over hills between the camera and Twinsen | a hill can hide him |
 | `cam_world_anchor` | `FollowCamWorldAnchor` | 1 | Holds a direction in the world: Twinsen turns, the camera does not. With `cam_hold_angle 0` it comes back behind him as he walks, paced by `cam_world_return` (700) | the camera turns with Twinsen |
 | `cam_zone_anchor` | `FollowCamZoneAnchor` | 0 | **Experimental.** Inside a shot that fires once, holds the shot's angle as Twinsen turns | |
+| `cam_pitch_zoom` | `FollowCamPitchZoom` | 0 | **Experimental.** Tilting the camera down below its usual tilt brings it in closer to Twinsen, raising it takes it back out to your zoom and no further. On a gamepad, which has no zoom, that is a close view on the right stick | the tilt leaves the distance alone |
 
-`settings_before cam_` in the console switches off, at once, every behaviour added since the Auto camera first shipped: the rows from `cam_ease_ms` to `cam_obstruct`, `cam_world_anchor` and the experimental `cam_zone_anchor`. The finer tuning values (`cam_ground_clear`, `cam_obstruct_hurry`, `cam_manual_hold`, `cam_recenter_*`) are described in [CAMERA_INTERNALS.md](CAMERA_INTERNALS.md), and `help <name>` in the console explains any of them.
+`settings_before cam_` in the console switches off, at once, every behaviour added since the Auto camera first shipped: the rows from `cam_ease_ms` to `cam_obstruct`, `cam_world_anchor` and the experimental `cam_zone_anchor` and `cam_pitch_zoom`. The finer tuning values (`cam_ground_clear`, `cam_obstruct_hurry`, `cam_manual_hold`, `cam_recenter_*`) are described in [CAMERA_INTERNALS.md](CAMERA_INTERNALS.md), and `help <name>` in the console explains any of them.
 
 A session recording carries the camera settings it was made with. A replay uses them for its length and then gives yours back.
 
