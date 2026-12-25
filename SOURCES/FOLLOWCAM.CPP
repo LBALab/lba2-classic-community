@@ -718,7 +718,7 @@ static void FollowCamWorldReturnStep(T_OBJ_3D *ptr3d, S32 consecutive) {
     if (pan > 2048)
         pan -= 4096;
     AddBetaCam = (AddBetaCam + FollowCamEaseStepMs(-pan, walked, FollowCamWorldReturn,
-                                                   FOLLOW_CAM_WORLD_RETURN_MIN_RATE, &FollowCamWorldReturnCarry)) &
+                                                   FOLLOW_CAM_WORLD_RETURN_MIN_RATE(FollowCamWorldReturn), &FollowCamWorldReturnCarry)) &
                  4095;
 }
 

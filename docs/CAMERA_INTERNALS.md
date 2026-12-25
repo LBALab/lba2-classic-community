@@ -288,7 +288,7 @@ Changing a default that a release has shipped means a move: the cfg writer persi
 | --- | --- | --- | --- |
 | `cam_recenter_delay` | `FollowCamReengageFrames` | 60 | frames before the camera recentres after a manual pan |
 | `cam_recenter_drift` | `FollowCamDriftDivisor` | 24 | pan drift divisor (higher is gentler); also paces `cam_zone_return` |
-| `cam_world_return` | `FollowCamWorldReturn` | 700 | `cam_world_anchor` with `cam_hold_angle 0`: units walked that pace the return |
+| `cam_world_return` | `FollowCamWorldReturn` | 700 | `cam_world_anchor` with `cam_hold_angle 0`: units walked that pace the return; every value gives the same curve, over more or less ground |
 | `cam_obstruct_hurry` | `FollowCamObstructHurryDivisor` | 10 | `cam_obstruct`: ease divisor while the hero is hidden (1 = cut) |
 | `cam_ground_clear` | `FollowCamGroundClearance` | 600 | keep the sight line this far above terrain |
 | `cam_manual_hold` | `FollowCamManualHoldFrames` | 45 | frames the pitch assist yields after a manual nudge |

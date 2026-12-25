@@ -5,7 +5,8 @@
 #   - The hero turns, on the spot and while walking, and the camera's target does not move.
 #   - The player still turns it: an orbit moves the target, which then holds the new direction.
 #   - With cam_hold_angle 0 it comes back behind him by the ground he covers: not during the grace
-#     after an orbit, not while he turns on the spot, stands or backs up.
+#     after an orbit, not while he turns on the spot, stands or backs up. How much ground is what
+#     cam_world_return says, high values included.
 #   - A scripted shot that holds the view gives back the world direction the camera had before
 #     it, not the offset, which after a turn inside the box is somewhere else.
 #
@@ -135,6 +136,30 @@ start_pan=$(pan_at ret_on 150)
 [ "$(pan_at ret_classic 599)" -le 50 ] \
     || fail "without the anchor the camera ended $(pan_at ret_classic 599) units from behind him after the turn on the spot: the contrast is gone"
 
+# How much ground: a quarter turn's pan, made by turning him under the camera so that it is exact
+# and starts no grace, and the same straight run at two high values of cam_world_return. The higher
+# one leaves the camera farther from home. With one slowest rate for every value the two are the
+# same run.
+far_run() { # <name> <cam_world_return>
+    run "$1" --exec "cam_follow 1; $CAM_PLAIN; cam_hold_angle 0; cam_world_return $2; camtrace 1; godmode 1" \
+        --exec-at 20 "teleport 8989 2701 22932 512" \
+        --exec-at 200 "cam_world_anchor 1" \
+        --exec-at 210 "teleport 8989 2701 22932 1536" \
+        --exec-at 220 "input up 80" \
+        --tick 310
+}
+far_run far_6000 6000
+far_run far_12000 12000
+for r in far_6000 far_12000; do
+    [ "$(pan_at $r 215)" -eq 1024 ] || fail "$r starts from a pan of $(pan_at $r 215) units, not a quarter turn"
+    [ "$(moved_in $r 220 300)" -ge 70 ] || fail "$r: the hero ran only $(moved_in $r 220 300) frames"
+done
+far_near=$(pan_at far_6000 305)
+far_far=$(pan_at far_12000 305)
+[ "$far_near" -le 900 ] || fail "at cam_world_return 6000 the run brought the camera back only to $far_near units"
+[ "$far_far" -ge $(( far_near + 100 )) ] \
+    || fail "the same run left the camera $far_far units off at cam_world_return 12000 and $far_near at 6000: the higher value does not pull later"
+
 # --- A shot that holds the view, and what it gives back ----------------------------------------
 # Cube 90, zone 31 holds the view while the hero is in its box. He turns inside it and walks out.
 # The tilt is what makes the pitch on screen before the shot the camera's own (see
@@ -162,4 +187,4 @@ read -r on_fired on_before on_last <<< "$(shot_ends shot_on)"
 [ "$on_last" = "$on_before" ] \
     || fail "with cam_world_anchor 1 the shot gave back $on_last where the camera had faced $on_before before it"
 
-pass "target held through $(travel turn_on 200 550 heroBeta) units of hero turn (off: moved $(span turn_off 200 400 target)), an orbit moved it $(span turn_on 550 590 target) and that held too; with cam_hold_angle 0 a pan of $start_pan came back to $(pan_at ret_on 425) over the walk and a turn on the spot stayed at $(pan_at ret_on 599); the held shot gave back $on_last, the direction before it (off: $off_last against $off_before)"
+pass "target held through $(travel turn_on 200 550 heroBeta) units of hero turn (off: moved $(span turn_off 200 400 target)), an orbit moved it $(span turn_on 550 590 target) and that held too; with cam_hold_angle 0 a pan of $start_pan came back to $(pan_at ret_on 425) over the walk and a turn on the spot stayed at $(pan_at ret_on 599), and a quarter turn came back to $far_near at cam_world_return 6000 and $far_far at 12000; the held shot gave back $on_last, the direction before it (off: $off_last against $off_before)"
