@@ -538,8 +538,8 @@ Limits:
 - **Text input**: Console commands still require a hardware keyboard, or the
   on-screen one: the new menu's Console row (`menu_system 1`) opens the console
   after a touch with the keyboard up, and after a pad button read-only, to read
-  its messages. Back closes it. Commands are lower case, and the on-screen
-  keyboard may capitalise the first letter. Save-game
+  its messages. Back closes it. The console asks for a keyboard that neither
+  capitalises nor corrects, and a command's name works in any case. Save-game
   naming no longer does — without a physical keyboard (touch, gamepad, or
   Android TV) the save menu auto-generates a name from the date and the current
   island instead of prompting.
