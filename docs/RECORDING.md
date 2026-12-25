@@ -361,6 +361,15 @@ None of this moves the step *sequence*. Each of the three sites mints the same n
 whether the clock is held to real time or not, which is what makes pacing safe for a format that
 compares per-tick hashes: it spends wall time and changes no value the simulation reads.
 
+A step that runs late is repaid by the next ones coming early, which is what keeps a session at real
+time over sleeps that wake late and the odd slow frame. Only up to `PACE_GIVEUP_MS`, 32 ms: repaying
+is the game running fast, and what is owed is spent wherever the next steps are. A scene load runs
+right before a fade, so a load repaid in full leaves the fade nothing. Measured on the way into the
+Tavern, where the fade-in is 208 ms of game time, with the load slowed on purpose and a limit of
+1000 ms: 73 ms after a load that ran up 150 ms, and 4 ms after one that ran up 400, against 219 to
+223 ms with nothing owed (#850). Past the limit the time is given up: the game plays slow for as long
+as its frames take longer than a step, and at its own speed from the first one that does not (#722).
+
 Off unless a recording asks for it. A batch run under `--fixed-dt` wants the opposite, and
 outrunning real time is most of why the harness has the flag.
 
@@ -742,7 +751,8 @@ opens it. Two consequences, both found by replaying a real session and both now 
 
 - Its every-frame redraw was a second present, and under `--fixed-dt` every present past the first
   steps the virtual clock, so the game clock ran at double rate while the console was open. The
-  redraw is now marked as an overlay ([TIMING.md](TIMING.md)).
+  redraw is now marked as an overlay, and in play the frame's own present carries the console, so
+  there is no second one ([TIMING.md](TIMING.md)).
 - The keys typed into it were recorded as gameplay input, because the recorder samples upstream of
   where `SOURCES/INPUT.CPP` clears them. Typing `exit` put scancodes 8, 12, 23, 27 and 40 into the
   file, two of them bound to actions in that player's config, and a replay with no console open

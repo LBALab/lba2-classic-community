@@ -88,12 +88,26 @@ void Control_DumpStateTo(const char *path);
    the capture is refused (the renderer logs why); the caller then writes its own
    picture. */
 int Control_ScreenshotWindow(const char *path);
+/* A harness run answers for every picture it was asked for: one that did not reach the
+   disk fails it, as a command that never ran does. Every capture says here how it went. */
+void Control_NoteScreenshot(const char *path, S32 saved);
+/* Asked as a run ends: how many did not, naming the first on stderr. A console
+   `screenshot` still waiting is taken if the game is in play, and is one of them if a
+   menu, a dialogue or a video has the frame; so is --screenshot's if the run ends short
+   of its tick budget. 0 outside a harness run. */
+int Control_ScreenshotsMissing(void);
 /* Write the frame the player sees to \a path as a PNG: Log on software; under a GPU
    backend, the frame the window showed (Control_ScreenshotWindow), or if that is
    refused, Log composited over a colour readback of the offscreen target. The
    UI-capture hooks in the modal loops route here for the same reason --screenshot
    does: Log alone is only the overlay once the 3D lives in the target. */
 void Control_ScreenshotTo(const char *path);
+
+/* The picture a console `screenshot` asked for. Take writes it: MainLoop calls it each
+   time round, where Log holds a whole frame of play, so one asked for in a menu, a
+   dialogue or a video waits until that closes. Drop says it was not taken, and why. */
+void Control_TakePendingScreenshot(void);
+void Control_DropPendingScreenshot(const char *why);
 
 /* Console `framedump`: from now on every frame shown is written to \a folder as 00001.png, 00002.png
    and so on, whatever loop drew it, so a flash between two screens can be seen. NULL stops it.

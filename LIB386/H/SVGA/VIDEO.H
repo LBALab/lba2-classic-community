@@ -68,7 +68,9 @@ void SetOverlayPrePresentCallback(PrePresentFn fn);
  *  up). When every registered query returns FALSE and a GPU backend owns the
  *  present, PresentFrame skips the CPU Log→ARGB conversion, and the overlay
  *  callbacks with it, and hands the frame's palette indices straight to the
- *  renderer (R8 present). Unregistered queries count as FALSE. */
+ *  renderer (R8 present). Unregistered queries count as FALSE there. On the
+ *  software path the callbacks are skipped the same way, except that one
+ *  registered without a query is called on every frame. */
 typedef S32 (*PrePresentNeedsArgbFn)(void);
 void SetPrePresentNeedsArgb(PrePresentNeedsArgbFn fn);
 void SetOverlayPrePresentNeedsArgb(PrePresentNeedsArgbFn fn);
