@@ -258,7 +258,7 @@ Console output is mirrored to stdout, so any command's output is readable from a
   names the first on stderr, and exits non-zero. The reply to `screenshot` ends in `(queued)`;
   `Screenshot saved: <path>` is the line that says the file is there. A `screenshot` on the last
   tick, or right before `exit`, is taken before the run ends. `--screenshot` refuses a path over
-  255 characters (exit 2).
+  1023 characters (exit 2).
 - **Vsync is off under the harness.** A `--exit` run disables the renderer's vsync cap so
   the loop runs flat-out instead of at ~60 fps — a long `--tick N` run is ~10-14x faster
   (e.g. 2000 ticks: ~34 s to ~2.5 s here). Presentation only: the dumped state and rendered

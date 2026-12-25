@@ -49,7 +49,8 @@ passes() { [ "$(cat "$tmp/$1.rc")" = 0 ] || fail "$1: exit $(cat "$tmp/$1.rc")";
 fails() { [ "$(cat "$tmp/$1.rc")" != 0 ] || fail "$1: exit 0 with a picture missing"; }
 
 printf 'wait 2\nkey esc 3\nwaitfor title\nscreenshot %s/menu.png\nexit\n' "$out" >"$tmp/menu.cfg"
-long="$(printf 'x%.0s' $(seq 1 300)).png"
+# Longer than any path the engine holds: ADELINE_MAX_PATH, 1024.
+long="$(printf 'x%.0s' $(seq 1 1100)).png"
 
 run play --exec-at 2 "screenshot $out/play.png" --tick 5 --exit
 run last --exec-at 5 "screenshot $out/last.png" --tick 5 --exit
