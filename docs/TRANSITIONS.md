@@ -146,6 +146,8 @@ The existing audio prefill, track selection, frame pacing and palette transition
 
 `test_video_source` in [the host tests](../tests/video_source/test_video_source.cpp) compares complete decoded frames, palettes and audio against the memory decoder, including rewind, keyframe seeks, both HQR compression methods, short reads and deterministic randomized inputs. It also limits bytes read while opening a large synthetic movie and decoding its first frame, and checks archive ownership on input failures. GCC and Clang also run `test_video_source_unsigned_char`, rebuilding the decoder with unsigned plain `char` to pin error propagation under ARM compiler defaults; frame and read statuses must represent `SMK_ERROR` as a negative value.
 
+The same tests also code pictures of their own, with branching trees and every kind of block of Smacker versions 2 and 4, and check each decoded pixel. A picture whose data ends early must keep the previous picture from that point on, with either sign of plain `char`.
+
 ### The `PlayAcf` contract (critical)
 
 `PlayAcf` (`SOURCES/PLAYACF.CPP`) **fades the video out and leaves the screen black on
