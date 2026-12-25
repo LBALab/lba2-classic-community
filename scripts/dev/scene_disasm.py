@@ -1,24 +1,28 @@
 #!/usr/bin/env python3
-"""Disassemble the Life (LM_*) and Track (TM_*) scripts in SCENE.HQR.
+"""Disassemble the Life (LM_*) and Track (TM_*) scripts in SCENE.HQR, with the records of the
+objects they belong to.
 
 Operand layouts are the runtime's own reads: DoLife, DoFuncLife and DoTest in
 SOURCES/GERELIFE.CPP for Life, DoTrack and SearchOffsetTrack in
-SOURCES/GERETRAK.CPP for Track. Opcode numbers are parsed from SOURCES/COMMON.H.
-The format is written up in docs/SCRIPTS.md. scene_asm.py turns the --cube listing
-back into bytes.
+SOURCES/GERETRAK.CPP for Track, and a record is what LoadScene reads
+(SOURCES/DISKFUNC.CPP). Opcode numbers, and the names the listing gives game variables,
+animations, behaviours and flags, are parsed from SOURCES/COMMON.H and
+SOURCES/DEFINES.H. The format is written up in docs/SCRIPTS.md. scene_asm.py turns
+the --cube listing back into bytes, scene_lint.py looks for mistakes in the scripts.
 
 --game lba1 reads LBA1's SCENE.HQR instead. Its tables come from the released
 LBA1 source at the commit that matches the GOG build (lba1-classic 7404567:
 GERELIFE.C, GERETRAK.C, DISKFUNC.C, COMMON.H); that source is not in this
-repository, so its opcode numbers are written out below.
+repository, so its opcode numbers are written out below. Its records are left out.
 
 Usage:
-  scene_disasm.py <SCENE.HQR> --cube N      text listing of one cube's scripts
+  scene_disasm.py <SCENE.HQR> --cube N      text listing of one cube's objects
   scene_disasm.py <SCENE.HQR> --check       decode every script, verify, print totals
   scene_disasm.py <SCENE.HQR> --find OP...  list every use of the named opcodes (LM_/TM_ names)
   scene_disasm.py <SCENE.HQR> --sweep       give each used opcode a wrong size, count what --check catches
   scene_disasm.py --table                   print the operand tables as Markdown (docs/SCRIPTS.md)
-  add --game lba1 to any of these for LBA1
+  add --game lba1 to any of these for LBA1, and --numbers to --cube or --find for bare
+  numbers where the engine has a name
 
 --check fails (exit 1) unless every script decodes exactly to its stored length,
 ends with its only END, every jump lands on an instruction start, and every
@@ -231,6 +235,35 @@ TRACK = {
     "VOLUME": [("volume", "B")],
 }
 
+# What the value a condition is compared with stands for, where it is a number of something.
+ANSWER = {
+    "COL": "obj", "COL_OBJ": "obj", "HIT_BY": "obj", "HIT_OBJ_BY": "obj", "CARRY_BY": "obj",
+    "CARRY_OBJ_BY": "obj", "ZONE": "zone", "ZONE_OBJ": "zone", "BODY": "body",
+    "BODY_OBJ": "body", "ANIM": "anim", "ANIM_OBJ": "anim", "L_TRACK": "label",
+    "L_TRACK_OBJ": "label", "COMPORTEMENT_HERO": "comportement", "CHOICE": "text",
+}
+
+# The engine's names (COMMON.H, DEFINES.H) for the numbers of an operand.
+ENGINE_NAMES = {"flag": r"FLAG_(?!INV_)\w+", "comportement": r"C_\w+", "anim": r"GEN_ANIM_\w+",
+                "body": r"GEN_BODY_\w+|NO_BODY", "move": r"NO_MOVE",
+                "options": r"EXTRA_GIVE_\w+"}
+
+# An object's record: what a scene has of it in front of its scripts, in LoadScene's order and
+# one line of the listing to a tuple. num3ds and fps are there with ANIM_3DS only. The hero's
+# is where the scene starts him.
+RECORD = [
+    (("flags", "I"),),
+    (("sheet", "h"), ("body", "B"), ("anim", "H"), ("sprite", "h")),
+    (("x", "h"), ("y", "h"), ("z", "h")),
+    (("force", "B"), ("options", "h")),
+    (("beta", "h"), ("srot", "h"), ("move", "B")),
+    (("info", "h"), ("info1", "h"), ("info2", "h"), ("info3", "h")),
+    (("bonus", "h"), ("colour", "B")),
+    (("num3ds", "I"), ("fps", "h")),
+    (("armure", "B"), ("life", "B")),
+]
+HERO_RECORD = [RECORD[2]]
+
 # LBA1 (lba1-classic 7404567). DoLife, DoFuncLife, DoTest and DoTrack read no
 # operand for an opcode they have no case for (NOP, ENDIF).
 LIFE1 = {
@@ -351,20 +384,31 @@ LBA1_NUMBERS = {
     "MOVE_": "- MANUAL FOLLOW TRACK FOLLOW_2 TRACK_ATTACK SAME_XZ RANDOM",
 }
 
-KINDS = ("track", "life")
+KINDS = ("track", "life", "record")
 SIZE = {"B": 1, "b": 1, "h": 2, "H": 2, "I": 4, "J": 2, "G": 2}
 FMT = {"B": "<B", "b": "<b", "h": "<h", "H": "<H", "I": "<I", "J": "<h", "G": "<h"}
 
 
 def load_defines():
-    path = os.path.join(REPO, "SOURCES", "COMMON.H")
+    """The plain numbers COMMON.H and DEFINES.H give a name."""
     defs = {}
-    with open(path, encoding="latin-1") as f:
-        for line in f:
-            m = re.search(r"#define\s+((?:LM|LF|LT|TM|MOVE)_\w+)\s+(\d+)\b", line)
-            if m:
-                defs[m.group(1)] = int(m.group(2))
+    for header in ("DEFINES.H", "COMMON.H"):
+        with open(os.path.join(REPO, "SOURCES", header), encoding="latin-1") as f:
+            for line in f:
+                m = re.match(r"\s*#define\s+(\w+)\s+(?:\(\(U8\))?(\d+)\b", line)
+                if m:
+                    defs[m.group(1)] = int(m.group(2))
     return defs
+
+
+def object_flags():
+    """The bits of an object's Flags, which COMMON.H has under that heading."""
+    with open(os.path.join(REPO, "SOURCES", "COMMON.H"), encoding="latin-1") as f:
+        bits = f.read().split("/* Flags */")[1].split("/*", 1)[0]
+    return {name: 1 << int(bit) for name, bit in re.findall(r"#define\s+(\w+)\s+\(1<<(\d+)\)", bits)}
+
+
+FLAGS = object_flags()
 
 
 def lba1_defines():
@@ -393,7 +437,7 @@ TEST_SYM = {"EQUAL": "==", "SUP": ">", "LESS": "<", "SUP_EQUAL": ">=", "LESS_EQU
 def select_game(game):
     """Point the decoder at one game's tables."""
     global GAME, DEFS, LIFE, FUNC, TRACK, FUNC_U8, LIFE_BY_NUM, FUNC_BY_NUM, TRACK_BY_NUM
-    global TEST_BY_NUM, MOVE_WITH_ARG, MOVE_BY_NUM
+    global TEST_BY_NUM, MOVE_WITH_ARG, MOVE_BY_NUM, NUM_BY_NAME, NAME_BY_NUM
     GAME = game
     if game == "lba1":
         DEFS, LIFE, FUNC, TRACK, FUNC_U8 = lba1_defines(), LIFE1, FUNC1, TRACK1, set()
@@ -409,6 +453,12 @@ def select_game(game):
     TEST_BY_NUM = {v: k[3:] for k, v in DEFS.items() if k.startswith("LT_")}
     MOVE_WITH_ARG = {DEFS[m] for m in moves}
     MOVE_BY_NUM = {v: k[5:] for k, v in DEFS.items() if k.startswith("MOVE_")}
+    NUM_BY_NAME = {what: {k: v for k, v in DEFS.items() if re.fullmatch(names, k)}
+                   for what, names in ENGINE_NAMES.items()}
+    NUM_BY_NAME["flags"] = FLAGS
+    # Of two names for one number, the first in the header.
+    NAME_BY_NUM = {what: {v: k for k, v in reversed(list(names.items()))}
+                   for what, names in NUM_BY_NAME.items()}
 
 
 LIFE2, FUNC2, TRACK2, FUNC2_U8 = LIFE, FUNC, TRACK, FUNC_U8
@@ -424,37 +474,35 @@ def need(b, pc, n):
         raise DecodeError(f"operand runs past the end at {pc}")
 
 
-def read_cond(b, pc, with_test):
-    """DoFuncLife, then DoTest if with_test. Returns (text, width, pc)."""
+def read_cond(b, pc):
+    """DoFuncLife. Returns ((function, parameter or None), pc)."""
     need(b, pc, 1)
     f = b[pc]
     pc += 1
     if f not in FUNC_BY_NUM:
         raise DecodeError(f"unknown condition {f} at {pc - 1}")
     name = FUNC_BY_NUM[f]
-    param, width = FUNC[name]
-    text = name
-    if param:
-        need(b, pc, 1)
-        text += f"({b[pc]})"
-        pc += 1
-    if not with_test:
-        return text, width, pc
-    test, pc = read_test(b, pc, width, name in FUNC_U8)
-    return f"{text} {test}", width, pc
+    if FUNC[name][0] is None:
+        return (name, None), pc
+    need(b, pc, 1)
+    return (name, b[pc]), pc + 1
 
 
-def read_test(b, pc, width, unsigned):
+def read_test(b, pc, func):
+    """DoTest, at the width of the function's answer. Returns ((comparison, value), pc)."""
+    width = FUNC[func][1]
     need(b, pc, 1 + width)
     t = b[pc]
-    fmt = "<B" if width == 1 and unsigned else ("<b" if width == 1 else "<h")
+    fmt = "<h" if width == 2 else "<B" if func in FUNC_U8 else "<b"
     value = struct.unpack_from(fmt, b, pc + 1)[0]
-    sym = TEST_SYM.get(TEST_BY_NUM.get(t, ""), f"?test{t}")
-    return f"{sym} {value}", pc + 1 + width
+    return (TEST_SYM.get(TEST_BY_NUM.get(t, ""), f"?test{t}"), value), pc + 1 + width
 
 
 def decode(b, kind):
-    """Decode one script linearly. Returns [(offset, name, [(field, value, type)])]."""
+    """Decode one script linearly. Returns [(offset, name, [(field, value, type)])].
+
+    The value of a condition or test is (function, parameter, comparison, value), without
+    the last two for a SWITCH."""
     by_num, spec = (LIFE_BY_NUM, LIFE) if kind == "life" else (TRACK_BY_NUM, TRACK)
     pc, out, switch = 0, [], None
     while pc < len(b):
@@ -477,19 +525,19 @@ def decode(b, kind):
                 args.append((field, b[pc:end].decode("latin-1"), t))
                 pc = end + 1
             elif t == "C":
-                text, _, pc = read_cond(b, pc, True)
-                args.append((field, text, t))
+                cond, pc = read_cond(b, pc)
+                test, pc = read_test(b, pc, cond[0])
+                args.append((field, cond + test, t))
             elif t == "F":
-                text, _, pc = read_cond(b, pc, False)
-                switch = text.split("(")[0]
-                args.append((field, text, t))
+                switch, pc = read_cond(b, pc)
+                args.append((field, switch, t))
             elif t == "T":
                 # ExeSwitch is one slot per object, not a stack: after a nested switch
                 # ends, the outer CASEs compare at the inner switch's width.
                 if switch is None:
                     raise DecodeError(f"{name} before any SWITCH at {start}")
-                text, pc = read_test(b, pc, FUNC[switch][1], switch in FUNC_U8)
-                args.append((field, text, t))
+                test, pc = read_test(b, pc, switch[0])
+                args.append((field, switch + test, t))
             elif t == "M":
                 need(b, pc, 1)
                 move = b[pc]
@@ -521,38 +569,55 @@ def check_jumps(ins, size):
                 raise DecodeError(f"{name} at {s} jumps to {value}, not an instruction start")
 
 
-def scene_scripts(sc):
-    """Yield (object, position, track bytes, life bytes) in LoadScene order (DISKFUNC.CPP).
+def record_fields(obj, flags):
+    """The fields the record of an object with these flags has, as (field, type)."""
+    return [field for line in (RECORD if obj else HERO_RECORD) for field in line
+            if field[0] not in ("num3ds", "fps") or flags & FLAGS["ANIM_3DS"]]
 
-    The position is that of the Track's length word; the Life's follows the Track."""
+
+SCENE_HEADER = 6 + 1 + 4 + 5 * 2 * 4 + 4 + 1  # info world, cube count, light, ambiance, jingle
+
+
+def scene_objects(sc):
+    """Yield (object, its record as {field: value}, position, track bytes, life bytes) in
+    LoadScene order (DISKFUNC.CPP). The position is that of the Track's length word."""
+    p, obj, nobj = SCENE_HEADER, 0, 1
+    while obj < nobj:
+        record = {}
+        for field, t in record_fields(obj, struct.unpack_from("<I", sc, p)[0]):
+            record[field], = struct.unpack_from(FMT[t], sc, p)
+            p += SIZE[t]
+        t, = struct.unpack_from("<H", sc, p)
+        track = sc[p + 2:p + 2 + t]
+        n, = struct.unpack_from("<H", sc, p + 2 + t)
+        yield obj, record, p, track, sc[p + 4 + t:p + 4 + t + n]
+        p += 4 + t + n
+        if obj == 0:
+            nobj, = struct.unpack_from("<H", sc, p)
+            p += 2
+        obj += 1
+
+
+def objects_end(sc):
+    """Where the last object ends and the checksum is."""
+    obj, _, p, track, life = list(scene_objects(sc))[-1]
+    return p + 4 + len(track) + len(life) + (2 if obj == 0 else 0)  # the count is behind the hero
+
+
+def track_points(sc):
+    """Where the scene's track points are: [(x, y, z)]."""
+    p = objects_end(sc) + 4  # behind the checksum
+    p += 2 + 60 * struct.unpack_from("<H", sc, p)[0]  # zones
+    return [struct.unpack_from("<3i", sc, p + 2 + 12 * i) for i in range(*struct.unpack_from("<H", sc, p))]
+
+
+def scene_scripts(sc):
+    """Yield (object, position, track bytes, life bytes), as scene_objects has them."""
     if GAME == "lba1":
         yield from scene_scripts_lba1(sc)
         return
-    p = 6 + 1 + 4 + 5 * 2 * 4 + 4 + 1  # info world, cube count, light, ambiance, jingle
-    p += 6  # hero start
-    t, = struct.unpack_from("<H", sc, p)
-    track = sc[p + 2:p + 2 + t]
-    p += 2 + t
-    n, = struct.unpack_from("<H", sc, p)
-    yield 0, p - 2 - t, track, sc[p + 2:p + 2 + n]
-    p += 2 + n
-    nobj, = struct.unpack_from("<H", sc, p)
-    p += 2
-    anim_3ds = 1 << 18  # ANIM_3DS, COMMON.H
-    for obj in range(1, nobj):
-        flags, = struct.unpack_from("<I", sc, p)
-        # Flags, file3d, body, anim, sprite, x y z, hitforce, optionflags, beta, srot,
-        # move, info..info3, nbbonus, coulobj
-        p += 4 + 2 + 1 + 2 + 2 + 6 + 1 + 2 + 2 + 2 + 1 + 8 + 2 + 1
-        if flags & anim_3ds:
-            p += 4 + 2
-        p += 1 + 1  # armure, life points
-        t, = struct.unpack_from("<H", sc, p)
-        track = sc[p + 2:p + 2 + t]
-        p += 2 + t
-        n, = struct.unpack_from("<H", sc, p)
-        yield obj, p - 2 - t, track, sc[p + 2:p + 2 + n]
-        p += 2 + n
+    for obj, _, p, track, life in scene_objects(sc):
+        yield obj, p, track, life
 
 
 def scene_scripts_lba1(sc):
@@ -660,16 +725,63 @@ def cubes(path):
         yield i - first, hqr_inspect.decompress_entry(data, off, size, csize, method)
 
 
-def fmt_arg(field, value, t, labels):
-    if t in "JG" and value in labels:
-        return f"{field} {labels[value]}"
-    if t == "M":
-        return f"{field}={MOVE_BY_NUM.get(value, value)}"
-    if t in "CFT":
-        return str(value)
-    if t == "Z":
-        return f'{field}="{value}"'
-    return f"{field}={value}"
+def meaning(name, field):
+    """What the number in a field of an instruction or a condition stands for."""
+    if field == "item" or field == "var" and "VAR_GAME" in name:
+        return "flag"  # the first game variables are the inventory's slots
+    if name == "STATE_INVENTORY" and field == "body":
+        return "state"  # which of an item's models its slot shows
+    return field
+
+
+def flag_names(what, value):
+    """A field of flags as their names, with `|` between them."""
+    words = []
+    for name, bit in NUM_BY_NAME[what].items():
+        if value & bit:
+            words.append(name)
+            value &= ~bit
+    return "|".join(words + ([str(value)] if value or not words else []))
+
+
+def record_words(obj, record, numbers=False):
+    """An object's record as {field: how the listing has it}."""
+    def shown(field, value):
+        if field in ("flags", "options") and not numbers:
+            return f"{field}={flag_names(field, value)}"
+        return operands(obj, "", [(field, value, "M" if field == "move" else "I")], {}, numbers)[0]
+
+    return {field: shown(field, value) for field, value in record.items()}
+
+
+def operands(obj, name, args, labels, numbers=False):
+    """The operands of an instruction of obj's script, as the listing has them."""
+    def shown(what, value, who):
+        if numbers or what == "body" and who != 0:  # the engine's body names are the hero's
+            return value
+        return NAME_BY_NUM.get(what, {}).get(value, value)
+
+    who = next((v for f, v, _ in args if f == "obj"), obj)
+    words = []
+    for field, value, t in args:
+        if t in "JG" and value in labels:
+            words.append(f"{field} {labels[value]}")
+        elif t == "M":
+            words.append(f"{field}={MOVE_BY_NUM.get(value, shown('move', value, who))}")
+        elif t in "CFT":
+            func, param, *test = value
+            if t != "T":
+                words.append(func)
+                if param is not None:
+                    words[-1] += f"({shown(meaning(func, FUNC[func][0]), param, None)})"
+            if test:
+                whose = param if FUNC[func][0] == "obj" else obj
+                words += [test[0], str(shown(ANSWER.get(func), test[1], whose))]
+        elif t == "Z":
+            words.append(f'{field}="{value}"')
+        else:
+            words.append(f"{field}={shown(meaning(name, field), value, who)}")
+    return words
 
 
 def label_names(objs):
@@ -690,12 +802,12 @@ def label_names(objs):
     return labels
 
 
-def listing(obj, kind, ins, size, labels, out, note=None):
+def listing(obj, kind, ins, size, labels, out, note=None, numbers=False):
     own = labels[obj, kind]
     for s, name, args in ins:
         if s in own:
             out.append(f"{own[s]}:")
-        words = [fmt_arg(f, v, t, own) for f, v, t in args]
+        words = operands(obj, name, args, own, numbers)
         ref = script_ref(obj, name, args) if kind == 1 else None
         if ref and ref[2] in labels.get(ref[:2], {}):
             words[-1] = f"{args[-1][0]} {labels[ref[:2]][ref[2]]}"
@@ -705,12 +817,19 @@ def listing(obj, kind, ins, size, labels, out, note=None):
         out.append(f"{own[size]}:  ; end")
 
 
-def cube_listing(cube, sc):
-    """The --cube text of one scene. Returns (lines, errors as decode_cube has them)."""
+def cube_listing(cube, sc, numbers=False):
+    """The --cube text of one scene, with the engine's names for its numbers or without.
+    Returns (lines, errors as decode_cube has them)."""
     objs, errors = decode_cube(sc)
     out = [f"; cube {cube} (SCENE.HQR entry {entry_of(cube)})"]
     labels = label_names(objs)
-    for obj, _, track, life in scripts_of(sc):
+    scripts = scripts_of(sc)
+    records = {}
+    if GAME == "lba2":
+        records = {obj: record for obj, record, *_ in scene_objects(sc)}
+        points = [f"{n} ({x} {y} {z})" for n, (x, y, z) in enumerate(track_points(sc))]
+        out += ["; points " + "  ".join(points[i:i + 5]) for i in range(0, len(points), 5)]
+    for obj, _, track, life in scripts:
 
         def note(name, args, obj=obj):
             if name == "SET_TRACK":
@@ -721,23 +840,30 @@ def cube_listing(cube, sc):
 
         out.append("")
         out.append(f"== object {obj}  track {len(track)} bytes  life {len(life)} bytes")
+        if obj in records:
+            words = record_words(obj, records[obj], numbers)
+            out.append("-- record")
+            for line in RECORD:
+                shown = [words[field] for field, _ in line if field in words]
+                out += ["  " + " ".join(shown)] if shown else []
         for kind, b in enumerate((track, life)):
             out.append(f"-- {KINDS[kind]}")
             if objs[obj][kind] is None:
                 out.append("  ; did not decode, see --check")
             else:
-                listing(obj, kind, objs[obj][kind], len(b), labels, out, note if kind else None)
+                listing(obj, kind, objs[obj][kind], len(b), labels, out, note if kind else None,
+                        numbers)
     for obj, kind, _, err in errors:
         out.append(f"; object {obj} {kind}: {err}")
     return out, errors
 
 
-def cmd_cube(path, num):
+def cmd_cube(path, num, numbers):
     for cube, sc in cubes(path):
         if cube != num:
             continue
         try:
-            out, errors = cube_listing(cube, sc)
+            out, errors = cube_listing(cube, sc, numbers)
         except DecodeError as e:
             sys.exit(f"cube {cube}: {e}")
         print("\n".join(out))
@@ -776,7 +902,7 @@ def cmd_check(path):
     return 1 if bad_cubes else 0
 
 
-def cmd_find(path, names):
+def cmd_find(path, names, numbers):
     want = set()
     for n in names:
         n = n.upper()
@@ -788,7 +914,7 @@ def cmd_find(path, names):
     for cube, obj, kind, ins in walk_all(path):
         for s, name, args in ins:
             if (kind, name) in want:
-                text = " ".join(fmt_arg(f, v, t, {}) for f, v, t in args)
+                text = " ".join(operands(obj, name, args, {}, numbers))
                 print(f"cube {cube} object {obj} {kind} @{s}: {name} {text}".rstrip())
     return 0
 
@@ -814,8 +940,7 @@ def cmd_sweep(path):
     for sc in scenes:
         for track, life in decode_cube(sc)[0].values():
             used |= {("track", n) for _, n, _ in track} | {("life", n) for _, n, _ in life}
-            funcs |= {v.split("(")[0].split(" ")[0] for _, _, a in life
-                      for _, v, t in a if t in "CF"}
+            funcs |= {v[0] for _, _, a in life for _, v, t in a if t in "CF"}
     caught, missed, total = 0, [], 0
     trials = []
     for kind, name in sorted(used):
@@ -882,9 +1007,11 @@ def main():
     ap.add_argument("hqr", nargs="?", help="path to SCENE.HQR")
     ap.add_argument("--game", choices=("lba2", "lba1"), default="lba2",
                     help="which game the SCENE.HQR is from (default lba2)")
+    ap.add_argument("--numbers", action="store_true",
+                    help="with --cube or --find: numbers where the engine has a name")
     g = ap.add_mutually_exclusive_group(required=True)
     g.add_argument("--table", action="store_true", help="print the operand tables as Markdown")
-    g.add_argument("--cube", type=int, help="list one cube's scripts")
+    g.add_argument("--cube", type=int, help="list one cube's objects and their scripts")
     g.add_argument("--check", action="store_true", help="decode and verify every script")
     g.add_argument("--find", nargs="+", metavar="OP", help="list uses of LM_/TM_ opcodes")
     g.add_argument("--sweep", action="store_true",
@@ -898,10 +1025,10 @@ def main():
     if a.check:
         return cmd_check(a.hqr)
     if a.find:
-        return cmd_find(a.hqr, a.find)
+        return cmd_find(a.hqr, a.find, a.numbers)
     if a.sweep:
         return cmd_sweep(a.hqr)
-    return cmd_cube(a.hqr, a.cube)
+    return cmd_cube(a.hqr, a.cube, a.numbers)
 
 
 if __name__ == "__main__":
