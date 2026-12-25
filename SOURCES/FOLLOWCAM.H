@@ -34,6 +34,14 @@ extern void UpdateFollowCameraExt(void);
  * file. */
 extern S32 FollowCamCarryIntoScene(void);
 
+/* The hero has gone through a zone into another scene and ChangeCube centres
+ * the camera there: CameraCenter(0), which leaves its angles alone. Over the
+ * seam between two outdoor scenes the picture goes on, so the view on screen
+ * goes on with it, as a place in the new scene, and a scripted shot that fires
+ * on arrival, or is given back there, blends from it (cam_shot_blend_ms). At
+ * every other arrival no blend goes on and none starts. */
+extern void FollowCamWalkIntoScene(void);
+
 /* For camtrace: the followed object was just drawn fully hidden, and what was
  * done about it (1 nothing, 2 the clearance hurried, 3 recentred). The largest
  * value since the last trace line is the one it prints. */

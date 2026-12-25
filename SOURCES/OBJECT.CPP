@@ -1868,7 +1868,7 @@ void ChangeCube() {
          * an interior is an arrival, which cam_scene_carry has the Auto camera
          * take. */
         if (LastCubeMode == CUBE_EXTERIEUR OR !FollowCamCarryIntoScene())
-            CameraCenter(0);
+            FollowCamWalkIntoScene();
     }
 
     SetLightVector(AlphaLight, BetaLight, 0);
