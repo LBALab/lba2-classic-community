@@ -26,6 +26,9 @@ void ObjInterp_Step(void);
 // drawn position). Call right before AffScene, after computing num via Render_InterpNum.
 void ObjInterp_Apply(U32 num, U32 den, int fullFlip);
 
+// The object's simulated position, also between Apply and Restore, when Obj holds the drawn one.
+void ObjInterp_TruePos(S32 i, S32 *pos);
+
 // Restore the true positions saved by ObjInterp_Apply, so the sim never sees an interpolated value.
 // Call right after AffScene.
 void ObjInterp_Restore(void);

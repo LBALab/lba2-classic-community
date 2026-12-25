@@ -2176,13 +2176,18 @@ restartloop:
         ObjInterp_Apply(Render_InterpNum(TimerRefHR, LastSimRefHR, FixedTimestep),
                         (U32)FixedTimestep, FirstTime == AFF_ALL_FLIP);
 
-        /* Render-position probe (#412 Phase 0): log the hero's drawn position once per rendered frame,
-           including throttle-skipped ones, so the judder staircase (and its removal) is observable. */
-        Control_RenderTraceFrame();
-
         Perftrace_PhaseBegin(PERFTRACE_PHASE_SCENE);
         AffScene(FirstTime);
         Perftrace_PhaseEnd(PERFTRACE_PHASE_SCENE);
+
+        {
+            /* Render-position probe (#412 Phase 0): where he was drawn on this frame, throttle-skipped ones
+               included, against where the simulation has him. */
+            S32 sim[3];
+
+            ObjInterp_TruePos(NUM_PERSO, sim);
+            Control_RenderTraceFrame(sim);
+        }
 
         ObjInterp_Restore(); // sim state back to true positions before the next step
 

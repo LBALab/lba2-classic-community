@@ -3377,30 +3377,74 @@ S32 Control_SaveVersion(void) { return NumVersion; }
 void Control_SetSaveVersion(S32 v) { NumVersion = v; }
 
 /* -------------------------------------------------------------------------- */
-/* Render-position probe (issue #412, docs/RENDER_INTERP_PLAN.md Phase 0).     */
+/* Render-position probe (issue #412, docs/plan/RENDER_INTERP_PLAN.md Phase 0). */
 /* -------------------------------------------------------------------------- */
+
+/* The ground point is taken anew once the hero is this far from it: near him it
+   is on screen, and it stays put long enough to be measured against. */
+#define RENDER_TRACE_GROUND_REACH 3000
 
 static int s_render_trace = 0;
 static U32 s_render_frame = 0;
+static S32 s_render_ground[3];
+static S32 s_render_ground_num = 0; /* which ground point: a new number is a new one, 0 is none yet */
+static S32 s_render_ground_cube = -1;
 
 /* Toggle the render-position trace. Resets the rendered-frame counter so a run's frames are numbered
    from the toggle. */
 void Control_RenderTrace(int on) {
     s_render_trace = on ? 1 : 0;
     s_render_frame = 0;
+    s_render_ground_num = 0;
 }
 
-/* Log the hero's about-to-be-drawn world position once per RENDERED frame (including throttle-skipped
-   frames), so the high-refresh judder staircase is observable per frame -- and, once render
-   interpolation lands, its removal. Call right before AffScene, after any interpolation overwrite, so
-   the logged value is the position actually projected. --dump-state cannot show this: it reports the
-   sim position, which stays a staircase because interpolation is render-only. Off by default and near
-   zero cost. */
-void Control_RenderTraceFrame(void) {
+/* The point on the screen, in pixels of the frame, through the view the frame was drawn with. */
+static void render_trace_project(S32 x, S32 y, S32 z, S32 *sx, S32 *sy) {
+    const S32 xp = Xp, yp = Yp, x0 = X0, y0 = Y0, z0 = Z0; /* the engine's own last results */
+
+    *sx = *sy = -1;
+    if (PtrProjectPoint(x, y, z)) {
+        *sx = Xp;
+        *sy = Yp;
+    }
+    Xp = xp;
+    Yp = yp;
+    X0 = x0;
+    Y0 = y0;
+    Z0 = z0;
+}
+
+/* One line per RENDERED frame, throttle-skipped ones included: what the picture shows, against what
+   the simulation holds. --dump-state cannot show it, because it reports the simulation, which moves
+   once a step whatever the picture does. Call it right after AffScene, while the frame's drawn
+   positions and its view still stand. Changes nothing the game reads.
+
+   `t` and `step` are the game clock and the end of the last simulated step, `pos` the hero as drawn,
+   `beta` his facing as drawn, `sim` him as simulated, `scr` where that is on the screen, and `ground`
+   the same for a point that stands still in the world (its number first; a new number is a new
+   point), which is how the view itself is seen to move. */
+void Control_RenderTraceFrame(const S32 *sim) {
     if (s_render_trace) {
-        T_OBJET *hero = &ListObjet[NUM_PERSO];
-        Log_Debug("[rendertrace] frame %u pos=(%d,%d,%d)",
-                  (unsigned)s_render_frame, (int)hero->Obj.X, (int)hero->Obj.Y, (int)hero->Obj.Z);
+        T_OBJ_3D *hero = &ListObjet[NUM_PERSO].Obj;
+        S32 dx = sim[0] - s_render_ground[0], dz = sim[2] - s_render_ground[2];
+        S32 hx, hy, gx, gy;
+
+        if (!s_render_ground_num OR s_render_ground_cube != NumCube OR dx > RENDER_TRACE_GROUND_REACH
+                OR dx < -RENDER_TRACE_GROUND_REACH OR dz > RENDER_TRACE_GROUND_REACH
+                    OR dz < -RENDER_TRACE_GROUND_REACH) {
+            s_render_ground[0] = sim[0];
+            s_render_ground[1] = sim[1];
+            s_render_ground[2] = sim[2];
+            s_render_ground_num++;
+            s_render_ground_cube = NumCube;
+        }
+        render_trace_project(hero->X, hero->Y, hero->Z, &hx, &hy);
+        render_trace_project(s_render_ground[0], s_render_ground[1], s_render_ground[2], &gx, &gy);
+        Log_Info("[rendertrace] frame %u t=%u step=%u pos=(%d,%d,%d) beta=%d sim=(%d,%d,%d) scr=(%d,%d) "
+                 "ground=(%d,%d,%d)",
+                 (unsigned)s_render_frame, (unsigned)TimerRefHR, (unsigned)LastSimRefHR, (int)hero->X,
+                 (int)hero->Y, (int)hero->Z, (int)hero->Beta, (int)sim[0], (int)sim[1], (int)sim[2], (int)hx,
+                 (int)hy, (int)s_render_ground_num, (int)gx, (int)gy);
     }
     s_render_frame++;
 }

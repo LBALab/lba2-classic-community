@@ -84,6 +84,12 @@ void ObjInterp_Apply(U32 num, U32 den, int fullFlip) {
     }
 }
 
+void ObjInterp_TruePos(S32 i, S32 *pos) {
+    pos[0] = s_applied[i] ? s_saved[i].x : ListObjet[i].Obj.X;
+    pos[1] = s_applied[i] ? s_saved[i].y : ListObjet[i].Obj.Y;
+    pos[2] = s_applied[i] ? s_saved[i].z : ListObjet[i].Obj.Z;
+}
+
 void ObjInterp_Restore(void) {
     int i;
     for (i = 0; i < NbObjets; i++) {
