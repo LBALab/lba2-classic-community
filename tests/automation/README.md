@@ -27,8 +27,6 @@ times every fixture, reports the ones over their tier's budget, and keeps the ti
 Attaching the run record to a PR that touches engine behaviour is the cheapest way to show the
 suite still passes, since CI cannot say so.
 
-150 fixtures: 64 small, 65 medium, 21 big.
-
 | Fixture | Tier | What it pins | Also needs |
 |---|---|---|---|
 | [test_action_substep.sh](test_action_substep.sh) | medium | Hero action input is frame-rate independent under fixed-timestep sub-stepping (issue #456). | - |
@@ -57,6 +55,7 @@ suite still passes, since CI cannot say so.
 | [test_cli_flag_contract.sh](test_cli_flag_contract.sh) | medium | Every flag against the contract its own table declares. | - |
 | [test_cli_override_persistence.sh](test_cli_override_persistence.sh) | small | A flag that says "this run only" leaves nothing behind, and still takes effect. | - |
 | [test_combo_baseline.sh](test_combo_baseline.sh) | medium | The input baseline: what the engine did before the input work started moving it. | - |
+| [test_config_install_layer.sh](test_config_install_layer.sh) | medium | The settings an install ships in its own lba2.cfg are used, and never become the player's (#495). | - |
 | [test_config_key_names.sh](test_config_key_names.sh) | medium | lba2.cfg takes a key by name wherever it takes a scancode, and a value that is no key leaves the default in place (#61). | - |
 | [test_config_upgrade.sh](test_config_upgrade.sh) | small | An lba2.cfg that already exists keeps working across an engine update. | - |
 | [test_config_volumes.sh](test_config_volumes.sh) | small | The volume keys survive a boot, and an out-of-range one is brought into range rather than passed through. | - |
