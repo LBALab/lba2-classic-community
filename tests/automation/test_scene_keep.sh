@@ -55,11 +55,12 @@ trip() { # rules, extra console line while in 49 -> "<cube at 34> <cube at 88> <
     out="$dir/out.txt"
     [ -z "$away" ] || extra=(--exec-at 52 "$away")
     # North (beta 0) through scene 42's zone into 49 at x 9844, then back south through 49's
+    # (30 steps of Up carry him some 950 units; the edge is 812 from the first start, 444 from the second)
     run "$out" --exec "${rules}skipmodals 1; godmode 1; cubetrace 1" \
-        --exec-at 5 "teleport 9844 1500 31700 0" --exec-at 12 "key up 30 0" \
+        --exec-at 5 "teleport 9844 1500 31956 0" --exec-at 12 "key up 30 0" \
         --exec-at 34 "dumpstate $(engine_path "$dir/left.json")" \
         "${extra[@]}" \
-        --exec-at 55 "teleport 9844 1500 700 2048" --exec-at 60 "key up 30 0" \
+        --exec-at 55 "teleport 9844 1500 444 2048" --exec-at 60 "key up 30 0" \
         --exec-at 88 "dumpstate $(engine_path "$dir/back.json")" \
         --tick 90 --exit
     python3 -c "
@@ -99,8 +100,8 @@ done
 # Test 2: 46 east (beta 1024) into 49, back west into 46
 tmp="$(mktemp -d)"
 run "$tmp/46.txt" --exec "scene_keep 1; skipmodals 1; godmode 1; cubetrace 1; cube 46" \
-    --exec-at 10 "teleport 31900 2688 11520 1024" --exec-at 12 "key up 30 0" \
-    --exec-at 45 "teleport 900 2688 11520 3072" --exec-at 47 "key up 30 0" \
+    --exec-at 10 "teleport 32156 2688 11520 1024" --exec-at 12 "key up 30 0" \
+    --exec-at 45 "teleport 644 2688 11520 3072" --exec-at 47 "key up 30 0" \
     --tick 80 --exit
 grep -q "scene 46 resumed as it was left" "$tmp/46.txt" || fails="$fails
   46 through 49 and back: wanted 46 resumed, got: $(grep '\[cube\]\|scene_keep' "$tmp/46.txt" | grep -v '^\[control\]' | tr '\n' ' ')"
@@ -130,10 +131,10 @@ for ind in 0 1; do
 done
 # Test 4: 42 -> 49 -> house 9 -> 49 -> 42, one scene kept
 run "$tmp/route.txt" --exec "scene_keep 1; scene_keep_indoors 0; skipmodals 1; godmode 1; cubetrace 1" \
-    --exec-at 5 "teleport 9844 1500 31700 0" --exec-at 12 "key up 30 0" \
+    --exec-at 5 "teleport 9844 1500 31956 0" --exec-at 12 "key up 30 0" \
     --exec-at 50 "teleport 27900 400 2700 3072" --exec-at 52 "input up 40" \
     --exec-at 100 "teleport 6300 768 4600 1024" --exec-at 102 "input up 40" \
-    --exec-at 150 "teleport 9844 1500 700 2048" --exec-at 152 "key up 30 0" \
+    --exec-at 150 "teleport 9844 1500 444 2048" --exec-at 152 "key up 30 0" \
     --tick 190 --exit
 trace="$(grep '^\[INFO\] \[cube\]' "$tmp/route.txt" | sed 's/^\[INFO\] //' | tr '\n' ' ')"
 case "$trace" in
