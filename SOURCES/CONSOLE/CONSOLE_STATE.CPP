@@ -50,3 +50,10 @@ void Console_FormatVarGameLine(char *buf, size_t buflen, S32 index, S32 value,
         snprintf(buf, buflen, "vargame[%d] = %d", (int)index, (int)value);
     buf[buflen - 1] = '\0';
 }
+
+void Console_FormatScreenshotLine(char *buf, size_t buflen, const char *path) {
+    if (buflen == 0)
+        return;
+    snprintf(buf, buflen, "Screenshot (no console): %s (queued)", path);
+    buf[buflen - 1] = '\0';
+}

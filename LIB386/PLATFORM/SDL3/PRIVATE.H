@@ -7,6 +7,7 @@
 extern "C" {
 #endif
 
+void SDL3_SetAppMetadata(const char *name, const char *version, const char *identifier);
 bool SDL3_Init(void);
 bool SDL3_SetHeadless(void);
 bool SDL3_SetHiddenWindow(void);

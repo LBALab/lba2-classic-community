@@ -274,7 +274,9 @@ static void console_take_presses(void) {
     s_consoleKeysTaken = 1;
 }
 
-static void PollInput(void) {
+/* `framePresents`: the frame this poll is for presents after it whatever happens, which the
+   main loop's does and a modal's need not. */
+static void PollInput(S32 framePresents) {
     S32 suppressConsole;
     // GetJoys() writes the gamepad state into TabKeys; GetInput() then folds
     // both keyboard and gamepad into Input through the combined table built by
@@ -329,11 +331,16 @@ static void PollInput(void) {
 #ifdef LBA_EDITOR
         MyClick = 0;
 #endif
-        /* Force present so console updates (keypress, Enter/new line) are visible every frame.
-           Marked as an overlay so it does not step the fixed-dt virtual clock: the main-loop
-           render still presents this tick, and counting both ran the game clock at double
-           rate for as long as the console was open. */
+        /* Every frame presents while the console is open, whatever moved in the scene, so a
+           key typed or a new line is seen. The main loop's own present carries the console:
+           a second one would make each frame cost two, and under a recording, where a tick is
+           16 ms of game time however long it takes, half speed on a 60 Hz display. */
         BoxStaticAdd(0, 0, (S32)(ModeDesiredX - 1), (S32)(ModeDesiredY - 1));
+        if (framePresents)
+            return;
+        /* A modal may draw nothing this frame, so present here. Marked as an overlay so it does
+           not step the fixed-dt virtual clock: counted beside the modal's own present, it would
+           run the game clock at double rate for as long as the console is open. */
         Timer_FixedDtOverlayPresent();
         BoxUpdate();
         return;
@@ -363,13 +370,13 @@ static void PollInput(void) {
 void MyGetInput(void) {
     Bindings_SetGameplay(0);
     TouchInput_SetGameplay(0);
-    PollInput();
+    PollInput(FALSE);
 }
 
 void MyGetGameplayInput(void) {
     Bindings_SetGameplay(1);
     TouchInput_SetGameplay(!Console_IsOpen());
-    PollInput();
+    PollInput(TRUE);
     TouchInput_EndGameplayPoll();
 }
 

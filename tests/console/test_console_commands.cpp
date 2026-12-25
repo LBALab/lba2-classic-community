@@ -1,7 +1,10 @@
 #include "CONSOLE/CONSOLE.H"
 #include "CONSOLE/CONSOLE_STATE.H"
 
+#include <SYSTEM/LIMITS.H>
+
 #include <cassert>
+#include <cstdio>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -60,6 +63,26 @@ static void set_counting_for_test(void *ctx, int value) {
     *(int *)ctx = value ? 1 : 0;
 }
 
+/* A screenshot asked for by a path as long as the game builds them is taken under that
+ * name: a shorter buffer on the way writes it to another one, and says it worked.
+ * Returns rather than asserts, because a Release build empties assert. */
+static bool screenshot_keeps_a_long_path() {
+    char asked[ADELINE_MAX_PATH];
+    char kept[ADELINE_MAX_PATH] = "";
+    int png = 0;
+    memset(asked, 'a', sizeof(asked) - 1);
+    asked[sizeof(asked) - 1] = '\0';
+    Console_RequestScreenshot(asked, 1);
+    const bool pending = Console_HasPendingScreenshot(kept, sizeof(kept), &png) != 0;
+    Console_ClearPendingScreenshot();
+    if (!pending || png != 1 || strcmp(kept, asked) != 0) {
+        printf("FAIL screenshot: a path of %u characters was kept as one of %u\n",
+               (unsigned)strlen(asked), (unsigned)strlen(kept));
+        return false;
+    }
+    return true;
+}
+
 static void cmd_status_for_test(int argc, const char *argv[]) {
     (void)argc;
     (void)argv;
@@ -73,6 +96,10 @@ static void cmd_status_for_test(int argc, const char *argv[]) {
 
 int main(void) {
     int fps = 0;
+
+    if (!screenshot_keeps_a_long_path()) {
+        return 1;
+    }
 
     Console_SetLineSinkForTests(test_line_sink);
     Console_RegisterCommand("status", cmd_status_for_test, "Print test status line");
