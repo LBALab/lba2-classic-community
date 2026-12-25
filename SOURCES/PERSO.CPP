@@ -6,6 +6,7 @@
 #include <SYSTEM/LOADMALL.H>
 
 extern S32 GfxDitherShading;
+#include "GAMEPROFILE.H"
 #include "IMAGE_LOAD.H"
 
 #include "BUILD_INFO.h" /* LBA2_VERSION_STRING, LBA2_PRODUCT_NAME, LBA2_DESKTOP_ID */
@@ -43,6 +44,7 @@ extern S32 GfxDitherShading;
 #include "FOLLOWCAM_MATH.H" /* FollowCamIsoStep: one frame of the interior follow */
 #include "ISOVIEW.H"        /* IsoView_ApplyPending */
 #include "EXTFOV.H"         /* ExtFov_Margin: the off-screen snap's margins under the view lock */
+#include "BODYVIEW.H"
 #include "BOOT_EXIT.H"
 #include "UI_LAYOUT.H" /* UI_VCENTER_OFS */
 #include "MOUSE_CAPTURE.H"
@@ -2473,12 +2475,21 @@ int Lba2Main(int argc, char *argv[]) {
             }
             if (!strcmp(argv[i], "--user-dir"))
                 Directories_SetUserDirOverride(argv[i + 1]);
+            if (!strcmp(argv[i], "--game") && !GameProfile_Select(argv[i + 1])) {
+                fprintf(stderr, "error: --game takes lba2 or lba1, not '%s'\n", argv[i + 1]);
+                return 2;
+            }
             if (!strcmp(argv[i], "--profile")) {
                 if (!ProfileNameOrExit(argv[i + 1], "--profile"))
                     return 2;
                 profileNamed = true;
             }
             i += 1 + arity;
+        }
+
+        if (BodyView_Asked(argc, argv) != NULL && GameProfile_Get()->LoadBody == NULL) {
+            fprintf(stderr, "error: --body draws a body of --game lba1, which this run isn't\n");
+            return 2;
         }
 
         /* LBA2_PROFILE, for the launcher or shortcut that cannot pass a flag.
@@ -2530,6 +2541,10 @@ int Lba2Main(int argc, char *argv[]) {
         /* The system's report of the last crash, kept beside the log it goes with;
            the banner says what was found. */
         Android_SavePreviousCrashReport(userFolderPath);
+
+        /* What follows boots LBA2; the body viewer is all there is for another game. */
+        if (GameProfile_Get()->Id != GAME_LBA2)
+            return BodyView_Run(argc, argv, userFolderPath);
 
         /* --disc names the image to mount, instead of letting the game folder's
            scan rank what it finds. Read before discovery, not just before the

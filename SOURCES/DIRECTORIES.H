@@ -218,6 +218,11 @@ bool Directories_IsUnderResDir(const char *path);
 /// locate the asset-root subtree inside a mounted disc image.
 const char *Directories_GetResMarker(void);
 
+/// Looks for \p marker instead, for a game whose folder is known by another
+/// file (GAMEPROFILE.H). Before discovery, which goes by it; the string is kept,
+/// not copied.
+void Directories_SetResMarker(const char *marker);
+
 void GetDefaultCfgPath(char *outPath, U16 pathMaxSize, const char *cfgFilename);
 
 void GetCfgPath(char *outPath, U16 pathMaxSize, const char *cfgFilename);

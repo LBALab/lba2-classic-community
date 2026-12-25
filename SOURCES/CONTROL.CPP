@@ -1613,6 +1613,10 @@ int Control_ScreenshotsMissing(void) {
     return s_shots_missing;
 }
 
+const char *Control_GetScreenshotPath(void) {
+    return s_have_shot ? s_shot_path : NULL;
+}
+
 void Control_ScreenshotTo(const char *path) {
     /* Capture the frame the player sees. On software that is Log (the
        presented buffer). Under a GPU backend the window shows the offscreen
