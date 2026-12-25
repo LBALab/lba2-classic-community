@@ -37,7 +37,8 @@ extern S32 FollowCamCarryIntoScene(void);
 /* For camtrace: the followed object was just drawn fully hidden, and what was
  * done about it (1 nothing, 2 the clearance raised, 3 the camera sent back
  * behind it: a recentre, or a turn that eases there). The largest value since
- * the last trace line is the one it prints. */
+ * the last trace line is the one it prints. A blend that runs is told by it
+ * too, and rises over the scenery as well as the ground from there on. */
 extern void FollowCamNoteHidden(S32 what);
 
 /* cam_obstruct. TRUE while the Auto camera's eased clearance stands in for the

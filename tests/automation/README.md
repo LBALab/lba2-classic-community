@@ -27,7 +27,7 @@ times every fixture, reports the ones over their tier's budget, and keeps the ti
 Attaching the run record to a PR that touches engine behaviour is the cheapest way to show the
 suite still passes, since CI cannot say so.
 
-142 fixtures: 62 small, 60 medium, 20 big.
+143 fixtures: 62 small, 61 medium, 20 big.
 
 | Fixture | Tier | What it pins | Also needs |
 |---|---|---|---|
@@ -45,6 +45,7 @@ suite still passes, since CI cannot say so.
 | [test_camera_invert.sh](test_camera_invert.sh) | small | Invert turns the Auto camera the other way: up and down, left and right, or both, for the mouse and for the stick apart. | - |
 | [test_camlib_tsv.sh](test_camlib_tsv.sh) | small | camlib's trace reader returns every frame the log recorded, including the ones glued behind a console echo. | - |
 | [test_camzone_blend.sh](test_camzone_blend.sh) | medium | A scripted shot taking the view from the Auto camera, and giving it back, is a blend with cam_shot_blend_ms on, not a cut. | - |
+| [test_camzone_blend_hidden.sh](test_camzone_blend_hidden.sh) | medium | A blend between two shots goes over what would hide the hero on its way, with cam_obstruct on. | - |
 | [test_camzone_height.sh](test_camzone_height.sh) | big | A scripted shot lent to the Auto camera keeps its eye off the ground with cam_zone_height on. | - |
 | [test_camzone_hold.sh](test_camzone_hold.sh) | medium | A camera zone's authored angle must survive the Auto camera being switched on. | - |
 | [test_camzone_model.sh](test_camzone_model.sh) | small | Camera zones come in two shapes, and the difference is a flag in the authored data. | - |

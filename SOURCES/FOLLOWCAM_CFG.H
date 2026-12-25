@@ -162,6 +162,20 @@
  * play test. */
 #define FOLLOW_CAM_SHOT_BLEND_MS_DEFAULT 900
 #define FOLLOW_CAM_SHOT_BLEND_MS_MAX 5000
+/* On its way between two views a blend passes over ground neither of them was
+ * written for. Where a cliff would hide the hero, the pitch rises over it: by
+ * nothing at either end of the blend and by the whole rise in its middle, so
+ * both views are still met as they are. The line from the eye to him is tried at
+ * RISE_POINTS places along the blend, every RISE_STEP units of it, and the pitch
+ * by RISE_TILT at a time, no steeper than FOLLOW_CAM_OBSTRUCT_CLIMB_PITCH. No
+ * rise is over RISE_MAX, and one asked for after the start is eased in over
+ * RISE_MS. */
+#define FOLLOW_CAM_BLEND_RISE_POINTS 16
+#define FOLLOW_CAM_BLEND_RISE_STEP 256
+#define FOLLOW_CAM_BLEND_RISE_TILT 24
+#define FOLLOW_CAM_BLEND_RISE_MAX 500
+#define FOLLOW_CAM_BLEND_RISE_MS 150
+#define FOLLOW_CAM_BLEND_RISE_MIN_RATE 60 /* slowest it is eased, angle units a second */
 /* Indoors the same setting is the SHORTEST glide: a longer one gets 6 ms a pixel, so its top speed
  * is a quarter of a pixel a millisecond (4 a frame at 60 Hz, a little over the follow's while he
  * runs), up to 1.5 s. Measured in play: hand-overs of 60 to 340 pixels, all in 600 ms before. */

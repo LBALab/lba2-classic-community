@@ -174,6 +174,11 @@ static T_FOLLOW_CAM_VIEW FollowCamBlendFrom;
 static S32 FollowCamBlendOn = FALSE;
 static U32 FollowCamBlendStart = 0; /* TimerRefHR */
 static S32 FollowCamBlendDur = 0;
+static S32 FollowCamBlendRise = 0;        /* cam_obstruct: pitch the blend adds in its middle, for him to stay in sight */
+static S32 FollowCamBlendRiseSet = FALSE; /* it has been worked out since the blend started */
+static U32 FollowCamBlendRiseTime = 0;    /* TimerRefHR when it last was */
+static S32 FollowCamBlendRiseCarry = 0;
+static S32 FollowCamBlendLost = FALSE; /* he has been drawn hidden since the blend started */
 
 /* The pitch the Auto camera rests at when nobody else has it: the player's own
  * tilt if they set one, the preset a recentre put there if not. -1 until one of
@@ -336,19 +341,13 @@ static S32 FollowCamBlendWeightNow(void) {
     return FollowCamBlendWeight(elapsed, FollowCamBlendDur);
 }
 
-/* What the frame shows: the globals' view, or while a blend runs, that far from
- * the view it started at toward the globals' view as it is now. Toward the view
- * as it is now and not as it was when the blend started, because the Auto
- * camera's own view moves on every update, and a blend toward where it was
- * would land somewhere it has already left. */
-static void FollowCamShownView(T_FOLLOW_CAM_VIEW *v) {
-    S32 w;
-
+/* `w` thousandths of the way from the view the blend started at toward the
+ * globals' view as it is now. Toward the view as it is now and not as it was
+ * when the blend started, because the Auto camera's own view moves on every
+ * update, and a blend toward where it was would land somewhere it has already
+ * left. */
+static void FollowCamBlendView(T_FOLLOW_CAM_VIEW *v, S32 w) {
     FollowCamGlobalView(v);
-    if (!FollowCamBlendOn)
-        return;
-
-    w = FollowCamBlendWeightNow();
     v->X = FollowCamBlendValue(FollowCamBlendFrom.X, v->X, w);
     v->Y = FollowCamBlendValue(FollowCamBlendFrom.Y, v->Y, w);
     v->Z = FollowCamBlendValue(FollowCamBlendFrom.Z, v->Z, w);
@@ -356,6 +355,125 @@ static void FollowCamShownView(T_FOLLOW_CAM_VIEW *v) {
     v->Beta = FollowCamBlendAngle(FollowCamBlendFrom.Beta, v->Beta, w);
     v->Gamma = FollowCamBlendAngle(FollowCamBlendFrom.Gamma, v->Gamma, w);
     v->Dist = FollowCamBlendValue(FollowCamBlendFrom.Dist, v->Dist, w);
+}
+
+/* What the frame shows: the globals' view, or while a blend runs, the blend's,
+ * with the pitch it adds on its way for him to stay in sight. */
+static void FollowCamShownView(T_FOLLOW_CAM_VIEW *v) {
+    S32 w, rise;
+
+    if (!FollowCamBlendOn) {
+        FollowCamGlobalView(v);
+        return;
+    }
+
+    w = FollowCamBlendWeightNow();
+    FollowCamBlendView(v, w);
+    rise = FollowCamBlendRiseAt(FollowCamBlendRise, w);
+    if (rise > 0) {
+        S32 most = FOLLOW_CAM_OBSTRUCT_CLIMB_PITCH - FollowCamAngleDiff(v->Alpha, 0);
+
+        if (rise > most)
+            rise = most;
+        if (rise > 0)
+            v->Alpha = (v->Alpha + rise) & 4095;
+    }
+}
+
+/* Whether a scenery box is a roof over the hero: it covers the spot he stands
+ * on and starts above the height the search aims at. The camera sees him from
+ * the side, under it, and a steeper view only puts it between them. */
+static S32 FollowCamIsRoof(const T_DECORS *dec, const T_OBJ_3D *ptr3d) {
+    return !(dec->Body & DEC_INVISIBLE) AND dec->YMin > ptr3d->Y + 512 AND dec->XMin <= ptr3d->X AND dec->XMax >= ptr3d->X AND dec->ZMin <= ptr3d->Z AND dec->ZMax >= ptr3d->Z;
+}
+
+/* Whether something stands between the followed object, `height` over its feet,
+ * and the eye of a view tilted to `alpha`: the ground, and with `boxes` the
+ * scenery, by the boxes round it. Past the section the ground is not known. */
+static S32 FollowCamLineBlocked(const T_FOLLOW_CAM_VIEW *v, S32 alpha, S32 height, S32 boxes) {
+    T_OBJ_3D *ptr3d = &ListObjet[NumObjFollow].Obj;
+    double a = alpha * (2.0 * M_PI / 4096.0), b = v->Beta * (2.0 * M_PI / 4096.0);
+    double dx = v->X - v->Dist * cos(a) * sin(b) - ptr3d->X;
+    double dy = v->Y + v->Dist * sin(a) - (ptr3d->Y + height);
+    double dz = v->Z + v->Dist * cos(a) * cos(b) - ptr3d->Z;
+    S32 steps = v->Dist / FOLLOW_CAM_BLEND_RISE_STEP;
+    S32 n, i;
+
+    for (n = 1; n <= steps; n++) {
+        S32 x = ptr3d->X + (S32)(dx * n / steps);
+        S32 y = ptr3d->Y + height + (S32)(dy * n / steps);
+        S32 z = ptr3d->Z + (S32)(dz * n / steps);
+
+        if (x < 0 OR x >= 32768 OR z < 0 OR z >= 32768)
+            return FALSE;
+        if (PtrCalculAltitudeY(x, z) > y)
+            return TRUE;
+        for (i = 0; boxes AND i < NbObjDecors; i++) {
+            if (TestZVDecors(x, y, z, &ListDecors[i]) AND !FollowCamIsRoof(&ListDecors[i], ptr3d))
+                return TRUE;
+        }
+    }
+    return FALSE;
+}
+
+/* How much steeper a view of a blend has to be to show him. 0 while the top of
+ * him shows as it is, and where no pitch the clearance may use would show him.
+ * Steeper until he shows from the waist up, not only the top of his hat. */
+static S32 FollowCamBlendNeed(const T_FOLLOW_CAM_VIEW *v, S32 boxes) {
+    S32 height = ListObjet[NumObjFollow].YMax;
+    S32 alpha = FollowCamAngleDiff(v->Alpha, 0); /* a shot from below is written as just under a whole turn */
+    S32 a;
+
+    if (!FollowCamLineBlocked(v, alpha, height, boxes))
+        return 0;
+    for (a = alpha + FOLLOW_CAM_BLEND_RISE_TILT; a <= FOLLOW_CAM_OBSTRUCT_CLIMB_PITCH; a += FOLLOW_CAM_BLEND_RISE_TILT) {
+        if (!FollowCamLineBlocked(v, a, height / 2, boxes))
+            return a - alpha;
+    }
+    return 0;
+}
+
+/* cam_obstruct, while a blend runs: the rise that clears what is still ahead on
+ * its way. Worked out when the blend starts, which is before anything hides him,
+ * and again as it goes, since he walks meanwhile. It only grows, so the view
+ * goes up once and comes down once.
+ *
+ * The ground is known exactly, so a way that is clear stays as it is. The boxes
+ * round the scenery are larger than what is drawn, and are asked only once he
+ * has been drawn hidden and the ground is not what does it. */
+static void FollowCamBlendRiseStep(void) {
+    T_FOLLOW_CAM_VIEW v;
+    S32 now = FollowCamBlendWeightNow();
+    S32 dt = (S32)(TimerRefHR - FollowCamBlendRiseTime);
+    S32 want = 0;
+    S32 i;
+
+    if (FollowCamBlendRiseSet AND dt == 0)
+        return; /* drawn, or centred, twice on one reading of the clock */
+
+    /* Not at the very ends, where the rise adds next to nothing: a view that
+     * hides him there is one of the two the blend runs between. */
+    for (i = 2; i <= FOLLOW_CAM_BLEND_RISE_POINTS - 2; i++) {
+        S32 w = i * 1000 / FOLLOW_CAM_BLEND_RISE_POINTS;
+        S32 rise;
+
+        if (w < now)
+            continue;
+        FollowCamBlendView(&v, w);
+        rise = FollowCamBlendRiseFor(FollowCamBlendNeed(&v, FollowCamBlendLost), w);
+        if (rise > want)
+            want = rise;
+    }
+    if (want > FOLLOW_CAM_BLEND_RISE_MAX)
+        want = FOLLOW_CAM_BLEND_RISE_MAX;
+
+    if (!FollowCamBlendRiseSet)
+        FollowCamBlendRise = want;
+    else if (want > FollowCamBlendRise)
+        FollowCamBlendRise += FollowCamEaseStepMs(want - FollowCamBlendRise, dt, FOLLOW_CAM_BLEND_RISE_MS,
+                                                  FOLLOW_CAM_BLEND_RISE_MIN_RATE, &FollowCamBlendRiseCarry);
+    FollowCamBlendRiseSet = TRUE;
+    FollowCamBlendRiseTime = TimerRefHR;
 }
 
 /* A shot has just taken the view, or given it back: start a blend from what the
@@ -373,6 +491,10 @@ static void FollowCamBlendFromShown(void) {
     FollowCamBlendStart = TimerRefHR;
     FollowCamBlendDur = FollowCamShotBlendMs;
     FollowCamBlendOn = TRUE;
+    FollowCamBlendRise = 0;
+    FollowCamBlendRiseSet = FALSE;
+    FollowCamBlendRiseCarry = 0;
+    FollowCamBlendLost = FALSE;
 }
 
 /* The camera was put somewhere on purpose: no blend runs across it. */
@@ -634,13 +756,6 @@ static void FollowCamEaseLookAt(S32 dtMs) {
     VueOffsetX = spotX + FollowCamTargetLagX;
     VueOffsetY = spotY + FollowCamTargetLagY;
     VueOffsetZ = spotZ + FollowCamTargetLagZ;
-}
-
-/* Whether a scenery box is a roof over the hero: it covers the spot he stands
- * on and starts above the height the search aims at. The camera sees him from
- * the side, under it, and a steeper view only puts it between them. */
-static S32 FollowCamIsRoof(const T_DECORS *dec, const T_OBJ_3D *ptr3d) {
-    return !(dec->Body & DEC_INVISIBLE) AND dec->YMin > ptr3d->Y + 512 AND dec->XMin <= ptr3d->X AND dec->XMax >= ptr3d->X AND dec->ZMin <= ptr3d->Z AND dec->ZMax >= ptr3d->Z;
 }
 
 /* The pitch the classic obstruction search wants for the camera as it stands:
@@ -1341,6 +1456,7 @@ void FollowCamResetToView(void) {
 }
 
 void FollowCamNoteHidden(S32 what) {
+    FollowCamBlendLost = TRUE;
     if (what > FollowCamHiddenSeen)
         FollowCamHiddenSeen = what;
 }
@@ -1388,6 +1504,8 @@ void FollowCamSetView(void) {
 
     /* A recentre, Center camera or a load in this step is a cut too (FollowCamBlendCut). */
     FollowCamHeightStep(!FollowCamShownLive OR FollowCamShownCube != NumCube OR FollowCamCutThisStep);
+    if (FollowCamBlendOn AND FollowCamObstruct)
+        FollowCamBlendRiseStep();
     FollowCamShownView(&v);
     SetFollowCamera(v.X, v.Y, v.Z, v.Alpha, v.Beta, v.Gamma, v.Dist);
 

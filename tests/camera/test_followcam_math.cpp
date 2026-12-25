@@ -618,6 +618,48 @@ static void test_a_pitch_from_below_is_met_through_level(void) {
     ASSERT_EQ_INT(0, bad);
 }
 
+/* What a blend adds to the pitch on its way: nothing at either end, so both views are met as they
+ * are, all of it in the middle and never more, up once and down once. */
+static void test_blend_rise_is_nothing_at_the_ends(void) {
+    S32 w, rise, prev;
+    S32 bad = 0;
+
+    for (rise = 0; rise <= FOLLOW_CAM_BLEND_RISE_MAX; rise += 25) {
+        ASSERT_EQ_INT(0, FollowCamBlendRiseAt(rise, 0));
+        ASSERT_EQ_INT(rise, FollowCamBlendRiseAt(rise, 500));
+        ASSERT_EQ_INT(0, FollowCamBlendRiseAt(rise, 1000));
+        prev = 0;
+        for (w = 1; w <= 1000; w++) {
+            S32 at = FollowCamBlendRiseAt(rise, w);
+            if (at < 0 || at > rise || (w <= 500 ? at < prev : at > prev))
+                bad++;
+            prev = at;
+        }
+    }
+    ASSERT_EQ_INT(0, bad);
+}
+
+/* The rise asked for a place on the way adds what that place needs there, and not much more. */
+static void test_blend_rise_for_a_place_is_enough_there(void) {
+    S32 w, need;
+    S32 bad = 0;
+
+    for (w = 1; w < 1000; w++) {
+        for (need = 1; need <= 800; need += 7) {
+            S32 rise = FollowCamBlendRiseFor(need, w);
+            if (FollowCamBlendRiseAt(rise, w) < need || FollowCamBlendRiseAt(rise - 1, w) > need)
+                bad++;
+        }
+    }
+    ASSERT_EQ_INT(0, bad);
+
+    ASSERT_EQ_INT(0, FollowCamBlendRiseFor(0, 500));
+    ASSERT_EQ_INT(0, FollowCamBlendRiseFor(-10, 500));
+    /* No rise adds anything at the ends. */
+    ASSERT_EQ_INT(0, FollowCamBlendRiseFor(300, 0));
+    ASSERT_EQ_INT(0, FollowCamBlendRiseFor(300, 1000));
+}
+
 int main(void) {
     RUN_TEST(test_pan_round_trips_for_every_angle);
     RUN_TEST(test_angles_stay_within_the_turn);
@@ -638,6 +680,8 @@ int main(void) {
     RUN_TEST(test_blend_weight_starts_ends_and_rises);
     RUN_TEST(test_blend_values_take_the_short_way_and_do_not_overflow);
     RUN_TEST(test_a_pitch_from_below_is_met_through_level);
+    RUN_TEST(test_blend_rise_is_nothing_at_the_ends);
+    RUN_TEST(test_blend_rise_for_a_place_is_enough_there);
     RUN_TEST(test_iso_step_never_passes_the_target);
     RUN_TEST(test_iso_step_arrives_in_a_few_frames);
     RUN_TEST(test_the_classic_recentre_formula_overshoots);

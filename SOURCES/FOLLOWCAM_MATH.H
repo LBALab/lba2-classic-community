@@ -289,4 +289,20 @@ static inline S32 FollowCamBlendAngle(S32 from, S32 to, S32 weight) {
     return (from + (S32)((S64)FollowCamAngleDiff(to & 4095, from & 4095) * weight / 1000)) & 4095;
 }
 
+/* What a blend adds to the pitch on its way, `weight` thousandths along it, for
+ * a rise of `rise`: nothing at either end, all of it in the middle. */
+static inline S32 FollowCamBlendRiseAt(S32 rise, S32 weight) {
+    return (S32)((S64)rise * 4 * weight * (1000 - weight) / 1000000);
+}
+
+/* The rise that adds at least `need` at `weight`. 0 at the ends, where no rise
+ * adds anything. */
+static inline S32 FollowCamBlendRiseFor(S32 need, S32 weight) {
+    S64 share = (S64)4 * weight * (1000 - weight);
+
+    if (need <= 0 || share <= 0)
+        return 0;
+    return (S32)(((S64)need * 1000000 + share - 1) / share);
+}
+
 #endif /* FOLLOWCAM_MATH_H */
