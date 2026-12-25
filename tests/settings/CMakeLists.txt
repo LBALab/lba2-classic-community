@@ -19,6 +19,7 @@ register_host_test(test_settings_coerce)
 add_executable(test_settings_borrow
     test_settings_borrow.cpp
     ${CMAKE_SOURCE_DIR}/SOURCES/SETTINGS.CPP
+    ${CMAKE_SOURCE_DIR}/SOURCES/CONFIG_OVERLAY.CPP
     ${CMAKE_SOURCE_DIR}/SOURCES/RETAILFIX.CPP # a fix the recording predates
     ${CMAKE_SOURCE_DIR}/LIB386/SYSTEM/DEFFILE.CPP
     ${CMAKE_SOURCE_DIR}/LIB386/SYSTEM/FILES.CPP
@@ -75,6 +76,7 @@ register_host_test(test_retail_script)
 add_executable(test_settings_defaults
     test_settings_defaults.cpp
     ${CMAKE_SOURCE_DIR}/SOURCES/SETTINGS.CPP
+    ${CMAKE_SOURCE_DIR}/SOURCES/CONFIG_OVERLAY.CPP
     ${CMAKE_SOURCE_DIR}/LIB386/SYSTEM/DEFFILE.CPP
     ${CMAKE_SOURCE_DIR}/LIB386/SYSTEM/FILES.CPP
     ${CMAKE_SOURCE_DIR}/LIB386/SYSTEM/DISCIMG.CPP
@@ -94,3 +96,29 @@ set_target_properties(test_settings_defaults PROPERTIES CXX_STANDARD 11)
 
 add_test(NAME test_settings_defaults COMMAND test_settings_defaults)
 register_host_test(test_settings_defaults)
+
+# A setting the game data's own config gave is not written into the player's lba2.cfg (#495),
+# through real cfg files and a data layer under them.
+add_executable(test_settings_install_layer
+    test_settings_install_layer.cpp
+    ${CMAKE_SOURCE_DIR}/SOURCES/SETTINGS.CPP
+    ${CMAKE_SOURCE_DIR}/SOURCES/CONFIG_OVERLAY.CPP
+    ${CMAKE_SOURCE_DIR}/LIB386/SYSTEM/DEFFILE.CPP
+    ${CMAKE_SOURCE_DIR}/LIB386/SYSTEM/FILES.CPP
+    ${CMAKE_SOURCE_DIR}/LIB386/SYSTEM/DISCIMG.CPP
+    ${CMAKE_SOURCE_DIR}/LIB386/SYSTEM/ISO9660.CPP
+    ${CMAKE_SOURCE_DIR}/LIB386/SYSTEM/LOADSAVE.CPP
+    ${CMAKE_SOURCE_DIR}/LIB386/SYSTEM/LOGPRINT.CPP
+    ${CMAKE_SOURCE_DIR}/LIB386/SYSTEM/LOG.CPP
+    ${CMAKE_SOURCE_DIR}/LIB386/SYSTEM/ITOA.CPP)
+
+target_include_directories(test_settings_install_layer PRIVATE
+    ${CMAKE_SOURCE_DIR}/SOURCES
+    ${CMAKE_SOURCE_DIR}/LIB386/H
+    ${CMAKE_SOURCE_DIR}/tests
+)
+target_compile_definitions(test_settings_install_layer PRIVATE LBA_LOG_NO_PLATFORM)
+set_target_properties(test_settings_install_layer PROPERTIES CXX_STANDARD 11)
+
+add_test(NAME test_settings_install_layer COMMAND test_settings_install_layer)
+register_host_test(test_settings_install_layer)
