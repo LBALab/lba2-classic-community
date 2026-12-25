@@ -26,6 +26,10 @@
  *     describes is not this one, so the whole file is skipped in favour of the
  *     defaults.
  *
+ *   - The open console's present. A modal's poll presents it; the main loop's leaves
+ *     it to the frame it polls for, which draws the whole screen, so that a frame with
+ *     the console open costs one present and not two (#722).
+ *
  *   - The pad half of both. The guard reasons about what ReadGamepadConfig is
  *     going to install, so it is only sound while that prediction holds and
  *     while a pad binding written out is the one that comes back.
@@ -51,6 +55,8 @@
 extern int TestConsoleOpen;
 extern int TestConsoleSuppress;
 extern S32 TestTouchGameplay;
+extern int TestPresents;
+extern int TestStaticBoxes;
 extern "C" int WriteEmbeddedDefaultLba2Cfg(const char *destPath);
 
 static int fails = 0;
@@ -674,6 +680,23 @@ void CheckConsoleMenuReplay(void) {
     CHECK(!MenuInput_Get(), "ending replay returns UI sampling to physical keys");
 }
 
+void CheckConsolePresent(void) {
+    for (int open = 0; open < 2; ++open) {
+        ResetMenuInput();
+        HoldNone();
+        TestConsoleOpen = open;
+        TestPresents = TestStaticBoxes = 0;
+        MyGetInput();
+        CHECK(TestPresents == open, "a modal's poll presented %d times, console open %d", TestPresents, open);
+        TestPresents = TestStaticBoxes = 0;
+        MyGetGameplayInput();
+        CHECK(TestPresents == 0, "the main loop's poll presented %d times, console open %d", TestPresents, open);
+        CHECK(TestStaticBoxes == open, "the main loop's poll marked %d boxes, console open %d", TestStaticBoxes, open);
+    }
+    TestConsoleOpen = 0;
+    ResetMenuInput();
+}
+
 static int releasePolls = 0;
 static U32 releaseDirection = K_GAMEPAD_DPAD_UP;
 
@@ -746,6 +769,7 @@ int main() {
 #endif
     CheckMenuIgnoresConfig();
     CheckConsoleMenuReplay();
+    CheckConsolePresent();
     CheckPausedMenuRelease();
 
     RemoveCfg();
