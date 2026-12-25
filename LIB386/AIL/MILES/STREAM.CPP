@@ -127,6 +127,14 @@ S32 GetVolumeStream() {
 
 // ████████████████████████████████████████████████████████████████████████████
 
+// Miles streams a file by itself, and the engine never sees its samples to
+// exchange them: the streams play as they are, as in 1997.
+void InverseStereoStream(S32 inverse) {
+    (void)inverse;
+}
+
+// ████████████████████████████████████████████████████████████████████████████
+
 void StopStream() {
     if (!Sample_Driver_Enabled || !Stream)
         return;

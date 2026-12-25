@@ -26,12 +26,14 @@ struct T_SETTING; /* SETTINGS.H; a pointer to a table needs no more */
    options-menu sliders. SamplesEnable is a boolean the boot path sets from
    whether a sample driver came up, and a cheat toggles; it is in no cfg key.
    ReverseStereo is a boolean owned here but read from the cfg by the settings
-   table in CONFIG_FILE.CPP, which is also where it is applied. */
+   table in CONFIG_FILE.CPP, which is also where it is applied. It swaps the
+   samples; with ReverseStereoMusic on too it swaps the music and the movies. */
 extern S32 SampleVolume;
 extern S32 VoiceVolume;
 extern S32 MasterVolume;
 extern S32 SamplesEnable;
 extern S32 ReverseStereo;
+extern S32 ReverseStereoMusic;
 
 /* The ambiance scheduler's per-cube table: which samples a cube plays, how they
    repeat, and how often. Filled by the scene loader, consumed by GereAmbiance. */
@@ -124,6 +126,9 @@ extern void PaletteIndex(U8 num);
    ReverseStereo and calling InverseStereoSample themselves, which is how the two
    came to disagree. */
 extern void Audio_SetReverseStereo(S32 on);
+/* Are the music's and the movies' left and right exchanged? Only with both
+   ReverseStereo and ReverseStereoMusic on. */
+extern S32 Audio_ReversesStreams(void);
 /*--------------------------------------------------------------------------*/
 /* The console cvars this module owns, registered from Console_RegisterAll. The
    volumes and the stereo swap are declared once in AMBIANCE.CPP and handed to
