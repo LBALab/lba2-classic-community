@@ -31,11 +31,15 @@ trap 'rm -f "$OUT"; _lib_cleanup' EXIT # and lib.sh's, which this one replaces
 # play <resolution> <language or ""> <console commands> [walk]: the commands run once the save
 # has settled. With no language the cfg's is used, so lba2.cfg keeps what the menu chose. A walk
 # is a script of its own, for a menu one of the commands opens (`ui`): that command holds the
-# commands' script until the menu closes, and the walk steps through it.
+# commands' script until the menu closes, and the walk steps through it. OWN is what the profile's
+# lba2.cfg says before the run: a key it leaves to the install's own config gets no line there
+# until it changes, so a run that ends on the value it began with names the key first.
+OWN=""
 play() {
     local walkargs=()
     [ -n "${4:-}" ] && walkargs=(--exec "$4")
     rm -f "$LOG" "$CFG"
+    [ -z "$OWN" ] || printf '%s\n' "$OWN" >"$CFG"
     local langarg=()
     [ -n "$2" ] && langarg=(--language "$2")
     timeout "$LBA2_TEST_TIMEOUT" "$LBA2_BIN" --headless --no-autosave ${langarg[@]+"${langarg[@]}"} \
@@ -95,6 +99,7 @@ if [ "$voices" != none ]; then
     done
     keys=""
     for _ in "${names[@]}" None; do keys="$keys$(step right)"; done
+    OWN="LanguageCD: ${names[0]}"
     play 640x480 "" "$OPEN; $(to down Voices)$keys$BACK"
     want=""
     for n in "${names[@]:1}" None "${names[0]}"; do want="${want:+$want,}voice_lang=$n"; done
@@ -102,7 +107,9 @@ if [ "$voices" != none ]; then
     cfg_has "LanguageCD: ${names[0]}" || fail "lba2.cfg does not hold LanguageCD: ${names[0]} after coming round"
 
     # Left on the first language is None; Subtitles, Enter on it, stays on with no voices.
+    OWN="FlagDisplayText: ON"
     play 640x480 "" "$OPEN; $(to down Voices)$(step left)$(to down Subtitles)$(step enter)$BACK"
+    OWN=""
     [ "$(sets)" = "voice_lang=None" ] || fail "Left on Voices then Enter on Subtitles set '$(sets)', want 'voice_lang=None' alone"
     cfg_has "LanguageCD: None" || fail "lba2.cfg does not hold LanguageCD: None"
     cfg_has "FlagDisplayText: ON" || fail "Subtitles went off with no voices to hear"

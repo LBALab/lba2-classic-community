@@ -10,6 +10,7 @@
 #include <SVGA/SCREEN.H>
 #include <SVGA/CLIP.H>
 #include <SYSTEM/LE.H>
+#include <SYSTEM/LIMITS.H>
 
 #include <stddef.h>
 #include <stdio.h>
@@ -20,7 +21,7 @@
 /*  RECORDING STATE                                                           */
 /* ═══════════════════════════════════════════════════════════════════════════ */
 
-static char g_filename[256];
+static char g_filename[ADELINE_MAX_PATH];
 static T_POLYREC_STATE g_rec;
 int g_polyrec_recording = 0; /* Exposed for fast checking from hooks */
 
