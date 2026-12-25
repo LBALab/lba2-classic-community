@@ -17,6 +17,7 @@ extern S32 GfxDitherShading;
 #include "RES_PICKER.H"
 #include "INPUT.H"
 #include "CLI_ARGS.H"
+#include "COMMUNITY_SPLASH.H"
 #include "CONFIG_FILE.H"
 #include "CONTROL.H"
 #include "RES_SWITCH.H"
@@ -2992,6 +2993,13 @@ int Lba2Main(int argc, char *argv[]) {
         Cls();
         BoxUpdate();
 #endif
+
+        if (CommunitySplash) {
+            ShowLogo(PCR_COMMUNITY, COMMUNITY_SPLASH_SECONDS);
+
+            Cls();
+            BoxUpdate();
+        }
     } else {
         Cls();
         BoxUpdate();

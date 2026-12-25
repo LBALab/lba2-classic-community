@@ -4,6 +4,7 @@
 #include "CONFIG_OVERLAY.H"         /* autoexec.cfg: settings for the run only */
 #include "CONSOLE/CONSOLE_SCRIPT.H" /* the line hook that feeds it */
 #include "SETTINGS.H"
+#include "COMMUNITY_SPLASH.H"
 #include "CONSOLE/CONSOLE.H" /* Console_SetToggleScancode */
 #include "CONTROL.H"         /* Control_Has* / Control_Get*: the per-run overrides */
 #include "DIRECTORIES.H"     /* the cfg's path */
@@ -329,6 +330,11 @@ static const T_SETTING BootSettings[] = {
     {"PictureSize", NULL, "gfx_picture_size", &PictureSize, SETTING_OR_DEFAULT, 1, 0, 1, NULL, NULL, NULL, NULL,
      "Size of the pictures shown with dialogue: 0 original size (640x480, centred), 1 fit to screen",
      SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
+    /* The port's own start-up screen (COMMUNITY_SPLASH.H). Not recorded: it is gone
+       before the menu, and a replay starts in a game. */
+    {"CommunitySplash", NULL, "community_splash", &CommunitySplash, SETTING_TRUTHY, 0, 0, 1, NULL, NULL, NULL, NULL,
+     "The community port's own screen after the start-up logos: 0 none, 1 shown, from the next start",
+     SETTING_NOT_RECORDED, SETTING_BEFORE(0)},
     /* The port's own clock, part of the core: 0, the 1997 per-frame clock,
        breaks the game at high refresh rates, so it has no value from before. */
     {"FixedTimestep", NULL, NULL, &FixedTimestep, SETTING_OR_DEFAULT, 16, 0, 100,

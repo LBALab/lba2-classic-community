@@ -181,6 +181,7 @@ Set with `varname value`, read with `get varname`. A bare `varname` prints a num
 | **gfx_fov** | bool | Exterior view: 0 the fixed focal (a taller frame shows more world), 1 keep the 1997 vertical view (detail grows with the height). Sets the projection again in an exterior. Listed in More options (Graphics). See [GFX_OPTIONS.md](GFX_OPTIONS.md). |
 | **gfx_iso_view** | int | Interior view: 0 the 1997 pixel scale (a taller frame shows more room), 1 keep the 1997 view (the room grows with the height), 2 the same in whole steps (default 1). Not under `GpuScene`. Redraws the room in an interior. Listed in More options (Graphics). See [GFX_OPTIONS.md](GFX_OPTIONS.md). |
 | **gfx_picture_size** | int | Size of the pictures shown with dialogue: 0 original size (640x480, centred), 1 fit to screen (default). Takes effect at the next picture. Listed in More options (Graphics). See [GFX_OPTIONS.md](GFX_OPTIONS.md). |
+| **community_splash** | bool | The port's own start-up screen, with the project's name, after the logos: 0 none (default), 1 shown the next time the game starts. `slide community` shows it at once. Listed in More options (Graphics). `CommunitySplash` in `lba2.cfg`. See [MENU.md](MENU.md#logo-screens). |
 
 ## Layout
 
