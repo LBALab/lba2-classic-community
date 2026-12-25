@@ -24,6 +24,7 @@
 #include "JOYSTICK.H"
 #include "BOOT_EXIT.H"
 #include "MOUSE_CAPTURE.H"
+#include "WEAPON_WHEEL.H"
 
 extern S32 Nxw, Nyw, Nzw;
 extern S32 SaveNxw, SaveNzw;
@@ -2098,6 +2099,11 @@ static S32 StickAxisToCamStep(S16 axis, S32 sens, S32 maxStep) {
 #endif
 
 /*──────────────────────────────────────────────────────────────────────────*/
+S32 FollowCamTakesMouseWheel(void) {
+    return FollowCamera AND FlagMouseCamera AND CubeMode == CUBE_EXTERIEUR;
+}
+
+/*──────────────────────────────────────────────────────────────────────────*/
 // Gestion zoom/pivot du terrain et position caméra
 #ifdef LBA_EDITOR
 S32 GereExtKeys(U32 key, U32 flagmenu)
@@ -2467,7 +2473,7 @@ S32 GereExtKeys(U32 key)
                 flag |= ApplyManualCameraNudge(dx, dy, 0);
             }
 
-            S32 wy = ConsumeMouseWheelY();
+            S32 wy = ConsumeMouseWheelY(); /* FollowCamTakesMouseWheel */
             if (wy != 0)
                 flag |= ApplyManualCameraNudge(
                     0, 0, wy * FOLLOW_CAM_ZOOM_STEP * MOUSE_CAM_ZOOM_MULT);
@@ -2482,7 +2488,7 @@ S32 GereExtKeys(U32 key)
         /* Gamepad right stick: analog orbit + elevation through the same nudge.
          * UpdateJoystick suppresses the digital RSTICK scancodes while this owns
          * the stick (Auto camera, exterior), so the two never double-drive. */
-        if (GamepadCameraAnalog AND JoystickIsPresent()) {
+        if (GamepadCameraAnalog AND JoystickIsPresent() AND !WeaponWheel_HasStick()) {
             S16 rsx = 0;
             S16 rsy = 0;
             JoystickGetRightStick(&rsx, &rsy);

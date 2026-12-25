@@ -58,6 +58,7 @@ static const GroupDef kGroups[] = {
     {"quality", {LABEL(MENU_LABEL_MORE_GROUP_GRAPHICS), HELP(MENU_HELP_MORE_GROUP_GRAPHICS), true}},
     {"snd_cd", {LABEL(MENU_LABEL_MORE_GROUP_SOUND), HELP(MENU_HELP_MORE_GROUP_SOUND), true}},
     {"scene_keep", {LABEL(MENU_LABEL_MORE_GROUP_SCENES), HELP(MENU_HELP_MORE_GROUP_SCENES), true}},
+    {"weapon_wheel", {LABEL(MENU_LABEL_MORE_GROUP_WEAPONS), HELP(MENU_HELP_MORE_GROUP_WEAPONS), true}},
     {"fix_retail", {LABEL(MENU_LABEL_MORE_GROUP_FIX_RETAIL), HELP(MENU_HELP_MORE_GROUP_FIX_RETAIL), true}},
     {"fix_exploits", {LABEL(MENU_LABEL_MORE_GROUP_FIX_EXPLOITS), HELP(MENU_HELP_MORE_GROUP_FIX_EXPLOITS), true}},
 };
@@ -98,6 +99,7 @@ static const char *const kNotListed[] = {
     "menu_ask_overwrite",                                                     // Advanced and reset
     "menu_background", "menu_font",                                           // Language and interface
     "menu_system",                                                            // Language and interface, and today's Options
+    "weapon_wheel_key", "weapon_wheel_pad",                                   // with the keys page, where a key can be set
 };
 
 // What the settings tables do not say. A row not named here is a switch when its values are
@@ -285,6 +287,10 @@ static const Field kFields[] = {
     // Scenes kept as they were left: a change to the game's rules.
     {"SceneKeep",                     RING_EXPERIMENTAL, ROLE_SWITCH,  NULL,           true,  CAT_ADVANCED, "0.14.0"},
     {"SceneKeepIndoors",              RING_EXPERIMENTAL, ROLE_SWITCH,  "SceneKeep",    true,  CAT_ADVANCED, "0.14.0"},
+    // The weapon wheel: another way to the weapons' keys, with a key and a pad button of its own.
+    {"WeaponWheel",                   RING_EXPERIMENTAL, ROLE_SWITCH,  NULL,           true,  CAT_CONTROLS, "0.14.0"},
+    {"WeaponWheelKey",                RING_EXPERIMENTAL, ROLE_SETTING, "WeaponWheel",  false, CAT_CONTROLS, "0.14.0"},
+    {"WeaponWheelPad",                RING_EXPERIMENTAL, ROLE_SETTING, "WeaponWheel",  false, CAT_CONTROLS, "0.14.0"},
 };
 // clang-format on
 

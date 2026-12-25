@@ -10,6 +10,7 @@
 #include "CONSOLE/CONSOLE.H"
 #include "JOYSTICK.H"
 #include "TOUCH_INPUT.H"
+#include "WEAPON_WHEEL.H"
 
 // --- Keyboard state MyGetInput() copies out ---------------------------------
 S32 Key = 0;
@@ -42,3 +43,5 @@ void TouchInput_EndGameplayPoll(void) {}
 U32 JoystickFirstPressedScancode(void) { return 0; }
 S32 Joystick_IsButtonScancode(U32) { return 0; }
 }
+
+void WeaponWheel_PollMouse(S32) {}

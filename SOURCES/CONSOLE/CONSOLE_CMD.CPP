@@ -21,6 +21,7 @@
 #include "../RETAILFIX.H" // fix_* cvars
 #include "../SCENEKEEP.H" // scene_keep
 #include "../INCRUST.H"   // InitIncrustDisp (lightning)
+#include "../WEAPON_WHEEL.H"
 #include <POLYGON/POLYFILT.H>
 
 extern S32 GfxDitherShading;
@@ -3170,6 +3171,7 @@ void Console_RegisterAll(void) {
     RetailFix_RegisterCvars();
     SceneKeep_RegisterCvars();
     ExploitFix_RegisterCvars();
+    WeaponWheel_RegisterCvars();
     ConfigFile_RegisterCvars();
     Audio_RegisterCvars();
 }

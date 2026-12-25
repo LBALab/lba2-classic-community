@@ -19,6 +19,7 @@
 #include "MOUSE_CAPTURE.H" /* MouseConfine */
 #include "RES_SWITCH.H"
 #include "RETAILFIX.H"         /* the retail fixes' settings */
+#include "WEAPON_WHEEL.H"      /* weapon_wheel and its keys */
 #include "SCENEKEEP.H"         /* scene_keep (#538) */
 #include "EXTFOV.H"            /* ExteriorFov and ExtFov_Changed, the exterior view's row */
 #include "IMAGE_LOAD.H"        /* PictureSize, the dialogue pictures' row */
@@ -439,6 +440,8 @@ const T_SETTING *ConfigFile_SettingTable(S32 i, S32 *count) {
         return SceneKeep_Settings(count);
     case 7:
         return ExploitFix_Settings(count);
+    case 8:
+        return WeaponWheel_Settings(count);
     default:
         *count = 0;
         return NULL;
@@ -650,6 +653,7 @@ void ReadConfigFile(void) {
     RetailFix_ReadConfig();
     SceneKeep_ReadConfig();
     ExploitFix_ReadConfig();
+    WeaponWheel_ReadConfig();
 
     NoteHandKeys();
 }
@@ -732,6 +736,7 @@ static void WriteOwnedConfigBody(S32 batch) {
     RetailFix_WriteConfig();
     SceneKeep_WriteConfig();
     ExploitFix_WriteConfig();
+    WeaponWheel_WriteConfig();
 
     if (batched) {
         DefFileBufferEndBatch();
