@@ -96,6 +96,10 @@ frame that runs no game step, which is most of them above 60 frames a second,
 keeps the request of the step before it.
 `mouse_capture` in the console shows which of the three the window is in.
 
+Where the wheel has no zoom to do, indoors and with the original camera, it can change weapon: see
+[Weapon wheel](CONFIG.md#weapon-wheel). While that is up the right stick is its pointer, and turns
+the camera again once it has been let go.
+
 ### Gamepad right stick
 
 In exterior Auto camera scenes the right stick orbits and tilts the camera

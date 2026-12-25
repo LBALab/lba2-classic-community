@@ -260,4 +260,9 @@
 
 #define K_GAMEPAD_COUNT 25
 
+// A notch of the mouse wheel as a key press, for one poll: the top two scancodes TabKeys
+// has room for. WeaponWheel_PollMouse gives them.
+#define K_MOUSE_WHEEL_UP 1278
+#define K_MOUSE_WHEEL_DOWN 1279
+
 // =============================================================================

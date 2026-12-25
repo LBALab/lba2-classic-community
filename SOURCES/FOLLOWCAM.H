@@ -254,6 +254,9 @@ extern void FollowCamIsoShotTookView(void);
  * true for a single frame, however long the hero stays in the box. */
 extern S32 FollowCamInShotBox;
 
+/* The mouse wheel is the camera's zoom here: outdoors, with the Auto camera and the mouse on it. */
+extern S32 FollowCamTakesMouseWheel(void);
+
 /* The mouse and the right stick turn the camera left and right the other way. Up and down are
  * MouseCameraInvertY and GamepadCameraInvertY, C_EXTERN.H. */
 extern S32 MouseCameraInvertX;

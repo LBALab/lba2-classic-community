@@ -311,7 +311,8 @@ exited 0.
 It cannot be reconstructed from the stream, which is worth saying because the stream looks for a
 moment as though it holds it. The touch overlay pokes `TabKeys` directly, so a tap and a keystroke
 are the same bytes in a poll record and the flag is the only thing that tells them apart -- which is
-the case it exists for. The mouse wheel and the left stick move it and appear in no poll. And a poll
+the case it exists for. The mouse wheel and the left stick move it and appear in no poll (but for
+the notches that turn the [weapon wheel](CONFIG.md#weapon-wheel), which go in as keys). And a poll
 taken while the console is open records zeroes, though the keys typed into it still counted as
 keyboard. Deriving it would get the accessibility case exactly backwards.
 

@@ -111,6 +111,8 @@ lba2.cfg stores user preferences and last-save info. Read at startup, written at
 | MenuSystem | int | 0, 1 | 0 | Which menu the game shows, for the main menu, Load game, Save game and Options: 0 = original (today's menu), 1 = lba2cc (the new menu; it lists the pages that have come over so far: Language and interface, Display and graphics, Sound, Controls and camera, and Advanced and reset with Fix retail bugs and More options). The Menu system row, on Options in today's menu and on Language and interface in the new one; console `menu_system`. No preset sets it. See [MENU_PLAN.md](plan/MENU_PLAN.md#todays-menu-and-the-new-menu) |
 | SceneKeep | int | 0–4 | 0 | How many outdoor scenes left across an outdoor scene's edge are kept, to resume as they were left on the way back in the same way (cvar `scene_keep`): 0 starts every scene afresh, the original; 1 keeps the scene just left. A kept scene starts afresh after all if a game variable its scripts read, or the buggy's place, changed while it was away. Out of range is treated as 0. Not saved: after a load every scene starts afresh once. See [SCENEKEEP.H](../SOURCES/SCENEKEEP.H) (#538) |
 | SceneKeepIndoors | bool | 0/1 | 0 | With `SceneKeep` above 0, scenes left or entered through a door (an interior on either side) are kept and resumed too (cvar `scene_keep_indoors`). Off, a door works as in the original: the room, or the street outside, starts afresh. See [SCENEKEEP.H](../SOURCES/SCENEKEEP.H) (#538) |
+| WeaponWheel | bool | 0/1 | 0 | Quick ways to change weapon: the mouse wheel, and a wheel of the weapons shown while a button is held (cvar `weapon_wheel`). See [Weapon wheel](#weapon-wheel) (#369) |
+| WeaponWheelKey, WeaponWheelPad | key | A scancode or a key's name; 0 or NONE=none | 0 | The keyboard key and the pad button that bring the weapon wheel up (cvars `weapon_wheel_key`, `weapon_wheel_pad`). See [Key names](#key-names); written back as the number alone |
 | TextureFilter | int | 0–2 | 0 | Filtered texture sampling in the software fillers. 0=off (unchanged output), 1=horizontal 2-tap, 2=bilinear 4-tap. `LBA2_TEXFILTER` overrides for one run without persisting. See [GFX_OPTIONS.md](GFX_OPTIONS.md) |
 | PresentFilter | int | 0–2 | 0 | Filter that stretches the frame to the window. 0=nearest (unchanged output), 1=linear, 2=pixelart (SDL 3.4 or newer; otherwise nearest, with a warning). `LBA2_PRESENT_FILTER` overrides for one run without persisting. See [GFX_OPTIONS.md](GFX_OPTIONS.md) |
 | FixedTimestep | int | 0–100 (ms) | 16 | Sim throttle, so movement is frame-rate independent above 60 fps; 0 restores the historical per-frame simulation. Set by the `fixedtimestep` console verb; `--fixed-timestep` overrides for one run without persisting. See [MOVEMENT_FRAMERATE.md](MOVEMENT_FRAMERATE.md) |
@@ -119,8 +121,8 @@ lba2.cfg stores user preferences and last-save info. Read at startup, written at
 
 ### Key names
 
-`Input<n>_1`, `Input<n>_2`, `Gamepad<n>`, `Gamepad<n>_2` and `ConsoleToggleKey` take a key by its
-number (an SDL scancode, or 1024 and up for the pad) or by its name:
+`Input<n>_1`, `Input<n>_2`, `Gamepad<n>`, `Gamepad<n>_2`, `ConsoleToggleKey`, `WeaponWheelKey` and
+`WeaponWheelPad` take a key by its number (an SDL scancode, or 1024 and up for the pad) or by its name:
 
 ```
 Input0_1: W                  ; walk forward on W
@@ -207,6 +209,7 @@ the default over it. The console's `key` command takes the same names.
 | RetailFixJetpackTurn | Coming down from a height to its float level (off a cliff or a rooftop), the Super Jetpack can't turn until it is level again. 1 (default) turns as it does flying level. Console cvar `fix_jetpack_turn`. Applies only while `RetailFixes` is 2 | RetailFix_ReadConfig / RetailFix_WriteConfig | Options → Advanced options → More options |
 | RetailFixBazaarHolomap | The holomap bought at the White Leaf Desert bazaar can't be opened, and the stall has it for sale again on the next visit. 1 (default) makes the bought holomap work, as the one in Twinsen's house and the Citadel shop's do. Kept once bought, even if the fix is switched off. Console cvar `fix_bazaar_holomap`. Applies only while `RetailFixes` is 2 | RetailFix_ReadConfig / RetailFix_WriteConfig | Options → Advanced options → More options |
 | ExploitFixes | Fix retail exploits: 0 no, 1 yes (default). Not under `RetailFixes`. Console cvar `fix_exploits`. See "Exploit fixes" below | ExploitFix_ReadConfig / ExploitFix_WriteConfig | Options → Advanced options → More options |
+| WeaponWheel, WeaponWheelKey, WeaponWheelPad | The weapon wheel, off by default, and its two keys, none by default. Console cvars `weapon_wheel`, `weapon_wheel_key` and `weapon_wheel_pad`. See "Weapon wheel" below | WeaponWheel_ReadConfig / WeaponWheel_WriteConfig | WeaponWheel: Options → Advanced options → More options. The keys: none yet |
 
 ### Retail fixes
 
@@ -250,6 +253,39 @@ the spell ends. How runs do it is in
 [SPEEDRUN_MECHANICS.md](SPEEDRUN_MECHANICS.md#7-the-magic-points-wrap-round-when-the-protective-spell-overdraws-them).
 
 It is recorded. A recording made before the setting existed replays with the exploits working.
+
+### Weapon wheel
+
+With `WeaponWheel` on there are two quick ways to one of the seven weapons, beside their keys 1 to 7
+(#369). It is off by default.
+
+**The mouse wheel** takes the next weapon you own (down) or the previous one (up), and the weapon's
+picture shows for two seconds in the top left corner. The one the wheel stops at is taken, a quarter
+of a second after its last notch, or at once if you throw: the ones it passes are not, so going past
+the horn doesn't change your behaviour. Outdoors with the Auto camera the mouse wheel is the camera's
+zoom, and it stays that; hold the wheel's button and turn it there.
+
+**The wheel** comes up while its button is held, and the game waits. No button is set for it. For
+example, on E and on a click of the left stick:
+
+```
+WeaponWheel: 1
+WeaponWheelKey: E
+WeaponWheelPad: PAD_LSTICK_BTN
+```
+
+Both sticks' clicks dodge by default. The left one's opens the wheel instead then, and the right
+one's still dodges.
+
+- Point at a weapon with either stick, the D-pad or the arrows, step with the mouse wheel, or press
+  the weapon's own key. Letting the button go takes the one lit. If you pointed at nothing, or at an
+  empty place, you keep the one you have, which has the red frame.
+- What you point with does nothing else until you let it go: Twinsen doesn't walk off, the camera
+  doesn't turn and the D-pad casts no spell.
+- Neither way can change a weapon when its key can't: in the buggy, in a cut-scene or in a space suit.
+
+The three settings are recorded, and so is what is done with them. A recording made before them
+replays with the weapon wheel off.
 
 ## How a key is declared
 
