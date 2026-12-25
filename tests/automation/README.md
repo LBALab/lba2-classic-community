@@ -27,8 +27,6 @@ times every fixture, reports the ones over their tier's budget, and keeps the ti
 Attaching the run record to a PR that touches engine behaviour is the cheapest way to show the
 suite still passes, since CI cannot say so.
 
-144 fixtures: 63 small, 61 medium, 20 big.
-
 | Fixture | Tier | What it pins | Also needs |
 |---|---|---|---|
 | [test_action_substep.sh](test_action_substep.sh) | medium | Hero action input is frame-rate independent under fixed-timestep sub-stepping (issue #456). | - |

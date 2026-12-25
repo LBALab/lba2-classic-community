@@ -14,6 +14,10 @@ So the index is generated from the fixtures themselves. Every one opens with a `
 `--check` fails when the committed copy has drifted, and runs in `format.yml` beside check-arch.py,
 needing no toolchain and no data.
 
+How many there are is printed and not written. A count in the file changes with every fixture, so
+two branches that each add one always conflict on it; without it they do only when their rows are
+next to each other.
+
 The last-run record is deliberately a separate file. Putting a timestamp in here would mean every
 local run dirties the file this check compares, and the check would fail for the wrong reason.
 
@@ -134,21 +138,19 @@ def build():
                          "before TESTNAME=:\n  " + "\n  ".join(untiered))
 
     small, medium = budgets()
-    counts = {t: sum(1 for r in rows if r[1] == t) for t in TIERS}
     parts = [HEADER.format(record=RUN_RECORD, small=small, medium=medium)]
-    parts.append(f"{len(rows)} fixtures: {counts['small']} small, {counts['medium']} medium, "
-                 f"{counts['big']} big.\n\n")
     parts.append("| Fixture | Tier | What it pins | Also needs |\n|---|---|---|---|\n")
     for name, t, text, extra in rows:
         parts.append(f"| [{name}]({name}) | {t} | {text} | {extra} |\n")
-    return "".join(parts)
+    per_tier = ", ".join(f"{sum(1 for r in rows if r[1] == t)} {t}" for t in TIERS)
+    return "".join(parts), f"{len(rows)} fixtures: {per_tier}"
 
 
 def main(argv):
     if not os.path.isdir(SUITE):
         print(f"error: {SUITE} not found", file=sys.stderr)
         return 1
-    generated = build()
+    generated, counts = build()
 
     if "--check" in argv:
         if not os.path.exists(INDEX):
@@ -162,13 +164,12 @@ def main(argv):
                   "A fixture was added, renamed or had its summary edited.\n"
                   "       Run `make automation-index` and commit the result.", file=sys.stderr)
             return 1
-        n = generated.count("\n| [test_")
-        print(f"automation index: current, {n} fixtures")
+        print(f"automation index: current, {counts}")
         return 0
 
     with open(INDEX, "w", encoding="utf-8") as fh:
         fh.write(generated)
-    print(f"wrote {os.path.relpath(INDEX, ROOT)}")
+    print(f"wrote {os.path.relpath(INDEX, ROOT)}, {counts}")
     return 0
 
 
