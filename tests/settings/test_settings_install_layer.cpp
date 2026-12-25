@@ -5,8 +5,10 @@
  * every row back into the player's file alone. A row the install gave is real for the run
  * and nobody's choice, so it must not come out as the player's, where it would outlive the
  * install; one the run changed, or the player's file names, must. Checked through real cfg
- * files, as a boot, a run and an exit.
+ * files, as a boot, a run and an exit, and with run-only commands in between, whose values
+ * are nobody's either (CONFIG_OVERLAY.H).
  */
+#include "CONFIG_OVERLAY.H"
 #include "SETTINGS.H"
 #include "test_harness.h"
 
@@ -64,7 +66,24 @@ static void boot(const char *cfg, const char *layer) {
         DefFileBufferAppendFile(kLayerPath);
     }
     g_vsyncForced = -1;
+    ConfigOverlay_ResetForTests();
     Settings_ReadConfig(kRows, ROW_COUNT);
+}
+
+/* A run-only command setting the volume, with the renders the engine makes around one
+   (CaptureConfig in CONFIG_FILE.CPP). Returns how many settings it newly held back. */
+static int run_only_volume(S32 volume) {
+    int which;
+
+    for (which = 0; which < 2; which++) {
+        if (which == 1)
+            g_volume = volume;
+        DefFileBufferInit((char *)kCfgPath, g_buffer, (S32)sizeof g_buffer);
+        ConfigOverlay_CaptureBegin(which);
+        Settings_WriteConfig(kRows, ROW_COUNT);
+        ConfigOverlay_CaptureEnd();
+    }
+    return ConfigOverlay_Fold(NULL);
 }
 
 /* A write: the player's file open on its own, as WriteConfigFile has it. */
@@ -211,7 +230,75 @@ static void test_a_later_read_forgets_the_last_install(void) {
     ASSERT_EQ_INT(1, saved("VSync"));
 }
 
+static void test_a_run_only_value_over_the_installs_saves_nothing(void) {
+    boot("Other: 3\n", kInstall);
+    ASSERT_EQ_INT(1, run_only_volume(60));
+    save();
+    ASSERT_EQ_INT(-1, saved("Volume"));
+    /* A second one, and one back at the install's value. */
+    run_only_volume(70);
+    save();
+    ASSERT_EQ_INT(-1, saved("Volume"));
+    run_only_volume(50);
+    save();
+    ASSERT_EQ_INT(-1, saved("Volume"));
+}
+
+/* The value the run-only command set is the install's, and still not the last word: the
+   player had chosen another. */
+static void test_a_players_change_outlives_a_run_only_return_to_the_installs(void) {
+    boot("Other: 3\n", kInstall);
+    g_volume = 60;
+    ASSERT_EQ_INT(1, run_only_volume(50));
+    save();
+    ASSERT_EQ_INT(60, saved("Volume"));
+    /* The same with the player's change already in the file. */
+    boot("Volume: 60\n", kInstall);
+    ASSERT_EQ_INT(1, run_only_volume(50));
+    save();
+    ASSERT_EQ_INT(60, saved("Volume"));
+}
+
+static void test_a_players_change_after_a_run_only_one_is_saved(void) {
+    boot("Other: 3\n", kInstall);
+    run_only_volume(60);
+    g_volume = 65;
+    save();
+    ASSERT_EQ_INT(65, saved("Volume"));
+    /* Then another run-only command: the file keeps what the player set. */
+    boot("Other: 3\n", kInstall);
+    run_only_volume(60);
+    g_volume = 65;
+    run_only_volume(50);
+    save();
+    ASSERT_EQ_INT(65, saved("Volume"));
+}
+
+/* A command that saves one key at once, as vsync does. The value a run-only command set is
+   dropped, with none from before it to put in the file; the install's is saved once run-only
+   commands have put it back, since it is what the key stands at without them. */
+static void test_a_key_saved_at_once_after_run_only_commands(void) {
+    boot("Other: 3\n", kInstall);
+    run_only_volume(60);
+    DefFileBufferInit((char *)kCfgPath, g_buffer, (S32)sizeof g_buffer);
+    DefFileBufferWriteValue("Volume", 60);
+    ASSERT_EQ_INT(-1, saved("Volume"));
+    run_only_volume(50);
+    DefFileBufferInit((char *)kCfgPath, g_buffer, (S32)sizeof g_buffer);
+    DefFileBufferWriteValue("Volume", 50);
+    DefFileBufferInit((char *)kCfgPath, g_buffer, (S32)sizeof g_buffer);
+    ASSERT_EQ_INT(50, saved("Volume"));
+}
+
+/* A command that sets nothing holds nothing back, the install's rows included. */
+static void test_a_run_only_command_that_sets_nothing_holds_nothing(void) {
+    boot("Other: 3\n", kInstall);
+    ASSERT_EQ_INT(0, run_only_volume(50));
+    ASSERT_EQ_INT(0, ConfigOverlay_Count());
+}
+
 int main(void) {
+    DefFileBufferSetWriteFilter(ConfigOverlay_Filter);
     RUN_TEST(test_an_installs_values_are_not_saved_as_the_players);
     RUN_TEST(test_the_next_install_answers_for_itself);
     RUN_TEST(test_an_install_with_no_config_saves_every_row);
@@ -226,6 +313,11 @@ int main(void) {
     RUN_TEST(test_a_value_out_of_range_is_still_the_installs);
     RUN_TEST(test_a_borrowed_row_is_still_the_installs);
     RUN_TEST(test_a_later_read_forgets_the_last_install);
+    RUN_TEST(test_a_run_only_value_over_the_installs_saves_nothing);
+    RUN_TEST(test_a_players_change_outlives_a_run_only_return_to_the_installs);
+    RUN_TEST(test_a_players_change_after_a_run_only_one_is_saved);
+    RUN_TEST(test_a_key_saved_at_once_after_run_only_commands);
+    RUN_TEST(test_a_run_only_command_that_sets_nothing_holds_nothing);
     remove(kCfgPath);
     remove(kLayerPath);
     TEST_SUMMARY();

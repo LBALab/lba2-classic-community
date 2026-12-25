@@ -32,7 +32,8 @@
  *
  *   - The install's own bindings (#495). A table the game data's config gave is
  *     left out of the player's file while nothing in it changed, and written
- *     whole, WinMode with it, once something did.
+ *     whole, WinMode with it, once something did. A run-only command's rebind
+ *     changes nothing the file is to hear of.
  */
 #include <cstdio>
 #include <cstdlib>
@@ -47,6 +48,7 @@
 #include <SYSTEM/KEYBOARD_KEYS.H> // K_*
 #include <SYSTEM/TIMER.H>
 
+#include "CONFIG_OVERLAY.H"
 #include "INPUT.H" // SOURCES/INPUT.H
 #include "MENU_INPUT.H"
 
@@ -380,6 +382,75 @@ void SaveBindings(void) {
 }
 
 bool Saved(const char *key) { return DefFileBufferReadString(key) != NULL; }
+
+// A run-only command, with the renders the engine makes around one
+// (CaptureConfig in CONFIG_FILE.CPP). Returns how many lines it held back.
+int RunOnly(void (*command)(void)) {
+    for (int which = 0; which < 2; which++) {
+        if (which == 1)
+            command();
+        OpenCfg();
+        ConfigOverlay_CaptureBegin(which);
+        WriteInputConfig();
+        WriteGamepadConfig();
+        ConfigOverlay_CaptureEnd();
+    }
+    return ConfigOverlay_Fold(NULL);
+}
+
+void CheckRunOnlyBindings(void) {
+    const std::string install = "WinMode: 1\n" + ProbeLines(100) + "Gamepad22: 1045\n";
+    DefFileBufferSetWriteFilter(ConfigOverlay_Filter);
+
+    // (a) A rebind of each table over the install's: the line that changed is
+    // held back and not the table, and the exit saves neither layout.
+    ConfigOverlay_ResetForTests();
+    BootOver("Other: 3\n", install);
+    CHECK(RunOnly([] { DefKeys[5].Key1 = K_Q; }) == 1, "a run-only key must hold back its own line alone");
+    CHECK(RunOnly([] { GamepadKeys[22].Key1 = K_GAMEPAD_A; }) == 1,
+          "a run-only button must hold back its own line alone");
+    SaveBindings();
+    CHECK(!Saved("WinMode") && !Saved("Input5_1") && !Saved("Input0_1") && !Saved("Input35_2"),
+          "a run-only key saved the install's keyboard layout");
+    CHECK(!Saved("Gamepad22") && !Saved("Gamepad0") && !Saved("Gamepad35_2"),
+          "a run-only button saved the install's pad layout");
+
+    // (b) The player then binds another key: their layout goes in whole, with
+    // the run-only key as it was before the command.
+    DefKeys[7].Key2 = K_SPACE;
+    SaveBindings();
+    CHECK(DefFileBufferReadValueDefault("Input7_2", 0) == K_SPACE, "the player's key was not saved");
+    CHECK(DefFileBufferReadValueDefault("Input5_1", 0) == 105, "the run-only key was saved, or its line left out");
+    CHECK(Saved("WinMode") && Saved("Input0_1") && Saved("Input35_2"), "the player's layout was not saved whole");
+    CHECK(!Saved("Gamepad0"), "the pad's layout went in with the keyboard's");
+
+    // (c) The player first, then a run-only command that puts the install's own
+    // key back: the player's stays.
+    ConfigOverlay_ResetForTests();
+    BootOver("Other: 3\n", install);
+    DefKeys[5].Key1 = K_Q;
+    CHECK(RunOnly([] { DefKeys[5].Key1 = 105; }) == 1, "the run-only key was not held back");
+    SaveBindings();
+    CHECK(DefFileBufferReadValueDefault("Input5_1", 0) == K_Q, "the player's key was lost to a run-only one");
+    CHECK(Saved("WinMode") && Saved("Input0_1"), "the player's layout was not saved whole");
+
+    // (d) Both layouts changed whole fit among the settings held back.
+    ConfigOverlay_ResetForTests();
+    BootOver("Other: 3\n", install);
+    RunOnly([] {
+        for (int n = 0; n < MAX_INPUT_SLOTS; n++) {
+            DefKeys[n].Key1 = GamepadKeys[n].Key1 = (U32)(400 + n);
+            DefKeys[n].Key2 = GamepadKeys[n].Key2 = (U32)(500 + n);
+        }
+    });
+    SaveBindings();
+    CHECK(!Saved("WinMode") && !Saved("Input35_2") && !Saved("Gamepad35_2"),
+          "two whole run-only layouts did not fit, and part of one was saved");
+
+    ConfigOverlay_ResetForTests();
+    DefFileBufferSetWriteFilter(NULL);
+    std::remove(kInstallCfgPath);
+}
 
 void CheckInstallBindings(void) {
     const std::string install = "WinMode: 1\n" + ProbeLines(100) + "Gamepad22: 1045\n";
@@ -840,6 +911,7 @@ int main() {
     CheckWinModeAbsentTakesDefaults();
     CheckGamepadRoundTrip();
     CheckInstallBindings();
+    CheckRunOnlyBindings();
     CheckEmbeddedGamepadDefaults();
     CheckMenuDirections();
     CheckMenuRebindIsolation();
