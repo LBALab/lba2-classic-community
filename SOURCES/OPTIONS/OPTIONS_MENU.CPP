@@ -995,9 +995,13 @@ static void ActionShow(const Row &r, int, RowShow *s) {
     s->inColumn = true;
 }
 
-// The picture of the save under the cursor.
-static void SaveShow(const Row &r, int, RowShow *s) { s->save = r.arg; }
-static void AutosaveShow(const Row &, int, RowShow *s) { s->save = -1; }
+// The picture of the save under the cursor, and on every row where the save was made and when.
+static void ShowSave(int save, RowShow *s) {
+    s->save = save;
+    s->about = Game_SaveAbout(save);
+}
+static void SaveShow(const Row &r, int, RowShow *s) { ShowSave(r.arg, s); }
+static void AutosaveShow(const Row &, int, RowShow *s) { ShowSave(-1, s); }
 
 // enter, keys, del, value, legend, label, help, shown, more, show
 static const RowKind kReturnKind = {EnterReturn, NULL, NULL, NULL, NULL, NULL, NULL, NULL};
