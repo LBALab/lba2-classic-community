@@ -68,7 +68,7 @@ want_did() { # want_did <what> <trace>
     got=$(did)
     [ "$got" = "$2" ] || fail "$1 traced '$got', want '$2'"
 }
-cfg_has() { tr -d '\r' <"$CFG" | grep -qx "$1" || fail "lba2.cfg does not hold $1 ($(tr -d '\r' <"$CFG" | grep "^${1%%:*}:"))"; }
+cfg_has() { tr -d '\r' <"$CFG" | sed "s| *;.*||" | grep -qx "$1" || fail "lba2.cfg does not hold $1 ($(tr -d '\r' <"$CFG" | grep "^${1%%:*}:"))"; }
 help_en() { awk -F'\t' -v id="$1" '$1 == id {print $2}' "$REPO/SOURCES/MENU_HELP.TSV"; }
 said() { grep -qF "[INFO] menu: say $1" "$LOG" || fail "$2: the voice did not say '$1'"; }
 
