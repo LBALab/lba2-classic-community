@@ -48,6 +48,7 @@ A named save's name is CP850 text stored inside the file, and the save list read
 | Menu Load / Resume | `LoadGame()` | Full load; sets `NewCube`, `PlayerName`, restores state |
 | Load screenshot only | `LoadGameScreen()` | Reads header + 160×120 image; used for menu preview |
 | Load player name only | `LoadGamePlayerName()` | Reads header + player name; used when listing saves |
+| List a save | `ReadSaveName()` | Reads the name, and the scene number the new menu's list names the place by, from the first bytes |
 | Cube index only (lightweight) | `LoadGameNumCube()` | Used when `FlagLoadGame` is set before a cube transition (e.g. startup argv save, console **`load`** / **`loadbug`**) — reads header, optional decompress, skips screenshot, restores `ListVarGame` only |
 
 **Code:** [SOURCES/SAVEGAME.CPP](../SOURCES/SAVEGAME.CPP) – `LoadGame`, `LoadGameNumCube`, `LoadGameScreen`, `LoadGamePlayerName`. Full game load from disk is wired through `FlagLoadGame` in [SOURCES/OBJECT.CPP](../SOURCES/OBJECT.CPP) `ChangeCube` (see [Version compatibility](#version-compatibility)).
