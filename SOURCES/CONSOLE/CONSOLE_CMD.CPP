@@ -11,6 +11,7 @@
 #include "../COMMON.H"
 #include "../CHEATCOD.H"  // TryExecuteCheatByName, the one verb claim the console offers
 #include "../ZONE_GEOM.H" // ZonePointInBox (zonelist shares the engine's zone box test)
+#include "../COMMUNITY_SPLASH.H"
 #include "../DIRECTORIES.H"
 #include "../CONFIG_FILE.H"
 #include "../DISTRIB.H"
@@ -1259,8 +1260,8 @@ static void cmd_credits(int argc, const char *argv[]) {
    native menu/title flow, disruptive from live gameplay. Snapshot the
    same back-buffers cmd_credits does plus the palette bytes ShowLogo
    overwrites, then restore + flip so the command is transparent from any
-   state. The s_slideTable is the extension point for future additions
-   (e.g. a community-edition slide); one row per slide. */
+   state. The s_slideTable is the extension point for future additions;
+   one row per slide. */
 static const struct {
     const char *name;
     S32 pcr;
@@ -1269,6 +1270,7 @@ static const struct {
     {"ea", PCR_EA},
     {"virgin", PCR_VIRGIN},
     {"bumper", PCR_BUMPER},
+    {"community", PCR_COMMUNITY},
 };
 
 static void cmd_slide(int argc, const char *argv[]) {
@@ -2902,8 +2904,8 @@ void Console_RegisterAll(void) {
                               "darts/money/gem/penguin/clover. Requires in-game loaded cube (not during video).");
     Console_RegisterCommandEx("playvideo", cmd_playvideo, "Play ACF video by name", "playvideo <name>",
                               "Closes console; plays video if found.");
-    Console_RegisterCommandEx("slide", cmd_slide, "Show a distributor or bumper slide",
-                              "slide <activision|ea|virgin|bumper>",
+    Console_RegisterCommandEx("slide", cmd_slide, "Show one of the start-up slides",
+                              "slide <activision|ea|virgin|bumper|community>",
                               "Cosmetic; restores the prior screen + palette on exit. Run with no args to list.");
     Console_RegisterCommandEx("disc", cmd_disc, "Show the mounted disc image, its cue and its music map",
                               "(no args)",

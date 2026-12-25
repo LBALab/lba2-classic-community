@@ -420,6 +420,16 @@ if(NOT _result EQUAL 0)
 endif()
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/cmake/gen_font.cmake
              ${CMAKE_SOURCE_DIR}/assets/fonts/ZillaSlab-Bold-CP850.ttf)
+# The community splash screen's picture becomes COMMUNITY_PCX.H, for SOURCES/COMMUNITY_SPLASH.CPP.
+execute_process(
+    COMMAND ${CMAKE_COMMAND} "-DPICTURE=${CMAKE_SOURCE_DIR}/assets/splash/community.pcx"
+            "-DOUTPUT=${LBA2_GENERATED_DIR}/COMMUNITY_PCX.H" -P ${CMAKE_SOURCE_DIR}/cmake/gen_splash.cmake
+    RESULT_VARIABLE _result)
+if(NOT _result EQUAL 0)
+    message(FATAL_ERROR "assets/splash: see the error above")
+endif()
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/cmake/gen_splash.cmake
+             ${CMAKE_SOURCE_DIR}/assets/splash/community.pcx)
 include_directories(${LBA2_GENERATED_DIR})
 
 # Process the targets

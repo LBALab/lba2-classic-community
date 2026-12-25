@@ -1,4 +1,5 @@
 #include "C_EXTERN.H"
+#include "COMMUNITY_SPLASH.H" /* PCR_COMMUNITY, for ShowLogo */
 #include "CONFIG.H"
 #include "CONTROL.H" /* Control_KeyHold (AskChoice_RequestDrive) */
 #include "DIRECTORIES.H"
@@ -5915,14 +5916,16 @@ S32 ShowLogo(S32 numscr, S32 nsec) {
     // leftover bytes the previous frame left behind. Both branches are
     // no-ops at 640x480 (image fully overwrites the buffer).
     U32 loaded;
-    if (numscr == PCR_BUMPER) {
+    if (numscr == PCR_COMMUNITY) {
+        loaded = CommunitySplash_Draw(PalettePcx);
+    } else if (numscr == PCR_BUMPER) {
         loaded = Image_LoadCenteredFillFromEdge(tmpFilePath, Log, numscr);
     } else {
         memset(Log, 0, (size_t)ModeDesiredX * (size_t)ModeDesiredY);
         loaded = Image_LoadCentered(tmpFilePath, Log, numscr);
     }
     if (loaded
-            AND Load_HQR(tmpFilePath, PalettePcx, numscr + 1)) {
+            AND(numscr == PCR_COMMUNITY OR Load_HQR(tmpFilePath, PalettePcx, numscr + 1))) {
         WaitNoInput();
 
         PtrPal = PalettePcx;
