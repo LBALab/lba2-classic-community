@@ -191,6 +191,15 @@ int Options_ScriptState(char *page, size_t pageCap, char *cursor, size_t cursorC
     return 1;
 }
 
+// The legend as it is drawn, in English: its keys or buttons, and what they do on this row.
+static char s_legend[128];
+static void TraceLegend() {
+    if (!strcmp(s_legend, Menu_Legend()))
+        return;
+    snprintf(s_legend, sizeof s_legend, "%s", Menu_Legend());
+    Menu_Trace("legend %s", s_legend[0] ? s_legend : "-");
+}
+
 // Until the player leaves the page (Esc at the bottom of the stack plays: Game_Play), or an
 // armed `ui` capture has taken its frame.
 static void RunOn(int page, bool onMenuSystem = false) {
@@ -198,6 +207,7 @@ static void RunOn(int page, bool onMenuSystem = false) {
     if (onMenuSystem)
         OpenOnMenuSystem();
     s_traced[0] = 0;
+    s_legend[0] = 0;
     s_viewPage = -1;
     GamePieces_InitPlasma();
     Options_HostReset();
@@ -219,6 +229,7 @@ static void RunOn(int page, bool onMenuSystem = false) {
             break;
         Menu_Draw();
         TraceView();
+        TraceLegend();
         Present();
         if (page == P_MAIN)
             Options_GameFadeIn();
