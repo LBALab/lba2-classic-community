@@ -26,13 +26,14 @@ struct T_SETTING; /* SETTINGS.H; a pointer to a table needs no more */
  * A fix to a bug speedruns use goes under EXPLOITFIX.H instead. */
 
 typedef enum {
-    RETAIL_FIX_FOUND_OBJ_WALK,  /* a direction held through the found-item popup sticks */
-    RETAIL_FIX_TERRAIN_SEAMS,   /* hairline seams between the outdoor ground's cubes */
-    RETAIL_FIX_PENGUIN_PICKUPS, /* three Meca-Penguin pickups set the count to 1 (RETAILSCRIPT.H) */
-    RETAIL_FIX_WANNIES_CLOVER,  /* the Wannie mine's clover box never sets its flag (RETAILSCRIPT.H) */
-    RETAIL_FIX_SHARED_CLOVER,   /* two clover boxes share one flag (RETAILSCRIPT.H) */
-    RETAIL_FIX_JETPACK_TURN,    /* the Super Jetpack can't turn coming down to its float height */
-    RETAIL_FIX_BAZAAR_HOLOMAP,  /* the holomap bought at the Desert bazaar never works (RETAILSCRIPT.H) */
+    RETAIL_FIX_FOUND_OBJ_WALK,   /* a direction held through the found-item popup sticks */
+    RETAIL_FIX_TERRAIN_SEAMS,    /* hairline seams between the outdoor ground's cubes */
+    RETAIL_FIX_PENGUIN_PICKUPS,  /* three Meca-Penguin pickups set the count to 1 (RETAILSCRIPT.H) */
+    RETAIL_FIX_WANNIES_CLOVER,   /* the Wannie mine's clover box never sets its flag (RETAILSCRIPT.H) */
+    RETAIL_FIX_SHARED_CLOVER,    /* two clover boxes share one flag (RETAILSCRIPT.H) */
+    RETAIL_FIX_JETPACK_TURN,     /* the Super Jetpack can't turn coming down to its float height */
+    RETAIL_FIX_BAZAAR_HOLOMAP,   /* the holomap bought at the Desert bazaar never works (RETAILSCRIPT.H) */
+    RETAIL_FIX_OUTDOOR_CROSSING, /* crossing into the next outdoor scene covers a brick in one step */
     RETAIL_FIX_COUNT
 } T_RETAIL_FIX;
 
