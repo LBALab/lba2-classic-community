@@ -13,9 +13,10 @@
 #include "FOLLOWCAM_CFG.H"   /* and their defaults */
 #include "GAMEMENU.H"        /* SetDetailLevel, MenuSystemChoice */
 #include "GAMEMENU_MOUSE.H"  /* MenuMouse_Changed */
-#include "INPUT.H"           /* Read/WriteInputConfig, Read/WriteGamepadConfig, Read/WriteConfigKey */
-#include "JOYSTICK.H"        /* JoystickDeadzone */
-#include "MOUSE_CAPTURE.H"   /* MouseConfine */
+#include "KEY_NAMES.H"
+#include "INPUT.H"         /* Read/WriteInputConfig, Read/WriteGamepadConfig, ReadConfigKey */
+#include "JOYSTICK.H"      /* JoystickDeadzone */
+#include "MOUSE_CAPTURE.H" /* MouseConfine */
 #include "RES_SWITCH.H"
 #include "RETAILFIX.H"         /* the retail fixes' settings */
 #include "SCENEKEEP.H"         /* scene_keep (#538) */
@@ -68,6 +69,8 @@ static S32 StoredFixedTimestep = 16;
 static S32 StoredLanguage = 0;
 static S32 StoredVSync = TRUE;
 
+static void NoteHandKeys(void);
+
 /* Where the live value came from, for the four rows a per-run override can force.
    Only those need it: the rule a source decides is what a forced run leaves
    behind, and a row no flag touches keeps its value either way. */
@@ -87,6 +90,9 @@ static T_SETTING_SOURCE SourceVSync = SETTING_FROM_DEFAULT;
    one does. Accepted trade for not growing the cvar API. */
 void ConfigFile_NoteBootLanguage(S32 language) {
     StoredLanguage = language;
+    /* Again, now that InitLanguage has read the two languages and turned the
+       subtitles on for a copy with no speech. */
+    NoteHandKeys();
 }
 
 /* -1 when the run was not given the flag, which is what Settings_ValueToPersist wants. */
@@ -475,6 +481,73 @@ void ConfigFile_MarkFixedTimestepSetThisRun(void) {
     Settings_MarkSetThisRun(&SourceFixedTimestep);
 }
 
+/* The keys no table declares, one string each. A write leaves one out by the
+   tables' rule (Settings_WriteConfig): the game data's config gave it, it still
+   says the same, and the player's own file does not name it. */
+enum {
+    HAND_LANGUAGE,
+#ifdef CDROM
+    HAND_LANGUAGE_CD,
+#endif
+    HAND_LAST_SAVE,
+    HAND_CONSOLE_KEY,
+    HAND_DISPLAY_TEXT,
+    HAND_KEY_COUNT
+};
+
+static const char *const HandKeys[HAND_KEY_COUNT] = {
+    "Language",
+#ifdef CDROM
+    "LanguageCD",
+#endif
+    "LastSave",
+    "ConsoleToggleKey",
+    "FlagDisplayText",
+};
+
+/* What the game data's config gave each, as a write would put it. */
+static S32 HandKeyInherited[HAND_KEY_COUNT];
+static char HandKeyGiven[HAND_KEY_COUNT][256]; /* DEFFILE.CPP reads no longer a value */
+
+/* What a write puts for the key now. */
+static const char *HandKeyValue(S32 k) {
+    switch (k) {
+    case HAND_LANGUAGE:
+        return GetLanguageName(Settings_ValueToPersist(Language, StoredLanguage, ForcedLanguage()));
+#ifdef CDROM
+    case HAND_LANGUAGE_CD:
+        return VoiceLanguageConfigName();
+#endif
+    case HAND_LAST_SAVE:
+        return PlayerName;
+    case HAND_CONSOLE_KEY: {
+        static char key[48];
+        KeyNames_FormatValue(key, sizeof(key), (U32)Console_GetToggleScancode());
+        return key;
+    }
+    default: /* HAND_DISPLAY_TEXT */
+        return FlagDisplayText ? "ON" : "OFF";
+    }
+}
+
+/* With the player's file and the game data's both open, as boot reads them. */
+static void NoteHandKeys(void) {
+    for (S32 k = 0; k < HAND_KEY_COUNT; k++) {
+        HandKeyInherited[k] = (DefFileBufferKeyOrigin(HandKeys[k]) == DEFFILE_ORIGIN_LAYER);
+        snprintf(HandKeyGiven[k], sizeof(HandKeyGiven[k]), "%s", HandKeyValue(k));
+    }
+}
+
+static void WriteHandKey(S32 k) {
+    const char *value = HandKeyValue(k);
+    if (HandKeyInherited[k] AND !strcmp(ConfigOverlay_Lasting(HandKeys[k], value), HandKeyGiven[k])
+            AND DefFileBufferKeyOrigin(HandKeys[k]) == DEFFILE_ORIGIN_ABSENT) {
+        ConfigOverlay_LeaveOut(HandKeys[k], value);
+        return;
+    }
+    DefFileBufferWriteString(HandKeys[k], value);
+}
+
 void ReadConfigFile(void) {
     const char *ptr;
 
@@ -589,6 +662,8 @@ void ReadConfigFile(void) {
     RetailFix_ReadConfig();
     SceneKeep_ReadConfig();
     ExploitFix_ReadConfig();
+
+    NoteHandKeys();
 }
 
 /*──────────────────────────────────────────────────────────────────────────*/
@@ -599,7 +674,7 @@ void ReadConfigFile(void) {
 
    So a write is three steps, not one: detach by re-reading the owned file
    alone, write, then stack the game data's config back. Anything persisting a
-   setting goes through OpenOwnedConfig / RestackDataConfig or through
+   setting goes through OpenOwnedConfig / ConfigFile_StackDataConfig or through
    WriteConfigValue below; reaching for DefFileBufferWrite* directly gets a
    refusal, and callers that do not check for one report success while storing
    nothing. */
@@ -612,7 +687,7 @@ static void OpenOwnedConfig(void) {
     DefFileBufferInit(PathConfigFile, OwnedConfigBuffer ? OwnedConfigBuffer : (void *)ScreenAux, OWNED_CONFIG_SIZE);
 }
 
-static void RestackDataConfig(void) {
+void ConfigFile_StackDataConfig(void) {
     char dataCfg[ADELINE_MAX_PATH];
     GetDefaultCfgPath(dataCfg, ADELINE_MAX_PATH, CFG_NAME);
     DefFileBufferAppendFile(dataCfg);
@@ -621,7 +696,7 @@ static void RestackDataConfig(void) {
 S32 WriteConfigValue(const char *ident, S32 value) {
     OpenOwnedConfig();
     const S32 ok = DefFileBufferWriteValue(ident, value);
-    RestackDataConfig();
+    ConfigFile_StackDataConfig();
     return ok;
 }
 
@@ -642,16 +717,15 @@ static void WriteOwnedConfigBody(S32 batch) {
     WriteGamepadConfig();  // Sauve Config Gamepad dans LBA2.CFG
     WriteVolumeSettings(); // Sauve volumes dans LBA2.CFG
 
-    DefFileBufferWriteString(
-        "Language", GetLanguageName(Settings_ValueToPersist(Language, StoredLanguage, ForcedLanguage())));
+    WriteHandKey(HAND_LANGUAGE);
 #ifdef CDROM
-    DefFileBufferWriteString("LanguageCD", VoiceLanguageConfigName());
+    WriteHandKey(HAND_LANGUAGE_CD);
 #endif
 
-    DefFileBufferWriteString("LastSave", PlayerName);
+    WriteHandKey(HAND_LAST_SAVE);
 
     Settings_WriteConfig(BootSettings, BOOT_SETTING_COUNT);
-    WriteConfigKey("ConsoleToggleKey", (U32)Console_GetToggleScancode());
+    WriteHandKey(HAND_CONSOLE_KEY);
     /* Render resolution. Read at boot by Res_LoadBootDimensions (CLI > cfg >
        auto-detect > compile-time default), but only two of those four are a
        preference to keep: the cfg's own value, and a resolution the player
@@ -663,10 +737,7 @@ static void WriteOwnedConfigBody(S32 batch) {
         DefFileBufferWriteValue("ResolutionY", (S32)ModeDesiredY);
     }
 
-    if (FlagDisplayText)
-        DefFileBufferWriteString("FlagDisplayText", "ON");
-    else
-        DefFileBufferWriteString("FlagDisplayText", "OFF");
+    WriteHandKey(HAND_DISPLAY_TEXT);
 
     Settings_WriteConfig(MouseSettings, MOUSE_SETTING_COUNT);
     FollowCam_WriteConfig();
@@ -727,7 +798,17 @@ static S32 OverlayLineCaptured = FALSE;
    after it, so it is said once a run. */
 static S32 OverlayOverflowSaid = FALSE;
 
+/* The rows that keep where their value came from, and what they said before the
+   command. It sets values for the run and chooses none: a row it set to what the
+   game data gives would otherwise pass for the player's choice of it. */
+static T_SETTING_SOURCE *const TrackedSources[] = {&SourceTexFilter, &SourcePresentFilter, &SourceFixedTimestep,
+                                                   &SourceVSync};
+#define TRACKED_SOURCE_COUNT (sizeof(TrackedSources) / sizeof(TrackedSources[0]))
+static T_SETTING_SOURCE SourcesBefore[TRACKED_SOURCE_COUNT];
+
 static void OverlayLineBegin(void) {
+    for (U32 n = 0; n < TRACKED_SOURCE_COUNT; n++)
+        SourcesBefore[n] = *TrackedSources[n];
     OverlayLineCaptured = CaptureConfig(0);
     ConfigOverlay_Suppress(1);
     OverlayLineOpen = TRUE;
@@ -736,6 +817,8 @@ static void OverlayLineBegin(void) {
 static void OverlayLineEnd(void) {
     ConfigOverlay_Suppress(0);
     OverlayLineOpen = FALSE;
+    for (U32 n = 0; n < TRACKED_SOURCE_COUNT; n++)
+        *TrackedSources[n] = SourcesBefore[n];
     if (!OverlayLineCaptured OR !CaptureConfig(1)) {
         Console_Print("%s: no memory to hold its settings back; lba2.cfg may save them", OverlayLabel);
         return;
@@ -780,7 +863,7 @@ void WriteConfigFile(void) {
     WriteOwnedConfigFolded();
     /* Reads after this point see what the boot assembled, which matters because
        this is also called mid-run: the options menu and a resolution switch. */
-    RestackDataConfig();
+    ConfigFile_StackDataConfig();
 }
 
 S32 WriteConfigFileAside(void) {
