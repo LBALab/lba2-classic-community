@@ -700,6 +700,176 @@ static void test_cut_off_picture() {
     }
 }
 
+/* Where fixture() has the numbers a film gives about itself, and its first frame's records. */
+enum { HEAD_WIDTH = 4,
+       HEAD_HEIGHT = 8,
+       HEAD_FRAMES = 12,
+       HEAD_SOUND_BYTES = 24,
+       HEAD_TREE_BYTES = 52,
+       HEAD_SOUND_FLAGS = 72,
+       HEAD_FRAME_BYTES = 104,
+       FRAME_BYTES = 36,
+       FRAME_SOUND = 8,
+       FRAME_SOUND_2 = 20 };
+
+static bool opens(const std::vector<U8> &movie) {
+    smk film = smk_open_memory(&movie[0], (unsigned long)movie.size());
+    if (!film)
+        return false;
+    smk_close(film);
+    return true;
+}
+
+/* A header that asks for more than the film holds, or for nothing, is no film: from memory or streamed. */
+static void test_damaged_header() {
+    static const struct {
+        size_t offset;
+        U32 value;
+    } damage[] = {
+        {HEAD_WIDTH, 0},
+        {HEAD_WIDTH, 0x10000},
+        {HEAD_WIDTH, 0xFFFFFFFF},
+        {HEAD_HEIGHT, 0},
+        {HEAD_HEIGHT, 0x80000000},
+        {HEAD_FRAMES, 0},
+        {HEAD_FRAMES, 0x20000001},
+        {HEAD_FRAMES, 0xFFFFFFFF},
+        {HEAD_SOUND_BYTES, 0x7FFFFFFF},
+        {HEAD_SOUND_BYTES, 0xFFFFFFFF},
+        {HEAD_TREE_BYTES, 0},
+        {HEAD_TREE_BYTES, 0xFFFFFFFF},
+        {HEAD_FRAME_BYTES, 0xFFFFFFFC},
+    };
+    for (size_t i = 0; i < sizeof(damage) / sizeof(damage[0]); ++i) {
+        fixture(4);
+        ASSERT_TRUE(opens(movieBytes));
+        WriteLE_U32(&movieBytes[damage[i].offset], damage[i].value);
+        WriteLE_U32(&archiveBytes[18 + damage[i].offset], damage[i].value);
+        ASSERT_TRUE(!opens(movieBytes));
+        ASSERT_TRUE(Video_OpenSource("VIDEO.HQR", 0) == NULL);
+        ASSERT_EQ_INT(0, openHandles);
+    }
+}
+
+/* The picture is drawn in blocks of 4x4, also where its size is no multiple of 4. */
+static void test_odd_picture_size() {
+    static const U32 sizes[][2] = {{1, 1}, {318, 199}, {317, 200}};
+    for (size_t i = 0; i < sizeof(sizes) / sizeof(sizes[0]); ++i) {
+        fixture(2);
+        WriteLE_U32(&movieBytes[HEAD_WIDTH], sizes[i][0]);
+        WriteLE_U32(&movieBytes[HEAD_HEIGHT], sizes[i][1]);
+        smk film = smk_open_memory(&movieBytes[0], (unsigned long)movieBytes.size());
+        ASSERT_TRUE(film != NULL);
+        if (!film)
+            return;
+        smk_enable_all(film, 0xFF);
+        ASSERT_TRUE(smk_first(film) != SMK_ERROR);
+        ASSERT_EQ_UINT(1, smk_get_video(film)[sizes[i][0] * sizes[i][1] - 1]);
+        smk_close(film);
+    }
+}
+
+/* fixture()'s film with these bytes for its four trees. */
+static std::vector<U8> movie_with_trees(const std::vector<U8> &trees) {
+    fixture(1);
+    std::vector<U8> movie(movieBytes.begin(), movieBytes.begin() + HEAD_FRAME_BYTES + 5);
+    WriteLE_U32(&movie[HEAD_TREE_BYTES], (U32)trees.size());
+    movie.insert(movie.end(), trees.begin(), trees.end());
+    movie.insert(movie.end(), movieBytes.end() - FRAME_BYTES, movieBytes.end());
+    return movie;
+}
+
+/* Trees that end wrong, end early or never end are no trees, whatever sign a plain char has. */
+static void test_damaged_trees() {
+    Bits good;
+    for (int i = 0; i < 4; ++i)
+        good.tree(0);
+    ASSERT_TRUE(opens(movie_with_trees(good.data)));
+
+    Bits end;
+    end.tree(0);
+    const size_t last = end.position - 1;
+    for (int i = 1; i < 4; ++i)
+        end.tree(0);
+    end.data[last / 8] |= 1 << (last % 8);
+    ASSERT_TRUE(!opens(movie_with_trees(end.data)));
+
+    for (size_t bytes = 1; bytes < good.data.size(); ++bytes)
+        ASSERT_TRUE(!opens(movie_with_trees(std::vector<U8>(good.data.begin(), good.data.begin() + bytes))));
+
+    /* A set bit is a branch: nothing but branches, in the first of the two byte trees and in the tree itself. */
+    ASSERT_TRUE(!opens(movie_with_trees(std::vector<U8>(4, 0xFF))));
+    ASSERT_TRUE(!opens(movie_with_trees(std::vector<U8>(0x100000, 0xFF))));
+    Bits deep;
+    deep.tree(0);
+    deep.position -= 11; // back over the big tree's one leaf: its bit, then nothing for either byte; the end bit
+    deep.position += 9;
+    deep.data.resize(deep.position / 8);
+    deep.data.resize(0x100000, 0xFF);
+    ASSERT_TRUE(!opens(movie_with_trees(deep.data)));
+}
+
+/* A palette or sound record that is empty or longer than its frame ends the frame, and no other. */
+static void test_damaged_record_sizes() {
+    static const struct {
+        size_t offset, bytes;
+        U32 value;
+    } damage[] = {
+        {0, 1, 0},
+        {0, 1, 10},
+        {0, 1, 255},
+        {FRAME_SOUND, 4, 0},
+        {FRAME_SOUND, 4, 3},
+        {FRAME_SOUND, 4, 29},
+        {FRAME_SOUND, 4, 0xFFFFFFFF},
+        {FRAME_SOUND_2, 4, 3},
+        {FRAME_SOUND_2, 4, 17},
+        {FRAME_SOUND_2, 4, 0x80000000},
+    };
+    for (size_t i = 0; i < sizeof(damage) / sizeof(damage[0]); ++i) {
+        fixture(3);
+        U8 value[4];
+        WriteLE_U32(value, damage[i].value);
+        memcpy(&movieBytes[movieBytes.size() - 2 * FRAME_BYTES + damage[i].offset], value, damage[i].bytes);
+        smk film = smk_open_memory(&movieBytes[0], (unsigned long)movieBytes.size());
+        ASSERT_TRUE(film != NULL);
+        if (!film)
+            return;
+        smk_enable_all(film, 0xFF);
+        ASSERT_EQ_INT(SMK_MORE, smk_first(film));
+        ASSERT_EQ_INT(SMK_ERROR, smk_next(film));
+        ASSERT_EQ_INT(SMK_LAST, smk_next(film));
+        ASSERT_EQ_UINT(8, smk_get_audio_size(film, 0));
+        ASSERT_EQ_UINT(8, smk_get_audio_size(film, 3));
+        smk_close(film);
+    }
+}
+
+/* A frame's sound that is longer than the film's longest, as it is or as it says it unpacks to, is not played. */
+static void test_sound_longer_than_its_buffer() {
+    for (int packed = 0; packed < 2; ++packed) {
+        fixture(2);
+        if (packed) {
+            WriteLE_U32(&movieBytes[HEAD_SOUND_FLAGS], 0xC0000000 | 22050);
+            for (size_t frame = 1; frame <= 2; ++frame)
+                WriteLE_U32(&movieBytes[movieBytes.size() - frame * FRAME_BYTES + FRAME_SOUND + 4], frame == 1 ? 9 : 0x100000);
+        } else {
+            WriteLE_U32(&movieBytes[HEAD_SOUND_BYTES], 7);
+        }
+        smk film = smk_open_memory(&movieBytes[0], (unsigned long)movieBytes.size());
+        ASSERT_TRUE(film != NULL);
+        if (!film)
+            return;
+        smk_enable_all(film, 0xFF);
+        for (int frame = 0; frame < 2; ++frame) {
+            ASSERT_TRUE((frame ? smk_next(film) : smk_first(film)) != SMK_ERROR);
+            ASSERT_EQ_UINT(0, smk_get_audio_size(film, 0));
+            ASSERT_EQ_UINT(8, smk_get_audio_size(film, 3));
+        }
+        smk_close(film);
+    }
+}
+
 int main() {
     RUN_TEST(test_source_seek_failure_status);
     if (test_failures) {
@@ -718,6 +888,11 @@ int main() {
     RUN_TEST(test_randomized_movie_sizes_and_compression);
     RUN_TEST(test_coded_pictures);
     RUN_TEST(test_cut_off_picture);
+    RUN_TEST(test_damaged_header);
+    RUN_TEST(test_odd_picture_size);
+    RUN_TEST(test_damaged_trees);
+    RUN_TEST(test_damaged_record_sizes);
+    RUN_TEST(test_sound_longer_than_its_buffer);
     TEST_SUMMARY();
     return test_failures != 0;
 }
