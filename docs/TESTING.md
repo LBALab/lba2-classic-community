@@ -209,12 +209,15 @@ The camera is guarded in two places. CI runs `tests/camera/test_followcam_math.c
 
 `camlib.sh` turns a run's `camtrace` into a per-frame table, so each fixture asserts on the shape of a motion rather than one end state. The trace fields are listed under `camtrace` in [CONSOLE.md](CONSOLE.md); `camnudge` drives the analog camera without a device, `--dump-state` carries a `camera` block and `zonelist` turns "get into a camera zone" into a `cube` plus `teleport`.
 
+CI also runs `tests/camera/test_followcam_cover.cpp`, which covers how much of the hero scenery stands in front of (`FOLLOWCAM_COVER.H`).
+
 | fixture | what it pins |
 | --- | --- |
 | `autocam_orbit_snap` | a 1-unit touch moves the camera 1 unit, with a turn's worth of rotation pending |
 | `followcam_hold` | the angle survives the hero turning underneath it |
 | `followcam_release` | letting go eases down instead of halting |
 | `followcam_tracking` | the camera orbits at the speed asked for |
+| `followcam_thin` | with `cam_obstruct`, the view stays at the player's pitch past a street lamp that leaves the hero in sight, standing and running, and still rises over a building he goes behind before it hides him |
 | `followcam_recenter` | the classic camera drifts back while walking, not while standing |
 | `followcam_interrupt` | an interrupted gesture ends instead of resuming |
 | `followcam_obstruct` | with `cam_obstruct`, the tilt over a building is an extra that comes and goes with the building, the player's pitch is never rewritten, and the hero is never hidden or recentred |
