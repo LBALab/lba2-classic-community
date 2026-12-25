@@ -51,11 +51,11 @@ sign_run() {
 }
 
 # read_sign <name> [other]: into the variables named here,
-#   opened closed in out   the rows the sign's shot took the view and gave it back on, and the bridge's
-#   whole                  1 if the sign's shot was shown as written on the row it opened
-#   sign onto off          how many rows from closed, in and out a blend ran for
-#   dist look              how far the shown distance and look-at point moved on the row the sign closed
-#   differs                the first row whose camera state is not run <other>'s, -1 if none
+#   whole           1 if the sign's shot was shown as written on the row it opened
+#   sign onto off   how many rows a blend ran for: from the one the sign closed on, from the one the
+#                   bridge's shot took the view on, and from the one it gave it back on
+#   dist look       how far the shown distance and look-at point moved on the row the sign closed
+#   differs         the first row whose camera state is not run <other>'s, -1 if none
 read_sign() {
     local got
     got="$(python3 - "$work/$1.tsv" "$work/${2:-$1}.tsv" <<'PY'
@@ -79,11 +79,10 @@ look = int(math.dist([I(was, k) for k in ("sx", "sy", "sz")], [I(now, k) for k i
 keys = [k for k in rows[0] if k not in ("blend", "sbeta", "salpha", "sdist", "sx", "sy", "sz", "hid")]
 differs = next((i for i in range(max(len(rows), len(other))) if i >= min(len(rows), len(other))
                 or any(rows[i][k] != other[i][k] for k in keys)), -1)
-print("opened=%d closed=%d in=%d out=%d whole=%d sign=%d onto=%d off=%d dist=%d look=%d differs=%d" %
-      (opened, closed, came, left, whole, blend(closed), blend(came), blend(left), dist, look, differs))
+print(int(whole), blend(closed), blend(came), blend(left), dist, look, differs)
 PY
 )" || fail "run $1 could not be read"
-    eval "$got"
+    read -r whole sign onto off dist look differs <<< "$got"
 }
 
 # expect <run> <what> <rows> <ms>: a blend of that many milliseconds in 16 ms steps, give or
