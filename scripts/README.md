@@ -109,7 +109,7 @@ into each artifact.
 |--------|--------------|------------|
 | [dev/regen_projrec_baselines.sh](dev/regen_projrec_baselines.sh) | Regenerate projrec baseline hashes for the save corpus and attract-mode demo (tagged by render width). | manual ([CONTROL.md](../docs/CONTROL.md)) |
 | [dev/run-savegame-corpus.sh](dev/run-savegame-corpus.sh) | Build and run the savegame corpus harness from any working directory. | `make` (savegame corpus target) |
-| [save_probe.py](save_probe.py) | Offline probe of `.lba` save headers, LZSS bodies, fixed-offset fields, and a 32-vs-64 ABI forward-simulator. | `run-savegame-corpus.sh`, [SAVEGAME.md](../docs/SAVEGAME.md) |
+| [save_probe.py](save_probe.py) | Offline probe of `.lba` save headers, LZSS bodies, fixed-offset fields, and a 32-vs-64 ABI forward-simulator. `--predictions` compares its answers with a pinned file. | CI (`linux.yml`), `run-savegame-corpus.sh`, [SAVEGAME.md](../docs/SAVEGAME.md) |
 | [save_probe_lz_selftest.py](save_probe_lz_selftest.py) | Golden `ExpandLZ` vectors mirroring `tests/SYSTEM/test_lz.cpp`. | `make save-probe-lz-selftest` |
 | [dev/dist_check.sh](dev/dist_check.sh) | Sweep every retail distribution: one row per install, five assertions, non-zero exit if any fails. Needs real installs, so local only. | manual ([TESTING.md](../docs/TESTING.md)) |
 | [dev/png_hash.py](dev/png_hash.py) | Plain pixel hash of a PNG capture, which is enough because `--fixed-dt` makes UI captures exactly reproducible. | `dist_check.sh`, the control-harness UI tests |

@@ -20,7 +20,7 @@ ties both tiers together — path filtering, the docs-only gate, and the
 
 | Workflow | Tier | Trigger | Job(s) | What it does |
 |---|---|---|---|---|
-| `linux.yml` | Validation | PR, push to `main`, `v*` tags, dispatch | `build`, `build-clang`, `build-demo`, `sanitize`, `warnings` | Configure (`linux` preset), build `lba2cc` + `host_tests`, run `ctest -L host_quick`; the same through clang and for the demo SKU; the host tests once more under Address + UndefinedBehavior sanitizers; and a `-Wall -Wextra` build compared against the warning baseline |
+| `linux.yml` | Validation | PR, push to `main`, `v*` tags, dispatch | `build`, `build-clang`, `build-demo`, `sanitize`, `warnings` | Configure (`linux` preset), build `lba2cc` + `host_tests`, run `ctest -L host_quick`, and compare the offline save reader's answers with [the pinned ones](../tests/savegame/corpus/README.md#pinned-predictions-runs-in-ci); the same build and host tests through clang and for the demo SKU; the host tests once more under Address + UndefinedBehavior sanitizers; and a `-Wall -Wextra` build compared against the warning baseline |
 | `macos.yml` | Validation | PR, push to `main`, `v*` tags, dispatch | `build` | Same, on `macos-latest` (`macos_arm64` preset) |
 | `windows.yml` | Validation | PR, push to `main`, `v*` tags, dispatch | `build` | Same, on Windows MSYS2 UCRT64 (`windows_ucrt64` preset) |
 | `android.yml` | Validation | PR, push to `main`, dispatch | `native` | Compiles the Android native library for both ABIs through `reusable-build-android.yml` with `bundle: false`. The only leg on a different libc (Bionic) and the only 32-bit build anywhere in CI |

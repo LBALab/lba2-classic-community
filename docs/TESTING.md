@@ -195,6 +195,8 @@ To run only the console suite: `ctest -R test_console_ --output-on-failure`.
 
 `tests/savegame/corpus/` holds the Layer-3 driver scripts (`run_harness.py`, `build_manifest.py`) that exercise the real `lba2cc --save-load-test` flag against a directory of `.lba` saves; requires retail game data so it runs locally only. See `tests/savegame/corpus/README.md`.
 
+`tests/savegame/corpus/expected_predictions.json` (issue #76) pins what the offline reader, `scripts/save_probe.py`, predicts for every bundled save, with no retail data. `linux.yml`'s `build` job compares them; it is not a CTest, so after a change to the probe or to the saves run the command in [the corpus README](../tests/savegame/corpus/README.md#pinned-predictions-runs-in-ci), which also says how to write the file again.
+
 ### 7. Host tests — user directories (`tests/user_dirs`)
 
 `tests/user_dirs/test_user_dirs.cpp` links [SOURCES/DIRECTORIES.CPP](../SOURCES/DIRECTORIES.CPP) and exercises `AddDirIfNot`, which every user-writable folder is made through: a nested path with a trailing separator, a second call on a folder already there, and a name taken by a file.
