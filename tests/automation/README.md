@@ -115,6 +115,7 @@ suite still passes, since CI cannot say so.
 | [test_menu_load_game.sh](test_menu_load_game.sh) | big | The new menu's Load game page (SOURCES/OPTIONS/, docs/plan/MENU_PLAN.md): the saves in the save folder, from the title, over a game and by play's Load key. | - |
 | [test_menu_logo.sh](test_menu_logo.sh) | small | The new menu's game menu has the LBA 2 logo with the cc for its title (SOURCES/OPTIONS/ OPTIONS_LOGO.CPP), painted over the frame as it is presented. | - |
 | [test_menu_more_options.sh](test_menu_more_options.sh) | medium | More options, the new menu's first page (SOURCES/OPTIONS/, docs/plan/MENU_PLAN.md M1), walked by its keys from play. | - |
+| [test_menu_prompts.sh](test_menu_prompts.sh) | small | The new menu's prompts name the pad in the player's hands (#371): its own buttons, after a press on it, and the keys once a key is pressed. | - |
 | [test_menu_save_game.sh](test_menu_save_game.sh) | big | The new menu's Save game page (SOURCES/OPTIONS/, docs/plan/MENU_PLAN.md), from the game menu and by play's Save key. | - |
 | [test_menu_scroll.sh](test_menu_scroll.sh) | medium | The new menu's window over a list longer than the screen (SOURCES/OPTIONS/, docs/plan/MENU_PLAN.md M2, #738), walked by its keys and the mouse wheel from play. | - |
 | [test_menu_size.sh](test_menu_size.sh) | medium | The new menu grows with the screen (SOURCES/OPTIONS/OPTIONS_CANVAS.CPP): a 960x540 composition on a screen 3:2 or wider, the 640x480 column on any other, as large as it fits. | - |

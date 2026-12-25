@@ -8,6 +8,7 @@
 // For the host answer (OPTIONS_HOST.CPP): a frame's input, and the keys held as the menu opens.
 void Options_HostFrame(void);
 void Options_HostReset(void);
+U32 Options_HostPadButton(int key); // the pad's button that is a menu key (a UiKey) now, a K_GAMEPAD_*
 // The console the Console row opened (Host_OpenConsole) is up; not one F12 opened.
 bool Options_ConsoleFromRow(void);
 void Options_ConsoleClosed(void);
@@ -44,6 +45,10 @@ bool Options_GameCanWindow(void);  // a window is possible here: no Fullscreen r
 bool Options_GameMouseTurns(void); // there is a mouse, and it may turn the camera (MouseCamera)
 bool Options_GameStickTurns(void); // the right stick may turn the camera (GamepadCameraAnalog)
 bool Options_GameHasPad(void);     // a gamepad is connected (JoystickIsPresent)
+// Whose names the pad's buttons go by, a PadFamily (OPTIONS_PADNAMES.H), and what they call a
+// button, a K_GAMEPAD_*; NULL for one the menu has no name for.
+int Options_GamePadFamily(void);
+const char *Options_GamePadButtonName(U32 button);
 bool Options_GameVSync(void);
 void Options_GameToggleVSync(void);
 // The frame count in a corner during play (DebugFps, the console's `fps`); never saved.

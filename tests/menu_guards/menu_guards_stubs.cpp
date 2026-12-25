@@ -1,5 +1,6 @@
 // Everything OPTIONS_MENU.CPP calls beyond itself, as nothing: no game, no host, no settings.
-// The test (test_menu_guards.cpp) defines the pages and the trace it reads.
+// The test (test_menu_guards.cpp, ../menu_prompts/test_menu_prompts.cpp) defines the pages and
+// the trace it reads, and sets the two answers below.
 #include "OPTIONS.H"
 #include "OPTIONS_BINDINGS.H"
 #include "OPTIONS_INTERNAL.H"
@@ -9,13 +10,15 @@
 
 const Page kMenuGamePages[3] = {};
 const char *kMenuVersion = "test";
+bool g_stubInProgress = false; // a game is under the menu
+Setting g_stubSetting;         // every setting
 int g_menuSwWhole = 1;
 int g_menuSwLonghelp = 0;
 
 const char *Game_AutosaveName() { return ""; }
 void Game_DeleteSave(int) {}
 bool Game_HaveSaves() { return false; }
-bool Game_InProgress() { return false; }
+bool Game_InProgress() { return g_stubInProgress; }
 bool Game_Load(int) { return true; }
 void Game_MenuKey() {}
 void Game_New() {}
@@ -70,10 +73,7 @@ bool Menu_VoiceFits(const char *, const Row *) { return true; }
 bool MenuBindings_ActionPressed(const char *) { return false; }
 void MenuBindings_Pages(Page *) {}
 bool MenuSettings_Changed(int) { return false; }
-const Setting &MenuSettings_Def(int) {
-    static Setting none;
-    return none;
-}
+const Setting &MenuSettings_Def(int) { return g_stubSetting; }
 void MenuSettings_Fresh() {}
 bool MenuSettings_Put(int, int) { return false; }
 void MenuSettings_ResetAll() {}

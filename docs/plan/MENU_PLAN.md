@@ -118,6 +118,8 @@ engine. lba2cc does not carry these over:
 - **Rows that stand in for work not done here.** Invert camera and Camera speed, where lba2cc has
   a pair of rows for each device (open question 3), Button names for the prompts #371 adds, the Console
   row's version for lba2cc's own.
+- **Button icons.** The prototype's legend draws a pad's buttons as the pad shows them; lba2cc's
+  names them in its key chips (#371).
 - **Its own machinery.** Its window, input and clock (lba2cc has its own), its copies of the
   game's drawing helpers (lba2cc has the originals), its settings held in memory, its game and
   saves, which are stand-ins (`src/fake_game.cpp`; the game menu, Load game and Save game

@@ -72,6 +72,8 @@ static const HostKey kKeys[KEY_COUNT] = {
     {K_END, 0, 0, 0},
 };
 
+U32 Options_HostPadButton(int key) { return kKeys[key].pad; }
+
 // The prototype's composition switches (F1 to F12, the digits) are the bench's own: lba2cc's
 // menu takes none of them, so a key there does nothing.
 static bool Taken(int k) { return k < KEY_F1 || k > KEY_9; }
