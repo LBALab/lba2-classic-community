@@ -29,6 +29,7 @@ suite still passes, since CI cannot say so.
 
 | Fixture | Tier | What it pins | Also needs |
 |---|---|---|---|
+| [test_achievements.sh](test_achievements.sh) | medium | Achievements (docs/ACHIEVEMENTS.md): each is earned once, by the player, from the game's own state, and the file that keeps them survives a death, a load and damage. | - |
 | [test_action_substep.sh](test_action_substep.sh) | medium | Hero action input is frame-rate independent under fixed-timestep sub-stepping (issue #456). | - |
 | [test_askchoice_menus_consume.sh](test_askchoice_menus_consume.sh) | big | Skipping a post-choice dialogue line must skip the line and nothing else. | save fixture, voice data |
 | [test_attack_melee.sh](test_attack_melee.sh) | small | The Aggressive melee attack: that it fires, and that a held press keeps the same blow. | - |

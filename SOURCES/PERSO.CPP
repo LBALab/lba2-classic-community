@@ -25,6 +25,7 @@ extern S32 GfxDitherShading;
 #include "OPTIONS/OPTIONS_RUN.H" /* Options_PaintOver */
 #include "EXIT_SCREEN.H"
 #include "PERFTRACE.H"
+#include "RECORD.H" /* Record_IsReplaying */
 #include "TOUCH_INPUT.H"
 #include <SYSTEM/CUE.H>
 #include <SYSTEM/DISCIMG.H>
@@ -38,6 +39,7 @@ extern S32 GfxDitherShading;
 
 #include <SVGA/SCREEN.H>
 #include <SYSTEM/KEYBOARD_KEYS.H>
+#include "ACHIEVE.H"
 #include "FOLLOWCAM.H"
 #include "FOLLOWCAM_CFG.H"  /* the *_DEFAULT tunables, read and written by the cfg below */
 #include "FOLLOWCAM_MATH.H" /* FollowCamIsoStep: one frame of the interior follow */
@@ -356,6 +358,7 @@ void InitGame(int argc) {
     PtrInit3DGame();
 
     InitGameLists();
+    Achieve_GameStarts();
 
     InitPerso();
     InitHoloMap();
@@ -505,6 +508,29 @@ static S32 SpellKeyDown(S32 n) {
 
 /*──────────────────────────────────────────────────────────────────────────*/
 
+/* Show the achievements the game as it stands, once a turn of the main loop: after a
+   scene change, so that a scene and its variables are of one piece, and with nothing
+   written to it. The attract reel and a recording's replay are nobody's play. */
+static void LookForAchievements(void) {
+    T_ACH_LOOK look;
+
+    if (DemoSlide OR Record_IsReplaying()) {
+        Achieve_NoteCheat(); /* nor is what they leave when they end */
+        return;
+    }
+    if (!Achievements)
+        return;
+    look.VarGame = ListVarGame;
+    look.VarCube = ListVarCube;
+    look.Cube = NumCube;
+    look.Kashes = NbGoldPieces;
+    look.HeroTrack = ListObjet[NUM_PERSO].LabelTrack;
+    look.Actor4Paid = ListObjet[4].OptionFlags & EXTRA_GIVE_NOTHING;
+    look.Actor6Life = ListObjet[6].LifePoint;
+    look.Actor9Life = ListObjet[9].LifePoint;
+    Achieve_Look(&look, GodMode OR OnePunch);
+}
+
 S32 MainLoop() {
     /* The exit reason belongs to this entry. See Control_NoteMainLoopEntered. */
     Control_NoteMainLoopEntered();
@@ -646,6 +672,8 @@ restartloop:
                               // cela ne pose pas de probleme !
             FlagReajustPosTwinsen = TRUE;
         }
+
+        LookForAchievements();
 
         /* CLI control harness seam: no-op until armed. Runs --exec on the first tick
          * (scene is loaded by the block above) and finalizes after N ticks. */
@@ -3180,7 +3208,8 @@ int Lba2Main(int argc, char *argv[]) {
             LogPrintf("\nStarting at cube %d\n", cubeNum);
 
             InitGame(1);
-            NewCube = cubeNum; // Set AFTER InitGame since it resets NewCube to 0
+            Achieve_NoteCheat(); /* a game that starts where it doesn't */
+            NewCube = cubeNum;   // Set AFTER InitGame since it resets NewCube to 0
             FlagFade = TRUE;
             MainLoop();
             TheEnd(PROGRAM_OK, "");

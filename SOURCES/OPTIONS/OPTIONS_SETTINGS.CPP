@@ -285,6 +285,8 @@ static const Field kFields[] = {
     // Scenes kept as they were left: a change to the game's rules.
     {"SceneKeep",                     RING_EXPERIMENTAL, ROLE_SWITCH,  NULL,           true,  CAT_ADVANCED, "0.14.0"},
     {"SceneKeepIndoors",              RING_EXPERIMENTAL, ROLE_SWITCH,  "SceneKeep",    true,  CAT_ADVANCED, "0.14.0"},
+    // The achievements: they only look at the game, so no preset sets them.
+    {"Achievements",                  RING_EXPERIMENTAL, ROLE_SETTING, NULL,           false, CAT_ADVANCED, "0.14.0"},
 };
 // clang-format on
 
