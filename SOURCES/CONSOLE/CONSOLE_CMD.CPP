@@ -16,6 +16,7 @@
 #include "../DISTRIB.H"
 #include "../EXPLOITFIX.H"          // fix_exploits
 #include "../FOLLOWCAM.H"           // cam_* cvars and the camtrace toggle
+#include "../LOCKON.H"              // lock_on, and the lockon report
 #include "../OPTIONS/OPTIONS_RUN.H" // Options_RegisterCommands (menutrace)
 #include "../PLAYACF.H"
 #include "../RETAILFIX.H" // fix_* cvars
@@ -320,6 +321,34 @@ static void cmd_freeze(int argc, const char *argv[]) {
 }
 
 static const char *const s_hideKindNames[SCENE_HIDE_KINDS] = {"obj", "extra", "flow", "shadow", "rain"};
+
+static void cmd_lockon(int argc, const char *argv[]) {
+    S32 n, dist;
+
+    (void)argc;
+    (void)argv;
+    Console_Print("lockon: %s, target %d", LockOn ? "on" : "off", (int)LockOnTarget());
+    for (n = 0; n < NbObjets; n++) {
+        const char *reads = NULL;
+
+        switch (LockOnTest(n, &dist)) {
+        case LOCKON_CAN:
+            reads = "can be taken";
+            break;
+        case LOCKON_TOO_FAR:
+            reads = "too far";
+            break;
+        case LOCKON_BEHIND:
+            reads = "behind him";
+            break;
+        case LOCKON_HIDDEN:
+            reads = "behind the scenery";
+            break;
+        }
+        if (reads != NULL)
+            Console_Print("lockon: obj %d, %d away: %s", (int)n, (int)dist, reads);
+    }
+}
 
 static void cmd_hide(int argc, const char *argv[]) {
     S32 kind = -1;
@@ -2943,6 +2972,10 @@ void Console_RegisterAll(void) {
                               "whole every frame, the same each time, so captures under each "
                               "renderer show one moment. 0 carries on from it. No argument shows "
                               "the state. Not saved.");
+    Console_RegisterCommandEx("lockon", cmd_lockon, "What Twinsen's lock-on holds and could take",
+                              "(no args)",
+                              "Prints the object he is locked on and, for each object of the scene that can "
+                              "be hurt, whether a press of the lock-on key would count it (see lock_on).");
     Console_RegisterCommandEx("hide", cmd_hide, "Leave part of the scene out of the frame",
                               "hide obj|extra|flow <n|all> [0|1] | hide shadow|rain [0|1] | hide none",
                               "With freeze, compare a frame with and without one part to see the "
@@ -3170,6 +3203,7 @@ void Console_RegisterAll(void) {
     RetailFix_RegisterCvars();
     SceneKeep_RegisterCvars();
     ExploitFix_RegisterCvars();
+    LockOn_RegisterCvars();
     ConfigFile_RegisterCvars();
     Audio_RegisterCvars();
 }

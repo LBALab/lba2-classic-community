@@ -88,6 +88,18 @@ extern void ManualRealAngle(T_OBJET *ptrobj);
 /*--------------------------------------------------------------------------*/
 extern void ClearRealAngle(T_OBJET *ptrobj);
 /*--------------------------------------------------------------------------*/
+/* Lock-on (LOCKON.H): the object Twinsen is locked on, or LOCKON_NONE; and what an
+   object is to a press of its key now, with its distance unless it is LOCKON_NEVER. */
+enum {
+    LOCKON_CAN,   /* it can be taken */
+    LOCKON_NEVER, /* not there, dead, a sprite, or one that cannot be hurt */
+    LOCKON_TOO_FAR,
+    LOCKON_BEHIND, /* more than a quarter turn from where he faces */
+    LOCKON_HIDDEN  /* the scenery is between them */
+};
+extern S32 LockOnTarget(void);
+extern S32 LockOnTest(S32 num, S32 *dist);
+/*--------------------------------------------------------------------------*/
 extern void ThrowMecaPingouin(void);
 /*--------------------------------------------------------------------------*/
 extern void ExplodeMecaPingouin(void);
