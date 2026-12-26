@@ -192,7 +192,7 @@ The zoom is per session: `FollowCamBaseDist` is neither persisted nor a cvar. On
 | anchor off | back behind him on the clock, following every turn | the offset kept, turning with him |
 | anchor on | back behind him by the ground he walks | a free camera that only the player turns |
 
-With the anchor on and `cam_hold_angle 0`, the pan drift is replaced by a pull paced by distance: each update the pan closes on behind him by the ground covered since the last one. `cam_world_return` (cfg `FollowCamWorldReturn`, 700, 0 for none) is that distance in world units, about 95% of the way round after three of them. Turning on the spot, standing and walking backwards do not pull; sliding along a wall does. The pull waits out the grace after the player moved the camera, and stands down while a shot's yaw is owed and across a teleport or a scene seam.
+With the anchor on and `cam_hold_angle 0`, the pan drift is replaced by a pull paced by distance: each update the pan closes on behind him by the ground covered since the last one. `cam_world_return` (cfg `FollowCamWorldReturn`, 700, 0 for none) is that distance in world units, about 95% of the way round after two and a half of them. Turning on the spot, standing and walking backwards do not pull; sliding along a wall does. The pull waits out the grace after the player moved the camera, and stands down while a shot's yaw is owed and across a teleport or a scene seam.
 
 The turn is taken out only across consecutive updates: after a frame without one (a holding shot, a cutscene, a building) or a cut, the offset is taken as it stands. `FollowCamAdoptAngle` tells the anchor the turn so far is already in the offset. With `cam_zone_return` on, what a shot owes for the yaw is a world direction too, so leaving the box restores where the camera faced before the shot. Inside a latching shot's box the anchor holds the shot's angle, as `cam_zone_anchor` does.
 
@@ -212,10 +212,17 @@ The orbit lerp, the glide decay and the pan drift are a share per call of `Updat
 
 Two settings pace an ease by the game clock (`TimerRefHR`, which stands still in a menu and is what a replay reproduces), using the time since the previous update (`FollowCamEaseTick()`):
 
-- **`cam_ease_ms`** (cfg `FollowCamEaseMs`, default 300): the time constant of the turn behind the hero. 300 is the 2022 Classic release's pace (a quarter turn within 5% in about 0.9 s); 600 matches the per-update lerp at the default step; 0 goes back to that lerp. Unlike the lerp, which stops inside a 10 unit snap threshold, the timed ease lands on its target. A player-driven orbit keeps `cam_smooth`.
-- **`cam_target_ms`** (cfg `FollowCamTargetMs`, default 300): the camera looks at a spot `DISTANCE_VISEE` ahead of the hero; the look-at point trails that spot and closes on it with this time constant (`FollowCamEaseLookAt()`). 0 pins it.
+- **`cam_ease_ms`** (cfg `FollowCamEaseMs`, default 300): the time constant of the turn behind the hero. 300 is the 2022 Classic release's pace (a quarter turn within 5% in about 0.9 s); 600 is within a tenth of the per-update lerp's at the default step; 0 goes back to that lerp. Unlike the lerp, which stops inside a 10 unit snap threshold, the timed ease lands on its target. A player-driven orbit keeps `cam_smooth`.
+- **`cam_target_ms`** (cfg `FollowCamTargetMs`, default 300): the camera looks at a spot `DISTANCE_VISEE` ahead of the hero; the look-at point trails that spot and closes on it with this time constant (`FollowCamEaseLookAt()`). The three axes close as one distance (`FollowCamEaseVectorMs()`), so the view goes straight to the spot and lands on every axis at once. 0 pins it.
 
-The step is `FollowCamEaseStepMs()` in [FOLLOWCAM_MATH.H](../SOURCES/FOLLOWCAM_MATH.H): a share of `2dt / (2tau + dt)` of what is left, which follows `1 - exp(-dt / tau)` within one percent while an update is under a third of the time constant and cannot overshoot until an update is twice it. The move is worked in thousandths of a unit, with the remainder carried to the next update.
+The step is `FollowCamEaseStepMs()` in [FOLLOWCAM_MATH.H](../SOURCES/FOLLOWCAM_MATH.H), in two parts (`FollowCamEaseLength()`):
+
+- **Far off, a share** of `2dt / (2tau + dt)` of what is left, which follows `1 - exp(-dt / tau)` within one percent while an update is under a third of the time constant and cannot overshoot until an update is twice it.
+- **At the end, a brake.** Once the share has come down to the ease's braking speed (`FOLLOW_CAM_ROT_BRAKE_RATE` and its like in `FOLLOWCAM_CFG.H`), it slows at an even rate and stops on the target two time constants later. The speed there is `sqrt(brake * left / tau)`, equal to the share's where the two meet. The length of such a move is exact for any update, so this part takes the same time at any frame rate too. A unit a second is the least it moves, only so that rounding cannot leave it short.
+
+A higher braking speed brings the camera home sooner, and from farther out. At 300 ms the yaw brakes over its last 120 units (10 degrees), at 600 over 240. The move is worked in thousandths of a unit, with the remainder carried to the next update.
+
+The world anchor's return (`FollowCamWorldReturnStep()`) and `cam_zone_height` (`FollowCamHeightStep()`) use the same step, the first with the ground walked in place of the time.
 
 Three rules keep time that was not a frame from turning into a jump:
 
@@ -335,7 +342,7 @@ The mouse and stick settings (`cam_mouse*`, `cam_stick*`, `cam_smooth`, `cam_gli
 | A shot's loan | SOURCES/FOLLOWCAM.CPP, SOURCES/OBJECT.CPP | `FollowCamLendToShot`, `FollowCamPlayerTook`, `FollowCamForgetLoan`, `FollowCamInShotBox`, `FollowCamNoteShotAim`, `FollowCamHeightStep`, `cam_zone_return` / `cam_zone_anchor` / `cam_zone_height` cvars |
 | Blending into and out of a shot | SOURCES/FOLLOWCAM.CPP, SOURCES/OBJECT.CPP, SOURCES/INTEXT.CPP, SOURCES/EXTFUNC.CPP, SOURCES/PERSO.CPP | `FollowCamSetView`, `FollowCamShotTookView`, `FollowCamShotAtOnce`, `FollowCamBlending`, `FollowCamBlendFromShown`, `FollowCamBlendCut`, `cam_shot_blend_ms` cvar |
 | World anchor | SOURCES/FOLLOWCAM.CPP, SOURCES/EXTFUNC.CPP | `FollowCamWorldAnchorStep`, `FollowCamWorldReturnStep`, `FollowCamWorldAnchorRebase`, `cam_world_anchor` / `cam_world_return` cvars |
-| Angle arithmetic        | SOURCES/FOLLOWCAM_MATH.H   | `FollowCamAngleDiff`, `FollowCamTargetBetaFor`, `FollowCamPanForAngle`, `FollowCamRotStep`, `FollowCamEasePan`, `FollowCamEaseValue`, `FollowCamEaseStepMs`, `FollowCamBlendWeight`, `FollowCamBlendValue`, `FollowCamBlendAngle`; host test in tests/camera |
+| Angle arithmetic        | SOURCES/FOLLOWCAM_MATH.H   | `FollowCamAngleDiff`, `FollowCamTargetBetaFor`, `FollowCamPanForAngle`, `FollowCamRotStep`, `FollowCamEasePan`, `FollowCamEaseValue`, `FollowCamEaseLength`, `FollowCamEaseStepMs`, `FollowCamEaseVectorMs`, `FollowCamBlendWeight`, `FollowCamBlendValue`, `FollowCamBlendAngle`; host test in tests/camera |
 | Eases paced by the clock | SOURCES/FOLLOWCAM.CPP, SOURCES/PERSO.CPP | `FollowCamEaseTick`, `FollowCamEaseRestart`, `FollowCamEaseLookAt`, `FollowCamNoteFrame`, `cam_ease_ms` / `cam_target_ms` cvars |
 | Manual-override fade    | SOURCES/FOLLOWCAM.CPP, SOURCES/EXTFUNC.CPP | `FollowCamManualHold`, `FollowCamManualHoldFrames`, `autoFactor`, `cam_manual_hold` cvar |
 | Settings table          | SOURCES/FOLLOWCAM.CPP, SOURCES/SETTINGS.H | `FollowCamSettings`, `SETTING_BEFORE`, `SETTING_BEFORE_NONE` |

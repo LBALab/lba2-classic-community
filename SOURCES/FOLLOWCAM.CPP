@@ -123,12 +123,9 @@ static U32 FollowCamEaseClock = 0;         /* TimerRefHR at the last update */
 static S32 FollowCamEaseClockRuns = FALSE; /* those two describe an update the next one can be timed from */
 static S32 FollowCamEaseDt = 0;            /* camtrace: the milliseconds this frame's update was paced by */
 static S32 FollowCamYawCarry = 0;          /* thousandths of a unit the yaw ease has earned and not yet moved */
-static S32 FollowCamTargetLagX = 0;        /* look-at point: how far it trails the spot ahead of the hero */
+static S32 FollowCamTargetLagX = 0;        /* look-at point: how far it trails the spot ahead of the hero, in thousandths of a unit */
 static S32 FollowCamTargetLagY = 0;
 static S32 FollowCamTargetLagZ = 0;
-static S32 FollowCamTargetCarryX = 0; /* look-at point: thousandths earned and not yet moved */
-static S32 FollowCamTargetCarryY = 0;
-static S32 FollowCamTargetCarryZ = 0;
 static S32 FollowCamTargetSpotX = 0; /* look-at point: where that spot was at the last update */
 static S32 FollowCamTargetSpotY = 0;
 static S32 FollowCamTargetSpotZ = 0;
@@ -301,9 +298,9 @@ static void FollowCamHeightStep(S32 cut) {
         return;
     }
     FollowCamHeightLift += FollowCamEaseStepMs(wantLift - FollowCamHeightLift, dt, FOLLOW_CAM_ZONE_HEIGHT_EASE_MS,
-                                               FOLLOW_CAM_ZONE_HEIGHT_MIN_RATE, &FollowCamHeightLiftCarry);
+                                               FOLLOW_CAM_ZONE_HEIGHT_BRAKE_RATE, &FollowCamHeightLiftCarry);
     FollowCamHeightPitch += FollowCamEaseStepMs(wantPitch - FollowCamHeightPitch, dt, FOLLOW_CAM_ZONE_HEIGHT_EASE_MS,
-                                                FOLLOW_CAM_ZONE_HEIGHT_MIN_RATE, &FollowCamHeightPitchCarry);
+                                                FOLLOW_CAM_ZONE_HEIGHT_BRAKE_RATE, &FollowCamHeightPitchCarry);
 }
 
 /* The view the globals describe, as the scene render sets it, with what
@@ -480,7 +477,7 @@ void FollowCamTrace(void) {
              (int)(CubeMode == CUBE_EXTERIEUR), (int)VueCamera, (int)AlphaCam, (int)VueDistance,
              (int)FollowCamInShotBox, (int)FollowCamLoan, (int)FollowCamObstructExtra, (int)FollowCamHiddenSeen,
              (int)FollowCamEaseDt,
-             (int)((FollowCamEaseFrame == FollowCamFrame) ? Distance2D(0, 0, FollowCamTargetLagX, FollowCamTargetLagZ) : 0),
+             (int)((FollowCamEaseFrame == FollowCamFrame) ? Distance2D(0, 0, FollowCamTargetLagX / 1000, FollowCamTargetLagZ / 1000) : 0),
              (int)VueOffsetX, (int)VueOffsetY, (int)VueOffsetZ,
              (int)blendLeft, (int)shown.Beta, (int)shown.Alpha, (int)shown.Dist, (int)shown.X, (int)shown.Y, (int)shown.Z,
              (int)FollowCamInterior, (int)StartXCube, (int)StartYCube, (int)StartZCube,
@@ -540,7 +537,6 @@ static void FollowCamEaseRestart(void) {
     FollowCamEaseClockRuns = FALSE;
     FollowCamYawCarry = 0;
     FollowCamTargetLagX = FollowCamTargetLagY = FollowCamTargetLagZ = 0;
-    FollowCamTargetCarryX = FollowCamTargetCarryY = FollowCamTargetCarryZ = 0;
     FollowCamTargetKnown = FALSE;
 }
 
@@ -585,7 +581,9 @@ static S32 FollowCamEaseTick(void) {
  * scene's width away in the new one's. So each update the trail grows by as far
  * as the spot moved, as though the look-at point had stayed put in the world,
  * and then closes. A spot that moved further than anything walks in one update
- * was not walked there, and the trail is left as it was. */
+ * was not walked there, and the trail is left as it was.
+ *
+ * The three axes close as one, so the view goes straight to its spot. */
 static void FollowCamEaseLookAt(S32 dtMs) {
     S32 spotX = VueOffsetX, spotY = VueOffsetY, spotZ = VueOffsetZ;
 
@@ -601,16 +599,12 @@ static void FollowCamEaseLookAt(S32 dtMs) {
         S32 dz = spotZ - FollowCamTargetSpotZ;
 
         if (dx <= FOLLOW_CAM_TARGET_JUMP AND dx >= -FOLLOW_CAM_TARGET_JUMP AND dy <= FOLLOW_CAM_TARGET_JUMP AND dy >= -FOLLOW_CAM_TARGET_JUMP AND dz <= FOLLOW_CAM_TARGET_JUMP AND dz >= -FOLLOW_CAM_TARGET_JUMP) {
-            FollowCamTargetLagX -= dx;
-            FollowCamTargetLagY -= dy;
-            FollowCamTargetLagZ -= dz;
+            FollowCamTargetLagX -= dx * 1000;
+            FollowCamTargetLagY -= dy * 1000;
+            FollowCamTargetLagZ -= dz * 1000;
 
-            FollowCamTargetLagX += FollowCamEaseStepMs(-FollowCamTargetLagX, dtMs, FollowCamTargetMs,
-                                                       FOLLOW_CAM_TARGET_MIN_RATE, &FollowCamTargetCarryX);
-            FollowCamTargetLagY += FollowCamEaseStepMs(-FollowCamTargetLagY, dtMs, FollowCamTargetMs,
-                                                       FOLLOW_CAM_TARGET_MIN_RATE, &FollowCamTargetCarryY);
-            FollowCamTargetLagZ += FollowCamEaseStepMs(-FollowCamTargetLagZ, dtMs, FollowCamTargetMs,
-                                                       FOLLOW_CAM_TARGET_MIN_RATE, &FollowCamTargetCarryZ);
+            FollowCamEaseVectorMs(&FollowCamTargetLagX, &FollowCamTargetLagY, &FollowCamTargetLagZ,
+                                  dtMs, FollowCamTargetMs, FOLLOW_CAM_TARGET_BRAKE_RATE);
         }
         /* else the trail is held for this update, neither grown nor closed:
          * how far the hero walked across the jump is not known, and closing
@@ -622,9 +616,9 @@ static void FollowCamEaseLookAt(S32 dtMs) {
     FollowCamTargetSpotZ = spotZ;
     FollowCamTargetKnown = TRUE;
 
-    VueOffsetX = spotX + FollowCamTargetLagX;
-    VueOffsetY = spotY + FollowCamTargetLagY;
-    VueOffsetZ = spotZ + FollowCamTargetLagZ;
+    VueOffsetX = spotX + FollowCamTargetLagX / 1000;
+    VueOffsetY = spotY + FollowCamTargetLagY / 1000;
+    VueOffsetZ = spotZ + FollowCamTargetLagZ / 1000;
 }
 
 /* The pitch the classic obstruction search wants for the camera as it stands:
@@ -718,7 +712,7 @@ static void FollowCamWorldReturnStep(T_OBJ_3D *ptr3d, S32 consecutive) {
     if (pan > 2048)
         pan -= 4096;
     AddBetaCam = (AddBetaCam + FollowCamEaseStepMs(-pan, walked, FollowCamWorldReturn,
-                                                   FOLLOW_CAM_WORLD_RETURN_MIN_RATE, &FollowCamWorldReturnCarry)) &
+                                                   FOLLOW_CAM_WORLD_RETURN_BRAKE_RATE, &FollowCamWorldReturnCarry)) &
                  4095;
 }
 
@@ -956,7 +950,7 @@ void UpdateFollowCameraExt(void) {
 
                 if (tau < FollowCamEaseMs / 3)
                     tau = FollowCamEaseMs / 3;
-                BetaCam = (BetaCam + FollowCamEaseStepMs(diff, dtMs, tau, FOLLOW_CAM_ROT_MIN_RATE, &FollowCamYawCarry)) & 4095;
+                BetaCam = (BetaCam + FollowCamEaseStepMs(diff, dtMs, tau, FOLLOW_CAM_ROT_BRAKE_RATE, &FollowCamYawCarry)) & 4095;
             } else if (diff > FOLLOW_CAM_ROT_THRESHOLD OR diff < -FOLLOW_CAM_ROT_THRESHOLD) {
                 /* Manual orbit (mouse/stick): tight lerp for responsive feel.
                                  * Auto-follow: distance-scaled inertia for cinematic drift. */
