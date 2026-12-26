@@ -84,6 +84,7 @@ suite still passes, since CI cannot say so.
 | [test_followcam_scene_carry.sh](test_followcam_scene_carry.sh) | medium | Arriving in an outdoor scene: with cam_scene_carry on, the Auto camera starts behind the hero with the pitch the player had, and with his pan unless he came out of a building. | - |
 | [test_followcam_tracking.sh](test_followcam_tracking.sh) | medium | What the player asks the camera for is what the camera should do: hold the stick at a given orbit speed and, once the lerp has caught up, the camera turns at that speed. | - |
 | [test_followcam_world_anchor.sh](test_followcam_world_anchor.sh) | big | cam_world_anchor: the Auto camera holds a direction in the world instead of an offset from the hero's facing. | - |
+| [test_followcam_world_leash.sh](test_followcam_world_leash.sh) | medium | cam_world_leash: the Auto camera turns toward where Twinsen is heading, as though he pulled it along on a leash, instead of coming back behind him. | - |
 | [test_found_obj_held_walk.sh](test_found_obj_held_walk.sh) | medium | A direction held through the found-object popup must still move the hero afterwards (#747). | - |
 | [test_getascii_text_input.sh](test_getascii_text_input.sh) | medium | Typed characters come from the engine's polled sample, so an injected key reaches the screens that read them. | save fixture |
 | [test_gpu_backends_match.sh](test_gpu_backends_match.sh) | medium | OpenGL and SDL3 GPU draw the same outdoor scene: their shaders are written twice, and must agree. | - |

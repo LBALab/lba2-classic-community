@@ -6,6 +6,7 @@
  * relationships every camera fix so far has turned on, checked over their whole domain rather
  * than at the a few points a scripted run happens to visit.
  */
+#include <math.h>
 #include "FOLLOWCAM_CFG.H" /* the constants the engine actually runs with */
 #include "FOLLOWCAM_MATH.H"
 #include "test_harness.h"
@@ -354,6 +355,171 @@ static void test_a_zero_divisor_is_survivable(void) {
     ASSERT_EQ_INT(-100, FollowCamRotStep(-100, -5, MIN_STEP));
 }
 
+#ifndef M_PI
+#define M_PI 3.14159265358979323846
+#endif
+
+/* The leash (cam_world_leash). The view is kept as FollowCamWorldReturnStep keeps it, a whole
+ * angle and a carry, and he is moved by whole units, as the engine moves him. */
+typedef struct {
+    S32 view, carry;
+} T_LEASH;
+
+static S32 leash_move(T_LEASH *l, S32 dx, S32 dz, S32 length) {
+    double r = l->view * (2.0 * M_PI / TURN);
+    S32 step = FollowCamLeashStep(dx, dz, (S32)lround(sin(r) * FOLLOW_CAM_LEASH_VIEW),
+                                  (S32)lround(cos(r) * FOLLOW_CAM_LEASH_VIEW), length, &l->carry);
+
+    l->view = (l->view + step) & (TURN - 1);
+    return step;
+}
+
+/* The shortest leash there is, and the one of the default arm at 100. */
+#define LEASH_SHORTEST (FOLLOW_CAM_DIST_MIN * 100 / FOLLOW_CAM_WORLD_LEASH_MAX)
+#define LEASH_PLAIN 13750
+
+/* He goes one unit of angle after another, all the way round, and the camera looks one way after
+ * another: every step turns the view the short way toward where he goes, on either side and
+ * coming at the camera as well as leaving it. */
+static void test_leash_turns_toward_his_path_in_every_quadrant(void) {
+    S32 view, off;
+    S32 bad = 0;
+
+    for (view = 0; view < TURN; view += 64) {
+        for (off = -2016; off <= 2016; off += 32) {
+            double r = (view + off) * (2.0 * M_PI / TURN);
+            T_LEASH l = {view, 0};
+            S32 step = leash_move(&l, (S32)lround(sin(r) * 400), (S32)lround(cos(r) * 400), LEASH_SHORTEST);
+
+            if (off == 0 ? step != 0 : (off > 0 ? step <= 0 : step >= 0))
+                bad++;
+        }
+    }
+    ASSERT_EQ_INT(0, bad);
+
+    /* By hand, a run across a view along +z to either side: 42 over 1400 is 19.6 units. */
+    {
+        S32 carry = 0;
+
+        ASSERT_EQ_INT(19, FollowCamLeashStep(42, 0, 0, FOLLOW_CAM_LEASH_VIEW, 1400, &carry));
+        ASSERT_EQ_INT(556, carry);
+        ASSERT_EQ_INT(20, FollowCamLeashStep(42, 0, 0, FOLLOW_CAM_LEASH_VIEW, 1400, &carry));
+        carry = 0;
+        ASSERT_EQ_INT(-19, FollowCamLeashStep(-42, 0, 0, FOLLOW_CAM_LEASH_VIEW, 1400, &carry));
+        ASSERT_EQ_INT(-556, carry);
+    }
+}
+
+/* Straight away from the camera, straight at it, or nowhere: the view stays, and nothing is
+ * earned toward a later turn. */
+static void test_leash_leaves_the_view_alone_along_it(void) {
+    static const S32 ways[][2] = {{0, 1}, {1, 0}, {0, -1}, {-1, 0}};
+    S32 i, d;
+
+    for (i = 0; i < 4; i++) {
+        T_LEASH l = {i * 1024, 0};
+
+        for (d = -42; d <= 42; d += 7)
+            ASSERT_EQ_INT(0, leash_move(&l, ways[i][0] * d, ways[i][1] * d, LEASH_SHORTEST));
+        ASSERT_EQ_INT(0, l.carry);
+    }
+}
+
+/* Where the view ends for a path walked at 2640 units a second, a run, in updates of `dt`: `path`
+ * gives the place on it after so many units. */
+static S32 leash_walk(void (*path)(double s, double *x, double *z), S32 view, S32 length, S32 dt, S32 ms) {
+    T_LEASH l = {view, 0};
+    S32 px = 0, pz = 0;
+    S32 t;
+
+    for (t = dt; t <= ms; t += dt) {
+        double x, z;
+
+        path(2640.0 * t / 1000, &x, &z);
+        leash_move(&l, (S32)floor(x) - px, (S32)floor(z) - pz, length);
+        px = (S32)floor(x);
+        pz = (S32)floor(z);
+    }
+    return l.view;
+}
+
+static void path_straight(double s, double *x, double *z) {
+    *x = 0;
+    *z = s;
+}
+
+/* A quarter turn, then straight on. */
+static void path_bend(double s, double *x, double *z) {
+    const double radius = 1500, bend = radius * M_PI / 2;
+
+    if (s < bend) {
+        *x = radius * (1 - cos(s / radius));
+        *z = radius * sin(s / radius);
+    } else {
+        *x = radius + (s - bend);
+        *z = radius;
+    }
+}
+
+/* The same path ends on the same angle at any frame rate, and it is the angle the geometry says:
+ * along a straight path, tan(angle off it / 2) falls by a factor e for every length of the leash.
+ * Within a degree of that, and not closer, because the view he is measured against is a whole
+ * angle: half a unit off is nine a few seconds later, for a path almost straight at the camera. */
+static void test_leash_follows_the_path_and_not_the_frame_rate(void) {
+    static const S32 dts[] = {4, 8, 16, 20, 33, 40};
+    static const S32 lengths[] = {LEASH_PLAIN, LEASH_PLAIN / 3, LEASH_PLAIN / 5, LEASH_SHORTEST};
+    static const S32 ms = 5280; /* a whole number of updates of every length */
+    S32 i, n, off;
+    S32 bad = 0;
+
+    for (n = 0; n < 4; n++) {
+        for (off = -2000; off <= 2000; off += 100) {
+            double want = 2 * atan(tan(off * M_PI / TURN) * exp(-2.64 * ms / lengths[n])) * TURN / (2 * M_PI);
+            S32 straight = leash_walk(path_straight, off & (TURN - 1), lengths[n], 16, ms);
+            S32 bend = leash_walk(path_bend, off & (TURN - 1), lengths[n], 16, ms);
+
+            if (fabs(FollowCamAngleDiff(straight, 0) - want) > 11)
+                bad++;
+            for (i = 0; i < (S32)(sizeof(dts) / sizeof(dts[0])); i++) {
+                S32 ds = FollowCamAngleDiff(leash_walk(path_straight, off & (TURN - 1), lengths[n], dts[i], ms), straight);
+                S32 db = FollowCamAngleDiff(leash_walk(path_bend, off & (TURN - 1), lengths[n], dts[i], ms), bend);
+
+                if (ds < -4 || ds > 4 || db < -4 || db > 4)
+                    bad++;
+            }
+        }
+    }
+    ASSERT_EQ_INT(0, bad);
+}
+
+/* It ends on his path and stays there, from any side: never past it, however short the leash and
+ * however far one update carries him, up to what counts as a jump. */
+static void test_leash_never_turns_past_his_path(void) {
+    static const S32 moves[] = {1, 7, 42, 150, 400, FOLLOW_CAM_TARGET_JUMP, FOLLOW_CAM_TARGET_JUMP * 1414 / 1000};
+    S32 off, m, i;
+    S32 bad = 0;
+
+    for (m = 0; m < (S32)(sizeof(moves) / sizeof(moves[0])); m++) {
+        for (off = -2024; off <= 2024; off += 23) {
+            T_LEASH l = {off & (TURN - 1), 0};
+            S32 was = off;
+            /* 20 leashes' lengths. */
+            for (i = LEASH_SHORTEST * 20 / moves[m]; i >= 0; i--) {
+                S32 now;
+
+                leash_move(&l, 0, moves[m], LEASH_SHORTEST);
+                now = FollowCamAngleDiff(l.view, 0);
+                if (off > 0 ? (now < 0 || now > was) : (now > 0 || now < was))
+                    bad++;
+                was = now;
+            }
+            if (was < -1 || was > 1)
+                bad++;
+        }
+    }
+    ASSERT_EQ_INT(0, bad);
+}
+
 /* Giving a scripted shot's yaw back: from any offset to any other, at any laziness, the ease must
  * arrive on the offset it owes and stop there. The pan drift it sits beside stops short whenever
  * what is left is smaller than its divisor, which for a return would leave the camera a degree or
@@ -604,6 +770,10 @@ int main(void) {
     RUN_TEST(test_stepping_always_reaches_the_target);
     RUN_TEST(test_no_step_when_already_on_target);
     RUN_TEST(test_stepping_settles_without_a_snap_threshold);
+    RUN_TEST(test_leash_turns_toward_his_path_in_every_quadrant);
+    RUN_TEST(test_leash_leaves_the_view_alone_along_it);
+    RUN_TEST(test_leash_follows_the_path_and_not_the_frame_rate);
+    RUN_TEST(test_leash_never_turns_past_his_path);
     RUN_TEST(test_a_zero_divisor_is_survivable);
     RUN_TEST(test_easing_a_pan_back_lands_exactly_from_everywhere);
     RUN_TEST(test_easing_a_pan_back_takes_the_short_way);
