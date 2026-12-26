@@ -388,7 +388,7 @@ static const T_SETTING MouseSettings[] = {
      1, 16, NULL, NULL, NULL, NULL, "Manual orbit lerp divisor (1 = snap, higher = laggier)", SETTING_RECORDED, SETTING_BEFORE_NONE},
     {"FollowCamOrbitGlide", NULL, "cam_glide", &FollowCamOrbitGlide, SETTING_CLAMP, FOLLOW_CAM_ORBIT_GLIDE_DEFAULT, 0,
      FOLLOW_CAM_ORBIT_GLIDE_MAX, NULL, NULL, NULL, NULL,
-     "Orbit follow-through: % of orbit speed kept per frame after release (0 = stop dead)", SETTING_RECORDED, SETTING_BEFORE_NONE},
+     "Stick orbit follow-through: % of orbit speed kept per frame after release (0 = stop dead)", SETTING_RECORDED, SETTING_BEFORE_NONE},
 };
 #define MOUSE_SETTING_COUNT ((S32)(sizeof(MouseSettings) / sizeof(MouseSettings[0])))
 

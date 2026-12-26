@@ -78,7 +78,9 @@ suite still passes, since CI cannot say so.
 | [test_followcam_ease.sh](test_followcam_ease.sh) | big | The two eases the Auto camera paces by the game clock. | - |
 | [test_followcam_hold.sh](test_followcam_hold.sh) | small | Hold-angle is the free-camera contract: once the player has set an angle, the camera keeps it while the hero turns underneath, and gives it up only on a scene change or Center camera. | - |
 | [test_followcam_interrupt.sh](test_followcam_interrupt.sh) | small | An orbit interrupted by something else taking the camera must not resume afterwards, and must not leave the next orbit thinking it is already under way. | - |
+| [test_followcam_mouse.sh](test_followcam_mouse.sh) | medium | The mouse camera ends where the pointer put it: a drag turns the view by the pointer's travel, no further and no less. | - |
 | [test_followcam_obstruct.sh](test_followcam_obstruct.sh) | medium | With cam_obstruct on, the Auto camera tilts over what stands behind the hero as an extra that eases away again, and the player's own pitch is never rewritten. | - |
+| [test_followcam_orbit_turning.sh](test_followcam_orbit_turning.sh) | medium | Holding the stick turns the camera at the stick's speed and the stick's way, whatever Twinsen is doing under it. | - |
 | [test_followcam_recenter.sh](test_followcam_recenter.sh) | small | The classic camera (cam_hold_angle 0) drifts back behind the hero after a manual pan, but only once he is walking and only after a grace window. | - |
 | [test_followcam_release.sh](test_followcam_release.sh) | small | Letting go of the stick should ease the camera to a stop, not halt it from full speed. | - |
 | [test_followcam_scene_carry.sh](test_followcam_scene_carry.sh) | medium | Arriving in an outdoor scene: with cam_scene_carry on, the Auto camera starts behind the hero with the pitch the player had, and with his pan unless he came out of a building. | - |

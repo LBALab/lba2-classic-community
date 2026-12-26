@@ -31,6 +31,7 @@ The zoom is not saved: it starts at the middle distance in every session, and En
 ## What the Auto camera does
 
 - **It holds its direction when Twinsen turns.** Turning on the spot, or a boat turning under him, does not swing the camera round. As he walks it comes back behind him, sooner the faster he goes, and stops exactly behind him. With `cam_world_anchor 0` it comes round behind him as he turns instead, in about a second, the pace of the 2022 Classic release's auto camera.
+- **While you turn it, it obeys only you.** With the stick held, or the mouse dragging, the camera turns at your speed and your way whatever Twinsen does under it, with either value of `cam_world_anchor`.
 - **The angle you set.** Orbit the camera and it stays there for a moment, then comes back behind Twinsen as he walks. With `cam_hold_angle 1` it stays until you press Enter.
 - **The view trails Twinsen** a little while he runs and settles after he stops.
 - **Scripted camera shots.** Many outdoor places have a camera shot placed by the game's designers. A shot that holds the view takes it while Twinsen is inside its area, gliding in and out rather than cutting. When he leaves, the camera eases back to the angle and tilt you had before. Shots that only fire once do not take the view while you are steering.
@@ -80,7 +81,6 @@ Indoors the view is the original isometric one, and it moves only when Twinsen n
 
 - Outside the Dome of the Slate, the camera can end up inside the Dome and look straight down.
 - The camera can clip into scenery, and scenery that the obstruction check does not see can hide Twinsen for a few frames ([#363](https://github.com/LBALab/lba2-classic-community/issues/363)).
-- Orbiting with the mouse and then holding it still stops the camera dead instead of easing ([#514](https://github.com/LBALab/lba2-classic-community/issues/514)).
 - Crossing the edge between two outdoor scenes moves Twinsen and the camera a short step forward in one frame. It comes from the original game ([#707](https://github.com/LBALab/lba2-classic-community/issues/707)).
 - At 1080 lines and above, the framing is still being tuned.
 

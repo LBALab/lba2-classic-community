@@ -215,6 +215,8 @@ The camera is guarded in two places. CI runs `tests/camera/test_followcam_math.c
 | `followcam_hold` | the angle survives the hero turning underneath it |
 | `followcam_release` | letting go eases down instead of halting |
 | `followcam_tracking` | the camera orbits at the speed asked for |
+| `followcam_orbit_turning` | a held stick turns the camera at its own speed and its own way while the hero turns either way under it, with `cam_world_anchor` 0 and 1 |
+| `followcam_mouse` | a mouse orbit turns the camera by the pointer's travel and no more: a paused drag, a flick, a slow drag, a drag over a turning hero |
 | `followcam_recenter` | the classic camera drifts back while walking, not while standing |
 | `followcam_interrupt` | an interrupted gesture ends instead of resuming |
 | `followcam_obstruct` | with `cam_obstruct`, the tilt over a building is an extra that comes and goes with the building, the player's pitch is never rewritten, and the hero is never hidden or recentred |
