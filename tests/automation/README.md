@@ -158,6 +158,7 @@ suite still passes, since CI cannot say so.
 | [test_screenshot_report.sh](test_screenshot_report.sh) | small | What a run says about its screenshots is what is on disk (#669). | - |
 | [test_script_waitfor.sh](test_script_waitfor.sh) | medium | A script steps through a menu with waitfor and `wait <n> polls`, from inside it. | save fixture |
 | [test_skip_modals.sh](test_skip_modals.sh) | small | `skipmodals` console command: a headless run gets past a give/talk dialog instead of hanging. | - |
+| [test_skip_scene_fade.sh](test_skip_scene_fade.sh) | medium | Skipping an automatic scene never fades the scene it leaves back in, whichever frame the key lands on (#425). | - |
 | [test_spell_keys_bypass.sh](test_spell_keys_bypass.sh) | small | The spell keys reach the game without reaching Input, and this is what that costs. | - |
 | [test_tick.sh](test_tick.sh) | small | --tick: the keystone differential test. | save fixture |
 | [test_ui_dialog.sh](test_ui_dialog.sh) | small | ui dialog: capture the dialogue bubble + portrait + typewriter text for a known text-id, byte-compare to the committed golden. | UI goldens |
