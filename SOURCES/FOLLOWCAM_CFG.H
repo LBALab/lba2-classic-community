@@ -266,6 +266,19 @@
  * second at a time by the covered bridge. */
 #define FOLLOW_CAM_OBSTRUCT_HIDDEN_STEP 20   /* extra pitch added per frame he is still hidden (AlphaCam units) */
 #define FOLLOW_CAM_OBSTRUCT_FLOOR_REACH 2048 /* distance on either axis over which a floor is kept (world units, four bricks) */
+/* How far such a climb may go without a frame that shows him, and how steep it
+ * may make the view (70 degrees). What the boxes miss is cleared within a few
+ * steps or not at all: past that the view only ends up straight above whatever
+ * hides him. The view then goes back down, and is not raised again for an ask of
+ * the search that has just failed there, until he has walked the same distance
+ * on or the camera has turned this far. */
+#define FOLLOW_CAM_OBSTRUCT_CLIMB_MAX 160
+#define FOLLOW_CAM_OBSTRUCT_CLIMB_PITCH 800
+#define FOLLOW_CAM_OBSTRUCT_FAILED_TURN 512 /* 45 degrees */
+/* Hidden this long with nothing left for the pitch to do, the camera comes round
+ * behind him. */
+#define FOLLOW_CAM_OBSTRUCT_LOST_MS 500
+#define FOLLOW_CAM_OBSTRUCT_ROOFS_MAX 8 /* boxes over his head that are left out of the search */
 
 /* Gamepad right-stick camera ------------------------------------------------*/
 #define GAMEPAD_CAM_SENS_DEFAULT 5 /* default right-stick sensitivity (1-10 range) */
