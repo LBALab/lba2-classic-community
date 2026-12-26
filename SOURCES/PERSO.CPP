@@ -1599,13 +1599,13 @@ restartloop:
                     StartYCube = ((ListObjet[NumObjFollow].Obj.Y + SIZE_BRICK_Y) / SIZE_BRICK_Y);
                     StartZCube = (ListObjet[NumObjFollow].Obj.Z + Z0) / SIZE_BRICK_XZ;
 
-                    CameraCenter(1);
-                    FirstTime = AFF_ALL_FLIP;
-
-                    /* Re-sync follow camera state so it continues
-                     * smoothly from the reset position. */
+                    /* With the Auto camera on, its own state is re-synced
+                     * as well, so it continues from the reset position. */
                     if (FollowCamera)
-                        FollowCamResetToView();
+                        FollowCamCenterView(TRUE);
+                    else
+                        CameraCenter(1);
+                    FirstTime = AFF_ALL_FLIP;
 
                     RestoreTimer();
 
@@ -2009,8 +2009,8 @@ restartloop:
 
         FollowCamTrace();
 
-        /* A blend into or out of a scripted shot moves the view whether or not
-         * anything else does, so the terrain is drawn again on every frame of
+        /* A blend (a scripted shot's, or Center camera's) moves the view whether
+         * or not anything else does, so the terrain is drawn again on every frame of
          * it. */
         if (FollowCamBlending()) {
             FirstTime = AFF_ALL_FLIP;

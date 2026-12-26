@@ -595,6 +595,45 @@ static void test_blend_values_take_the_short_way_and_do_not_overflow(void) {
     ASSERT_EQ_INT(3072, FollowCamBlendAngle(-1024, -1024, 500));
 }
 
+/* The way round to an end that moves: the short way at first, then the side the blend has taken,
+ * past half a turn and past a whole one. */
+static void test_blend_turn_keeps_to_the_side_it_took(void) {
+    S32 from, i, turned;
+    S32 bad = 0;
+
+    ASSERT_EQ_INT(196, FollowCamBlendTurn(4000, 100, 0));
+    ASSERT_EQ_INT(-196, FollowCamBlendTurn(100, 4000, 0));
+    ASSERT_EQ_INT(0, FollowCamBlendTurn(-1024, 3072, 0));
+    /* Exactly opposite, the side is the one every other turn of the camera takes. */
+    ASSERT_EQ_INT(FollowCamAngleDiff(952, 3000), FollowCamBlendTurn(3000, 952, 0));
+    ASSERT_EQ_INT(FollowCamAngleDiff(3000, 952), FollowCamBlendTurn(952, 3000, 0));
+
+    /* The camera in front of the hero, who turns a little and back: the short way is the other
+     * one from here on, and a view half way there would jump by half a turn. */
+    ASSERT_EQ_INT(2040, FollowCamBlendTurn(0, 2040, 0));
+    ASSERT_EQ_INT(2060, FollowCamBlendTurn(0, 2060, 2040));
+    ASSERT_EQ_INT(2040, FollowCamBlendTurn(0, 2040, 2060));
+    ASSERT_EQ_INT(-2036, FollowCamBlendTurn(0, 2060, 0));
+    ASSERT_EQ_INT(-2056, FollowCamBlendTurn(0, 2040, -2036));
+
+    /* Two whole turns either way, from every angle: it goes on by each step and by no more. */
+    for (from = 0; from < 4096; from += 61) {
+        for (turned = 0, i = 0; i < 128; i++) {
+            S32 t = FollowCamBlendTurn(from, from + (i + 1) * 64, turned);
+            if (t != turned + 64)
+                bad = 1;
+            turned = t;
+        }
+        for (turned = 0, i = 0; i < 128; i++) {
+            S32 t = FollowCamBlendTurn(from, (from - (i + 1) * 64) & 4095, turned);
+            if (t != turned - 64)
+                bad = 1;
+            turned = t;
+        }
+    }
+    ASSERT_EQ_INT(0, bad);
+}
+
 int main(void) {
     RUN_TEST(test_pan_round_trips_for_every_angle);
     RUN_TEST(test_angles_stay_within_the_turn);
@@ -614,6 +653,7 @@ int main(void) {
     RUN_TEST(test_timed_ease_arrives_with_no_floor_asked_for);
     RUN_TEST(test_blend_weight_starts_ends_and_rises);
     RUN_TEST(test_blend_values_take_the_short_way_and_do_not_overflow);
+    RUN_TEST(test_blend_turn_keeps_to_the_side_it_took);
     RUN_TEST(test_iso_step_never_passes_the_target);
     RUN_TEST(test_iso_step_arrives_in_a_few_frames);
     RUN_TEST(test_the_classic_recentre_formula_overshoots);

@@ -168,6 +168,19 @@
 #define FOLLOW_CAM_ISO_GLIDE_MS_PER_PX 6
 #define FOLLOW_CAM_ISO_GLIDE_MAX_MS 1500
 
+/* cam_sign_blend_ms: a sign's shot is shown at once, and closing the message
+ * blends back from it. With this above 0 that blend takes this many milliseconds
+ * whatever a zone's shot takes: a slow one suits the turn into a shot the hero
+ * walks through, but after a sign the player waits for it. 0 is
+ * cam_shot_blend_ms, for one length throughout. */
+#define FOLLOW_CAM_SIGN_BLEND_MS_DEFAULT 0
+
+/* cam_center_blend_ms: Center camera puts every camera parameter behind the hero
+ * at once, as a shot does. With this above 0 the frame blends there from the view on
+ * screen over this many milliseconds, by the same blend as a shot's. A length of
+ * its own, since a player who asks for the view waits for it. 0 is the cut. */
+#define FOLLOW_CAM_CENTER_BLEND_MS_DEFAULT 0
+
 /* Elevation (AlphaCam) — applies when Auto camera (FollowCamera) is on -----*/
 #define FOLLOW_CAM_ALPHA_MIN 150 /* minimum elevation angle */
 #define FOLLOW_CAM_ALPHA_MAX 600 /* maximum elevation angle */

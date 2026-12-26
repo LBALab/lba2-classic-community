@@ -2473,7 +2473,7 @@ S32 GereExtKeys(U32 key)
                     0, 0, wy * FOLLOW_CAM_ZOOM_STEP * MOUSE_CAM_ZOOM_MULT);
 
             if (Click & 4) {
-                CameraCenter(1);
+                FollowCamCenterView(FALSE);
                 FirstTime = AFF_ALL_FLIP;
                 flag = 1;
             }
