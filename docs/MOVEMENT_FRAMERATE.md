@@ -304,10 +304,11 @@ the historical per-frame path.
 One subtlety specific to this loop: every walker heads to the same central "hello" spot, so
 their on-screen spacing comes only from the stagger between spawns. The spawn is therefore
 gated on the same step count as the travel -- spawning per render frame while moving per
-step collapses the stagger at high fps and the walkers bunch up. Note the credits have no
-collision avoidance at all, so walkers that draw near-equal spawn angles already overlap in
-the unmodified engine at 60 fps; that is pre-existing behaviour, not a frame-rate artefact,
-and is tracked as a separate enhancement.
+step collapses the stagger at high fps and the walkers bunch up. Note the original credits
+have no collision avoidance at all, so walkers that draw near-equal spawn angles overlap at
+60 fps too; that is the original's behaviour, not a frame-rate artefact. The
+`credits_spacing` setting, off by default, keeps them apart
+([SOURCES/CREDITS_SPACING.H](../SOURCES/CREDITS_SPACING.H), #422).
 
 ## Tests
 

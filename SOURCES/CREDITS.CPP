@@ -19,7 +19,8 @@
 
 #include <stddef.h>
 #include "AMBIANCE.H"
-#include "INPUT.H" /* MyKey */
+#include "CREDITS_SPACING.H" /* credits_spacing (#422) */
+#include "INPUT.H"           /* MyKey */
 
 /* The on-disk record layout (S_CRED_OBJ_2_DISK), the size assertions, and
  * the parser itself all live in CREDITS_PARSE.{H,CPP} so tests/credits/ can
@@ -93,6 +94,40 @@ void AddTri(S32 type, S32 num) {
 /*──────────────────────────────────────────────────────────────────────────*/
 
 #define PtrCredits ((U8 *)ScreenAux)
+
+// where the walkers head for
+#define HELLO_X 24000
+#define HELLO_Z 20320
+
+// a walker stops to wave this far before its DestX, DestZ
+#define HELLO_DISTANCE 550
+
+/*──────────────────────────────────────────────────────────────────────────*/
+// credits_spacing: the angle for a walker about to come in, clear of the others
+static S32 SpacedAngle(S32 angle, S32 ring, const S_CRED_OBJ_2 *objects, S32 nb) {
+    T_CREDITS_OTHER others[CRED_MAX_OBJECTS];
+    S32 count = 0;
+    S32 n;
+
+    // Twinsen and Zoe, the first two, stand in the middle. Whoever stood in a place
+    // that is used again is not seen: a whole round ago, well inside any ring to come.
+    for (n = 2; n < nb; n++) {
+        const S_CRED_OBJ_2 *obj = &objects[n];
+
+        // not in yet: about to be (this one), or never so far
+        if (obj->Flag == 1 OR obj->DestX == 0)
+            continue;
+
+        others[count].Angle = GetAngle2D(HELLO_X, HELLO_Z, obj->Obj.X, obj->Obj.Z);
+        others[count].Distance = (S32)Distance2D(HELLO_X, HELLO_Z, obj->Obj.X, obj->Obj.Z);
+        others[count].Active = obj->Flag != 0;
+        count++;
+    }
+
+    return CreditsSpacing_Angle(angle, ring + HELLO_DISTANCE, others, count);
+}
+
+/*──────────────────────────────────────────────────────────────────────────*/
 
 S32 GamePlayCredits(const char *file_name, S32 mode) {
     S32 flagexit = FALSE;
@@ -472,16 +507,19 @@ S32 GamePlayCredits(const char *file_name, S32 mode) {
                 a = (Rnd(2048) + 2600) & 4095;
 
                 // mettre rayon dest avec temps
-                Rotate(0,
-                       800 + (TimerRefHR - timer) / 20 + Rnd(1100),
-                       a);
-                ptrobj->DestX = 24000 + X0;
-                ptrobj->DestZ = 20320 + Z0;
+                distance = 800 + (TimerRefHR - timer) / 20 + Rnd(1100);
+
+                if (CreditsSpacing)
+                    a = SpacedAngle(a, distance, ptrcrdobj, NbObjects);
+
+                Rotate(0, distance, a);
+                ptrobj->DestX = HELLO_X + X0;
+                ptrobj->DestZ = HELLO_Z + Z0;
 
                 Rotate(0, 7000, a);
 
-                ptrobj->Obj.X = 24000 + X0;
-                ptrobj->Obj.Z = 20320 + Z0;
+                ptrobj->Obj.X = HELLO_X + X0;
+                ptrobj->Obj.Z = HELLO_Z + Z0;
 
                 ptrobj->Obj.Y = 300;
 
@@ -510,7 +548,7 @@ S32 GamePlayCredits(const char *file_name, S32 mode) {
                                       ptrobj->Obj.Z,
                                       ptrobj->DestX,
                                       ptrobj->DestZ);
-                if (distance <= 550) {
+                if (distance <= HELLO_DISTANCE) {
                     ptrobj->Flag++;
                     ObjectInitAnim(&ptrobj->Obj, PtrCredits + ptrobj->OffAnim[1]);
                 }

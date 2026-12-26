@@ -6,6 +6,7 @@
 #include "SETTINGS.H"
 #include "CONSOLE/CONSOLE.H" /* Console_SetToggleScancode */
 #include "CONTROL.H"         /* Control_Has* / Control_Get*: the per-run overrides */
+#include "CREDITS_SPACING.H" /* CreditsSpacing, the credits walkers' row */
 #include "DIRECTORIES.H"     /* the cfg's path */
 #include "DISTRIB.H"         /* Distrib_* : the release the data says it is */
 #include "EXPLOITFIX.H"      /* fix_exploits */
@@ -329,6 +330,11 @@ static const T_SETTING BootSettings[] = {
     {"PictureSize", NULL, "gfx_picture_size", &PictureSize, SETTING_OR_DEFAULT, 1, 0, 1, NULL, NULL, NULL, NULL,
      "Size of the pictures shown with dialogue: 0 original size (640x480, centred), 1 fit to screen",
      SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
+    /* The end credits' walkers (CREDITS_SPACING.H, #422). Recorded: where they come in
+       moves the time they take, and with it how many come and draw a random number. */
+    {"CreditsSpacing", NULL, "credits_spacing", &CreditsSpacing, SETTING_TRUTHY, 0, 0, 1, NULL, NULL, NULL, NULL,
+     "The end credits' walkers: 0 as in 1997, some walk through each other, 1 kept apart", SETTING_RECORDED,
+     SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
     /* The port's own clock, part of the core: 0, the 1997 per-frame clock,
        breaks the game at high refresh rates, so it has no value from before. */
     {"FixedTimestep", NULL, NULL, &FixedTimestep, SETTING_OR_DEFAULT, 16, 0, 100,

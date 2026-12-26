@@ -237,6 +237,8 @@ static const Field kFields[] = {
     {"ExteriorFov",                   RING_EXPERIMENTAL, ROLE_SETTING, NULL,           false, CAT_DISPLAY,  "0.14.0"},
     {"InteriorView",                  RING_EXPERIMENTAL, ROLE_SETTING, NULL,           false, CAT_DISPLAY,  "0.14.0"},
     {"PictureSize",                   RING_EXPERIMENTAL, ROLE_SETTING, NULL,           false, CAT_DISPLAY,  "0.14.0"},
+    // The end credits' walkers kept apart, off by default.
+    {"CreditsSpacing",                RING_EXPERIMENTAL, ROLE_SWITCH,  NULL,           false, CAT_DISPLAY,  "0.14.0"},
     {"MenuSystem",                    RING_EXPERIMENTAL, ROLE_SETTING, NULL,           false, CAT_LANG,     "0.14.0"},
     {"MenuBackground",                RING_EXPERIMENTAL, ROLE_SETTING, "MenuSystem",   false, CAT_LANG,     "0.14.0"},
     {"MenuFont",                      RING_EXPERIMENTAL, ROLE_SETTING, "MenuSystem",   false, CAT_LANG,     "0.14.0"},
