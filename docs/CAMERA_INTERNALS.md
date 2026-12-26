@@ -178,6 +178,16 @@ Config key `FollowCamera` (0 = classic, 1 = auto; default 0, legacy key `AutoCam
 
 The zoom is per session: `FollowCamBaseDist` is neither persisted nor a cvar. Only the first-frame init and Center camera write the resting value (`FOLLOW_CAM_INITIAL_DIST`, the midpoint of the two `DefVueDistance` presets).
 
+### Distance by pitch
+
+`cam_pitch_zoom` (cfg `FollowCamPitchZoom`, experimental, off by default) makes the arm's length a function of the pitch, `FollowCamPitchZoomDist()`: the player's zoom at `FOLLOW_CAM_PITCH_ZOOM_FULL` (300, the lower preset) and above, shorter as the camera is tilted down from there, shortest at `FOLLOW_CAM_ALPHA_MIN`. From the resting zoom of 13,750 that is 12,383 at a pitch of 235 and 10,350 at 150, eased at both ends. The arm heads for `FollowCamWantedDist()` instead of `FollowCamBaseDist`, with a time constant of `FOLLOW_CAM_PITCH_ZOOM_EASE_MS`, and nothing else reads the function. The pitch and the zoom alone decide the distance, so the same tilt ends at the same distance whichever device made it and at any frame rate.
+
+- **The player's zoom** is the longest the arm gets, and it is never written. A longer zoom is a longer arm at every pitch. A zoom at or under `FOLLOW_CAM_PITCH_ZOOM_NEAREST` (9,500) is left as it is: the coupling does not come closer than that by itself, because at the lowest pitch an arm much shorter has the eye so low that the ground near it is not drawn.
+- **`cam_obstruct`, `cam_ground` and `cam_zone_height`** change the pitch or the height of the frame, not `AlphaCam`, and do not count: a view raised over a wall keeps the arm of the tilt the player set. An arm that went out as the view climbs would move the eye behind the next wall.
+- **A scripted shot** that holds the view has its own distance. One that lends its pitch leaves the arm at the pitch it owes back, inside its box and on the way out, so the arm does not run in and out with a loan.
+- **Center camera** and the other cuts have the arm at the length for their pitch from the first frame. A recentre's pitch is a preset, so that is the player's full zoom.
+- **What it follows** does not matter: a car gets the same arm. Interiors have no distance and the classic camera no arm, so neither changes.
+
 ### Lazy orbit and pan
 
 - **Rotation lag:** `BetaCam` eases toward behind the hero, paced by `cam_ease_ms` (see [Eases paced by the clock](#eases-paced-by-the-clock)).
@@ -326,6 +336,7 @@ The mouse and stick settings (`cam_mouse*`, `cam_stick*`, `cam_smooth`, `cam_gli
 | Main loop follow cam    | SOURCES/PERSO.CPP          | Off-screen check, Enter key recentre; calls into the Auto camera below               |
 | Auto camera update      | SOURCES/FOLLOWCAM.CPP      | `UpdateFollowCameraExt`, `FollowCamResetToView`, `FollowCamSyncTarget`; interface in `FOLLOWCAM.H` |
 | FollowCamera state      | SOURCES/FOLLOWCAM.CPP      | `FollowCamera`, `FollowCamBaseDist`; `FollowCamEffectiveDist` (spring arm, private to the file) |
+| Distance by pitch       | SOURCES/FOLLOWCAM.CPP, FOLLOWCAM_MATH.H, FOLLOWCAM_CFG.H | `FollowCamPitchZoomDist` (host test in tests/camera), `FollowCamWantedDist`, `cam_pitch_zoom` cvar |
 | Follow cam tuning       | SOURCES/FOLLOWCAM_CFG.H    | All `FOLLOW_CAM_*` build-time constants                                             |
 | Ground clearance        | SOURCES/FOLLOWCAM.CPP, FOLLOWCAM_CFG.H | `FollowCamEyeLift`, `FollowCamGroundSettling`, `FollowCamGround`, `FollowCamGroundClearance`, `cam_ground*` cvars |
 | Orbit gesture state     | SOURCES/EXTFUNC.CPP        | `FollowCamAdoptAngle`, `FollowCamForgetManualGesture`, `ApplyManualCameraNudge`, `cam_glide` |

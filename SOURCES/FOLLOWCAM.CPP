@@ -35,6 +35,7 @@ S32 FollowCamGround = FOLLOW_CAM_GROUND_DEFAULT;
 S32 FollowCamGroundClearance = FOLLOW_CAM_GROUND_CLEARANCE_DEFAULT;
 S32 FollowCamManualHoldFrames = FOLLOW_CAM_MANUAL_HOLD_DEFAULT;
 S32 FollowCamHoldAngle = FOLLOW_CAM_HOLD_ANGLE_DEFAULT;
+S32 FollowCamPitchZoom = FOLLOW_CAM_PITCH_ZOOM_DEFAULT;
 S32 FollowCamZoneReturn = FOLLOW_CAM_ZONE_RETURN_DEFAULT;
 S32 FollowCamZoneAnchor = FOLLOW_CAM_ZONE_ANCHOR_DEFAULT;
 S32 FollowCamZoneHeight = FOLLOW_CAM_ZONE_HEIGHT_DEFAULT;
@@ -58,6 +59,8 @@ static S32 FollowCamPrevHeroZ = 0;
 static S32 FollowCamPrevHeroBeta = 0;
 static S32 FollowCamPrevAddBeta = 0;      /* dirty check: last seen AddBetaCam */
 static S32 FollowCamEffectiveDist = 0;    /* spring arm: smoothed distance (0 = uninitialised) */
+static S32 FollowCamArmPitched = FALSE;   /* cam_pitch_zoom: the arm is not at the player's zoom, or not back there yet */
+static S32 FollowCamArmCarry = 0;         /* cam_pitch_zoom: thousandths of a unit the arm's ease has earned and not yet moved */
 static S32 FollowCamTargetBeta = 0;       /* rotation lag: desired BetaCam */
 S32 FollowCamReengageDelay = 0;           /* frames before auto-center resumes after manual pan */
 S32 FollowCamManualHold = 0;              /* frames the pitch/distance auto-assist yields after a manual nudge */
@@ -532,12 +535,31 @@ static S32 FollowCamNeedsUpdate(T_OBJ_3D *ptr3d, S32 catchupDiff) {
     return ptr3d->X != FollowCamPrevHeroX OR ptr3d->Y != FollowCamPrevHeroY OR ptr3d->Z != FollowCamPrevHeroZ OR ptr3d->Beta != FollowCamPrevHeroBeta OR AddBetaCam != FollowCamPrevAddBeta OR FollowCamCatchupOwed(catchupDiff) OR FollowCamBaseDist != FollowCamPrevBaseDist OR AlphaCam != FollowCamPrevAlphaCam OR FollowCamGroundSettling OR(FollowCamObstruct AND(FollowCamObstructExtra != FollowCamObstructTarget OR FollowCamObstructSnap)) OR FollowCamManualHold OR FollowCamTargetLagX OR FollowCamTargetLagY OR FollowCamTargetLagZ;
 }
 
+/* The length the arm is on its way to: the player's zoom, or with
+ * cam_pitch_zoom on, what the camera's pitch makes of it.
+ *
+ * The pitch is the Auto camera's own. A scripted shot's is lent and goes back on
+ * leaving its box, and an arm that followed it would run in and out on the way;
+ * the pitch it goes back to is taken for as long as it is out. What cam_obstruct
+ * and cam_zone_height add for the frame is not counted either: an arm that went
+ * out as the view climbs over a wall would move the eye behind the next one. */
+static S32 FollowCamWantedDist(void) {
+    S32 alpha = (FollowCamLoan & FOLLOW_CAM_LOAN_PITCH) ? FollowCamLentAlpha : AlphaCam;
+
+    if (!FollowCamPitchZoom)
+        return FollowCamBaseDist;
+
+    return FollowCamPitchZoomDist(FollowCamBaseDist, alpha, FOLLOW_CAM_ALPHA_MIN, FOLLOW_CAM_PITCH_ZOOM_FULL,
+                                  FOLLOW_CAM_PITCH_ZOOM_NEAREST, FOLLOW_CAM_PITCH_ZOOM_LOW_PERCENT);
+}
+
 /* The eases paced by the clock start over: the next update is not timed from
  * the last one, and the look-at point is back on its spot. For a frame the
  * update did not run on, and for every moment the camera is put somewhere with
  * a cut. */
 static void FollowCamEaseRestart(void) {
     FollowCamEaseClockRuns = FALSE;
+    FollowCamArmCarry = 0;
     FollowCamYawCarry = 0;
     FollowCamTargetLagX = FollowCamTargetLagY = FollowCamTargetLagZ = 0;
     FollowCamTargetCarryX = FollowCamTargetCarryY = FollowCamTargetCarryZ = 0;
@@ -885,7 +907,21 @@ void UpdateFollowCameraExt(void) {
                      * from skipping updates. */
     S32 catchupDiff = FollowCamAngleDiff(FollowCamTargetBeta, BetaCam);
 
-    if (FollowCamNeedsUpdate(ptr3d, catchupDiff)) {
+    /* cam_pitch_zoom: the arm gets where the pitch wants it while the hero stands
+     * still, and after the setting is switched off, back to the player's zoom. The
+     * view gets the arm's length as well: Center camera leaves it at the preset's,
+     * which is not the distance of that pitch. With the setting never on, the arm
+     * has no say in the dirty check. */
+    S32 wantDist = FollowCamWantedDist();
+    S32 armOwed;
+
+    if (FollowCamPitchZoom)
+        FollowCamArmPitched = TRUE;
+    else if (FollowCamEffectiveDist == wantDist)
+        FollowCamArmPitched = FALSE;
+    armOwed = FollowCamArmPitched AND(FollowCamEffectiveDist != wantDist OR VueDistance != FollowCamEffectiveDist);
+
+    if (FollowCamNeedsUpdate(ptr3d, catchupDiff) OR armOwed) {
         /* Manual-override fade: a manual nudge set FollowCamManualHold
                          * (EXTFUNC), driving the auto-assist strength to 0 so the
                          * player's tilt/orbit wins; it eases back to full as the hold
@@ -952,7 +988,7 @@ void UpdateFollowCameraExt(void) {
                  * no snap to finish it. An orbit the player is driving keeps
                  * the tight per-frame lerp below: that one smooths a device,
                  * frame by frame, and is tuned as such. */
-                S32 tau = (S32)((S64)FollowCamEaseMs * FollowCamEffectiveDist / FollowCamBaseDist);
+                S32 tau = (S32)((S64)FollowCamEaseMs * FollowCamEffectiveDist / wantDist);
 
                 if (tau < FollowCamEaseMs / 3)
                     tau = FollowCamEaseMs / 3;
@@ -964,7 +1000,7 @@ void UpdateFollowCameraExt(void) {
                 if (ManualCameraOrbitActive) {
                     dynamicDiv = ManualCameraSmoothing;
                 } else {
-                    dynamicDiv = FOLLOW_CAM_ROT_DIVISOR * FollowCamEffectiveDist / FollowCamBaseDist;
+                    dynamicDiv = FOLLOW_CAM_ROT_DIVISOR * FollowCamEffectiveDist / wantDist;
                     if (dynamicDiv < FOLLOW_CAM_ROT_DIVISOR / 3)
                         dynamicDiv = FOLLOW_CAM_ROT_DIVISOR / 3;
                 }
@@ -984,7 +1020,15 @@ void UpdateFollowCameraExt(void) {
                          * FollowCamEffectiveDist before CameraCenter(3) so terrain
                          * render (AffGrilleExt) stays consistent. */
         if (!CameraZone) {
-            if (FollowCamEffectiveDist < FollowCamBaseDist) {
+            if (FollowCamPitchZoom AND consecutive) {
+                FollowCamEffectiveDist += FollowCamEaseStepMs(wantDist - FollowCamEffectiveDist, dtMs, FOLLOW_CAM_PITCH_ZOOM_EASE_MS,
+                                                              FOLLOW_CAM_PITCH_ZOOM_MIN_RATE, &FollowCamArmCarry);
+            } else if (FollowCamPitchZoom) {
+                /* The view was cut, or someone else had it until now (Center
+                 * camera, a load, a shot): the arm is where the pitch puts it
+                 * from the first frame. */
+                FollowCamEffectiveDist = wantDist;
+            } else if (FollowCamEffectiveDist < FollowCamBaseDist) {
                 FollowCamEffectiveDist += FOLLOW_CAM_SPRING_RECOVER;
                 if (FollowCamEffectiveDist > FollowCamBaseDist)
                     FollowCamEffectiveDist = FollowCamBaseDist;
@@ -2021,6 +2065,9 @@ static const T_SETTING FollowCamSettings[] = {
     {"FollowCamManualHoldFrames", NULL, "cam_manual_hold", &FollowCamManualHoldFrames, SETTING_CLAMP,
      FOLLOW_CAM_MANUAL_HOLD_DEFAULT, 0, FOLLOW_CAM_MANUAL_HOLD_MAX, NULL, NULL, NULL, NULL,
      "Frames the pitch/distance auto-assist yields after a manual camera nudge", SETTING_RECORDED, SETTING_BEFORE_NONE},
+    {"FollowCamPitchZoom", NULL, "cam_pitch_zoom", &FollowCamPitchZoom, SETTING_TRUTHY,
+     FOLLOW_CAM_PITCH_ZOOM_DEFAULT, 0, 1, NULL, NULL, NULL, NULL,
+     "Auto cam: move in closer as the camera is tilted down to the ground, back out as it is raised", SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
     {"FollowCamHoldAngle", NULL, "cam_hold_angle", &FollowCamHoldAngle, SETTING_TRUTHY,
      FOLLOW_CAM_HOLD_ANGLE_DEFAULT, 0, 1, NULL, NULL, NULL, NULL,
      "Hold the manual camera rotation (free-camera); off = it comes back behind the hero as he walks", SETTING_RECORDED, SETTING_BEFORE_NONE},
@@ -2167,6 +2214,7 @@ static S32 *const FollowCamUnsaved[] = {
     &FollowCamShown.Dist,
     &FollowCamShownCube,
     &FollowCamShownLive,
+    &FollowCamArmPitched,
 };
 
 S32 *FollowCam_UnsavedState(S32 i) {

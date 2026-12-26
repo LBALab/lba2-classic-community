@@ -184,6 +184,31 @@
  * DefVueDistance is declared. */
 #define FOLLOW_CAM_INITIAL_DIST ((DefVueDistance[0] + DefVueDistance[1]) / 2)
 
+/* cam_pitch_zoom: the arm's length follows the pitch. At FOLLOW_CAM_PITCH_ZOOM_FULL
+ * and above it is the player's zoom, as with the setting off; below, it shortens
+ * down to FOLLOW_CAM_ALPHA_MIN. The first is the lower of the two presets
+ * (DefAlphaCam[0]), a literal so this header stays standalone for tests/camera:
+ * every view a recentre gives is the one it gives with the setting off, and only a
+ * camera tilted below it comes closer.
+ *
+ * FOLLOW_CAM_PITCH_ZOOM_NEAREST is the arm it does not go under by itself, and
+ * FOLLOW_CAM_PITCH_ZOOM_LOW_PERCENT how much of what the zoom has past that is left
+ * at the lowest pitch, so the zoom still counts there. From the resting 13,750 it
+ * comes down to 10,350, which draws the hero a third larger. The zoom's own nearest,
+ * 7,000, is no good for this: at the lowest pitch an arm much under 9,500 has the eye
+ * so low that the ground close to it is not drawn, and the bottom of the picture is
+ * black, on level ground too. A player who zooms in that far gets the view he asked
+ * for, at any pitch. Off by default. */
+#define FOLLOW_CAM_PITCH_ZOOM_DEFAULT 0
+#define FOLLOW_CAM_PITCH_ZOOM_FULL 300
+#define FOLLOW_CAM_PITCH_ZOOM_NEAREST 9500
+#define FOLLOW_CAM_PITCH_ZOOM_LOW_PERCENT 20
+/* The arm trails the pitch with this time constant, so that where the pitch it
+ * follows jumps (the setting switched on, the player tilting a camera that is at a
+ * shot's pitch) the camera glides there and does not cut. */
+#define FOLLOW_CAM_PITCH_ZOOM_EASE_MS 120
+#define FOLLOW_CAM_PITCH_ZOOM_MIN_RATE 1000 /* slowest the arm goes (world units a second), so it lands */
+
 /* Interior follow (FollowCamInterior) ---------------------------------------*/
 /* Community addition, off by default like the exterior Auto camera it is named beside. On, the
  * ISOMETRIC view keeps the hero in the middle of the picture instead of waiting for him to reach the

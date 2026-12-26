@@ -44,6 +44,7 @@ RING_FLIPS=(
     cam_mouse_y=10
     cam_obstruct=0
     cam_obstruct_hurry=1
+    cam_pitch_zoom=1
     cam_recenter_delay=0
     cam_recenter_drift=2
     cam_scene_carry=0

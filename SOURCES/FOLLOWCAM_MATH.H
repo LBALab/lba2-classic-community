@@ -245,6 +245,23 @@ static inline S32 FollowCamBlendWeight(S32 elapsedMs, S32 durMs) {
     return (S32)(t * t * (3000 - 2 * t) / 1000000);
 }
 
+/* The arm's length at the pitch `alpha`, for a player's zoom of `dist` (cam_pitch_zoom).
+ * From `fullAlpha` up it is his zoom. Below, it comes in as the camera goes down to
+ * `lowAlpha`, where `lowPercent` of what his zoom has past `nearest` is left of it.
+ * Eased at both ends by the curve above, so a camera tilted through either neither
+ * starts nor stops with a jolt. The pitch and the zoom alone decide it: the same tilt
+ * comes to the same distance however it was reached. A zoom at `nearest` or closer is
+ * left as it is. */
+static inline S32 FollowCamPitchZoomDist(S32 dist, S32 alpha, S32 lowAlpha, S32 fullAlpha, S32 nearest, S32 lowPercent) {
+    S32 low;
+
+    if (dist <= nearest)
+        return dist;
+
+    low = nearest + (dist - nearest) * lowPercent / 100;
+    return low + (S32)((S64)(dist - low) * FollowCamBlendWeight(alpha - lowAlpha, fullAlpha - lowAlpha) / 1000);
+}
+
 /* How long the interior view takes to glide `panX`, `panY` pixels: long enough that it never moves
  * faster than `msPerPx` allows at the eased curve's middle, which is half again its average speed.
  * `floorMs` is the shortest glide (cam_shot_blend_ms; 0 or less is a cut, and stays one), and

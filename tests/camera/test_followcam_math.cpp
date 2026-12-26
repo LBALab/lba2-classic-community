@@ -578,6 +578,56 @@ static void test_blend_weight_starts_ends_and_rises(void) {
     ASSERT_EQ_INT(0, bad);
 }
 
+/* The arm's length as the engine asks for it. */
+static S32 pitch_zoom_dist(S32 dist, S32 alpha) {
+    return FollowCamPitchZoomDist(dist, alpha, FOLLOW_CAM_ALPHA_MIN, FOLLOW_CAM_PITCH_ZOOM_FULL,
+                                  FOLLOW_CAM_PITCH_ZOOM_NEAREST, FOLLOW_CAM_PITCH_ZOOM_LOW_PERCENT);
+}
+
+/* The arm follows the pitch: the player's zoom from the resting pitch up, so nothing changes for
+ * a camera nobody tilted down, and never longer. Below, every unit of pitch lower is as near or
+ * nearer. And his zoom still counts at every pitch: a longer one is never the shorter arm. */
+static void test_pitch_zoom_shortens_the_arm_only_below_the_resting_pitch(void) {
+    S32 dist, alpha;
+    S32 bad = 0;
+
+    for (dist = FOLLOW_CAM_DIST_MIN; dist <= FOLLOW_CAM_DIST_MAX; dist += 50) {
+        S32 prev = 0;
+        /* From flatter than any shot to straight down, not only what the player can tilt to. */
+        for (alpha = -200; alpha <= 1024; alpha++) {
+            S32 arm = pitch_zoom_dist(dist, alpha);
+            if (arm > dist || arm < prev || (alpha >= FOLLOW_CAM_PITCH_ZOOM_FULL && arm != dist))
+                bad++;
+            if (dist <= FOLLOW_CAM_PITCH_ZOOM_NEAREST ? arm != dist : arm < FOLLOW_CAM_PITCH_ZOOM_NEAREST)
+                bad++;
+            if (arm < pitch_zoom_dist(dist - 50, alpha))
+                bad++;
+            prev = arm;
+        }
+        if (dist > FOLLOW_CAM_PITCH_ZOOM_NEAREST + 50 && pitch_zoom_dist(dist, FOLLOW_CAM_ALPHA_MIN) >= dist)
+            bad++; /* and at the lowest pitch it is nearer */
+    }
+    ASSERT_EQ_INT(0, bad);
+}
+
+/* No jolt on the way: a unit of pitch is never more than a hundredth of the arm, and the arm
+ * starts and stops moving gently at the two ends of the range. */
+static void test_pitch_zoom_has_no_jump(void) {
+    S32 alpha, most = 0;
+    S32 low = FOLLOW_CAM_ALPHA_MIN, full = FOLLOW_CAM_PITCH_ZOOM_FULL, mid = (low + full) / 2;
+
+    for (alpha = low; alpha <= full; alpha++) {
+        S32 step = pitch_zoom_dist(FOLLOW_CAM_DIST_MAX, alpha) - pitch_zoom_dist(FOLLOW_CAM_DIST_MAX, alpha - 1);
+        if (step > most)
+            most = step;
+    }
+    ASSERT_TRUE(most > 0 && most <= FOLLOW_CAM_DIST_MAX / 100);
+    ASSERT_TRUE(pitch_zoom_dist(FOLLOW_CAM_DIST_MAX, low + 5) - pitch_zoom_dist(FOLLOW_CAM_DIST_MAX, low) < most);
+    ASSERT_TRUE(pitch_zoom_dist(FOLLOW_CAM_DIST_MAX, full) - pitch_zoom_dist(FOLLOW_CAM_DIST_MAX, full - 5) < most);
+    /* Half way down it is half way in. */
+    ASSERT_EQ_INT((pitch_zoom_dist(FOLLOW_CAM_DIST_MAX, low) + FOLLOW_CAM_DIST_MAX) / 2, pitch_zoom_dist(FOLLOW_CAM_DIST_MAX, mid));
+}
+
 /* The blended values: the ends are the two views, an angle goes the short way round and stays
  * inside the turn, and a world position as far as a scene is wide does not overflow. */
 static void test_blend_values_take_the_short_way_and_do_not_overflow(void) {
@@ -613,6 +663,8 @@ int main(void) {
     RUN_TEST(test_timed_ease_waits_without_time_and_survives_bad_settings);
     RUN_TEST(test_timed_ease_arrives_with_no_floor_asked_for);
     RUN_TEST(test_blend_weight_starts_ends_and_rises);
+    RUN_TEST(test_pitch_zoom_shortens_the_arm_only_below_the_resting_pitch);
+    RUN_TEST(test_pitch_zoom_has_no_jump);
     RUN_TEST(test_blend_values_take_the_short_way_and_do_not_overflow);
     RUN_TEST(test_iso_step_never_passes_the_target);
     RUN_TEST(test_iso_step_arrives_in_a_few_frames);
