@@ -38,6 +38,8 @@ rec() { # <beta> [zone]
     printf '[INFO] [cam] %s later 0\n' "$(rec 1004)"
     # A record that arrived cut: it cannot be rebuilt, and has to be reported, not hidden.
     printf '[INFO] [cam] heroBeta  174 add    0 beta 1005 target\n'
+    # The tag on a line about something that happened, which is no frame, whole or cut.
+    printf '[INFO] [cam] follow obj 8 cube 97 auto 1 cine 0 zone 1\n'
     # Unrelated output that mentions neither.
     printf '[INFO] Joystick   not detected\n'
 } > "$work/capture.log"
@@ -58,7 +60,7 @@ zones="$(cam_col "$work/capture.log" zone 2>/dev/null | tr '\n' ' ')"
 [ "$zones" = "0 0 1 0 " ] \
     || fail "the one-frame zone event read as '$zones', not on the third frame"
 
-grep -q "1 trace record" "$work/err.txt" \
-    || fail "the cut record was dropped without a word: stderr said '$(cat "$work/err.txt")'"
+grep -q ": 1 trace record" "$work/err.txt" \
+    || fail "one record arrived cut, and stderr said '$(cat "$work/err.txt")'"
 
 pass "4 of 4 whole records read in order, the one-frame event among them, and the cut record reported"
