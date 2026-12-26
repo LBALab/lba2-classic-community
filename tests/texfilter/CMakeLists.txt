@@ -27,3 +27,15 @@ target_link_libraries(test_gouraud_loops PRIVATE poly svg sys)
 set_target_properties(test_gouraud_loops PROPERTIES CXX_STANDARD 11)
 add_test(NAME test_gouraud_loops COMMAND test_gouraud_loops)
 register_host_test(test_gouraud_loops)
+
+# The dither on the shade row, in the four fillers that have it: a light on a
+# row stays flat, and a slope of light keeps its mean.
+add_executable(test_gouraud_dither test_gouraud_dither.cpp)
+target_include_directories(test_gouraud_dither PRIVATE
+    ${CMAKE_SOURCE_DIR}/LIB386/H
+    ${CMAKE_SOURCE_DIR}/tests
+)
+target_link_libraries(test_gouraud_dither PRIVATE poly svg sys)
+set_target_properties(test_gouraud_dither PROPERTIES CXX_STANDARD 11)
+add_test(NAME test_gouraud_dither COMMAND test_gouraud_dither)
+register_host_test(test_gouraud_dither)
