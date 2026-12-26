@@ -255,6 +255,17 @@ Inside the box of a shot that has fired the search is not asked, as the classic 
 
 Only the pitch is taken from the search: the classic search also moves the target in toward the hero, and this does not shorten the boom. It sees what the search sees, boxes sampled every 512 units, so scenery the boxes miss still hides the hero until the floor rises.
 
+### Scenery beside the camera
+
+A polygon with a corner nearer than the near clip (`CLIP_NEAR`, 3000 units in front of the eye) is not drawn, and neither is a body whose origin is. A building the camera stands next to is then whichever of its walls are further off. `cam_obstruct` answers that with the same extra pitch: `FollowCamWholePitch()` works out, from the polygons of the scenery reaching past the clip, the lowest pitch that has none of them missing from the picture, and what it asks for above the obstruction search's answer is added to the extra's target.
+
+- **Pitch and not distance.** The clip is a fixed way in front of the eye, so pulling the camera in brings it nearer the hero and cuts more.
+- **By polygons, over their part of the picture.** A box says a building is close, not that anything is missing: most of the boxes the clip passes through show nothing of it. A piece of scenery missing no more than `FOLLOW_CAM_NEAR_SHARE` of the picture is let be.
+- **No steeper than `FOLLOW_CAM_ALPHA_MAX`,** the player's own limit, and not where the search would find the hero blocked from up there. The building stays cut then.
+- **It reads and writes no state of its own.** The target follows from where the hero is and where the camera looks, so it holds still when they do. Inside the box of a fired shot it is not asked, like the search.
+
+Objects placed by the scene's scripts are cut in the same way and are not looked at. Nor is a building that is whole but fills the foreground with the hero in view: tilting shows more of its roof as often as less of it.
+
 ### Manual-override fade
 
 The ground clearance's re-aim would fight a manual tilt. Any manual nudge arms `FollowCamManualHold` (in `ApplyManualCameraNudge`), which drives an `autoFactor` to 0 so the pitch assist yields while the player drives, then eases back over `FollowCamManualHoldFrames` (`cam_manual_hold`, default 45 frames, bounded to 600 because the fade multiplies the counter by 100).
@@ -307,6 +318,7 @@ The mouse and stick settings (`cam_mouse*`, `cam_stick*`, `cam_smooth`, `cam_gli
 
 - **A render-time adjustment that does not reach the frame:** the ground lift is applied around the update's `CameraCenter(3)` and overwritten when `AffGrilleExt` sets the camera from the globals. Making it live changes what every player sees, so it is a decision of its own.
 - **Widening the manual `AlphaCam` / `FollowCamBaseDist` clamps with `k` for fine control at tall heights.
+- **A roof that fills the foreground** with the hero in view: #742.
 - **Scenery occlusion and clipping:** #363.
 - **Mouse follow-through:** #514.
 - **Rebinding zoom and pan**, which read raw scancodes.
@@ -327,6 +339,7 @@ The mouse and stick settings (`cam_mouse*`, `cam_stick*`, `cam_smooth`, `cam_gli
 | Auto camera update      | SOURCES/FOLLOWCAM.CPP      | `UpdateFollowCameraExt`, `FollowCamResetToView`, `FollowCamSyncTarget`; interface in `FOLLOWCAM.H` |
 | FollowCamera state      | SOURCES/FOLLOWCAM.CPP      | `FollowCamera`, `FollowCamBaseDist`; `FollowCamEffectiveDist` (spring arm, private to the file) |
 | Follow cam tuning       | SOURCES/FOLLOWCAM_CFG.H    | All `FOLLOW_CAM_*` build-time constants                                             |
+| Scenery beside the camera | SOURCES/FOLLOWCAM_NEAR.CPP, FOLLOWCAM_NEAR.H, FOLLOWCAM.CPP | `FollowCamWholePitch`, `FollowCamNearMissing`, `FollowCamNearClearPitch`, `FollowCamNearPitch` |
 | Ground clearance        | SOURCES/FOLLOWCAM.CPP, FOLLOWCAM_CFG.H | `FollowCamEyeLift`, `FollowCamGroundSettling`, `FollowCamGround`, `FollowCamGroundClearance`, `cam_ground*` cvars |
 | Orbit gesture state     | SOURCES/EXTFUNC.CPP        | `FollowCamAdoptAngle`, `FollowCamForgetManualGesture`, `ApplyManualCameraNudge`, `cam_glide` |
 | Camera zone dispatch    | SOURCES/OBJECT.CPP         | `SetZoneCamera`, `ZONE_ON` / `ZONE_ACTIVE` / `ZONE_OBLIGATOIRE` (COMMON.H), `AllCameras` |

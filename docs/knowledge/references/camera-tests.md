@@ -12,6 +12,9 @@ sources:
   - id: math-test
     resource: ../../../tests/camera/test_followcam_math.cpp
     title: The arithmetic in FOLLOWCAM_MATH.H, over its whole domain
+  - id: near-test
+    resource: ../../../tests/camera/test_followcam_near.cpp
+    title: What the near clip cuts out of the picture, and the pitch that clears it
   - id: camlib
     resource: ../../../tests/automation/camlib.sh
     title: camlib.sh, the trace table and CAM_PLAIN
@@ -31,6 +34,7 @@ sources:
 In CI, no retail data:
 
 - `tests/camera/test_followcam_math.cpp` covers the arithmetic in `FOLLOWCAM_MATH.H`: the angle rule and its inverse, the shortest-way-round difference, the per-update lerp, the clock-paced ease step and the blend weights.[^math-test]
+- `tests/camera/test_followcam_near.cpp` covers the geometry in `FOLLOWCAM_NEAR.H`: which polygons the near clip takes out of the picture and how much of it, against a count over the lines of sight, and the pitch from which a corner is clear of the clip.[^near-test]
 - `scripts/ci/check-settings-before.py` refuses a `cam_` setting row that does not say its value from before; it checks the source, not behaviour.[^check]
 
 Local, a real engine headless, retail data required, in no CI workflow: the `test_*cam*.sh` fixtures in `tests/automation`, listed with what each pins in [docs/TESTING.md](../../TESTING.md) section 8. `camlib.sh` turns a run's `camtrace` into a per-frame table so a fixture asserts on the shape of a motion, and most start from `CAM_PLAIN` and switch on the behaviour they measure.[^testing][^camlib] Two of them are cited as evidence by concepts here:
@@ -43,6 +47,7 @@ Run them on both data sets, the default and the US disc: three camera zones diff
 What none of them pins: feel. The camera's later behaviours were each judged by a scripted play test read back from the trace, and that found faults the fixtures did not. Nor do they pin cutscenes, which have no harness route, or a message box, which stops the tick harness and was driven over the `--listen` socket instead.
 
 [^math-test]: [tests/camera/test_followcam_math.cpp](../../../tests/camera/test_followcam_math.cpp), the test functions.
+[^near-test]: [tests/camera/test_followcam_near.cpp](../../../tests/camera/test_followcam_near.cpp), the test functions.
 [^check]: [scripts/ci/check-settings-before.py](../../../scripts/ci/check-settings-before.py), the file comment.
 [^testing]: [docs/TESTING.md](../../TESTING.md), "8. Camera fixtures".
 [^camlib]: [tests/automation/camlib.sh](../../../tests/automation/camlib.sh), `CAM_PLAIN`.

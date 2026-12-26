@@ -38,6 +38,7 @@ The zoom is not saved: it starts at the middle distance in every session, and En
 - **Buildings.** Coming out of a door, the camera starts straight behind Twinsen.
 - **Things in the way.** When a building, a bridge or a hill comes between the camera and Twinsen, the camera tilts or rises over it while it is in the way, then eases back.
 - **High resolutions.** In a tall window the camera moves in closer and looks down more steeply, so Twinsen does not shrink into a frame full of sky. It is tuned for about 720 lines; at 1080 the framing is still experimental.
+- **Buildings beside the camera.** A building the camera stands too close to is drawn with walls missing. The camera rises over it until it is whole, then eases back, as it does over something in the way. It never looks down more steeply for this than you can tilt it yourself.
 - **Movie cameras.** With Options → Advanced options → **Movie camera** off, the shots that fire once are skipped entirely, with either camera.
 
 ## Settings
@@ -79,6 +80,7 @@ Indoors the view is the original isometric one, and it moves only when Twinsen n
 ## Known limitations
 
 - Outside the Dome of the Slate, the camera can end up inside the Dome and look straight down.
+- A building beside the camera still shows with walls missing where the camera would have to look down more steeply than you can tilt it. A roof between the camera and Twinsen can fill much of the picture while he is in view ([#742](https://github.com/LBALab/lba2-classic-community/issues/742)).
 - The camera can clip into scenery, and scenery that the obstruction check does not see can hide Twinsen for a few frames ([#363](https://github.com/LBALab/lba2-classic-community/issues/363)).
 - Orbiting with the mouse and then holding it still stops the camera dead instead of easing ([#514](https://github.com/LBALab/lba2-classic-community/issues/514)).
 - Crossing the edge between two outdoor scenes moves Twinsen and the camera a short step forward in one frame. It comes from the original game ([#707](https://github.com/LBALab/lba2-classic-community/issues/707)).

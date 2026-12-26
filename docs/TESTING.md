@@ -205,7 +205,7 @@ It also asks `GetSavePath` for a save whose whole path is 259 characters, the lo
 
 ### 8. Camera fixtures (`tests/automation`, local)
 
-The camera is guarded in two places. CI runs `tests/camera/test_followcam_math.cpp`, which covers the angle and ease arithmetic in `FOLLOWCAM_MATH.H` over its whole domain and needs no data. The behavioural fixtures below drive the real engine, so they need retail data and a display and run in no CI workflow: a camera change CI passes has had its arithmetic checked and its behaviour not. Run every `test_*cam*.sh` on both data sets, the default and the US disc. How the camera works is in [CAMERA_INTERNALS.md](CAMERA_INTERNALS.md).
+The camera is guarded in two places. CI runs `tests/camera/test_followcam_math.cpp`, which covers the angle and ease arithmetic in `FOLLOWCAM_MATH.H` over its whole domain, and `tests/camera/test_followcam_near.cpp`, which covers what the near clip cuts out of the picture (`FOLLOWCAM_NEAR.H`); neither needs data. The behavioural fixtures below drive the real engine, so they need retail data and a display and run in no CI workflow: a camera change CI passes has had its arithmetic checked and its behaviour not. Run every `test_*cam*.sh` on both data sets, the default and the US disc. How the camera works is in [CAMERA_INTERNALS.md](CAMERA_INTERNALS.md).
 
 `camlib.sh` turns a run's `camtrace` into a per-frame table, so each fixture asserts on the shape of a motion rather than one end state. The trace fields are listed under `camtrace` in [CONSOLE.md](CONSOLE.md); `camnudge` drives the analog camera without a device, `--dump-state` carries a `camera` block and `zonelist` turns "get into a camera zone" into a `cube` plus `teleport`.
 
@@ -216,6 +216,7 @@ The camera is guarded in two places. CI runs `tests/camera/test_followcam_math.c
 | `followcam_release` | letting go eases down instead of halting |
 | `followcam_tracking` | the camera orbits at the speed asked for |
 | `followcam_recenter` | the classic camera drifts back while walking, not while standing |
+| `followcam_near` | with `cam_obstruct`, the view rises once over a building the near clip cuts open beside the camera and comes back down after it, holds still when the hero does, and is unchanged with nothing beside the camera |
 | `followcam_interrupt` | an interrupted gesture ends instead of resuming |
 | `followcam_obstruct` | with `cam_obstruct`, the tilt over a building is an extra that comes and goes with the building, the player's pitch is never rewritten, and the hero is never hidden or recentred |
 | `followcam_ease` | with `cam_ease_ms`, the turn behind the hero takes the time the setting says at either update length and lands on its target; with `cam_target_ms`, the look-at point trails the hero, closes after he stops, and keeps its trail across the seam between two scenes |
