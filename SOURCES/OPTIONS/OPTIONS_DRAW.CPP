@@ -139,6 +139,21 @@ static bool RowIsCurrent(const Row &r) {
     return s.current;
 }
 
+// The small words under a row's label (RowShow about), which goes up to make room for them. At 1: the
+// 33 letters the one column has room for at 2 are too few for a place and a date. White on a shadow,
+// as the dimmed grey is 1.8:1 where the picture behind the menu is lightest.
+enum { ABOUT_RISE = 7,
+       ABOUT_DROP = 13 };
+static void DrawAbout(S32 x0, S32 x1, S32 y, const char *about, bool centred) {
+    const S32 w = Ui_WordWidth(about, 1), room = x1 - x0 + 1;
+    const S32 x = centred && w < room ? x0 + (room - w) / 2 : x0;
+    const ClipSave clip;
+    SetClip(x0 > ClipXMin ? x0 : ClipXMin, ClipYMin, x1 < ClipXMax ? x1 : ClipXMax, ClipYMax);
+    Ui_Word(x + 1, y + 1, about, INK_BLACK, 1);
+    Ui_Word(x, y, about, INK_WHITE, 1);
+    clip.Restore();
+}
+
 // Where the next letter of a typed name goes, blinking twice a second.
 static void DrawTypingMark(S32 textEnd, S32 yc) {
     if ((Host_TimeMs() / 250) % 2)
@@ -185,7 +200,10 @@ static void DrawColumnRow(const Row &r, int row, S32 x0, S32 y0, S32 x1, S32 y1,
             snprintf(out, n, "%s", label);
     }
     const S32 textW = Ui_TextWidthAsIs(shown);
-    Menu_RowLabelCentred(x0, x1, yc, shown, active && !(cursor && Menu_NameEmpty()) ? INK_WHITE : INK_DISABLED, true, cursor);
+    Menu_RowLabelCentred(x0, x1, s.about ? yc - ABOUT_RISE : yc, shown,
+                         active && !(cursor && Menu_NameEmpty()) ? INK_WHITE : INK_DISABLED, true, cursor);
+    if (s.about)
+        DrawAbout(x0 + 8, x1 - 8, yc + ABOUT_DROP, s.about, true);
     if (cursor && Menu_Naming())
         DrawTypingMark((x0 + x1) / 2 + (Menu_NameEmpty() ? -textW / 2 - 12 : textW / 2), yc);
 
@@ -275,9 +293,11 @@ static void DrawWideRow(const char *pane, const Row &r, int row, S32 x0, S32 y0,
     const ClipSave clip;
     SetClip(x0 + 1, y0, x1 - 1, y1);
     Ui_TextInRoom(x0 + ROW_TEXT_INSET, valueLeft ? valueLeft - MARK_ROOM - 8 - 1 : x1 - ROW_TEXT_INSET,
-                  yc - ROW_TEXT_RISE, shown, active && !(fill == FILL_CURSOR && Menu_NameEmpty()) ? INK_WHITE : INK_DISABLED,
-                  fill == FILL_CURSOR);
+                  yc - ROW_TEXT_RISE - (s.about ? ABOUT_RISE : 0), shown,
+                  active && !(fill == FILL_CURSOR && Menu_NameEmpty()) ? INK_WHITE : INK_DISABLED, fill == FILL_CURSOR);
     clip.Restore();
+    if (s.about)
+        DrawAbout(x0 + ROW_TEXT_INSET, x1 - ROW_TEXT_INSET, yc + ABOUT_DROP, s.about, false);
     if (fill == FILL_CURSOR && Menu_Naming())
         DrawTypingMark(x0 + ROW_TEXT_INSET + (Menu_NameEmpty() ? -12 : Ui_TextWidthAsIs(shown)), yc);
 }
@@ -753,6 +773,7 @@ static S32 DrawAskedSave(S32 x0, S32 x1, S32 y, int save) {
     Ui_Title(x0, x1, y, name, true);
     Menu_Record("title", name, "", FILL_SHADE, x0, y, x1, y + TEXT_LINE_H).textLeft =
         (x0 + x1 + 1) / 2 - Ui_TextWidthAsIs(name) / 2;
+    DrawAbout(x0, x1, y + TEXT_LINE_H, Game_SaveAbout(save), true);
     const S32 answers = y + ROW_PITCH + PICTURE_H;
     Look_PictureBetween(PagePicture(), (x0 + x1 + 1) / 2 - SAVE_PICTURE_W / 2, y + TEXT_LINE_H, answers, false);
     return answers;

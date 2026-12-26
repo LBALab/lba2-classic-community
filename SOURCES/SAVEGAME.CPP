@@ -424,7 +424,7 @@ static S32 SaveLoadPayloadIsWhole(void) {
 
 /* The name inside a save, its first bytes read and no more. FALSE for a file
  * that is no save: too short, or no end to the name. */
-S32 ReadSaveName(const char *path, char *name) {
+S32 ReadSaveName(const char *path, char *name, S32 *cube) {
     U8 head[5 + MAX_SIZE_PLAYER_NAME + 1];
     S32 handle, n;
 
@@ -436,6 +436,8 @@ S32 ReadSaveName(const char *path, char *name) {
     if (n <= 5 || !memchr(head + 5, 0, (size_t)(n - 5)))
         return FALSE;
     strcpy(name, (const char *)head + 5);
+    if (cube)
+        *cube = ReadLE_S32(head + 1);
     return TRUE;
 }
 
