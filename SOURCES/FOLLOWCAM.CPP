@@ -159,6 +159,9 @@ typedef struct {
 } T_FOLLOW_CAM_VIEW;
 static T_FOLLOW_CAM_VIEW FollowCamShown;
 static S32 FollowCamShownCube = -1;
+static S32 FollowCamShownIsland = -1; /* and where that scene lies: its island, and its square on the island's map */
+static S32 FollowCamShownMapX = 0;
+static S32 FollowCamShownMapY = 0;
 static S32 FollowCamShownLive = FALSE;   /* FollowCamShown is the Auto camera's, outdoors, with nothing else having had the view since */
 static S32 FollowCamCutThisStep = FALSE; /* the view was put somewhere with a cut in this simulation step */
 static S32 FollowCamShotHadView = FALSE; /* a shot was applied and the update has not run since */
@@ -354,7 +357,9 @@ static void FollowCamShownView(T_FOLLOW_CAM_VIEW *v) {
  * frame last showed. Only when that was the Auto camera's view of this scene,
  * shown with no cut since. A scene change, a building, a cutscene, Center
  * camera and the other recentres are cuts already, and a blend from the view
- * before one of them would sweep across the cut instead of hiding a jump. */
+ * before one of them would sweep across the cut instead of hiding a jump. The
+ * one scene change that is no cut is the seam between two outdoor scenes, which
+ * moves the view with it (FollowCamMoveOverSeam). */
 static void FollowCamBlendFromShown(void) {
     if (FollowCamShotBlendMs <= 0 OR !FollowCamBlendApplies() OR !FollowCamShownLive OR FollowCamShownCube != NumCube OR FollowCamCutThisStep) {
         FollowCamBlendOn = FALSE;
@@ -1217,7 +1222,8 @@ void UpdateFollowCameraExt(void) {
  * Auto camera's missing decor clearance, not the scene change.
  *
  * Walking across the seam between two outdoor scenes does not come through
- * here. Nothing about the camera changes there and nothing should. */
+ * here. Nothing about the camera changes there and nothing should
+ * (FollowCamWalkIntoScene). */
 S32 FollowCamCarryIntoScene(void) {
     T_OBJ_3D *ptr3d = &ListObjet[NumObjFollow].Obj;
 
@@ -1267,6 +1273,47 @@ S32 FollowCamCarryIntoScene(void) {
     FollowCamPrevAlphaCam = -1;
 
     return TRUE;
+}
+
+/* The seam between two outdoor scenes. Nothing fades there: what the frame last
+ * showed is still on screen, and the next scene draws the same ground. It is no
+ * cut, then, for a shot that fires on arrival, one given back there or a blend
+ * under way. But each scene counts its units from its own corner, so the views
+ * kept from the scene before are moved by the step between the two squares.
+ *
+ * FALSE, with nothing moved, where the picture does not carry over: another
+ * island, a square that is not next door, a fade (the horizon switched off, or
+ * a script's), and whatever takes the view off the Auto camera. */
+static S32 FollowCamMoveOverSeam(void) {
+    S32 stepX = FollowCamShownMapX - CurrentCubeX;
+    S32 stepY = FollowCamShownMapY - CurrentCubeY;
+
+    if (!FollowCamBlendApplies() OR !FollowCamShownLive OR FlagLoadGame OR FlagFade)
+        return FALSE;
+    if (Island != FollowCamShownIsland OR abs(stepX) + abs(stepY) != 1)
+        return FALSE;
+
+    FollowCamShown.X += stepX * SIZE_CUBE_X * SIZE_BRICK_XZ;
+    FollowCamShown.Z += stepY * SIZE_CUBE_Z * SIZE_BRICK_XZ;
+    FollowCamBlendFrom.X += stepX * SIZE_CUBE_X * SIZE_BRICK_XZ;
+    FollowCamBlendFrom.Z += stepY * SIZE_CUBE_Z * SIZE_BRICK_XZ;
+    FollowCamShownCube = NumCube;
+    return TRUE;
+}
+
+void FollowCamWalkIntoScene(void) {
+    S32 sameWalk = FollowCamMoveOverSeam();
+    T_FOLLOW_CAM_VIEW onScreen = FollowCamShown;
+
+    if (!sameWalk)
+        FollowCamBlendCut();
+
+    CameraCenter(0);
+
+    /* No frame is drawn from that centring: the view on screen is still the one
+     * from before the seam. */
+    if (sameWalk)
+        FollowCamShown = onScreen;
 }
 
 /* The two entry points below are the assignments the main loop used to make
@@ -1347,6 +1394,9 @@ void FollowCamSetView(void) {
 
     FollowCamShown = v;
     FollowCamShownCube = NumCube;
+    FollowCamShownIsland = Island;
+    FollowCamShownMapX = CurrentCubeX;
+    FollowCamShownMapY = CurrentCubeY;
     FollowCamShownLive = TRUE;
 }
 
@@ -2167,6 +2217,9 @@ static S32 *const FollowCamUnsaved[] = {
     &FollowCamShown.Dist,
     &FollowCamShownCube,
     &FollowCamShownLive,
+    &FollowCamShownIsland,
+    &FollowCamShownMapX,
+    &FollowCamShownMapY,
 };
 
 S32 *FollowCam_UnsavedState(S32 i) {
