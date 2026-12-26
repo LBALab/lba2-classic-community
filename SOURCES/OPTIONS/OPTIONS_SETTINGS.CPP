@@ -204,6 +204,8 @@ static const Field kFields[] = {
     {"DetailLevel",                   RING_NONE,         ROLE_SETTING, NULL,           false, CAT_DISPLAY,  "1997"},
     {"FullScreen",                    RING_NONE,         ROLE_SETTING, NULL,           false, CAT_DISPLAY,  "1997"},
     {"AllCameras",                    RING_NONE,         ROLE_SETTING, NULL,           false, CAT_CONTROLS, "1997"},
+    // The music and the movies follow Reverse stereo, which swapped the samples alone in 1997.
+    {"ReverseStereoMusic",            RING_EXPERIMENTAL, ROLE_SETTING, "ReverseStereo", false, CAT_SOUND,   "0.14.0"},
     // The core: what the port needs to run on today's machines.
     {"DisplayFullScreen",             RING_NONE,         ROLE_SETTING, NULL,           false, CAT_DISPLAY,  "0.9.0"},
     {"VSync",                         RING_NONE,         ROLE_SETTING, NULL,           false, CAT_DISPLAY,  "0.12.0"},

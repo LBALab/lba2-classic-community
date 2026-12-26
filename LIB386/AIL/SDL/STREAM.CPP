@@ -5,6 +5,7 @@
 
 #include "stb_vorbis.h"
 
+#include <AIL/STEREO_SWAP.H>
 #include <AIL/STREAM_PARK.H> /* pure park/resume/focus decision logic (host-tested) */
 #include <SYSTEM/CDDA.H>
 #include <SYSTEM/CDTRACKS.H>
@@ -80,19 +81,20 @@ static AILSemaphore *decodeWake = NULL;
 static AILAtomicInt decodeStop;
 static AILAtomicInt decodeActive;
 static AILAtomicInt producerWaiting; // parked on a full queue (read by the tests)
+static AILAtomicInt inverseStereo;   // InverseStereoStream, read at each batch put
 
 /* Largest batch handed to the device at once, rounded down to whole frames. */
 #define PRODUCER_PUT_BYTES 16384
 
 /* Where the producer gets PCM. Read hands back the next batch in `spec`'s
-   format, owned by the source and valid until the next Read: 1 = data,
-   0 = end of track, -1 = error (AIL error set). */
+   format, owned by the source, the producer's to change and valid until the
+   next Read: 1 = data, 0 = end of track, -1 = error (AIL error set). */
 class MusicSource {
   public:
     AILAudioSpec spec;
     MusicSource() { AIL_Zero(spec); }
     virtual ~MusicSource() {}
-    virtual int Read(const U8 **pcm, U32 *bytes) = 0;
+    virtual int Read(U8 **pcm, U32 *bytes) = 0;
 };
 
 class WavMusicSource : public MusicSource {
@@ -102,7 +104,7 @@ class WavMusicSource : public MusicSource {
         AIL_Free(batch);
         AILWav_Close(source);
     }
-    int Read(const U8 **pcm, U32 *bytes) {
+    int Read(U8 **pcm, U32 *bytes) {
         AIL_Free(batch);
         batch = NULL;
         int result = AILWav_Read(source, &spec, &batch, bytes);
@@ -125,10 +127,10 @@ class OggMusicSource : public MusicSource {
         spec.channels = (U8)channels;
     }
     ~OggMusicSource() { stb_vorbis_close(vorbis); }
-    int Read(const U8 **pcm, U32 *bytes) {
+    int Read(U8 **pcm, U32 *bytes) {
         int frames = stb_vorbis_get_samples_short_interleaved(vorbis, channels, batch,
                                                               OGG_BATCH_SHORTS);
-        *pcm = (const U8 *)batch;
+        *pcm = (U8 *)batch;
         *bytes = frames > 0 ? (U32)(frames * channels) * (U32)sizeof(short) : 0;
         return frames > 0 ? 1 : 0;
     }
@@ -141,7 +143,7 @@ class OggMusicSource : public MusicSource {
 
 struct ProducerData {
     MusicSource *source;
-    const U8 *pcm; // the source's current batch
+    U8 *pcm; // the source's current batch
     U32 bytes, offset;
 };
 
@@ -152,6 +154,20 @@ static U32 SourceFrameBytes(const MusicSource *source) {
 static U32 NextPutBytes(const ProducerData *d, U32 frameBytes) {
     U32 count = d->bytes - d->offset;
     return count > PRODUCER_PUT_BYTES ? PRODUCER_PUT_BYTES / frameBytes * frameBytes : count;
+}
+
+/* Hand the batch's next `count` bytes to the device. Every byte of every source
+   goes through here once, so this is where left and right are exchanged. */
+static bool PutBatch(ProducerData *d, U32 count) {
+    const AILAudioSpec *spec = &d->source->spec;
+    U8 *pcm = d->pcm + d->offset;
+    if (spec->channels == 2 && AIL_AtomicGet(&inverseStereo))
+        Stereo_Swap(pcm, count, AIL_AUDIO_BITSIZE(spec->format) / 8);
+    if (!AILAudio_Put(stream, pcm, (int)count))
+        return false;
+    AIL_AtomicAdd(&streamPushedBytes, (int)count);
+    d->offset += count;
+    return true;
 }
 
 static int AILCALL ProducerThread(void *userdata) {
@@ -191,12 +207,10 @@ static int AILCALL ProducerThread(void *userdata) {
         }
         if (AIL_AtomicGet(&decodeStop))
             break;
-        if (!AILAudio_Put(stream, d->pcm + d->offset, (int)count)) {
+        if (!PutBatch(d, count)) {
             failed = true;
             break;
         }
-        AIL_AtomicAdd(&streamPushedBytes, (int)count);
-        d->offset += count;
     }
     if (failed)
         AIL_Log("SDL AIL: music producer stopped after an error");
@@ -277,15 +291,13 @@ static bool StartProducer(MusicSource *source, S32 baseFrame, const char *name, 
     }
     streamBytesPerFrame = (int)SourceFrameBytes(source);
     streamBaseFrame = baseFrame > 0 ? baseFrame : 0;
-    d->offset = NextPutBytes(d, (U32)streamBytesPerFrame);
-    if (!AILAudio_Put(stream, d->pcm, (int)d->offset)) {
+    if (!PutBatch(d, NextPutBytes(d, (U32)streamBytesPerFrame))) {
         delete source;
         free(d);
         AILAudio_Destroy(stream);
         stream = NULL;
         return false;
     }
-    AIL_AtomicAdd(&streamPushedBytes, (int)d->offset);
     if (musicLogEnabled)
         AIL_Log("[MUSIC] opened and prefilled %u bytes in %u ms: %s",
                 (unsigned)d->offset, (unsigned)((U32)AIL_Ticks() - started), name);
@@ -610,7 +622,7 @@ class CdAudioMusicSource : public MusicSource {
         }
     }
 
-    int Read(const U8 **pcm, U32 *bytes) {
+    int Read(U8 **pcm, U32 *bytes) {
         *pcm = batch;
         *bytes = 0;
         if (next >= end)
@@ -1109,6 +1121,10 @@ void ChangeVolumeStream(S32 volume) {
 
 S32 GetVolumeStream() {
     return streamVolume;
+}
+
+void InverseStereoStream(S32 inverse) {
+    AIL_AtomicSet(&inverseStereo, inverse != 0);
 }
 
 void StopStream() {

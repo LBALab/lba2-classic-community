@@ -18,6 +18,7 @@ S32 VoiceVolume = DEF_VOICE_VOLUME;
 S32 MasterVolume = DEF_MASTER_VOLUME;
 S32 SamplesEnable = FALSE;
 S32 ReverseStereo = FALSE;
+S32 ReverseStereoMusic = FALSE;
 S16 SampleAmbiance[4];
 S16 SampleRepeat[4];
 S16 SampleRnd[4];
@@ -823,15 +824,27 @@ static void ApplyJingleVolume(S32 value) { SetVolumeJingle(value); }
 static void ApplyCDVolume(S32 value) { SetVolumeCD(value); }
 #endif
 
-static void ApplyReverseStereo(S32 value) { InverseStereoSample(value); }
+S32 Audio_ReversesStreams(void) { return ReverseStereo && ReverseStereoMusic; }
+
+/* Either setting decides what the music does. A movie asks as it plays
+   (PLAYACF.CPP), so it needs no telling. */
+static void ApplyReverseStereoMusic(S32 value) {
+    (void)value;
+    InverseStereoStream(Audio_ReversesStreams());
+}
+
+static void ApplyReverseStereo(S32 value) {
+    InverseStereoSample(value);
+    InverseStereoStream(Audio_ReversesStreams());
+}
 
 /* None of these is recorded. A volume scales what is heard, and the one place
    the engine branches on one, PlayJingle skipping a stream at volume 0, opens it
    inside LockTimer, so the simulation does not see it. Whether sound runs at
    all is the header's `mode.audio`.
 
-   All are the 1997 game's own settings (its LBA2.CFG), so none has a value from
-   before. */
+   All but ReverseStereoMusic are the 1997 game's own settings (its LBA2.CFG), so
+   none of those has a value from before. */
 static const T_SETTING AudioSettings[] = {
     {"WaveVolume", NULL, "snd_wave", &SampleVolume, SETTING_CLAMP, DEF_SAMPLE_VOLUME, 0, 127, NULL, NULL, NULL, NULL,
      "Sound-effect and movie volume (0-127)", SETTING_NOT_RECORDED, SETTING_BEFORE_NONE},
@@ -850,6 +863,10 @@ static const T_SETTING AudioSettings[] = {
        others rather than being repeated by whichever surface writes it. */
     {"ReverseStereo", NULL, "snd_reverse_stereo", &ReverseStereo, SETTING_TRUTHY, FALSE, 0, 1, NULL, NULL,
      ApplyReverseStereo, NULL, "Swap the left and right sample channels", SETTING_NOT_RECORDED, SETTING_BEFORE_NONE},
+    /* 1997 swapped the samples alone, by their pan. The streams have none. */
+    {"ReverseStereoMusic", NULL, "snd_reverse_stereo_music", &ReverseStereoMusic, SETTING_TRUTHY, FALSE, 0, 1, NULL,
+     NULL, ApplyReverseStereoMusic, NULL, "Reverse stereo swaps the music and the movies too", SETTING_NOT_RECORDED,
+     SETTING_BEFORE(0)},
 };
 
 #define AUDIO_SETTING_COUNT ((S32)(sizeof(AudioSettings) / sizeof(AudioSettings[0])))
@@ -864,7 +881,8 @@ void ReadVolumeSettings() {
     /* The same two hooks the cvar route fires, called once the whole table is in
        rather than per row. Calling them rather than repeating their bodies is
        what stops boot and the console drifting apart. ApplyMasterVolume re-tells
-       the music paths, so it covers the jingle and CD volumes too. */
+       the music paths, so it covers the jingle and CD volumes too, and
+       ApplyReverseStereo reads both stereo settings. */
     ApplyMasterVolume(MasterVolume);
     ApplyReverseStereo(ReverseStereo);
 }
@@ -883,7 +901,7 @@ void ReadVolumeSettings() {
  * first, as the console verb does. */
 void Audio_SetReverseStereo(S32 on) {
     ReverseStereo = on;
-    InverseStereoSample(on);
+    ApplyReverseStereo(on);
 }
 
 /*--------------------------------------------------------------------------*/

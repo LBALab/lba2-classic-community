@@ -22,6 +22,7 @@
 #include "VIDEO_SOURCE.H"
 #include "INPUT.H"
 #include "MESSAGE.H"
+#include <AIL/STEREO_SWAP.H>
 #include <AIL/VIDEO_AUDIO.H>
 #include <AIL/VIDEO_AUDIO_RESAMPLE.H>
 #include <FILEIO/SAVEPNG.H>
@@ -447,6 +448,8 @@ static void PushCurrentFrameVideoAudio(smk smkObject, const int *tracksToPlay, i
             }
         }
     }
+    if (chans == 2 && Audio_ReversesStreams())
+        Stereo_Swap(mixBuf, (U32)maxSize, is16 ? 2 : 1);
     PushVideoAudio(mixBuf, (U32)maxSize);
 }
 #endif

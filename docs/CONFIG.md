@@ -78,7 +78,8 @@ lba2.cfg stores user preferences and last-save info. Read at startup, written at
 | Shadow | int | 1–3 | 3 | Overwritten by DetailLevel when leaving Options. 1=none on extras, 2=no impact shadows, 3=full |
 | AllCameras | int | 0, 1 | 1 | 0=OFF, 1=ON |
 | FollowCamera | int | 0, 1 | 0 | Auto camera (user-facing name; Enhanced Edition–style third-person follow in exterior). Config key stays `FollowCamera` for stability. 0=classic (default), 1=auto. Also reads legacy key `AutoCameraCenter` |
-| ReverseStereo | int | 0, 1 | 0 | 0=OFF, 1=ON |
+| ReverseStereo | int | 0, 1 | 0 | 0=OFF, 1=ON. Swaps the effects and the voices, as in 1997 |
+| ReverseStereoMusic | int | 0, 1 | 0 | Experimental. 1 has ReverseStereo swap the music and the movies too; on its own it does nothing. An older build keeps the key and swaps the samples alone |
 | DetailLevel | int | 0–3 | 3 | 0=min (no rain, no sea, no horizon), 1=486, 2=base Pentium, 3=max. Drives Shadow, RainEnable, MaxPolySea, FlagDrawHorizon |
 | FullScreen | int | 0, 1 | 1 | Movie size: 0=original size (videos 2x, centred), 1=fit to screen. Invalid values → 1. The pictures shown with dialogue have their own, `PictureSize` |
 | DisplayFullScreen | int | 0, 1 | 1 | 0=windowed display, 1=fullscreen display. Invalid values → 0 |
@@ -170,6 +171,7 @@ the default over it. The console's `key` command takes the same names.
 | Shadow | Shadow quality (1–3) | ReadConfigFile / WriteConfigFile | Options → Detail |
 | AllCameras | Scenario cameras ON/OFF | ReadConfigFile / WriteConfigFile | Options |
 | ReverseStereo | Stereo invert | ReadVolumeSettings / WriteVolumeSettings | Options, cvar `snd_reverse_stereo` |
+| ReverseStereoMusic | Stereo invert for the music and the movies | ReadVolumeSettings / WriteVolumeSettings | More options, cvar `snd_reverse_stereo_music` |
 | DetailLevel | Graphics detail (0–3) | ReadConfigFile / WriteConfigFile | Options |
 | FullScreen | Video playback size | ReadConfigFile / WriteConfigFile | Options → Advanced options |
 | DisplayFullScreen | Window/display fullscreen toggle | ReadConfigFile / WriteConfigFile | Options → Advanced options |

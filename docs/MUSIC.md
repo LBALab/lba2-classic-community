@@ -215,7 +215,7 @@ One consequence worth knowing:
 
 ## Testing
 
-The music state machine and stream lifecycle are host-tested. Three targets under `tests/music/`:
+The music state machine and stream lifecycle are host-tested. Four targets under `tests/music/`:
 
 - **`test_music_pause_resume.cpp`** compiles the real `MUSIC.CPP` against a spy AIL
   backend (records ordered calls; a small model of "what is playing" that the test
@@ -239,7 +239,10 @@ The music state machine and stream lifecycle are host-tested. Three targets unde
   `tests/music/fixtures/chirp-3s.ogg` instead, a different rising tone on each
   channel, since silence would only prove the length. CD audio is read for real from a
   generated two-track bin+cue: byte-exact PCM in both byte orders, and a resume that
-  lands mid-sector.
+  lands mid-sector. Reversed, each kind of track is its own PCM with left and right
+  exchanged, a change mid-track keeps every frame, and a mono track is untouched.
+- **`test_stereo_swap.cpp`** unit-tests the pure `STEREO_SWAP.H` exchange: each
+  sample size, twice over, and a buffer that ends inside a frame.
 
 The producer tests also check reduced queue queries while paused, prompt cancellation of a full-queue wait over repeated stop/start cycles, a queue that never holds more than 64 KiB, and byte-exact PCM across a complete WAV, OGG and CD track.
 
