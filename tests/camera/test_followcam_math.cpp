@@ -407,6 +407,46 @@ static void test_easing_a_pan_back_takes_the_short_way(void) {
     ASSERT_EQ_INT(106, travelled);
 }
 
+/* The ground walked until cam_world_return, at `setting`, has a pan within `left` units. */
+static S32 world_return_ground(S32 pan, S32 left, S32 setting) {
+    S32 carry = 0;
+    S32 ground = 0;
+
+    while (pan > left && ground < 1000000) {
+        pan -= FollowCamEaseStepMs(pan, 4, setting, FOLLOW_CAM_WORLD_RETURN_MIN_RATE(setting), &carry);
+        ground += 4;
+    }
+    return ground;
+}
+
+/* cam_world_return over its range: every value brings the camera back by the default's curve,
+ * over as many times the ground as the value is the default's. With one slowest rate for them
+ * all, a quarter turn takes the same ground at every value above about 5700. */
+static void test_world_return_stretches_one_curve(void) {
+    static const S32 settings[] = {100, 300, 1400, 2800, 5700, 10000, FOLLOW_CAM_WORLD_RETURN_MAX};
+    static const S32 shares[] = {50, 10, 5, 0}; /* hundredths of the pan still to go */
+    S32 pan, i, s;
+    S32 bad = 0;
+
+    for (pan = 1024; pan <= 2048; pan += 1024) {
+        for (s = 0; s < (S32)(sizeof(shares) / sizeof(shares[0])); s++) {
+            S32 left = pan * shares[s] / 100;
+            S32 usual = world_return_ground(pan, left, FOLLOW_CAM_WORLD_RETURN_DEFAULT);
+
+            for (i = 0; i < (S32)(sizeof(settings) / sizeof(settings[0])); i++) {
+                S32 want = (S32)((S64)usual * settings[i] / FOLLOW_CAM_WORLD_RETURN_DEFAULT);
+                S32 got = world_return_ground(pan, left, settings[i]);
+                /* Two updates, or a twentieth: the rate is a whole number, 6 for 6.3 at the top. */
+                S32 slack = (want / 20 > 8) ? want / 20 : 8;
+
+                if (got < want - slack || got > want + slack)
+                    bad++;
+            }
+        }
+    }
+    ASSERT_EQ_INT(0, bad);
+}
+
 /* The pitch is the same ease on a value that does not wrap. Over the whole range a shot can
  * author, it must reach the pitch it was lent at and never pass it. */
 static void test_easing_a_pitch_back_lands_exactly_and_never_overshoots(void) {
@@ -607,6 +647,7 @@ int main(void) {
     RUN_TEST(test_a_zero_divisor_is_survivable);
     RUN_TEST(test_easing_a_pan_back_lands_exactly_from_everywhere);
     RUN_TEST(test_easing_a_pan_back_takes_the_short_way);
+    RUN_TEST(test_world_return_stretches_one_curve);
     RUN_TEST(test_easing_a_pitch_back_lands_exactly_and_never_overshoots);
     RUN_TEST(test_timed_ease_takes_the_same_time_at_any_frame_rate);
     RUN_TEST(test_timed_ease_lands_exactly_and_never_overshoots);
