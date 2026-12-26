@@ -8,6 +8,7 @@
 #include "SETTINGS.H"
 #include "INPUT.H"
 #include <SYSTEM/KEYBOARD_KEYS.H>
+#include <SYSTEM/MOUSE.H>
 #include <SYSTEM/DEFFILE.H>
 #include <SYSTEM/LOG.H>
 #include <math.h>
@@ -38,11 +39,13 @@ S32 FollowCamHoldAngle = FOLLOW_CAM_HOLD_ANGLE_DEFAULT;
 S32 FollowCamZoneReturn = FOLLOW_CAM_ZONE_RETURN_DEFAULT;
 S32 FollowCamZoneAnchor = FOLLOW_CAM_ZONE_ANCHOR_DEFAULT;
 S32 FollowCamZoneHeight = FOLLOW_CAM_ZONE_HEIGHT_DEFAULT;
+S32 FollowCamZoneRelease = FOLLOW_CAM_ZONE_RELEASE_DEFAULT;
 S32 FollowCamWorldAnchor = FOLLOW_CAM_WORLD_ANCHOR_DEFAULT;
 S32 FollowCamWorldReturn = FOLLOW_CAM_WORLD_RETURN_DEFAULT;
 S32 FollowCamEaseMs = FOLLOW_CAM_EASE_MS_DEFAULT;
 S32 FollowCamTargetMs = FOLLOW_CAM_TARGET_MS_DEFAULT;
 S32 FollowCamShotBlendMs = FOLLOW_CAM_SHOT_BLEND_MS_DEFAULT;
+S32 FollowCamCenterBlendMs = FOLLOW_CAM_CENTER_BLEND_MS_DEFAULT;
 
 /* Console `camtrace`. */
 S32 DbgCamTrace = 0;
@@ -150,8 +153,9 @@ static S32 FollowCamShotBeta = 0;       /* the shot's authored world yaw */
 static S32 FollowCamWasIndoors = FALSE; /* the last simulated frame was in an interior */
 static S32 FollowCamWasCinema = FALSE;  /* the last simulated frame was in a cutscene */
 
-/* cam_shot_blend_ms. The view the frame last showed (FollowCamSetView), and the
- * blend from it that a shot taking the view, or giving it back, starts. */
+/* The view the frame last showed (FollowCamSetView), and the blend from it that a
+ * shot taking the view, or giving it back, starts (cam_shot_blend_ms), or Center
+ * camera (cam_center_blend_ms). */
 typedef struct {
     S32 X, Y, Z; /* look-at point */
     S32 Alpha, Beta, Gamma;
@@ -162,7 +166,10 @@ static S32 FollowCamShownCube = -1;
 static S32 FollowCamShownLive = FALSE;   /* FollowCamShown is the Auto camera's, outdoors, with nothing else having had the view since */
 static S32 FollowCamCutThisStep = FALSE; /* the view was put somewhere with a cut in this simulation step */
 static S32 FollowCamShotHadView = FALSE; /* a shot was applied and the update has not run since */
+static S32 FollowCamCentered = 0;        /* how long a blend Center camera is to have, ms, and the update has not run since; 0 = none */
+static U32 FollowCamCenteredFrame = 0;   /* FollowCamFrame when Center camera was last asked for */
 static T_FOLLOW_CAM_VIEW FollowCamBlendFrom;
+static S32 FollowCamBlendTurned = 0; /* the yaw from there to the camera's own, on the side the blend goes round */
 static S32 FollowCamBlendOn = FALSE;
 static U32 FollowCamBlendStart = 0; /* TimerRefHR */
 static S32 FollowCamBlendDur = 0;
@@ -180,7 +187,7 @@ static S32 FollowCamOwnAlpha = -1;
 static S32 FollowCamAnchorHeroBeta = 0;
 static S32 FollowCamWorldReturnCarry = 0; /* thousandths of a unit the return has earned and not yet moved */
 
-/* cam_shot_blend_ms. Whether a blend may be shown at all: the Auto camera has
+/* Whether a blend may be shown at all: the Auto camera has
  * the view outdoors. A cutscene sets the camera it means, and so does the
  * classic camera. */
 static S32 FollowCamBlendApplies(void) {
@@ -345,32 +352,39 @@ static void FollowCamShownView(T_FOLLOW_CAM_VIEW *v) {
     v->Y = FollowCamBlendValue(FollowCamBlendFrom.Y, v->Y, w);
     v->Z = FollowCamBlendValue(FollowCamBlendFrom.Z, v->Z, w);
     v->Alpha = FollowCamBlendValue(FollowCamBlendFrom.Alpha, v->Alpha, w);
-    v->Beta = FollowCamBlendAngle(FollowCamBlendFrom.Beta, v->Beta, w);
+    FollowCamBlendTurned = FollowCamBlendTurn(FollowCamBlendFrom.Beta, v->Beta, FollowCamBlendTurned);
+    v->Beta = (FollowCamBlendFrom.Beta + FollowCamBlendValue(0, FollowCamBlendTurned, w)) & 4095;
     v->Gamma = FollowCamBlendAngle(FollowCamBlendFrom.Gamma, v->Gamma, w);
     v->Dist = FollowCamBlendValue(FollowCamBlendFrom.Dist, v->Dist, w);
 }
 
-/* A shot has just taken the view, or given it back: start a blend from what the
- * frame last showed. Only when that was the Auto camera's view of this scene,
- * shown with no cut since. A scene change, a building, a cutscene, Center
- * camera and the other recentres are cuts already, and a blend from the view
- * before one of them would sweep across the cut instead of hiding a jump. */
-static void FollowCamBlendFromShown(void) {
-    if (FollowCamShotBlendMs <= 0 OR !FollowCamBlendApplies() OR !FollowCamShownLive OR FollowCamShownCube != NumCube OR FollowCamCutThisStep) {
-        FollowCamBlendOn = FALSE;
+/* Whether a blend over `ms` may start from what the frame last showed. Only when
+ * that was the Auto camera's view of this scene, shown with no cut since. A scene
+ * change, a building, a cutscene and the recentres nobody asked for are cuts
+ * already, and a blend from the view before one of them would sweep across the
+ * cut instead of hiding a jump. */
+static S32 FollowCamBlendable(S32 ms) {
+    return ms > 0 AND FollowCamBlendApplies() AND FollowCamShownLive AND FollowCamShownCube == NumCube AND !FollowCamCutThisStep;
+}
+
+/* A shot has just taken the view, or given it back, or Center camera has moved
+ * it: start a blend over `ms` from what the frame last showed. */
+static void FollowCamBlendFromShown(S32 ms) {
+    FollowCamBlendOn = FollowCamBlendable(ms);
+    if (!FollowCamBlendOn)
         return;
-    }
 
     FollowCamBlendFrom = FollowCamShown;
     FollowCamBlendStart = TimerRefHR;
-    FollowCamBlendDur = FollowCamShotBlendMs;
-    FollowCamBlendOn = TRUE;
+    FollowCamBlendDur = ms;
+    FollowCamBlendTurned = 0;
 }
 
 /* The camera was put somewhere on purpose: no blend runs across it. */
 static void FollowCamBlendCut(void) {
     FollowCamBlendOn = FALSE;
     FollowCamShotHadView = FALSE;
+    FollowCamCentered = 0;
     FollowCamCutThisStep = TRUE;
 }
 
@@ -401,10 +415,11 @@ static void FollowCamBlendCut(void) {
  * point trails the spot ahead of the hero, in world units along the ground
  * (always 0 with cam_target_ms 0, and on a frame the update did not run).
  * `vx` `vy` `vz` are the look-at point. `blend` is the milliseconds left of a
- * blend into or out of a scripted shot (0 when none runs, always 0 with
- * cam_shot_blend_ms 0), and `sbeta` `salpha` `sdist` `sx` `sy` `sz` are the view
- * the frame shows, which differs from the ones before only while one runs; the
- * shown pitch includes `obs`. `fobj` is the object the camera follows (0 is
+ * blend into or out of a scripted shot (never with cam_shot_blend_ms 0) or on
+ * Center camera (never with cam_center_blend_ms 0), 0 when none runs, and
+ * `sbeta` `salpha` `sdist` `sx` `sy` `sz` are the view the frame shows, which
+ * differs from the ones before only while one runs; the shown pitch includes
+ * `obs`. `fobj` is the object the camera follows (0 is
  * the hero; a script's CAM_FOLLOW changes it), `auto` is 1 on a frame the Auto
  * camera's update ran, and `hxh` `hzh` are the hero's own position, which differ
  * from `hxw` `hzw` while the camera follows something else. A `[cam] follow`
@@ -758,11 +773,13 @@ void UpdateFollowCameraExt(void) {
 
     /* The first update since a shot was applied: the Auto camera takes the view
      * back, from a shot that held it while the hero stood in its box, or from
-     * one that fired once on the step before. */
-    if (FollowCamShotHadView) {
-        FollowCamShotHadView = FALSE;
-        FollowCamBlendFromShown();
-    }
+     * one that fired once on the step before. Or the first since Center camera. */
+    if (FollowCamShotHadView)
+        FollowCamBlendFromShown(FollowCamShotBlendMs);
+    else if (FollowCamCentered)
+        FollowCamBlendFromShown(FollowCamCentered);
+    FollowCamShotHadView = FALSE;
+    FollowCamCentered = 0;
 
     /* First-frame init: sync to current camera state.
                      * FollowCamTargetBeta defaults to 0 but BetaCam starts ~2048
@@ -1289,6 +1306,77 @@ void FollowCamResetToView(void) {
     FollowCamObstructSettle();
 }
 
+S32 FollowCamCanRelease(void) {
+    return FollowCamZoneRelease AND FollowCamBlendApplies() AND FollowCamInShotBox;
+}
+
+S32 FollowCamShotReleased(S32 flags) {
+    return FollowCamZoneRelease AND FollowCamBlendApplies() AND(flags & ZONE_ACTIVE) AND(flags & ZONE_RELEASED);
+}
+
+/* Every shot that has fired and whose box he is still in gives the view back, and
+ * the Auto camera has it from here on. */
+static void FollowCamReleaseShot(void) {
+    T_ZONE *ptrz = ListZone;
+    S32 n;
+
+    for (n = 0; n < NbZones; n++, ptrz++) {
+        if (ptrz->Type == 1 AND(ptrz->Info7 & ZONE_ACTIVE))
+            ptrz->Info7 |= ZONE_RELEASED;
+    }
+    CameraZone = FALSE;
+    FollowCamInShotBox = FALSE;
+
+    /* What the mouse did while the shot had the view moved nothing. Left to add
+     * up, it would turn the camera away on the first update. */
+    ManageMouse();
+    ConsumeMouseWheelY();
+}
+
+void FollowCamCenterView(S32 zoom) {
+    T_FOLLOW_CAM_VIEW onScreen = FollowCamShown;
+    /* The mouse's button asks again on every step it is down: that is one blend,
+     * which goes on, and not one started over on each. Nor does it release a shot
+     * he only walks into with the button down. */
+    S32 held = (FollowCamFrame - FollowCamCenteredFrame <= 1);
+    S32 goesOn = held AND FollowCamBlendOn;
+    S32 release = !held AND FollowCamCanRelease();
+    S32 ms = held ? FollowCamCentered : FollowCamCenterBlendMs;
+
+    FollowCamCenteredFrame = FollowCamFrame;
+    if (release) {
+        FollowCamReleaseShot();
+        /* A shot glides out, whether or not Center camera is a cut elsewhere. */
+        if (ms <= 0)
+            ms = FollowCamShotBlendMs;
+    } else if (CameraZone) {
+        return;
+    }
+    if (!FollowCamBlendable(ms))
+        ms = 0;
+
+    CameraCenter(1);
+    if (zoom)
+        FollowCamResetToView();
+    if (release)
+        FollowCamPrevAlphaCam = -1; /* have the update run if nothing else asks for one: the distance is the classic preset here */
+
+    if (!goesOn AND ms <= 0)
+        return;
+
+    /* That was a cut, and it has noted the new view as the one shown. No frame
+     * has drawn it: the view on screen is still the one from before, for the
+     * blend and for a shot that takes the view later in this step.
+     *
+     * The blend itself starts on the update. The key is read between two
+     * simulation steps, on the frame's clock, which may be ahead of the step's:
+     * a blend started on it would be over before it began. */
+    FollowCamShown = onScreen;
+    FollowCamCutThisStep = FALSE;
+    FollowCamBlendOn = goesOn;
+    FollowCamCentered = ms;
+}
+
 void FollowCamNoteHidden(S32 what) {
     if (what > FollowCamHiddenSeen)
         FollowCamHiddenSeen = what;
@@ -1364,7 +1452,7 @@ void FollowCamApplyShownView(void) {
 }
 
 void FollowCamShotTookView(void) {
-    FollowCamBlendFromShown();
+    FollowCamBlendFromShown(FollowCamShotBlendMs);
     FollowCamShotHadView = TRUE;
 }
 
@@ -2033,6 +2121,9 @@ static const T_SETTING FollowCamSettings[] = {
     {"FollowCamZoneHeight", NULL, "cam_zone_height", &FollowCamZoneHeight, SETTING_TRUTHY,
      FOLLOW_CAM_ZONE_HEIGHT_DEFAULT, 0, 1, NULL, NULL, NULL, NULL,
      "Auto cam: keep a scripted shot's eye off the ground (aim higher; raise the pitch over a hill)", SETTING_RECORDED, SETTING_BEFORE(0)},
+    {"FollowCamZoneRelease", NULL, "cam_zone_release", &FollowCamZoneRelease, SETTING_TRUTHY,
+     FOLLOW_CAM_ZONE_RELEASE_DEFAULT, 0, 1, NULL, NULL, NULL, NULL,
+     "Auto cam: Center camera takes the view back from a scripted shot until the hero leaves its box", SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
     {"FollowCamWorldAnchor", NULL, "cam_world_anchor", &FollowCamWorldAnchor, SETTING_TRUTHY,
      FOLLOW_CAM_WORLD_ANCHOR_DEFAULT, 0, 1, NULL, NULL, NULL, NULL,
      "Auto cam: hold the camera's world direction while the hero turns (off = it turns with him)", SETTING_RECORDED, SETTING_BEFORE(0)},
@@ -2048,6 +2139,9 @@ static const T_SETTING FollowCamSettings[] = {
     {"FollowCamShotBlendMs", NULL, "cam_shot_blend_ms", &FollowCamShotBlendMs, SETTING_CLAMP,
      FOLLOW_CAM_SHOT_BLEND_MS_DEFAULT, 0, FOLLOW_CAM_SHOT_BLEND_MS_MAX, NULL, NULL, NULL, NULL,
      "Auto cam and interior follow: blend into and out of a scripted shot or camera zone over this many ms (0 = cut)", SETTING_RECORDED, SETTING_BEFORE(0)},
+    {"FollowCamCenterBlendMs", NULL, "cam_center_blend_ms", &FollowCamCenterBlendMs, SETTING_CLAMP,
+     FOLLOW_CAM_CENTER_BLEND_MS_DEFAULT, 0, FOLLOW_CAM_SHOT_BLEND_MS_MAX, NULL, NULL, NULL, NULL,
+     "Auto cam: glide behind the hero over this many ms on Center camera (0 = cut)", SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
     /* cvar only, and it must stay that way. FollowCamera's cfg row lives in
        CONFIG_FILE.CPP's table, which reads it with the legacy AutoCameraCenter
        fallback and its own rule; giving this row a key would read the same

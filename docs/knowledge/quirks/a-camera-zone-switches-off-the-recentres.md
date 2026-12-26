@@ -58,7 +58,7 @@ At `as_of` the hidden-hero recentre also waits for a blend into or out of a shot
 
 - **An authored shot that hides the hero is deliberate.** Without the test, a shot framed past a wall would be recentred away on its first frame. A change that suppresses a zone, as `cam_zone_skip` does for a steering player, loses the exemption with the angle: the recentre fires where the shot used to cover the spot.
 - **It is why the Auto camera does nothing on the frame a shot fires.** The update sits inside the same test, so the zone's writes reach the screen untouched on that frame, and a later behaviour that needs to know a shot fired has to be told (`FollowCamShotTookView`), since the update cannot see it.
-- **Center camera does nothing under a shot.** A player pressing Enter in a forced zone gets no response; that is the original's, not a dropped key.
+- **Center camera does nothing under a shot.** A player pressing Enter in a forced zone gets no response; that is the original's, not a dropped key. With `cam_zone_release` on, which it is not as shipped, the Auto camera answers it by taking the view back until the hero leaves the box.
 
 # What it does not tell you
 

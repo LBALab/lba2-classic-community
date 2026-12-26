@@ -289,4 +289,20 @@ static inline S32 FollowCamBlendAngle(S32 from, S32 to, S32 weight) {
     return (from + (S32)((S64)FollowCamAngleDiff(to & 4095, from & 4095) * weight / 1000)) & 4095;
 }
 
+/* How far a blend that started at `from` has to turn to reach `to`, for a `to`
+ * that keeps moving. The shortest way round at first, with `turned` 0; from then
+ * on the side it has taken, `turned` being what this last came to. Half a turn
+ * from the start the shortest way changes sides, and a view part of the way there
+ * would jump by that part of a whole turn: with the camera in front of the hero,
+ * his slightest turn is enough. */
+static inline S32 FollowCamBlendTurn(S32 from, S32 to, S32 turned) {
+    S32 d = FollowCamAngleDiff(to & 4095, from & 4095);
+
+    while (d - turned > 2048)
+        d -= 4096;
+    while (d - turned < -2048)
+        d += 4096;
+    return d;
+}
+
 #endif /* FOLLOWCAM_MATH_H */

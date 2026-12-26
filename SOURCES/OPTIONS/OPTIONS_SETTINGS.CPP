@@ -139,6 +139,7 @@ static const RowDef kRowDefs[] = {
     {"cam_ease_ms", TUNING_NUMBER, 50, {NULL}, false, NULL},
     {"cam_target_ms", TUNING_NUMBER, 50, {NULL}, false, NULL},
     {"cam_shot_blend_ms", TUNING_NUMBER, 50, {NULL}, false, NULL},
+    {"cam_center_blend_ms", TUNING_NUMBER, 50, {NULL}, false, NULL},
     {"mouse_confine", TUNING_CHOICE, 1, {"Never", "Fullscreen", "Always"}, false, NULL},
     {"cam_mouse_drag", TUNING_CHOICE, 1, {"Free orbit", "Right-drag"}, false, NULL},
     {"cam_glide", TUNING_NUMBER, 5, {NULL}, false, NULL},
@@ -259,11 +260,13 @@ static const Field kFields[] = {
     {"FollowCamZoneReturn",           RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.13.0"},
     {"FollowCamZoneAnchor",           RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.13.0"},
     {"FollowCamZoneHeight",           RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.14.0"},
+    {"FollowCamZoneRelease",          RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.14.0"},
     {"FollowCamWorldAnchor",          RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.13.0"},
     {"FollowCamWorldReturn",          RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.13.0"},
     {"FollowCamEaseMs",               RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.13.0"},
     {"FollowCamTargetMs",             RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.13.0"},
     {"FollowCamShotBlendMs",          RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.13.0"},
+    {"FollowCamCenterBlendMs",        RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.14.0"},
     // How the mouse and the right stick move the Auto camera: the player's feel, which no
     // preset sets.
     {"MouseCamera",                   RING_SHELL,        ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.12.0"},

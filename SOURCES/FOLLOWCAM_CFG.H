@@ -154,6 +154,12 @@
 #define FOLLOW_CAM_RETURN_YAW_MIN_STEP 3   /* minimum AddBetaCam step per frame of the return (units) */
 #define FOLLOW_CAM_RETURN_PITCH_MIN_STEP 1 /* minimum AlphaCam step per frame of the return (units) */
 
+/* cam_zone_release: Center camera inside a scripted shot's box. Off, a shot that
+ * holds the view does not answer it. On, the shot gives the view back, behind the
+ * hero, and leaves it there until he goes out of its box and comes in again.
+ * cvar cam_zone_release. */
+#define FOLLOW_CAM_ZONE_RELEASE_DEFAULT 0
+
 /* cam_shot_blend_ms: a shot taking the view from the Auto camera, and the Auto
  * camera taking it back, is a cut of every camera parameter at once: the look-at
  * point, the distance, the yaw and the pitch. With this above 0 the frame shows
@@ -167,6 +173,12 @@
  * runs), up to 1.5 s. Measured in play: hand-overs of 60 to 340 pixels, all in 600 ms before. */
 #define FOLLOW_CAM_ISO_GLIDE_MS_PER_PX 6
 #define FOLLOW_CAM_ISO_GLIDE_MAX_MS 1500
+
+/* cam_center_blend_ms: Center camera puts every camera parameter behind the hero
+ * at once, as a shot does. With this above 0 the frame blends there from the view on
+ * screen over this many milliseconds, by the same blend as a shot's. A length of
+ * its own, since a player who asks for the view waits for it. 0 is the cut. */
+#define FOLLOW_CAM_CENTER_BLEND_MS_DEFAULT 0
 
 /* Elevation (AlphaCam) — applies when Auto camera (FollowCamera) is on -----*/
 #define FOLLOW_CAM_ALPHA_MIN 150 /* minimum elevation angle */

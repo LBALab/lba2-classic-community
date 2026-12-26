@@ -38,6 +38,7 @@ extern S32 GfxDitherShading;
 
 #include <SVGA/SCREEN.H>
 #include <SYSTEM/KEYBOARD_KEYS.H>
+#include <SYSTEM/MOUSE.H>
 #include "FOLLOWCAM.H"
 #include "FOLLOWCAM_CFG.H"  /* the *_DEFAULT tunables, read and written by the cfg below */
 #include "FOLLOWCAM_MATH.H" /* FollowCamIsoStep: one frame of the interior follow */
@@ -1589,7 +1590,8 @@ restartloop:
 
             if (Input & I_RETURN) /* recentre sur perso */
             {
-                if (!CameraZone /* si pas camera forcée */
+                if ((!CameraZone /* si pas camera forcée */
+                         OR FollowCamCanRelease())
                         AND !CinemaMode) {
                     SaveTimer();
 
@@ -1599,13 +1601,13 @@ restartloop:
                     StartYCube = ((ListObjet[NumObjFollow].Obj.Y + SIZE_BRICK_Y) / SIZE_BRICK_Y);
                     StartZCube = (ListObjet[NumObjFollow].Obj.Z + Z0) / SIZE_BRICK_XZ;
 
-                    CameraCenter(1);
-                    FirstTime = AFF_ALL_FLIP;
-
-                    /* Re-sync follow camera state so it continues
-                     * smoothly from the reset position. */
+                    /* With the Auto camera on, its own state is re-synced
+                     * as well, so it continues from the reset position. */
                     if (FollowCamera)
-                        FollowCamResetToView();
+                        FollowCamCenterView(TRUE);
+                    else
+                        CameraCenter(1);
+                    FirstTime = AFF_ALL_FLIP;
 
                     RestoreTimer();
 
@@ -1968,6 +1970,13 @@ restartloop:
         if (CinemaMode OR !FollowCamera)
             FollowCamForgetLoan();
 
+        /* The mouse's Center camera button, while a shot holds the view.
+         * GereExtKeys reads it otherwise, and is not called then. */
+        if (CameraZone AND FlagMouseCamera AND(Click & 4) AND FollowCamCanRelease()) {
+            FollowCamCenterView(FALSE);
+            FirstTime = AFF_ALL_FLIP;
+        }
+
         if (!CameraZone) {
             if (!CinemaMode) {
                 // AlphaCam (touches '+' et '-' *)
@@ -2009,8 +2018,8 @@ restartloop:
 
         FollowCamTrace();
 
-        /* A blend into or out of a scripted shot moves the view whether or not
-         * anything else does, so the terrain is drawn again on every frame of
+        /* A blend (a scripted shot's, or Center camera's) moves the view whether
+         * or not anything else does, so the terrain is drawn again on every frame of
          * it. */
         if (FollowCamBlending()) {
             FirstTime = AFF_ALL_FLIP;

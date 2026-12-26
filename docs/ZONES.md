@@ -32,6 +32,10 @@ anything at all, and for a camera zone how often.
 | `ZONE_ON` | 2 | Currently enabled. A zone without this is inert |
 | `ZONE_ACTIVE` | 4 | Has already fired. Set by the camera zone on entry, cleared on exit |
 | `ZONE_OBLIGATOIRE` | 8 | Camera zone: re-aim every frame the hero is inside, instead of once |
+| `ZONE_RELEASED` | 1 << 24 | Camera zone, the port's own, never in the scene data: Center camera took the view back from it (`cam_zone_release`). Counts only beside `ZONE_ACTIVE` |
+
+Twelve of the shipped camera zones hold leftovers in the bits above the original's
+four, `0x609D59` the highest word, which is why the port's flag is as high as it is.
 
 Roughly half the camera zones in the shipped data are not enabled: of 440 across the
 74 exterior scenes, 241 carry `ZONE_ON`.
@@ -86,7 +90,8 @@ no zone has claimed (`SOURCES/PERSO.CPP`):
 
 Leaving a shot, `cam_zone_return` eases the yaw and the pitch back to what the
 camera had before it, and `cam_shot_blend_ms` blends the view, distance and look-at
-point included, instead of cutting. [docs/CAMERA_INTERNALS.md](CAMERA_INTERNALS.md)
+point included, instead of cutting. With `cam_zone_release` on, Center camera inside the
+box takes the view back before he leaves it. [docs/CAMERA_INTERNALS.md](CAMERA_INTERNALS.md)
 has the details.
 
 What the shipped data asks for, across the 241 enabled exterior camera zones:
