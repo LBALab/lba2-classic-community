@@ -42,24 +42,38 @@ struct smk_huff16_t
 	unsigned short cache[3];
 };
 
+/**
+	Most branches from a tree's root to a leaf. The trees are built, searched and
+	freed by recursion, so this bounds the stack a damaged film can use. No film
+	comes near it: 256 values are at most 255 deep, and a 16-bit tree as deep as
+	this would have to code more data than a film can hold.
+*/
+#define SMK_TREE_DEPTH_MAX	512
+
 /*********************** 8-BIT HUFF-TREE FUNCTIONS ***********************/
 /** safe build with built-in error jump */
-#define smk_huff8_build_rec(bs,p) \
+#define smk_huff8_build_rec(bs,depth,p) \
 { \
-	if (!(p = _smk_huff8_build_rec(bs))) \
+	if (!(p = _smk_huff8_build_rec(bs, depth))) \
 	{ \
-		fprintf(stderr, "libsmacker::smk_huff8_build_rec(" #bs ", " #p ") - ERROR (file: %s, line: %lu)\n", __FILE__, (unsigned long)__LINE__); \
+		fprintf(stderr, "libsmacker::smk_huff8_build_rec(" #bs ", " #depth ", " #p ") - ERROR (file: %s, line: %lu)\n", __FILE__, (unsigned long)__LINE__); \
 		goto error; \
 	} \
 }
 /** Recursive tree-building function. */
-static struct smk_huff8_t* _smk_huff8_build_rec(struct smk_bit_t* bs)
+static struct smk_huff8_t* _smk_huff8_build_rec(struct smk_bit_t* bs, const unsigned int depth)
 {
 	struct smk_huff8_t* ret = NULL;
 	char bit;
 
 	/* sanity check - removed: bs cannot be null, because it was checked at smk_huff8_build below */
 	/* smk_assert(bs); */
+
+	if (depth > SMK_TREE_DEPTH_MAX)
+	{
+		fputs("libsmacker::_smk_huff8_build_rec(bs,depth) - ERROR: tree is too deep\n", stderr);
+		goto error;
+	}
 
 	/* Read the bit */
 	smk_bs_read_1(bs, bit);
@@ -71,10 +85,10 @@ static struct smk_huff8_t* _smk_huff8_build_rec(struct smk_bit_t* bs)
 	{
 		/* Bit set: this forms a Branch node. */
 		/* Recursively attempt to build the Left branch. */
-		smk_huff8_build_rec(bs, ret->u.child[0]);
+		smk_huff8_build_rec(bs, depth + 1, ret->u.child[0]);
 
 		/* Everything is still OK: attempt to build the Right branch. */
-		smk_huff8_build_rec(bs, ret->u.child[1]);
+		smk_huff8_build_rec(bs, depth + 1, ret->u.child[1]);
 
 		/* return branch pointer here */
 		return ret;
@@ -152,7 +166,7 @@ struct smk_huff8_t* _smk_huff8_build(struct smk_bit_t* bs)
 	}
 
 	/* Begin parsing the tree data. */
-	smk_huff8_build_rec(bs, ret);
+	smk_huff8_build_rec(bs, 0, ret);
 
 	/* huff trees end with an unset-bit */
 	smk_bs_read_1(bs, bit);
@@ -191,16 +205,16 @@ error: ;
 
 /*********************** 16-BIT HUFF-TREE FUNCTIONS ***********************/
 /* safe bigtree build with built-in error jump */
-#define smk_huff16_build_rec(bs,cache,low8,hi8,p) \
+#define smk_huff16_build_rec(bs,cache,low8,hi8,depth,p) \
 { \
-	if (!(p = _smk_huff16_build_rec(bs, cache, low8, hi8))) \
+	if (!(p = _smk_huff16_build_rec(bs, cache, low8, hi8, depth))) \
 	{ \
-		fprintf(stderr, "libsmacker::smk_huff16_build_rec(" #bs ", " #cache ", " #low8 ", " #hi8 ", " #p ") - ERROR (file: %s, line: %lu)\n", __FILE__, (unsigned long)__LINE__); \
+		fprintf(stderr, "libsmacker::smk_huff16_build_rec(" #bs ", " #cache ", " #low8 ", " #hi8 ", " #depth ", " #p ") - ERROR (file: %s, line: %lu)\n", __FILE__, (unsigned long)__LINE__); \
 		goto error; \
 	} \
 }
 /* Recursively builds a Big tree. */
-static struct smk_huff8_t* _smk_huff16_build_rec(struct smk_bit_t* bs, const unsigned short cache[3], const struct smk_huff8_t* low8, const struct smk_huff8_t* hi8)
+static struct smk_huff8_t* _smk_huff16_build_rec(struct smk_bit_t* bs, const unsigned short cache[3], const struct smk_huff8_t* low8, const struct smk_huff8_t* hi8, const unsigned int depth)
 {
 	struct smk_huff8_t* ret = NULL;
 
@@ -213,6 +227,12 @@ static struct smk_huff8_t* _smk_huff16_build_rec(struct smk_bit_t* bs, const uns
 	smk_assert(low8);
 	smk_assert(hi8); */
 
+	if (depth > SMK_TREE_DEPTH_MAX)
+	{
+		fputs("libsmacker::_smk_huff16_build_rec(bs,cache,low8,hi8,depth) - ERROR: tree is too deep\n", stderr);
+		goto error;
+	}
+
 	/* Get the first bit */
 	smk_bs_read_1(bs, bit);
 
@@ -222,10 +242,10 @@ static struct smk_huff8_t* _smk_huff16_build_rec(struct smk_bit_t* bs, const uns
 	if (bit)
 	{
 		/* Recursively attempt to build the Left branch. */
-		smk_huff16_build_rec(bs, cache, low8, hi8, ret->u.child[0]);
+		smk_huff16_build_rec(bs, cache, low8, hi8, depth + 1, ret->u.child[0]);
 
 		/* Recursively attempt to build the Left branch. */
-		smk_huff16_build_rec(bs, cache, low8, hi8, ret->u.child[1]);
+		smk_huff16_build_rec(bs, cache, low8, hi8, depth + 1, ret->u.child[1]);
 
 		/* return branch pointer here */
 		return ret;
@@ -307,11 +327,13 @@ struct smk_huff16_t* _smk_huff16_build(struct smk_bit_t* bs)
 	}
 
 	/* Finally, call recursive function to retrieve the Bigtree. */
-	smk_huff16_build_rec(bs, big->cache, low8, hi8, big->t);
+	smk_huff16_build_rec(bs, big->cache, low8, hi8, 0, big->t);
 
-	/* Done with 8-bit hufftrees, free them. */
+	/* Done with 8-bit hufftrees, free them. The error path frees them too. */
 	smk_huff8_free(hi8);
+	hi8 = NULL;
 	smk_huff8_free(low8);
+	low8 = NULL;
 
 	/* Check final end tag. */
 	smk_bs_read_1(bs, bit);
