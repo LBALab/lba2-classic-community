@@ -8,6 +8,9 @@ Heuristic: compare plausible NbPatches + patch region size after object array.
 
 Set LBA2_SAVE_DECOMPRESS to the save_decompress binary, or build:
   cmake --build build --target save_decompress
+
+--predictions compares the predicted ABI and outcome of each save with a file that
+pins them. CI does it for the bundled saves: see tests/savegame/corpus/README.md.
 """
 
 from __future__ import annotations
@@ -17,6 +20,7 @@ import glob
 import json
 import os
 import re
+import shlex
 import struct
 import subprocess
 import sys
@@ -142,12 +146,13 @@ def find_save_decompress() -> Optional[str]:
         return env
     here = os.path.dirname(os.path.abspath(__file__))
     root = os.path.normpath(os.path.join(here, ".."))
+    exe = "save_decompress.exe" if os.name == "nt" else "save_decompress"
     candidates = [
-        os.path.join(root, "build", "tools", "save_decompress"),
-        os.path.join(root, "out", "build", "linux", "tools", "save_decompress"),
-        os.path.join(root, "out", "build", "linux", "save_decompress"),
+        os.path.join(root, "build", "tools", exe),
+        os.path.join(root, "out", "build", "linux", "tools", exe),
+        os.path.join(root, "out", "build", "linux", exe),
     ]
-    candidates.extend(sorted(glob.glob(os.path.join(root, "out", "build", "*", "tools", "save_decompress"))))
+    candidates.extend(sorted(glob.glob(os.path.join(root, "out", "build", "*", "tools", exe))))
     for c in candidates:
         if _candidate_executable(c):
             return c
@@ -788,6 +793,78 @@ def print_summary(rows: List[Dict[str, Any]], *, helper: Optional[str], file=sys
     )
 
 
+def format_prediction(p: Dict[str, Any], reason: str = "") -> str:
+    if p.get("predicted_outcome") is None:
+        return f"no prediction ({reason})" if reason else "no prediction"
+    return f"abi {p.get('predicted_abi')}, {p.get('predicted_outcome')}"
+
+
+def run_predictions(pin_path: str, paths: List[str], update: bool, helper: Optional[str]) -> int:
+    """Compare what the probe says of the saves in `paths` with the predictions pinned
+    in pin_path, or write them there. A save is named by its path from pin_path's folder.
+    Returns 0, 1 on a difference, 2 when it can't compare."""
+    if helper is None:
+        print(
+            "error: save_decompress not found, and most of the saves are compressed. Build it:\n"
+            "  cmake --build build --target save_decompress\n"
+            "or set LBA2_SAVE_DECOMPRESS to it.",
+            file=sys.stderr,
+        )
+        return 2
+
+    base = os.path.dirname(os.path.abspath(pin_path))
+    found: Dict[str, Dict[str, Any]] = {}
+    reasons: Dict[str, str] = {}
+    for path in paths:
+        row = probe_one(path, do_dump=False, hex_cap=0, obj3d_abi="auto", helper=helper)
+        name = os.path.relpath(path, base).replace(os.sep, "/")
+        found[name] = {k: row.get(k) for k in ("predicted_abi", "predicted_outcome")}
+        reasons[name] = str(row.get("error") or row.get("decompress_error") or row.get("nb_objets_note") or "")
+
+    if update:
+        # One save to a line, so a diff names the save it is about.
+        lines = [f"  {json.dumps(name)}: {json.dumps(found[name])}" for name in sorted(found)]
+        with open(pin_path, "w", encoding="utf-8", newline="\n") as f:
+            f.write("{\n" + ",\n".join(lines) + "\n}\n")
+        print(f"save_probe: wrote {len(found)} predictions to {pin_path}")
+        for name in sorted(found):
+            if found[name]["predicted_outcome"] is None:
+                print(f"  {name}: {format_prediction(found[name], reasons[name])}")
+        return 0
+
+    try:
+        with open(pin_path, encoding="utf-8") as f:
+            pinned = json.load(f)
+    except (OSError, ValueError) as ex:
+        print(f"error: can't read the pinned predictions: {ex}", file=sys.stderr)
+        return 2
+
+    problems: List[str] = []
+    for name in sorted(set(found) | set(pinned)):
+        if name not in found:
+            problems.append(f"{name}: pinned as {format_prediction(pinned[name])}, but not among the saves read")
+        elif name not in pinned:
+            problems.append(f"{name}: not pinned ({format_prediction(found[name], reasons[name])})")
+        elif found[name] != pinned[name]:
+            problems.append(
+                f"{name}: {format_prediction(pinned[name])} -> {format_prediction(found[name], reasons[name])}"
+            )
+    if not problems:
+        print(f"save_probe: {len(found)} saves predicted as pinned")
+        return 0
+
+    print(f"save_probe: {len(problems)} save(s) differ from {pin_path} (pinned -> this run):", file=sys.stderr)
+    for problem in problems:
+        print(f"  {problem}", file=sys.stderr)
+    print(
+        "If you meant to change what the probe predicts, or the saves, run\n"
+        f"  {shlex.join(['python3', *sys.argv, '--update'])}\n"
+        "and commit the file with your change.",
+        file=sys.stderr,
+    )
+    return 1
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(
         description="Inspect LBA2 .lba saves: header, LZSS payload (save_decompress), NbObjets, ABI guess, optional dump.",
@@ -841,12 +918,28 @@ def main() -> int:
         nargs="+",
         help="pairs A B A B ... print side-by-side summary for each pair",
     )
+    ap.add_argument(
+        "--predictions",
+        metavar="FILE",
+        help="compare the predicted ABI and outcome of the saves in paths with those pinned in FILE; exit 1 if any differ",
+    )
+    ap.add_argument(
+        "--update",
+        action="store_true",
+        help="with --predictions: write FILE instead of comparing with it",
+    )
     args = ap.parse_args()
+    if args.predictions and not args.paths:
+        ap.error("--predictions needs the saves to compare")
+    if args.update and not args.predictions:
+        ap.error("--update needs --predictions FILE")
 
     helper = find_save_decompress()
     abi_mode = effective_obj3d_abi(args.obj3d_abi)
 
     paths = collect_paths(args.paths, args.recursive)
+    if args.predictions:
+        return run_predictions(args.predictions, paths, args.update, helper)
 
     rows = [
         probe_one(
