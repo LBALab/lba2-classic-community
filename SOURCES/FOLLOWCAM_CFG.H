@@ -162,6 +162,20 @@
  * play test. */
 #define FOLLOW_CAM_SHOT_BLEND_MS_DEFAULT 900
 #define FOLLOW_CAM_SHOT_BLEND_MS_MAX 5000
+/* On its way between two views a blend passes over ground neither of them was
+ * written for. Where a cliff would hide the hero, the pitch rises over it: by
+ * nothing at either end of the blend and by the whole rise in its middle, so
+ * both views are still met as they are. The line from the eye to him is tried at
+ * RISE_POINTS places along the blend, every RISE_STEP units of it, and the pitch
+ * by RISE_TILT at a time, no steeper than FOLLOW_CAM_OBSTRUCT_CLIMB_PITCH. No
+ * rise is over RISE_MAX, and one asked for after the start is eased in over
+ * RISE_MS. */
+#define FOLLOW_CAM_BLEND_RISE_POINTS 16
+#define FOLLOW_CAM_BLEND_RISE_STEP 256
+#define FOLLOW_CAM_BLEND_RISE_TILT 24
+#define FOLLOW_CAM_BLEND_RISE_MAX 500
+#define FOLLOW_CAM_BLEND_RISE_MS 150
+#define FOLLOW_CAM_BLEND_RISE_MIN_RATE 60 /* slowest it is eased, angle units a second */
 /* Indoors the same setting is the SHORTEST glide: a longer one gets 6 ms a pixel, so its top speed
  * is a quarter of a pixel a millisecond (4 a frame at 60 Hz, a little over the follow's while he
  * runs), up to 1.5 s. Measured in play: hand-overs of 60 to 340 pixels, all in 600 ms before. */
@@ -266,6 +280,19 @@
  * second at a time by the covered bridge. */
 #define FOLLOW_CAM_OBSTRUCT_HIDDEN_STEP 20   /* extra pitch added per frame he is still hidden (AlphaCam units) */
 #define FOLLOW_CAM_OBSTRUCT_FLOOR_REACH 2048 /* distance on either axis over which a floor is kept (world units, four bricks) */
+/* How far such a climb may go without a frame that shows him, and how steep it
+ * may make the view (70 degrees). What the boxes miss is cleared within a few
+ * steps or not at all: past that the view only ends up straight above whatever
+ * hides him. The view then goes back down, and is not raised again for an ask of
+ * the search that has just failed there, until he has walked the same distance
+ * on or the camera has turned this far. */
+#define FOLLOW_CAM_OBSTRUCT_CLIMB_MAX 160
+#define FOLLOW_CAM_OBSTRUCT_CLIMB_PITCH 800
+#define FOLLOW_CAM_OBSTRUCT_FAILED_TURN 512 /* 45 degrees */
+/* Hidden this long with nothing left for the pitch to do, the camera comes round
+ * behind him. */
+#define FOLLOW_CAM_OBSTRUCT_LOST_MS 500
+#define FOLLOW_CAM_OBSTRUCT_ROOFS_MAX 8 /* boxes over his head that are left out of the search */
 
 /* Gamepad right-stick camera ------------------------------------------------*/
 #define GAMEPAD_CAM_SENS_DEFAULT 5 /* default right-stick sensitivity (1-10 range) */
