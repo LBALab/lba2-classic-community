@@ -152,6 +152,13 @@ MENU_LABEL_CONTROLS_CAMERA	Controls and camera	Commandes et caméra	Steuerung un
 MENU_LABEL_KEYS_BUTTONS	Keys and buttons	Touches et boutons	Tasten und Knöpfe	Teclas y botones	Tasti e pulsanti	Teclas e botões
 MENU_LABEL_OUTDOORS_CAMERA	Outdoors camera	Caméra extérieure	Kamera draußen	Cámara exterior	Telecamera esterni	Câmara exterior
 MENU_LABEL_INDOORS_CAMERA	Indoors camera	Caméra intérieure	Kamera drinnen	Cámara interior	Telecamera interni	Câmara interior
+MENU_LABEL_TWINSEN	Twinsen	Twinsen	Twinsen	Twinsen	Twinsen	Twinsen
+MENU_LABEL_TWINSEN_AT	Twinsen: %s	Twinsen : %s	Twinsen: %s	Twinsen: %s	Twinsen: %s	Twinsen: %s
+MENU_LABEL_PLACE_MIDDLE	Middle	Au milieu	Mitte	Centro	Al centro	Ao centro
+MENU_LABEL_PLACE_TOP_LEFT	Top left	En haut à gauche	Oben links	Arriba a la izquierda	In alto a sinistra	Em cima à esquerda
+MENU_LABEL_PLACE_TOP_RIGHT	Top right	En haut à droite	Oben rechts	Arriba a la derecha	In alto a destra	Em cima à direita
+MENU_LABEL_PLACE_BOTTOM_LEFT	Bottom left	En bas à gauche	Unten links	Abajo a la izquierda	In basso a sinistra	Em baixo à esquerda
+MENU_LABEL_PLACE_BOTTOM_RIGHT	Bottom right	En bas à droite	Unten rechts	Abajo a la derecha	In basso a destra	Em baixo à direita
 MENU_LABEL_MOVIE_CAMERA	Movie camera	Caméra cinéma	Filmkamera	Cámara de cine	Telecamera cinema	Câmara de cinema
 MENU_LABEL_INVERT_MOUSE	Invert mouse	Inverser la souris	Maus umkehren	Invertir ratón	Inverti mouse	Inverter rato
 MENU_LABEL_MOUSE_SPEED	Mouse speed	Vitesse de la souris	Maustempo	Velocidad del ratón	Velocità mouse	Velocidade do rato

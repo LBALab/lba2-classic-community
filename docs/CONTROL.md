@@ -616,7 +616,7 @@ disturb.
 | `ui dialog <text-id> <path>` | The dialogue bubble + portrait + typewriter text for that text-id |
 | `ui menu-options <path>` | The in-game ESC menu (Volume / Language / Advanced / Controls) over the scene, shaded only in a session opened from the boot menu (below) |
 | `ui menu-advanced <path>` | The Advanced options page (movies, text, the Camera row, the More options row) |
-| `ui menu-camera <path>` | The Camera page opened from Advanced options (Outdoors, Indoors) |
+| `ui menu-camera <path>` | The Camera page opened from Advanced options (Outdoors, Indoors, and Twinsen's place while Indoors is on Auto) |
 | `ui menu-main <path>` | The boot-time main menu (Resume / New Game / Load / Options / Quit) |
 | `ui menu-main-options <path>` | Options entered from the boot main menu |
 | `ui menu-pause <path>` | The main game menu as Esc opens it in play, over the dimmed scene; the game resumes after |

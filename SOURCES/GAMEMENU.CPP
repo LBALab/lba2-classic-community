@@ -3,7 +3,8 @@
 #include "CONTROL.H" /* Control_KeyHold (AskChoice_RequestDrive) */
 #include "DIRECTORIES.H"
 #include "DISTRIB.H"
-#include "FOLLOWCAM.H" /* FollowCamera, FollowCamInterior (Camera page) */
+#include "FOLLOWCAM.H"     /* FollowCamera, FollowCamInterior (Camera page) */
+#include "FOLLOWCAM_CFG.H" /* FOLLOW_CAM_ANCHOR_* (the same page) */
 #include "INPUT.H"
 #include "ISOVIEW.H"   /* the interior view's scale, set by Init3DView */
 #include <3D/CAMERA.H> /* SetIsoScale, ISO_PX */
@@ -136,6 +137,7 @@ S32 FlagShowEndDemo = FALSE;
 #define MENU_ID_DITHER_SHADING 2121
 #define MENU_ID_PRESENT_FILTER 2122
 #define MENU_ID_MENU_SYSTEM 2123
+#define MENU_ID_CAMERA_PLACE 2124
 
 // Resolution sub-page rows occupy a reserved id range: row i carries id
 // MENU_ID_RESOLUTION_BASE + i, which BuildCustomMenuText and GereResolutionMenu
@@ -306,6 +308,7 @@ U16 AdvancedOptionMenu[] = {
 
 // Camera submenu: the outdoor camera and the indoor one, each
 // Auto or Original. Two separate switches, one page. See GereCameraMenu.
+// Twinsen's place is the indoor camera's Auto's, and CameraMenuRows leaves it out without it.
 U16 CameraMenu[] = {
     0,   // selected
     3,   // nb entries
@@ -318,7 +321,15 @@ U16 CameraMenu[] = {
     MENU_ID_FOLLOW_CAMERA,
     0,
     MENU_ID_CAMERA_INTERIOR,
+    0,
+    MENU_ID_CAMERA_PLACE,
 };
+
+static void CameraMenuRows(void) {
+    CameraMenu[1] = FollowCamInterior ? 4 : 3;
+    if (CameraMenu[0] >= CameraMenu[1])
+        CameraMenu[0] = 0;
+}
 
 U16 SavedConfirmMenu[] = {
     0,   // selected
@@ -627,6 +638,14 @@ static void BuildCustomMenuText(S32 num, char *string) {
     case MENU_ID_CAMERA_INTERIOR:
         CopyUtf8ToCp850(string, 256, GetLocalizedMenuLabel(FollowCamInterior ? MENU_LABEL_INDOORS_AUTO : MENU_LABEL_INDOORS_ORIGINAL));
         break;
+
+    case MENU_ID_CAMERA_PLACE: {
+        static const enum MenuLocalizedLabel places[] = {MENU_LABEL_PLACE_MIDDLE, MENU_LABEL_PLACE_TOP_LEFT, MENU_LABEL_PLACE_TOP_RIGHT,
+                                                         MENU_LABEL_PLACE_BOTTOM_LEFT, MENU_LABEL_PLACE_BOTTOM_RIGHT};
+        FormatUtf8ToCp850(string, 256, GetLocalizedMenuLabel(MENU_LABEL_TWINSEN_AT),
+                          GetLocalizedMenuLabel(places[FollowCamInteriorAnchor]));
+        break;
+    }
 
     case MENU_ID_CAMERA:
         CopyUtf8ToCp850(string, 256, GetLocalizedMenuLabel(MENU_LABEL_CAMERA));
@@ -3597,6 +3616,7 @@ void Camera_MainCapture(const char *path) {
     PaletteSync(PtrPalNormal);
     InitDial(0);
 
+    CameraMenuRows();
     GameMenu_RequestCapture(path);
     DoGameMenu(CameraMenu);
     GameMenu_RequestCapture(NULL);
@@ -3778,18 +3798,23 @@ S32 GereDisplayMenu(void) {
 /*══════════════════════════════════════════════════════════════════════════*/
 /*──────────────────────────────────────────────────────────────────────────*/
 
-S32 GereCameraMenu(void) {
-    S32 select;
-    S32 flag = 0;
-
+static void CameraMenuBackdrop(void) {
     CopyScreen(Screen, Log);
     BoxStaticAdd(0, 0, ModeDesiredX - 1, ModeDesiredY - 1);
 
     if (FlagShadeMenu) {
         ShadeBoxBlk(0, 0, (S32)ModeDesiredX - 1, (S32)ModeDesiredY - 1, SCREEN_SHADE_LVL);
     }
+}
+
+S32 GereCameraMenu(void) {
+    S32 select;
+    S32 flag = 0;
+
+    CameraMenuBackdrop();
 
     while (!flag) {
+        CameraMenuRows();
         select = DoGameMenu(CameraMenu);
 
         switch (select) {
@@ -3804,6 +3829,11 @@ S32 GereCameraMenu(void) {
 
         case MENU_ID_CAMERA_INTERIOR:
             FollowCamInterior ^= 1;
+            CameraMenuBackdrop(); /* a row more or less, and the page is centred: every row moves */
+            break;
+
+        case MENU_ID_CAMERA_PLACE:
+            FollowCamInteriorAnchor = (FollowCamInteriorAnchor + 1) % (FOLLOW_CAM_ANCHOR_BOTTOM_RIGHT + 1);
             break;
         }
     }

@@ -65,10 +65,12 @@ rows Keys and buttons,Outdoors camera,Indoors camera,Movie camera,Invert mouse,M
 ## right
 set cam_out=Auto
 set cam_in=Auto
+set cam_place=Top left
 set movie_cam=Off
 set mouse_invert=Up/down
 set mouse_speed=5
 cfg AllCameras: 1 -> 0
+cfg FollowCamInteriorAnchor: 0 -> 1
 cfg FollowCamera: 0 -> 1
 cfg FollowCameraInterior: 0 -> 1
 cfg MouseInvertY: 0 -> 1
@@ -77,10 +79,12 @@ cfg MouseSensitivityY: 4 -> 5
 ## left
 set cam_out=Auto
 set cam_in=Auto
+set cam_place=Bottom right
 set movie_cam=Off
 set mouse_invert=Both
 set mouse_speed=3
 cfg AllCameras: 1 -> 0
+cfg FollowCamInteriorAnchor: 0 -> 4
 cfg FollowCamera: 0 -> 1
 cfg FollowCameraInterior: 0 -> 1
 cfg MouseInvertX: 0 -> 1

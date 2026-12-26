@@ -85,6 +85,7 @@ take one name for every surface.
 |---|---|---|---|---|
 | Auto camera | Outdoors: Auto / Original | `FollowCamera` (reads the older `AutoCameraCenter`) | `cam_follow` | `FollowCamera` |
 | Interior follow | Indoors: Auto / Original | `FollowCameraInterior` | `cam_interior` | `FollowCamInterior` |
+| Interior follow's corner | Twinsen: Middle / Top left / Top right / Bottom left / Bottom right | `FollowCamInteriorAnchor` | `cam_interior_anchor` | `FollowCamInteriorAnchor` |
 | Fix retail bugs | Fix retail bugs: Yes / No / Custom | `RetailFixes` | `fix_retail` | `RetailFixes` |
 | Fix retail exploits | Fix retail exploits: Yes / No | `ExploitFixes` | `fix_exploits` | `ExploitFixes` |
 | Menu system | Menu system: Original / lba2cc | `MenuSystem` | `menu_system` | `MenuSystemChoice` (enum `MenuSystem`) |

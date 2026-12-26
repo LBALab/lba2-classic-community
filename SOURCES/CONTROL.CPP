@@ -3046,10 +3046,10 @@ static void uncarried_set(S32 i, S32 v) {
    Apart from the table above because a recording may have the five and not these. Then
    nothing is installed and the camera starts from this run's.
 
-   CAMERA_MAX of the longest numbers have to fit the 640 characters a header line is read
-   back with. */
+   CAMERA_MAX of the longest numbers have to fit the characters a header line is read back
+   with (RECORD_FORMAT.H), and a value past them is not recorded. */
 #define CAMERA_KEY "state.camera="
-#define CAMERA_MAX 48
+#define CAMERA_MAX RECFMT_CAMERA_MAX
 static S32 s_cameraSaved[CAMERA_MAX];
 static S32 s_cameraHeld = 0; /* how many of them */
 

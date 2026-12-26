@@ -27,7 +27,8 @@ RING_SAVE="$REPO/tests/savegame/corpus/saves/steam_classic_2023/Wannies fragment
 # nobody has flipped is one nobody has shown to be watched, not played. cam_follow is
 # left out because it is the switch the fixtures hold, not one they flip. cam_interior is
 # left out because it is a switch of its own, the interior camera's, and does not tune the
-# Auto camera; test_camera_interior_follow.sh covers it.
+# Auto camera, and cam_interior_anchor because it tunes that one;
+# test_camera_interior_follow.sh and test_camera_interior_anchor.sh cover them.
 RING_FLIPS=(
     cam_ease_ms=0
     cam_glide=0
@@ -69,7 +70,7 @@ RING_FLIPS=(
 ring_check_rows() {
     local have want missing extra
     have="$(ctl_headless --exec 'varlist cam_' --tick 2 --exit 2>/dev/null |
-        sed -n 's/^\[control\] *\(cam_[a-z_]*\) - .*/\1/p' | grep -vx -e cam_follow -e cam_interior | sort)"
+        sed -n 's/^\[control\] *\(cam_[a-z_]*\) - .*/\1/p' | grep -vx -e cam_follow -e cam_interior -e cam_interior_anchor | sort)"
     [ -n "$have" ] || fail "varlist cam_ listed no camera settings: cannot check the flip list"
     want="$(printf '%s\n' "${RING_FLIPS[@]}" | sed 's/=.*//' | sort)"
     missing="$(comm -23 <(printf '%s\n' "$have") <(printf '%s\n' "$want") | tr '\n' ' ')"

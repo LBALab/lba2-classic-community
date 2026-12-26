@@ -202,6 +202,27 @@
  * and 256 up, so this is two across and four up. */
 #define FOLLOW_CAM_ISO_LAG_CUT 1024
 
+/* Where the interior follow holds the hero on the picture (FollowCamInteriorAnchor): the middle, or
+ * one of four corners, so that the way he is walking has the room. Opposite corners add up to 5
+ * (FollowCamAnchorPushed). */
+#define FOLLOW_CAM_ANCHOR_MIDDLE 0
+#define FOLLOW_CAM_ANCHOR_TOP_LEFT 1
+#define FOLLOW_CAM_ANCHOR_TOP_RIGHT 2
+#define FOLLOW_CAM_ANCHOR_BOTTOM_LEFT 3
+#define FOLLOW_CAM_ANCHOR_BOTTOM_RIGHT 4
+#define FOLLOW_CAM_INTERIOR_ANCHOR_DEFAULT FOLLOW_CAM_ANCHOR_MIDDLE
+/* How far a corner is from the middle, in ten-thousandths of the picture's width and height, and it is
+ * his feet that stand there: at a quarter of the width from either side, and at 30% or 68% of the
+ * height. 480 lines are what those two are for. He is 87 pixels tall, so at 144 his head clears the 40
+ * pixels of a cutscene's bar, and at 326 his feet are clear of the dialogue box, whose top is at 342. */
+#define FOLLOW_CAM_ANCHOR_SIDE 2500
+#define FOLLOW_CAM_ANCHOR_UP 2000
+#define FOLLOW_CAM_ANCHOR_DOWN 1800
+/* The right stick's push that picks a corner, in its own units (32767 is all the way): past two thirds
+ * of its travel, where a push has a direction, and let go again under one third. */
+#define FOLLOW_CAM_ANCHOR_STICK_PUSH 21845
+#define FOLLOW_CAM_ANCHOR_STICK_LET_GO 10922
+
 /* Horizontal pan keys [ ] ---------------------------------------------------*/
 #define FOLLOW_CAM_PAN_STEP 30 /* AddBetaCam change per [ / ] key press per frame */
 

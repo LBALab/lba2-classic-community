@@ -313,6 +313,92 @@ static void test_iso_glide_length_follows_the_distance(void) {
     ASSERT_EQ_INT(0, FollowCamIsoGlideMs(300, 0, -5, 6, 1500));
 }
 
+/* The interior follow's anchors (cam_interior_anchor): each corner on its own side, and in every picture
+ * the whole of Twinsen inside it and clear of the dialogue box. He is 87 pixels tall above the point the
+ * view is on and 6 below, and 25 to each side of it, at 480 lines; the box takes the last 138 lines
+ * whatever the picture's height. */
+static void test_iso_anchors_keep_him_whole_and_off_the_dialogue(void) {
+    static const S32 sizes[][2] = {{640, 480}, {854, 480}, {960, 720}, {1280, 720}, {1920, 1080}, {3440, 1440}, {3840, 2160}};
+    S32 i, a, bad = 0;
+
+    ASSERT_EQ_INT(0, FollowCamAnchorShareX(FOLLOW_CAM_ANCHOR_MIDDLE));
+    ASSERT_EQ_INT(0, FollowCamAnchorShareY(FOLLOW_CAM_ANCHOR_MIDDLE));
+
+    for (i = 0; i < (S32)(sizeof(sizes) / sizeof(sizes[0])); i++) {
+        S32 w = sizes[i][0], h = sizes[i][1];
+
+        for (a = FOLLOW_CAM_ANCHOR_TOP_LEFT; a <= FOLLOW_CAM_ANCHOR_BOTTOM_RIGHT; a++) {
+            S32 left = (a == FOLLOW_CAM_ANCHOR_TOP_LEFT || a == FOLLOW_CAM_ANCHOR_BOTTOM_LEFT);
+            S32 top = (a == FOLLOW_CAM_ANCHOR_TOP_LEFT || a == FOLLOW_CAM_ANCHOR_TOP_RIGHT);
+            S32 x = w / 2 + FollowCamAnchorPx(FollowCamAnchorShareX(a), w);
+            S32 y = h / 2 + FollowCamAnchorPx(FollowCamAnchorShareY(a), h);
+
+            /* His side of the picture, by a good way: a sixth of it off the middle at least. */
+            if (left ? x > w / 2 - w / 6 : x < w / 2 + w / 6)
+                bad++;
+            if (top ? y > h / 2 - h / 6 : y < h / 2 + h / 6)
+                bad++;
+            if (x - 25 * h / 480 < 0 || x + 25 * h / 480 >= w)
+                bad++;
+            if (y - 87 * h / 480 < 0 || y + 6 * h / 480 >= h - 138)
+                bad++;
+        }
+    }
+    ASSERT_EQ_INT(0, bad);
+
+    /* The two sides are as far from the middle as each other, to the pixel, in an odd width too. */
+    ASSERT_EQ_INT(-FollowCamAnchorPx(FollowCamAnchorShareX(FOLLOW_CAM_ANCHOR_TOP_LEFT), 853),
+                  FollowCamAnchorPx(FollowCamAnchorShareX(FOLLOW_CAM_ANCHOR_TOP_RIGHT), 853));
+}
+
+/* Which corner a push of the right stick is for. */
+static void test_iso_anchor_stick_corners(void) {
+    ASSERT_EQ_INT(FOLLOW_CAM_ANCHOR_TOP_LEFT, FollowCamAnchorStickCorner(-20000, -20000));
+    ASSERT_EQ_INT(FOLLOW_CAM_ANCHOR_TOP_RIGHT, FollowCamAnchorStickCorner(20000, -20000));
+    ASSERT_EQ_INT(FOLLOW_CAM_ANCHOR_BOTTOM_LEFT, FollowCamAnchorStickCorner(-20000, 20000));
+    ASSERT_EQ_INT(FOLLOW_CAM_ANCHOR_BOTTOM_RIGHT, FollowCamAnchorStickCorner(20000, 20000));
+    /* The ends of the axes, which are not the same length. */
+    ASSERT_EQ_INT(FOLLOW_CAM_ANCHOR_TOP_LEFT, FollowCamAnchorStickCorner(-32768, -32768));
+    ASSERT_EQ_INT(FOLLOW_CAM_ANCHOR_BOTTOM_RIGHT, FollowCamAnchorStickCorner(32767, 32767));
+
+    /* Straight up, down or sideways is no corner, nor a thumb's width off it; well off it is one. */
+    ASSERT_EQ_INT(0, FollowCamAnchorStickCorner(32767, 0));
+    ASSERT_EQ_INT(0, FollowCamAnchorStickCorner(0, -32768));
+    ASSERT_EQ_INT(0, FollowCamAnchorStickCorner(-32768, 8000));
+    ASSERT_EQ_INT(0, FollowCamAnchorStickCorner(-8000, 32767));
+    ASSERT_EQ_INT(FOLLOW_CAM_ANCHOR_BOTTOM_LEFT, FollowCamAnchorStickCorner(-32000, 9000));
+    ASSERT_EQ_INT(FOLLOW_CAM_ANCHOR_TOP_RIGHT, FollowCamAnchorStickCorner(9000, -32000));
+
+    /* Two thirds of the way out along the diagonal picks, less does not, and at under a third the
+     * stick has been let go. Between the two a held push stays the one it was. */
+    ASSERT_EQ_INT(FOLLOW_CAM_ANCHOR_TOP_LEFT, FollowCamAnchorStickCorner(-15500, -15500));
+    ASSERT_EQ_INT(0, FollowCamAnchorStickCorner(-15400, -15400));
+    ASSERT_EQ_INT(0, FollowCamAnchorStickLetGo(-15400, -15400));
+    ASSERT_EQ_INT(0, FollowCamAnchorStickLetGo(7800, -7800));
+    ASSERT_EQ_INT(1, FollowCamAnchorStickLetGo(7700, -7700));
+    ASSERT_EQ_INT(1, FollowCamAnchorStickLetGo(0, 0));
+}
+
+/* A push goes to its corner from anywhere, but from the opposite one it goes back to the middle; two
+ * pushes the same way end where one from the middle does. */
+static void test_iso_anchor_a_push_back_gives_the_middle(void) {
+    static const S32 opposite[] = {-1, FOLLOW_CAM_ANCHOR_BOTTOM_RIGHT, FOLLOW_CAM_ANCHOR_BOTTOM_LEFT,
+                                   FOLLOW_CAM_ANCHOR_TOP_RIGHT, FOLLOW_CAM_ANCHOR_TOP_LEFT};
+    S32 at, push, bad = 0;
+
+    for (at = FOLLOW_CAM_ANCHOR_MIDDLE; at <= FOLLOW_CAM_ANCHOR_BOTTOM_RIGHT; at++) {
+        for (push = FOLLOW_CAM_ANCHOR_TOP_LEFT; push <= FOLLOW_CAM_ANCHOR_BOTTOM_RIGHT; push++) {
+            S32 want = (at == opposite[push]) ? FOLLOW_CAM_ANCHOR_MIDDLE : push;
+
+            if (FollowCamAnchorPushed(at, push) != want)
+                bad++;
+            if (FollowCamAnchorPushed(FollowCamAnchorPushed(at, push), push) != push)
+                bad++;
+        }
+    }
+    ASSERT_EQ_INT(0, bad);
+}
+
 /* A divisor of zero would be a division fault rather than a slow camera, and the console can set
  * the cvars these come from to anything. */
 /* Standing on the target is not a reason to move. Promoting a zero step to the minimum would
@@ -620,6 +706,9 @@ int main(void) {
     RUN_TEST(test_iso_pan_matches_the_projection_over_a_brick);
     RUN_TEST(test_iso_pan_is_measured_in_bricks);
     RUN_TEST(test_iso_glide_length_follows_the_distance);
+    RUN_TEST(test_iso_anchors_keep_him_whole_and_off_the_dialogue);
+    RUN_TEST(test_iso_anchor_stick_corners);
+    RUN_TEST(test_iso_anchor_a_push_back_gives_the_middle);
     TEST_SUMMARY();
     return test_failures != 0;
 }

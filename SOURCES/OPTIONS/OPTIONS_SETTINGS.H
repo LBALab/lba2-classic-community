@@ -126,6 +126,7 @@ enum {
     S_MOUSE_SPEED,
     S_STICK_INVERT,
     S_STICK_SPEED,
+    S_CAM_PLACE, // where the indoors camera's Auto holds Twinsen on the screen
     S_COUNT
 };
 
