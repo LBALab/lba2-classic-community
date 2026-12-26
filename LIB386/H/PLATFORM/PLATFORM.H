@@ -234,7 +234,7 @@ typedef struct PlatformInput {
     uint32_t (*keycode)(int32_t scancode, uint16_t modifiers);
     const char *(*scancode_name)(int32_t scancode);
     uint16_t (*modifiers)(void);
-    void (*text_input)(bool enabled);
+    void (*text_input)(bool enabled); /* for console commands: no auto-capitals or autocorrect, where the host can ask */
     void (*cursor_visible)(bool visible);
     bool (*init_gamepads)(void);
     void (*shutdown_gamepads)(void);
