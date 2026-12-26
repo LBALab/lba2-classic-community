@@ -38,6 +38,14 @@ static const T_RETAIL_SCRIPT RetailScripts[] = {
        is 1, has it for sale again on the next visit. Matched on the
        FOUND_OBJECT and the ELSE after it. */
     {36, 0, 233, RETAIL_FIX_BAZAAR_HOLOMAP, RETAIL_SCRIPT_SET_TOO, 0 /* FLAG_HOLOMAP */, 4, {46 /* LM_FOUND_OBJECT */, 0, 15 /* LM_ELSE */, 0xF1}},
+    /* #928. In the sea cave Moya takes Twinsen to (scene 113), his script (object
+       0) has a line for the first Action near her: 337 ("I didn't know about this
+       cave.") on her back, 327 off it. The Desert's texts have no 327 in any
+       language, so MESSAGE shows nothing, and the SET_VAR_CUBE 4 1 after it counts
+       the line as said. 337 is the only line the Desert's texts have for him
+       there, so he says it off her back too. Matched on the MESSAGE and the
+       SET_VAR_CUBE's opcode. */
+    {113, 0, 219, RETAIL_FIX_CAVE_LINE, RETAIL_SCRIPT_TEXT, 337, 4, {25 /* LM_MESSAGE */, 0x47, 0x01, 31 /* LM_SET_VAR_CUBE */}},
 };
 #define RETAIL_SCRIPT_COUNT ((S32)(sizeof(RetailScripts) / sizeof(RetailScripts[0])))
 
