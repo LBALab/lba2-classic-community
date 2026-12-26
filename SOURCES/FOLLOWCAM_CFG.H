@@ -130,6 +130,24 @@
 #define FOLLOW_CAM_ZONE_RETURN_DEFAULT 1
 #define FOLLOW_CAM_ZONE_ANCHOR_DEFAULT 0
 
+/* The boxes of the shots that hold the view stand over sloping ground, and in
+ * places it dips under the floor of one or rises over its top: walking on, the
+ * hero is out of the box for a moment and then in the next one, or in the same
+ * one again. There the shot on screen stays, as it does with the classic camera,
+ * while he is no more than FOLLOW_CAM_SHOT_REACH under or over such a box and no
+ * further than FOLLOW_CAM_SHOT_GAP, along the ground, from where he left the last
+ * one. Past either, and at once where he walks out of the side of a box, the Auto
+ * camera takes the view back. No shot starts this way, and the player's own camera
+ * input ends it at once.
+ *
+ * Both are from the retail outdoor scenes. The trail from the graveyard to the
+ * School of Magic (scene 61) runs up to 255 under the floors of its boxes, and the
+ * widest way across such a dip, there, is 1,498. The nearest ground under or over a
+ * box that is a place of its own, the bank beside the covered bridge of scene 97,
+ * is 458 under it at its highest. */
+#define FOLLOW_CAM_SHOT_REACH 384 /* world units up or down: one and a half brick heights */
+#define FOLLOW_CAM_SHOT_GAP 1536  /* world units along the ground: three bricks */
+
 /* cam_zone_height (on): a lent shot keeps its yaw and pitch but not
  * its look-at point or distance, so the Auto camera swings its own boom about
  * the hero's feet at the shot's pitch. A shot authored low about a raised point

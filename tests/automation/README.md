@@ -48,6 +48,7 @@ suite still passes, since CI cannot say so.
 | [test_camzone_model.sh](test_camzone_model.sh) | small | Camera zones come in two shapes, and the difference is a flag in the authored data. | - |
 | [test_camzone_return.sh](test_camzone_return.sh) | big | A scripted shot borrows the Auto camera: with cam_zone_return on, the yaw and pitch it took are given back when the hero leaves its box. | - |
 | [test_camzone_skip.sh](test_camzone_skip.sh) | medium | With cam_zone_skip on, a camera zone that only latches is left unfired while the player steers under the Auto camera; forced zones and the classic camera are unaffected. | - |
+| [test_camzone_under.sh](test_camzone_under.sh) | medium | A shot that holds the view stays on screen where the ground dips out of its box. | - |
 | [test_cinema_load.sh](test_cinema_load.sh) | small | A save made with the cutscene bars in, or part way in, loads with both of them, at any resolution. | - |
 | [test_classiccam_controls.sh](test_classiccam_controls.sh) | small | The classic camera's own controls: quarter turns, recentre, and the two view presets. | - |
 | [test_cli_contract.sh](test_cli_contract.sh) | small | The CLI contract that automation depends on (#433). | save fixture |

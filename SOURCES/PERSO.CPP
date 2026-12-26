@@ -1767,6 +1767,7 @@ restartloop:
 
         CameraZone = FALSE;
         FollowCamInShotBox = FALSE; /* like CameraZone, re-established by this frame's zone check */
+        FollowCamNearShotBox = FALSE;
 
         GereAmbiance();
         CheckNextMusic();

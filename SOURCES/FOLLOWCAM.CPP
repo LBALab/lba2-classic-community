@@ -134,6 +134,16 @@ static S32 FollowCamTargetSpotY = 0;
 static S32 FollowCamTargetSpotZ = 0;
 static S32 FollowCamTargetKnown = FALSE; /* look-at point: the three above are set */
 
+/* The shot of a zone that holds the view, which stays on screen where the hero is
+ * just under or over its box (FOLLOW_CAM_SHOT_REACH). What is kept is from the last
+ * frame he was in it. */
+S32 FollowCamNearShotBox = FALSE;  /* this frame: the followed object is that close to the box of one */
+static S32 FollowCamHeldCube = -1; /* the scene, or -1 once anything else has asked for the view */
+static S32 FollowCamHeldObj = -1;  /* the followed object, and where it was */
+static S32 FollowCamHeldX = 0;
+static S32 FollowCamHeldZ = 0;
+static S32 FollowCamHeldDist = 0; /* FollowCamBaseDist, which a zoom changes */
+
 /* A scripted shot's loan (cam_zone_return / cam_zone_anchor). The bits say what
  * is still owed: an axis drops out when it has been given back, or when the
  * player sets it by hand and so makes it theirs. RETURNING is set from the frame
@@ -185,6 +195,34 @@ static S32 FollowCamWorldReturnCarry = 0; /* thousandths of a unit the return ha
  * classic camera. */
 static S32 FollowCamBlendApplies(void) {
     return FollowCamera AND CubeMode == CUBE_EXTERIEUR AND !CinemaMode;
+}
+
+void FollowCamNoteHeldShot(void) {
+    if (!FollowCamera OR CubeMode != CUBE_EXTERIEUR)
+        return;
+
+    /* The zoom keys step from this, and in a scene that opens under a shot no
+     * update has set it yet. */
+    if (FollowCamBaseDist == 0)
+        FollowCamBaseDist = FOLLOW_CAM_INITIAL_DIST;
+
+    FollowCamHeldCube = NumCube;
+    FollowCamHeldObj = NumObjFollow;
+    FollowCamHeldX = ListObjet[NumObjFollow].Obj.X;
+    FollowCamHeldZ = ListObjet[NumObjFollow].Obj.Z;
+    FollowCamHeldDist = FollowCamBaseDist;
+}
+
+/* TRUE on a frame the shot on screen stays there with the hero out of its box: he
+ * is just under or over it, or the next one, not far from where he left it, and
+ * nobody has asked for the view since (FOLLOW_CAM_SHOT_REACH). */
+static S32 FollowCamShotStays(void) {
+    T_OBJ_3D *ptr3d = &ListObjet[NumObjFollow].Obj;
+
+    if (!FollowCamNearShotBox OR FollowCamHeldCube != NumCube OR FollowCamHeldObj != NumObjFollow OR FollowCamHeldDist != FollowCamBaseDist)
+        return FALSE;
+
+    return Distance2D(FollowCamHeldX, FollowCamHeldZ, ptr3d->X, ptr3d->Z) <= FOLLOW_CAM_SHOT_GAP;
 }
 
 /* cam_zone_height. How far above the ground under its look-at the last shot
@@ -257,7 +295,7 @@ static S32 FollowCamHeightPitchFor(S32 lx, S32 ly, S32 lz, S32 feetY, S32 alpha,
  * it reads the same at any frame rate. `cut` puts it there at once. */
 static void FollowCamHeightStep(S32 cut) {
     S32 wantLift = 0, wantPitch = 0;
-    S32 lent = FollowCamZoneHeight AND FollowCamLoan AND !CameraZone;
+    S32 lent = FollowCamZoneHeight AND FollowCamLoan AND !CameraZone AND !FollowCamShotStays();
     U32 now = TimerRefHR;
     S32 dt = (S32)(now - FollowCamHeightTime);
 
@@ -369,6 +407,7 @@ static void FollowCamBlendFromShown(void) {
 
 /* The camera was put somewhere on purpose: no blend runs across it. */
 static void FollowCamBlendCut(void) {
+    FollowCamHeldCube = -1;
     FollowCamBlendOn = FALSE;
     FollowCamShotHadView = FALSE;
     FollowCamCutThisStep = TRUE;
@@ -727,6 +766,12 @@ static void FollowCamWorldReturnStep(T_OBJ_3D *ptr3d, S32 consecutive) {
  * clearance, and the manual-override fade. Reads/writes the FollowCam* globals
  * and ListObjet[NumObjFollow]. */
 void UpdateFollowCameraExt(void) {
+    /* Before anything is read or counted: a frame the shot stays on is one the
+     * update does not run on, as in the box. */
+    if (FollowCamShotStays())
+        return;
+    FollowCamHeldCube = -1;
+
     T_OBJ_3D *ptr3d = &ListObjet[NumObjFollow].Obj;
     S32 manualPan = CheckKey(K_LBRACKET) OR CheckKey(K_RBRACKET);
     S32 heroMoving = (ptr3d->X != FollowCamPrevHeroX OR ptr3d->Z != FollowCamPrevHeroZ);
@@ -1369,6 +1414,7 @@ void FollowCamShotTookView(void) {
 }
 
 void FollowCamShotAtOnce(void) {
+    FollowCamHeldCube = -1; /* a sign's shot is over with its message */
     FollowCamBlendOn = FALSE;
 }
 
@@ -1384,6 +1430,10 @@ void FollowCamObstructSettle(void) {
 }
 
 S32 FollowCamObstructHidden(void) {
+    /* A shot that hides him out of its box does not stay: the update has to run
+     * for the view to be raised over what is in the way. */
+    FollowCamHeldCube = -1;
+
     T_OBJ_3D *ptr3d = &ListObjet[NumObjFollow].Obj;
 
     if (!FollowCamObstructOwnsSearch())
@@ -1907,6 +1957,7 @@ S32 FollowCamOwnPitch(void) {
 }
 
 void FollowCamPlayerTook(S32 yaw, S32 pitch) {
+    FollowCamHeldCube = -1;
     if (yaw)
         FollowCamLoan &= ~FOLLOW_CAM_LOAN_YAW;
     if (pitch) {

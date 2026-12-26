@@ -254,6 +254,17 @@ extern void FollowCamIsoShotTookView(void);
  * true for a single frame, however long the hero stays in the box. */
 extern S32 FollowCamInShotBox;
 
+/* Set by CheckZoneSce on a frame the followed object is in no camera zone's box
+ * but within FOLLOW_CAM_SHOT_REACH under or over that of one that holds the view
+ * (ZONE_OBLIGATOIRE), and cleared with CameraZone at the top of the frame. */
+extern S32 FollowCamNearShotBox;
+
+/* From CheckZoneSce, on each frame such a zone has the view, with the object in
+ * its box. It is the shot that stays on screen while FollowCamNearShotBox is set
+ * and the object is within FOLLOW_CAM_SHOT_GAP of there, until the player moves
+ * the camera or anything else asks for the view. */
+extern void FollowCamNoteHeldShot(void);
+
 /* The mouse and the right stick turn the camera left and right the other way. Up and down are
  * MouseCameraInvertY and GamepadCameraInvertY, C_EXTERN.H. */
 extern S32 MouseCameraInvertX;

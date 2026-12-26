@@ -145,6 +145,19 @@ A lent shot gives the Auto camera its yaw and pitch, not its look-at point or it
 
 Both ease in and out with a 130 ms time constant (`FOLLOW_CAM_ZONE_HEIGHT_EASE_MS`) and snap across a cut. The globals are untouched, so the camera's own state, `camtrace`'s `vx vy vz alpha beta dist`, is the same with the setting on or off; `sy` and `salpha` carry the change. Off, the frame is that of the build before the setting, on every row of the demo reel and the Moon route. In the demo it changes scenes 203, 208, 211 and 212; `test_camzone_height.sh` checks the beach, the Moon turn, the harbour left alone and the off path.
 
+### Where the ground leaves a shot's box
+
+A zone's box is as high as its author drew it, and outdoors the ground under it slopes. In places the ground dips under a holding zone's floor or rises over its top, and a hero who walks on is out of the box for a moment and then in the next one. On the trail from the graveyard to the School of Magic (cube 61) that happens twice, between the boxes of zones 14 and 15 and of 15 and 18: seen from above the boxes touch, but the trail runs 10 to 255 under zone 15's floor there, for up to a second of walking. The classic camera shows nothing of it, since nothing re-aims the view in between.
+
+So the Auto camera leaves the view on the shot there. `CheckZoneSce` tells it two things about the followed object: that a holding zone has the view with it in the box (`FollowCamNoteHeldShot()`), and, on a frame it is in no camera zone's box, that it is under or over the box of an enabled holding zone by no more than `FOLLOW_CAM_SHOT_REACH` (384; `FollowCamNearShotBox`, from `ZonePointUnderOrOverBox()`). While the second holds and it is no further than `FOLLOW_CAM_SHOT_GAP` (1,536) along the ground from where it was last in a box, `UpdateFollowCameraExt` returns before it reads or counts anything, so the frame is one more frame of the shot. `camtrace` shows it as `zone 0` with `auto 0`.
+
+- **Only up and down.** Out of the side of a box the view is handed back on that frame. Of 65 pairs of holding zones a hero can walk between in the retail outdoor scenes, 49 touch, and past cube 61's the narrowest gap seen from above is over 1,500 wide: no width on the ground separates a gap from an exit.
+- **It keeps, it does not fire.** The next zone's shot starts in its own box. In cube 132 the ground within reach under zone 5's floor is some 6,000 units across, and a hero who comes there from elsewhere has the Auto camera's view, as anywhere else.
+- **Anything that asks for the view ends it, until a zone holds it again:** the player's orbit, tilt, pan keys and quarter turn (`FollowCamPlayerTook()`), a zoom (`FollowCamBaseDist` is not what it was in the box), every cut (`FollowCamBlendCut()`), a sign's shot, a hero drawn hidden. The update then runs on that frame and blends out of the shot, as it does on leaving a box.
+- **No setting.** The view there is what the classic camera shows, and the hand-back itself is unchanged.
+
+`test_camzone_under.sh` compares the two cameras on that trail, frame by frame.
+
 ### Passing a latching shot over
 
 `cam_zone_skip` (cfg `FollowCamZoneSkip`, on by default): the dispatch in `CheckZoneSce` passes a latching zone over while the Auto camera is on, the hero's `Move` is `MOVE_MANUAL` and no cutscene runs. Forced zones, interiors, the classic camera and a hero a script is moving are as before. A zone passed over is not latched, so it fires if a script takes the hero over inside the box, and it still shadows the camera zones after it in the list.
@@ -332,6 +345,7 @@ The mouse and stick settings (`cam_mouse*`, `cam_stick*`, `cam_smooth`, `cam_gli
 | Camera zone dispatch    | SOURCES/OBJECT.CPP         | `SetZoneCamera`, `ZONE_ON` / `ZONE_ACTIVE` / `ZONE_OBLIGATOIRE` (COMMON.H), `AllCameras` |
 | Obstruction clearance | SOURCES/FOLLOWCAM.CPP, SOURCES/INTEXT.CPP, SOURCES/EXTFUNC.CPP, SOURCES/OBJECT.CPP | `FollowCamNeededPitch`, `FollowCamRenderExtraPitch`, `FollowCamObstructOwnsSearch`, `FollowCamObstructSettle`, `FollowCamObstructHidden`, `cam_obstruct` cvar |
 | Camera trace            | SOURCES/FOLLOWCAM.CPP      | `FollowCamTrace`, `camtrace` / `camnudge` console commands |
+| A shot kept just out of its box | SOURCES/FOLLOWCAM.CPP, SOURCES/OBJECT.CPP, SOURCES/ZONE_GEOM.H | `FollowCamNoteHeldShot`, `FollowCamNearShotBox`, `FollowCamShotStays`, `ZonePointUnderOrOverBox` |
 | A shot's loan | SOURCES/FOLLOWCAM.CPP, SOURCES/OBJECT.CPP | `FollowCamLendToShot`, `FollowCamPlayerTook`, `FollowCamForgetLoan`, `FollowCamInShotBox`, `FollowCamNoteShotAim`, `FollowCamHeightStep`, `cam_zone_return` / `cam_zone_anchor` / `cam_zone_height` cvars |
 | Blending into and out of a shot | SOURCES/FOLLOWCAM.CPP, SOURCES/OBJECT.CPP, SOURCES/INTEXT.CPP, SOURCES/EXTFUNC.CPP, SOURCES/PERSO.CPP | `FollowCamSetView`, `FollowCamShotTookView`, `FollowCamShotAtOnce`, `FollowCamBlending`, `FollowCamBlendFromShown`, `FollowCamBlendCut`, `cam_shot_blend_ms` cvar |
 | World anchor | SOURCES/FOLLOWCAM.CPP, SOURCES/EXTFUNC.CPP | `FollowCamWorldAnchorStep`, `FollowCamWorldReturnStep`, `FollowCamWorldAnchorRebase`, `cam_world_anchor` / `cam_world_return` cvars |
