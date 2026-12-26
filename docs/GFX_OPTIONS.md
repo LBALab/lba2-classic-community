@@ -4,7 +4,7 @@ Variables and locations that can be changed or exposed as options to improve gra
 
 ## Shipped options
 
-All but the exterior and interior views and the picture size are off by default, so they render exactly as before until switched on; those three are on, and `gfx_fov 0`, `gfx_iso_view 0` and `gfx_picture_size 0` give the earlier picture. Three of them have a row in the Options → Display submenu (see [MENU.md](MENU.md)); the exterior and interior views and the picture size are listed in More options (Graphics); interior render scaling is read once at startup and stays environment-only. All of them can also be set from the console or the config file.
+All but the exterior and interior views and the picture size are off by default, so they render exactly as before until switched on; those three are on, and `gfx_fov 0`, `gfx_iso_view 0` and `gfx_picture_size 0` give the earlier picture. Three of them have a row in the Options → Display submenu (see [MENU.md](MENU.md)); the exterior and interior views and the picture size and text are listed in More options (Graphics); interior render scaling is read once at startup and stays environment-only. All of them can also be set from the console or the config file.
 
 | Option | Menu row | Console | lba2.cfg | Environment | Values |
 |--------|----------|---------|----------|-------------|--------|
@@ -14,6 +14,7 @@ All but the exterior and interior views and the picture size are off by default,
 | Exterior view | (More options) | `gfx_fov` | `ExteriorFov` | (none) | 0 the fixed focal, 1 keep the 1997 vertical view |
 | Interior view | (More options) | `gfx_iso_view` | `InteriorView` | (none) | 0 the 1997 pixel scale, 1 keep the 1997 view, 2 the same in whole steps |
 | Picture size | (More options) | `gfx_picture_size` | `PictureSize` | (none) | 0 original size, 1 fit to screen |
+| Picture text | (More options) | `gfx_picture_text` | `PictureText` | (none) | 0 over the picture, 1 under it |
 
 The GPU renderers ([RENDERER.md](RENDERER.md)) have two options of their own, at the GL backend's original defaults (bilinear on; native 1×, the no-op tier). The GPU has no horizontal-only filter, so its texture filtering is a key of its own.
 
@@ -27,6 +28,8 @@ The GPU renderers ([RENDERER.md](RENDERER.md)) have two options of their own, at
 **Dithered shading** applies an ordered dither to Gouraud shade rows, which softens the 16-step banding of the original palette ramps.
 
 **Picture size** scales the 640x480 pictures shown with dialogue (the museum's cross-section of Twinsun, for one) and the slideshow's to the largest size that fits the frame, without distortion or cropping. At original size they stay a centred 640x480 box. It is apart from Movie size, which is the 1997 game's own setting and only covers movies.
+
+**Picture text**, off by default, puts the text of a script's picture under it instead of over it (#946). All 18 texts the 1997 game shows this way fill the screen from the top, over whatever the picture has there. With the setting at 1 the text goes in a box four lines high at the bottom of the frame, on black and as wide as the frame, and the picture is put in the rows above the box: fitted to them, or at its own size where Picture size says so and it fits. At 1280x720 the picture is 725x544, at 1920x1080 1205x904. In a frame 480 rows high the picture fills it pixel for pixel and would have to shrink to make room, so there the text stays over it. The texts' empty lines, there to space them over the whole screen, are left out. A long text has more pages: the 18 together have 18 over the picture and 23 under it at 1280x720, and 18 and 19 to 21, by the language, at 1920x1080. The setting is recorded for that reason.
 
 **Present filter** chooses the filter that stretches the finished frame to the window. Nearest is the original output, and it is uneven whenever the window is not a whole multiple of the resolution: 1728x1080 on a 3840x2400 display is 20/9, so a source pixel is two output pixels wide in one place and three in the next. Linear removes that by blurring everything, the HUD and text included. Pixelart keeps the inside of each pixel sharp and blends only the seam between two of them.
 
