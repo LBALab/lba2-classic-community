@@ -113,7 +113,7 @@ void Ui_Word(S32 x, S32 y, const char *s, U8 colour, S32 scale);
 #define CHIP_AND "\x1f"
 enum { CHIP_AND_GAP = 3 }; // between the two chips, a step
 // pad: the family whose button the chip names (1 Xbox, 2 PlayStation, 3 Nintendo), drawn
-// as the pad shows it (pad_icons.h); 0 for a key.
+// as the pad shows it (OPTIONS_PADICONS.H); 0 for a key.
 S32 Ui_ChipWidth(const char *key, S32 scale, int pad = 0);
 // roles: what a legend's key does, CHIP_ROLE_* for the key, or for a key of two keys the
 // first's in bits 0-1 and the second's in bits 2-3. With g_menuRoleInk the letters take the
@@ -133,7 +133,7 @@ bool Ui_IsRoleInk(U8 c);
 struct ChipBox {
     S32 x0, y0, x1, y1, scale;
     bool plain, legend;
-    int pad; // the pad family whose buttons key names, 0 for a key (pad_icons.h)
+    int pad; // the pad family whose buttons key names, 0 for a key (OPTIONS_PADICONS.H)
     char key[32];
 };
 void Ui_BeginFrame();

@@ -15,7 +15,7 @@ MENU_LABEL_TEXT_LANGUAGE	Texts: %s	Textes : %s	Texte: %s	Textos: %s	Testi: %s	Te
 MENU_LABEL_VOICE_LANGUAGE	Voices: %s	Voix : %s	Stimmen: %s	Voces: %s	Voci: %s	Voz: %s
 MENU_LABEL_DISPLAY_WINDOWED	Windowed	Fenêtré	Fenster	Ventana	Finestra	Janela
 MENU_LABEL_DISPLAY_FULLSCREEN	Fullscreen	Plein écran	Vollbild	Pantalla completa	Schermo intero	Tela cheia
-MENU_LABEL_CAMERA	Camera	Caméra	Kamera	Cámara	Telecamera	Câmera
+MENU_LABEL_CAMERA	Camera	Caméra	Kamera	Cámara	Telecamera	Câmara
 MENU_LABEL_OUTDOORS_AUTO	Outdoors: Auto	Extérieurs : Auto	Außen: Auto	Exteriores: Auto	Esterni: Auto	Exteriores: Auto
 MENU_LABEL_OUTDOORS_ORIGINAL	Outdoors: Original	Extérieurs : Originale	Außen: Original	Exteriores: Original	Esterni: Originale	Exteriores: Original
 MENU_LABEL_INDOORS_AUTO	Indoors: Auto	Intérieurs : Auto	Innen: Auto	Interiores: Auto	Interni: Auto	Interiores: Auto
@@ -162,6 +162,67 @@ MENU_LABEL_BOTH	Both	Les deux	Beide	Ambos	Entrambi	Ambos
 MENU_LABEL_STICK_SPEED	Stick speed	Vitesse du stick	Sticktempo	Velocidad del stick	Velocità stick	Velocidade do analógico
 MENU_LABEL_AUTO	Auto	Auto	Auto	Auto	Auto	Auto
 MENU_LABEL_CAMERA_ORIGINAL	camera|Original	Originale	Original	Original	Originale	Original
+
+# M6: Keys and buttons, the prototype's stand-in translations.
+MENU_LABEL_MOVEMENT	Movement	Déplacement	Bewegung	Movimiento	Movimento	Movimento
+MENU_LABEL_ACTIONS	Actions	Actions	Aktionen	Acciones	Azioni	Ações
+MENU_LABEL_BEHAVIORS	Behaviors	Comportements	Verhalten	Modos	Comportamenti	Comportamentos
+MENU_LABEL_WEAPONS	Weapons	Armes	Waffen	Armas	Armi	Armas
+MENU_LABEL_MAGIC_ITEMS	Magic and items	Magie et objets	Magie und Gegenstände	Magia y objetos	Magia e oggetti	Magia e objetos
+MENU_LABEL_MENUS	Menus	Menus	Menüs	Menús	Menu	Menus
+MENU_LABEL_FORWARD	Forward	Avancer	Vorwärts	Avanzar	Avanti	Avançar
+MENU_LABEL_BACK	Back	Reculer	Rückwärts	Retroceder	Indietro	Recuar
+MENU_LABEL_TURN_LEFT	Turn left	Virer à gauche	Links drehen	Girar izquierda	Gira a sinistra	Virar à esquerda
+MENU_LABEL_TURN_RIGHT	Turn right	Virer à droite	Rechts drehen	Girar derecha	Gira a destra	Virar à direita
+MENU_LABEL_DODGE	Dodge	Esquive	Ausweichen	Esquivar	Schivata	Esquiva
+MENU_LABEL_BEHAVIOR_ACTION	Behavior action	Action spéciale	Spezialaktion	Acción del modo	Azione speciale	Ação especial
+MENU_LABEL_TALK_SEARCH	Talk and search	Parler, fouiller	Reden, suchen	Hablar y buscar	Parla e cerca	Falar, procurar
+MENU_LABEL_USE_WEAPON	Use weapon	Utiliser l'arme	Waffe benutzen	Usar arma	Usa arma	Usar arma
+MENU_LABEL_BEHAVIOR_MENU	Behavior menu	Menu des modes	Verhaltensmenü	Menú de modos	Menu modalità	Menu de modos
+MENU_LABEL_INVENTORY	Inventory	Inventaire	Inventar	Inventario	Inventario	Inventário
+MENU_LABEL_HOLOMAP	Holomap	Holomap	Holomap	Holomapa	Holomappa	Holomapa
+MENU_LABEL_NORMAL	Normal	Normal	Normal	Normal	Normale	Normal
+MENU_LABEL_ATHLETIC	Athletic	Sportif	Sportlich	Deportista	Sportivo	Atlético
+MENU_LABEL_AGGRESSIVE	Aggressive	Agressif	Aggressiv	Agresivo	Aggressivo	Agressivo
+MENU_LABEL_DISCREET	Discreet	Discret	Diskret	Discreto	Furtivo	Discreto
+MENU_LABEL_WEAPON_1	Weapon 1	Arme 1	Waffe 1	Arma 1	Arma 1	Arma 1
+MENU_LABEL_WEAPON_2	Weapon 2	Arme 2	Waffe 2	Arma 2	Arma 2	Arma 2
+MENU_LABEL_WEAPON_3	Weapon 3	Arme 3	Waffe 3	Arma 3	Arma 3	Arma 3
+MENU_LABEL_WEAPON_4	Weapon 4	Arme 4	Waffe 4	Arma 4	Arma 4	Arma 4
+MENU_LABEL_WEAPON_5	Weapon 5	Arme 5	Waffe 5	Arma 5	Arma 5	Arma 5
+MENU_LABEL_WEAPON_6	Weapon 6	Arme 6	Waffe 6	Arma 6	Arma 6	Arma 6
+MENU_LABEL_WEAPON_7	Weapon 7	Arme 7	Waffe 7	Arma 7	Arma 7	Arma 7
+MENU_LABEL_PENGUIN	Penguin	Pingouin	Pinguin	Meca-pingüino	Pinguino	Pinguim
+MENU_LABEL_JETPACK	Jetpack	Jetpack	Jetpack	Jetpack	Jetpack	Jetpack
+MENU_LABEL_PROTECTION_SPELL	Protection spell	Sort protecteur	Schutzzauber	Escudo mágico	Scudo magico	Escudo mágico
+MENU_LABEL_LIGHTNING_SPELL	Lightning spell	Sort de foudre	Blitzzauber	Rayo mágico	Fulmine magico	Raio mágico
+MENU_LABEL_RECENTER	Recenter	Recentrer	Zentrieren	Recentrar	Ricentra	Recentrar
+MENU_LABEL_TURN_CAMERA	Turn camera	Tourner caméra	Kamera drehen	Girar cámara	Ruota visuale	Rodar câmara
+MENU_LABEL_CAMERA_UP	Camera up	Caméra haut	Kamera hoch	Cámara arriba	Telecamera su	Câmara acima
+MENU_LABEL_CAMERA_DOWN	Camera down	Caméra bas	Kamera runter	Cámara abajo	Telecamera giù	Câmara abaixo
+MENU_LABEL_PAUSE	Pause	Pause	Pause	Pausa	Pausa	Pausa
+MENU_LABEL_HELP	Help	Aide	Hilfe	Ayuda	Aiuto	Ajuda
+MENU_LABEL_KEYBOARD	Keyboard	Clavier	Tastatur	Teclado	Tastiera	Teclado
+MENU_LABEL_GAMEPAD	Gamepad	Manette	Gamepad	Mando	Controller	Comando
+MENU_LABEL_KEY_1	Key 1	Touche 1	Taste 1	Tecla 1	Tasto 1	Tecla 1
+MENU_LABEL_KEY_2	Key 2	Touche 2	Taste 2	Tecla 2	Tasto 2	Tecla 2
+MENU_LABEL_BUTTON_1	Button 1	Bouton 1	Knopf 1	Botón 1	Pulsante 1	Botão 1
+MENU_LABEL_BUTTON_2	Button 2	Bouton 2	Knopf 2	Botón 2	Pulsante 2	Botão 2
+MENU_LABEL_CLEAR	Clear	Effacer	Löschen	Borrar	Cancella	Apagar
+MENU_LABEL_DEFAULTS	Defaults	Par défaut	Standard	Por defecto	Predefiniti	Predefinições
+MENU_LABEL_CONFIRM_KEYBOARD_RESET	Confirm keyboard reset	Confirmer la réinitialisation du clavier	Tastatur zurücksetzen bestätigen	Confirmar restablecer teclado	Conferma ripristino tastiera	Confirmar reposição do teclado
+MENU_LABEL_CONFIRM_KEY_SWAP	Confirm key swap	Confirmer l'échange de touche	Tastentausch bestätigen	Confirmar cambio de tecla	Conferma scambio tasto	Confirmar troca de tecla
+MENU_LABEL_CONFIRM_BUTTON_SWAP	Confirm button swap	Confirmer l'échange de bouton	Tastentausch bestätigen	Confirmar cambio de botón	Conferma scambio pulsante	Confirmar troca de botão
+MENU_LABEL_CONFIRM_GAMEPAD_RESET	Confirm gamepad reset	Confirmer la réinitialisation de la manette	Gamepad zurücksetzen bestätigen	Confirmar restablecer mando	Conferma ripristino controller	Confirmar reposição do comando
+MENU_LABEL_NO_KEEP_MY_KEYS	No, keep my keys	Non, garder mes touches	Nein, meine Tasten behalten	No, mantener mis teclas	No, tieni i miei tasti	Não, manter as minhas teclas
+MENU_LABEL_YES_RESET_KEYS	Yes, reset keys	Oui, réinitialiser	Ja, zurücksetzen	Sí, restablecer	Sì, ripristina	Sim, repor
+MENU_LABEL_NO_KEEP_MY_BUTTONS	No, keep my buttons	Non, garder mes boutons	Nein, meine Tasten behalten	No, mantener mis botones	No, tieni i miei pulsanti	Não, manter os meus botões
+MENU_LABEL_YES_RESET_BUTTONS	Yes, reset buttons	Oui, réinitialiser	Ja, zurücksetzen	Sí, restablecer	Sì, ripristina	Sim, repor
+MENU_LABEL_NO_KEEP_IT_ON	No, keep it on %s	Non, laisser à %s	Nein, bei %s lassen	No, dejar en %s	No, lascialo a %s	Não, deixar em %s
+MENU_LABEL_YES_GETS	Yes, %s gets %s	Oui, %s prend %s	Ja, %s nimmt %s	Sí, %s pasa a %s	Sì, %s prende %s	Sim, %s leva %s
+MENU_LABEL_YES_KEEPS	Yes, %s keeps %s	Oui, %s garde %s	Ja, %s behält %s	Sí, %s conserva %s	Sì, %s tiene %s	Sim, %s mantém %s
+MENU_LABEL_YES_NO_KEY	Yes, %s has no key	Oui, %s sans touche	Ja, %s hat keine Taste	Sí, %s sin tecla	Sì, %s resta senza tasto	Sim, %s sem tecla
+MENU_LABEL_YES_NO_BUTTON	Yes, %s has no button	Oui, %s sans bouton	Ja, %s hat keinen Knopf	Sí, %s sin botón	Sì, %s resta senza pulsante	Sim, %s sem botão
 
 # The achievements (ACHIEVE.CPP): the notice when one is earned, or several at once, and
 # their names. Stand-in translations, not yet reviewed by native speakers.

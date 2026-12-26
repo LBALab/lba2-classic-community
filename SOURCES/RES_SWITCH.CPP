@@ -633,7 +633,7 @@ ResRevertChoice Res_RunRevertDialogIfPending(void) {
            TimerRefHR via SDL_GetTicks(). */
         Timer_FixedDtPump();
         ManageTime();
-        MyGetInput();
+        MyGetMenuInput();
 
         /* The explicit key shortcuts below are what make this dialog answerable
            whatever the player has bound, so they have to see the keypad legend
@@ -650,9 +650,8 @@ ResRevertChoice Res_RunRevertDialogIfPending(void) {
             focused = RES_BTN_KEEP;
 
         /* Confirm selected. I_FIRE covers the action / inventory / return /
-           comportement bindings (so the gamepad's A button works regardless
-           of which keyboard mapping the player uses); Enter and Space are
-           explicit keyboard shortcuts. */
+           comportement bindings, and the pad's A, which a menu's poll makes
+           I_RETURN; Enter and Space are explicit keyboard shortcuts. */
         if ((Input & I_FIRE) || MyKey == K_ENTER || MyKey == K_SPACE) {
             choice = (focused == RES_BTN_KEEP) ? RES_REVERT_KEEP : RES_REVERT_REVERT;
             break;

@@ -54,8 +54,7 @@ void Options_RunMore(void);
 bool Options_PaintsOver(void);
 void Options_PaintOver(U32 *argb, U32 pitch, U32 w, U32 h, U8 *canvas, const U8 *palette);
 
-// For a script's `waitfor`: non-zero while the new menu's loop has the frame (not while today's
-// Controller page, which Keys and buttons runs, has it), with the top page's English name and
+// For a script's `waitfor`: non-zero while the new menu's loop has the frame, with the top page's English name and
 // the cursor row's label as the menu trace writes them (either may be NULL).
 int Options_ScriptState(char *page, size_t pageCap, char *cursor, size_t cursorCap);
 

@@ -142,6 +142,7 @@ struct GpuRendererBackend;
 
 typedef struct PlatformCapabilities {
     bool windowed;
+    bool keyboard; /* a desktop, which has one; elsewhere one may still be plugged in */
     bool transient_window_loss;
     bool touch_overlay;
     bool touch_recenter; /* front-screen presses recenter during gameplay */
@@ -242,6 +243,8 @@ typedef struct PlatformInput {
     void (*close_gamepad)(PlatformGamepad *pad);
     const char *(*gamepad_name)(PlatformGamepad *pad); /* borrowed while pad is open */
     PlatformGamepadKind (*gamepad_kind)(PlatformGamepad *pad);
+    /* A Nintendo pad's A comes as SOUTH, by its label, where others give the place it is in. */
+    bool gamepad_buttons_by_label;
     bool (*gamepad_button)(PlatformGamepad *pad, PlatformGamepadButton button);
     int16_t (*gamepad_axis)(PlatformGamepad *pad, PlatformGamepadAxis axis);
 } PlatformInput;
