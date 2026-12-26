@@ -4,6 +4,7 @@
 #include "BOOT_EXIT.H"
 #include "DIRECTORIES.H"
 
+#include "ACF_LIST.H"
 #include "IMAGE_LOAD.H"
 #include "VIDEO_FIT.H"
 
@@ -129,37 +130,10 @@ void InitAcf(void) {
 
 //---------------------------------------------------------------------------
 
-char *PtrAcf;
+const char *PtrAcf;
 
-char *GetAcfName(char *name) {
-    char *ptr = name;
-    char c;
-
-    do /* saute cr/lf espace */
-    {
-        if (PtrAcf > EndListAcf) {
-            PtrAcf--;
-            return 0L;
-        }
-
-        c = *PtrAcf++;
-    } while (c <= 32);
-
-    do {
-        *ptr++ = c;
-        c = *PtrAcf++;
-    } while (c > 32);
-
-    if (PtrAcf > EndListAcf) {
-        PtrAcf--;
-        return 0L;
-    }
-
-    if (c == 26)
-        PtrAcf--;
-
-    *ptr++ = 0;
-    return name;
+char *GetAcfName(char *name, S32 size) {
+    return AcfList_Next(&PtrAcf, EndListAcf, name, size);
 }
 
 //---------------------------------------------------------------------------
@@ -179,7 +153,7 @@ S32 GetNumAcf(const char *name) {
 
     char getname[15];
     PtrAcf = ListAcf;
-    while (GetAcfName(getname)) {
+    while (GetAcfName(getname, sizeof(getname))) {
         const char *getNameDotAt = strchr(getname, '.');
         const size_t getNameNoDotLen = (getNameDotAt)
                                            ? (getNameDotAt - getname)
@@ -213,7 +187,7 @@ void PlayAllAcf(void) {
     FadeOutVolumeMusic();
 #endif
 
-    while (GetAcfName(getname)) {
+    while (GetAcfName(getname, sizeof(getname))) {
 #ifdef LBA_EDITOR
         if ((ListVarGame[var].Value & (1 << n))
 #else
