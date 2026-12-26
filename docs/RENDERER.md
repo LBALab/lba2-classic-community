@@ -550,6 +550,10 @@ applies them:
 - **Screen-affine depth.** The software Z-buffer and the type-24 fog step
   depth linearly across the screen (`Fill_CurZBuf`), not perspective-correct,
   so the shader takes the fog's depth from the affine `vZ`.
+- **Perspective textures.** `perspCorrect` follows the polygon's type (16 to 24).
+  `gfx_perspective` ([GFX_OPTIONS.md](GFX_OPTIONS.md#shipped-options)) raises a
+  model's type 8 to 15 by 8 in `EntityCreation`, before the fill hook, so the
+  backends draw it corrected without knowing the setting.
 - **Flat-lit rows.** `Filler_TextureFlat` (types 9 and 13) and
   `Filler_TextureZFlat` (17 and 21) read one CLUT row, the batch's base row plus
   the polygon's colour, which is its light; neither reads the vertex light.

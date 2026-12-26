@@ -23,6 +23,7 @@
 #include "EXTFOV.H"            /* ExteriorFov and ExtFov_Changed, the exterior view's row */
 #include "IMAGE_LOAD.H"        /* PictureSize, the dialogue pictures' row */
 #include "ISOVIEW.H"           /* InteriorView and IsoView_Changed, the interior view's row */
+#include <OBJECT/AFF_OBJ.H>    /* ObjPerspectiveTextures */
 #include <PLATFORM/PLATFORM.H> /* PLATFORM_FILTER_*, and why a mode was refused */
 #include <POLYGON/POLYFILT.H>  /* PolyTexFilter / EnvTexFilter */
 #include "RENDER_SWITCH.H"
@@ -196,6 +197,13 @@ static void ApplyGpuTexFilter(S32 on) {
         Renderer_OweRedraw();
 }
 
+/* Outdoors the buildings are drawn with the ground, on a whole frame only,
+   whichever renderer draws them: draw one now, so the change shows at once. */
+static void ApplyPerspectiveTextures(S32 on) {
+    (void)on;
+    Renderer_OweRedraw();
+}
+
 /* A runtime Renderer write (the `gfx_renderer` cvar, More options' Graphics row)
    switches the live renderer, as the `renderer` command does: Renderer_ApplyChoice
    remakes the window for it and, when it cannot start, puts software back and
@@ -301,6 +309,10 @@ static const T_SETTING BootSettings[] = {
     {"TextureFilter", NULL, "gfx_texfilter", &PolyTexFilter, SETTING_OR_DEFAULT, POLY_TEX_FILTER_OFF,
      POLY_TEX_FILTER_OFF, POLY_TEX_FILTER_BILINEAR, &StoredTexFilter, ForcedTexFilter, NULL, &SourceTexFilter,
      "Texture filtering: 0 off, 1 horizontal, 2 bilinear", SETTING_NOT_RECORDED, SETTING_BEFORE(POLY_TEX_FILTER_OFF)},
+    {"PerspectiveTextures", NULL, "gfx_perspective", &ObjPerspectiveTextures, SETTING_OR_DEFAULT, FALSE, 0, 1, NULL, NULL,
+     ApplyPerspectiveTextures, NULL,
+     "Outdoor models' textures: 0 as in 1997, 1 in perspective, so they don't slide as the camera moves",
+     SETTING_NOT_RECORDED, SETTING_BEFORE(FALSE)},
     {"PresentFilter", NULL, "gfx_presentfilter", &DisplayPresentFilter, SETTING_OR_DEFAULT, PLATFORM_FILTER_NEAREST,
      PLATFORM_FILTER_NEAREST, PLATFORM_FILTER_PIXELART, &StoredPresentFilter, ForcedPresentFilter, ApplyPresentFilter,
      &SourcePresentFilter, "Filter stretching the frame to the window: 0 nearest, 1 linear, 2 pixelart",

@@ -4,12 +4,13 @@ Variables and locations that can be changed or exposed as options to improve gra
 
 ## Shipped options
 
-All but the exterior and interior views and the picture size are off by default, so they render exactly as before until switched on; those three are on, and `gfx_fov 0`, `gfx_iso_view 0` and `gfx_picture_size 0` give the earlier picture. Three of them have a row in the Options → Display submenu (see [MENU.md](MENU.md)); the exterior and interior views and the picture size are listed in More options (Graphics); interior render scaling is read once at startup and stays environment-only. All of them can also be set from the console or the config file.
+All but the exterior and interior views and the picture size are off by default, so they render exactly as before until switched on; those three are on, and `gfx_fov 0`, `gfx_iso_view 0` and `gfx_picture_size 0` give the earlier picture. Three of them have a row in the Options → Display submenu (see [MENU.md](MENU.md)); perspective textures, the exterior and interior views and the picture size are listed in More options (Graphics); interior render scaling is read once at startup and stays environment-only. All of them can also be set from the console or the config file.
 
 | Option | Menu row | Console | lba2.cfg | Environment | Values |
 |--------|----------|---------|----------|-------------|--------|
 | Texture filtering | Texture filter | `gfx_texfilter` | `TextureFilter` | `LBA2_TEXFILTER` | 0 off, 1 horizontal 2-tap, 2 bilinear 4-tap |
 | Dithered shading | Dithered shading | `gfx_dither` | `DitherShading` | (none) | 0 off, 1 on |
+| Perspective textures | (More options) | `gfx_perspective` | `PerspectiveTextures` | (none) | 0 as in 1997, 1 corrected for perspective |
 | Present filter | Scaling | `gfx_presentfilter` | `PresentFilter` | `LBA2_PRESENT_FILTER` | 0 nearest, 1 linear, 2 pixelart |
 | Exterior view | (More options) | `gfx_fov` | `ExteriorFov` | (none) | 0 the fixed focal, 1 keep the 1997 vertical view |
 | Interior view | (More options) | `gfx_iso_view` | `InteriorView` | (none) | 0 the 1997 pixel scale, 1 keep the 1997 view, 2 the same in whole steps |
@@ -25,6 +26,17 @@ The GPU renderers ([RENDERER.md](RENDERER.md)) have two options of their own, at
 **Texture filtering** smooths magnified texels on terrain, sea, and sky. The rasterizer works in palette indices, where averaging two entries is meaningless, so the blend is a precomputed table of the nearest palette index to each 25/50/75% RGB mix. Costs roughly 7% of frame time on terrain and 4% on a sea-heavy view at 1728x1080 with the 4-tap setting.
 
 **Dithered shading** applies an ordered dither to Gouraud shade rows, which softens the 16-step banding of the original palette ramps.
+
+**Perspective textures** stops the textures of outdoor models from bending and sliding as the camera moves ([#735](https://github.com/LBALab/lba2-classic-community/issues/735)). Most textured polygons of the game's models are affine, types 8 to 15: the texture runs evenly over the screen inside each triangle, which is wrong as soon as one end is farther away than the other, so rows of bricks kink at the triangles' edges. The original's camera, high, far and mostly still, hides it; the Auto camera, lower, closer and moving every frame, does not, the Dome of the Slate's wall most of all. With the setting on, each of these polygons is drawn with its perspective twin, the type 8 higher, which the original has and uses for some 4,000 polygons of its islands. The swap is made at draw time in `EntityCreation` ([LIB386/OBJECT/AFF_OBJ.CPP](../LIB386/OBJECT/AFF_OBJ.CPP)), before the polygon reaches a filler or a GPU, so every renderer draws it. The setting only changes the picture, and a recording does not carry it.
+
+- It covers every model drawn with the 3D projection: outdoors the buildings, objects and characters, and anywhere the models of the inventory, a found object and the credits. Rooms are isometric and have no perspective to correct. Environment-mapped polygons stay as they are, as their texture coordinates come from the normals.
+- The ground is not covered: the terrain code draws its own polygons, affine too. It would be a second step.
+- The perspective fillers have no dither, so types 11 and 15 become plain Gouraud, and the software renderer's texture filtering does not reach them.
+- The cost in software is one division for every 16 pixels of a textured span. At 1280x720 that was 4 to 10% of the frame: 8.3 ms to 8.8 at the Dome, 15.7 to 16.4 on Citadel Island (cube 42), 15.3 to 16.9 at the School of Magic, on one desktop PC. A GPU renderer does it in its shader.
+
+```
+gfx_perspective 1
+```
 
 **Picture size** scales the 640x480 pictures shown with dialogue (the museum's cross-section of Twinsun, for one) and the slideshow's to the largest size that fits the frame, without distortion or cropping. At original size they stay a centred 640x480 box. It is apart from Movie size, which is the 1997 game's own setting and only covers movies.
 
