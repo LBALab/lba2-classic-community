@@ -232,11 +232,13 @@ PlatformInterface Interface() {
     PlatformInterface api = {};
     api.name = "sdl2";
     api.capabilities.windowed = true;
+    api.capabilities.keyboard = true;
 #ifdef __vita__
     api.capabilities.touch_recenter = true;
 #endif
 #if defined(__SWITCH__) || defined(__vita__)
     api.capabilities.windowed = false;
+    api.capabilities.keyboard = false;
 #endif
     api.system.set_app_metadata = AppMetadata;
     api.system.init = Init;
@@ -299,6 +301,7 @@ PlatformInterface Interface() {
     api.input.close_gamepad = CloseGamepad;
     api.input.gamepad_name = GamepadName;
     api.input.gamepad_kind = GamepadKind;
+    api.input.gamepad_buttons_by_label = SDL_GetHintBoolean(SDL_HINT_GAMECONTROLLER_USE_BUTTON_LABELS, SDL_TRUE) == SDL_TRUE;
     api.input.gamepad_button = Button;
     api.input.gamepad_axis = Axis;
     api.host.base_path = BasePath;

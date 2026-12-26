@@ -538,6 +538,11 @@ PlatformGamepadKind JoystickGetKind(void) {
     return kind;
 }
 
+S32 Joystick_EastConfirms(void) {
+    return JoystickGetKind() == PLATFORM_GAMEPAD_KIND_NINTENDO &&
+           (s_pretend || !g_platform.input.gamepad_buttons_by_label);
+}
+
 void Joystick_Pretend(PlatformGamepadKind kind) {
     s_pretend = true;
     s_pretendKind = kind;

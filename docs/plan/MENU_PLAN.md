@@ -429,8 +429,7 @@ stands](#where-it-stands) up to date, and an open question is closed by the PR t
   the page open. Fullscreen is there where a window is possible, and the rendering rows while
   the software renderer draws (open question 20). Frame rate, under Vsync, is the console's `fps`,
   off at every start.
-  Then Controls and camera, below Sound: Keys and buttons, which opens today's Controller page
-  until M6 (open question 14), and the Outdoors, Indoors and Movie cameras, today's Camera page
+  Then Controls and camera, below Sound: Keys and buttons (M6), and the Outdoors, Indoors and Movie cameras, today's Camera page
   and Advanced options' Movie camera row
   ([tests/automation/test_menu_controls.sh](../../tests/automation/test_menu_controls.sh)).
   Below them Invert mouse, Mouse speed, Invert stick and Stick speed (open question 3), dimmed
@@ -580,7 +579,16 @@ Then the new menu's pages that rest on them:
 - **M4, the preset page** with Undo preset, and Reset settings with Undo reset (after S4
   and S7).
 - **M5, What's new in the menu**: the dots, the line, the page (after S5).
-- **M6, Keys and buttons** (after S6).
+- **M6, Keys and buttons**. It no longer waits for S6 (decided 2026-12-24): the page edits
+  today's one keyboard table and one gamepad table, saved as they are. Two keys and two buttons an
+  action, each pad's own button names. If S6 gives each kind of pad its own table, the page says
+  which one it shows.
+  Done: `OPTIONS_KEYS.CPP`, over [SOURCES/BINDINGS_EDIT.H](../../SOURCES/BINDINGS_EDIT.H), which
+  changes the tables with no drawing and has a host test
+  ([tests/automation/test_menu_keys.sh](../../tests/automation/test_menu_keys.sh)). An
+  action has two chips on the pad where the prototype had one, so a stick's or the d-pad's way is
+  an arrow there, to fit in six letters. The keyboard is offered on a desktop, and elsewhere once a key of
+  one is pressed.
 
 **No setting goes on by default before the game can say so** (decided 2026-12-01): until S5,
 M5 and the Menu system row are in, the run after an update has no way to name what moved
@@ -666,7 +674,8 @@ include `INPUT.H` for the input calls), but ask for state such as `MyKey` throug
 | `OPTIONS_UI.CPP` | drawing and text: the font, the frames, the plasma, the voice, the labels and help; and the game state the others read (the last key, the backdrop, fullscreen, the `ui` capture) |
 | `OPTIONS_SETTINGS.CPP` | the settings: More options' rows from the settings tables, through `Settings_Apply` |
 | `OPTIONS_PAGES.CPP` | the page tables, which M2 fills a page at a time (the hub and its five pages so far), and the look |
-| `OPTIONS_GAME.CPP` | the game: what the game menu offers and what the player chose; stand-ins for Keys and buttons and What's new until their pages come |
+| `OPTIONS_GAME.CPP` | the game: what the game menu offers and what the player chose; a stand-in for What's new until its page comes |
+| `OPTIONS_PADICONS.CPP` | the pad's button pictures, for the chips and the legend |
 
 The rest of lba2cc includes `OPTIONS_RUN.H` alone; the answer files call each other through
 `OPTIONS_ANSWER.H`, which the carried files never include. lba2cc links every file into one
@@ -719,7 +728,7 @@ the engine, so carrying a file over changes what is behind a door, not the file.
 |---|---|---|---|
 | settings | a row's value and its text, whether it is changed, a step left or right; More options' rows, their values, steps and value names | `OPTIONS_SETTINGS.H`, values in memory | the settings tables, through `Settings_Apply` (`OPTIONS_SETTINGS.CPP`, M1) |
 | presets | the chosen preset, whether it is changed; apply, undo, reset | `menu_settings.h` | `OPTIONS_PRESETS.CPP`, over the settings and binding tables |
-| bindings | an action's keys and buttons; bind, clear, swap, a device back to its defaults | still inside `bindings.cpp`, with the page | the binding tables and their writers |
+| bindings | an action's keys and buttons; bind, clear, swap, a device back to its defaults | still inside `bindings.cpp`, with the page | the binding tables, through `BINDINGS_EDIT.H` (M6) |
 | the game and its saves | whether a game is going on, the saves, what New game, Load, Save and Quit do | `game.h`, a stand-in | what `GAMEMENU.CPP` calls for them today, once those pages are this menu's (open question 14) |
 | input, clock, screen | keys, buttons, the pointer, the time, the screen's size | `host.h` | the engine's own |
 | drawing and text | the frames, the font, the plasma; a label in the Text language | `OPTIONS_UI.H`, `OPTIONS_PIECES.H`, `OPTIONS_LANG.H` | the originals; `MENU_LABELS.TSV` and `MENU_HELP.TSV` (`OPTIONS_UI.CPP`, M1) |
@@ -729,8 +738,8 @@ The prototype has cut every door but one: Keys and buttons holds its values in t
 draws its page. It is cut there before its file comes over, as the settings, More options and
 the look were before M1, so the page's file arrives with nothing of the prototype's stand-in
 in it. In M1 the doors whose pages have not come over (the game, Keys and buttons, What's new)
-are answered by stand-ins in `OPTIONS_GAME.CPP`: the loop names them, and none of their pages
-can be reached.
+were answered by stand-ins in `OPTIONS_GAME.CPP`: the loop names them. What's new's is
+the one left.
 
 ## The page model
 
@@ -1072,7 +1081,7 @@ Not a promise; the direction the steps above should not close off. The prototype
    into the frame, over a backdrop at the screen's own resolution, and what is drawn in lines a
    pixel wide (letters, frames, arrows) is captured at 1x and enlarged, into the frame at a whole
    step and over it as it is presented between. Dialogue, inventory and holomap text could share
-   it. Today's menu, the Controller page it lends the new one included, stays at 640x480. Not done:
+   it. Today's menu stays at 640x480. Not done:
    a UI scale row (Auto, 1x, 2x,
    3x) lets the player choose, and Auto can use the display's content scale where the platform
    reports one (SDL3 has `SDL_GetDisplayContentScale`). A handheld shows why the row is not
@@ -1138,15 +1147,13 @@ is an ordinary binding (`I_MENUS` in
 (decided 2026-12-01): from the build that brings it, nothing can take Start, and a file that already
 moved it keeps it, as [What an update may change](#what-an-update-may-change) asks. The menu's own
 pad buttons are fixed as its keys are: A confirms, B goes back, and the d-pad and left stick
-move. Today only the directions are fixed ([SOURCES/MENU_INPUT.CPP](../../SOURCES/MENU_INPUT.CPP)):
-the game menu confirms only on Recentre camera, Behaviour action or Enter (`DoGameMenu`), and
-opens only on Esc or Menus. Measured 2026-11-11 on main with scripted pad presses, on the
-default and `LBA2_GAMEPAD_STICK_LAYOUT` builds: moving both confirm actions off the pad leaves no
-pad button that picks a row, and clearing Menus on the pad leaves no way to open the menu. On the
-Vita layout, Circle confirms only while it stays on Dodge. A keyboard still gets out; an Xbox,
-Switch, Vita or Android TV player does not (an Android TV remote's Back does nothing). Which
-button confirms differs by device (Circle on the Vita, A on the east on Nintendo pads), so the
-fixed buttons belong in the build-time input profiles of #836. Each device's bindings have
+move. This is done, in both menus ([MENU.md](../MENU.md#the-pads-buttons)). Before it, measured
+2026-11-11 with scripted pad presses, moving both confirm actions off the pad left no button that
+picked a row in the 1997 menu, and clearing Menus left no way to open it: a keyboard still got
+out, an Xbox, Switch, Vita or Android TV player did not (an Android TV remote's Back does
+nothing). In the 1997 menu B used to confirm, as Recentre camera, and A did nothing, the reverse
+of the new menu (changed 2026-12-24). Which button confirms differs by pad: the one marked A on a
+Nintendo pad, which the pad in use says, and Circle on the Vita, which the build says. Each device's bindings have
 their own reset. Rebound movement keys (WASD, say) do not move the menu cursor, which uses fixed
 keys ([MENU.md](../MENU.md#navigation)), and a PC player who rebinds will notice. The 1997 screen
 stays.
@@ -1264,8 +1271,7 @@ writers persisting the player's tables while a replay has borrowed them.
     after M3, a PR each ([Order of work](#order-of-work)). That they come was
     decided 2026-11-18, and before the Menu system row (2026-12-01): a player who picks the
     new menu should not be handed back to today's game menu. Settled with it (2026-12-05): the
-    Controls page may still open today's key binding screens until M6, when the row lands; its
-    Keys and buttons row opens today's Controller page.
+    Controls page could open today's key binding screens until M6, which brought its own.
 15. What choosing the other preset does with a player's changes. The model it sits in (the
     maintainer, 2026-11-18): settings are a way inward, and Improved is a milestone on it. Some
     settings are a preference whatever the preset. An experimental or unpolished feature is
@@ -1335,8 +1341,8 @@ writers persisting the player's tables while a replay has borrowed them.
 18. Whether pad bindings are kept per kind of pad (Xbox, PlayStation, Nintendo) or per device,
     and how a pad finds its own. Which button confirms already differs by device
     ([Controls](#controls)), and SDL reports a pad's type and an id for it. Today's pad table is
-    what every pad starts from, so no binding a player has moves. It comes before Keys and
-    buttons and readable names (#61), which both show a pad's bindings.
+    what every pad starts from, so no binding a player has moves. Keys and
+    buttons and readable names (#61) no longer wait for it (decided 2026-12-24).
 19. Where the Menu system row goes in today's menu. Settled 2026-12-24: on Options, as its last
     row. It is where a player looks for the menu itself, and it keeps Display's last row. In the
     new menu it is the last row of Language and interface.

@@ -335,6 +335,7 @@ static void PollInput(S32 framePresents) {
     // both keyboard and gamepad into Input through the combined table built by
     // InitInput(), so the pad honours NoRepeatInput like the keyboard does.
     GetJoys((U32 *)&TabKeys[256]);
+    Bindings_SetEastConfirms(MenuInput_EastConfirms()); // after the pads: a press can bring another one in
     // no norepeat keys, but for what is held while the console is open
     GetInput(Console_IsOpen() || s_consoleKeysTaken ? ALL_INPUTS : 0);
 
@@ -423,14 +424,19 @@ static void PollInput(S32 framePresents) {
 #endif
 }
 
-void MyGetInput(void) {
+static void GetModalInput(S32 menu) {
     Bindings_SetGameplay(0);
+    Bindings_SetMenu(menu);
     TouchInput_SetGameplay(0);
     PollInput(FALSE);
 }
 
+void MyGetInput(void) { GetModalInput(FALSE); }
+void MyGetMenuInput(void) { GetModalInput(TRUE); }
+
 void MyGetGameplayInput(void) {
     Bindings_SetGameplay(1);
+    Bindings_SetMenu(FALSE);
     TouchInput_SetGameplay(!Console_IsOpen());
     PollInput(TRUE);
     TouchInput_EndGameplayPoll();

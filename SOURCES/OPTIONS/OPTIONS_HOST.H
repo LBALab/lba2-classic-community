@@ -155,6 +155,13 @@ bool Host_InjectRaw(const char *name);
 // A pad button as a pad gives it: the raw press and the menu key it is fixed to
 // (a Enter, b Esc ...), by its pad: name without the prefix ("a", "start").
 bool Host_InjectPad(const char *name);
+// The wait for a new binding. WatchPresses takes what is down now as already seen; NewPress is
+// then the first key or pad input to go down since, or 0. Unlike Host_RawPressed, one held from
+// before does not hide it.
+void Host_WatchPresses();
+S32 Host_NewPress();
+// What is down now has done its work: it presses nothing in the menu until it is let go.
+void Host_TakeHeld();
 // What the player touched last: true when it was the pad.
 bool Host_LastInputWasPad();
 // Typing a name. The player has a keyboard at hand: a key of one was pressed last, not a pad, the
@@ -179,12 +186,15 @@ int Host_LastPointer();
 // A keyboard is offered (the Keyboard view, Tab) only where there is one: always on a
 // desktop; on a console once a key has been typed on one.
 bool Host_KeyboardSeen();
+bool Host_IsMac();                    // whose keyboard has a Cmd key
 void Host_SetKeyboardSeen(bool seen); // the "keyboard" switch: try a console's view on a desktop
 // The dialogue's "more to read" arrow (sprites.hqr 6, MESSAGE.CPP AffFleche), its
 // 25x25 drawn with its bottom-right corner 2 inside (x1, y1). False when the
 // game data has no sprites.hqr.
 // The connected pad's family: 0 none, 1 Xbox-like, 2 PlayStation, 3 Nintendo.
 S32 Host_PadFamily();
+// A Nintendo pad whose buttons come by their labels (SDL2), not by their places.
+bool Host_PadByLabel();
 // The family a pad's name tells: the vendor a browser writes into it, else words such as
 // DualSense or Joy-Con. 1 Xbox (and anything else), 2 PlayStation, 3 Nintendo.
 S32 Host_PadFamilyOfName(const char *name);

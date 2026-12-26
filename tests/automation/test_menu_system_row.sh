@@ -67,7 +67,7 @@ run there play 0 "wait 60\n${TODAY}key enter 2\n${NEW}key esc 2\nwaitfor menu Op
 run title_new title 0 "waitfor title\nkey up 2\nwait 4 polls\nkey up 2\nwaitfor cursor Options Menu\nkey enter 2\nwaitfor gamemenu\nwait 4 polls\nkey up 2\n${OLD}key enter 2\n${NEW}key esc 2\nwaitfor menu Options\nkey esc 2\nwaitfor title\nwait 4 polls\nonscreen\nexit\n"
 run title_old title 1 "waitfor title\nkey up 2\nwait 4 polls\nkey up 2\nwaitfor cursor Options Menu\nkey enter 2\nwaitfor menu Options\nkey enter 2\nwaitfor menu Language and interface\nkey up 2\n${NEW}key enter 2\n${OLD}key esc 2\nwaitfor title\nwait 4 polls\nonscreen\nexit\n"
 run left play 1 "wait 60\nkey 61 3\nwaitfor menu Options\nkey enter 2\nwaitfor menu Language and interface\nkey up 2\n${NEW}key left 2\n${OLD}key esc 2\nwaitfor play\n"
-# On a pad today's menu chooses with X, the new one with A (K_GAMEPAD_*, KEYBOARD_KEYS.H).
+# On a pad X chooses in today's menu, as bound, and A in both (K_GAMEPAD_*, KEYBOARD_KEYS.H).
 run pad play 0 "wait 60\n${TODAY}key 1026 2\n${NEW}key 1024 2\n${OLD}key esc 2\nwaitfor play\n"
 run frames_switched play 0 "wait 60\n${TODAY}key enter 2\n${NEW}$(SHOT new_switched)\nkey enter 2\n${OLD}$(SHOT old_switched)\nkey esc 2\nwaitfor play\n"
 run frames_new play 1 "wait 60\nkey 61 3\nwaitfor menu Options\nkey enter 2\nwaitfor menu Language and interface\nkey up 2\n${NEW}$(SHOT new_alone)\nkey esc 2\nwaitfor menu Options\nkey esc 2\nwaitfor play\n"

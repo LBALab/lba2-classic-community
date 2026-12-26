@@ -75,7 +75,25 @@ add_executable(test_input_stick_layout
     ${CMAKE_SOURCE_DIR}/LIB386/SYSTEM/INPUT_FLOW.CPP)
 target_compile_definitions(test_input_stick_layout PRIVATE LBA2_GAMEPAD_STICK_LAYOUT=1)
 
-foreach(target test_input_bindings test_input_suppression test_input_reverse test_input_config test_input_config_stick_layout test_input_stick_layout)
+# The pad's fixed menu buttons and Start, on both layouts.
+foreach(target test_input_menu_buttons test_input_menu_buttons_stick_layout)
+    add_executable(${target}
+        test_input_menu_buttons.cpp held_keys.cpp
+        ${CMAKE_SOURCE_DIR}/SOURCES/INPUT_BINDINGS.CPP
+        ${CMAKE_SOURCE_DIR}/LIB386/SYSTEM/INPUT.CPP
+        ${CMAKE_SOURCE_DIR}/LIB386/SYSTEM/INPUT_FLOW.CPP)
+endforeach()
+target_compile_definitions(test_input_menu_buttons_stick_layout PRIVATE LBA2_GAMEPAD_STICK_LAYOUT=1)
+
+# The tables changed one key at a time, as Keys and buttons does.
+add_executable(test_bindings_edit
+    test_bindings_edit.cpp held_keys.cpp
+    ${CMAKE_SOURCE_DIR}/SOURCES/BINDINGS_EDIT.CPP
+    ${CMAKE_SOURCE_DIR}/SOURCES/INPUT_BINDINGS.CPP
+    ${CMAKE_SOURCE_DIR}/LIB386/SYSTEM/INPUT.CPP
+    ${CMAKE_SOURCE_DIR}/LIB386/SYSTEM/INPUT_FLOW.CPP)
+
+foreach(target test_input_bindings test_bindings_edit test_input_menu_buttons test_input_menu_buttons_stick_layout test_input_suppression test_input_reverse test_input_config test_input_config_stick_layout test_input_stick_layout)
     target_include_directories(${target} PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_SOURCE_DIR}/LIB386/H

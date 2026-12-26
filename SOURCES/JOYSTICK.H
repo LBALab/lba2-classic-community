@@ -32,6 +32,10 @@ S32 JoystickIsPresent(void);
 // NONE when there is none.
 PlatformGamepadKind JoystickGetKind(void);
 
+// The pad's A, which confirms in a menu, comes as K_GAMEPAD_B: a Nintendo pad's is on the right.
+// Not with SDL2, which gives that pad's buttons by their labels.
+S32 Joystick_EastConfirms(void);
+
 // The word for a kind in the log and on the console: none, xbox, playstation, nintendo, other.
 const char *Joystick_KindName(PlatformGamepadKind kind);
 
