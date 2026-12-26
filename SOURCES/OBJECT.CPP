@@ -7,7 +7,7 @@
 #include "DEMO_SEED.H"
 #include "FOLLOWCAM.H" /* FollowCamera: camera zones re-aim the Auto camera; the interior follow's cuts */
 #include "RECORD.H"    /* Record_SeedHook: the boot scene load's seed on a replay */
-#include "RETAILFIX.H" /* RetailFix_On (DoDir: the Super Jetpack's turn coming down) */
+#include "RETAILFIX.H" /* RetailFix_On (the running jump over a scene change and a load; the Super Jetpack's turn) */
 #include "SAVEGAME.H"
 #include "SCENEKEEP.H" /* SceneKeep, SCENE_KEEP_MAX: scenes kept as they were left (#538) */
 #include "ZONE_GEOM.H" // ZonePointInBox -- single source of truth for the zone box test
@@ -159,6 +159,7 @@ static S32 TryGpuBlendSprite(S32 xp, S32 yp, S32 num, S32 factor,
 U16 MemoAnim; /* anim en cours */
 U8 MemoFlagAnim;
 S32 MemoFrame;
+static U32 MemoFoot; /* LEFT_JUMP or RIGHT_JUMP, for fix_running_jump */
 S32 FlagReinit = FALSE;
 S32 MemoMove; // pour le buggy
 
@@ -1041,6 +1042,12 @@ void SetComportement(U8 comportement) {
         InitAnim(MemoAnim, MemoFlagAnim, NUM_PERSO);
         ClearExtra();
         ObjectSetFrame(&(ptrobj->Obj), MemoFrame);
+
+        /* #746: InitAnim clears the foot the run is on, and the run sets one
+           only at three of its frames. Until the next, up to 0.4 s later, a
+           jump would be the one from a stand. */
+        if (RetailFix_On(RETAIL_FIX_RUNNING_JUMP))
+            ptrobj->WorkFlags |= MemoFoot;
     }
 }
 
@@ -1178,12 +1185,23 @@ void InitLoadedGame() {
         InitBody(NO_BODY, NUM_PERSO);
     } else {
         S32 frame = ptrobj->Obj.LastFrame;
+        U32 foot = ptrobj->WorkFlags & (LEFT_JUMP | RIGHT_JUMP);
 
         SetComportement(Comportement);
 
         if (frame == -1)
             frame = 1;
         ObjectSetFrame(&(ptrobj->Obj), frame);
+
+        /* #746: a save made in a run has the foot it is on, which InitAnim
+           clears, but not Jumping, which DoDir arms only at a run's first
+           frame. Loaded past that frame, every jump would be the one from a
+           stand until the run stops, unless he was running at the load. */
+        if (ptrobj->GenAnim == GEN_ANIM_MARCHE AND RetailFix_On(RETAIL_FIX_RUNNING_JUMP)) {
+            ptrobj->WorkFlags &= ~(LEFT_JUMP | RIGHT_JUMP);
+            ptrobj->WorkFlags |= foot;
+            Jumping = 1024;
+        }
     }
 
     PtrComportement = &ListComportement[Comportement];
@@ -1712,6 +1730,7 @@ void ChangeCube() {
         MemoAnim = ptrobj->GenAnim;
         MemoFlagAnim = ptrobj->FlagAnim;
         MemoFrame = ptrobj->Obj.LastFrame;
+        MemoFoot = ptrobj->WorkFlags & (LEFT_JUMP | RIGHT_JUMP);
 
         if (MemoFrame < ptrobj->Obj.NbFrames - 2)
             MemoFrame++;
