@@ -45,7 +45,7 @@ All releases: [Releases page](https://github.com/LBALab/lba2-classic-community/r
 
 You need a legitimate copy of LBA2 ([GOG](https://www.gog.com/game/little_big_adventure_2), [Steam](https://store.steampowered.com/app/398000/Little_Big_Adventure_2/), or your retail CD) — the engine doesn't ship assets.
 
-On desktop, a folder picker opens on first launch; point it at the directory containing `LBA2.HQR` (alongside `music/`, `video/`, `vox/`, …, or under a `Common/` / `CommonClassic/` subfolder for Steam/GOG re-releases). Your choice is remembered.
+On desktop, a folder picker opens on first launch; point it at the directory containing `LBA2.HQR` (alongside `music/`, `video/`, `vox/`, …, or under a `Common/` subfolder for Steam/GOG re-releases). Your choice is remembered.
 
 To skip the picker, pass an explicit path:
 

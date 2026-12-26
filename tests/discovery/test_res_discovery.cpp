@@ -488,47 +488,22 @@ static bool test_sibling_direct_next_to_cwd() {
     return true;
 }
 
-/**
- * Simulates distributor layout: parent/OddName/CommonClassic/lba2.hqr next to
- * parent/repo_clone (cwd).
- */
-static bool test_sibling_commonclassic_nested() {
+/** Resolves with \p cwd as the working directory and no flag, variable or
+ *  remembered pick, then goes back. \p outName is the last folder of the
+ *  answer, spelled as discovery spells it. */
+static bool resolve_from(const char *cwd, char *outName, size_t outNameSz,
+                         char *outSource, size_t outSourceSz) {
+    snprintf(outName, outNameSz, "%s", "");
+    snprintf(outSource, outSourceSz, "%s", "");
     unsetenv_portable("LBA2_GAME_DIR");
-#ifndef _WIN32
-    char parent[] = "/tmp/lba2sibcc_XXXXXX";
-    if (mkdtemp(parent) == NULL) {
-        return false;
-    }
-#else
-    char parent[512];
-    if (!make_temp_dir(parent, sizeof(parent), "scc")) {
-        return false;
-    }
-#endif
-    char path[512];
-    snprintf(path, sizeof(path), "%s/repo_clone", parent);
-    if (mkdir_portable(path) != 0) {
-        return false;
-    }
-    snprintf(path, sizeof(path), "%s/OddName", parent);
-    if (mkdir_portable(path) != 0) {
-        return false;
-    }
-    snprintf(path, sizeof(path), "%s/OddName/CommonClassic", parent);
-    if (mkdir_portable(path) != 0) {
-        return false;
-    }
-    create_marker_hqr(path);
 
     char oldcwd[4096];
     if (getcwd_portable(oldcwd, sizeof(oldcwd)) == NULL) {
         return false;
     }
-    snprintf(path, sizeof(path), "%s/repo_clone", parent);
-    if (chdir_portable(path) != 0) {
+    if (chdir_portable(cwd) != 0) {
         return false;
     }
-
     char out[ADELINE_MAX_PATH];
     int argc = 1;
     char arg0[] = "lba2";
@@ -538,7 +513,139 @@ static bool test_sibling_commonclassic_nested() {
     if (!ok) {
         return false;
     }
-    return strstr(out, "CommonClassic") != NULL;
+
+    std::string name(out);
+    while (!name.empty() && (name.back() == '/' || name.back() == '\\')) {
+        name.pop_back();
+    }
+    const size_t sep = name.find_last_of("/\\");
+    if (sep != std::string::npos) {
+        name.erase(0, sep + 1);
+    }
+    snprintf(outName, outNameSz, "%s", name.c_str());
+    snprintf(outSource, outSourceSz, "%s", Res_GetDiscoverySource());
+    return true;
+}
+
+/** Makes \p rel under \p root, one folder of it at a time. */
+static bool make_tree(const char *root, const char *rel) {
+    std::string path(root);
+    std::string rest(rel);
+    while (!rest.empty()) {
+        const size_t sep = rest.find('/');
+        path += "/" + rest.substr(0, sep);
+        mkdir_portable(path.c_str());
+        rest = (sep == std::string::npos) ? "" : rest.substr(sep + 1);
+    }
+    return IsDirectory(path.c_str());
+}
+
+/** Takes away what the two tests below make, markers first. */
+static void remove_install_fixture(const char *root) {
+    static const char *const kMarkers[] = {"install", "install/Common",
+                                           "install/CommonClassic"};
+    static const char *const kDirs[] = {
+        "install/release/release", "install/release", "install/CommonClassic",
+        "install/Common", "install", "repo_clone"};
+    char path[768];
+
+    for (size_t i = 0; i < sizeof(kMarkers) / sizeof(kMarkers[0]); i++) {
+        snprintf(path, sizeof(path), "%s/%s/%s", root, kMarkers[i],
+                 Directories_GetResMarker());
+        unlink_portable(path);
+    }
+    for (size_t i = 0; i < sizeof(kDirs) / sizeof(kDirs[0]); i++) {
+        snprintf(path, sizeof(path), "%s/%s", root, kDirs[i]);
+        rmdir_portable(path);
+    }
+    rmdir_portable(root);
+}
+
+/** True when \p cwd resolves to a folder named \p name through \p source. */
+static bool resolves_to(const char *test, const char *cwd, const char *name,
+                        const char *source) {
+    char gotName[256];
+    char gotSource[128];
+    const bool ok = resolve_from(cwd, gotName, sizeof(gotName), gotSource,
+                                 sizeof(gotSource));
+    if (ok && strcmp(gotName, name) == 0 && strcmp(gotSource, source) == 0) {
+        return true;
+    }
+    fprintf(stderr, "%s: resolved '%s' via '%s', expected '%s' via '%s'\n",
+            test, gotName, gotSource, name, source);
+    return false;
+}
+
+/**
+ * The layout of the Steam release next to parent/repo_clone (cwd): the HQRs in
+ * Common/, and a CommonClassic/ that holds pictures, texts and voices. Common/
+ * is the only subfolder the scan takes, even when the marker sits in both, and
+ * it comes back spelled as it is on disk: a filesystem that ignores case also
+ * answers to common/, and the boot banner would name a folder nobody has.
+ */
+static bool test_sibling_common_nested() {
+    char root[512];
+    char path[640];
+    char clone[640];
+    if (!make_temp_dir(root, sizeof(root), "scn")) {
+        return false;
+    }
+    bool ok = make_tree(root, "install/Common") &&
+              make_tree(root, "install/CommonClassic") &&
+              make_tree(root, "repo_clone");
+    snprintf(clone, sizeof(clone), "%s/repo_clone", root);
+    snprintf(path, sizeof(path), "%s/install/Common", root);
+    create_marker_hqr(path);
+    ok = ok && resolves_to("test_sibling_common_nested", clone, "Common",
+                           "sibling scan");
+
+    snprintf(path, sizeof(path), "%s/install/CommonClassic", root);
+    create_marker_hqr(path);
+    ok = ok && resolves_to("test_sibling_common_nested (marker in both)", clone,
+                           "Common", "sibling scan");
+    remove_install_fixture(root);
+    return ok;
+}
+
+/**
+ * A release archive holds one folder, so unpacking it inside the game's own
+ * folder and running it there puts the working directory one level below the
+ * install, or two where the unpacker adds a folder of its own. This is what
+ * the parent walk is for when the HQRs are loose in the install (GOG), and the
+ * sibling scan when they are in its Common/ (Steam).
+ */
+static bool test_release_folder_inside_an_install() {
+    static const char kName[] = "test_release_folder_inside_an_install";
+    char root[512];
+    char path[640];
+    char release[640];
+
+    if (!make_temp_dir(root, sizeof(root), "relgog")) {
+        return false;
+    }
+    bool ok = make_tree(root, "install/release/release");
+    snprintf(path, sizeof(path), "%s/install", root);
+    create_marker_hqr(path);
+    snprintf(release, sizeof(release), "%s/install/release", root);
+    ok = ok && resolves_to(kName, release, "install", "parent walk");
+    snprintf(release, sizeof(release), "%s/install/release/release", root);
+    ok = ok && resolves_to(kName, release, "install", "parent walk");
+    remove_install_fixture(root);
+    if (!ok) {
+        return false;
+    }
+
+    if (!make_temp_dir(root, sizeof(root), "relstm")) {
+        return false;
+    }
+    ok = make_tree(root, "install/release") && make_tree(root, "install/Common") &&
+         make_tree(root, "install/CommonClassic");
+    snprintf(path, sizeof(path), "%s/install/Common", root);
+    create_marker_hqr(path);
+    snprintf(release, sizeof(release), "%s/install/release", root);
+    ok = ok && resolves_to(kName, release, "Common", "sibling scan");
+    remove_install_fixture(root);
+    return ok;
 }
 
 /**
@@ -2303,7 +2410,10 @@ int main() {
     if (!test_sibling_direct_next_to_cwd()) {
         failed++;
     }
-    if (!test_sibling_commonclassic_nested()) {
+    if (!test_sibling_common_nested()) {
+        failed++;
+    }
+    if (!test_release_folder_inside_an_install()) {
         failed++;
     }
     if (!test_cwd_common_join_beats_sibling_cap()) {
