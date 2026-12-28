@@ -80,22 +80,6 @@ static void SoundFrame(SoundPage &sp) {
         Menu_Trace("preview %s", MenuSettings_Def(r->arg).id);
 }
 
-// Keys and buttons has no page of its own yet (the plan's M6): opening it runs today's Controller
-// page, drawn and run as today's Options menu runs it, and leaving that comes back to the row.
-// While it runs, a script's `waitfor` sees today's page, not the new menu under it.
-static int s_gamePage = 0;
-static void KeysFrame() {
-    if (Menu_Closed() || Menu_TopPage() != P_KEYS)
-        return;
-    Menu_Trace("controller page");
-    s_gamePage = 1;
-    Canvas_BeginFrame(); // today's page is drawn next: nothing of this one over it
-    Options_GameControllerPage();
-    s_gamePage = 0;
-    Menu_Back();
-    Options_HostReset(); // what closed it is held, not pressed again
-}
-
 // The console opened from the Console row is lba2cc's own (Host_OpenConsole): it takes the input
 // while it is up, and the menu traces when it goes ("menu: close console"). What closed it is held,
 // not pressed again on the menu. One F12 opened is not traced.
@@ -179,7 +163,7 @@ static bool GameMenuFrame() {
 static int s_running = 0; // RunOn's loop has the frame
 
 int Options_ScriptState(char *page, size_t pageCap, char *cursor, size_t cursorCap) {
-    if (!s_running || !g_menuDepth || s_gamePage)
+    if (!s_running || !g_menuDepth)
         return 0;
     if (page && pageCap) {
         snprintf(page, pageCap, "%s", MenuText_En(g_menuPages[Menu_TopPage()].name));
@@ -210,7 +194,6 @@ static void RunOn(int page, bool onMenuSystem = false) {
         if (!Console_IsOpen()) // a console up takes the input: the pointer moves nothing beneath it
             Menu_Update();
         ConsoleFrame(console);
-        KeysFrame();
         TraceVoice();
         SoundFrame(sound);
         if (BackToOriginal() || (page == P_MAIN && GameMenuFrame()))
