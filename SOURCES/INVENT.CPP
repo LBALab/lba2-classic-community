@@ -2345,15 +2345,17 @@ void GereArdoise() {
         MyGetInput();
 
         if (MenuInput_Get() & MENU_INPUT_LEFT AND CurrentArdoise > 0) {
-            savetimer = TimerRefHR;
+            /* The wall clock: the wait below reads no event, so nothing in it would start a
+               game clock stopped by the window losing the focus. */
+            savetimer = TimerSystemHR;
 
             DrawLeftArdoiseArrow(ARROW_DN);
             BoxStaticAdd(L_X0, L_Y0, L_X1, L_Y1);
             BoxBlit();
             BoxReset();
 
-            while (TimerRefHR < savetimer + 10 * 20) {
-                /* Non-presenting wait on the game clock: mint its own time (docs/TIMING.md). */
+            while (TimerSystemHR < savetimer + 10 * 20) {
+                /* Non-presenting wait: mint its own time (docs/TIMING.md). */
                 Timer_FixedDtPump();
                 ManageTime();
             }
@@ -2367,15 +2369,15 @@ void GereArdoise() {
         }
 
         if (MenuInput_Get() & MENU_INPUT_RIGHT AND CurrentArdoise < NbArdoise - 1) {
-            savetimer = TimerRefHR;
+            savetimer = TimerSystemHR;
 
             DrawRightArdoiseArrow(ARROW_DN);
             BoxStaticAdd(R_X0, R_Y0, R_X1, R_Y1);
             BoxBlit();
             BoxReset();
 
-            while (TimerRefHR < savetimer + 10 * 20) {
-                /* Non-presenting wait on the game clock: mint its own time (docs/TIMING.md). */
+            while (TimerSystemHR < savetimer + 10 * 20) {
+                /* Non-presenting wait: mint its own time (docs/TIMING.md). */
                 Timer_FixedDtPump();
                 ManageTime();
             }
