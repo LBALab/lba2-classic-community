@@ -12,11 +12,7 @@
 #      today's keys (FollowCamera, FollowCameraInterior, AllCameras).
 #      Invert steps through Off, Up/down, Left/right and Both; a speed sets both axes, goes round, shows Custom while they
 #      differ, and joins them on a step. The two devices keep values of their own.
-#   3. Enter on Keys and buttons opens today's Controller page, which takes the keys until Esc
-#      leaves it, back on the Controls and camera page with the cursor where it was. A capture
-#      armed before is taken on the Controller page: the frame shown is the frame drawn, and it
-#      is today's Controller page, opened from today's Options, pixel for pixel but for the
-#      selected row's plasma band.
+#   3. Enter on Keys and buttons opens its page (test_menu_keys.sh), and Esc comes back to the row.
 #   4. The page is captured whole in the six Text languages at 1920x1080 and in English at
 #      640x480, the frame shown the frame drawn.
 #
@@ -33,12 +29,11 @@ LOG="$(user_dir)/adeline.log"
 CFG="$(user_dir)/lba2.cfg"
 cfg_has() { tr -d '\r' <"$CFG" | grep -qx "$1"; } # lba2.cfg is written with CRLF line ends
 OUT="$(mktemp_ext .txt)"
-trap 'rm -f "$OUT" "${shot:-}" "${today:-}" "${out:-}"; _lib_cleanup' EXIT # and lib.sh's, which this one replaces
+trap 'rm -f "$OUT" "${out:-}"; _lib_cleanup' EXIT # and lib.sh's, which this one replaces
 
 # play <resolution> <language> <console commands> [walk]: the commands run once the save has
 # settled. A walk is a script of its own, for a menu one of the commands opens (`ui`): that
 # command holds the commands' script until the menu closes, and the walk steps through it.
-# MENU=0 runs today's menu instead.
 # What is connected is said here, not found: a phone has no mouse until one moves.
 DEVICES="devices pad none; devices mouse present"
 play() {
@@ -47,10 +42,9 @@ play() {
     rm -f "$LOG" "$CFG"
     timeout "$LBA2_TEST_TIMEOUT" "$LBA2_BIN" --headless --no-autosave --language "$2" \
         --resolution "$1" --vsync on ${NO_PACE[@]+"${NO_PACE[@]}"} --load "$(engine_path "$SAVE")" \
-        --exec-at 60 "menutrace 1; menu_system ${MENU:-1}; $DEVICES; $3" ${walkargs[@]+"${walkargs[@]}"} --fixed-dt 16 --tick 400 --exit >"$OUT" 2>&1 \
+        --exec-at 60 "menutrace 1; menu_system 1; $DEVICES; $3" ${walkargs[@]+"${walkargs[@]}"} --fixed-dt 16 --tick 400 --exit >"$OUT" 2>&1 \
         || fail "run '$3' at $1 in $2 returned non-zero"
     ! grep -q -- '--language: invalid' "$OUT" || fail "--language $2 was refused"
-    [ "${MENU:-1}" = 1 ] || return 0
     ! grep '^\[INFO\] menu: problem' "$LOG" || fail "the menu traced a problem"
     grep -q '\[INFO\] menu: open page=Controls and camera' "$LOG" \
         || fail "Down and Enter on the hub did not open Controls and camera at $1"
@@ -65,9 +59,6 @@ step() { printf 'key %s 2; waitfor menu %s; ' "$1" "$PAGE"; }
 HUB="waitfor menu Options; $(to down "Display and graphics")$(to down Sound)$(to down "$PAGE")$(into "$PAGE")"
 OPEN="key 61 3; $HUB"                                       # from play
 BACK="key esc 2; waitfor menu Options; key esc 2; waitfor play" # out to the hub, then play
-# Today's Controller page, opened from Keys and buttons, is a 1997 menu to the conditions: on its
-# first row, Return to previous menu.
-KEYS="key enter 2; waitfor cursor Return to previous menu"
 # The rows the cursor came to on the page, in order, up to the first one named a second time.
 walk() {
     awk -v page="$PAGE" '!open { if ($0 == "[INFO] menu: open page=" page) open = 1; next }
@@ -159,39 +150,11 @@ play 640x480 English "cam_follow 0; devices pad xbox; $OPEN; $UP$(step right)$(t
 $(to up "Mouse speed")$(step right)$(to up "Invert mouse")$(step enter)$BACK"
 [ -z "$(sets)" ] || fail "with the Original camera the mouse and stick rows set '$(sets)'"
 
-# 3. Enter on Keys and buttons, with a capture armed, and Down to Configure keyboard: the
-#    Controller page takes the capture and closes, as Esc would. Then Down on Controls and
-#    camera, Esc to the hub and Esc out.
-shot="$(mktemp_ext .png)"
-play 640x480 English "ui menu-options $(engine_path "$shot")" "$HUB; $KEYS; $(to down "Configure keyboard")\
-waitfor menu $PAGE; $(to down "Outdoors camera")$BACK"
+# 3. Enter on Keys and buttons, and Esc back to its row.
+play 640x480 English "$OPEN; key enter 2; waitfor menu Keys and buttons; key esc 2; waitfor menu $PAGE; $(to down "Outdoors camera")$BACK"
 got=$(events | paste -sd, -)
-want="open page=Keys and buttons,controller page,close page=Keys and buttons,close page=Controls and camera,close options"
-[ "$got" = "$want" ] || { rm -f "$shot"; fail "Enter on Keys and buttons traced '$got', want '$want'"; }
-[ "$(walk | head -1)" = "Outdoors camera" ] \
-    || { rm -f "$shot"; fail "back from the Controller page, Down did not go from Keys and buttons to Outdoors camera"; }
-# Back from it, Keys and buttons' help is still there, whole: nothing is said again before the
-# cursor moves.
-resaid=$(awk '/^\[INFO\] menu: controller page/ { back = 1; next } back && /^\[INFO\] menu: cursor / { exit }
-    back && /^\[INFO\] menu: say / { print; exit }' "$LOG")
-[ -z "$resaid" ] || fail "back from the Controller page the help was said again ('$resaid')"
-grep -q 'presented_matches_rendered=1' "$OUT" \
-    || { rm -f "$shot"; fail "the Controller page: the frame shown is not the frame drawn"; }
-[ -s "$shot" ] || fail "no capture of the Controller page"
-# Today's Controller page: Options opens on its first row, and Up comes round to Controller.
-today="$(mktemp_ext .png)"
-MENU=0 play 640x480 English "ui menu-options $(engine_path "$today")" "waitfor gamemenu; $(to up "Menu system: Original")$(to up Controls)\
-$(to enter "Return to previous menu")$(to down "Configure keyboard")waitfor cursor Controls; key esc 2; waitfor play"
-[ -s "$today" ] || { rm -f "$shot"; fail "no capture of today's Controller page"; }
-band=46,211,550,50 # Configure keyboard's row, where the plasma's phase differs
-a=$(python3 "$REPO/scripts/dev/png_hash.py" "$shot" --exclude "$band")
-b=$(python3 "$REPO/scripts/dev/png_hash.py" "$today" --exclude "$band")
-rm -f "$shot" "$today"
-[ -n "$a" ] && [ "$a" = "$b" ] || fail "Keys and buttons did not show today's Controller page ($a, today's $b)"
-# Esc leaves it as well, and only it.
-play 640x480 English "$OPEN; $KEYS; key esc 2; waitfor menu $PAGE; $BACK"
-got=$(events | paste -sd, -)
-[ "$got" = "$want" ] || fail "Esc on the Controller page traced '$got', want '$want'"
+want="open page=Keys and buttons,close page=Keys and buttons,close page=Controls and camera,close options"
+[ "${got/device Keyboard,/}" = "$want" ] || fail "Enter on Keys and buttons traced '$got', want '$want'"
 
 # 4. The page reached from the hub before the capture is taken, in every Text language.
 captures=0
@@ -206,4 +169,4 @@ for spot in 640x480:EN 1920x1080:EN 1920x1080:FR 1920x1080:DE 1920x1080:SP 1920x
     captures=$((captures + 1))
 done
 
-pass "the page's rows come round saying their help, the camera, mouse and stick rows step and lba2.cfg keeps them, dimmed ones take no key, Keys and buttons opens today's Controller page and comes back, $captures captures"
+pass "the page's rows come round saying their help, the camera, mouse and stick rows step and lba2.cfg keeps them, dimmed ones take no key, Keys and buttons opens and comes back, $captures captures"

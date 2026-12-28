@@ -560,21 +560,23 @@ static int s_bindingsInstalled = 0;
 static int s_kfReported = 0; /* keyframes reported since the mismatch, capped */
 
 static void bindings_install(void) {
-    if (!s_haveRecBindings || s_bindingsInstalled)
+    if (s_bindingsInstalled)
         return;
     memcpy(s_savedDefKeys, DefKeys, MAX_INPUT_SLOTS * sizeof DefKeys[0]);
     memcpy(s_savedGamepadKeys, GamepadKeys, MAX_INPUT_SLOTS * sizeof GamepadKeys[0]);
     s_savedBindingContext = Bindings_GetContext();
     s_savedMenuSuppression = MenuInput_Suppressed();
-    memcpy(DefKeys, s_recDefKeys, MAX_INPUT_SLOTS * sizeof DefKeys[0]);
-    memcpy(GamepadKeys, s_recGamepadKeys, MAX_INPUT_SLOTS * sizeof GamepadKeys[0]);
-    MenuInput_Reset(s_recMenuSuppression);
+    if (s_haveRecBindings) {
+        memcpy(DefKeys, s_recDefKeys, MAX_INPUT_SLOTS * sizeof DefKeys[0]);
+        memcpy(GamepadKeys, s_recGamepadKeys, MAX_INPUT_SLOTS * sizeof GamepadKeys[0]);
+        MenuInput_Reset(s_recMenuSuppression);
+    }
     /* The combined (key, mask) table is what CheckKey scans; changing the two source
        tables without rebuilding it changes nothing. */
     if (s_haveRecBindingContext)
         Bindings_SetContext(s_recBindingContext);
-    else
-        InitInput();
+    else // as old as that, it was made before the pad's fixed menu buttons too
+        Bindings_SetContext(s_savedBindingContext & ~BINDINGS_CONTEXT_MENU_BUTTONS);
     s_bindingsInstalled = 1;
 }
 
@@ -2462,6 +2464,8 @@ static int replay_take_sync(U8 *flags) {
 static void replay_inject(void) {
     memcpy(TabKeys, s_prevKeys, sizeof s_prevKeys);
     MenuInput_SetReplaySample(s_menuSample);
+    if (s_menuSample >= 0) // which button confirmed on this poll, before it is folded
+        Bindings_SetEastConfirms(MenuInput_EastConfirms());
     Key = s_prevKey;
     Joystick_SetReplayState(s_padFirst, s_rsx, s_rsy);
     /* Restoring the axes is only half of it: the analog camera asks whether a pad is
@@ -2781,7 +2785,7 @@ static int replay_poll(void) {
             s_eof = 1;
             return 0;
         }
-        if (sample & ~(MENU_INPUT_ALL | MENU_INPUT_ISOLATED)) {
+        if (sample & ~MENU_INPUT_SAMPLE) {
             fprintf(stderr, "[rec] invalid UI input sample %u\n", (unsigned)sample);
             s_eof = 1;
             return 0;

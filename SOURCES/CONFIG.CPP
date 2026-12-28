@@ -531,26 +531,9 @@ void DrawStatusConfig(S32 num) {
         DrawCadreConfig(CFG_TXT_X0, CFG_TXT_Y0, CFG_TXT_X1, CFG_TXT_Y1_NORMAL, TRUE);
         CoulText(COUL_STATUS, -1);
 
-        if (GamepadKeys[9].Key1 != 0)
-            GetKeyText(kExit, GamepadKeys[9].Key1);
-        else if (GamepadKeys[9].Key2 != 0)
-            GetKeyText(kExit, GamepadKeys[9].Key2);
-        else
-            strcpy(kExit, "---");
-
-        if (GamepadKeys[8].Key1 != 0)
-            GetKeyText(kSel, GamepadKeys[8].Key1);
-        else if (GamepadKeys[8].Key2 != 0)
-            GetKeyText(kSel, GamepadKeys[8].Key2);
-        else
-            strcpy(kSel, "---");
-
-        if (GamepadKeys[7].Key1 != 0)
-            GetKeyText(kClr, GamepadKeys[7].Key1);
-        else if (GamepadKeys[7].Key2 != 0)
-            GetKeyText(kClr, GamepadKeys[7].Key2);
-        else
-            strcpy(kClr, "---");
+        GetKeyText(kExit, Bindings_PadBack());
+        GetKeyText(kSel, Bindings_PadConfirm());
+        GetKeyText(kClr, K_GAMEPAD_X);
 
         FormatUtf8ToCp850(lineBuf, sizeof(lineBuf),
                           GetLocalizedMenuLabel(MENU_LABEL_KEYCFG_FOOTER), kExit, kSel, kClr);
@@ -738,7 +721,7 @@ void MenuConfig(void) {
 
         oldkey = MyKey;
         DetectJoys();
-        MyGetInput();
+        MyGetMenuInput();
 
         MyKey = MenuKey_NumpadToNav(MyKey);
 
@@ -776,12 +759,15 @@ void MenuConfig(void) {
         if (!MyKey) {
             MyKey = MenuInput_NavigationKey();
 
+            if (!MyKey && Bindings_HasMenuButtons() && Bindings_MenuButtonDown(Bindings_PadBack())) {
+                MyKey = K_ESC;
+            }
             if (!MyKey && (Input & ~I_JOY)) {
                 MyKey = K_ENTER;
             }
         }
 
-        if (!MyKey && (CheckKey(K_GAMEPAD_A) || CheckKey(K_GAMEPAD_START)))
+        if (!MyKey && CheckKey(K_GAMEPAD_START))
             MyKey = K_ENTER;
         ManageTime();
         time = TimerRefHR;
@@ -972,16 +958,10 @@ endloop:
 
 //▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
 // Gamepad remap — parallel GamepadKeys[] (Key1 OR Key2 per row). Rebind
-// capture accepts only K_GAMEPAD_* (not keyboard). See GP_MENU_ROW_* for
-// footer / edge-detected menu gestures.
+// capture accepts only K_GAMEPAD_* (not keyboard). The screen's own buttons are the menu's
+// (A, B and X on an Xbox pad), whatever is bound.
 
-#define GP_MENU_ROW_CLEAR 7
-#define GP_MENU_ROW_ENTER 8
-#define GP_MENU_ROW_EXIT 9
-
-static S32 GamepadBindHeld(const T_DEF_KEY *k) {
-    return ((k->Key1 != 0 && CheckKey(k->Key1)) OR(k->Key2 != 0 && CheckKey(k->Key2)));
-}
+#define GP_ROW_MENUS 10 // I_MENUS, the one action Start can have
 
 static S32 GamepadRebindAllowed(S32 scan) {
     if (scan == K_ESC)
@@ -1058,7 +1038,7 @@ void MenuGamepadConfig(void) {
 
         oldkey = MyKey;
         DetectJoys();
-        MyGetInput();
+        MyGetMenuInput();
 
         MyKey = MenuKey_NumpadToNav(MyKey);
 
@@ -1092,11 +1072,10 @@ void MenuGamepadConfig(void) {
             break;
         }
 
-        g7 = GamepadBindHeld(&GamepadKeys[GP_MENU_ROW_CLEAR]);
-        g8 = GamepadBindHeld(&GamepadKeys[GP_MENU_ROW_ENTER]);
-        g9 = GamepadBindHeld(&GamepadKeys[GP_MENU_ROW_EXIT]);
-        // Unconditional rescue: Start=Enter, Back=Exit. Ensures the pad is
-        // never trapped if the user clears rows 7/8/9.
+        g7 = CheckKey(K_GAMEPAD_X) ? 1 : 0;
+        g8 = Bindings_MenuButtonDown(Bindings_PadConfirm()) ? 1 : 0;
+        g9 = Bindings_MenuButtonDown(Bindings_PadBack()) ? 1 : 0;
+        // Start=Enter and Back=Exit too.
         gStart = CheckKey(K_GAMEPAD_START) ? 1 : 0;
         gBack = CheckKey(K_GAMEPAD_BACK) ? 1 : 0;
         if (!MyKey) {
@@ -1169,6 +1148,9 @@ void MenuGamepadConfig(void) {
                     if (MyKey != 0 && MyKey != K_ESC && !GamepadRebindAllowed(MyKey)) {
                         MyKey = 0;
                     }
+                    // Start opens the menu and nothing else, so here it is the pad's Esc.
+                    if (MyKey == (S32)K_GAMEPAD_START && SelectConfig != GP_ROW_MENUS)
+                        MyKey = K_ESC;
 
                     if ((TimerRefHR & 0xFF) < 127) {
                         DrawStatusConfig(STATUS_NOTHING);
@@ -1198,6 +1180,8 @@ void MenuGamepadConfig(void) {
                 *ptr = (U32)MyKey;
                 GetKeyText(KeyStrings[SelectConfig * 2 + SelectKey], (U32)MyKey);
                 WaitNoInput();
+                // The button just chosen may still be down, and is no press of the screen's.
+                padMenuPrev7 = padMenuPrev8 = padMenuPrev9 = padMenuPrevStart = padMenuPrevBack = 1;
             } else {
                 switch ((SelectConfig - MAX_INPUT_SLOTS)) {
                 case 0: // restore defaults
