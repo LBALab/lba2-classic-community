@@ -55,8 +55,6 @@ int Options_GameRenderValue(int row); // 0 Texture filter, 1 Dithered shading, 2
 bool Options_GameSoftwareRenderer(void);
 bool Options_GameHasGpuRenderer(void); // the build has GPU renderers, so the Renderer row has a choice
 void Options_GameRenderStep(int row, int dir);
-// Today's Controller page, run to its end: the Keys and buttons row opens it.
-void Options_GameControllerPage(void);
 
 // The game menu (GAMEMENU.H says more). The rows are the ones today's main menu would have.
 bool Options_GameOffers(S32 id);
