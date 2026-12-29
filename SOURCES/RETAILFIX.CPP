@@ -4,7 +4,7 @@
 /* See RETAILFIX.H. */
 
 S32 RetailFixes = RETAIL_FIXES_YES;
-static S32 RetailFixOn[RETAIL_FIX_COUNT] = {1, 1, 1, 1, 1, 1, 1};
+static S32 RetailFixOn[RETAIL_FIX_COUNT] = {1, 1, 1, 1, 1, 1, 1, 1};
 
 static void RetailFix_FixChanged(S32 value);
 
@@ -69,6 +69,15 @@ static const T_SETTING RetailFixSettings[] = {
     {"RetailFixBazaarHolomap", NULL, "fix_bazaar_holomap", &RetailFixOn[RETAIL_FIX_BAZAAR_HOLOMAP], SETTING_TRUTHY,
      1, 0, 1, NULL, NULL, RetailFix_FixChanged, NULL,
      "Retail fix: the holomap bought at the Desert bazaar can't be used, and is for sale again on the next visit",
+     SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
+    /* #1056. The ferry's second film in scenes 197 and 200, the attract reel's
+       copies of 43 and 60: the cases that pick it have one-byte values under a
+       SWITCH on a game variable, which has two (RETAILSCRIPT.CPP; GERELIFE.CPP's
+       CASE).
+       Added after the header carried every row. */
+    {"RetailFixFerryFilm", NULL, "fix_ferry_film", &RetailFixOn[RETAIL_FIX_FERRY_FILM], SETTING_TRUTHY,
+     1, 0, 1, NULL, NULL, RetailFix_FixChanged, NULL,
+     "Retail fix: in two of the demo's scenes the ferry's second film never plays once one has",
      SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
     {"RetailFixes", NULL, "fix_retail", &RetailFixes, SETTING_OR_DEFAULT, RETAIL_FIXES_YES, RETAIL_FIXES_NO,
      RETAIL_FIXES_CUSTOM, NULL, NULL, NULL, NULL,

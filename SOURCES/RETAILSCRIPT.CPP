@@ -38,6 +38,26 @@ static const T_RETAIL_SCRIPT RetailScripts[] = {
        is 1, has it for sale again on the next visit. Matched on the
        FOUND_OBJECT and the ELSE after it. */
     {36, 0, 233, RETAIL_FIX_BAZAAR_HOLOMAP, RETAIL_SCRIPT_SET_TOO, 0 /* FLAG_HOLOMAP */, 4, {46 /* LM_FOUND_OBJECT */, 0, 15 /* LM_ELSE */, 0xF1}},
+    /* #1056. The ferry's crossing plays BOAT2 and then one film more, which the
+       hero's script picks by game variable 108: a SWITCH on it whose case 0
+       holds a SWITCH on RND. Scenes 43 and 60 have that case last. In their
+       copies in the attract reel, 197 and 200, it is first, and the cases after
+       it, 1 to 6, have the one-byte value of a case of RND. A variable other
+       than 0 never runs the inner SWITCH, so DoTest reads two bytes, the value
+       and the next opcode, and none of the six matches: no second film, and the
+       variable stays as it is. */
+    {197, 0, 652, RETAIL_FIX_FERRY_FILM, RETAIL_SCRIPT_BYTE_CASE, 0, 5, {115 /* LM_CASE */, 0xB4, 0x02, 0 /* LT_EQUAL */, 1}},
+    {197, 0, 692, RETAIL_FIX_FERRY_FILM, RETAIL_SCRIPT_BYTE_CASE, 0, 5, {115 /* LM_CASE */, 0xDC, 0x02, 0 /* LT_EQUAL */, 2}},
+    {197, 0, 732, RETAIL_FIX_FERRY_FILM, RETAIL_SCRIPT_BYTE_CASE, 0, 5, {115 /* LM_CASE */, 0x04, 0x03, 0 /* LT_EQUAL */, 3}},
+    {197, 0, 772, RETAIL_FIX_FERRY_FILM, RETAIL_SCRIPT_BYTE_CASE, 0, 5, {115 /* LM_CASE */, 0x17, 0x03, 0 /* LT_EQUAL */, 4}},
+    {197, 0, 791, RETAIL_FIX_FERRY_FILM, RETAIL_SCRIPT_BYTE_CASE, 0, 5, {115 /* LM_CASE */, 0x2A, 0x03, 0 /* LT_EQUAL */, 5}},
+    {197, 0, 810, RETAIL_FIX_FERRY_FILM, RETAIL_SCRIPT_BYTE_CASE, 0, 5, {115 /* LM_CASE */, 0x3D, 0x03, 0 /* LT_EQUAL */, 6}},
+    {200, 0, 726, RETAIL_FIX_FERRY_FILM, RETAIL_SCRIPT_BYTE_CASE, 0, 5, {115 /* LM_CASE */, 0xFE, 0x02, 0 /* LT_EQUAL */, 1}},
+    {200, 0, 766, RETAIL_FIX_FERRY_FILM, RETAIL_SCRIPT_BYTE_CASE, 0, 5, {115 /* LM_CASE */, 0x26, 0x03, 0 /* LT_EQUAL */, 2}},
+    {200, 0, 806, RETAIL_FIX_FERRY_FILM, RETAIL_SCRIPT_BYTE_CASE, 0, 5, {115 /* LM_CASE */, 0x4E, 0x03, 0 /* LT_EQUAL */, 3}},
+    {200, 0, 846, RETAIL_FIX_FERRY_FILM, RETAIL_SCRIPT_BYTE_CASE, 0, 5, {115 /* LM_CASE */, 0x61, 0x03, 0 /* LT_EQUAL */, 4}},
+    {200, 0, 865, RETAIL_FIX_FERRY_FILM, RETAIL_SCRIPT_BYTE_CASE, 0, 5, {115 /* LM_CASE */, 0x74, 0x03, 0 /* LT_EQUAL */, 5}},
+    {200, 0, 884, RETAIL_FIX_FERRY_FILM, RETAIL_SCRIPT_BYTE_CASE, 0, 5, {115 /* LM_CASE */, 0x87, 0x03, 0 /* LT_EQUAL */, 6}},
 };
 #define RETAIL_SCRIPT_COUNT ((S32)(sizeof(RetailScripts) / sizeof(RetailScripts[0])))
 

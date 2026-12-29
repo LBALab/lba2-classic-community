@@ -104,6 +104,9 @@ else.
   nested switch ends, the outer switch's remaining cases compare at the *inner*
   switch's width. The compiled bytes follow the same rule: cubes 196, 197 and
   200 have such cases, and 197 and 200 do not decode if a stack is assumed.
+  At run time the width is the last `SWITCH` executed: where a case skips the
+  nested one, the cases after it are read at the outer width, as those of 197 and
+  200 are until `fix_ferry_film` overrides them (`SOURCES/RETAILSCRIPT.CPP`).
 - **`SET_DIR` and `SET_DIR_OBJ`** take one more byte, the followed object or
   track point, when the move is `FOLLOW`, `SAME_XZ`, `SAME_XZ_BETA`, `CIRCLE` or
   `CIRCLE2` (`AdjustDirObject`).

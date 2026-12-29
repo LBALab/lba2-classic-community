@@ -89,6 +89,41 @@ static void test_the_bazaar_holomap_sets_its_flag(void) {
         ASSERT_TRUE(RetailScript_Find(36, 0, others[i], found0) == NULL);
 }
 
+/* #1056: the six cases of the ferry's second film in scenes 197 and 200 take a one-byte
+   value, and each is found by its own value. The case before them, 0, has a two-byte one
+   and is left alone. */
+static void test_the_ferry_films_cases_take_a_byte(void) {
+    static const struct {
+        S16 Scene;
+        S16 Offset, Next; /* the CASE, and where it goes when it does not match */
+    } where[2][6] = {
+        {{197, 652, 692}, {197, 692, 732}, {197, 732, 772}, {197, 772, 791}, {197, 791, 810}, {197, 810, 829}},
+        {{200, 726, 766}, {200, 766, 806}, {200, 806, 846}, {200, 846, 865}, {200, 865, 884}, {200, 884, 903}},
+    };
+    static const U8 first197[6] = {115, 0x8C, 0x02, 0, 0, 0};
+    static const U8 first200[6] = {115, 0xD6, 0x02, 0, 0, 0};
+    S32 scene, v;
+    for (scene = 0; scene < 2; scene++) {
+        for (v = 1; v <= 6; v++) {
+            const S16 next = where[scene][v - 1].Next;
+            const S16 offset = where[scene][v - 1].Offset;
+            U8 code[RETAIL_SCRIPT_BYTES];
+            const T_RETAIL_SCRIPT *s;
+            code[0] = 115; /* LM_CASE */
+            code[1] = (U8)(next & 0xFF);
+            code[2] = (U8)(next >> 8);
+            code[3] = 0; /* LT_EQUAL */
+            code[4] = (U8)v;
+            s = RetailScript_Find(where[scene][v - 1].Scene, 0, offset, code);
+            ASSERT_TRUE(s != NULL);
+            ASSERT_EQ_INT(RETAIL_FIX_FERRY_FILM, s->Fix);
+            ASSERT_EQ_INT(RETAIL_SCRIPT_BYTE_CASE, s->Action);
+        }
+    }
+    ASSERT_TRUE(RetailScript_Find(197, 0, 582, first197) == NULL);
+    ASSERT_TRUE(RetailScript_Find(200, 0, 656, first200) == NULL);
+}
+
 int main(void) {
     RUN_TEST(test_every_row_finds_itself);
     RUN_TEST(test_anything_else_is_left_alone);
@@ -96,6 +131,7 @@ int main(void) {
     RUN_TEST(test_the_wannies_clover_box_sets_its_flag);
     RUN_TEST(test_the_cx_clover_box_has_a_flag_of_its_own);
     RUN_TEST(test_the_bazaar_holomap_sets_its_flag);
+    RUN_TEST(test_the_ferry_films_cases_take_a_byte);
     TEST_SUMMARY();
     return test_failures != 0;
 }

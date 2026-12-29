@@ -1206,9 +1206,13 @@ void DoLife(U8 numobj) {
             break;
 
             //---------------------------------------------------------------------------
-        case LM_CASE:
+        case LM_CASE: {
+            const T_RETAIL_SCRIPT *slip = RetailScriptAt(ptrobj, PtrPrg - 1);
+
             Value = ptrobj->ExeSwitch.Value;
             TypeAnswer = ptrobj->ExeSwitch.TypeAnswer;
+            if (slip != NULL && slip->Action == RETAIL_SCRIPT_BYTE_CASE)
+                TypeAnswer = RET_U8;
 
             memoptr = PtrPrg;
             PtrPrg += 2; // Saute offset
@@ -1216,7 +1220,7 @@ void DoLife(U8 numobj) {
             if (!DoTest()) {
                 PtrPrg = ptrobj->PtrLife + ReadLE_S16(memoptr);
             }
-            break;
+        } break;
 
             //---------------------------------------------------------------------------
         case LM_OR_CASE:
