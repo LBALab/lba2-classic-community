@@ -106,7 +106,8 @@ else.
   200 have such cases, and 197 and 200 do not decode if a stack is assumed.
 - **`SET_DIR` and `SET_DIR_OBJ`** take one more byte, the followed object or
   track point, when the move is `FOLLOW`, `SAME_XZ`, `SAME_XZ_BETA`, `CIRCLE` or
-  `CIRCLE2` (`AdjustDirObject`).
+  `CIRCLE2` (`AdjustDirObject`). The original does not step over it when
+  `SET_DIR_OBJ` names a dead object, and goes on at that byte (`fix_script_orders`).
 - **Strings**: `LM_PLAY_ACF` and `TM_PLAY_ACF` take a zero-terminated name.
   Nothing else in Life or Track has a variable length.
 - **Runtime state lives in the script.** `SWIF` rewrites itself to `SNIF` and back,

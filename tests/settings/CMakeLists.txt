@@ -122,3 +122,17 @@ set_target_properties(test_settings_install_layer PROPERTIES CXX_STANDARD 11)
 
 add_test(NAME test_settings_install_layer COMMAND test_settings_install_layer)
 register_host_test(test_settings_install_layer)
+
+# The operand bytes behind a move in a life script (SOURCES/LIFEOPERANDS.H), which
+# fix_script_orders steps over when the ordered object is dead. Header-only.
+add_executable(test_life_operands test_life_operands.cpp)
+
+target_include_directories(test_life_operands PRIVATE
+    ${CMAKE_SOURCE_DIR}/SOURCES
+    ${CMAKE_SOURCE_DIR}/LIB386/H
+    ${CMAKE_SOURCE_DIR}/tests
+)
+set_target_properties(test_life_operands PROPERTIES CXX_STANDARD 11)
+
+add_test(NAME test_life_operands COMMAND test_life_operands)
+register_host_test(test_life_operands)
