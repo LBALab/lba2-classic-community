@@ -20,6 +20,13 @@ struct T_SETTING; /* SETTINGS.H; a pointer to a table needs no more */
  * changes the armour changes this too. His own penguin is below it, so he can lock on
  * to it and blow it up.
  *
+ * Some of those with armour 51 do something when he hits them all the same: Felix jumps
+ * into the harbour, the child on the pharmacy's roof falls off it, the kindergarten's
+ * children and their teacher answer back. Their scripts ask whether it was Twinsen who
+ * hit them (LF_HIT_BY), and he can lock on to them for as long as they ask. Things ask
+ * too, such as the arrows on the temple's rails. What they lack is the animation of a
+ * blow that does no harm (GEN_ANIM_ENCAISSE), which every character has.
+ *
  * This file is what needs nothing of the game: the settings, what a press does and which
  * object it takes. The object tests and the turn are in OBJECT.CPP, beside
  * MOVE_FOLLOW's (LockOnUpdate, LockOnTurn).
@@ -49,9 +56,9 @@ extern const struct T_SETTING *LockOn_Settings(S32 *count);
 #define LOCKON_RANGE_TAKE 6000
 #define LOCKON_RANGE_KEEP 8000
 
-/* The difference in height past which the scripts' own distance test calls two
- * objects apart (LF_DISTANCE). */
-#define LOCKON_HEIGHT 1500
+/* How far above or below him. The scripts' own distance test calls two objects apart past
+ * 1500 (LF_DISTANCE), but the pharmacy's roof is 2250 over the street. */
+#define LOCKON_HEIGHT 2500
 
 /* A press this soon after the last let go, in ms, asks for another enemy. */
 #define LOCKON_AGAIN_MS 1000

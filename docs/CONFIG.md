@@ -278,8 +278,10 @@ Gamepad13_2: NONE            ; which is the dodge's second button by default
   with `LockOnToggle` two quick presses go on to the next. With nobody there yet, the key held waits
   for the first.
 - **Who is an enemy.** Anyone who can be hurt, whether they have noticed him yet or not. Friends
-  and most people he only talks to have armour 51, which no blow gets through, and are never
-  locked. His own Nitro-meca-penguin can be, to blow it up.
+  and most people he only talks to have armour 51, which no blow gets through, and are not
+  locked, except those who do something when he hits them, for as long as they would: Felix at the
+  harbour, the child on the pharmacy's roof, the children and the teacher of the kindergarten. His
+  own Nitro-meca-penguin can be locked, to blow it up.
 - **When it ends.** The enemy dies, disappears or is more than 8000 units away, a scene or a save is
   loaded, a script takes Twinsen or starts a cut-scene, or he climbs, slides, or uses the
   Protopack or the Jetpack. A press after that starts again.

@@ -2975,7 +2975,7 @@ void Console_RegisterAll(void) {
     Console_RegisterCommandEx("lockon", cmd_lockon, "What Twinsen's lock-on holds and could take",
                               "(no args)",
                               "Prints the object he is locked on and, for each object of the scene that can "
-                              "be hurt, whether a press of the lock-on key would count it (see lock_on).");
+                              "be hurt or answers a hit, whether a press of the lock-on key would count it (see lock_on).");
     Console_RegisterCommandEx("hide", cmd_hide, "Leave part of the scene out of the frame",
                               "hide obj|extra|flow <n|all> [0|1] | hide shadow|rain [0|1] | hide none",
                               "With freeze, compare a frame with and without one part to see the "

@@ -90,6 +90,8 @@ void DoFuncLife(T_OBJET *ptrobj) {
         //---------------------------------------------------------------------------
     case LF_HIT_BY:
         Value = ptrobj->HitBy;
+        if (PtrPrg[0] == LT_EQUAL AND PtrPrg[1] == NUM_PERSO)
+            LockOnAsked((S32)(ptrobj - ListObjet), TRUE);
         break;
 
         //---------------------------------------------------------------------------
@@ -801,6 +803,7 @@ void DoLife(U8 numobj) {
     ptrobj = &ListObjet[numobj];
 
     PtrPrg = ptrobj->PtrLife + ptrobj->OffsetLife;
+    LockOnAsked(numobj, FALSE); // the script is about to say again (LF_HIT_BY)
 
     // lifetrace: log this object's Life-script state each DoLife call.
     if (DbgLifeTraceObj >= 0 && numobj == DbgLifeTraceObj)

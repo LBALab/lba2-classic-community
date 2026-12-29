@@ -11,13 +11,18 @@
 # 2. His punches turn with the crab until it dies. The lock goes with it, its key still down, and
 #    his heading stays where it was.
 # 3. Who can be taken: anyone whose armour is below the 51 no blow gets through, 1000 units in front
-#    of him each. Felix (scene 43, object 2), whose model has an attack, never is, in three seconds
-#    of the key held. The Zeelichian on the same harbour who reads his newspaper until he is hit
-#    (object 16) is, and so is a guard (scene 104, object 6) the scene has at 51 and his script, by
-#    then, at 5.
-# 4. His own penguin, always object 1: not before it is out, then yes, and he can blow it up, here
-#    with the sabre, before it does so by itself after five seconds. The lock goes with it, and the
-#    next one out can be taken at once.
+#    of him each. Mr. Paul on the harbour (scene 43, object 4) never is, in three seconds of the key
+#    held. The Zeelichian there who reads his newspaper until he is hit (object 16) is, and so is a
+#    guard (scene 104, object 6) the scene has at 51 and his script, by then, at 5.
+#    So are those with 51 whose scripts ask whether Twinsen hit them: Felix on the harbour (object
+#    2), the child on the pharmacy's roof (scene 48, object 5) and the kindergarten's teacher (scene
+#    37, object 3). An arrow of the Temple of Bu's rails (scene 10, object 4) asks too, but it is a
+#    thing: the console does not even count it.
+#    Punched, Felix goes to jump into the water, and his script no longer asks: the lock lets go of
+#    him, its key still down.
+# 4. His own penguin, always object 1: before it is out the key takes Felix, 3300 units off; then
+#    the penguin, which is nearer, and he can blow it up, here with the sabre, before it does so by
+#    itself after five seconds. The lock goes with it, and the next one out can be taken at once.
 # 5. With lock_on_toggle 1 a press locks him on the crab and he keeps to it with the key up, as far
 #    round it as in 1. The next press lets go, and nothing but a press takes it again.
 #
@@ -152,9 +157,34 @@ print(o['armure'], int(math.hypot(o['x'] - h['x'], o['z'] - h['z'])), h['move'])
     got="$(targets "$1")"
     [ "$got" = "$6 " ] || fail "$1 (scene $2, object $3, armour $5): wanted target $6, got '$got'"
 }
-who felix 43 2 "22464 768 16504 2048" 51 -1
+who paul 43 4 "9175 750 18612 0" 51 -1
+who felix 43 2 "22464 768 16504 2048" 51 2
+who roof 48 5 "11300 2000 19234 3072" 51 5
+who teacher 37 3 "2000 512 2816 3072" 51 3 "vargame 253 1"
 who reader 43 16 "22016 750 10008 2048" 11 16
 who guard 104 6 "12800 2560 17704 2048" 5 6 "vargame 69 2"
+
+play arrow 200 260 <<END
+1 lock_on 1; skipmodals 1; cube 10
+240 lockon
+END
+arrow="$(python3 -c "
+import json, sys
+print(*[a['life'] > 0 and a['body'] >= 0 for a in json.load(open(sys.argv[1]))['actors'] if a['index'] == 4])
+" "$(engine_path "$tmp/arrow/0240.json")" | tr -d '\r')"
+[ "$arrow" = True ] || fail "the temple's arrow (scene 10, object 4) is not there, so this shows little"
+if grep -aq "lockon: obj 4," "$tmp/arrow.txt"; then fail "an arrow of the temple's rails counts as one to lock on"; fi
+
+play dive 200 460 <<END
+1 lock_on 1; lock_on_key $Q; skipmodals 1; cube 43
+31 teleport 22464 768 15904 2048
+60 key $Q 390
+200 lockon
+210 behaviour 2; key space 100
+440 lockon
+END
+got="$(targets dive)"
+[ "$got" = "2 -1 " ] || fail "wanted Felix locked until he is hit, got '$got'"
 
 # --- 4. the penguin -------------------------------------------------------------------------
 play penguin 100 420 <<END
@@ -171,7 +201,7 @@ play penguin 100 420 <<END
 400 lockon
 END
 got="$(targets penguin)"
-[ "$got" = "-1 1 -1 1 " ] || fail "wanted the penguin (object 1) locked while it is out and no longer, got '$got'"
+[ "$got" = "2 1 -1 1 " ] || fail "wanted the penguin (object 1) locked while it is out and no longer, got '$got'"
 blown="$(python3 -c "
 import json, sys
 print(*[[a['life'] for a in json.load(open('%s/%s.json' % (sys.argv[1], t)))['actors'] if a['index'] == 1][0]
@@ -201,4 +231,4 @@ read -r toggled off_it _ <<<"$(round toggle 5)"
 [ "${toggled:-0}" -ge 4096 ] && [ "${off_it:-4096}" -le 683 ] \
     || fail "with the key up he went $toggled of 4096 round the crab and was up to $off_it off it"
 
-pass "$went of 4096 round the crab and at most $worst off it; anyone below armour 51 can be taken, the penguin too; with lock_on_toggle $toggled round it on one press"
+pass "$went of 4096 round the crab and at most $worst off it; anyone below armour 51 can be taken, the penguin too, and those who answer a hit; with lock_on_toggle $toggled round it on one press"

@@ -32,6 +32,8 @@
 extern S32 FlagAnimWhoSpeak; // MESSAGE.CPP
 
 static T_LOCKON HeroLock = {LOCKON_NONE, LOCKON_NONE, 0, TRUE, FALSE}; // LOCKON.H
+// Whether each object's script asked if Twinsen hit it, as it last ran (LockOnAsked).
+static U8 HeroHitAsked[MAX_OBJETS];
 
 // The scene's bodies and sprites draw into the GPU target: outdoors, and in a
 // room that itself lives there (GpuScene, its bricks on the brick page). A room
@@ -1979,6 +1981,7 @@ void ChangeCube() {
 
     SceneFreeze_NewScene();
     LockOn_Reset(&HeroLock);
+    memset(HeroHitAsked, FALSE, sizeof(HeroHitAsked));
 }
 
 /*══════════════════════════════════════════════════════════════════════════*
@@ -4471,7 +4474,12 @@ static void TurnToObj(T_OBJET *ptrobj, S32 num) {
 
 /*──────────────────────────────────────────────────────────────────────────*/
 // The lock-on's object tests (LOCKON.H). One he can lock on: there, alive, and with less
-// than the armour nothing goes through (HitObj). That is his own penguin too, while it is out.
+// than the armour nothing goes through (HitObj), or a character whose script asks whether
+// Twinsen hit it. The first is his own penguin too, while it is out.
+void LockOnAsked(S32 num, S32 asked) {
+    HeroHitAsked[num] = (U8)asked;
+}
+
 static S32 LockOnHittable(S32 num) {
     const T_OBJET *ptrobj = &ListObjet[num];
 
@@ -4481,7 +4489,7 @@ static S32 LockOnHittable(S32 num) {
         return FALSE;
     if (ptrobj->Flags & (INVISIBLE | SPRITE_3D | NO_CHOC))
         return FALSE;
-    return ptrobj->Armure < 51;
+    return ptrobj->Armure < 51 OR(HeroHitAsked[num] AND SearchAnim(GEN_ANIM_ENCAISSE, num) != -1);
 }
 
 /*──────────────────────────────────────────────────────────────────────────*/
