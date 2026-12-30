@@ -24,6 +24,12 @@ sources:
   - id: blend-test
     resource: ../../../tests/automation/test_camzone_blend.sh
     title: The blend fixture
+  - id: issue-seam
+    resource: https://github.com/LBALab/lba2-classic-community/issues/721
+    title: A shot that fires on the walk over a scene seam cuts in
+  - id: seam-test
+    resource: ../../../tests/automation/test_camzone_seam.sh
+    title: The seam fixture
 ---
 
 # Context
@@ -34,20 +40,25 @@ A scripted shot writes the whole camera in one frame, and the Auto camera takes 
 
 - **Named moments.** A blend starts where a shot is about to take the view (`FollowCamShotTookView`, called from `SetZoneCamera`) and on the first Auto camera update after a shot. Nothing is inferred from the size of a change.[^followcam][^object]
 - **Drawn, not simulated.** `FollowCamSetView` sets the camera for the render from the blend while one runs; the globals stay as they would be at 0. With `cam_shot_blend_ms 0`, eleven screenshots were byte-identical to main and the camera trace equal over eight scenarios.[^pr-blend]
-- **Never across a cut.** A blend starts only from a view the Auto camera showed of the same scene with nothing else having had the view since, and every cut ends it at once.[^followcam]
+- **Never across a cut.** A blend starts only from a view the Auto camera showed with nothing else having had the view since, and every cut ends it at once. A scene change is a cut, with one exception.[^followcam]
+- **A seam walked over is not a cut.** What decides is whether the picture goes on, not whether the scene changes. On the walk from one outdoor scene into the next nothing fades and the first frame there shows the same ground, so the view on screen goes over with the hero, moved by the distance between the two scenes' corners, and a blend starts from it or carries on. With the horizon off the same seam fades, and is a cut.[^followcam][^seam-test]
 - **What reads the frame waits.** The hidden-hero recentre reads what was drawn, so a view on its way between two others could hide the hero for a reason nobody chose. It and `cam_obstruct`'s reply are held off until the blend ends, and the fixture compares the camera's own trace fields against a run at 0.[^blend-test]
 
 A blend toward a view that cannot keep moving is wrong, and the first exception arrived after merge: a sign that names a shot draws one frame and holds it under the message, so a blend in showed its first instant, the old view, for the whole message. That shot is applied whole (`FollowCamShotAtOnce`, after `SetZoneCamera` in `GereZoneMessage`), and closing the message still blends back.[^pr-sign][^object]
 
+The seam was at first a cut like every other scene change. A shot whose box lies over the edge then cut in on the first step of the next scene, with nothing between the two pictures to hide it: 138 degrees in one frame on the walk from cube 42 into 43, with latching shots shown.[^issue-seam][^seam-test]
+
 # Non-goals
 
-- **Smoothing Center camera, a cutscene or a scene change.** They are cuts on purpose.
+- **Smoothing Center camera, a cutscene or any other scene change.** They are cuts on purpose.
 - **Gliding out into a sign's shot.** It would delay every sign's text by the blend; left for the maintainer to decide.
 - **Changing what a shot does to the camera's state.** That is `cam_zone_return`'s, and the blend is measured to leave it alone.
 
 [^pr-blend]: Pull request 708 on origin, the before and after on the covered bridge and the byte-identical check at 0.
 [^pr-sign]: Pull request 709 on origin.
 [^pr-prototype]: Pull request 350 on origin, closed unmerged.
-[^followcam]: [SOURCES/FOLLOWCAM.CPP](../../../SOURCES/FOLLOWCAM.CPP), `FollowCamShotTookView`, `FollowCamSetView`, `FollowCamShotAtOnce`, `FollowCamSyncTarget` and `FollowCamForgetLoan`.
+[^followcam]: [SOURCES/FOLLOWCAM.CPP](../../../SOURCES/FOLLOWCAM.CPP), `FollowCamShotTookView`, `FollowCamSetView`, `FollowCamShotAtOnce`, `FollowCamWalkIntoScene`, `FollowCamSyncTarget` and `FollowCamForgetLoan`.
 [^object]: [SOURCES/OBJECT.CPP](../../../SOURCES/OBJECT.CPP), `SetZoneCamera` and `GereZoneMessage`.
 [^blend-test]: [tests/automation/test_camzone_blend.sh](../../../tests/automation/test_camzone_blend.sh), the comparison against the run at 0.
+[^issue-seam]: Issue 721 on origin.
+[^seam-test]: [tests/automation/test_camzone_seam.sh](../../../tests/automation/test_camzone_seam.sh), the header comment and the runs with the setting at 0.
