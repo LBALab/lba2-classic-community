@@ -55,14 +55,24 @@ U32 Image_LoadCentered(const char *file, void *dest, S32 index) {
     return size;
 }
 
-static void Image_FitFromStaging(void *destVoid, S32 fitToFrame) {
-    /* Nearest-neighbour scale of the 640x480 staging into the rectangle
-       Video_ComputePictureRect gives, stride-aware like the two above. When
-       the rectangle is the picture's own size (original size, or fit at
-       640x480) it is the centred row-copy, byte for byte. */
+static void Image_BoxFromStaging(void *destVoid, S32 x0, S32 y0, S32 w, S32 h) {
+    /* Nearest-neighbour scale of the 640x480 staging into a rectangle, stride-aware
+       like the two above. */
     U8 *dest = (U8 *)destVoid;
     const S32 destStride = (S32)ModeDesiredX;
     const U8 *src = ImageStaging;
+    for (S32 y = 0; y < h; y++) {
+        const U8 *srcRow = src + ((y * IMAGE_AUTHORED_HEIGHT) / h) * IMAGE_AUTHORED_WIDTH;
+        U8 *destRow = dest + (y0 + y) * destStride + x0;
+        for (S32 x = 0; x < w; x++)
+            destRow[x] = srcRow[(x * IMAGE_AUTHORED_WIDTH) / w];
+    }
+}
+
+static void Image_FitFromStaging(void *destVoid, S32 fitToFrame) {
+    /* Into the rectangle Video_ComputePictureRect gives. When that is the
+       picture's own size (original size, or fit at 640x480) it is the centred
+       row-copy, byte for byte. */
     int w, h, x0, y0;
 
     Video_ComputePictureRect((int)ModeDesiredX, (int)ModeDesiredY, (int)fitToFrame, &w, &h, &x0, &y0);
@@ -70,12 +80,15 @@ static void Image_FitFromStaging(void *destVoid, S32 fitToFrame) {
         Image_CopyCenteredFromStaging(destVoid);
         return;
     }
-    for (S32 y = 0; y < h; y++) {
-        const U8 *srcRow = src + ((y * IMAGE_AUTHORED_HEIGHT) / h) * IMAGE_AUTHORED_WIDTH;
-        U8 *destRow = dest + (y0 + y) * destStride + x0;
-        for (S32 x = 0; x < w; x++)
-            destRow[x] = srcRow[(x * IMAGE_AUTHORED_WIDTH) / w];
-    }
+    Image_BoxFromStaging(destVoid, x0, y0, w, h);
+}
+
+U32 Image_LoadInBox(const char *file, void *dest, S32 index, S32 x0, S32 y0, S32 x1, S32 y1) {
+    U32 size = Load_HQR(file, ImageStaging, index);
+    if (size == 0)
+        return 0;
+    Image_BoxFromStaging(dest, x0, y0, x1 - x0 + 1, y1 - y0 + 1);
+    return size;
 }
 
 U32 Image_LoadFitted(const char *file, void *dest, S32 index, S32 fitToFrame) {
