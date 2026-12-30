@@ -2705,7 +2705,7 @@ static const T_SETTING FollowCamSettings[] = {
      "cam_world_anchor with cam_hold_angle 0: units walked forward that pace the return behind the hero (0 = none)", SETTING_RECORDED, SETTING_BEFORE_NONE},
     {"FollowCamWorldLeash", NULL, "cam_world_leash", &FollowCamWorldLeash, SETTING_CLAMP,
      FOLLOW_CAM_WORLD_LEASH_DEFAULT, 0, FOLLOW_CAM_WORLD_LEASH_MAX, NULL, NULL, NULL, NULL,
-     "In place of cam_world_return: turn toward where the hero heads, % of the pace of being towed by him (0 = off)", SETTING_RECORDED, SETTING_BEFORE(0)},
+     "In place of cam_world_return: turn toward where the hero heads, % of the pace of being towed by him (0 = off)", SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
     {"FollowCamEaseMs", NULL, "cam_ease_ms", &FollowCamEaseMs, SETTING_CLAMP,
      FOLLOW_CAM_EASE_MS_DEFAULT, 0, FOLLOW_CAM_EASE_MS_MAX, NULL, NULL, NULL, NULL,
      "Auto cam: time constant of the turn behind the hero, ms (0 = per-frame lerp, 300 = retail)", SETTING_RECORDED, SETTING_BEFORE(0)},
