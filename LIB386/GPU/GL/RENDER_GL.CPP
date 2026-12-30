@@ -288,7 +288,7 @@ static const char *s_clutFragSrc =
     "uniform vec2 uTransDstSize;\n"     /* its size in target pixels */
     "uniform float uScaledFogNear;\n"   /* Fill_ScaledFogNear (fog-smooth distance, mode 5) */
     "uniform float uFogRowScale;\n"     /* Fill_Fog_Factor / 65536 (fog-smooth distance, mode 5) */
-    "uniform int uAlphaMode;\n"         /* 0=opaque 1=TRANS(semi) 2=TRAME(stipple) */
+    "uniform int uAlphaMode;\n"         /* 0=opaque 1=TRANS(semi) 2=TRAME(stipple) 3=see-through */
     "uniform int uBilinear;\n"          /* 0=nearest 1=bilinear CLUT sampling */
     "uniform int uChromaKey;\n"         /* 0=no chroma key 1=discard index 0 */
     "uniform int uPerspCorrect;\n"      /* 1=perspective-correct UV/Z (types 16-24) */
@@ -558,7 +558,7 @@ static const char *s_clutFragSrc =
     "                 vec2((palIdx + 0.5) / 256.0, 0.5));\n"
     "    }\n"
     /* TRAME stipple: discard every other fragment (50% coverage) */
-    "    if (uAlphaMode == 2) {\n"
+    "    if (uAlphaMode >= 2) {\n"
     "        if (mod(floor(gl_FragCoord.x) + floor(gl_FragCoord.y), 2.0) < 1.0)\n"
     "            discard;\n"
     "    }\n"

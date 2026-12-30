@@ -22,6 +22,8 @@
 #include "FOLLOWCAM_MATH.H"
 #include "EXTFOV.H" /* the focal and near clip for this framebuffer */
 #include "JOYSTICK.H"
+#include "NEARSCENERY.H" /* scenery close to the camera */
+#include <POLYGON/NEARCUT.H>
 #include "BOOT_EXIT.H"
 #include "MOUSE_CAPTURE.H"
 
@@ -327,6 +329,10 @@ void AffGrilleExt() {
      * out of a scripted shot is only ever in the frame. */
     FollowCamSetView();
 
+    NearCut = NearScenery_Distance();
+    if (NearCut)
+        NearScenery_Begin();
+
     SetLightVector(AlphaLight, BetaLight, 0);
 
     Switch_Fillers(FILL_POLY_FOG_ZBUFFER);
@@ -355,6 +361,8 @@ void AffGrilleExt() {
     DrawSkySeaZBuf();
 
     ManageSystem(); // for streaming
+
+    NearCut = 0;
 
     FiltreAnimatedPolys();
 

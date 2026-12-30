@@ -12,6 +12,12 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Display & render
 
+- Outdoors, walls, roofs and ground close to the camera no longer go missing or
+  turn black: they are cut close to the eye and the rest is drawn. Something that
+  would then hide Twinsen, such as the banner over the race's start, is drawn
+  see-through. A retail fix, on by default (`fix_near_scenery`); with it off the
+  original's rule is back.
+
 - The smallest resolution is 640x480, the original's. 320x200, 320x240, 400x300
   and 512x384, which only the console, `--resolution` and `lba2.cfg` offered,
   are gone: menus did not fit them and the game could crash. A smaller size in

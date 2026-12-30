@@ -7,7 +7,7 @@ static void PathVertex(STRUC_CLIPVERTEX *v, S32 x, S32 y, S32 z) {
     v->V_Z0 = *TerrPath->Zr - Z0;
 }
 
-S32 Draw_Poly(STRUC_CLIPVERTEX src[], S32 type) {
+static S32 DrawPolyNear(STRUC_CLIPVERTEX src[], S32 type) {
     S32 k, l;
     STRUC_CLIPVERTEX dst[10];
     STRUC_CLIPVERTEX dst1[10];
@@ -37,6 +37,39 @@ S32 Draw_Poly(STRUC_CLIPVERTEX src[], S32 type) {
         }
     }
     return FALSE;
+}
+
+S32 Draw_Poly(STRUC_CLIPVERTEX src[], S32 type) {
+    const S32 near1997 = NearClip;
+    S32 drawn;
+
+    if (!NearCut)
+        return DrawPolyNear(src, type);
+
+    // As near as the ground is cut (NEARCUT.H), or it would end short of it
+    NearClip = NearCut;
+    CameraZrClip += near1997 - NearCut;
+    drawn = DrawPolyNear(src, type);
+    CameraZrClip -= near1997 - NearCut;
+    NearClip = near1997;
+    return drawn;
+}
+
+// Whether the sea is drawn under a sixteenth of the cube that has none of its own.
+// The ground cut close to the eye ends in the picture, and past its edge is the
+// sea's plane or nothing. Not where the ground goes below it: that stays dry.
+static S32 SeaUnderLand(S32 i, S32 j, S32 y) {
+    S32 x, z;
+
+    if (!NearCut)
+        return FALSE;
+    for (z = i * 16; z <= (i + 1) * 16; z++) {
+        for (x = j * 16; x <= (j + 1) * 16; x++) {
+            if (MapSommetY[z * 65 + x] < y)
+                return FALSE;
+        }
+    }
+    return TRUE;
 }
 
 /*──────────────────────────────────────────────────────────────────────────*/
@@ -102,7 +135,7 @@ void DrawOneSea(S32 y) // Si on souhaite que l'eau ne soit pas au niveau 0 :)
     for (i = 0; i < NB_POLYS_COTE; i++, zz += WORLD_SIZE / NB_POLYS_COTE) {
         xx = 0;
         for (j = 0; j < NB_POLYS_COTE; j++, xx += WORLD_SIZE / NB_POLYS_COTE) {
-            if (CubeBitField & (1 << b)) {
+            if ((CubeBitField & (1 << b)) || SeaUnderLand(i, j, y)) {
                 PathVertex(&src[0], xx, y, zz);
                 PathVertex(&src[1], xx, y, zz + WORLD_SIZE / NB_POLYS_COTE);
                 PathVertex(&src[2], xx + WORLD_SIZE / NB_POLYS_COTE, y, zz + WORLD_SIZE / NB_POLYS_COTE);

@@ -127,6 +127,7 @@ suite still passes, since CI cannot say so.
 | [test_mouse_capture.sh](test_mouse_capture.sh) | small | The mouse camera's relative mode must end when the camera stops asking for it. | - |
 | [test_move_framerate.sh](test_move_framerate.sh) | small | High-frame-rate movement invariance (issue #358). | save fixture |
 | [test_move_substep.sh](test_move_substep.sh) | small | Low-frame-rate movement invariance (issue #358, phase 2). | save fixture |
+| [test_near_scenery.sh](test_near_scenery.sh) | medium | Outdoor walls and ground close to the camera must be drawn, and must not hide Twinsen. | - |
 | [test_negative.sh](test_negative.sh) | small | Robustness: a bad --load path must fail gracefully (clean exit + message), not hang or crash. | - |
 | [test_pad_bindings.sh](test_pad_bindings.sh) | medium | The gamepad's binding table resolves to the same actions the keyboard's does. | - |
 | [test_pad_config_columns.sh](test_pad_config_columns.sh) | medium | The keyboard reaches both binding columns of the Game Controller screen. | - |

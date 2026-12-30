@@ -5,9 +5,10 @@
 #include <GPU/RENDER_GL.H>   // GpuScene
 
 #include "DEMO_SEED.H"
-#include "FOLLOWCAM.H" /* FollowCamera: camera zones re-aim the Auto camera; the interior follow's cuts */
-#include "RECORD.H"    /* Record_SeedHook: the boot scene load's seed on a replay */
-#include "RETAILFIX.H" /* RetailFix_On (DoDir: the Super Jetpack's turn coming down) */
+#include "FOLLOWCAM.H"   /* FollowCamera: camera zones re-aim the Auto camera; the interior follow's cuts */
+#include "NEARSCENERY.H" /* what hides the hero close to the camera */
+#include "RECORD.H"      /* Record_SeedHook: the boot scene load's seed on a replay */
+#include "RETAILFIX.H"   /* RetailFix_On (DoDir: the Super Jetpack's turn coming down) */
 #include "SAVEGAME.H"
 #include "SCENEKEEP.H" /* SceneKeep, SCENE_KEEP_MAX: scenes kept as they were left (#538) */
 #include "ZONE_GEOM.H" // ZonePointInBox -- single source of truth for the zone box test
@@ -1663,6 +1664,8 @@ void ChangeCube() {
 
     MemoMove = ptrobj->Move;
     LastCubeMode = CubeMode;
+
+    NearScenery_Reset();
 
     oldcube = NumCube;
     NumCube = NewCube;
@@ -6218,6 +6221,13 @@ startaffscene:
         polyrec_pending_name[0] = 0;
     }
 #endif
+
+    /* A view that stands still keeps the scenery it was drawn with. When something
+       close to the camera starts or stops hiding the hero, it is drawn anew
+       (NEARSCENERY.H). */
+    if (CubeMode == CUBE_EXTERIEUR AND !FlagAnimWhoSpeak AND(flagflip == AFF_OBJETS_FLIP OR flagflip == AFF_OBJETS_NO_FLIP)
+                        AND NearScenery_Changed())
+        flagflip = (flagflip == AFF_OBJETS_FLIP) ? AFF_ALL_FLIP : AFF_ALL_NO_FLIP;
 
     FlagFlip = flagflip; //	Beurk, cf AffOneObject()
 

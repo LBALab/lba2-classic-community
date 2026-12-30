@@ -163,6 +163,7 @@ static const void *s_batchAtlas = NULL;
 static float s_batchCLUTBaseRow = 0.0f;
 static float s_batchFogRow = -1.0f; /* the fog fillers' palette row, or -1 */
 static U8 s_batchGroundTiles = 0;   /* the batch is the ground's (Fill_GroundTiles) */
+static U8 s_batchSeeThrough = 0;    /* Fill_SeeThrough */
 static float s_batchScaledFogNear = 0.0f;
 static float s_batchFogRowScale = 0.0f;
 static const void *s_batchCLUTGouraud = NULL;
@@ -805,6 +806,11 @@ static void Common_BuildDrawParams(GpuDrawParams *out) {
        Z-write stays enabled there. */
     out->blend = out->alphaMode == 1 ? 2 : out->alphaMode == 2 ? 1
                                                                : 0;
+
+    /* Scenery drawn see-through keeps every other pixel, whole: it is no blend,
+       and it writes its depth. */
+    if (s_batchSeeThrough && out->alphaMode == 0)
+        out->alphaMode = 3;
 
     out->clutBaseRow = s_batchCLUTBaseRow;
     out->scaledFogNear = s_batchScaledFogNear;
@@ -2233,6 +2239,7 @@ S32 GpuRenderer_RenderTriangleList(S32 typePoly, S32 colorPoly,
             s_batchCLUTGouraud != (const void *)PtrCLUTGouraud ||
             s_batchFogRow != fogRow ||
             s_batchGroundTiles != Fill_GroundTiles ||
+            s_batchSeeThrough != Fill_SeeThrough ||
             s_batchZBuffer != Fill_Flag_ZBuffer ||
             s_batchNZW != Fill_Flag_NZW ||
             s_batch3DPass != Fill_Flag_3DPass ||
@@ -2252,6 +2259,7 @@ S32 GpuRenderer_RenderTriangleList(S32 typePoly, S32 colorPoly,
     s_batchCLUTGouraud = (const void *)PtrCLUTGouraud;
     s_batchFogRow = fogRow;
     s_batchGroundTiles = Fill_GroundTiles;
+    s_batchSeeThrough = Fill_SeeThrough;
     s_batchZBuffer = Fill_Flag_ZBuffer;
     s_batchNZW = Fill_Flag_NZW;
     s_batch3DPass = Fill_Flag_3DPass;
@@ -2297,7 +2305,7 @@ S32 GpuRenderer_RenderTriangleList(S32 typePoly, S32 colorPoly,
     GpuVertex piece;
     const S32 onGround = Fill_GroundTiles && typePoly >= POLY_TEXTURE && nbPoints >= 3;
     if (onGround) {
-        Common_GroundPiece(&piece, ptrPoints);
+        Common_GroundPiece(&piece, Fill_GroundWhole != NULL ? Fill_GroundWhole : ptrPoints);
     }
     for (S32 i = 1; i < nbPoints - 1; i++) {
         if (s_batchVertCount + 3 > BATCH_MAX_VERTS) {
