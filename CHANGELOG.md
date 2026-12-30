@@ -20,6 +20,11 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The Auto camera stays level when a house or a tree comes between it and
   Twinsen: the scenery turns see-through instead of the view tilting over it.
   Hills still tilt it (`cam_see_past`).
+- The Auto camera is steadier outdoors. It rises before a hill gets between it
+  and Twinsen, glides into a scripted shot when he walks into the next scene
+  instead of cutting, holds a shot where the ground dips below its zone, and
+  stops where the mouse stops. It also settles in a straight line after a walk,
+  and a loaded game starts from its normal tilt.
 
 - Dialogue grows with the screen: the text and its box are twice their size at
   1920x1080, 1.33 times at 1280x720. A long text can take more pages. At 640x480
@@ -323,6 +328,9 @@ camera trace, a recording and a video
 
 Thanks to EPmager for play-testing the Auto camera and finding the 900 ms glide
 into and out of scripted shots.
+
+Thanks to P-h-r-e-a-k for the work on the Auto camera's movement: hills, scripted
+shots, the mouse, and how it comes to rest.
 
 Thanks to P-h-r-e-a-k for finding and fixing the clock catching up on the time
 the game spent in the background, with its host test and the measurements on a
