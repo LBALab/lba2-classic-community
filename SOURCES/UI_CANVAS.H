@@ -1,5 +1,6 @@
-// The UI's canvas: the size it is laid out at, and how that is drawn on the screen. The new menu is
-// what draws on it so far; the rest of the UI is still laid out by UI_LAYOUT.H.
+// The UI's canvas: the size it is laid out at, and how that is drawn on the screen. The new menu
+// draws on it, and the dialogue (MESSAGE.CPP) with UiScale on; the rest of the UI is still laid out by
+// UI_LAYOUT.H.
 //
 // A screen 3:2 or wider takes a 960x540 composition, any other the 640x480 column, as large as the
 // screen holds, never under 1 (docs/plan/MENU_PLAN.md, north star 2). What draws on it works in the
@@ -15,6 +16,10 @@
 #include <SYSTEM/ADELINE_TYPES.H>
 
 #include <stddef.h>
+
+// How large the game's own UI is drawn, a setting (lba2.cfg UiScale): 0 as in 1997, a pixel for a
+// pixel, 1 as large as the canvas is. The new menu is always as large as the canvas.
+extern S32 UiScale;
 
 U32 Canvas_W(void); // for the screen as it is now
 U32 Canvas_H(void);
@@ -33,16 +38,28 @@ struct ScreenClip {
     ~ScreenClip();
 };
 
+// The whole canvas as the clip while it lives, for code whose own clip is in the screen's pixels.
+struct CanvasClip {
+    S32 x0, y0, x1, y1;
+    CanvasClip();
+    ~CanvasClip();
+};
+
 // Draws within the box x0..x1, y0..y1, at 1x: for (Ink ink(...); ink.Pass();) draw. The drawing runs
 // more than once at another scale, so it must draw the same each time and change nothing else.
+// again: it takes the place of what was drawn so in the same box since Canvas_Mark, for what is drawn
+// anew without the rest of its frame (a letter of the dialogue changing shade).
 class Ink {
   public:
-    Ink(S32 x0, S32 y0, S32 x1, S32 y1);
+    Ink(S32 x0, S32 y0, S32 x1, S32 y1, bool again = false);
     bool Pass();
+    // Within a pass: what was drawn on these pixels of a row is not captured. Nothing at 1x.
+    void Undraw(S32 x0, S32 x1, S32 y);
 
   private:
     S32 m_x0, m_y0, m_x1, m_y1;
     int m_pass;
+    bool m_again;
     void *m_log;
 };
 void Canvas_Box(S32 x0, S32 y0, S32 x1, S32 y1, S32 colour);
@@ -59,9 +76,15 @@ U16 *Canvas_Mask(S32 *x0, S32 *y0, S32 *x1, S32 *y1, U8 colour, size_t *stride);
 void Canvas_Fit(float *scale, float *x, float *y);
 
 void Canvas_BeginFrame(void); // forgets what the last frame painted over
+// What is painted over from here on goes with Canvas_ForgetSinceMark, what was before it stays: a
+// page of the dialogue, and its frame.
+void Canvas_Mark(void);
+void Canvas_ForgetSinceMark(void);
 // The menu closed. fading: its last frame stays up, and what is painted over it with it, each part
 // until something is drawn there or the palette comes up again. Otherwise it goes at once.
 void Canvas_MenuClosed(bool fading);
+// The same for a screen in a palette that is not the game's: it goes with that palette.
+void Canvas_LeaveToFade(void);
 bool Canvas_PaintsOver(void);
 // canvas is the 8-bit frame argb was made from, w bytes a row; light as Logo_Paint's.
 void Canvas_Paint(U32 *argb, U32 pitch, U32 w, U32 h, const U8 *canvas, const U8 *palette, S32 light);

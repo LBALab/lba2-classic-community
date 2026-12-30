@@ -94,7 +94,7 @@ U32 Image_LoadStretched(const char *file, void *dest, S32 index) {
     return size;
 }
 
-U32 Image_LoadCenteredFillFromEdge(const char *file, void *dest, S32 index) {
+U32 Image_LoadFittedFillFromEdge(const char *file, void *dest, S32 index, S32 fitToFrame) {
     U32 size = Load_HQR(file, ImageStaging, index);
     if (size == 0)
         return 0;
@@ -103,11 +103,11 @@ U32 Image_LoadCenteredFillFromEdge(const char *file, void *dest, S32 index) {
        Adeline logo with its white background) the edge colour is the
        natural background colour, so widescreen sidebars composite
        seamlessly with the image. At 640x480 the memset is fully
-       overwritten by the centred copy, so this is byte-identical to
+       overwritten by the picture, so this is byte-identical to
        Image_LoadCentered at the canonical width. */
     memset(dest, ImageStaging[0],
            (size_t)ModeDesiredX * (size_t)ModeDesiredY);
-    Image_CopyCenteredFromStaging(dest);
+    Image_FitFromStaging(dest, fitToFrame);
     return size;
 }
 
