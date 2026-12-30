@@ -415,7 +415,7 @@ static S32 world_return_ground(S32 pan, S32 left, S32 setting) {
     S32 ground = 0;
 
     while (pan > left && ground < 1000000) {
-        pan -= FollowCamEaseStepMs(pan, 4, setting, FOLLOW_CAM_WORLD_RETURN_MIN_RATE(setting), &carry);
+        pan -= FollowCamEaseStepMs(pan, 4, setting, FOLLOW_CAM_WORLD_RETURN_BRAKE_RATE(setting), &carry);
         ground += 4;
     }
     return ground;
