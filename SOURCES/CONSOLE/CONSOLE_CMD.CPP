@@ -1528,10 +1528,9 @@ static void cmd_distrib(int argc, const char *argv[]) {
 }
 
 static void cmd_listvideos(int argc, const char *argv[]) {
-    /* GetAcfName has no size limit; use a safe buffer for long names. */
     char buf[128];
     ResetAcfList();
-    while (GetAcfName(buf))
+    while (GetAcfName(buf, sizeof(buf)))
         Console_Print("  %s", buf);
 }
 
