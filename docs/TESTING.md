@@ -230,6 +230,7 @@ The camera is guarded in two places. CI runs `tests/camera/test_followcam_math.c
 | `camzone_model` | the two shapes a camera zone comes in |
 | `camzone_skip` | with `cam_zone_skip`, a latching zone leaves a steering player's view alone under the Auto camera; forced zones and the classic camera are unaffected |
 | `camzone_hold` | both cameras leave an authored shot in the same place |
+| `camzone_under` | where the ground dips under the floor of a holding zone's box between two shots, the view stays on the shot, frame for frame the classic camera's; the player's own camera input takes it at once, and a place well under a box is handed back |
 | `camzone_return` | with `cam_zone_return` or `cam_zone_anchor` on, a shot's yaw and pitch come back on leaving its box, the player's own stay, and a latching shot holds its world angle |
 | `camzone_blend` | with `cam_shot_blend_ms`, the frame blends into a shot and out of it over the time the setting says, starting on the view on screen and ending on the camera's own, with the camera's own state as it is with the setting at 0; Center camera in the middle of one is still a cut |
 | `camzone_seam` | on a walk over the seam between two outdoor scenes, a shot that fires on the first step, a shot given back there and a blend already running all blend from the view on screen, at 7, 16 and 33 ms frames; a seam that fades and a door are still cuts |
