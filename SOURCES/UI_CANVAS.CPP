@@ -286,6 +286,22 @@ U32 Canvas_H(void) { return Now().h; }
 bool Canvas_Wide(void) { return Now().wide; }
 bool Canvas_Plain(void) { return Now().whole == 1; }
 
+static S32 s_uiScaleHeld = -1; // none
+UiScaleHold::UiScaleHold() : before(s_uiScaleHeld) {
+    if (before < 0)
+        s_uiScaleHeld = UiScale;
+}
+UiScaleHold::~UiScaleHold() { s_uiScaleHeld = before; }
+bool Canvas_ScalesUi(void) { return (s_uiScaleHeld < 0 ? UiScale : s_uiScaleHeld) && !Canvas_Plain(); }
+S32 UiRoom_W(void) { return Canvas_ScalesUi() ? (S32)Canvas_W() : (S32)ModeDesiredX; }
+S32 UiRoom_H(void) { return Canvas_ScalesUi() ? (S32)Canvas_H() : (S32)ModeDesiredY; }
+void UiRoom_ToScreen(S32 *x0, S32 *y0, S32 *x1, S32 *y1) {
+    if (!Canvas_ScalesUi())
+        return;
+    *x0 = Canvas_X(*x0), *y0 = Canvas_Y(*y0);
+    *x1 = Canvas_X(*x1 + 1) - 1, *y1 = Canvas_Y(*y1 + 1) - 1;
+}
+
 S32 Canvas_X(S32 x) {
     const Fit &f = Now();
     return f.whole == 1 ? x : At(x, f.bx, f.s, f.w, f.sw);
@@ -453,6 +469,62 @@ void Canvas_ForgetSinceMark(void) {
     for (int i = s_mark; i < s_count; i++) // their pixels lie after the others'
         s_inkUsed = s_items[i].at < s_inkUsed ? s_items[i].at : s_inkUsed;
     s_count = s_mark;
+}
+void Canvas_Sink(S32 x0, S32 y0, S32 x1, S32 y1) {
+    static bool under[MAX_ITEMS];
+    if (Now().whole)
+        return; // it is in Log already
+    const S32 X0 = Canvas_X(x0), Y0 = Canvas_Y(y0), X1 = Canvas_X(x1 + 1), Y1 = Canvas_Y(y1 + 1);
+    const U8 *log = (const U8 *)Log;
+    const U32 pitch = TabOffLine[1];
+    S32 a, b, c, d;
+    // What was drawn over since goes, as it would when painted: found before any of it is written.
+    int kept = 0, mark = 0;
+    for (int i = 0; i < s_count; i++) {
+        const Item it = s_items[i];
+        const bool shows = Covered(it, &a, &b, &c, &d);
+        const bool in = shows && !it.mask && a < X1 && c > X0 && b < Y1 && d > Y0;
+        if (in && SumUnder(log, pitch, a, b, c, d) != it.sum)
+            continue;
+        mark += i < s_mark;
+        under[kept] = in;
+        s_items[kept++] = it;
+    }
+    s_count = kept, s_mark = mark;
+    for (int i = 0; i < s_count; i++) {
+        if (!under[i])
+            continue;
+        Item in = s_items[i];
+        in.cx0 = in.cx0 < X0 ? X0 : in.cx0, in.cy0 = in.cy0 < Y0 ? Y0 : in.cy0;
+        in.cx1 = in.cx1 > X1 ? X1 : in.cx1, in.cy1 = in.cy1 > Y1 ? Y1 : in.cy1;
+        Squares(in, s_ink + in.at);
+    }
+    // The rest of each, in up to four parts round the box: the same pixels under another clip.
+    for (int i = s_count - 1; i >= 0; i--) {
+        if (!under[i])
+            continue;
+        const Item whole = s_items[i];
+        Item part[4] = {whole, whole, whole, whole};
+        part[0].cy1 = whole.cy1 > Y0 ? Y0 : whole.cy1;
+        part[1].cy0 = whole.cy0 < Y1 ? Y1 : whole.cy0;
+        for (int k = 2; k < 4; k++) {
+            part[k].cy0 = whole.cy0 < Y0 ? Y0 : whole.cy0;
+            part[k].cy1 = whole.cy1 > Y1 ? Y1 : whole.cy1;
+        }
+        part[2].cx1 = whole.cx1 > X0 ? X0 : whole.cx1;
+        part[3].cx0 = whole.cx0 < X1 ? X1 : whole.cx0;
+        int n = 0;
+        for (int k = 0; k < 4; k++) {
+            if (!Covered(part[k], &a, &b, &c, &d) || s_count - 1 + n == MAX_ITEMS)
+                continue;
+            part[k].sum = SumUnder(log, pitch, a, b, c, d);
+            part[n++] = part[k];
+        }
+        memmove(s_items + i + n, s_items + i + 1, (size_t)(s_count - i - 1) * sizeof *s_items);
+        memcpy(s_items + i, part, (size_t)n * sizeof *part);
+        s_count += n - 1;
+        s_mark += i < s_mark ? n - 1 : 0;
+    }
 }
 void Canvas_MenuClosed(bool fading) {
     if (!fading)

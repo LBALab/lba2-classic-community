@@ -100,6 +100,7 @@ suite still passes, since CI cannot say so.
 | [test_input_combos.sh](test_input_combos.sh) | medium | Contradictory input: what the engine does when two inputs ask for opposite things. | - |
 | [test_input_hold_throttle.sh](test_input_hold_throttle.sh) | medium | Phase 1 harness regression (docs/plan/INPUT_SIM_PLAN.md): a sustained `input` hold is metered in SIM ticks and OR'd into Input every rendered frame, so it is consumed on every sim step and drives the hero the same over equal game-time whatever the fixed-timestep throttle does. | - |
 | [test_input_injection.sh](test_input_injection.sh) | small | `input` console command: the harness can drive the hero's input without a keyboard. | - |
+| [test_inventory_size.sh](test_inventory_size.sh) | medium | The inventory and the behaviour menu grow with the screen (UiScale, SOURCES/INVENT.CPP and SOURCES/COMPORTE.CPP on SOURCES/UI_CANVAS.CPP). | - |
 | [test_item_use_throttle.sh](test_item_use_throttle.sh) | small | #392 regression: the fixed-timestep throttle must not drop a one-frame inventory item-use. | - |
 | [test_jetpack_descent_turn.sh](test_jetpack_descent_turn.sh) | medium | The Super Jetpack must turn while it comes down from a height to its float level (#748). | - |
 | [test_jump_hold_repress.sh](test_jump_hold_repress.sh) | small | A jump survives Up being held through it, and ends on the frame Up is re-pressed. | - |

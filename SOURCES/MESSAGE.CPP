@@ -1553,7 +1553,7 @@ static void DialRoom(S32 *x0, S32 *y0, S32 *x1, S32 *y1) {
     *y1 = ClipWindowYMax - insetY;
     /* Over a picture left at its own size (PictureSize) the text keeps its own,
        which the picture has the room for. */
-    Dial_Scaled = UiScale AND !Canvas_Plain() AND !(Dial_Letterbox AND !PictureSize);
+    Dial_Scaled = Canvas_ScalesUi() AND !(Dial_Letterbox AND !PictureSize);
     if (Dial_Scaled) {
         const S32 right = (S32)Canvas_W() - 1, bottom = (S32)Canvas_H() - 1;
         Canvas_FromScreen(x0, y0);
@@ -1565,8 +1565,12 @@ static void DialRoom(S32 *x0, S32 *y0, S32 *x1, S32 *y1) {
     }
 }
 
+/* The window is drawn over the inventory, which stays round it. */
+static S32 Dial_OverInventory = FALSE;
+
 /* The window's box, as it was just laid out, in the frame. */
 static void PlaceDial() {
+    Dial_OverInventory = FALSE;
     Dial_X0 = Box_X0;
     Dial_Y0 = Box_Y0;
     Dial_X1 = Box_X1;
@@ -1653,7 +1657,7 @@ void    DefWinDial( S32 x0, S32 y0, S32 x1, S32 y1 )
 */
 /*-------------------------------------------------------------------------*/
 void ExplainWinDial() {
-    Dial_Scaled = FALSE; // with the inventory it is in, not yet
+    Dial_Scaled = Canvas_ScalesUi();
     Box_X0 = INV_START_X + INV_INTER_X;
     Box_Y0 = INV_START_Y + (3 * INV_INTER_Y) + INV_SIZEO_Y;
     Box_X1 = INV_END_X - INV_INTER_X;
@@ -1661,6 +1665,7 @@ void ExplainWinDial() {
 
     MaxLineDial = (Box_Y1 - Box_Y0) / 42;
     PlaceDial();
+    Dial_OverInventory = TRUE;
 }
 /*-------------------------------------------------------------------------*/
 S32 GereFlagDial(S32 text) {
@@ -1838,7 +1843,8 @@ void TestAndDrawRadio(void) {
 /*-------------------------------------------------------------------------*/
 //      Prepare le Screen avec boite message shade et cadre et bulle
 void NewInitDialWindow() {
-    Canvas_BeginFrame(); // nothing of a dialogue before it is left
+    if (!(Dial_OverInventory AND Dial_Scaled))
+        Canvas_BeginFrame(); // nothing of a dialogue before it is left
 
     //----- Cadre et Shade
     if (FlagMessageShade AND Dial_Scaled) {
@@ -2580,7 +2586,7 @@ void Dial(S32 text, S32 drawscene) {
        is drawn over it, with the picture it is on otherwise. */
     if (drawscene)
         Canvas_BeginFrame();
-    else
+    else if (!(Dial_OverInventory AND Dial_Scaled))
         Canvas_LeaveToFade();
 
     //----- remplace le RestoreScreen pour le CinemaMode (c crade !)

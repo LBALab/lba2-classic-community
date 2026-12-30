@@ -14,6 +14,7 @@
 // INVENT.CPP BackupAngles and RestoreAngles read and write the corners' pixels unchecked: a
 // box partly off the canvas (a row scrolled under an edge) keeps its corners as they are.
 static bool s_anglesKept;
+static S32 s_keptX0, s_keptY0, s_keptX1, s_keptY1; // of which box
 
 static bool AnglesFit(S32 x0, S32 y0, S32 x1, S32 y1) {
     return x0 >= 0 && y0 >= 0 && x1 < (S32)Canvas_W() && y1 < (S32)Canvas_H() && x1 - x0 >= 10 && y1 - y0 >= 10;
@@ -45,6 +46,7 @@ static void Corners(S32 x0, S32 y0, S32 x1, S32 y1, bool putBack) {
 
 void UiFrame_KeepCorners(S32 x0, S32 y0, S32 x1, S32 y1) {
     s_anglesKept = AnglesFit(x0, y0, x1, y1);
+    s_keptX0 = x0, s_keptY0 = y0, s_keptX1 = x1, s_keptY1 = y1;
     if (!s_anglesKept)
         return;
     if (Canvas_Plain())
@@ -70,7 +72,8 @@ void UiFrame_CutCorners(Ink &ink, S32 x0, S32 y0, S32 x1, S32 y1) {
 // then the corners put back.
 void UiFrame_Draw(S32 x0, S32 y0, S32 x1, S32 y1, bool red) {
     const U32 type = ALL_ANGLES | (red ? CADRE_RED : 0);
-    const bool kept = s_anglesKept && AnglesFit(x0, y0, x1, y1);
+    // Another box's are not this one's: whoever kept them drew its own frame.
+    const bool kept = s_anglesKept && x0 == s_keptX0 && y0 == s_keptY0 && x1 == s_keptX1 && y1 == s_keptY1;
     s_anglesKept = false;
     if (Canvas_Plain()) {
         DrawCadre(x0, y0, x1, y1, type);

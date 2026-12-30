@@ -1,6 +1,6 @@
 // The UI's canvas: the size it is laid out at, and how that is drawn on the screen. The new menu
-// draws on it, and the dialogue (MESSAGE.CPP) with UiScale on; the rest of the UI is still laid out by
-// UI_LAYOUT.H.
+// draws on it, and with UiScale on the dialogue (MESSAGE.CPP), the inventory (INVENT.CPP) and the
+// behaviour menu (COMPORTE.CPP); the rest of the UI is still laid out by UI_LAYOUT.H.
 //
 // A screen 3:2 or wider takes a 960x540 composition, any other the 640x480 column, as large as the
 // screen holds, never under 1 (docs/plan/MENU_PLAN.md, north star 2). What draws on it works in the
@@ -20,6 +20,19 @@
 // How large the game's own UI is drawn, a setting (lba2.cfg UiScale): 0 as in 1997, a pixel for a
 // pixel, 1 as large as the canvas is. The new menu is always as large as the canvas.
 extern S32 UiScale;
+
+// The game's own UI is enlarged on this screen. When it is not, it is laid out on the screen itself.
+bool Canvas_ScalesUi(void);
+// UiScale as it is now, for as long as this lives: a screen that stays up keeps the size it opened at.
+struct UiScaleHold {
+    S32 before;
+    UiScaleHold();
+    ~UiScaleHold();
+};
+S32 UiRoom_W(void); // what it is laid out on: the canvas or the screen
+S32 UiRoom_H(void);
+// A box of that room on the screen, both ends included.
+void UiRoom_ToScreen(S32 *x0, S32 *y0, S32 *x1, S32 *y1);
 
 U32 Canvas_W(void); // for the screen as it is now
 U32 Canvas_H(void);
@@ -80,6 +93,9 @@ void Canvas_BeginFrame(void); // forgets what the last frame painted over
 // page of the dialogue, and its frame.
 void Canvas_Mark(void);
 void Canvas_ForgetSinceMark(void);
+// Before a box is filled over what this frame has drawn: what is to be painted over the frame there
+// goes into it now, so that the fill covers it, and the rest of it stays.
+void Canvas_Sink(S32 x0, S32 y0, S32 x1, S32 y1);
 // The menu closed. fading: its last frame stays up, and what is painted over it with it, each part
 // until something is drawn there or the palette comes up again. Otherwise it goes at once.
 void Canvas_MenuClosed(bool fading);

@@ -349,7 +349,7 @@ static const T_SETTING BootSettings[] = {
        are fewer to a page, so it decides how many pages a recording's keys turn.
        A recording without it predates the setting and replays unscaled. */
     {"UiScale", NULL, "gfx_ui_scale", &UiScale, SETTING_OR_DEFAULT, 1, 0, 1, NULL, NULL, NULL, NULL,
-     "Size of the dialogue: 0 original size (a pixel for a pixel), 1 grows with the screen",
+     "Size of dialogue, inventory and behaviour menu: 0 original size, 1 grows with the screen",
      SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
     /* The port's own clock, part of the core: 0, the 1997 per-frame clock,
        breaks the game at high refresh rates, so it has no value from before. */
