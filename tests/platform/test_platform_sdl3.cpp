@@ -25,6 +25,7 @@ S32 FollowCamera = 0;
 void BoxStaticAdd(S32, S32, S32, S32) {}
 S32 IsAndroidTVDevice() { return 0; }
 }
+S32 FollowCamIsoTakesStick(void) { return 0; }
 
 static U32 rng = 0xDEADBEEF;
 static U32 next_random() {

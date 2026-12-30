@@ -39,6 +39,7 @@ suite still passes, since CI cannot say so.
 | [test_boot_title.sh](test_boot_title.sh) | medium | --boot: a harness run that starts as a player does, at the title menu, driven by a script. | save fixture |
 | [test_camera_axes.sh](test_camera_axes.sh) | medium | Elevation and zoom: the two Auto-camera axes that are not orbit. | - |
 | [test_camera_interior.sh](test_camera_interior.sh) | small | The Auto camera must stay out of interiors, whatever the player has it set to. | - |
+| [test_camera_interior_anchor.sh](test_camera_interior_anchor.sh) | medium | The right stick holds the hero at a corner of the interior follow's view, and gives the middle back. | - |
 | [test_camera_interior_follow.sh](test_camera_interior_follow.sh) | medium | The interior follow keeps the hero in the middle of the isometric view, the switch is what does it, and a camera zone still owns the view. | - |
 | [test_camera_invert.sh](test_camera_invert.sh) | small | Invert turns the Auto camera the other way: up and down, left and right, or both, for the mouse and for the stick apart. | - |
 | [test_camlib_tsv.sh](test_camlib_tsv.sh) | small | camlib's trace reader returns every frame the log recorded, including the ones glued behind a console echo. | - |

@@ -44,7 +44,8 @@ Main Menu
 │   │   ├── Camera [custom localized label, community addition]
 │   │   │   ├── Back (26)
 │   │   │   ├── Outdoors: Auto / Original [custom localized label]
-│   │   │   └── Indoors: Auto / Original [custom localized label]
+│   │   │   ├── Indoors: Auto / Original [custom localized label]
+│   │   │   └── Twinsen: Middle / a corner [custom localized label, with Indoors on Auto]
 │   │   ├── Movies at original size / Movies fit to screen [custom localized label]
 │   │   └── Don't display text / Display text (16/17)
 │   └── Controls [custom localized label]
@@ -125,7 +126,7 @@ Its Save game page lists the same folder. The menu makes the save itself and sta
 - **Volume** (`GereVolumeMenu`): `VolumeMenuVoice` / `VolumeMenuNoVoice` depending on `FlagSpeak`. Sliders for Sample, Voice, Music, and General volume. Persisted via [CONFIG.md](CONFIG.md).
 - **Language** (`GereLanguageMenu`): cycles text language and voice language independently. Text changes reload `TEXT.HQR` immediately; voice changes update the active `LanguageCD` setting.
 - **Advanced options** (`GereAdvancedOptionsMenu`): toggles stereo handling, movie cameras, video playback size and subtitle display; includes the existing Detail Level slider; the Camera row opens the Camera page. The last row, More options, opens the new menu's More options page ([SOURCES/OPTIONS/](../SOURCES/OPTIONS/), [MENU_PLAN.md](plan/MENU_PLAN.md)): every tuning and experimental setting with no row elsewhere, Fix retail bugs and its fixes among them, read from the settings tables and written through `Settings_Apply`. Fullscreen moved to Display. The page has eight rows, which fill the screen at 640x480, so a new setting goes on a sub-page.
-- **Camera** (`GereCameraMenu`, `CameraMenu`): the outdoor camera (`FollowCamera`) and the indoor one (`FollowCamInterior`), two separate switches, each Auto or Original.
+- **Camera** (`GereCameraMenu`, `CameraMenu`): the outdoor camera (`FollowCamera`) and the indoor one (`FollowCamInterior`), two separate switches, each Auto or Original. Twinsen's place on the screen (`FollowCamInteriorAnchor`) is a row only while the indoor one is on Auto (`CameraMenuRows`); the page is centred, so switching it redraws the backdrop under all of them.
 - **Save/Load** (`SavedGameManagement`, `ChoosePlayerName`): Player name selection, save slots, `GameChoiceMenu[]`, `SavedConfirmMenu[]` for delete
 - **Controls** (`GereControllerMenu`, `ControllerMenu`): `MenuConfig` and `MenuGamepadConfig` edit gameplay bindings (both in [SOURCES/CONFIG.CPP](../SOURCES/CONFIG.CPP)). The standalone legacy config tool remains in [SOURCES/CONFIG/](../SOURCES/CONFIG/).
 

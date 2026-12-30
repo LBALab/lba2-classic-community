@@ -9,7 +9,8 @@
 #      and light up as one is plugged in. With no mouse, the mouse's are not there.
 #   2. Outdoors camera steps Original, Auto and back, Indoors camera to Auto and Movie camera
 #      off, as today's Camera and Advanced options rows do, and lba2.cfg keeps each under
-#      today's keys (FollowCamera, FollowCameraInterior, AllCameras).
+#      today's keys (FollowCamera, FollowCameraInterior, AllCameras). Twinsen's row is there
+#      only while Indoors camera is on Auto: from the step there on, and gone after the step back.
 #      Invert steps through Off, Up/down, Left/right and Both; a speed sets both axes, goes round, shows Custom while they
 #      differ, and joins them on a step. The two devices keep values of their own.
 #   3. Enter on Keys and buttons opens its page (test_menu_keys.sh), and Esc comes back to the row.
@@ -114,14 +115,25 @@ rows=$(walk | paste -sd, -)
 want="Outdoors camera,Indoors camera,Movie camera,Keys and buttons"
 [ "$rows" = "$want" ] || fail "with neither turning the camera the page's rows came '$rows', want '$want'"
 
-# 2. Right, Left, Right on Outdoors camera, Right on Indoors camera, Enter on Movie camera.
+play 640x480 English "cam_interior 1; $OPEN; key down 75; waitfor menu $PAGE; $BACK"
+rows=$(walk | paste -sd, -)
+want="Outdoors camera,Indoors camera,Twinsen,Movie camera,Invert mouse,Mouse speed,Invert stick,Stick speed,Keys and buttons"
+[ "$rows" = "$want" ] || fail "with Indoors camera on Auto the page's rows came '$rows', want '$want'"
+says "Twinsen" MENU_HELP_CAM_PLACE
+
+# 2. Right, Left, Right on Outdoors camera, Right on Indoors camera, Right, Left, Left on
+#    Twinsen, Enter on Movie camera.
 play 640x480 English "$OPEN; $(to down "Outdoors camera")$(step right)$(step left)$(step right)\
-$(to down "Indoors camera")$(step right)$(to down "Movie camera")$(step enter)$BACK"
-want="cam_out=Auto,cam_out=Original,cam_out=Auto,cam_in=Auto,movie_cam=Off"
+$(to down "Indoors camera")$(step right)$(to down Twinsen)$(step right)$(step left)$(step left)\
+$(to down "Movie camera")$(step enter)$BACK"
+want="cam_out=Auto,cam_out=Original,cam_out=Auto,cam_in=Auto,cam_place=Top left,cam_place=Middle,cam_place=Bottom right,movie_cam=Off"
 [ "$(sets)" = "$want" ] || fail "the camera rows set '$(sets)', want '$want'"
-for kv in "FollowCamera: 1" "FollowCameraInterior: 1" "AllCameras: 0"; do
+for kv in "FollowCamera: 1" "FollowCameraInterior: 1" "FollowCamInteriorAnchor: 4" "AllCameras: 0"; do
     cfg_has "$kv" || fail "lba2.cfg does not hold $kv"
 done
+play 640x480 English "$OPEN; $(to down "Outdoors camera")$(to down "Indoors camera")$(step right)$(step left)\
+$(to down "Movie camera")$BACK"
+[ "$(sets)" = "cam_in=Auto,cam_in=Original" ] || fail "Indoors camera there and back set '$(sets)'"
 # The camera rows, from the bottom of the page up. Stick speed is 5 on a fresh install, Mouse
 # speed 4; the stick's axes are set apart first.
 UP="$(to up "Stick speed")"

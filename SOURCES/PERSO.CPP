@@ -1588,7 +1588,11 @@ restartloop:
                 RestoreTimer();
             }
 
-            if (Input & I_RETURN) /* recentre sur perso */
+            /* The interior follow holds the hero at a corner: the key gives the middle back, over
+             * the follow's glide. The view is on him already, so there is nothing to recentre. */
+            if ((Input & I_RETURN) AND FollowCamIsoToMiddle())
+                InitWaitNoInput(I_RETURN);
+            else if (Input & I_RETURN) /* recentre sur perso */
             {
                 if ((!CameraZone /* si pas camera forcée */
                          OR FollowCamCanRelease())
@@ -1988,6 +1992,7 @@ restartloop:
             if (!CinemaMode) {
                 // AlphaCam (touches '+' et '-' *)
                 GereExtKeys(MyKey);
+                FollowCamIsoStick();
 
                 if (Input & I_CAMERA) {
                     SaveTimer();
