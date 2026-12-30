@@ -321,6 +321,26 @@ void InitGrilleExt(U32 numcube) {
 #endif
 
 /*──────────────────────────────────────────────────────────────────────────*/
+/* Who the camera follows, as NEARSCENERY.H asks for him. */
+static T_NEAR_FOLLOWED NearSceneryHero(void) {
+    const T_OBJET *o = &ListObjet[NumObjFollow];
+    T_NEAR_FOLLOWED hero;
+
+    hero.X = o->Obj.X;
+    hero.Y = o->Obj.Y;
+    hero.Z = o->Obj.Z;
+    hero.Height = o->YMax;
+    hero.Width = o->XMax - o->XMin;
+    hero.Shown = o->Obj.Body.Num != -1;
+    return hero;
+}
+
+S32 NearSceneryMoved(void) {
+    const T_NEAR_FOLLOWED hero = NearSceneryHero();
+
+    return NearScenery_Changed(&hero);
+}
+
 // Affiche la grille complète à la position actuelle de la caméra
 void AffGrilleExt() {
     /* The camera for the frame is set here, from the globals, whatever was
@@ -330,8 +350,10 @@ void AffGrilleExt() {
     FollowCamSetView();
 
     NearCut = NearScenery_Distance();
-    if (NearCut)
-        NearScenery_Begin();
+    if (NearCut) {
+        const T_NEAR_FOLLOWED hero = NearSceneryHero();
+        NearScenery_Begin(&hero);
+    }
 
     SetLightVector(AlphaLight, BetaLight, 0);
 

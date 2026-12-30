@@ -22,14 +22,21 @@
 /* Where scenery is cut now, for NearCut: 0 with the fix off. */
 extern S32 NearScenery_Distance(void);
 
+/* Who the camera follows: his feet, his size and whether he has a body to hide. */
+typedef struct {
+    S32 X, Y, Z;
+    S32 Height, Width;
+    S32 Shown;
+} T_NEAR_FOLLOWED;
+
 /* Takes where the hero is, for a picture about to be drawn. */
-extern void NearScenery_Begin(void);
+extern void NearScenery_Begin(const T_NEAR_FOLLOWED *hero);
 /* What is done with a piece of scenery, number `num` in ListDecors, which holds the
  * outdoor cube (cubeX, cubeY): NEAR_COVER_SOLID when it does not hide him. */
 extern S32 NearScenery_Cover(S32 cubeX, S32 cubeY, S32 num);
 /* Whether the scenery on screen was drawn with other pieces hiding him than do
  * now, so that it has to be drawn again. */
-extern S32 NearScenery_Changed(void);
+extern S32 NearScenery_Changed(const T_NEAR_FOLLOWED *hero);
 /* Forgets what hid him: another scene. */
 extern void NearScenery_Reset(void);
 

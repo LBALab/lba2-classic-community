@@ -6226,7 +6226,7 @@ startaffscene:
        close to the camera starts or stops hiding the hero, it is drawn anew
        (NEARSCENERY.H). */
     if (CubeMode == CUBE_EXTERIEUR AND !FlagAnimWhoSpeak AND(flagflip == AFF_OBJETS_FLIP OR flagflip == AFF_OBJETS_NO_FLIP)
-                        AND NearScenery_Changed())
+                        AND NearSceneryMoved())
         flagflip = (flagflip == AFF_OBJETS_FLIP) ? AFF_ALL_FLIP : AFF_ALL_NO_FLIP;
 
     FlagFlip = flagflip; //	Beurk, cf AffOneObject()

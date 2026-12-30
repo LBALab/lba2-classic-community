@@ -1,6 +1,6 @@
 #include "NEARSCENERY.H"
 
-#include "C_EXTERN.H"
+#include "3DEXT/EXTERN.H"
 #include "CONSOLE/CONSOLE.H"
 #include "NEARSCENERY_COVER.H"
 #include "RETAILFIX.H"
@@ -43,7 +43,7 @@ S32 NearScenery_Distance(void) {
 /* The points a body can have (MAX_NB_POINTS, AFF_OBJ.CPP) */
 #define POINTS_MAX 550
 
-/* The pieces that hide him, by what names one: its island, cube and number. */
+/* The pieces that hide him, by what names one within a scene: its cube and number. */
 #define KEPT_MAX 64
 typedef struct {
     U32 Name[KEPT_MAX];
@@ -65,7 +65,7 @@ static S32 Kept(const T_KEPT *k, U32 name) {
 }
 
 static U32 NameOf(S32 cubeX, S32 cubeY, S32 num) {
-    return ((U32)(Island & 0xFF) << 24) | ((U32)(cubeY & 15) << 20) | ((U32)(cubeX & 15) << 16) | (U32)(num & 0xFFFF);
+    return ((U32)(cubeY & 15) << 20) | ((U32)(cubeX & 15) << 16) | (U32)(num & 0xFFFF);
 }
 
 /* A world place measured from the eye, on the integer camera. */
@@ -76,21 +76,20 @@ static void FromEye(T_NEAR_PLACE *p, S32 x, S32 y, S32 z) {
     p->Z = *CameraPathInteger.Zr - Z0;
 }
 
-static void TakeHero(void) {
-    const T_OBJET *o = &ListObjet[NumObjFollow];
+static void TakeHero(const T_NEAR_FOLLOWED *o) {
     T_NEAR_PLACE feet, head;
 
-    FromEye(&feet, o->Obj.X, o->Obj.Y, o->Obj.Z);
-    FromEye(&head, o->Obj.X, o->Obj.Y + o->YMax, o->Obj.Z);
-    NearCover_Hero(&Hero, &feet, &head, (o->XMax - o->XMin) / 2, NearScenery_Distance());
-    if (o->Obj.Body.Num == -1)
+    FromEye(&feet, o->X, o->Y, o->Z);
+    FromEye(&head, o->X, o->Y + o->Height, o->Z);
+    NearCover_Hero(&Hero, &feet, &head, o->Width / 2, NearScenery_Distance());
+    if (!o->Shown)
         Hero.Usable = FALSE;
 }
 
-void NearScenery_Begin(void) {
+void NearScenery_Begin(const T_NEAR_FOLLOWED *hero) {
     Before = Drawn;
     Drawn.Count = 0;
-    TakeHero();
+    TakeHero(hero);
 }
 
 void NearScenery_Reset(void) {
@@ -165,12 +164,12 @@ S32 NearScenery_Cover(S32 cubeX, S32 cubeY, S32 num) {
     return NearSceneryCover == NEAR_COVER_LEFT_OUT ? NEAR_COVER_LEFT_OUT : NEAR_COVER_SEE_THROUGH;
 }
 
-S32 NearScenery_Changed(void) {
+S32 NearScenery_Changed(const T_NEAR_FOLLOWED *hero) {
     S32 i;
 
     if (NearScenery_Distance() == 0 || NearSceneryCover == NEAR_COVER_SOLID)
         return FALSE;
-    TakeHero();
+    TakeHero(hero);
     for (i = 0; i < NbObjDecors; i++) {
         const S32 was = Kept(&Drawn, NameOf(CurrentCubeX, CurrentCubeY, i));
 
