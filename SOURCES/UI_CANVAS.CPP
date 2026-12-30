@@ -1,7 +1,7 @@
-// The new menu's canvas (OPTIONS_CANVAS.H says what it is).
-#include "OPTIONS_CANVAS.H"
+// The UI's canvas (UI_CANVAS.H says what it is).
+#include "UI_CANVAS.H"
 
-#include "../RES_CATALOG.H" /* RES_MAX_W */
+#include "RES_CATALOG.H" /* RES_MAX_W */
 
 #include <SVGA/BOX.H>
 #include <SVGA/CLIP.H>

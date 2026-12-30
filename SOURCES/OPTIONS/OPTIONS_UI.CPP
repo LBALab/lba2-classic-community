@@ -11,7 +11,7 @@
 #include "OPTIONS_SETTINGS.H" /* S_MASTER ..., the Sound page's settings */
 #include "OPTIONS_TEXT.H"
 #include "OPTIONS_TRACE.H"
-#include "OPTIONS_CANVAS.H"
+#include "../UI_CANVAS.H"
 #include "OPTIONS_FONT.H"
 #include "OPTIONS_TWINSUN.H"
 #include "OPTIONS_UI.H"

@@ -1,15 +1,16 @@
-// The new menu's canvas: the size it is laid out at, and how that is drawn on the screen.
+// The UI's canvas: the size it is laid out at, and how that is drawn on the screen. The new menu is
+// what draws on it so far; the rest of the UI is still laid out by UI_LAYOUT.H.
 //
 // A screen 3:2 or wider takes a 960x540 composition, any other the 640x480 column, as large as the
-// screen holds, never under 1 (docs/plan/MENU_PLAN.md, north star 2). The menu's code works in the
+// screen holds, never under 1 (docs/plan/MENU_PLAN.md, north star 2). What draws on it works in the
 // canvas's pixels throughout, the clip included. What fills (shade, plasma, boxes, pictures) is drawn
 // at its size straight into Log, over a backdrop that stays at the screen's own resolution. What is
 // drawn in lines a pixel wide (letters, frames, arrows) is captured at 1x and enlarged, each of its
 // pixels an exact square: into Log at a whole scale; at one between, over the presented frame in true
 // colour, where a screen pixel a square covers in part takes that share of its colour.
 // At a scale of 1 every call is the plain one.
-#ifndef OPTIONS_CANVAS_H
-#define OPTIONS_CANVAS_H
+#ifndef UI_CANVAS_H
+#define UI_CANVAS_H
 
 #include <SYSTEM/ADELINE_TYPES.H>
 
