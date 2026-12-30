@@ -1621,15 +1621,14 @@ void BigWinDial() {
 }
 /*-------------------------------------------------------------------------*/
 void HoloWinDial() {
-    S32 inset = DialLetterboxInset();
-    Dial_Scaled = FALSE; // with the globe and the plans, not yet
-    Box_X0 = inset + 8;
-    // Single-line holomap name strip. Authored at the bottom of the 480 canvas;
-    // UI_VBOTTOM_OFS pins it to the bottom edge of a taller framebuffer so it
-    // stays a bottom strip rather than drifting to mid-screen. No-op at 480.
-    Box_Y0 = 425 + UI_VBOTTOM_OFS;
-    Box_X1 = (S32)ModeDesiredX - 1 - inset - 8;
-    Box_Y1 = 477 + UI_VBOTTOM_OFS;
+    // Single-line holomap name strip. Authored at the bottom of 480 lines, and
+    // kept at the bottom of what it is laid out on, whatever its height.
+    const S32 bottom = UiCanvasBottomOfsY(UiRoom_H());
+    Dial_Scaled = Canvas_ScalesUi();
+    Box_X0 = 8;
+    Box_Y0 = 425 + bottom;
+    Box_X1 = UiRoom_W() - 1 - 8;
+    Box_Y1 = 477 + bottom;
 
     MaxLineDial = 1;
     PlaceDial();
@@ -1914,11 +1913,20 @@ void NextDialWindow() {
 //      Utilise pour HoloGlobe et HoloPlan ( sans AffScene ni clip box )
 void HoloInitDialWindow() {
     HoloWinDial();
+    Canvas_BeginFrame(); // nothing of the strip before it is left
 
-    BackupAngles(Dial_X0, Dial_Y0, Dial_X1, Dial_Y1);
-    ShadeBoxBlk(Dial_X0 + 1, Dial_Y0 + 1, Dial_X1 - 1, Dial_Y1 - 1, 8);
-    DrawCadre(Dial_X0, Dial_Y0, Dial_X1, Dial_Y1, ALL_ANGLES);
-    RestoreAngles(Dial_X0, Dial_Y0, Dial_X1, Dial_Y1);
+    if (Dial_Scaled) {
+        const CanvasClip clip;
+        UiFrame_KeepCorners(Box_X0, Box_Y0, Box_X1, Box_Y1);
+        UiFrame_Shade(Box_X0 + 1, Box_Y0 + 1, Box_X1 - 1, Box_Y1 - 1, 8);
+        UiFrame_Draw(Box_X0, Box_Y0, Box_X1, Box_Y1, false);
+    } else {
+        BackupAngles(Dial_X0, Dial_Y0, Dial_X1, Dial_Y1);
+        ShadeBoxBlk(Dial_X0 + 1, Dial_Y0 + 1, Dial_X1 - 1, Dial_Y1 - 1, 8);
+        DrawCadre(Dial_X0, Dial_Y0, Dial_X1, Dial_Y1, ALL_ANGLES);
+        RestoreAngles(Dial_X0, Dial_Y0, Dial_X1, Dial_Y1);
+    }
+    Canvas_Mark(); // the letters go with their text, this stays
 
     CopyBlock(Dial_X0, Dial_Y0, Dial_X1, Dial_Y1, Log,
               Dial_X0, Dial_Y0, Screen);

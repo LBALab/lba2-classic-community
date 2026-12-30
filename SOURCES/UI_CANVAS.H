@@ -1,6 +1,6 @@
 // The UI's canvas: the size it is laid out at, and how that is drawn on the screen. The new menu
-// draws on it, and with UiScale on the dialogue (MESSAGE.CPP), the inventory (INVENT.CPP) and the
-// behaviour menu (COMPORTE.CPP); the rest of the UI is still laid out by UI_LAYOUT.H.
+// draws on it, and with UiScale on the dialogue (MESSAGE.CPP), the inventory (INVENT.CPP), the
+// behaviour menu (COMPORTE.CPP) and the holomap (HOLOGLOB.CPP, HOLOPLAN.CPP); the rest of the UI is still laid out by UI_LAYOUT.H.
 //
 // A screen 3:2 or wider takes a 960x540 composition, any other the 640x480 column, as large as the
 // screen holds, never under 1 (docs/plan/MENU_PLAN.md, north star 2). What draws on it works in the
