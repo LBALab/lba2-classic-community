@@ -55,18 +55,18 @@ U32 Image_LoadCentered(const char *file, void *dest, S32 index) {
     return size;
 }
 
-static void Image_FitFromStaging(void *destVoid, S32 fitToFrame) {
+static void Image_FitFromStaging(void *destVoid, S32 fitToFrame, S32 rows) {
     /* Nearest-neighbour scale of the 640x480 staging into the rectangle
        Video_ComputePictureRect gives, stride-aware like the two above. When
        the rectangle is the picture's own size (original size, or fit at
-       640x480) it is the centred row-copy, byte for byte. */
+       640x480) in the whole frame it is the centred row-copy, byte for byte. */
     U8 *dest = (U8 *)destVoid;
     const S32 destStride = (S32)ModeDesiredX;
     const U8 *src = ImageStaging;
     int w, h, x0, y0;
 
-    Video_ComputePictureRect((int)ModeDesiredX, (int)ModeDesiredY, (int)fitToFrame, &w, &h, &x0, &y0);
-    if (w == IMAGE_AUTHORED_WIDTH && h == IMAGE_AUTHORED_HEIGHT) {
+    Video_ComputePictureRect((int)ModeDesiredX, (int)rows, (int)fitToFrame, &w, &h, &x0, &y0);
+    if (w == IMAGE_AUTHORED_WIDTH && h == IMAGE_AUTHORED_HEIGHT && rows == (S32)ModeDesiredY) {
         Image_CopyCenteredFromStaging(destVoid);
         return;
     }
@@ -78,11 +78,11 @@ static void Image_FitFromStaging(void *destVoid, S32 fitToFrame) {
     }
 }
 
-U32 Image_LoadFitted(const char *file, void *dest, S32 index, S32 fitToFrame) {
+U32 Image_LoadFitted(const char *file, void *dest, S32 index, S32 fitToFrame, S32 rows) {
     U32 size = Load_HQR(file, ImageStaging, index);
     if (size == 0)
         return 0;
-    Image_FitFromStaging(dest, fitToFrame);
+    Image_FitFromStaging(dest, fitToFrame, rows);
     return size;
 }
 
