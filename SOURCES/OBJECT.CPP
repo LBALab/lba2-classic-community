@@ -5592,8 +5592,10 @@ S32 AffOneObject(T_SORT *pt) {
                             }
                             return TRUE;
                         }
-                    } else if (numobj == NumObjFollow)
+                    } else if (numobj == NumObjFollow) {
                         TestNumObjFollow = TRUE;
+                        FollowCamObstructSeen();
+                    }
                 }
 
                 if ((ptrobj->Flags & OBJ_BACKGROUND)
