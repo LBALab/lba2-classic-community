@@ -9,6 +9,8 @@
 #include "FOLLOWCAM_CFG.H" /* the constants the engine actually runs with */
 #include "FOLLOWCAM_MATH.H"
 #include "test_harness.h"
+#include <math.h>
+#include <stdlib.h>
 
 #define TURN 4096
 /* Taken from the config header rather than repeated here: the interesting failures are what
@@ -437,45 +439,95 @@ static void test_easing_a_pitch_back_lands_exactly_and_never_overshoots(void) {
     ASSERT_EQ_INT(0, bad);
 }
 
-/* How long the timed ease takes to bring a turn within 5%, in milliseconds, at one frame time. */
-static S32 ease_ms_to_5_percent(S32 turn, S32 dt, S32 tau) {
-    S32 left = turn;
+/* How long the timed ease takes to come from `from` units off to `to`, in milliseconds, at one
+ * frame time. */
+static S32 ease_ms(S32 from, S32 to, S32 dt, S32 tau) {
+    S32 left = from;
     S32 carry = 0;
     S32 ms = 0;
 
-    while (left > turn * 5 / 100 && ms < 100000) {
-        left -= FollowCamEaseStepMs(left, dt, tau, FOLLOW_CAM_ROT_MIN_RATE, &carry);
+    while (left > to && ms < 100000) {
+        left -= FollowCamEaseStepMs(left, dt, tau, FOLLOW_CAM_ROT_BRAKE_RATE, &carry);
         ms += dt;
     }
     return ms;
 }
 
-/* What the timed ease is for: the same turn takes the same time whatever the frame rate. The
- * per-frame lerp takes the same number of frames instead, so twice as long at 30 frames a second
- * as at 60. Checked from 250 frames a second down to 10, the longest frame the engine paces by. */
+/* The same with time not cut into frames: an exponential as far as where its speed is down to the
+ * braking speed, and from there an even braking that has stopped two time constants later. */
+static double ease_curve_ms(double from, double to, double tau, double brake) {
+    double at = brake * tau / 1000;
+    double ms = 0;
+
+    if (from > at) {
+        if (to >= at)
+            return tau * log(from / to);
+        ms = tau * log(from / at);
+        from = at;
+    }
+    return ms + 2 * tau * (sqrt(from / at) - sqrt(to / at));
+}
+
+/* What the timed ease is for: the same turn takes the same time whatever the frame rate, all the
+ * way to its end. The per-frame lerp takes the same number of frames instead, so twice as long at
+ * 30 frames a second as at 60. Checked from 250 frames a second down to 10, the longest frame the
+ * engine paces by, for a small correction and for a turn, against the curve. */
 static void test_timed_ease_takes_the_same_time_at_any_frame_rate(void) {
     static const S32 dts[] = {4, 7, 8, 16, 17, 33, 50, 100};
-    static const S32 taus[] = {FOLLOW_CAM_EASE_MS_DEFAULT, 600};
-    S32 turn, i, t;
+    static const S32 taus[] = {FOLLOW_CAM_EASE_MS_DEFAULT, 600, 1200};
+    static const S32 turns[] = {24, 256, 1024, 2048};
+    static const S32 percents[] = {10, 5, 1, 0};
+    S32 i, p, t, u;
     S32 bad = 0;
 
-    for (t = 0; t < 2; t++) {
-        for (turn = 1024; turn <= 2048; turn += 1024) {
-            S32 ref = ease_ms_to_5_percent(turn, 16, taus[t]);
+    for (t = 0; t < 3; t++) {
+        for (u = 0; u < 4; u++) {
+            for (p = 0; p < 4; p++) {
+                S32 to = turns[u] * percents[p] / 100;
+                double ref = ease_curve_ms(turns[u], to, taus[t], FOLLOW_CAM_ROT_BRAKE_RATE);
 
-            /* Three time constants bring an exponential within 5%. */
-            if (ref < taus[t] * 3 - taus[t] / 4 || ref > taus[t] * 3 + taus[t] / 4)
-                bad++;
-            for (i = 0; i < (S32)(sizeof(dts) / sizeof(dts[0])); i++) {
-                S32 ms = ease_ms_to_5_percent(turn, dts[i], taus[t]);
-                /* Within a frame of the reference, or a twentieth of it. */
-                S32 slack = (dts[i] > ref / 20) ? dts[i] : ref / 20;
-                if (ms < ref - slack || ms > ref + slack)
-                    bad++;
+                for (i = 0; i < (S32)(sizeof(dts) / sizeof(dts[0])); i++) {
+                    /* Within a frame of the curve, and a hundredth of it. */
+                    if (fabs(ease_ms(turns[u], to, dts[i], taus[t]) - ref) > dts[i] + ref / 100)
+                        bad++;
+                }
             }
         }
     }
     ASSERT_EQ_INT(0, bad);
+}
+
+/* The end of the ease slows all the way down. No update is longer than the one before it, however
+ * short the frame, and the last one with a next to come moves by next to nothing: a camera held to
+ * a slowest speed crawls at that speed and stops dead. On thousandths, where a step is not rounded
+ * to a unit. */
+static void test_timed_ease_slows_to_a_stop(void) {
+    static const S32 dts[] = {2, 7, 16, 33};
+    static const S32 taus[] = {FOLLOW_CAM_EASE_MS_DEFAULT, 600, 1200};
+    S32 d, t;
+
+    for (d = 0; d < 4; d++) {
+        for (t = 0; t < 3; t++) {
+            S32 left = 1500 * 1000, none = 0;
+            S32 was = left, last = 0;
+            S32 faster = 0;
+
+            while (left) {
+                S32 before = left, step;
+
+                FollowCamEaseVectorMs(&left, &none, &none, dts[d], taus[t], FOLLOW_CAM_TARGET_BRAKE_RATE);
+                step = before - left;
+                if (step > was + 2) /* two thousandths of a unit: the rounding of one step */
+                    faster++;
+                was = step;
+                if (left)
+                    last = step;
+            }
+            ASSERT_EQ_INT(0, faster);
+            /* An even braking covers three quarters of this in the update before its last. */
+            ASSERT_TRUE(last <= (S64)FOLLOW_CAM_TARGET_BRAKE_RATE * dts[d] * dts[d] / taus[t] + dts[d]);
+        }
+    }
 }
 
 /* From any distance, at any frame time and time constant, no step is away from the target or
@@ -495,22 +547,22 @@ static void test_timed_ease_lands_exactly_and_never_overshoots(void) {
                 S32 ms = 0;
 
                 while (left != 0) {
-                    S32 step = FollowCamEaseStepMs(left, dt, taus[t], FOLLOW_CAM_ROT_MIN_RATE, &carry);
+                    S32 step = FollowCamEaseStepMs(left, dt, taus[t], FOLLOW_CAM_ROT_BRAKE_RATE, &carry);
                     if ((left > 0 && (step < 0 || step > left)) || (left < 0 && (step > 0 || step < left))) {
                         bad = 1;
                         break;
                     }
                     left -= step;
                     ms += dt;
-                    /* The slowest it may go is the floor, so a half turn is in by then. */
-                    if (ms > 2048 * 1000 / FOLLOW_CAM_ROT_MIN_RATE + 2000) {
+                    /* It ends when the curve does, but for a frame and the rounding of short ones. */
+                    if (ms > ease_curve_ms(abs(diff), 0, taus[t], FOLLOW_CAM_ROT_BRAKE_RATE) * 1.1 + dt + 2) {
                         bad = 1;
                         break;
                     }
                 }
                 if (bad)
                     break;
-                if (FollowCamEaseStepMs(0, dt, taus[t], FOLLOW_CAM_ROT_MIN_RATE, &carry) != 0 || carry != 0)
+                if (FollowCamEaseStepMs(0, dt, taus[t], FOLLOW_CAM_ROT_BRAKE_RATE, &carry) != 0 || carry != 0)
                     bad = 1;
             }
         }
@@ -524,22 +576,22 @@ static void test_timed_ease_lands_exactly_and_never_overshoots(void) {
 static void test_timed_ease_waits_without_time_and_survives_bad_settings(void) {
     S32 carry = 0;
 
-    ASSERT_EQ_INT(0, FollowCamEaseStepMs(1024, 0, 300, FOLLOW_CAM_ROT_MIN_RATE, &carry));
-    ASSERT_EQ_INT(0, FollowCamEaseStepMs(-1024, -16, 300, FOLLOW_CAM_ROT_MIN_RATE, &carry));
+    ASSERT_EQ_INT(0, FollowCamEaseStepMs(1024, 0, 300, FOLLOW_CAM_ROT_BRAKE_RATE, &carry));
+    ASSERT_EQ_INT(0, FollowCamEaseStepMs(-1024, -16, 300, FOLLOW_CAM_ROT_BRAKE_RATE, &carry));
     ASSERT_EQ_INT(0, carry);
-    ASSERT_EQ_INT(1024, FollowCamEaseStepMs(1024, 16, 0, FOLLOW_CAM_ROT_MIN_RATE, &carry));
-    ASSERT_EQ_INT(-1024, FollowCamEaseStepMs(-1024, 16, -300, FOLLOW_CAM_ROT_MIN_RATE, &carry));
+    ASSERT_EQ_INT(1024, FollowCamEaseStepMs(1024, 16, 0, FOLLOW_CAM_ROT_BRAKE_RATE, &carry));
+    ASSERT_EQ_INT(-1024, FollowCamEaseStepMs(-1024, 16, -300, FOLLOW_CAM_ROT_BRAKE_RATE, &carry));
     /* A distance the look-at point can trail by, at the longest frame and time constant. */
-    ASSERT_EQ_INT(1980, FollowCamEaseStepMs(100000, 100, 5000, FOLLOW_CAM_TARGET_MIN_RATE, &carry));
+    ASSERT_EQ_INT(1980, FollowCamEaseStepMs(100000, 100, 5000, FOLLOW_CAM_TARGET_BRAKE_RATE, &carry));
     ASSERT_EQ_INT(198, carry);
     /* What is carried is for the direction it was earned in, and is dropped on a turn back. */
-    ASSERT_EQ_INT(-1980, FollowCamEaseStepMs(-100000, 100, 5000, FOLLOW_CAM_TARGET_MIN_RATE, &carry));
+    ASSERT_EQ_INT(-1980, FollowCamEaseStepMs(-100000, 100, 5000, FOLLOW_CAM_TARGET_BRAKE_RATE, &carry));
     ASSERT_EQ_INT(-198, carry);
 }
 
-/* A floor of nothing still arrives: one unit to go, a long time constant and a short frame earn
- * no thousandths at all, and without a floor the camera would sit a unit off for ever. */
-static void test_timed_ease_arrives_with_no_floor_asked_for(void) {
+/* A braking speed of nothing still arrives: one unit to go, a long time constant and a short frame
+ * earn no thousandths at all, and the camera would sit a unit off for ever. */
+static void test_timed_ease_arrives_with_no_braking_speed_asked_for(void) {
     S32 left = 1;
     S32 carry = 0;
     S32 ms = 0;
@@ -549,6 +601,99 @@ static void test_timed_ease_arrives_with_no_floor_asked_for(void) {
         ms++;
     }
     ASSERT_EQ_INT(0, left);
+}
+
+/* What the look-at point trails by has a direction, and closes along it: from any lag, at any frame
+ * time and time constant, every axis arrives on the same update, no step is away from the target or
+ * past it, and the way there is a straight line to within a unit. */
+static void test_vector_ease_goes_straight_and_lands_every_axis_together(void) {
+    static const S32 lags[][3] = {{1500, 0, -125}, {-125, 0, 1500}, {-700, 300, 700}, {3, -2000, 40}, {0, 0, -250}, {1, 1, 1}};
+    static const S32 dts[] = {2, 7, 16, 33, 100};
+    static const S32 taus[] = {50, 300, 600, 1200, 5000};
+    S32 l, d, t;
+    S32 bad = 0;
+
+    for (l = 0; l < (S32)(sizeof(lags) / sizeof(lags[0])); l++) {
+        double fx = lags[l][0], fy = lags[l][1], fz = lags[l][2];
+        double from = sqrt(fx * fx + fy * fy + fz * fz);
+
+        for (d = 0; d < (S32)(sizeof(dts) / sizeof(dts[0])); d++) {
+            for (t = 0; t < (S32)(sizeof(taus) / sizeof(taus[0])); t++) {
+                S32 lag[3] = {lags[l][0] * 1000, lags[l][1] * 1000, lags[l][2] * 1000};
+                double was = from;
+                S32 updates = 0;
+
+                while (lag[0] || lag[1] || lag[2]) {
+                    double x, y, z, along, off;
+                    S32 a;
+
+                    FollowCamEaseVectorMs(&lag[0], &lag[1], &lag[2], dts[d], taus[t], FOLLOW_CAM_TARGET_BRAKE_RATE);
+                    x = lag[0] / 1000.0, y = lag[1] / 1000.0, z = lag[2] / 1000.0;
+                    /* Along the line it started on, and beside it. */
+                    along = (x * fx + y * fy + z * fz) / from;
+                    off = sqrt(fabs(x * x + y * y + z * z - along * along));
+                    if (along < 0 || along >= was || off > 1 || ++updates > 100000)
+                        bad++;
+                    was = along;
+                    /* No axis is home while another is more than a unit away. */
+                    for (a = 0; a < 3; a++) {
+                        if (lags[l][a] && !lag[a] && along > from / abs(lags[l][a]))
+                            bad++;
+                    }
+                    if (bad)
+                        break;
+                }
+            }
+        }
+    }
+    ASSERT_EQ_INT(0, bad);
+}
+
+/* The control for the test above, on a lag from a play test (1500 by -125 at 600 ms): with an ease
+ * per axis the short one is home more than half a second before the long one. Together they take as
+ * long as their length does on its own. */
+static void test_vector_ease_takes_the_time_of_its_length(void) {
+    static const S32 dts[] = {7, 16, 33};
+    S32 i;
+
+    for (i = 0; i < 3; i++) {
+        S32 dt = dts[i];
+        S32 x = 1500, z = -125, length = 1505; /* the two eased apart, and their length */
+        S32 carryX = 0, carryZ = 0, carry = 0;
+        S32 lagX = 1500 * 1000, lagY = 0, lagZ = -125 * 1000;
+        S32 xMs = 0, zMs = 0, lengthMs = 0, vectorMs = 0;
+
+        while (x || z) {
+            xMs += x ? dt : 0;
+            zMs += z ? dt : 0;
+            x += FollowCamEaseStepMs(-x, dt, 600, FOLLOW_CAM_TARGET_BRAKE_RATE, &carryX);
+            z += FollowCamEaseStepMs(-z, dt, 600, FOLLOW_CAM_TARGET_BRAKE_RATE, &carryZ);
+        }
+        while (length) {
+            length -= FollowCamEaseStepMs(length, dt, 600, FOLLOW_CAM_TARGET_BRAKE_RATE, &carry);
+            lengthMs += dt;
+        }
+        while (lagX || lagZ) {
+            FollowCamEaseVectorMs(&lagX, &lagY, &lagZ, dt, 600, FOLLOW_CAM_TARGET_BRAKE_RATE);
+            vectorMs += dt;
+        }
+        ASSERT_TRUE(xMs - zMs > 500);
+        ASSERT_TRUE(abs(vectorMs - lengthMs) <= dt);
+    }
+}
+
+/* No time gone by moves nothing, and a lag of nothing stays nothing. */
+static void test_vector_ease_waits_without_time_and_stays_home(void) {
+    S32 x = 1500000, y = 0, z = -125000;
+
+    FollowCamEaseVectorMs(&x, &y, &z, 0, 600, FOLLOW_CAM_TARGET_BRAKE_RATE);
+    ASSERT_EQ_INT(1500000, x);
+    ASSERT_EQ_INT(-125000, z);
+    x = z = 0;
+    FollowCamEaseVectorMs(&x, &y, &z, 16, 600, FOLLOW_CAM_TARGET_BRAKE_RATE);
+    ASSERT_EQ_INT(0, x);
+    ASSERT_EQ_INT(0, y);
+    ASSERT_EQ_INT(0, z);
 }
 
 /* A blend into or out of a scripted shot starts on the view it leaves and ends on the one it
@@ -609,9 +754,13 @@ int main(void) {
     RUN_TEST(test_easing_a_pan_back_takes_the_short_way);
     RUN_TEST(test_easing_a_pitch_back_lands_exactly_and_never_overshoots);
     RUN_TEST(test_timed_ease_takes_the_same_time_at_any_frame_rate);
+    RUN_TEST(test_timed_ease_slows_to_a_stop);
     RUN_TEST(test_timed_ease_lands_exactly_and_never_overshoots);
     RUN_TEST(test_timed_ease_waits_without_time_and_survives_bad_settings);
-    RUN_TEST(test_timed_ease_arrives_with_no_floor_asked_for);
+    RUN_TEST(test_timed_ease_arrives_with_no_braking_speed_asked_for);
+    RUN_TEST(test_vector_ease_goes_straight_and_lands_every_axis_together);
+    RUN_TEST(test_vector_ease_takes_the_time_of_its_length);
+    RUN_TEST(test_vector_ease_waits_without_time_and_stays_home);
     RUN_TEST(test_blend_weight_starts_ends_and_rises);
     RUN_TEST(test_blend_values_take_the_short_way_and_do_not_overflow);
     RUN_TEST(test_iso_step_never_passes_the_target);
