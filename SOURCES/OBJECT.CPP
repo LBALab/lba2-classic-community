@@ -7730,10 +7730,16 @@ void CheckZoneSce(T_OBJET *ptrobj, U8 numobj) {
             switch (ptrz->Type) {
             case 1: // zone camera
                 if (numobj == NumObjFollow) {
-                    ptrz->Info7 &= ~(ZONE_ACTIVE);
-                    if ((ptrz->Info7 & ZONE_ON) AND(ptrz->Info7 & ZONE_OBLIGATOIRE)
-                            AND ZonePointUnderOrOverBox(x, y, z, ptrz->X0, ptrz->Y0, ptrz->Z0, ptrz->X1, ptrz->Y1, ptrz->Z1, FOLLOW_CAM_SHOT_REACH))
-                        nearshot = TRUE;
+                    S32 near_box = ZonePointUnderOrOverBox(x, y, z, ptrz->X0, ptrz->Y0, ptrz->Z0, ptrz->X1, ptrz->Y1, ptrz->Z1, FOLLOW_CAM_SHOT_REACH);
+
+                    /* A shot Center camera took the view back from stays
+                     * released while he is only just under or over its box:
+                     * ground that dips there is not the way out of it. */
+                    if (!(near_box AND FollowCamShotReleased(ptrz->Info7))) {
+                        ptrz->Info7 &= ~(ZONE_ACTIVE);
+                        if (near_box AND(ptrz->Info7 & ZONE_ON) AND(ptrz->Info7 & ZONE_OBLIGATOIRE))
+                            nearshot = TRUE;
+                    }
                 }
                 break;
             }

@@ -169,7 +169,7 @@ Everything `CameraZone` gates stays on, so a shot authored for a spot where the 
 
 ### Releasing a shot
 
-`cam_zone_release` (cfg `FollowCamZoneRelease`, experimental, off by default): Center camera, asked for in the box of a shot that has fired, gives the view back to the Auto camera behind the hero, and the shot stays released until he leaves its box. `FollowCamCenterView()` does it, from Enter or the pad's B, and from the middle button, which `MainLoop` reads itself while a shot holds the view.
+`cam_zone_release` (cfg `FollowCamZoneRelease`, experimental, off by default): Center camera, asked for in the box of a shot that has fired, gives the view back to the Auto camera behind the hero, and the shot stays released until he leaves its box (ground that dips just under it, within `FOLLOW_CAM_SHOT_REACH`, is still inside). `FollowCamCenterView()` does it, from Enter or the pad's B, and from the middle button, which `MainLoop` reads itself while a shot holds the view.
 
 - **What says so is a flag of the zone's.** Every camera zone with `ZONE_ACTIVE` gets `ZONE_RELEASED` in `Info7`, and `CheckZoneSce` asks `FollowCamShotReleased()` before it applies one. The flag counts only beside `ZONE_ACTIVE`, so whatever arms a zone again ends the release: leaving the box, a Life script, a scene change. `Info7` is in the savegame, so a save made in a released shot loads with the view it was made with, and a recording, which starts from a save, replays the same. An executable without the setting ignores the flag.
 - **A released zone still shadows** the camera zones after it in the list, as one passed over does. A zone beside it that the hero walks into is another shot, and takes the view.

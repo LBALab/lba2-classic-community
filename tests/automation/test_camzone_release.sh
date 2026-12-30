@@ -178,6 +178,17 @@ read -r before after <<< "$(read_run again entered 2)"
 [ "$before" -lt "$BOX" ] && [ "$after" -ge "$BOX" ] \
     || fail "the shot had the view back at x $before to $after, not at the edge of its box ($BOX)"
 
+# Ground that dips under the box is not the way out: the school trail in cube 61 goes down under
+# its shot's box and up again (test_camzone_under.sh).
+release_run dip 61 "cam_zone_release 1" --exec-at 45 "teleport 11600 1500 17900 0" \
+    --exec-at 60 "behaviour 0" --exec-at 75 "key enter 2" --exec-at 110 "input up 75" \
+    --exec-at 195 "input down 120" --tick 340
+dip="$(read_run dip states)"
+case "$dip" in
+    *"shot"*" free* free") ;;
+    *) fail "under the released shot's box and back: the view went \"$dip\", so the shot had it again" ;;
+esac
+
 # A save made there is a save of that view, and a load shows it.
 bridge saved "cam_zone_release 1" --exec-at 210 "key enter 2" --exec-at 290 "savebug released" \
     --exec-at 300 "loadbug released" --exec-at 320 "camtrace 1; zonelist" --tick 380
