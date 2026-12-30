@@ -242,6 +242,19 @@ jobs:
       - name: Host tests
         run: cd build && ctest -L host_quick --output-on-failure
 
+      # What the offline save reader says of each bundled save, against the answers
+      # pinned in the tree: it fails when a change to scripts/save_probe.py, or to a
+      # save, flips an answer. Most of the saves are compressed, and save_decompress is
+      # in neither target built above; it is two files. This says nothing about the
+      # engine's own loader, which needs retail data to run.
+      - name: Check the save predictions
+        run: |
+          cmake --build build --target save_decompress
+          python3 scripts/save_probe.py \
+            --predictions tests/savegame/corpus/expected_predictions.json \
+            tests/savegame/corpus/saves/steam_classic_2023 \
+            tests/savegame/corpus/saves/native_port64
+
       - name: Verify Binary
         run: test -f build/SOURCES/lba2cc && echo "Build successful"
 
