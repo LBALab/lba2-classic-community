@@ -5,7 +5,8 @@
 #include <GPU/RENDER_GL.H>   // GpuScene
 
 #include "DEMO_SEED.H"
-#include "FOLLOWCAM.H"   /* FollowCamera: camera zones re-aim the Auto camera; the interior follow's cuts */
+#include "FOLLOWCAM.H" /* FollowCamera: camera zones re-aim the Auto camera; the interior follow's cuts */
+#include "FOLLOWCAM_CFG.H"
 #include "NEARSCENERY.H" /* what hides the hero close to the camera */
 #include "RECORD.H"      /* Record_SeedHook: the boot scene load's seed on a replay */
 #include "RETAILFIX.H"   /* RetailFix_On (DoDir: the Super Jetpack's turn coming down) */
@@ -1880,7 +1881,7 @@ void ChangeCube() {
          * an interior is an arrival, which cam_scene_carry has the Auto camera
          * take. */
         if (LastCubeMode == CUBE_EXTERIEUR OR !FollowCamCarryIntoScene())
-            CameraCenter(0);
+            FollowCamWalkIntoScene();
     }
 
     SetLightVector(AlphaLight, BetaLight, 0);
@@ -5592,8 +5593,10 @@ S32 AffOneObject(T_SORT *pt) {
                             }
                             return TRUE;
                         }
-                    } else if (numobj == NumObjFollow)
+                    } else if (numobj == NumObjFollow) {
                         TestNumObjFollow = TRUE;
+                        FollowCamObstructSeen();
+                    }
                 }
 
                 if ((ptrobj->Flags & OBJ_BACKGROUND)
@@ -7457,6 +7460,7 @@ void CheckZoneSce(T_OBJET *ptrobj, U8 numobj) {
     T_ZONE *ptrz;
     S32 x, y, z;
     S32 foundcamera = FALSE;
+    S32 nearshot = FALSE;
 
     x = ptrobj->Obj.X;
     y = ptrobj->Obj.Y;
@@ -7530,6 +7534,8 @@ void CheckZoneSce(T_OBJET *ptrobj, U8 numobj) {
                                      OR(!(ptrz->Info7 & ZONE_ACTIVE) AND AllCameras AND !steering))) {
                             SetZoneCamera(ptrz);
                             ptrz->Info7 |= ZONE_ACTIVE;
+                            if (ptrz->Info7 & ZONE_OBLIGATOIRE)
+                                FollowCamNoteHeldShot();
                         }
 
                         /* He is standing in the box of a shot that has fired.
@@ -7719,11 +7725,17 @@ void CheckZoneSce(T_OBJET *ptrobj, U8 numobj) {
             case 1: // zone camera
                 if (numobj == NumObjFollow) {
                     ptrz->Info7 &= ~(ZONE_ACTIVE);
+                    if ((ptrz->Info7 & ZONE_ON) AND(ptrz->Info7 & ZONE_OBLIGATOIRE)
+                            AND ZonePointUnderOrOverBox(x, y, z, ptrz->X0, ptrz->Y0, ptrz->Z0, ptrz->X1, ptrz->Y1, ptrz->Z1, FOLLOW_CAM_SHOT_REACH))
+                        nearshot = TRUE;
                 }
                 break;
             }
         }
     }
+
+    if (numobj == NumObjFollow)
+        FollowCamNearShotBox = nearshot AND !foundcamera;
 }
 
 //▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀

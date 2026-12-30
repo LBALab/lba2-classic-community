@@ -43,11 +43,14 @@ suite still passes, since CI cannot say so.
 | [test_camera_invert.sh](test_camera_invert.sh) | small | Invert turns the Auto camera the other way: up and down, left and right, or both, for the mouse and for the stick apart. | - |
 | [test_camlib_tsv.sh](test_camlib_tsv.sh) | small | camlib's trace reader returns every frame the log recorded, including the ones glued behind a console echo. | - |
 | [test_camzone_blend.sh](test_camzone_blend.sh) | medium | A scripted shot taking the view from the Auto camera, and giving it back, is a blend with cam_shot_blend_ms on, not a cut. | - |
+| [test_camzone_blend_hidden.sh](test_camzone_blend_hidden.sh) | medium | A blend between two shots goes over what would hide the hero on its way, with cam_obstruct on. | - |
 | [test_camzone_height.sh](test_camzone_height.sh) | big | A scripted shot lent to the Auto camera keeps its eye off the ground with cam_zone_height on. | - |
 | [test_camzone_hold.sh](test_camzone_hold.sh) | medium | A camera zone's authored angle must survive the Auto camera being switched on. | - |
 | [test_camzone_model.sh](test_camzone_model.sh) | small | Camera zones come in two shapes, and the difference is a flag in the authored data. | - |
 | [test_camzone_return.sh](test_camzone_return.sh) | big | A scripted shot borrows the Auto camera: with cam_zone_return on, the yaw and pitch it took are given back when the hero leaves its box. | - |
+| [test_camzone_seam.sh](test_camzone_seam.sh) | medium | A scripted shot met on a walk over the seam between two outdoor scenes blends like one inside a scene; a fade and a door are still cuts. | - |
 | [test_camzone_skip.sh](test_camzone_skip.sh) | medium | With cam_zone_skip on, a camera zone that only latches is left unfired while the player steers under the Auto camera; forced zones and the classic camera are unaffected. | - |
+| [test_camzone_under.sh](test_camzone_under.sh) | medium | A shot that holds the view stays on screen where the ground dips out of its box. | - |
 | [test_cinema_load.sh](test_cinema_load.sh) | small | A save made with the cutscene bars in, or part way in, loads with both of them, at any resolution. | - |
 | [test_classiccam_controls.sh](test_classiccam_controls.sh) | small | The classic camera's own controls: quarter turns, recentre, and the two view presets. | - |
 | [test_cli_contract.sh](test_cli_contract.sh) | small | The CLI contract that automation depends on (#433). | save fixture |
@@ -79,9 +82,14 @@ suite still passes, since CI cannot say so.
 | [test_exploit_magic_overflow.sh](test_exploit_magic_overflow.sh) | medium | The Protective spell ends at the hero's last magic point, and with Fix retail exploits off it runs past it, the magic overflow speedruns use (docs/SPEEDRUN_MECHANICS.md, section 7). | - |
 | [test_first_frame_screens.sh](test_first_frame_screens.sh) | medium | A screen opened on the first frame back from the pause menu shows the scene, not the menu. | save fixture |
 | [test_followcam_ease.sh](test_followcam_ease.sh) | big | The two eases the Auto camera paces by the game clock. | - |
+| [test_followcam_hidden.sh](test_followcam_hidden.sh) | medium | With cam_obstruct on, a hero hidden under a roof or a deck does not send the Auto camera up to a top-down view, nor cut it round: it comes back down, and eases round behind him if he stays hidden. | - |
+| [test_followcam_hill.sh](test_followcam_hill.sh) | medium | With cam_ground on, the Auto camera tilts up before a hill beside it fills the picture with black or hides the hero. | - |
 | [test_followcam_hold.sh](test_followcam_hold.sh) | small | Hold-angle is the free-camera contract: once the player has set an angle, the camera keeps it while the hero turns underneath, and gives it up only on a scene change or Center camera. | - |
 | [test_followcam_interrupt.sh](test_followcam_interrupt.sh) | small | An orbit interrupted by something else taking the camera must not resume afterwards, and must not leave the next orbit thinking it is already under way. | - |
+| [test_followcam_loaded_pitch.sh](test_followcam_loaded_pitch.sh) | medium | The Auto camera starts from its own pitch, after a load and when it takes over from the classic camera, and not from one a scripted shot or the obstruction search left. | - |
+| [test_followcam_mouse.sh](test_followcam_mouse.sh) | medium | The mouse camera ends where the pointer put it: a drag turns the view by the pointer's travel, no further and no less. | - |
 | [test_followcam_obstruct.sh](test_followcam_obstruct.sh) | medium | With cam_obstruct on, the Auto camera tilts over what stands behind the hero as an extra that eases away again, and the player's own pitch is never rewritten. | - |
+| [test_followcam_orbit_turning.sh](test_followcam_orbit_turning.sh) | medium | Holding the stick turns the camera at the stick's speed and the stick's way, whatever Twinsen is doing under it. | - |
 | [test_followcam_recenter.sh](test_followcam_recenter.sh) | small | The classic camera (cam_hold_angle 0) drifts back behind the hero after a manual pan, but only once he is walking and only after a grace window. | - |
 | [test_followcam_release.sh](test_followcam_release.sh) | small | Letting go of the stick should ease the camera to a stop, not halt it from full speed. | - |
 | [test_followcam_scene_carry.sh](test_followcam_scene_carry.sh) | medium | Arriving in an outdoor scene: with cam_scene_carry on, the Auto camera starts behind the hero with the pitch the player had, and with his pan unless he came out of a building. | - |
