@@ -181,7 +181,8 @@ Set with `varname value`, read with `get varname`. A bare `varname` prints a num
 | **menu_mouse** | bool | The mouse and touch in the menus, today's and the new one: 0 keyboard and pad only, 1 on (default). Applied at once, with a menu open too. `MenuMouse` in `lba2.cfg`. |
 | **gfx_fov** | bool | Exterior view: 0 the fixed focal (a taller frame shows more world), 1 keep the 1997 vertical view (detail grows with the height). Sets the projection again in an exterior. Listed in More options (Graphics). See [GFX_OPTIONS.md](GFX_OPTIONS.md). |
 | **gfx_iso_view** | int | Interior view: 0 the 1997 pixel scale (a taller frame shows more room), 1 keep the 1997 view (the room grows with the height), 2 the same in whole steps (default 1). Not under `GpuScene`. Redraws the room in an interior. Listed in More options (Graphics). See [GFX_OPTIONS.md](GFX_OPTIONS.md). |
-| **gfx_picture_size** | int | Size of the pictures shown with dialogue: 0 original size (640x480, centred), 1 fit to screen (default). Takes effect at the next picture. Listed in More options (Graphics). See [GFX_OPTIONS.md](GFX_OPTIONS.md). |
+| **gfx_picture_size** | int | Size of the pictures shown with dialogue and the logos at startup: 0 original size (640x480, centred), 1 fit to screen (default). Takes effect at the next picture. Listed in More options (Graphics). See [GFX_OPTIONS.md](GFX_OPTIONS.md). |
+| **gfx_ui_scale** | int | Size of the dialogue: 0 original size, 1 grows with the screen (default). Takes effect at the next dialogue. Listed in More options (Graphics). See [GFX_OPTIONS.md](GFX_OPTIONS.md). |
 
 ## Layout
 

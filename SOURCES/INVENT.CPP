@@ -6,6 +6,7 @@
 #include "MENU_INPUT.H"
 #include "RETAILFIX.H" /* RetailFix_On (DoFoundObj) */
 #include "IMAGE_LOAD.H"
+#include "UI_CANVAS.H" /* Canvas_BeginFrame */
 #include "UI_LAYOUT.H" /* UI_VCENTER_OFS */
 
 #include <GPU/GPURENDERER.H> /* GpuRenderer_SetOverlayOpaqueRect: modal UI region */
@@ -1933,6 +1934,7 @@ void DoFoundObj(S32 numvar) {
     //	PtrInit3DView() ;
     //	CameraCenter( 0 ) ;
 
+    Canvas_BeginFrame(); // the text goes with the frame it is painted over
     RestoreScreen();
 
     InitDial(START_FILE_ISLAND + Island);
@@ -2589,11 +2591,6 @@ void RestoreAngles(S32 x0, S32 y0, S32 x1, S32 y1) {
 
 //──────────────────────────────────────────────────────────────────────────
 // Trace les angles arrondis des cadres de menus et de messages
-
-#define COUL_DOWN_BLUE ((10 * 16) + 9) // 10 --> Banque bleue
-#define COUL_UP_BLUE ((10 * 16) + 15)  // 10 --> Banque bleue
-#define COUL_DOWN_RED ((4 * 16) + 9)   //  4 --> Banque rouge
-#define COUL_UP_RED ((4 * 16) + 15)    //  4 --> Banque rouge
 
 U8 CadreCoulDown = COUL_DOWN_BLUE;
 U8 CadreCoulUp = COUL_UP_BLUE;

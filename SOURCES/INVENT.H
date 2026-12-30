@@ -136,6 +136,12 @@ extern void RestoreAngles(S32 x0, S32 y0, S32 x1, S32 y1);
 /*--------------------------------------------------------------------------*/
 extern void DrawAngles(S32 x0, S32 y0, S32 x1, S32 y1, U32 type);
 /*--------------------------------------------------------------------------*/
+/* The frame's two tones, lit from the top left */
+#define COUL_DOWN_BLUE ((10 * 16) + 9) // 10 --> Banque bleue
+#define COUL_UP_BLUE ((10 * 16) + 15)  // 10 --> Banque bleue
+#define COUL_DOWN_RED ((4 * 16) + 9)   //  4 --> Banque rouge
+#define COUL_UP_RED ((4 * 16) + 15)    //  4 --> Banque rouge
+
 extern void DrawCadre(S32 x0, S32 y0, S32 x1, S32 y1, U32 type);
 /*--------------------------------------------------------------------------*/
 extern void DrawCadreBox(S32 x0, S32 y0, S32 x1, S32 y1, S32 color);

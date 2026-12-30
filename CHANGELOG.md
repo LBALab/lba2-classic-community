@@ -21,6 +21,15 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Twinsen: the scenery turns see-through instead of the view tilting over it.
   Hills still tilt it (`cam_see_past`).
 
+- Dialogue grows with the screen: the text and its box are twice their size at
+  1920x1080, 1.33 times at 1280x720. A long text can take more pages. At 640x480
+  nothing changes. **More options**, `gfx_ui_scale 0` in the console or
+  `UiScale: 0` in `lba2.cfg` keeps the original size.
+
+- The logos at startup fill the screen's height as the dialogue pictures do.
+  `gfx_picture_size 0` keeps them at 640x480. A distributor's logo has its
+  background to the screen's edges, as Adeline's has.
+
 - The smallest resolution is 640x480, the original's. 320x200, 320x240, 400x300
   and 512x384, which only the console, `--resolution` and `lba2.cfg` offered,
   are gone: menus did not fit them and the game could crash. A smaller size in

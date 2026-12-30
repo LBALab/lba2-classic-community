@@ -2921,7 +2921,7 @@ int Lba2Main(int argc, char *argv[]) {
             if (!SaveLoadTestMode && !Control_IsActive()) {
                 // pour Windows car ca prend du temps a scaner le CD
                 GetResPath(tmpFilePath, ADELINE_MAX_PATH, SCREEN_HQR_NAME);
-                Image_LoadCentered(tmpFilePath, Log, PCR_CDROM);
+                Image_LoadFitted(tmpFilePath, Log, PCR_CDROM, PictureSize);
                 BoxStaticFullflip();
 
                 // premiere fois
