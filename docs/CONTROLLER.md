@@ -119,7 +119,9 @@ on their own behalf, so neither needs a device plugged in
 
 The deadzone is shared with the rest of the gamepad (`GamepadDeadzone`). There is
 no stick zoom: the triggers are movement and the remaining buttons are bound, so
-zoom stays on the keyboard and mouse.
+zoom stays on the keyboard and mouse. With `cam_pitch_zoom 1` (experimental,
+[CAMERA.md](CAMERA.md#settings)) the elevation brings the camera in as it goes
+down to the ground, which gives the stick a close view.
 
 ## Live tuning (console cvars)
 
