@@ -6,7 +6,8 @@
 #include "MENU_INPUT.H"
 #include "RETAILFIX.H" /* RetailFix_On (DoFoundObj) */
 #include "IMAGE_LOAD.H"
-#include "UI_CANVAS.H" /* Canvas_BeginFrame */
+#include "UI_CANVAS.H"
+#include "UI_FRAME.H"
 #include "UI_LAYOUT.H" /* UI_VCENTER_OFS */
 
 #include <GPU/GPURENDERER.H> /* GpuRenderer_SetOverlayOpaqueRect: modal UI region */
@@ -641,6 +642,152 @@ void RestoreBackground() {
 S32 XObj0, YObj0, XObj1, YObj1, LFactor, MemoLFactor;
 /*──────────────────────────────────────────────────────────────────────────*/
 
+/* With UiScale the inventory is drawn whole each time, as the new menu is: the
+   scene shaded under it (BufSpeak), the frames, the boxes, the name, and the
+   selected box last, wherever its zoom has it. The geometry and the zoom are
+   DrawOneInventory's, in the canvas's pixels. */
+static S32 s_invName = -1; //	Box whose object is named, -1 none
+
+static void Inv_BoxAt(S32 numbox, S32 *x0, S32 *y0, S32 *x1, S32 *y1) {
+    *x0 = INV_START_X + INV_INTER_X + (INV_SIZEO_X + INV_INTER_X) * (numbox / INV_NBOBJ_Y);
+    *y0 = INV_START_Y + INV_INTER_Y + (INV_SIZEO_Y + INV_INTER_Y) * (numbox % INV_NBOBJ_Y);
+    *x1 = *x0 + INV_SIZEO_X;
+    *y1 = *y0 + INV_SIZEO_Y;
+}
+
+static void Inv_DirtyAll(void) {
+    S32 x0 = INV_START_X, y0 = INV_START_Y, x1 = INV_END_X, y1 = INV_NAME_Y1;
+    UiRoom_ToScreen(&x0, &y0, &x1, &y1);
+    BoxStaticAdd(x0, y0, x1, y1);
+}
+
+/* turned: by how much since its BetaObj; zoomed: FlagZoomed, for the box it is about */
+static void Inv_DrawBox(S32 numbox, S32 x0, S32 y0, S32 x1, S32 y1, S32 coul, S32 turned, S32 lfactor, S32 zoomed) {
+    const S32 numinv = TabIndir[numbox];
+    const S32 number = ListVarGame[numinv];
+    const S32 weapon = numinv == Weapon;
+    const S32 plain = number AND zoomed < 4; //	Avec ses marques
+    const S32 out = weapon AND zoomed < 2 ? 3 : 0;
+    const CanvasClip clip;
+
+    UiFrame_KeepCorners(x0, y0, x1, y1);
+    Canvas_Box(x0, y0, x1, y1, coul);
+
+    if (number) {
+        const CanvasClip inside;
+        float scale, left, top;
+
+        ClipXMin = x0, ClipYMin = y0, ClipXMax = x1, ClipYMax = y1;
+        Canvas_Fit(&scale, &left, &top);
+        const ScreenClip onScreen;
+        DrawObjInventory((ClipXMin + ClipXMax) >> 1, (ClipYMin + ClipYMax) >> 1,
+                         (S16 *)GivePtrObjFix(TabInv[numinv].TabObj3D[TabInv[numinv].IdObj3D]),
+                         TabInv[numinv].BetaObj + turned, (S32)((float)lfactor * scale + 0.5f), 15000);
+    }
+    UiFrame_PutCorners(x0, y0, x1, y1); //	before what is painted over the frame
+
+    if (plain AND TabInv[numinv].FlagInv & FLAG_INV_VALUE) {
+        const S32 startx = (x1 - x0) >> 4, starty = (y1 - y0) >> 4;
+        const S32 x = RegleTrois(x0 + startx, x1 - startx, INV_MAX_VALUE, TabInv[numinv].PtMagie);
+        if (x > x0 + startx)
+            Canvas_Box(x0 + startx + 1, y1 - starty - starty + 1, x, y1 - starty - 1, 73); // rouge
+    }
+
+    for (Ink ink(x0 - out, y0 - out, x1 + out, y1 + out, zoomed == 5); ink.Pass();) {
+        ClipXMin = x0, ClipYMin = y0, ClipXMax = x1, ClipYMax = y1;
+        if (plain AND TabInv[numinv].FlagInv & FLAG_INV_FEWER) { // Fuel, etc.
+            char string[12];
+            strcpy(string, Itoa(number));
+            ColorFont(LBAWHITE);
+            Font(x1 - SizeFont(string), y1 - 31, string);
+            ColorFont(COUL_PERSO * 16 + 12); //	64+12
+        }
+        if (plain AND TabInv[numinv].FlagInv & FLAG_INV_VALUE) {
+            const S32 startx = (x1 - x0) >> 4, starty = (y1 - y0) >> 4;
+            Rect(x0 + startx, y1 - starty - starty, x1 - startx, y1 - starty, LBAWHITE);
+        }
+        // Affiche 1 sprite barrant l'objet inventaire
+        if (plain AND numinv != FLAG_DONT_USE AND TabInv[numinv].FlagInv & FLAG_INV_UNUSABLE)
+            AffGraph(0, x0 + (x1 - x0) / 2, y0 + (y1 - y0) / 2, HQR_Get(HQRPtrSprite, SYS_SPRITE_INV));
+
+        ClipXMin = ClipYMin = 0, ClipXMax = UiRoom_W() - 1, ClipYMax = UiRoom_H() - 1;
+        if (out) {
+            DrawCadre(x0 - 0, y0 - 1, x1 + 0, y1 + 1, ALL_ANGLES | CADRE_RED);
+            DrawCadre(x0 - 1, y0 - 1, x1 + 1, y1 + 1, ALL_ANGLES | CADRE_RED);
+            DrawCadre(x0 - 2, y0 - 1, x1 + 2, y1 + 1, ALL_ANGLES | CADRE_RED);
+            DrawCadre(x0 - 2, y0 - 2, x1 + 2, y1 + 2, ALL_ANGLES | CADRE_RED);
+            DrawCadre(x0 - 3, y0 - 2, x1 + 3, y1 + 2, ALL_ANGLES | CADRE_RED);
+            DrawCadre(x0 - 3, y0 - 3, x1 + 3, y1 + 3, ALL_ANGLES | CADRE_RED);
+        }
+        DrawCadre(x0, y0, x1, y1, ALL_ANGLES | (weapon ? CADRE_RED : 0));
+    }
+}
+
+static void Inv_DrawSelected(S32 x0, S32 y0, S32 x1, S32 y1) {
+    Inv_DrawBox(InvSelect, x0, y0, x1, y1, InvCoul, TimerRefHR - TimerRot, LFactor, FlagZoomed);
+    Inv_DirtyAll();
+    BoxUpdate();
+}
+
+/* The explanation is over and its text stays while the object goes back over it:
+   into the frame with it, which Screen then keeps without the object. */
+static void Inv_KeepExplanation(void) {
+    S32 x0 = OldX0, y0 = OldY0, x1 = OldX1, y1 = OldY1;
+    UiRoom_ToScreen(&x0, &y0, &x1, &y1);
+    CopyBlock(x0, y0, x1, y1, BufSpeak, x0, y0, Log);
+    Canvas_Sink(INV_START_X + 1, INV_START_Y + 1, INV_END_X - 1, INV_END_Y - 1);
+    Canvas_Mark();
+}
+
+/* All of it, the selected box where its zoom has it now. */
+static void Inv_DrawAll(S32 x0, S32 y0, S32 x1, S32 y1) {
+    S32 n, bx0, by0, bx1, by1;
+
+    //	turns over its explanation, once drawn where it stays
+    if (FlagZoomed == 5 AND x0 == OldX0 AND y0 == OldY0 AND x1 == OldX1 AND y1 == OldY1) {
+        Inv_DrawSelected(x0, y0, x1, y1);
+        return;
+    }
+    if (FlagZoomed >= 6) {
+        Canvas_ForgetSinceMark();
+        CopyScreen(Screen, Log);
+        Inv_DrawSelected(x0, y0, x1, y1);
+        return;
+    }
+
+    Canvas_BeginFrame();
+    CopyScreen(BufSpeak, Log);
+    {
+        const CanvasClip clip;
+        UiFrame_Draw(INV_START_X, INV_START_Y, INV_END_X, INV_END_Y, false);
+        UiFrame_Draw(INV_NAME_X0, INV_NAME_Y0, INV_NAME_X1, INV_NAME_Y1, false);
+    }
+
+    for (n = 0; n < MAX_BOX_INVENTORY AND FlagZoomed < 4; n++) { //	alone when explained
+        if (n == InvSelect)
+            continue;
+        Inv_BoxAt(n, &bx0, &by0, &bx1, &by1);
+        Inv_DrawBox(n, bx0, by0, bx1, by1, 0, 0, 200, 0);
+    }
+
+    if (s_invName != -1) {
+        const CanvasClip clip;
+        const S32 i = TabIndir[s_invName]; // Indirection
+        GetMultiText(100 + TabInv[i].TabObj3D[TabInv[i].IdObj3D], String);
+        const S32 x = ((INV_NAME_X0 + 8 + INV_NAME_X1 - 8) / 2) - SizeFont(String) / 2;
+        for (Ink ink(INV_NAME_X0 + 1, INV_NAME_Y0 + 1, INV_NAME_X1 - 1, INV_NAME_Y1 - 1); ink.Pass();) {
+            ColorFont(BLACK);
+            Font(x + 2, INV_NAME_Y0 + 2 + 4, String);
+            ColorFont(COUL_PERSO * 16 + 12);
+            Font(x, INV_NAME_Y0 + 2, String);
+        }
+    }
+
+    if (FlagZoomed >= 2)
+        Canvas_Sink(x0, y0, x1, y1);
+    Inv_DrawSelected(x0, y0, x1, y1);
+}
+
 U32 DrawOneInventory(S32 numbox) {
     S32 x, y, x0, y0, x1, y1;
     S16 *ptrobj;
@@ -745,6 +892,16 @@ U32 DrawOneInventory(S32 numbox) {
 
     x = (x0 + x1) >> 1;
     y = (y0 + y1) >> 1;
+
+    if (Canvas_ScalesUi()) {
+        if (numbox == InvSelect) //	the others are drawn with it
+            Inv_DrawAll(x0, y0, x1, y1);
+        OldX0 = x0;
+        OldY0 = y0;
+        OldX1 = x1;
+        OldY1 = y1;
+        return (ListVarGame[numinv]);
+    }
 
     if (numbox == InvSelect)
         coul = InvCoul;
@@ -875,6 +1032,12 @@ U32 DrawOneInventory(S32 numbox) {
 void DrawInventoryScreen() {
     S32 n;
 
+    if (Canvas_ScalesUi()) {
+        TimerRot = TimerRefHR;
+        DrawOneInventory(InvSelect);
+        return;
+    }
+
     //----- Avoid Flash ( compilator put direct value )
     OldX0 = INV_START_X + INV_INTER_X + (INV_SIZEO_X + INV_INTER_X) * (0 / INV_NBOBJ_Y);
     OldY0 = INV_START_Y + INV_INTER_Y + (INV_SIZEO_Y + INV_INTER_Y) * (0 % INV_NBOBJ_Y);
@@ -910,6 +1073,16 @@ void OpenInventory() {
         x1 = BoundRegleTrois(INV_START_X + 16, INV_END_X, 15 * 20, step);
         y1 = BoundRegleTrois(INV_START_Y + 16, INV_END_Y, 15 * 20, step);
 
+        if (Canvas_ScalesUi()) {
+            const CanvasClip clip;
+            Canvas_BeginFrame();
+            CopyScreen(Screen, Log);
+            UiFrame_Draw(x0, y0, x1, y1, false);
+            Inv_DirtyAll();
+            BoxUpdate();
+            continue;
+        }
+
         DrawCadre(x0, y0, x1, y1, ALL_ANGLES | BACKUP_ANGLES);
 
         //------------- Display new position on Phys
@@ -922,6 +1095,20 @@ void OpenInventory() {
     }
 
     CopyScreen(Screen, Log);
+
+    if (Canvas_ScalesUi()) {
+        const CanvasClip clip;
+        UiFrame_KeepCorners(INV_START_X, INV_START_Y, INV_END_X, INV_END_Y);
+        UiFrame_Shade(INV_START_X, INV_START_Y, INV_END_X, INV_END_Y, SHADE_INVENT_LVL);
+        UiFrame_PutCorners(INV_START_X, INV_START_Y, INV_END_X, INV_END_Y);
+        UiFrame_KeepCorners(INV_NAME_X0, INV_NAME_Y0, INV_NAME_X1, INV_NAME_Y1);
+        UiFrame_Shade(INV_NAME_X0, INV_NAME_Y0, INV_NAME_X1, INV_NAME_Y1, SHADE_INVENT_LVL);
+        UiFrame_PutCorners(INV_NAME_X0, INV_NAME_Y0, INV_NAME_X1, INV_NAME_Y1);
+        CopyScreen(Log, BufSpeak);
+        s_invName = -1;
+        DrawInventoryScreen();
+        return;
+    }
 
     //	Shade All Inventory
     BackupAngles(INV_START_X, INV_START_Y, INV_END_X, INV_END_Y);
@@ -949,6 +1136,9 @@ void OpenInventory() {
 void EmptyBlockInventory() {
     S32 x0, y0, x1, y1;
 
+    if (Canvas_ScalesUi())
+        return; //	a zoomed box is not drawn at its place
+
     x0 = INV_START_X + INV_INTER_X + (INV_SIZEO_X + INV_INTER_X) * (InvSelect / INV_NBOBJ_Y);
     y0 = INV_START_Y + INV_INTER_Y + (INV_SIZEO_Y + INV_INTER_Y) * (InvSelect % INV_NBOBJ_Y);
 
@@ -973,6 +1163,11 @@ void EmptyBlockInventory() {
 }
 /*──────────────────────────────────────────────────────────────────────────*/
 void RestoreInventoryScreen() {
+    if (Canvas_ScalesUi()) {
+        DrawOneInventory(InvSelect);
+        return;
+    }
+
     CopyScreen(BufSpeak, Log);
     CopyScreen(BufSpeak, Screen);
 
@@ -983,6 +1178,11 @@ void RestoreInventoryScreen() {
 /*──────────────────────────────────────────────────────────────────────────*/
 void AffObjName(S32 num) {
     S32 x, dx, t, i;
+
+    if (Canvas_ScalesUi()) {
+        s_invName = num; //	drawn with the rest
+        return;
+    }
 
     CopyBlock(INV_NAME_X0, INV_NAME_Y0, INV_NAME_X1, INV_NAME_Y1,
               BufSpeak, INV_NAME_X0, INV_NAME_Y0, Screen);
@@ -1047,13 +1247,17 @@ void Inv_RequestCapture(const char *path) {
    Log's pixels there, since OpenInventory copies the whole of Screen into Log. */
 static void Inv_PlateInsideOnly(void) {
     const S32 w = (S32)ModeDesiredX, h = (S32)ModeDesiredY;
+    S32 wx0 = INV_START_X, wy0 = INV_START_Y, wx1 = INV_END_X, wy1 = INV_END_Y;
+    S32 nx0 = INV_NAME_X0, ny0 = INV_NAME_Y0, nx1 = INV_NAME_X1, ny1 = INV_NAME_Y1;
+    UiRoom_ToScreen(&wx0, &wy0, &wx1, &wy1);
+    UiRoom_ToScreen(&nx0, &ny0, &nx1, &ny1);
     U8 *scr = (U8 *)Screen;
     const U8 *log = (const U8 *)Log;
     for (S32 y = 0; y < h; y++) {
         const S32 row = y * w;
         for (S32 x = 0; x < w; x++) {
-            const S32 inWheel = x >= INV_START_X && x <= INV_END_X && y >= INV_START_Y && y <= INV_END_Y;
-            const S32 inName = x >= INV_NAME_X0 && x <= INV_NAME_X1 && y >= INV_NAME_Y0 && y <= INV_NAME_Y1;
+            const S32 inWheel = x >= wx0 && x <= wx1 && y >= wy0 && y <= wy1;
+            const S32 inName = x >= nx0 && x <= nx1 && y >= ny0 && y <= ny1;
             if (!inWheel && !inName) {
                 scr[row + x] = log[row + x];
             }
@@ -1062,6 +1266,7 @@ static void Inv_PlateInsideOnly(void) {
 }
 
 void MenuInventory(U32 tempo) {
+    const UiScaleHold held;
     if (Control_IsVerbose())
         fprintf(stderr, "[control] modal: MenuInventory (tempo=%u, DemoSlide=%d) -- "
                         "blocks the loop until dismissed/auto-advanced\n",
@@ -1171,8 +1376,11 @@ void MenuInventory(U32 tempo) {
        the plate below instead; outside the wheel the frozen 3D scene shows. */
     const S32 flattened = GpuRenderer_IsActive() && !(s_inv_capture_path[0] && Console_GetCaptureBlackBg()) &&
                           GpuRenderer_FlattenScene(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
-    if (!flattened)
-        GpuRenderer_SetOverlayOpaqueRect(INV_START_X + 1, INV_START_Y + 1, INV_END_X - 1, INV_END_Y - 1);
+    if (!flattened) {
+        S32 ox0 = INV_START_X + 1, oy0 = INV_START_Y + 1, ox1 = INV_END_X - 1, oy1 = INV_END_Y - 1;
+        UiRoom_ToScreen(&ox0, &oy0, &ox1, &oy1);
+        GpuRenderer_SetOverlayOpaqueRect(ox0, oy0, ox1, oy1);
+    }
 
     /* Screen plate under a GPU backend: AFF_ALL ends with CopyScreen(Log,
        Screen) while Log is cleared for the FBO composite, so Screen holds
@@ -1331,6 +1539,8 @@ void MenuInventory(U32 tempo) {
             Bulle = 0;
             Dial(200 + t, 0);
             Bulle = memobulle;
+            if (Canvas_ScalesUi())
+                Inv_KeepExplanation();
             CopyScreen(Log, Screen);
             MemoTimerZoom = TimerRefHR;
             timerzoom = TimerRefHR;
@@ -1444,6 +1654,9 @@ void MenuInventory(U32 tempo) {
     }
 
     CloseDial();
+
+    if (Canvas_ScalesUi())
+        Canvas_BeginFrame(); //	what is painted over the frame goes with it
 
     FlagZoomed = 0; // Keep this place clean like you find it.... ;)
 
@@ -1982,31 +2195,31 @@ void DoFoundObj(S32 numvar) {
 #ifndef COMPILATOR
 
 // Coordonnees de la boite de la fleche gauche.
-// X carries INV_LEFT_OFFSET so the arrows stay inside the centred slate at
+// X carries UI_HCANVAS_OFS so the arrows stay inside the centred slate at
 // wider framebuffers — same anchor convention as PLAN_X0 below; the 78 / 495
 // inner offsets are the historical literals against the slate's 640x480
 // authored canvas.
-#define L_X0 (78 + INV_LEFT_OFFSET)
-#define L_Y0 (436 + INV_TOP_OFFSET)
+#define L_X0 (78 + UI_HCANVAS_OFS)
+#define L_Y0 (436 + UI_VCENTER_OFS)
 #define L_X1 (L_X0 + 50)
 #define L_Y1 (L_Y0 + 29)
 
 // Coordonnees de la boite de la fleche droite
-#define R_X0 (495 + INV_LEFT_OFFSET)
-#define R_Y0 (436 + INV_TOP_OFFSET)
+#define R_X0 (495 + UI_HCANVAS_OFS)
+#define R_Y0 (436 + UI_VCENTER_OFS)
 #define R_X1 (R_X0 + 50)
 #define R_Y1 (R_Y0 + 29)
 
 // Coordonnees de la boite des plans se trouvant dans l'ardoise.
-// PLAN_X0 carries the INV_LEFT_OFFSET so the slate-plan box stays inside the
+// PLAN_X0 carries the UI_HCANVAS_OFS so the slate-plan box stays inside the
 // centred inventory region at wider framebuffers; the 78 inner offset is the
 // historical literal (matches the slate art's left margin within its 640x480
-// authored canvas). PLAN_Y0 carries INV_TOP_OFFSET so the plan box tracks the
+// authored canvas). PLAN_Y0 carries UI_VCENTER_OFS so the plan box tracks the
 // slate art, which DrawArdoise loads via Image_LoadCentered (centred by the
 // same (ModeDesiredY-480)/2). Without it, on a taller framebuffer the slate
 // bg would float while the plan/arrow overlays stayed at the top. No-op at 480.
-#define PLAN_X0 (78 + INV_LEFT_OFFSET)
-#define PLAN_Y0 (61 + INV_TOP_OFFSET)
+#define PLAN_X0 (78 + UI_HCANVAS_OFS)
+#define PLAN_Y0 (61 + UI_VCENTER_OFS)
 #define PLAN_X1 (PLAN_X0 + 479)
 #define PLAN_Y1 (PLAN_Y0 + 360)
 
@@ -2258,8 +2471,8 @@ void ChangeArdoise(S32 left) // 0:right, 1:left
     // Chargement pcx
     GetResPath(tmpFilePath, ADELINE_MAX_PATH, SCREEN_HQR_NAME);
     // Image_LoadCentered shifts each row of the 640x480 bitmap by
-    // INV_LEFT_OFFSET so its "original column 78" content lands at framebuffer
-    // column 78 + INV_LEFT_OFFSET — which is exactly where PLAN_X0 (now
+    // UI_HCANVAS_OFS so its "original column 78" content lands at framebuffer
+    // column 78 + UI_HCANVAS_OFS — which is exactly where PLAN_X0 (now
     // offset-aware) reads from in the CopyBlockIncrust below.
     if (!Image_LoadCentered(tmpFilePath, Screen, ListArdoise[CurrentArdoise] * 2)) // *2 pour compter les palettes
         TheEndCheckFile(tmpFilePath);

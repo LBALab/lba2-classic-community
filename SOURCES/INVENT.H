@@ -2,7 +2,8 @@
 #define INVENT_H
 
 #include "COMMON.H"    /* T_EXTRA */
-#include "UI_LAYOUT.H" /* UI_VCENTER_OFS */
+#include "UI_CANVAS.H" /* UiRoom_W, UiRoom_H */
+#include "UI_LAYOUT.H" /* UiCanvasOriginX, UiCanvasOriginY */
 
 /*#ifdef	LBA_EDITOR
 #define	BODY_SORT_PROTECT    "F:\\projet\\lba2\\graph\\3D\\throw\\protect1.O4D"
@@ -31,7 +32,7 @@
    moves as a unit; INV_DELTA_X stays fixed at the authored inner width (623).
    At 640 INV_LEFT_OFFSET is 0 and every macro resolves to the historical
    literal (10/8/0/...). The iso-relative INV_ZOOM box centres on
-   ModeDesiredX/2 - 3 (matches the historical 317 anchor at 640).
+   half the room - 3 (matches the historical 317 anchor at 640).
 
    Below 640 the offset clamps to 0 rather than going negative (UI_LAYOUT.H,
    same rule as the vertical twin). The authored 623-wide block cannot fit, so
@@ -39,8 +40,9 @@
    and the selection stay on screen, and the X coordinates stay inside the
    framebuffer. A negative origin put the block's left edge off-screen and is
    how the frame corner copies came to index outside Log. */
-#define INV_LEFT_OFFSET UI_HCANVAS_OFS
-#define INV_TOP_OFFSET UI_VCENTER_OFS // vertical twin of INV_LEFT_OFFSET; shared with the other UI surfaces (UI_LAYOUT.H, clamped >= 0)
+//	All of it in the pixels of the UI's room: the screen, or with UiScale the canvas (UI_CANVAS.H)
+#define INV_LEFT_OFFSET UiCanvasOriginX(UiRoom_W())
+#define INV_TOP_OFFSET UiCanvasOriginY(UiRoom_H()) // vertical twin of INV_LEFT_OFFSET; clamped >= 0 (UI_LAYOUT.H)
 #define INV_START_X (INV_START_X_MARGIN + INV_LEFT_OFFSET)
 #define INV_START_Y (INV_START_Y_MARGIN + INV_TOP_OFFSET)
 
@@ -55,9 +57,9 @@
 
 //	Before : 317-120, 218-140, 317+120, 218+140
 
-#define INV_ZOOM_X0 ((S32)ModeDesiredX / 2 - 3 - 120)
+#define INV_ZOOM_X0 (UiRoom_W() / 2 - 3 - 120)
 #define INV_ZOOM_Y0 (210 - 120 + INV_TOP_OFFSET)
-#define INV_ZOOM_X1 ((S32)ModeDesiredX / 2 - 3 + 120)
+#define INV_ZOOM_X1 (UiRoom_W() / 2 - 3 + 120)
 #define INV_ZOOM_Y1 (210 + 120 + INV_TOP_OFFSET)
 
 #define INV_NAME_X0 INV_START_X                        //	Name Object X0

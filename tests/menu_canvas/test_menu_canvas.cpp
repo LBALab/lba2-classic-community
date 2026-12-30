@@ -7,6 +7,7 @@
  *   - between, Log is left alone, the ink painted over covers scale x scale screen pixels for each
  *     of its own, and stays inside the clip;
  *   - drawn again, an item is in the place of the first, and a page goes without what was before it;
+ *   - sunk, what is under a box is in Log as squares and the rest is painted over as it was;
  *   - drawn over, an item is gone; the menu closed, all go with the palette's return or at once. */
 #include "UI_CANVAS.H"
 
@@ -237,6 +238,44 @@ static void Again() {
     CHECK(Weight(Present(120)) == 0);
 }
 
+/* A box is to be filled over the middle of a frame's lines: they are in Log there, painted round it. */
+static void Sinks() {
+    Screen_(1280, 720);
+    Draw(300, 50); /* clear of the box */
+    const double other = Weight(Present());
+    for (Ink ink(90, 90, 210, 210); ink.Pass();)
+        Box(100, 100, 199, 199, INK);
+    const double before = Weight(Present()) - other;
+    Canvas_Mark();
+    const S32 X0 = Canvas_X(130), Y0 = Canvas_Y(140), X1 = Canvas_X(150), Y1 = Canvas_Y(160);
+    Canvas_Sink(130, 140, 149, 159);
+    bool in = true, out = true;
+    for (S32 y = 0; y < 720; y++)
+        for (S32 x = 0; x < 1280; x++) {
+            const bool inside = x >= X0 && x < X1 && y >= Y0 && y < Y1;
+            const U8 is = frame[(size_t)y * 1280 + x];
+            in = in && (!inside || is == INK);
+            out = out && (inside || is == 0);
+        }
+    CHECK(in);
+    CHECK(out);
+    const double hole = (double)(X1 - X0) * (Y1 - Y0);
+    CHECK(std::fabs(Weight(Present()) - other - (before - hole)) < 1);
+    /* filled over, the rest stays; and it is before the mark, as it was */
+    for (S32 y = Y0; y < Y1; y++)
+        memset(&frame[(size_t)y * 1280 + X0], 9, (size_t)(X1 - X0));
+    CHECK(std::fabs(Weight(Present()) - other - (before - hole)) < 1);
+    Canvas_ForgetSinceMark();
+    CHECK(std::fabs(Weight(Present()) - other - (before - hole)) < 1);
+    /* what was drawn over is not put in */
+    Screen_(1280, 720);
+    Draw(100, 50);
+    frame[(size_t)Canvas_Y(50) * 1280 + Canvas_X(100)] = 9;
+    Canvas_Sink(90, 40, 110, 60);
+    CHECK(!Canvas_PaintsOver());
+    CHECK(frame[(size_t)Canvas_Y(51) * 1280 + Canvas_X(101)] == 0);
+}
+
 static void Goes() {
     Screen_(1280, 720);
     Draw(100, 50);
@@ -275,6 +314,7 @@ int main() {
     Between();
     Framed();
     Again();
+    Sinks();
     Goes();
     if (failures)
         return 1;
