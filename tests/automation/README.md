@@ -81,6 +81,7 @@ suite still passes, since CI cannot say so.
 | [test_exec_script.sh](test_exec_script.sh) | medium | Console scripts in the engine: autoexec.cfg, --exec-file, exec and wait. | save fixture |
 | [test_exploit_magic_overflow.sh](test_exploit_magic_overflow.sh) | medium | The Protective spell ends at the hero's last magic point, and with Fix retail exploits off it runs past it, the magic overflow speedruns use (docs/SPEEDRUN_MECHANICS.md, section 7). | - |
 | [test_first_frame_screens.sh](test_first_frame_screens.sh) | medium | A screen opened on the first frame back from the pause menu shows the scene, not the menu. | save fixture |
+| [test_followcam_center.sh](test_followcam_center.sh) | medium | Center camera with the Auto camera on is a glide behind the hero with cam_center_blend_ms on, not a cut. | - |
 | [test_followcam_ease.sh](test_followcam_ease.sh) | big | The two eases the Auto camera paces by the game clock. | - |
 | [test_followcam_hidden.sh](test_followcam_hidden.sh) | medium | With cam_obstruct on, a hero hidden under a roof or a deck does not send the Auto camera up to a top-down view, nor cut it round: it comes back down, and eases round behind him if he stays hidden. | - |
 | [test_followcam_hill.sh](test_followcam_hill.sh) | medium | With cam_ground on, the Auto camera tilts up before a hill beside it fills the picture with black or hides the hero. | - |
