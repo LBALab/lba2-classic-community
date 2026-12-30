@@ -9,8 +9,8 @@
 // pixels an exact square: into Log at a whole scale; at one between, over the presented frame in true
 // colour, where a screen pixel a square covers in part takes that share of its colour.
 // At a scale of 1 every call is the plain one.
-#ifndef UI_CANVAS_H
-#define UI_CANVAS_H
+#ifndef UI_CANVAS_INCLUDED // UI_CANVAS_H is the authored height, in UI_LAYOUT.H
+#define UI_CANVAS_INCLUDED
 
 #include <SYSTEM/ADELINE_TYPES.H>
 
