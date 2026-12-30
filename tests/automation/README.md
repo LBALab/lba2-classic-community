@@ -83,6 +83,7 @@ suite still passes, since CI cannot say so.
 | [test_first_frame_screens.sh](test_first_frame_screens.sh) | medium | A screen opened on the first frame back from the pause menu shows the scene, not the menu. | save fixture |
 | [test_followcam_ease.sh](test_followcam_ease.sh) | big | The two eases the Auto camera paces by the game clock. | - |
 | [test_followcam_hidden.sh](test_followcam_hidden.sh) | medium | With cam_obstruct on, a hero hidden under a roof or a deck does not send the Auto camera up to a top-down view, nor cut it round: it comes back down, and eases round behind him if he stays hidden. | - |
+| [test_followcam_hill.sh](test_followcam_hill.sh) | medium | With cam_ground on, the Auto camera tilts up before a hill beside it fills the picture with black or hides the hero. | - |
 | [test_followcam_hold.sh](test_followcam_hold.sh) | small | Hold-angle is the free-camera contract: once the player has set an angle, the camera keeps it while the hero turns underneath, and gives it up only on a scene change or Center camera. | - |
 | [test_followcam_interrupt.sh](test_followcam_interrupt.sh) | small | An orbit interrupted by something else taking the camera must not resume afterwards, and must not leave the next orbit thinking it is already under way. | - |
 | [test_followcam_loaded_pitch.sh](test_followcam_loaded_pitch.sh) | medium | The Auto camera starts from its own pitch, after a load and when it takes over from the classic camera, and not from one a scripted shot or the obstruction search left. | - |

@@ -629,7 +629,7 @@ The limits below are unaffected by it.
 recording's view, and the first frame after it works on from there with what the camera remembered
 from before the load: whether something other than the player set its pitch, whether it has already
 been recentred for a hero hidden behind the scenery, and what the Auto camera eases from (the
-player's zoom, the yaw it is turning to, the ground lift, the last view it showed). A replay that
+player's zoom, the yaw it is turning to, the extra pitch, the last view it showed). A replay that
 starts on its own turns the same view another way: at tick 0 in `AlphaCam` and `VueOffsetX/Y/Z` with
 the hero behind something, or some dozens of ticks in, by the unit an ease had left over (issue
 #642). The world hash matches throughout, since all of this is the view's.
