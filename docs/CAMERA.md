@@ -26,7 +26,7 @@ These work outdoors with the Auto camera on.
 
 Tilt and the quarter turn can be rebound in Options → Keyboard; the orbit and zoom keys are fixed. Mouse and stick sensitivity, inversion and the dead zone are in [CONTROLLER.md](CONTROLLER.md).
 
-The zoom is not saved: it starts at the middle distance in every session, and Enter puts it back there.
+The zoom is not saved: it starts at the middle distance in every session, and Enter puts it back there. Your tilt is saved with the game. A steep view that the classic camera took over a house, or that a scripted shot had, is in the save too, and the Auto camera does not keep it.
 
 ## What the Auto camera does
 
