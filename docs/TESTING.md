@@ -221,6 +221,7 @@ The camera is guarded in two places. CI runs `tests/camera/test_followcam_math.c
 | `followcam_mouse` | a mouse orbit turns the camera by the pointer's travel and no more: a paused drag, a flick, a slow drag, a drag over a turning hero |
 | `followcam_recenter` | the classic camera drifts back while walking, not while standing |
 | `followcam_interrupt` | an interrupted gesture ends instead of resuming |
+| `followcam_world_leash` | with `cam_world_leash`, the camera turns toward where the hero is heading while he runs across the view, on both sides, sooner the higher the value, and at one pace at either update length; it holds while he runs along the view, turns on the spot, stands or backs up, and after an orbit until the grace is over |
 | `followcam_obstruct` | with `cam_obstruct`, the tilt over a building is an extra that comes and goes with the building, the player's pitch is never rewritten, and the hero is never hidden or recentred |
 | `followcam_see_past` | with `cam_see_past`, a house between the camera and the hero leaves the view level and never hides him; a slope, or the house without `fix_near_scenery`, still tilts it |
 | `followcam_hidden` | where the tilt cannot show the hero, under a roof or a deck, the view never climbs to a top-down one: it comes back down, and turns behind him in steps if he stays hidden |

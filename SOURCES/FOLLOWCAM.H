@@ -344,6 +344,7 @@ extern S32 FollowCamZoneHeight;           /* keep a lent shot's eye height: aim 
 extern S32 FollowCamZoneRelease;          /* Center camera takes the view back from a shot until he leaves its box (cvar cam_zone_release) */
 extern S32 FollowCamWorldAnchor;          /* hold the camera's world yaw while the hero turns (cvar cam_world_anchor) */
 extern S32 FollowCamWorldReturn;          /* cam_world_anchor with cam_hold_angle 0: units walked that pace the return behind the hero (cvar cam_world_return) */
+extern S32 FollowCamWorldLeash;           /* in its place: turn toward where he is heading, % of a leash as long as the arm; 0 = off (cvar cam_world_leash) */
 extern S32 FollowCamEaseMs;               /* time constant of the yaw's ease behind the hero, ms; 0 = per-frame lerp (cvar cam_ease_ms) */
 extern S32 FollowCamTargetMs;             /* time constant of the look-at point's ease, ms; 0 = pinned to the hero (cvar cam_target_ms) */
 extern S32 FollowCamShotBlendMs;          /* blend into and out of a scripted shot, ms; 0 = cut (cvar cam_shot_blend_ms) */
