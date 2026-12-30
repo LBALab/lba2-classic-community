@@ -65,6 +65,7 @@ suite still passes, since CI cannot say so.
 | [test_console_cube_palette.sh](test_console_cube_palette.sh) | medium | The console's cube command shows an outdoor scene of another island in that scene's own colours. | - |
 | [test_console_cube_range.sh](test_console_cube_range.sh) | small | The console's cube command refuses a cube the game data does not have. | - |
 | [test_console_setting_names.sh](test_console_setting_names.sh) | small | The settings the console could not name until they were given one: the 1997 game's detail level, shadows, movie size and movie camera, and the port's window and menu mouse. | - |
+| [test_damaged_movie.sh](test_damaged_movie.sh) | medium | A film that cannot be played is passed over, and the game goes on (#980). | - |
 | [test_damaged_saves.sh](test_damaged_saves.sh) | small | Save files that are empty, cut short or no save at all, in the save folder: the menus come up, and such a save is turned down while the game being played is still there. | - |
 | [test_demo.sh](test_demo.sh) | medium | --demo: deterministic scripted-playthrough fixture. | - |
 | [test_demo_behaviour_menu.sh](test_demo_behaviour_menu.sh) | big | #358 regression: the fixed-timestep throttle must not skip a full-scene-flip frame. | - |
