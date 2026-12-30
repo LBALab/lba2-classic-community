@@ -138,4 +138,10 @@ static inline S32 NearCover_Hides(S32 spots, S32 was) {
     return spots * (was ? 6 : 2) >= NEAR_COVER_SPOTS;
 }
 
+/* Whether a piece that covers that many is one of those that hide him, and not one
+ * that only touches his edge. Two limits for the same reason. */
+static inline S32 NearCover_Shares(S32 spots, S32 was) {
+    return spots >= (was ? 1 : 3);
+}
+
 #endif /* NEARSCENERY_COVER_H */

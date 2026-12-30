@@ -37,43 +37,59 @@ S32 NearScenery_Distance(void) {
 /* The points a body can have (MAX_NB_POINTS, AFF_OBJ.CPP) */
 #define POINTS_MAX 550
 
-/* The pieces that hide him, by what names one within a scene: its cube and number. */
-#define KEPT_MAX 64
+/* A piece of scenery in the picture on screen, or being drawn. Its places are in the
+ * coordinates of the cube the hero is in, whichever cube it belongs to. */
 typedef struct {
-    U32 Name[KEPT_MAX];
-    S32 Count;
-} T_KEPT;
+    T_DECORS Dec;
+    U32 Name; /* its cube and number: what it is called from one picture to the next */
+    S32 Hides;
+} T_PIECE;
 
-static T_KEPT Drawn;  /* in the picture on screen, or being drawn */
-static T_KEPT Before; /* in the one before it */
+/* Those of one outdoor cube, which are judged together. */
+typedef struct {
+    S32 First, Count;
+} T_PIECES;
+
+#define CUBE_SIDE 32768 /* WORLD_SIZE, TERRAIN.CPP */
+#define CUBES_MAX 9     /* the hero's and the ones around it */
+static T_PIECE Pieces[CUBES_MAX * MAX_OBJ_DECORS];
+static T_PIECES Cubes[CUBES_MAX];
+static S32 CubeCount = 0;
+
+/* The names of the pieces that hid him in the picture before. */
+#define KEPT_MAX 256
+static U32 Kept[KEPT_MAX];
+static S32 KeptCount = 0;
+
 static T_NEAR_HERO Hero;
 static S32 AnyDistance = FALSE; /* scenery counts however far from the eye */
+static S32 EyeX, EyeY, EyeZ;    /* the eye, turned as the view is */
 
-static S32 Kept(const T_KEPT *k, U32 name) {
+static S32 WasHiding(U32 name) {
     S32 i;
 
-    for (i = 0; i < k->Count; i++) {
-        if (k->Name[i] == name)
+    for (i = 0; i < KeptCount; i++) {
+        if (Kept[i] == name)
             return TRUE;
     }
     return FALSE;
 }
 
-static U32 NameOf(S32 cubeX, S32 cubeY, S32 num) {
-    return ((U32)(cubeY & 15) << 20) | ((U32)(cubeX & 15) << 16) | (U32)(num & 0xFFFF);
-}
-
 /* A world place measured from the eye, on the integer camera. */
 static void FromEye(T_NEAR_PLACE *p, S32 x, S32 y, S32 z) {
     CameraPathInteger.WorldRotate(x, y, z);
-    p->X = X0 - *CameraPathInteger.Xr;
-    p->Y = Y0 - *CameraPathInteger.Yr;
-    p->Z = *CameraPathInteger.Zr - Z0;
+    p->X = X0 - EyeX;
+    p->Y = Y0 - EyeY;
+    p->Z = EyeZ - Z0;
 }
 
 static void TakeHero(const T_NEAR_FOLLOWED *o) {
     T_NEAR_PLACE feet, head;
 
+    /* Kept, since the camera is moved to draw the cubes around this one. */
+    EyeX = *CameraPathInteger.Xr;
+    EyeY = *CameraPathInteger.Yr;
+    EyeZ = *CameraPathInteger.Zr;
     FromEye(&feet, o->X, o->Y, o->Z);
     FromEye(&head, o->X, o->Y + o->Height, o->Z);
     NearCover_Hero(&Hero, &feet, &head, o->Width / 2, NearScenery_Distance());
@@ -83,25 +99,34 @@ static void TakeHero(const T_NEAR_FOLLOWED *o) {
 }
 
 void NearScenery_Begin(const T_NEAR_FOLLOWED *hero) {
-    Before = Drawn;
-    Drawn.Count = 0;
+    S32 c, i;
+
+    KeptCount = 0;
+    for (c = 0; c < CubeCount; c++) {
+        for (i = 0; i < Cubes[c].Count; i++) {
+            const T_PIECE *p = &Pieces[Cubes[c].First + i];
+
+            if (p->Hides && KeptCount < KEPT_MAX)
+                Kept[KeptCount++] = p->Name;
+        }
+    }
+    CubeCount = 0;
     TakeHero(hero);
 }
 
 void NearScenery_Reset(void) {
-    Before.Count = 0;
-    Drawn.Count = 0;
+    KeptCount = 0;
+    CubeCount = 0;
 }
 
-/* How many of his spots a piece covers, by the polygons it is drawn with. */
-static S32 SpotsCovered(const T_DECORS *dec) {
+/* Marks the spots of him a piece covers, by the polygons it is drawn with. */
+static void CoverSpots(U8 *covered, const T_DECORS *dec) {
     static T_NEAR_PLACE place[POINTS_MAX];
     const U8 *body = (const U8 *)HQR_Get(HQR_Isle_Obj, dec->Body & 0xFFFF);
     const T_BODY_HEADER *header = (const T_BODY_HEADER *)body;
     const T_OBJ_POINT *points = (const T_OBJ_POINT *)(body + header->OffPoints);
     const U8 *poly = body + header->OffPolys;
     const U8 *end = body + header->OffLines;
-    U8 covered[NEAR_COVER_SPOTS];
     TYPE_MAT turn;
     S32 i;
 
@@ -111,7 +136,6 @@ static S32 SpotsCovered(const T_DECORS *dec) {
         FromEye(&place[i], dec->Xworld + X0, dec->Yworld + Y0, dec->Zworld + Z0);
     }
 
-    memset(covered, 0, sizeof(covered));
     /* Blocks of polygons of one type, each headed by the type, how many there
      * are and a U32. A polygon starts with its three or four corners. */
     while (poly < end) {
@@ -128,50 +152,101 @@ static S32 SpotsCovered(const T_DECORS *dec) {
             NearCover_Polygon(&Hero, covered, p, corners);
         }
     }
-    return NearCover_Count(covered);
 }
 
-/* Whether a piece hides him: one that reaches nearer than the 1997 clip, or any
- * when the camera looks past them all. */
-static S32 Hides(const T_DECORS *dec, S32 was) {
+/* Whether a piece can hide him: one that reaches nearer than the 1997 clip, or any
+ * when the camera looks past them all, and not off to one side of him. */
+static S32 InTheWay(const T_DECORS *dec) {
     T_NEAR_PLACE box[8];
     S32 k, near_ = AnyDistance;
 
-    if (!Hero.Usable || (dec->Body & DEC_INVISIBLE))
-        return FALSE;
     for (k = 0; k < 8; k++) {
         FromEye(&box[k], (k & 1) ? dec->XMax : dec->XMin, (k & 2) ? dec->YMax : dec->YMin, (k & 4) ? dec->ZMax : dec->ZMin);
         near_ |= box[k].Z < NearClip;
     }
-    if (!near_ || NearCover_Misses(&Hero, box, 8))
-        return FALSE;
-    return NearCover_Hides(SpotsCovered(dec), was);
+    return near_ && !NearCover_Misses(&Hero, box, 8);
 }
 
-S32 NearScenery_Hides(S32 cubeX, S32 cubeY, S32 num) {
-    U32 name;
+/* Says which pieces of a cube hide him now. They count together: two trees side by
+ * side hide him as a wall does, though neither covers half of him. */
+static void Judge(const T_PIECES *cube, U8 *hides) {
+    static S32 spots[MAX_OBJ_DECORS];
+    U8 all[NEAR_COVER_SPOTS];
+    S32 i, k, was = FALSE, hidden;
 
-    if (NearCut == 0)
+    memset(hides, 0, cube->Count);
+    if (!Hero.Usable)
+        return;
+    memset(all, 0, sizeof(all));
+    for (i = 0; i < cube->Count; i++) {
+        const T_PIECE *p = &Pieces[cube->First + i];
+        U8 covered[NEAR_COVER_SPOTS];
+
+        spots[i] = 0;
+        if (!InTheWay(&p->Dec))
+            continue;
+        memset(covered, 0, sizeof(covered));
+        CoverSpots(covered, &p->Dec);
+        spots[i] = NearCover_Count(covered);
+        for (k = 0; k < NEAR_COVER_SPOTS; k++)
+            all[k] |= covered[k];
+        was |= spots[i] > 0 && p->Hides;
+    }
+    hidden = NearCover_Hides(NearCover_Count(all), was);
+    for (i = 0; i < cube->Count; i++)
+        hides[i] = hidden && NearCover_Shares(spots[i], Pieces[cube->First + i].Hides);
+}
+
+void NearScenery_Cube(S32 cubeX, S32 cubeY) {
+    static U8 hides[MAX_OBJ_DECORS];
+    const S32 dx = (cubeX - CurrentCubeX) * CUBE_SIDE;
+    const S32 dz = (cubeY - CurrentCubeY) * CUBE_SIDE;
+    T_PIECES *cube;
+    S32 i;
+
+    if (NearCut == 0 || CubeCount == CUBES_MAX)
+        return;
+    cube = &Cubes[CubeCount];
+    cube->First = CubeCount ? cube[-1].First + cube[-1].Count : 0;
+    cube->Count = NbObjScreen;
+    CubeCount++;
+    for (i = 0; i < NbObjScreen; i++) {
+        T_PIECE *p = &Pieces[cube->First + i];
+
+        p->Dec = *ListTriExt[i].PtrDec;
+        p->Dec.Xworld += dx;
+        p->Dec.XMin += dx;
+        p->Dec.XMax += dx;
+        p->Dec.Zworld += dz;
+        p->Dec.ZMin += dz;
+        p->Dec.ZMax += dz;
+        p->Name = ((U32)(cubeY & 15) << 20) | ((U32)(cubeX & 15) << 16) | (U32)(ListTriExt[i].Num & 0xFFFF);
+        p->Hides = WasHiding(p->Name);
+    }
+    Judge(cube, hides);
+    for (i = 0; i < cube->Count; i++)
+        Pieces[cube->First + i].Hides = hides[i];
+}
+
+S32 NearScenery_Hides(S32 i) {
+    if (NearCut == 0 || CubeCount == 0 || i >= Cubes[CubeCount - 1].Count)
         return FALSE;
-    name = NameOf(cubeX, cubeY, num);
-    if (!Hides(&ListDecors[num], Kept(&Before, name)))
-        return FALSE;
-    if (Drawn.Count < KEPT_MAX)
-        Drawn.Name[Drawn.Count++] = name;
-    return TRUE;
+    return Pieces[Cubes[CubeCount - 1].First + i].Hides;
 }
 
 S32 NearScenery_Changed(const T_NEAR_FOLLOWED *hero) {
-    S32 i;
+    static U8 hides[MAX_OBJ_DECORS];
+    S32 c, i;
 
     if (NearScenery_Distance() == 0)
         return FALSE;
     TakeHero(hero);
-    for (i = 0; i < NbObjDecors; i++) {
-        const S32 was = Kept(&Drawn, NameOf(CurrentCubeX, CurrentCubeY, i));
-
-        if (Hides(&ListDecors[i], was) != was)
-            return TRUE;
+    for (c = 0; c < CubeCount; c++) {
+        Judge(&Cubes[c], hides);
+        for (i = 0; i < Cubes[c].Count; i++) {
+            if (hides[i] != Pieces[Cubes[c].First + i].Hides)
+                return TRUE;
+        }
     }
     return FALSE;
 }

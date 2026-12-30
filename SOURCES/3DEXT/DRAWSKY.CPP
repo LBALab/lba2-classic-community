@@ -57,7 +57,8 @@ S32 Draw_Poly(STRUC_CLIPVERTEX src[], S32 type) {
 
 // Whether the sea is drawn under a sixteenth of the cube that has none of its own.
 // The ground cut close to the eye ends in the picture, and past its edge is the
-// sea's plane or nothing. Not where the ground goes below it: that stays dry.
+// sea's plane or nothing. Not where the ground goes below it, nor where there is a hole
+// in it, for a stair or a well: that stays dry.
 static S32 SeaUnderLand(S32 i, S32 j, S32 y) {
     S32 x, z;
 
@@ -66,6 +67,14 @@ static S32 SeaUnderLand(S32 i, S32 j, S32 y) {
     for (z = i * 16; z <= (i + 1) * 16; z++) {
         for (x = j * 16; x <= (j + 1) * 16; x++) {
             if (MapSommetY[z * 65 + x] < y)
+                return FALSE;
+        }
+    }
+    for (z = i * 16; z < (i + 1) * 16; z++) {
+        for (x = j * 16; x < (j + 1) * 16; x++) {
+            const T_HALF_POLY *half = &MapPolyGround[z * 64 * 2 + x * 2];
+
+            if (!(half[0].PolyFlag | half[0].TexFlag) OR !(half[1].PolyFlag | half[1].TexFlag))
                 return FALSE;
         }
     }

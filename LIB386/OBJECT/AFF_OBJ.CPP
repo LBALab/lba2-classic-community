@@ -322,6 +322,12 @@ static inline S32 CornerGone(U16 p) {
     return Obj_ListProjectedPoints[p].X == -0x8000 && Obj_ListProjectedPoints[p].Y == -0x8000;
 }
 
+/* A sphere is not cut: it goes when its centre is nearer than the cut, where its
+ * radius has no bound. */
+static S32 SphereIsCut(U16 centre) {
+    return Obj_NearCut && (CornerGone(centre) || -Obj_ListRotatedPoints[centre].Z - PosZWr < NearCut);
+}
+
 static S32 PolyIsCut(const U16 *corners, S32 n) {
     if (!Obj_NearCut)
         return FALSE;
@@ -1232,6 +1238,9 @@ S32 Line(U32 typePoly, void *poly) {
 S32 Sphere(U32 typePoly, void *poly) {
     T_OBJ_SPHERE *sphere = (T_OBJ_SPHERE *)poly;
 
+    if (SphereIsCut(sphere->P1))
+        return 0;
+
     S32 radius = sphere->Rayon;
 
     if (TypeProj != TYPE_3D) {
@@ -1303,6 +1312,9 @@ S32 Sphere(U32 typePoly, void *poly) {
 // *********************
 S32 Sphere_Transp(U32 typePoly, void *poly) {
     T_OBJ_SPHERE *sphere = (T_OBJ_SPHERE *)poly;
+
+    if (SphereIsCut(sphere->P1))
+        return 0;
 
     S32 radius = sphere->Rayon;
 

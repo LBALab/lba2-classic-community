@@ -13,7 +13,7 @@
  *
  * What the 1997 rule took away sometimes stood right in front of the hero, and
  * drawn whole it hides him. A piece of scenery that reaches nearer than CLIP_NEAR
- * and covers half of him is drawn see-through. */
+ * is drawn see-through when it hides him, alone or with others beside it. */
 
 /* Where scenery is cut now, for NearCut: 0 with the fix off. */
 extern S32 NearScenery_Distance(void);
@@ -31,9 +31,11 @@ extern S32 NearScenery_ShowsHero(void);
 
 /* Takes where the hero is, for a picture about to be drawn. */
 extern void NearScenery_Begin(const T_NEAR_FOLLOWED *hero);
-/* Whether a piece of scenery, number `num` in ListDecors, which holds the outdoor
- * cube (cubeX, cubeY), hides him and is to be drawn see-through. */
-extern S32 NearScenery_Hides(S32 cubeX, S32 cubeY, S32 num);
+/* Judges the scenery of the outdoor cube (cubeX, cubeY), which is about to be drawn
+ * and is in ListTriExt. Its pieces are kept, for NearScenery_Changed. */
+extern void NearScenery_Cube(S32 cubeX, S32 cubeY);
+/* Whether piece `i` of that list hides him and is to be drawn see-through. */
+extern S32 NearScenery_Hides(S32 i);
 /* Whether the scenery on screen was drawn with other pieces hiding him than do
  * now, so that it has to be drawn again. */
 extern S32 NearScenery_Changed(const T_NEAR_FOLLOWED *hero);

@@ -16,7 +16,7 @@ layout(std140, set = 3, binding = 0) uniform GpuParams {
     int   uPolyMode;      /* 0=texture 1=flat 2=gouraud 3=gouraudTable
                              4=textureNoCLUT 5=fogSmooth 6=sceneShadow
                              7=brickQuad 8=blendSprite */
-    int   uAlphaMode;     /* 0=opaque 1=TRANS(semi) 2=TRAME(stipple) 3=see-through */
+    int   uAlphaMode;     /* 0=opaque 1=TRANS(semi) 2=TRAME(stipple) 2+n=see-through, n x n stipple */
     float uFlatColor;     /* palette index (mode 1) / CLUT column (mode 3) */
     int   uBilinear;      /* 0=nearest 1=bilinear CLUT sampling */
     int   uPerspCorrect;  /* 1=perspective-correct UV/Z (types 16-24) */
@@ -306,7 +306,7 @@ void main() {
     }
     /* TRAME stipple: discard every other fragment (50% coverage) */
     if (uAlphaMode >= 2) {
-        vec2 frag = floor(fragFromFoot());
+        vec2 frag = floor(fragFromFoot() / max(float(uAlphaMode - 2), 1.0));
         if (mod(frag.x + frag.y, 2.0) < 1.0)
             discard;
     }

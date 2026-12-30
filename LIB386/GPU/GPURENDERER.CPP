@@ -808,9 +808,14 @@ static void Common_BuildDrawParams(GpuDrawParams *out) {
                                                                : 0;
 
     /* Scenery drawn see-through keeps every other pixel, whole: it is no blend,
-       and it writes its depth. */
-    if (s_batchSeeThrough && out->alphaMode == 0)
-        out->alphaMode = 3;
+       and it writes its depth. The pixels are the picture's, several of the
+       target's at a render quality above 1: the depth read back for the game takes
+       the nearest in each, and a finer stipple would leave it a solid wall. */
+    if (s_batchSeeThrough && out->alphaMode == 0) {
+        const S32 across = (S32)(s_backend->TargetWidth() / ModeDesiredX);
+
+        out->alphaMode = 2 + (across > 1 ? across : 1);
+    }
 
     out->clutBaseRow = s_batchCLUTBaseRow;
     out->scaledFogNear = s_batchScaledFogNear;

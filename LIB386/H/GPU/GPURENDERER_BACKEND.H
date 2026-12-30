@@ -41,7 +41,7 @@ extern "C" {
 // common layer and consumed by the backend's draw program.
 typedef struct GpuDrawParams {
     S32 polyMode;        ///< 0=textured(CLUT) 1=flat 2=gouraud 3=gouraud-table 4=texel-is-index 5=fog-smooth 6=scene-shadow 7=brick/sprite-quad
-    S32 alphaMode;       ///< 0=opaque 1=TRANS(semi) 2=TRAME(stipple) 3=see-through (stipple, keeping its colour and depth)
+    S32 alphaMode;       ///< 0=opaque 1=TRANS(semi) 2=TRAME(stipple) 2+n=see-through (stipple of n x n pixels, one of the picture, keeping its colour and depth)
     float flatColor;     ///< palette index (modes 1/2/4), CLUT column (mode 3) or shadow alpha (mode 6)
     S32 bilinear;        ///< 1=smooth CLUT sampling (3D textured types)
     S32 perspCorrect;    ///< 1=perspective-correct UV/Z (types 16-24)

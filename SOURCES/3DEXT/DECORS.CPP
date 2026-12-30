@@ -387,6 +387,8 @@ void AffichageObjetDecorsZBuf(S32 cubex, S32 cubey) {
     // which no C library's qsort gives (SYSTEM/QSORT.H).
     RetailQsort(ListTriExt, NbObjScreen, sizeof(T_LIST_TRI), sub_qsort_decors_zbuf);
 
+    NearScenery_Cube(cubex, cubey);
+
     clipzstart = ClipZFar - StartZFog;
 
     //	Switch_Fillers( FILL_POLY_FOG_ZBUFFER );
@@ -400,7 +402,7 @@ void AffichageObjetDecorsZBuf(S32 cubex, S32 cubey) {
         UnsetClip();
         ptrobj = ptrtri->PtrDec;
 
-        hides = NearScenery_Hides(cubex, cubey, ptrtri->Num);
+        hides = NearScenery_Hides(i);
 
         SetCLUT(PalLevel +
                 16 * BoundRegleTrois(0, 15,
