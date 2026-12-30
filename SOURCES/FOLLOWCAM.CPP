@@ -1373,7 +1373,7 @@ void UpdateFollowCameraExt(void) {
         if (!CameraZone) {
             if (FollowCamPitchZoom AND consecutive) {
                 FollowCamEffectiveDist += FollowCamEaseStepMs(wantDist - FollowCamEffectiveDist, dtMs, FOLLOW_CAM_PITCH_ZOOM_EASE_MS,
-                                                              FOLLOW_CAM_PITCH_ZOOM_MIN_RATE, &FollowCamArmCarry);
+                                                              FOLLOW_CAM_PITCH_ZOOM_BRAKE_RATE, &FollowCamArmCarry);
             } else if (FollowCamPitchZoom) {
                 /* The view was cut, or someone else had it until now (Center
                  * camera, a load, a shot): the arm is where the pitch puts it

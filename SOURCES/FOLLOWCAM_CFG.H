@@ -287,7 +287,7 @@
  * follows jumps (the setting switched on, the player tilting a camera that is at a
  * shot's pitch) the camera glides there and does not cut. */
 #define FOLLOW_CAM_PITCH_ZOOM_EASE_MS 120
-#define FOLLOW_CAM_PITCH_ZOOM_MIN_RATE 1000 /* slowest the arm goes (world units a second), so it lands */
+#define FOLLOW_CAM_PITCH_ZOOM_BRAKE_RATE 1000 /* the speed from which the arm brakes to a stop (world units a second) */
 
 /* Interior follow (FollowCamInterior) ---------------------------------------*/
 /* Community addition, off by default like the exterior Auto camera it is named beside. On, the
