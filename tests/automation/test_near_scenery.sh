@@ -9,9 +9,8 @@
 #   ground  scene 105 with the Auto camera against a slope: with the fix off a black block
 #           stands at the foot of the picture, with it on there is none.
 #   hero    scene 57, where the race's start banner hangs in front of the camera and he walks
-#           out behind it. Drawn whole and solid (near_scenery_cover 0) it hides him, the game
-#           loses sight of him and moves the camera; see-through (2, the default) the camera
-#           stays where the original's does.
+#           out behind it. Drawn solid it would hide him, and the game would lose sight of him
+#           and move the camera; see-through, the camera stays where the original's does.
 #   actors  every actor's state in that scene is the same with the fix on and off.
 #
 # Local-only: needs retail data + a build + the tracked steam_classic_2023 corpus; skips cleanly
@@ -43,11 +42,10 @@ BANNER=(--exec-at 20 "behaviour 1; cube 57" --exec-at 60 "input up+left 51" --ex
 run ground-off "fix_near_scenery 0" 1 90 "${SLOPE[@]}" &
 run ground-on "" 1 90 "${SLOPE[@]}" &
 run hero-off "fix_near_scenery 0" 0 180 "${BANNER[@]}" &
-run hero-solid "near_scenery_cover 0" 0 180 "${BANNER[@]}" &
 run hero-see "" 0 180 "${BANNER[@]}" &
 wait
 
-for tag in ground-off ground-on hero-off hero-solid hero-see; do
+for tag in ground-off ground-on hero-off hero-see; do
     [ -s "$work/$tag.png" ] && [ -s "$work/$tag.json" ] || fail "the $tag run gave no picture or state: $(tail -3 "$work/$tag.log")"
 done
 
@@ -65,7 +63,7 @@ def black(tag):
     return dict((c, n) for n, c in foot.getcolors(1 << 24)).get((0, 0, 0), 0)
 
 
-state = {t: json.load(open("%s/%s.json" % (work, t))) for t in ("hero-off", "hero-solid", "hero-see")}
+state = {t: json.load(open("%s/%s.json" % (work, t))) for t in ("hero-off", "hero-see")}
 bad = []
 off, on = black("ground-off"), black("ground-on")
 if off < 5000:
@@ -76,8 +74,6 @@ if on > 100:
 camera = {t: s["camera"] for t, s in state.items()}
 if camera["hero-see"] != camera["hero-off"]:
     bad.append("see-through: the camera moved in scene 57, %s, the original's %s" % (camera["hero-see"], camera["hero-off"]))
-if camera["hero-solid"] == camera["hero-off"]:
-    bad.append("solid: the banner no longer hides him in scene 57, so see-through proves nothing here")
 if state["hero-see"]["actors"] != state["hero-off"]["actors"]:
     bad.append("the actors of scene 57 differ with the fix on")
 print("; ".join(bad))

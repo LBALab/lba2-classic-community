@@ -14,8 +14,7 @@
 #include "../DIRECTORIES.H"
 #include "../CONFIG_FILE.H"
 #include "../DISTRIB.H"
-#include "../EXPLOITFIX.H"
-#include "../NEARSCENERY.H"         // fix_exploits
+#include "../EXPLOITFIX.H"          // fix_exploits
 #include "../FOLLOWCAM.H"           // cam_* cvars and the camtrace toggle
 #include "../OPTIONS/OPTIONS_RUN.H" // Options_RegisterCommands (menutrace)
 #include "../PLAYACF.H"
@@ -3171,7 +3170,6 @@ void Console_RegisterAll(void) {
     RetailFix_RegisterCvars();
     SceneKeep_RegisterCvars();
     ExploitFix_RegisterCvars();
-    NearScenery_RegisterCvars();
     ConfigFile_RegisterCvars();
     Audio_RegisterCvars();
 }

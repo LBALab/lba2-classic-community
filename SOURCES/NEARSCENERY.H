@@ -12,12 +12,8 @@
  * drawn.
  *
  * What the 1997 rule took away sometimes stood right in front of the hero, and
- * drawn whole it hides him. near_scenery_cover says what happens to a piece of
- * scenery that reaches nearer than CLIP_NEAR and covers half of him. */
-
-#define NEAR_COVER_SOLID 0
-#define NEAR_COVER_LEFT_OUT 1
-#define NEAR_COVER_SEE_THROUGH 2
+ * drawn whole it hides him. A piece of scenery that reaches nearer than CLIP_NEAR
+ * and covers half of him is drawn see-through. */
 
 /* Where scenery is cut now, for NearCut: 0 with the fix off. */
 extern S32 NearScenery_Distance(void);
@@ -35,9 +31,9 @@ extern S32 NearScenery_ShowsHero(void);
 
 /* Takes where the hero is, for a picture about to be drawn. */
 extern void NearScenery_Begin(const T_NEAR_FOLLOWED *hero);
-/* What is done with a piece of scenery, number `num` in ListDecors, which holds the
- * outdoor cube (cubeX, cubeY): NEAR_COVER_SOLID when it does not hide him. */
-extern S32 NearScenery_Cover(S32 cubeX, S32 cubeY, S32 num);
+/* Whether a piece of scenery, number `num` in ListDecors, which holds the outdoor
+ * cube (cubeX, cubeY), hides him and is to be drawn see-through. */
+extern S32 NearScenery_Hides(S32 cubeX, S32 cubeY, S32 num);
 /* Whether the scenery on screen was drawn with other pieces hiding him than do
  * now, so that it has to be drawn again. */
 extern S32 NearScenery_Changed(const T_NEAR_FOLLOWED *hero);
@@ -47,7 +43,5 @@ extern void NearScenery_Reset(void);
 /* Around the drawing of one see-through piece. */
 extern void NearScenery_SeeThroughBegin(void);
 extern void NearScenery_SeeThroughEnd(void);
-
-extern void NearScenery_RegisterCvars(void);
 
 #endif /* NEARSCENERY_H */

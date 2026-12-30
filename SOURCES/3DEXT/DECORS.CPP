@@ -395,31 +395,31 @@ void AffichageObjetDecorsZBuf(S32 cubex, S32 cubey) {
     ptrtri = ListTriExt;
     nb1997 = 0;
     for (i = 0; i < NbObjScreen; i++, ptrtri++) {
-        S32 cover, shown;
+        S32 hides, shown;
 
         UnsetClip();
         ptrobj = ptrtri->PtrDec;
 
-        cover = NearScenery_Cover(cubex, cubey, ptrtri->Num);
+        hides = NearScenery_Hides(cubex, cubey, ptrtri->Num);
 
         SetCLUT(PalLevel +
                 16 * BoundRegleTrois(0, 15,
                                      clipzstart,
                                      ptrtri->Zrot - StartZFog));
 
-        if (cover == NEAR_COVER_SEE_THROUGH)
+        if (hides)
             NearScenery_SeeThroughBegin();
         Obj_NearCut = NearCut != 0;
 
-        shown = cover != NEAR_COVER_LEFT_OUT AND BodyDisplay(ptrobj->Xworld,
-                                                             ptrobj->Yworld,
-                                                             ptrobj->Zworld,
-                                                             0,
-                                                             (ptrobj->Beta & 0xFFFF), 0,
-                                                             HQR_Get(HQR_Isle_Obj, ptrobj->Body & 0xFFFF));
+        shown = BodyDisplay(ptrobj->Xworld,
+                            ptrobj->Yworld,
+                            ptrobj->Zworld,
+                            0,
+                            (ptrobj->Beta & 0xFFFF), 0,
+                            HQR_Get(HQR_Isle_Obj, ptrobj->Body & 0xFFFF));
 
         Obj_NearCut = FALSE;
-        if (cover == NEAR_COVER_SEE_THROUGH)
+        if (hides)
             NearScenery_SeeThroughEnd();
 
         // The shadows read this list and DEC_DRAWN (BEZIER.CPP), and the jetpack

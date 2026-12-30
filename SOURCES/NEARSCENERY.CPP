@@ -1,7 +1,6 @@
 #include "NEARSCENERY.H"
 
 #include "3DEXT/EXTERN.H"
-#include "CONSOLE/CONSOLE.H"
 #include "NEARSCENERY_COVER.H"
 #include "RETAILFIX.H"
 
@@ -25,17 +24,8 @@
  * blocks and a step of the camera moves it across the picture. */
 #define NEAR_SCENERY_CUT 1000
 
-static S32 NearSceneryCover = NEAR_COVER_SEE_THROUGH;
-
-/* On trial, to compare the three in play: a console variable alone, not in lba2.cfg
- * and not in a recording. One of them stays, or it becomes a setting. */
-void NearScenery_RegisterCvars(void) {
-    Console_RegisterCvar("near_scenery_cover", &NearSceneryCover, CONSOLE_CVAR_INT,
-                         "On trial: scenery close to the camera that hides Twinsen is 0 drawn solid, 1 left out, 2 see-through");
-}
-
 S32 NearScenery_ShowsHero(void) {
-    return NearScenery_Distance() != 0 && NearSceneryCover != NEAR_COVER_SOLID;
+    return NearScenery_Distance() != 0;
 }
 
 S32 NearScenery_Distance(void) {
@@ -158,23 +148,23 @@ static S32 Hides(const T_DECORS *dec, S32 was) {
     return NearCover_Hides(SpotsCovered(dec), was);
 }
 
-S32 NearScenery_Cover(S32 cubeX, S32 cubeY, S32 num) {
+S32 NearScenery_Hides(S32 cubeX, S32 cubeY, S32 num) {
     U32 name;
 
-    if (NearCut == 0 || NearSceneryCover == NEAR_COVER_SOLID)
-        return NEAR_COVER_SOLID;
+    if (NearCut == 0)
+        return FALSE;
     name = NameOf(cubeX, cubeY, num);
     if (!Hides(&ListDecors[num], Kept(&Before, name)))
-        return NEAR_COVER_SOLID;
+        return FALSE;
     if (Drawn.Count < KEPT_MAX)
         Drawn.Name[Drawn.Count++] = name;
-    return NearSceneryCover == NEAR_COVER_LEFT_OUT ? NEAR_COVER_LEFT_OUT : NEAR_COVER_SEE_THROUGH;
+    return TRUE;
 }
 
 S32 NearScenery_Changed(const T_NEAR_FOLLOWED *hero) {
     S32 i;
 
-    if (NearScenery_Distance() == 0 || NearSceneryCover == NEAR_COVER_SOLID)
+    if (NearScenery_Distance() == 0)
         return FALSE;
     TakeHero(hero);
     for (i = 0; i < NbObjDecors; i++) {
