@@ -27,7 +27,12 @@ typedef struct {
     S32 X, Y, Z;
     S32 Height, Width;
     S32 Shown;
+    S32 SeePast; /* the Auto camera has the view and cam_see_past is on */
 } T_NEAR_FOLLOWED;
+
+/* Whether the Auto camera leaves scenery out of what it tilts over, because what
+ * hides the hero is drawn see-through (cam_see_past). */
+extern S32 NearScenery_SeePast(void);
 
 /* Takes where the hero is, for a picture about to be drawn. */
 extern void NearScenery_Begin(const T_NEAR_FOLLOWED *hero);

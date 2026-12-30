@@ -26,12 +26,19 @@
 #define NEAR_SCENERY_CUT 1000
 
 static S32 NearSceneryCover = NEAR_COVER_SEE_THROUGH;
+static S32 CamSeePast = 0;
 
 /* On trial, to compare the three in play: a console variable alone, not in lba2.cfg
  * and not in a recording. One of them stays, or it becomes a setting. */
 void NearScenery_RegisterCvars(void) {
     Console_RegisterCvar("near_scenery_cover", &NearSceneryCover, CONSOLE_CVAR_INT,
                          "On trial: scenery close to the camera that hides Twinsen is 0 drawn solid, 1 left out, 2 see-through");
+    Console_RegisterCvar("cam_see_past", &CamSeePast, CONSOLE_CVAR_BOOL,
+                         "On trial: the Auto camera looks through scenery that hides Twinsen instead of tilting over it");
+}
+
+S32 NearScenery_SeePast(void) {
+    return CamSeePast && NearScenery_Distance() != 0 && NearSceneryCover != NEAR_COVER_SOLID;
 }
 
 S32 NearScenery_Distance(void) {
@@ -53,6 +60,7 @@ typedef struct {
 static T_KEPT Drawn;  /* in the picture on screen, or being drawn */
 static T_KEPT Before; /* in the one before it */
 static T_NEAR_HERO Hero;
+static S32 AnyDistance = FALSE; /* scenery counts however far from the eye (cam_see_past) */
 
 static S32 Kept(const T_KEPT *k, U32 name) {
     S32 i;
@@ -82,6 +90,7 @@ static void TakeHero(const T_NEAR_FOLLOWED *o) {
     FromEye(&feet, o->X, o->Y, o->Z);
     FromEye(&head, o->X, o->Y + o->Height, o->Z);
     NearCover_Hero(&Hero, &feet, &head, o->Width / 2, NearScenery_Distance());
+    AnyDistance = o->SeePast;
     if (!o->Shown)
         Hero.Usable = FALSE;
 }
@@ -135,10 +144,11 @@ static S32 SpotsCovered(const T_DECORS *dec) {
     return NearCover_Count(covered);
 }
 
-/* Whether a piece reaches nearer than the 1997 clip and hides him. */
+/* Whether a piece hides him: one that reaches nearer than the 1997 clip, or any
+ * when the camera looks past them all. */
 static S32 Hides(const T_DECORS *dec, S32 was) {
     T_NEAR_PLACE box[8];
-    S32 k, near_ = FALSE;
+    S32 k, near_ = AnyDistance;
 
     if (!Hero.Usable || (dec->Body & DEC_INVISIBLE))
         return FALSE;

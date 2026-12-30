@@ -1,6 +1,7 @@
 #include "C_EXTERN.H"
 
 #include "CONSOLE/CONSOLE.H" /* Console_RegisterCvar, for this module's own cvars */
+#include "NEARSCENERY.H"
 #include "FOLLOWCAM.H"
 #include "FOLLOWCAM_CFG.H"
 #include "FOLLOWCAM_MATH.H"
@@ -638,7 +639,9 @@ static S32 FollowCamNeededPitch(T_OBJ_3D *ptr3d) {
     S32 savePosX = CamPosX, savePosY = CamPosY, savePosZ = CamPosZ;
     S32 needed;
 
+    SearchPastDecors = NearScenery_SeePast();
     SearchCameraPos(ptr3d->X, ptr3d->Y, ptr3d->Z, ptr3d->Beta, 1);
+    SearchPastDecors = FALSE;
     needed = AlphaCam;
 
     AlphaCam = saveAlpha;
