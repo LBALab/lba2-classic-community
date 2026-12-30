@@ -22,6 +22,8 @@
 #include "FOLLOWCAM_MATH.H"
 #include "EXTFOV.H" /* the focal and near clip for this framebuffer */
 #include "JOYSTICK.H"
+#include "NEARSCENERY.H" /* scenery close to the camera */
+#include <POLYGON/NEARCUT.H>
 #include "BOOT_EXIT.H"
 #include "MOUSE_CAPTURE.H"
 
@@ -319,6 +321,27 @@ void InitGrilleExt(U32 numcube) {
 #endif
 
 /*──────────────────────────────────────────────────────────────────────────*/
+/* Who the camera follows, as NEARSCENERY.H asks for him. */
+static T_NEAR_FOLLOWED NearSceneryHero(void) {
+    const T_OBJET *o = &ListObjet[NumObjFollow];
+    T_NEAR_FOLLOWED hero;
+
+    hero.X = o->Obj.X;
+    hero.Y = o->Obj.Y;
+    hero.Z = o->Obj.Z;
+    hero.Height = o->YMax;
+    hero.Width = o->XMax - o->XMin;
+    hero.Shown = o->Obj.Body.Num != -1;
+    hero.SeePast = FollowCamSeesPast() AND !CameraZone;
+    return hero;
+}
+
+S32 NearSceneryMoved(void) {
+    const T_NEAR_FOLLOWED hero = NearSceneryHero();
+
+    return NearScenery_Changed(&hero);
+}
+
 // Affiche la grille complète à la position actuelle de la caméra
 void AffGrilleExt() {
     /* The camera for the frame is set here, from the globals, whatever was
@@ -326,6 +349,12 @@ void AffGrilleExt() {
      * and has to be added at this point to be drawn at all, and a blend into or
      * out of a scripted shot is only ever in the frame. */
     FollowCamSetView();
+
+    NearCut = NearScenery_Distance();
+    if (NearCut) {
+        const T_NEAR_FOLLOWED hero = NearSceneryHero();
+        NearScenery_Begin(&hero);
+    }
 
     SetLightVector(AlphaLight, BetaLight, 0);
 
@@ -355,6 +384,8 @@ void AffGrilleExt() {
     DrawSkySeaZBuf();
 
     ManageSystem(); // for streaming
+
+    NearCut = 0;
 
     FiltreAnimatedPolys();
 

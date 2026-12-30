@@ -1,6 +1,7 @@
 #include "C_EXTERN.H"
 
 #include "CONSOLE/CONSOLE.H" /* Console_RegisterCvar, for this module's own cvars */
+#include "NEARSCENERY.H"
 #include "FOLLOWCAM.H"
 #include "FOLLOWCAM_CFG.H"
 #include "FOLLOWCAM_MATH.H"
@@ -30,6 +31,7 @@ S32 FollowCamDriftDivisor = FOLLOW_CAM_DRIFT_DIVISOR_DEFAULT;
 S32 FollowCamSceneCarry = FOLLOW_CAM_SCENE_CARRY_DEFAULT;
 S32 FollowCamZoneSkip = FOLLOW_CAM_ZONE_SKIP_DEFAULT;
 S32 FollowCamObstruct = FOLLOW_CAM_OBSTRUCT_DEFAULT;
+S32 FollowCamSeePast = FOLLOW_CAM_SEE_PAST_DEFAULT;
 S32 FollowCamObstructHurryDivisor = FOLLOW_CAM_OBSTRUCT_HURRY_DEFAULT;
 S32 FollowCamGround = FOLLOW_CAM_GROUND_DEFAULT;
 S32 FollowCamGroundClearance = FOLLOW_CAM_GROUND_CLEARANCE_DEFAULT;
@@ -638,7 +640,9 @@ static S32 FollowCamNeededPitch(T_OBJ_3D *ptr3d) {
     S32 savePosX = CamPosX, savePosY = CamPosY, savePosZ = CamPosZ;
     S32 needed;
 
+    SearchPastDecors = FollowCamSeesPast();
     SearchCameraPos(ptr3d->X, ptr3d->Y, ptr3d->Z, ptr3d->Beta, 1);
+    SearchPastDecors = FALSE;
     needed = AlphaCam;
 
     AlphaCam = saveAlpha;
@@ -1298,6 +1302,10 @@ S32 FollowCamObstructOwnsSearch(void) {
     /* Not in a cutscene: its re-aims and scene changes are the script's, and
      * they get the search they were written against. */
     return FollowCamObstruct AND FollowCamera AND CubeMode == CUBE_EXTERIEUR AND !CinemaMode;
+}
+
+S32 FollowCamSeesPast(void) {
+    return FollowCamSeePast AND FollowCamObstructOwnsSearch() AND NearScenery_ShowsHero();
 }
 
 void FollowCamObstructShotFired(void) {
@@ -2006,6 +2014,9 @@ static const T_SETTING FollowCamSettings[] = {
     {"FollowCamObstruct", NULL, "cam_obstruct", &FollowCamObstruct, SETTING_TRUTHY,
      FOLLOW_CAM_OBSTRUCT_DEFAULT, 0, 1, NULL, NULL, NULL, NULL,
      "Auto cam: eased obstruction clearance in place of the classic search", SETTING_RECORDED, SETTING_BEFORE(0)},
+    {"FollowCamSeePast", NULL, "cam_see_past", &FollowCamSeePast, SETTING_TRUTHY,
+     FOLLOW_CAM_SEE_PAST_DEFAULT, 0, 1, NULL, NULL, NULL, NULL,
+     "Auto cam: scenery that hides the hero turns see-through instead of tilting the camera over it", SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
     {"FollowCamObstructHurryDivisor", NULL, "cam_obstruct_hurry", &FollowCamObstructHurryDivisor, SETTING_CLAMP,
      FOLLOW_CAM_OBSTRUCT_HURRY_DEFAULT, 1, FOLLOW_CAM_OBSTRUCT_EASE, NULL, NULL, NULL, NULL,
      "cam_obstruct: ease divisor while the hero is hidden (1 = cut, 10 = no hurry)", SETTING_RECORDED, SETTING_BEFORE_NONE},

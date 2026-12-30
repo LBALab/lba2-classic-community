@@ -12,6 +12,15 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Display & render
 
+- Outdoors, walls, roofs and ground close to the camera no longer go missing or
+  turn black: they are cut close to the eye and the rest is drawn. Something that
+  would then hide Twinsen, such as the banner over the race's start, is drawn
+  see-through. A retail fix, on by default (`fix_near_scenery`); with it off the
+  original's rule is back.
+- The Auto camera stays level when a house or a tree comes between it and
+  Twinsen: the scenery turns see-through instead of the view tilting over it.
+  Hills still tilt it (`cam_see_past`).
+
 - Dialogue grows with the screen: the text and its box are twice their size at
   1920x1080, 1.33 times at 1280x720. A long text can take more pages. At 640x480
   nothing changes. **More options**, `gfx_ui_scale 0` in the console or

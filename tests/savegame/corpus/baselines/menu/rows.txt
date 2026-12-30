@@ -100,13 +100,14 @@ set ask_overwrite=Off
 cfg AskBeforeOverwriting: 1 -> 0
 cfg RetailFixes: 1 -> 0
 # More options
-rows cam_recenter_delay,cam_recenter_drift,cam_scene_carry,cam_zone_skip,cam_obstruct,cam_obstruct_hurry,cam_ground,cam_ground_clear,cam_manual_hold,cam_hold_angle,cam_zone_return,cam_zone_anchor,cam_zone_height,cam_world_anchor,cam_world_return,cam_ease_ms,cam_target_ms,cam_shot_blend_ms,mouse_confine,cam_mouse,cam_mouse_drag,cam_mouse_x,cam_mouse_y,cam_mouse_invert_x,cam_mouse_invert,cam_mouse_div,cam_smooth,cam_glide,pad_deadzone,cam_stick_analog,cam_stick_x,cam_stick_y,cam_stick_invert_x,cam_stick_invert,cam_stick_max_x,cam_stick_max_y,gfx_renderer,gpu_texfilter,quality,gpuscene,gfx_fov,gfx_iso_view,gfx_picture_size,gfx_ui_scale,snd_cd,scene_keep,scene_keep_indoors,fix_retail,fix_found_obj_walk,fix_terrain_seams,fix_penguin_pickups,fix_wannies_clover,fix_shared_clover,fix_jetpack_turn,fix_bazaar_holomap,fix_exploits
+rows cam_recenter_delay,cam_recenter_drift,cam_scene_carry,cam_zone_skip,cam_obstruct,cam_see_past,cam_obstruct_hurry,cam_ground,cam_ground_clear,cam_manual_hold,cam_hold_angle,cam_zone_return,cam_zone_anchor,cam_zone_height,cam_world_anchor,cam_world_return,cam_ease_ms,cam_target_ms,cam_shot_blend_ms,mouse_confine,cam_mouse,cam_mouse_drag,cam_mouse_x,cam_mouse_y,cam_mouse_invert_x,cam_mouse_invert,cam_mouse_div,cam_smooth,cam_glide,pad_deadzone,cam_stick_analog,cam_stick_x,cam_stick_y,cam_stick_invert_x,cam_stick_invert,cam_stick_max_x,cam_stick_max_y,gfx_renderer,gpu_texfilter,quality,gpuscene,gfx_fov,gfx_iso_view,gfx_picture_size,gfx_ui_scale,snd_cd,scene_keep,scene_keep_indoors,fix_retail,fix_found_obj_walk,fix_terrain_seams,fix_penguin_pickups,fix_wannies_clover,fix_shared_clover,fix_jetpack_turn,fix_bazaar_holomap,fix_near_scenery,fix_exploits
 ## right
 set cam_recenter_delay=65
 set cam_recenter_drift=25
 set cam_scene_carry=Off
 set cam_zone_skip=Off
 set cam_obstruct=Off
+set cam_see_past=Off
 set cam_ground=Off
 set cam_ground_clear=650
 set cam_manual_hold=50
@@ -159,6 +160,7 @@ set fix_wannies_clover=Off
 set fix_shared_clover=Off
 set fix_jetpack_turn=Off
 set fix_bazaar_holomap=Off
+set fix_near_scenery=Off
 set fix_exploits=No
 cfg CDVolume: 66 -> 74
 cfg ExploitFixes: 1 -> 0
@@ -173,6 +175,7 @@ cfg FollowCamObstruct: 1 -> 0
 cfg FollowCamOrbitGlide: 75 -> 80
 cfg FollowCamReengageFrames: 60 -> 65
 cfg FollowCamSceneCarry: 1 -> 0
+cfg FollowCamSeePast: 1 -> 0
 cfg FollowCamShotBlendMs: 900 -> 950
 cfg FollowCamTargetMs: 300 -> 350
 cfg FollowCamWorldAnchor: 1 -> 0
@@ -206,6 +209,7 @@ cfg RenderQuality: 1 -> 2
 cfg RetailFixBazaarHolomap: 1 -> 0
 cfg RetailFixFoundObjWalk: 1 -> 0
 cfg RetailFixJetpackTurn: 1 -> 0
+cfg RetailFixNearScenery: 1 -> 0
 cfg RetailFixPenguinPickups: 1 -> 0
 cfg RetailFixSharedClover: 1 -> 0
 cfg RetailFixTerrainSeams: 1 -> 0
@@ -220,6 +224,7 @@ set cam_recenter_drift=23
 set cam_scene_carry=Off
 set cam_zone_skip=Off
 set cam_obstruct=Off
+set cam_see_past=Off
 set cam_obstruct_hurry=9
 set cam_ground=Off
 set cam_ground_clear=550
@@ -271,6 +276,7 @@ set fix_wannies_clover=Off
 set fix_shared_clover=Off
 set fix_jetpack_turn=Off
 set fix_bazaar_holomap=Off
+set fix_near_scenery=Off
 set fix_exploits=No
 cfg CDVolume: 66 -> 58
 cfg ExploitFixes: 1 -> 0
@@ -286,6 +292,7 @@ cfg FollowCamObstructHurryDivisor: 10 -> 9
 cfg FollowCamOrbitGlide: 75 -> 70
 cfg FollowCamReengageFrames: 60 -> 55
 cfg FollowCamSceneCarry: 1 -> 0
+cfg FollowCamSeePast: 1 -> 0
 cfg FollowCamShotBlendMs: 900 -> 850
 cfg FollowCamTargetMs: 300 -> 250
 cfg FollowCamWorldAnchor: 1 -> 0
@@ -318,6 +325,7 @@ cfg PictureSize: 1 -> 0
 cfg RetailFixBazaarHolomap: 1 -> 0
 cfg RetailFixFoundObjWalk: 1 -> 0
 cfg RetailFixJetpackTurn: 1 -> 0
+cfg RetailFixNearScenery: 1 -> 0
 cfg RetailFixPenguinPickups: 1 -> 0
 cfg RetailFixSharedClover: 1 -> 0
 cfg RetailFixTerrainSeams: 1 -> 0
