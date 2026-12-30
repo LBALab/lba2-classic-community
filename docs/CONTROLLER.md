@@ -134,7 +134,7 @@ completes names.
 | `cam_stick_invert_x` / `cam_stick_invert` | invert right-stick orbit / elevation |
 | `cam_stick_analog` | analog right-stick camera in Auto cam (off = digital bindings) |
 | `cam_stick_max_x` / `cam_stick_max_y` | right-stick orbit / elevation speed ceiling (at sens 10) |
-| `pad_deadzone` | gamepad stick deadzone (SDL units) |
+| `pad_deadzone` | gamepad stick deadzone (SDL units), as low as 0 in play; a menu never uses less than about 10% |
 | `cam_mouse` / `cam_mouse_drag` | mouse camera enable / right-drag vs free orbit |
 | `mouse_confine` | keep the cursor in the window: 0 never, 1 fullscreen, 2 always |
 | `cam_mouse_x` / `cam_mouse_y` | mouse orbit / elevation sensitivity (1-10) |

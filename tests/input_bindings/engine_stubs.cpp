@@ -18,6 +18,8 @@ U8 TabKeys[TABKEYS_NUM_KEYS];
 int TestConsoleOpen = 0;
 int TestConsoleSuppress = 0;
 S32 TestTouchGameplay = 0;
+S32 TestStickGameplay = 0;      // as last set
+S32 TestStickGameplayRead = -1; // as the last read of the pad found it
 int TestPresents = 0;
 int TestStaticBoxes = 0;
 bool AppActive = true;
@@ -36,7 +38,8 @@ void Console_Pressed(int) {}
 int Console_ShouldSuppressInputThisFrame(void) { return TestConsoleSuppress; }
 int Console_InputIsolated(void) { return TestConsoleOpen || TestConsoleSuppress; }
 
-void GetJoys(U32 *) {}
+void Joystick_SetGameplay(S32 gameplay) { TestStickGameplay = gameplay; }
+void GetJoys(U32 *) { TestStickGameplayRead = TestStickGameplay; }
 void TouchInput_SetGameplay(S32 gameplay) { TestTouchGameplay = gameplay; }
 void TouchInput_EndGameplayPoll(void) {}
 U32 JoystickFirstPressedScancode(void) { return 0; }
