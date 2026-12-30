@@ -7,7 +7,7 @@
  *   - between, Log is left alone, the ink painted over covers scale x scale screen pixels for each
  *     of its own, and stays inside the clip;
  *   - drawn over, an item is gone; the menu closed, all go with the palette's return or at once. */
-#include "OPTIONS_CANVAS.H"
+#include "UI_CANVAS.H"
 
 #include <SVGA/CLIP.H>
 #include <SVGA/SCREEN.H>

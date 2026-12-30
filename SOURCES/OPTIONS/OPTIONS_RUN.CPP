@@ -4,7 +4,7 @@
 #include "OPTIONS_RUN.H"
 
 #include "OPTIONS_ANSWER.H"
-#include "OPTIONS_CANVAS.H"
+#include "../UI_CANVAS.H"
 
 #include "OPTIONS.H"
 #include "OPTIONS_INTERNAL.H"

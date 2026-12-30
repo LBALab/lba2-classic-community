@@ -9,7 +9,7 @@
 #include "OPTIONS.H"
 #include "OPTIONS_ANSWER.H"
 #include "OPTIONS_INTERNAL.H"
-#include "OPTIONS_CANVAS.H"
+#include "../UI_CANVAS.H"
 #include "OPTIONS_LOGO.H"
 #include "OPTIONS_LOOK.H"
 #include "OPTIONS_PIECES.H"
