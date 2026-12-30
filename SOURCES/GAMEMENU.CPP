@@ -38,6 +38,7 @@
 #include "GAMEMENU_MOUSE.H"
 #include "CONFIG_FILE.H"         /* ConfigFile_MarkVSyncSetThisRun, ConfigFile_Setting (Display's rendering rows) */
 #include "RENDER_SWITCH.H"       /* Renderer_OweRedraw: the scene drawn whole after a full-screen picture */
+#include "UI_CANVAS.H"           /* Canvas_BeginFrame */
 #include "UI_LAYOUT.H"           /* UI_CENTER_X, UI_VCENTER_OFS */
 #include "VIDEO_FIT.H"           /* Video_ComputePictureRect: where EffectPcx's picture goes */
 #include "OPTIONS/OPTIONS_RUN.H" /* the new menu: Options_Run, Options_RunMore */
@@ -5289,6 +5290,7 @@ void GameAskChoice(S32 nummess) {
        this the key stays down after the verb returns. */
     if (s_askchoice_pick_key || s_askchoice_press_key)
         Control_KeyClear();
+    Canvas_BeginFrame(); // the question, which stayed up over its choices (MyDial)
     AskChoice_RequestDrive(0, 0);
 }
 
@@ -5821,7 +5823,7 @@ S32 AdelineLogo(void) {
     // black-cropped to the centred 640. Sampling the PCX's top-left
     // pixel picks up its white-index regardless of which palette
     // entry holds white. No-op at 640x480.
-    if (!Image_LoadCenteredFillFromEdge(tmpFilePath, Log, PCR_LOGO))
+    if (!Image_LoadFittedFillFromEdge(tmpFilePath, Log, PCR_LOGO, PictureSize))
         TheEndCheckFile(tmpFilePath);
 
     if (!Load_HQR(tmpFilePath, PalettePcx, PCR_LOGO + 1))
@@ -5904,22 +5906,15 @@ S32 ShowLogo(S32 numscr, S32 nsec) {
     char tmpFilePath[ADELINE_MAX_PATH];
 
     GetResPath(tmpFilePath, ADELINE_MAX_PATH, SCREEN_HQR_NAME);
-    // Widescreen sidebars treatment: the Adeline studio bumper PCX has
-    // a white background that should extend across the framebuffer, so
-    // the fade-in reads as one contiguous frame instead of a centred
-    // white logo with black wings. Sampling the PCX's top-left pixel
-    // via Image_LoadCenteredFillFromEdge handles this without hard-
-    // coding the palette's white-index. All other PCRs (distributor
-    // logos: Activision / EA / Virgin / publisher bumpers) pre-clear
-    // Log to 0 so the sidebars are explicit black instead of whatever
-    // leftover bytes the previous frame left behind. Both branches are
-    // no-ops at 640x480 (image fully overwrites the buffer).
+    // Wider than the picture, the sides take its edge's colour, as the Adeline logo's do: each
+    // distributor's logo is on one colour. A demo's own picture (3 * 2, DistribLogo) is not, and
+    // keeps black sides. At 640x480 the picture covers all of either.
     U32 loaded;
-    if (numscr == PCR_BUMPER) {
-        loaded = Image_LoadCenteredFillFromEdge(tmpFilePath, Log, numscr);
+    if (numscr == PCR_BUMPER OR numscr == PCR_ACTIVISION OR numscr == PCR_EA OR numscr == PCR_VIRGIN) {
+        loaded = Image_LoadFittedFillFromEdge(tmpFilePath, Log, numscr, PictureSize);
     } else {
         memset(Log, 0, (size_t)ModeDesiredX * (size_t)ModeDesiredY);
-        loaded = Image_LoadCentered(tmpFilePath, Log, numscr);
+        loaded = Image_LoadFitted(tmpFilePath, Log, numscr, PictureSize);
     }
     if (loaded
             AND Load_HQR(tmpFilePath, PalettePcx, numscr + 1)) {

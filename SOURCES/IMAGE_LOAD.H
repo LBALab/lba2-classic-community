@@ -43,7 +43,7 @@ extern "C" {
    Owned by the main memory pool — see MEM.CPP's ListMem table. Don't free. */
 extern U8 *ImageStaging;
 
-/* How the 640x480 pictures shown with dialogue are framed, the <fitToFrame> of
+/* How the 640x480 pictures shown with dialogue, and the logos at startup, are framed, the <fitToFrame> of
    Image_LoadFitted: 0 at their own size, centred, 1 fitted to the frame. A
    setting (lba2.cfg PictureSize, CONFIG_FILE.CPP). */
 extern S32 PictureSize;
@@ -68,15 +68,15 @@ U32 Image_LoadFitted(const char *file, void *dest, S32 index, S32 fitToFrame);
    content to fill the entire (ModeDesiredX, ModeDesiredY) area of <dest>. */
 U32 Image_LoadStretched(const char *file, void *dest, S32 index);
 
-/* Same as Image_LoadCentered but fills <dest> with the loaded bitmap's
-   top-left pixel before the centred row-copy. At widescreens the result
+/* Same as Image_LoadFitted but fills <dest> with the loaded bitmap's
+   top-left pixel before the picture. At widescreens the result
    is sidebars that match the PCX's authored edge colour — for the
    Adeline bumper (PCR_LOGO / PCR_BUMPER), the white background appears
    contiguous across the framebuffer instead of black-cropped at 640.
-   At 640x480 the memset is fully overwritten by the centred copy, so
+   At 640x480 the memset is fully overwritten by the picture, so
    this is byte-identical to Image_LoadCentered. Returns the loaded byte
    count (0 on failure). */
-U32 Image_LoadCenteredFillFromEdge(const char *file, void *dest, S32 index);
+U32 Image_LoadFittedFillFromEdge(const char *file, void *dest, S32 index, S32 fitToFrame);
 
 /* Row-copy the staging buffer (whatever's currently in it) centred into
    <dest>, without re-loading. Used by transitions / fades that read

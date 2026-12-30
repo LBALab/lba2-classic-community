@@ -15,6 +15,7 @@
 #include "GAMEMENU_MOUSE.H"  /* MenuMouse_Changed */
 #include "KEY_NAMES.H"
 #include "INPUT.H"         /* Read/WriteInputConfig, Read/WriteGamepadConfig, ReadConfigKey */
+#include "UI_CANVAS.H"     /* UiScale, the dialogue's size */
 #include "JOYSTICK.H"      /* JoystickDeadzone */
 #include "MOUSE_CAPTURE.H" /* MouseConfine */
 #include "RES_SWITCH.H"
@@ -343,6 +344,12 @@ static const T_SETTING BootSettings[] = {
        size. */
     {"PictureSize", NULL, "gfx_picture_size", &PictureSize, SETTING_OR_DEFAULT, 1, 0, 1, NULL, NULL, NULL, NULL,
      "Size of the pictures shown with dialogue: 0 original size (640x480, centred), 1 fit to screen",
+     SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
+    /* How large the dialogue is drawn (UI_CANVAS.H). Recorded: larger letters
+       are fewer to a page, so it decides how many pages a recording's keys turn.
+       A recording without it predates the setting and replays unscaled. */
+    {"UiScale", NULL, "gfx_ui_scale", &UiScale, SETTING_OR_DEFAULT, 1, 0, 1, NULL, NULL, NULL, NULL,
+     "Size of the dialogue: 0 original size (a pixel for a pixel), 1 grows with the screen",
      SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
     /* The port's own clock, part of the core: 0, the 1997 per-frame clock,
        breaks the game at high refresh rates, so it has no value from before. */

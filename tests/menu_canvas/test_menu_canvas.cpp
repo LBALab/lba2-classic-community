@@ -6,6 +6,7 @@
  *   - at a whole scale each captured pixel is a square of Log, and nothing is painted over;
  *   - between, Log is left alone, the ink painted over covers scale x scale screen pixels for each
  *     of its own, and stays inside the clip;
+ *   - drawn again, an item is in the place of the first, and a page goes without what was before it;
  *   - drawn over, an item is gone; the menu closed, all go with the palette's return or at once. */
 #include "UI_CANVAS.H"
 
@@ -186,6 +187,56 @@ static void Framed() {
     }
 }
 
+/* A letter drawn again as it changes shade: once on the screen, whatever its turns. */
+static void Again() {
+    enum { DIM = 100 };
+    Screen_(1280, 720);
+    for (Ink ink(10, 10, 20, 20); ink.Pass();) /* the frame, before the page */
+        Box(12, 12, 13, 13, INK);
+    const double kept = Weight(Present());
+    Canvas_Mark();
+    Draw(100, 50);
+    const double one = Weight(Present()) - kept;
+    Canvas_ForgetSinceMark();
+    CHECK(std::fabs(Weight(Present()) - kept) < 0.01);
+
+    for (int turn = 0; turn < 5000; turn++) /* more than there is room for, were each kept */
+        for (int letter = 0; letter < 2; letter++)
+            for (Ink ink(98 + letter * 40, 48, 104 + letter * 40, 54, true); ink.Pass();) {
+                const S32 x = 100 + letter * 40, colour = turn == 4999 ? INK : DIM;
+                Box(x, 50, x, 51, colour);
+                Box(x + 1, 51, x + 1, 51, colour);
+            }
+    CHECK(std::fabs(Weight(Present()) - kept - 2 * one) < 0.1);
+    Canvas_ForgetSinceMark();
+    CHECK(std::fabs(Weight(Present()) - kept) < 0.01);
+
+    /* The frame gone, what is after it is still the page's. */
+    Draw(100, 50);
+    frame[(size_t)Canvas_Y(12) * 1280 + Canvas_X(12)] = 9;
+    CHECK(std::fabs(Weight(Present()) - one) < 0.1);
+    Canvas_ForgetSinceMark();
+    CHECK(!Canvas_PaintsOver());
+
+    /* What is undrawn is not captured, and the rest is. */
+    Screen_(1280, 720);
+    Draw(100, 50);
+    for (Ink ink(98, 48, 104, 54); ink.Pass();) {
+        Box(98, 48, 104, 54, INK);
+        for (S32 y = 40; y < 60; y++)
+            ink.Undraw(0, 959, y);
+    }
+    CHECK(std::fabs(Weight(Present()) - one) < 0.1);
+
+    /* A screen in another palette than the game's goes with it, however light it starts. */
+    Screen_(1280, 720);
+    Draw(100, 50);
+    Canvas_LeaveToFade();
+    CHECK(Weight(Present(400)) > 0);
+    CHECK(Weight(Present(90)) > 0);
+    CHECK(Weight(Present(120)) == 0);
+}
+
 static void Goes() {
     Screen_(1280, 720);
     Draw(100, 50);
@@ -223,6 +274,7 @@ int main() {
     Whole();
     Between();
     Framed();
+    Again();
     Goes();
     if (failures)
         return 1;

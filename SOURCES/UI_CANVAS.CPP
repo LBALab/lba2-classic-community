@@ -12,6 +12,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+S32 UiScale = 1;
+
 namespace {
 
 struct Fit {
@@ -77,6 +79,7 @@ struct Item {
 enum { MAX_ITEMS = 4096 };
 Item s_items[MAX_ITEMS];
 int s_count;
+int s_mark; // the items before it are not a page's
 U16 *s_ink;
 size_t s_inkUsed, s_inkRoom;
 U8 *s_scratch[2]; // a Log for each pass
@@ -163,11 +166,23 @@ bool Place(Item &it, S32 x0, S32 y0, S32 x1, S32 y1) {
     return Covered(it, &a, &b, &c, &d);
 }
 
-void Keep(Item &it, size_t n) {
-    if (s_count == MAX_ITEMS)
-        return;
+// again: in the place of the same box's, and last, as it is now the last drawn.
+void Keep(Item &it, size_t n, bool again = false) {
     S32 x0, y0, x1, y1;
     Covered(it, &x0, &y0, &x1, &y1);
+    for (int i = s_mark; again && i < s_count; i++) {
+        const Item old = s_items[i];
+        if (old.mask || old.x0 != it.x0 || old.y0 != it.y0 || old.x1 != it.x1 || old.y1 != it.y1)
+            continue;
+        memcpy(s_ink + old.at, s_ink + s_inkUsed, n * sizeof *s_ink);
+        memmove(s_items + i, s_items + i + 1, (size_t)(s_count - i - 1) * sizeof *s_items);
+        it.at = old.at;
+        it.sum = SumUnder((const U8 *)Log, TabOffLine[1], x0, y0, x1, y1);
+        s_items[s_count - 1] = it;
+        return;
+    }
+    if (s_count == MAX_ITEMS)
+        return;
     it.at = s_inkUsed;
     it.sum = SumUnder((const U8 *)Log, TabOffLine[1], x0, y0, x1, y1);
     s_items[s_count++] = it;
@@ -260,7 +275,7 @@ void BlendMask(const Item &it, U32 *argb, U32 pitch, const U8 *palette) {
 }
 
 void Forget() {
-    s_count = 0;
+    s_count = s_mark = 0;
     s_inkUsed = 0;
 }
 
@@ -293,7 +308,13 @@ ScreenClip::ScreenClip() : x0(ClipXMin), y0(ClipYMin), x1(ClipXMax), y1(ClipYMax
 }
 ScreenClip::~ScreenClip() { ClipXMin = x0, ClipYMin = y0, ClipXMax = x1, ClipYMax = y1; }
 
-Ink::Ink(S32 x0, S32 y0, S32 x1, S32 y1) : m_x0(x0), m_y0(y0), m_x1(x1), m_y1(y1), m_pass(0), m_log(Log) {
+CanvasClip::CanvasClip() : x0(ClipXMin), y0(ClipYMin), x1(ClipXMax), y1(ClipYMax) {
+    ClipXMin = ClipYMin = 0;
+    ClipXMax = (S32)Canvas_W() - 1, ClipYMax = (S32)Canvas_H() - 1;
+}
+CanvasClip::~CanvasClip() { ClipXMin = x0, ClipYMin = y0, ClipXMax = x1, ClipYMax = y1; }
+
+Ink::Ink(S32 x0, S32 y0, S32 x1, S32 y1, bool again) : m_x0(x0), m_y0(y0), m_x1(x1), m_y1(y1), m_pass(0), m_again(again), m_log(Log) {
     if (Canvas_Plain())
         return;
     // The clip and the canvas bound what is captured.
@@ -345,8 +366,16 @@ bool Ink::Pass() {
     if (Now().whole)
         Squares(it, out);
     else
-        Keep(it, RoomOf(w, h));
+        Keep(it, RoomOf(w, h), m_again);
     return false;
+}
+
+void Ink::Undraw(S32 x0, S32 x1, S32 y) {
+    if (Canvas_Plain() || y < m_y0 || y > m_y1)
+        return;
+    x0 = x0 < m_x0 ? m_x0 : x0, x1 = x1 > m_x1 ? m_x1 : x1;
+    if (x0 <= x1)
+        memset((U8 *)Log + TabOffLine[y] + x0, m_pass == 2 ? 0xFF : 0, (size_t)(x1 - x0 + 1));
 }
 
 void Canvas_Box(S32 x0, S32 y0, S32 x1, S32 y1, S32 colour) {
@@ -419,11 +448,21 @@ void Canvas_BeginFrame(void) {
     Forget();
     s_closed = false;
 }
+void Canvas_Mark(void) { s_mark = s_count; }
+void Canvas_ForgetSinceMark(void) {
+    for (int i = s_mark; i < s_count; i++) // their pixels lie after the others'
+        s_inkUsed = s_items[i].at < s_inkUsed ? s_items[i].at : s_inkUsed;
+    s_count = s_mark;
+}
 void Canvas_MenuClosed(bool fading) {
     if (!fading)
         Forget();
     s_closed = true;
     s_closedLight = 256;
+}
+void Canvas_LeaveToFade(void) {
+    s_closed = true;
+    s_closedLight = 0x7FFFFFFF; // the first frame says how light its palette is
 }
 bool Canvas_PaintsOver(void) { return s_count > 0; }
 
@@ -436,7 +475,7 @@ void Canvas_Paint(U32 *argb, U32 pitch, U32 w, U32 h, const U8 *canvas, const U8
         return;
     }
     s_closedLight = light;
-    int kept = 0;
+    int kept = 0, mark = 0;
     for (int i = 0; i < s_count; i++) {
         const Item it = s_items[i];
         S32 x0, y0, x1, y1;
@@ -447,7 +486,8 @@ void Canvas_Paint(U32 *argb, U32 pitch, U32 w, U32 h, const U8 *canvas, const U8
             BlendMask(it, argb, pitch, palette);
         else
             Blend(it, argb, pitch, palette);
+        mark += i < s_mark;
         s_items[kept++] = it;
     }
-    s_count = kept;
+    s_count = kept, s_mark = mark;
 }
