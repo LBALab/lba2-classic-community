@@ -1,7 +1,7 @@
 // The view: draws the page the loop says is up, in the one column or wide, and records
 // what it drew (DrawnRow) and where the pointer can go (MenuPoint).
 #include "OPTIONS.H"
-#include "OPTIONS_CANVAS.H"
+#include "../UI_CANVAS.H"
 
 #include "OPTIONS_INTERNAL.H"
 

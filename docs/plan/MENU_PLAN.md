@@ -1074,15 +1074,15 @@ Not a promise; the direction the steps above should not close off. The prototype
    turns). Zilla Slab is drawn at the scale. The prototype draws this (decided 2026-11-16, from
    EPmager's proposal).
    This is part of finishing HD ([WIDESCREEN.md, Phase 7](../WIDESCREEN.md#phase-7-native-hd):
-   the UI is an unscaled 640x480 block there today, and its bitmap fonts item).
-   **Done for the new menu** ([SOURCES/OPTIONS/OPTIONS_CANVAS.CPP](../../SOURCES/OPTIONS/OPTIONS_CANVAS.CPP),
+   the UI is an unscaled 640x480 block there today outside the new menu, item 1).
+   **Done for the new menu** ([SOURCES/UI_CANVAS.CPP](../../SOURCES/UI_CANVAS.CPP),
    [tests/automation/test_menu_size.sh](../../tests/automation/test_menu_size.sh)). There is no
    scaled canvas to blit: fills (shade, plasma, boxes, the save's picture) are drawn at their size
    into the frame, over a backdrop at the screen's own resolution, and what is drawn in lines a
    pixel wide (letters, frames, arrows) is captured at 1x and enlarged, into the frame at a whole
-   step and over it as it is presented between. Dialogue, inventory and holomap text could share
-   it. Today's menu stays at 640x480. Not done:
-   a UI scale row (Auto, 1x, 2x,
+   step and over it as it is presented between. The rest of the UI is to follow
+   on the same canvas ([WIDESCREEN.md, Phase 7](../WIDESCREEN.md#phase-7-native-hd), item 1).
+   Today's menu stays at 640x480. Not done: a UI scale row (Auto, 1x, 2x,
    3x) lets the player choose, and Auto can use the display's content scale where the platform
    reports one (SDL3 has `SDL_GetDisplayContentScale`). A handheld shows why the row is not
    enough alone: a 7-inch 1280x800 screen gets the composition at 1.33x (1x with whole steps
