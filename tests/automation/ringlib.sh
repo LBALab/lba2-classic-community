@@ -50,6 +50,7 @@ RING_FLIPS=(
     cam_scene_carry=0
     cam_see_past=0
     cam_shot_blend_ms=0
+    cam_sign_blend_ms=300
     cam_smooth=1
     cam_stick_analog=0
     cam_stick_invert=1
@@ -87,7 +88,8 @@ ring_check_rows() {
 # drive it.
 #
 #   latch90   a shot that latches (cube 90), walked in and out twice, turning inside its box once
-#   forced97  a shot that is forced (cube 97), walked through, with Center camera asked for in it
+#   forced97  a sign that shows a shot (cube 97), read, then a shot that is forced, walked
+#             through, with Center camera asked for in it
 #   orbit97   the camera turned by the console, a stick and a mouse (cube 97), sideways
 #             and up and down, then a walk long enough for a recentre to start, and Center
 #             camera
@@ -112,9 +114,10 @@ ring_scene() { # ring_scene <name>: sets SCENE_TICKS, SCENE_RES, SCENE_CFG and S
             --exec-at 100 "teleport 18000 3900 8000" --exec-at 130 "teleport 13000 4000 8000")
         [ "$1" = latch90s ] && SCENE_CFG="FollowCamZoneSkip: 0" ;;
     forced97)
-        SCENE_TICKS=260
-        SCENE_ARGS=(--exec-at 20 "teleport 15000 1000 21000" --exec-at 40 "key up 180"
-            --exec-at 90 "key enter 2") ;;
+        SCENE_TICKS=370
+        SCENE_ARGS=(--exec-at 20 "teleport 24700 2450 13100 1024"
+            --exec-at 60 "key action 2; waitfor dialog; key space 2"
+            --exec-at 130 "teleport 15000 1000 21000 174" --exec-at 150 "key up 180" --exec-at 200 "key enter 2") ;;
     orbit97 | hd97 | orbit97r)
         SCENE_TICKS=380
         SCENE_ARGS=(--exec-at 20 "key up 250" --exec-at 60 "key left 40"
