@@ -47,6 +47,7 @@ suite still passes, since CI cannot say so.
 | [test_camzone_height.sh](test_camzone_height.sh) | big | A scripted shot lent to the Auto camera keeps its eye off the ground with cam_zone_height on. | - |
 | [test_camzone_hold.sh](test_camzone_hold.sh) | medium | A camera zone's authored angle must survive the Auto camera being switched on. | - |
 | [test_camzone_model.sh](test_camzone_model.sh) | small | Camera zones come in two shapes, and the difference is a flag in the authored data. | - |
+| [test_camzone_release.sh](test_camzone_release.sh) | medium | Center camera inside a scripted shot gives the view back until he leaves its box, with cam_zone_release on. | - |
 | [test_camzone_return.sh](test_camzone_return.sh) | big | A scripted shot borrows the Auto camera: with cam_zone_return on, the yaw and pitch it took are given back when the hero leaves its box. | - |
 | [test_camzone_seam.sh](test_camzone_seam.sh) | medium | A scripted shot met on a walk over the seam between two outdoor scenes blends like one inside a scene; a fade and a door are still cuts. | - |
 | [test_camzone_skip.sh](test_camzone_skip.sh) | medium | With cam_zone_skip on, a camera zone that only latches is left unfired while the player steers under the Auto camera; forced zones and the classic camera are unaffected. | - |
