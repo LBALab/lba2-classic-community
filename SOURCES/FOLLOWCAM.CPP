@@ -939,6 +939,10 @@ static S32 FollowCamGroundPitch(T_OBJ_3D *ptr3d, S32 consecutive, S32 clear) {
     } else {
         dx = dx * FOLLOW_CAM_GROUND_AHEAD_STEP / FollowCamEaseDt;
         dz = dz * FOLLOW_CAM_GROUND_AHEAD_STEP / FollowCamEaseDt;
+        /* He is set down a stride or two on when he walks into the next scene,
+         * and that is not how fast he goes on. */
+        if (abs(dx) > FOLLOW_CAM_GROUND_AHEAD_MAX OR abs(dz) > FOLLOW_CAM_GROUND_AHEAD_MAX)
+            dx = dz = 0;
     }
     if (FollowCamReengageDelay == 0) {
         turn = 1 - exp(-(double)FOLLOW_CAM_GROUND_AHEAD_STEP / (FollowCamEaseMs > 0 ? FollowCamEaseMs : FOLLOW_CAM_EASE_MS_DEFAULT));

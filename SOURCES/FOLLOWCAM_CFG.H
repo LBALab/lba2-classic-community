@@ -276,6 +276,7 @@
 #define FOLLOW_CAM_GROUND_CLEARANCE_DEFAULT 600 /* keep the sight line this far above terrain */
 #define FOLLOW_CAM_GROUND_AHEAD_MS 600          /* how far ahead the ground is asked about */
 #define FOLLOW_CAM_GROUND_AHEAD_STEP 50         /* and how closely (ms) */
+#define FOLLOW_CAM_GROUND_AHEAD_MAX 500         /* further than anything goes on an axis in that time: he was placed there */
 #define FOLLOW_CAM_GROUND_LEAD_MS 160           /* how long the extra takes to follow: ten updates at 60 frames a second */
 #define FOLLOW_CAM_GROUND_RATE 700              /* pitch units a second it is given to rise by */
 
