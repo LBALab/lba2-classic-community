@@ -33,6 +33,7 @@ ring_check_rows
 # line names it, so the list can shrink.
 RING_UNEXERCISED="
 cam_manual_hold   how soon cam_ground's margin over a hill is back after a manual nudge; none here is beside one
+cam_obstruct_hurry how fast the tilt goes once he is drawn hidden; cam_ground tilts before a hill hides him here
 cam_zone_height   acts only while a flat shot, or one with a hill behind it, has the camera; no scene here has one
 cam_zone_anchor   holds a latching shot's world yaw, which cam_world_anchor (on by default) already holds
 "

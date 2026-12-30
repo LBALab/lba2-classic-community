@@ -28,12 +28,13 @@ trap 'rm -rf "$work"' EXIT
 RESTS=300 # DefAlphaCam[0]
 
 # play <name> <first-tick commands> [engine args...]: a settings folder per run, with the Auto
-# camera on in its cfg, as for a player who has it on.
+# camera on in its cfg, as for a player who has it on. Scenery is looked over and not
+# through (cam_see_past): what stands behind him at the start is scenery.
 play() {
     local name="$1" execs="$2"
     shift 2
     mkdir -p "$work/$name"
-    [ -f "$work/$name/lba2.cfg" ] || echo "FollowCamera: 1" > "$work/$name/lba2.cfg"
+    [ -f "$work/$name/lba2.cfg" ] || printf 'FollowCamera: 1\nFollowCamSeePast: 0\n' > "$work/$name/lba2.cfg"
     ctl_headless --user-dir "$(engine_path "$work/$name")" --fixed-dt 16 \
         --exec "camtrace 1; skipmodals 1; $execs" "$@" --exit > "$work/$name.log" 2>&1 </dev/null \
         || fail "$name: the run failed: $(tail -2 "$work/$name.log")"
@@ -73,13 +74,14 @@ read -r _ _ last _ <<< "$(pitches switch)"
     || fail "switched on with the search's pitch in the view, the Auto camera rests at $last after the walk, want $RESTS"
 
 # A save made inside a shot. Cube 61 has one on the way up to the School of Magic that holds the
-# view, at 758, for as long as he is in its box.
+# view, at 758, for as long as he is in its box. The shot stays on
+# the trail just outside it too, up to the next one's box, so he is put down well away from both.
 play shot "" --exec-at 300 "cube 61" --exec-at 320 "teleport 11775 1380 17935 1024" \
     --exec-at 400 "savebug inshot" --tick 410
 [ -s "$work/shot/save/bugs/inshot.lba" ] || fail "no save was made inside the shot"
 play out "" --load "$(engine_path "$work/shot/save/bugs/inshot.lba")" \
     --exec-at 100 "behaviour 1; input 0x1 40" --exec-at 160 "input 0x4 30" \
-    --exec-at 200 "input 0x1 60" --tick 420
+    --exec-at 200 "teleport 5000 3000 6000 1024" --exec-at 280 "input 0x1 60" --tick 500
 read -r _ first_drawn last _ <<< "$(pitches out)"
 [ "$first_drawn" = 758 ] || fail "the save was not made under the shot: its view is at $first_drawn, want 758"
 [ "$last" -eq "$RESTS" ] \

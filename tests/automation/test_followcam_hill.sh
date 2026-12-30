@@ -12,6 +12,8 @@
 # the route has missed the hill. The setting works on the frame alone: the camera's own state is
 # the same on every row with it on or off. And in the open there should be nothing of it.
 #
+# fix_near_scenery is off: with it a hill close by is drawn and not black, and the tilt is the same.
+#
 # Local-only (needs retail data). Not in host_quick CI.
 # Tier: medium
 TESTNAME=followcam_hill
@@ -33,7 +35,7 @@ walk() {
         shots+=(--exec-at "$step" "screenshot $(engine_path "$work/$name-$step.png")")
     done
     ctl_headless --fixed-dt 16 --exec "skipmodals 1" \
-        --exec-at 300 "cam_follow 1; cam_hold_angle 0; $CAM_PLAIN; cam_zone_skip 1; cam_world_anchor 1; cam_ease_ms 300; cam_target_ms 300; $set; cube $cube" \
+        --exec-at 300 "cam_follow 1; cam_hold_angle 0; $CAM_PLAIN; cam_zone_skip 1; cam_world_anchor 1; cam_ease_ms 300; cam_target_ms 300; fix_near_scenery 0; $set; cube $cube" \
         --exec-at 320 "teleport $at; behaviour 1" \
         --exec-at 340 "input 0x200 2; camtrace 1" \
         --exec-at 360 "input $turn $turned" \
