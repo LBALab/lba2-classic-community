@@ -67,16 +67,20 @@ static S32 EnvPresentFilter = -1;
 static S32 StoredFixedTimestep = 16;
 static S32 StoredLanguage = 0;
 static S32 StoredVSync = TRUE;
+static S32 StoredRenderer = GPU_RENDERER_BACKEND_NONE;
+/* The renderer the boot settled on, which is not always the one lba2.cfg names. */
+static S32 BootRenderer = GPU_RENDERER_BACKEND_NONE;
 
 static void NoteHandKeys(void);
 
-/* Where the live value came from, for the four rows a per-run override can force.
+/* Where the live value came from, for the five rows a per-run override can force.
    Only those need it: the rule a source decides is what a forced run leaves
    behind, and a row no flag touches keeps its value either way. */
 static T_SETTING_SOURCE SourceTexFilter = SETTING_FROM_DEFAULT;
 static T_SETTING_SOURCE SourcePresentFilter = SETTING_FROM_DEFAULT;
 static T_SETTING_SOURCE SourceFixedTimestep = SETTING_FROM_DEFAULT;
 static T_SETTING_SOURCE SourceVSync = SETTING_FROM_DEFAULT;
+static T_SETTING_SOURCE SourceRenderer = SETTING_FROM_DEFAULT;
 
 /* The value to write for such a setting: the stored preference while the live
    value is still the one the override forced, otherwise the live value, because
@@ -115,6 +119,13 @@ static S32 ForcedTexFilter(void) {
 
 static S32 ForcedPresentFilter(void) {
     return EnvPresentFilter;
+}
+
+/* What the boot settled on is this run's and nobody's choice: software where the
+   one lba2.cfg names could not start, or what LBA2_GPU_RENDERER asked for. Never
+   -1: where the two agree, either is the value to write. */
+static S32 ForcedRenderer(void) {
+    return BootRenderer;
 }
 
 /* The setting keeps what was asked for, so a preference survives a build that
@@ -216,10 +227,11 @@ static void ApplyGpuScene(S32 on) {
 /* The boot and display settings, declared once. Row order is the cfg's key
  * order, which is user-visible: lba2.cfg is rewritten in this order.
  *
- * Three of these can be forced for one run by a flag, and must not be left
- * behind for the next: the stored column keeps what the cfg held and the writer
- * persists that instead. Language is not here because it is written as a name
- * rather than a number; its override is still handled by hand below.
+ * Some of these can be forced for one run, by a flag, an environment variable or
+ * a renderer that could not start, and must not be left behind for the next: the
+ * stored column keeps what the cfg held and the writer persists that instead.
+ * Language is not here because it is written as a name rather than a number; its
+ * override is still handled by hand below.
  *
  * The display rows are left out of recordings: they change how a frame is
  * shown, not what the simulation does. VSync and FixedTimestep are left out
@@ -258,16 +270,19 @@ static const T_SETTING BootSettings[] = {
        nothing to switch off. */
     {"DisplayFullScreen", NULL, "gfx_fullscreen", &DisplayFullScreen, SETTING_OR_DEFAULT, TRUE, 0, 1, NULL, NULL,
      ApplyDisplayFullScreen, NULL, "The window: 0 windowed, 1 fullscreen", SETTING_NOT_RECORDED, SETTING_BEFORE_NONE},
-    /* The renderer the player chose, a GpuRendererBackendId value (0 =
-       software). Boot reads it before InitGraphics via Renderer_LoadBootChoice.
-       A boot that cannot start it draws in software for that run and keeps the
-       choice: this row reads the stored value back over the fallback's 0, so
-       the next start tries it again (a driver update may have fixed it). A
+    /* The renderer, a GpuRendererBackendId value (0 = software). The live value
+       is the one that runs, GpuRenderer_ActiveBackend. Boot reads the player's
+       choice before InitGraphics via Renderer_LoadBootChoice. A boot that cannot
+       start it draws in software for that run and keeps the choice: the stored
+       column holds it and is what is written, so the next start tries it again (a
+       driver update may have fixed it). LBA2_GPU_RENDERER's renderer is as
+       little a choice. Setting the row during the run is one, to Software after
+       a fallback too, which the source column tells from never touching it. A
        runtime switch that cannot start records software, which is then what
-       the display shows. The live backend is GpuRenderer_ActiveBackend. A runtime
-       write switches the live renderer (ApplyRenderer). */
+       the display shows. A runtime write switches the live renderer
+       (ApplyRenderer). */
     {"Renderer", NULL, "gfx_renderer", &DisplayRenderer, SETTING_OR_DEFAULT, GPU_RENDERER_BACKEND_NONE,
-     0, GPU_RENDERER_BACKEND_COUNT - 1, NULL, NULL, ApplyRenderer, NULL,
+     0, GPU_RENDERER_BACKEND_COUNT - 1, &StoredRenderer, ForcedRenderer, ApplyRenderer, &SourceRenderer,
      "The renderer (0 = software, 1 = OpenGL/ES, 2 = SDL3 GPU); one that cannot start puts software back",
      SETTING_NOT_RECORDED, SETTING_BEFORE(GPU_RENDERER_BACKEND_NONE)},
     /* The GPU CLUT/overlay sampling flag (the Display submenu's Bilinear row).
@@ -469,6 +484,10 @@ void ConfigFile_MarkFixedTimestepSetThisRun(void) {
     Settings_MarkSetThisRun(&SourceFixedTimestep);
 }
 
+void ConfigFile_MarkRendererSetThisRun(void) {
+    Settings_MarkSetThisRun(&SourceRenderer);
+}
+
 /* The keys no table declares, one string each. A write leaves one out by the
    tables' rule (Settings_WriteConfig): the game data's config gave it, it still
    says the same, and the player's own file does not name it. */
@@ -561,6 +580,11 @@ void ReadConfigFile(void) {
 
     /* The settings above are values; these are the side effects taking them. */
     SetWindowFullscreen(DisplayFullScreen != FALSE);
+
+    /* InitAdeline started the renderer already. The row says the one that runs; what
+       lba2.cfg asked for is in its stored column. */
+    BootRenderer = (S32)GpuRenderer_ActiveBackend();
+    DisplayRenderer = BootRenderer;
 
     /* An explicit request for this run beats the stored preference, the same
        precedence the resolution and the language use. */
@@ -790,7 +814,7 @@ static S32 OverlayOverflowSaid = FALSE;
    command. It sets values for the run and chooses none: a row it set to what the
    game data gives would otherwise pass for the player's choice of it. */
 static T_SETTING_SOURCE *const TrackedSources[] = {&SourceTexFilter, &SourcePresentFilter, &SourceFixedTimestep,
-                                                   &SourceVSync};
+                                                   &SourceVSync, &SourceRenderer};
 #define TRACKED_SOURCE_COUNT (sizeof(TrackedSources) / sizeof(TrackedSources[0]))
 static T_SETTING_SOURCE SourcesBefore[TRACKED_SOURCE_COUNT];
 

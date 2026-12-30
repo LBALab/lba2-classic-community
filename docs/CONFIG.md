@@ -26,6 +26,8 @@ lba2.cfg stores user preferences and last-save info. Read at startup, written at
   launch. `--fixed-timestep`, `--language`, `--vsync`, `LBA2_TEXFILTER` and `LBA2_PRESENT_FILTER` go through
   `Settings_ValueToPersist` in [SOURCES/SETTINGS.H](../SOURCES/SETTINGS.H), which puts the stored preference back
   while the live value is still the one that was forced. Host test: [`tests/settings/`](../tests/settings/).
+  The renderer goes the same way: software after a boot that could not start `Renderer`, or the one
+  `LBA2_GPU_RENDERER` asked for, is that run's.
   `--resolution` reaches the same end differently: `Res_ResolutionShouldPersist` is false for it, so
   `WriteConfigFile` leaves `ResolutionX/Y` as it found them. Only two things make a resolution a
   preference to keep, the config's own value and a resolution picked during the run (Display submenu,
@@ -39,7 +41,8 @@ lba2.cfg stores user preferences and last-save info. Read at startup, written at
   and followed from then on, a change back to the install's value included, since the file names it by
   now. Changed and changed back before anything is written, it stays the install's. The rule is by
   value, so a setting put to the value the install already gave is not recorded as a choice. The
-  commands that save on the spot (`renderer`, `vsync`, `fixedtimestep`, `distrib`) do record it.
+  commands that save on the spot (`renderer`, `vsync`, `fixedtimestep`, `distrib`) do record it, and so
+  do the rows with a `source` column (the vsync, the renderer and the two filters).
   - `Settings_WriteConfig` holds every row to it, `WriteHandKey` in `CONFIG_FILE.CPP` the keys written
     by hand (`Language`, `LanguageCD`, `LastSave`, `ConsoleToggleKey`, `FlagDisplayText`).
   - The key bindings go **as one layout**, the keyboard's `Input*` lines with `WinMode`, and the pad's
@@ -82,7 +85,7 @@ lba2.cfg stores user preferences and last-save info. Read at startup, written at
 | DetailLevel | int | 0–3 | 3 | 0=min (no rain, no sea, no horizon), 1=486, 2=base Pentium, 3=max. Drives Shadow, RainEnable, MaxPolySea, FlagDrawHorizon |
 | FullScreen | int | 0, 1 | 1 | Movie size: 0=original size (videos 2x, centred), 1=fit to screen. Invalid values → 1. The pictures shown with dialogue have their own, `PictureSize` |
 | DisplayFullScreen | int | 0, 1 | 1 | 0=windowed display, 1=fullscreen display. Invalid values → 0 |
-| Renderer | int | 0–2 | 0 | Render backend: 0=software, 1=OpenGL/ES, 2=SDL3 GPU. Invalid values → 0. Honoured at boot (the window is created to match the choice); `LBA2_GPU_RENDERER=opengl\|sdl3gpu` overrides for one run without persisting. A boot that cannot start the choice draws in software for that run and keeps the choice, so the next start tries it again (a driver update may have fixed it); a runtime switch that cannot start falls back to software and stores software. A host with no surface for the choice (the null and SDL2 platforms) boots software. The `renderer` console command stores its choice at once. Cvar `gfx_renderer` (0, 1, 2), the first row of More options' Graphics group (Options → Advanced options → More options): a write switches the live renderer as the command does, and one that cannot start is stepped past on the page, so the row ends on a renderer that runs. See [RENDERER.md](RENDERER.md) |
+| Renderer | int | 0–2 | 0 | Render backend: 0=software, 1=OpenGL/ES, 2=SDL3 GPU. Invalid values → 0. Honoured at boot (the window is created to match the choice); `LBA2_GPU_RENDERER=opengl\|sdl3gpu` overrides for one run without persisting. A boot that cannot start the choice draws in software for that run and keeps the choice, so the next start tries it again (a driver update may have fixed it). The menu and `gfx_renderer` show the renderer that runs, in both cases; one set during the run is saved, software after such a boot included. A runtime switch that cannot start falls back to software and stores software. A host with no surface for the choice (the null and SDL2 platforms) boots software. The `renderer` console command stores its choice at once. Cvar `gfx_renderer` (0, 1, 2), the first row of More options' Graphics group (Options → Advanced options → More options): a write switches the live renderer as the command does, and one that cannot start is stepped past on the page, so the row ends on a renderer that runs. See [RENDERER.md](RENDERER.md) |
 | GpuTexFilter | int | 0, 1 | 1 | Bilinear CLUT/overlay sampling on the GPU renderers: 0=nearest, 1=bilinear (cvar `gpu_texfilter`); the software rasterizer's smoothing is the separate `TextureFilter` key |
 | GpuScene | int | 0, 1 | 0 | Move scene layers onto the GPU renderers (cvar `gpuscene`): 0 keeps the hybrid, where the interior room, the sprites and the HUD draw through the software path and composite as the Log overlay; 1 draws a room whose bricks fit the brick page, and its sprites and bodies, into the target (a room that doesn't fit keeps the Log path). Changing it draws the next frame whole. See [plan/GPU_SCENE_PLAN.md](plan/GPU_SCENE_PLAN.md) |
 | RenderQuality | int | 1–4 | 1 | GPU render scale (SSAA): 1=native, 2=2×, 4=4×; a 3, stored or typed, is the 4× tier wherever it is applied, and the `quality` cvar stores it as 4 (cvar `quality`). Read before `InitGraphics` by `Renderer_LoadBootQuality` and again by the settings pass; a runtime change reaches the backend immediately. See [RENDERER.md](RENDERER.md) |
@@ -284,7 +287,8 @@ Two further columns, both optional:
   working and moves to its new name on the next write. `FollowCamera` reads `AutoCameraCenter` this way.
 - **`stored` / `forced`** mark a key some flag can force for one run. The reader keeps what the file
   held, and the writer puts that back rather than the forced value, which is what stops
-  `--fixed-timestep` or `--vsync` leaving a one-run choice behind. See the lifecycle note above.
+  `--fixed-timestep` or `--vsync` leaving a one-run choice behind. `Renderer`'s forced value is the
+  renderer the boot settled on. See the lifecycle note above.
 
 Not everything is a row. Keys that are not a single integer stay hand-written: `LastSave` and
 `Language` are strings, the key bindings and volumes have their own blocks

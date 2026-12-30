@@ -1993,6 +1993,7 @@ static void cmd_renderer(int argc, const char *argv[]) {
         return;
     }
     const S32 ok = Renderer_ApplyChoice(id);
+    ConfigFile_MarkRendererSetThisRun();
     Console_Print("Renderer: %s%s", GpuRenderer_BackendName(GpuRenderer_ActiveBackend()),
                   ok ? "" : " (the one asked for could not start)");
     if (!WriteConfigValue("Renderer", DisplayRenderer)) {
