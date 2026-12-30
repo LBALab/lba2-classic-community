@@ -252,6 +252,7 @@ static const Field kFields[] = {
     {"FollowCamSceneCarry",           RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.13.0"},
     {"FollowCamZoneSkip",             RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.13.0"},
     {"FollowCamObstruct",             RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.13.0"},
+    {"FollowCamSeePast",              RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.14.0"},
     {"FollowCamObstructHurryDivisor", RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.13.0"},
     {"FollowCamGround",               RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
     {"FollowCamGroundClearance",      RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.12.0"},

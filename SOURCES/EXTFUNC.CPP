@@ -332,7 +332,7 @@ static T_NEAR_FOLLOWED NearSceneryHero(void) {
     hero.Height = o->YMax;
     hero.Width = o->XMax - o->XMin;
     hero.Shown = o->Obj.Body.Num != -1;
-    hero.SeePast = NearScenery_SeePast() AND FollowCamObstructOwnsSearch() AND !CameraZone;
+    hero.SeePast = FollowCamSeesPast() AND !CameraZone;
     return hero;
 }
 

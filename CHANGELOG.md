@@ -17,6 +17,9 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   would then hide Twinsen, such as the banner over the race's start, is drawn
   see-through. A retail fix, on by default (`fix_near_scenery`); with it off the
   original's rule is back.
+- The Auto camera stays level when a house or a tree comes between it and
+  Twinsen: the scenery turns see-through instead of the view tilting over it.
+  Hills still tilt it (`cam_see_past`).
 
 - The smallest resolution is 640x480, the original's. 320x200, 320x240, 400x300
   and 512x384, which only the console, `--resolution` and `lba2.cfg` offered,

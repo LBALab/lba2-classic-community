@@ -81,6 +81,10 @@ extern void FollowCamShotAtOnce(void);
  * every frame of one, since the view moves whether or not the hero does. */
 extern S32 FollowCamBlending(void);
 
+/* cam_see_past. TRUE while the Auto camera looks past scenery that hides the
+ * hero, which is then drawn see-through, instead of tilting over it. */
+extern S32 FollowCamSeesPast(void);
+
 /* cam_obstruct. A scripted shot has just been applied. It starts as written:
  * the extra and any floor learnt for the view before it are dropped. */
 extern void FollowCamObstructShotFired(void);
@@ -270,6 +274,7 @@ extern S32 FollowCamDriftDivisor;         /* auto-cam re-center drift divisor (h
 extern S32 FollowCamSceneCarry;           /* start behind the hero in a new outdoor scene, pitch kept (cvar cam_scene_carry) */
 extern S32 FollowCamZoneSkip;             /* leave latching camera zones unfired while the player steers (cvar cam_zone_skip) */
 extern S32 FollowCamObstruct;             /* eased obstruction clearance in place of the classic search (cvar cam_obstruct) */
+extern S32 FollowCamSeePast;              /* scenery hiding the hero is seen through, not tilted over (cvar cam_see_past) */
 extern S32 FollowCamObstructHurryDivisor; /* cam_obstruct: ease divisor while the hero is hidden (cvar cam_obstruct_hurry) */
 extern S32 FollowCamGround;               /* smooth terrain ground-clearance lift (1=on) */
 extern S32 FollowCamGroundClearance;      /* keep the eye this far above the ground under it */

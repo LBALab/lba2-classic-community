@@ -246,6 +246,8 @@ The classic camera asks `SearchCameraPos` once per recentre how steeply to look 
 
 `cam_obstruct` (cfg `FollowCamObstruct`, on by default) runs the same search on every update and keeps the answer out of `AlphaCam`. `FollowCamNeededPitch()` runs `SearchCameraPos` with the globals it writes saved and restored. What the place needs above the player's pitch is an extra, `FollowCamObstructExtra`, that eases toward it up and down (`FOLLOW_CAM_OBSTRUCT_*`), so there is never a pitch to give back. It reaches the frame through `FollowCamRenderExtraPitch()`, which `CameraCenter` and the scene render add to `AlphaCam` where they set the exterior camera.
 
+With `cam_see_past` (cfg `FollowCamSeePast`, on by default) the search leaves scenery boxes out (`SearchPastDecors`), and `NearScenery_Cover` draws any scenery that covers half of the hero see-through, however far from the eye it is. The ground and scripted objects still raise the extra. It needs `fix_near_scenery`: without it nothing is drawn see-through and scenery counts in the search again (`FollowCamSeesPast()`).
+
 What stands down while it is on and the Auto camera has the view outdoors:
 
 - **`CameraCenter`'s own search** no longer writes `AlphaCam` or raises `FlagCameraForcee`. After a re-aim (flags 1 and 2) or a `cam_scene_carry` arrival the extra starts settled; after a plain re-apply (flag 0, a scene seam) it eases.

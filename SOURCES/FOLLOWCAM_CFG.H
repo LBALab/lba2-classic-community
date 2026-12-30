@@ -249,6 +249,12 @@
  * outdoors, and so does the hidden-hero recentre for as long as the extra is
  * still on its way up. On by default. cvar cam_obstruct. */
 #define FOLLOW_CAM_OBSTRUCT_DEFAULT 1
+/* What cam_obstruct's search minds. On, it leaves scenery out: scenery that hides
+ * the hero is drawn see-through at any distance (NEARSCENERY.H), so there is
+ * nothing to tilt over. The ground and a scene's objects cannot be seen through
+ * and tilt the view as before. Without fix_near_scenery nothing is drawn
+ * see-through, and scenery counts again. cvar cam_see_past. */
+#define FOLLOW_CAM_SEE_PAST_DEFAULT 1
 #define FOLLOW_CAM_OBSTRUCT_EASE 10 /* extra-pitch lerp divisor (higher = lazier ease) */
 /* The same while the hero is drawn fully hidden (cvar cam_obstruct_hurry). Lower
  * shows him sooner and tilts harder to do it, and 1 is a cut. The default is
