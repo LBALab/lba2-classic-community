@@ -86,6 +86,7 @@ booting anything.
 | `RetailFixBazaarHolomap` | `fix_bazaar_holomap` | TRUTHY | 1 | 0..1 | 0 | yes | retail fix: permanent (the Desert bazaar's holomap, added later) |
 | `RetailFixNearScenery` | `fix_near_scenery` | TRUTHY | 1 | 0..1 | 0 | yes | retail fix: permanent (scenery close to the camera, added later) |
 | `RetailFixFlightHeight` | `fix_flight_height` | TRUTHY | 1 | 0..1 | 0 | yes | retail fix: permanent (#498, added later) |
+| `RetailFixRunningJump` | `fix_running_jump` | TRUTHY | 1 | 0..1 | 0 | yes | retail fix: permanent (#746, added later) |
 | `RetailFixes` | `fix_retail` | OR_DEFAULT | 1 | 0..2 | 0 | yes | master: permanent |
 
 - cfg keys follow the cfg's CamelCase and cvars the console's prefix_snake, as every other row
@@ -209,7 +210,7 @@ alone does not decide it.
 | Issue | What | Bucket | Shape |
 |---|---|---|---|
 | #747 | held direction stuck after the item popup | fix | one check (this PR) |
-| #746 | running jump lost after a scene change or load | fix | one check, once the cause is known |
+| #746 | running jump lost after a scene change or load | fix | one check at each: the take-off foot is kept over the scene change and the load (OBJECT.CPP), and the load arms the jump |
 | #748 | Super Jetpack cannot turn while descending | fix | one check: the descent anim (`GEN_ANIM_ARRIMAGE`) turns despite its `ANIM_MASTER_ROT` |
 | - | the magic overflow: the Protective spell's drain wraps the magic points round | exploit fix (decided 2026-12-23) | one check: the drain stops at 0 (EXTRA.CPP), under `fix_exploits` |
 | #423 | Discreet mode: rotation snaps on release | fix | one check; either suggested fix changes heading, so changes play |
