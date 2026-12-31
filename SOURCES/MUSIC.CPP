@@ -409,6 +409,10 @@ void ResumeMusic(S32 fade) {
 
 #define FADE_MUSIC_TIME 100 // 1/5s
 
+/* Both fades run on TimerSystemHR, as the palette's do (AMBIANCE.CPP), and not on the game
+   clock. They go round without the event pump, and the game clock stands still while the
+   window has no focus (TIMER.CPP HandleEventsTimer): a fade timed by it that begins there
+   never ends, because only the pump could read the focus coming back. */
 void FadeOutVolumeMusic(void) {
     S32 timer;
     /* Signed to match JingleVolume and CDVolume, which these are compared and
@@ -423,7 +427,7 @@ void FadeOutVolumeMusic(void) {
     ManageTime();
     SaveTimer();
 
-    timer = TimerRefHR;
+    timer = TimerSystemHR;
 
     startjvol = oldjvol = jvolume = GetVolumeStream();
 
@@ -440,7 +444,7 @@ void FadeOutVolumeMusic(void) {
         ManageTime();
 #ifdef CDROM
         // volume du CD
-        cdvolume = BoundRegleTrois(startcdvol, 0, FADE_MUSIC_TIME, TimerRefHR - timer);
+        cdvolume = BoundRegleTrois(startcdvol, 0, FADE_MUSIC_TIME, TimerSystemHR - timer);
 
         if (cdvolume != oldcdvol) {
             SetVolumeCD(cdvolume);
@@ -448,7 +452,7 @@ void FadeOutVolumeMusic(void) {
         }
 #endif
         // volume des Jingles
-        jvolume = BoundRegleTrois(startjvol, 0, FADE_MUSIC_TIME, TimerRefHR - timer);
+        jvolume = BoundRegleTrois(startjvol, 0, FADE_MUSIC_TIME, TimerSystemHR - timer);
 
         if (jvolume != oldjvol) {
             ChangeVolumeStream(jvolume);
@@ -480,7 +484,7 @@ void FadeInVolumeMusic(void) {
     ManageTime();
     SaveTimer();
 
-    timer = TimerRefHR;
+    timer = TimerSystemHR;
 
 #ifdef CDROM
     startcdvol = oldcdvol = cdvolume = GetVolumeCD();
@@ -497,7 +501,7 @@ void FadeInVolumeMusic(void) {
         ManageTime();
 #ifdef CDROM
         // volume du CD
-        cdvolume = BoundRegleTrois(startcdvol, CDVolume, FADE_MUSIC_TIME, TimerRefHR - timer);
+        cdvolume = BoundRegleTrois(startcdvol, CDVolume, FADE_MUSIC_TIME, TimerSystemHR - timer);
 
         if (cdvolume != oldcdvol) {
             SetVolumeCD(cdvolume);
@@ -505,7 +509,7 @@ void FadeInVolumeMusic(void) {
         }
 #endif
         // volume des Jingles
-        jvolume = BoundRegleTrois(startjvol, JingleVolume, FADE_MUSIC_TIME, TimerRefHR - timer);
+        jvolume = BoundRegleTrois(startjvol, JingleVolume, FADE_MUSIC_TIME, TimerSystemHR - timer);
 
         if (jvolume != oldjvol) {
             SetVolumeJingle(jvolume);

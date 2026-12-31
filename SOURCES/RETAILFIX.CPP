@@ -4,7 +4,7 @@
 /* See RETAILFIX.H. */
 
 S32 RetailFixes = RETAIL_FIXES_YES;
-static S32 RetailFixOn[RETAIL_FIX_COUNT] = {1, 1, 1, 1, 1, 1, 1};
+static S32 RetailFixOn[RETAIL_FIX_COUNT] = {1, 1, 1, 1, 1, 1, 1, 1};
 
 static void RetailFix_FixChanged(S32 value);
 
@@ -69,6 +69,14 @@ static const T_SETTING RetailFixSettings[] = {
     {"RetailFixBazaarHolomap", NULL, "fix_bazaar_holomap", &RetailFixOn[RETAIL_FIX_BAZAAR_HOLOMAP], SETTING_TRUTHY,
      1, 0, 1, NULL, NULL, RetailFix_FixChanged, NULL,
      "Retail fix: the holomap bought at the Desert bazaar can't be used, and is for sale again on the next visit",
+     SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
+    /* The 1997 near clip leaves out every polygon of the ground and the scenery with
+       a corner nearer than CLIP_NEAR, and paints black where that took the ground
+       (NEARSCENERY.H). Recorded: rain splashes test the depths it draws and draw
+       from the shared random stream. Added after the header carried every row. */
+    {"RetailFixNearScenery", NULL, "fix_near_scenery", &RetailFixOn[RETAIL_FIX_NEAR_SCENERY], SETTING_TRUTHY,
+     1, 0, 1, NULL, NULL, RetailFix_FixChanged, NULL,
+     "Retail fix: outdoor walls and ground close to the camera go missing or turn black",
      SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
     {"RetailFixes", NULL, "fix_retail", &RetailFixes, SETTING_OR_DEFAULT, RETAIL_FIXES_YES, RETAIL_FIXES_NO,
      RETAIL_FIXES_CUSTOM, NULL, NULL, NULL, NULL,

@@ -26,17 +26,19 @@ These work outdoors with the Auto camera on.
 
 Tilt and the quarter turn can be rebound in Options → Keyboard; the orbit and zoom keys are fixed. Mouse and stick sensitivity, inversion and the dead zone are in [CONTROLLER.md](CONTROLLER.md).
 
-The zoom is not saved: it starts at the middle distance in every session, and Enter puts it back there.
+The zoom is not saved: it starts at the middle distance in every session, and Enter puts it back there. Your tilt is saved with the game. A steep view that the classic camera took over a house, or that a scripted shot had, is in the save too, and the Auto camera does not keep it.
 
 ## What the Auto camera does
 
 - **It holds its direction when Twinsen turns.** Turning on the spot, or a boat turning under him, does not swing the camera round. As he walks it comes back behind him, sooner the faster he goes, and stops exactly behind him. With `cam_world_anchor 0` it comes round behind him as he turns instead, in about a second, the pace of the 2022 Classic release's auto camera.
+- **While you turn it, it obeys only you.** With the stick held, or the mouse dragging, the camera turns at your speed and your way whatever Twinsen does under it, with either value of `cam_world_anchor`.
 - **The angle you set.** Orbit the camera and it stays there for a moment, then comes back behind Twinsen as he walks. With `cam_hold_angle 1` it stays until you press Enter.
 - **The view trails Twinsen** a little while he runs and settles after he stops.
 - **Scripted camera shots.** Many outdoor places have a camera shot placed by the game's designers. A shot that holds the view takes it while Twinsen is inside its area, gliding in and out rather than cutting. When he leaves, the camera eases back to the angle and tilt you had before. Shots that only fire once do not take the view while you are steering.
 - **Signs.** A sign that shows a place shows that view as soon as its text opens. When you close it, the camera glides back to Twinsen.
+- **Dips in the ground.** Where the path dips out of a shot's area for a few steps, or climbs over it, the shot stays on screen, as with the classic camera. Move the camera and it is yours at once.
 - **Buildings.** Coming out of a door, the camera starts straight behind Twinsen.
-- **Things in the way.** When a building, a bridge or a hill comes between the camera and Twinsen, the camera tilts or rises over it while it is in the way, then eases back.
+- **Things in the way.** When a building, a bridge or a hill comes between the camera and Twinsen, the camera tilts or rises over it while it is in the way, then eases back. Where that does not bring him into view, it eases back down, and if he stays hidden it turns round behind him.
 - **High resolutions.** In a tall window the camera moves in closer and looks down more steeply, so Twinsen does not shrink into a frame full of sky. It is tuned for about 720 lines; at 1080 the framing is still experimental.
 - **Movie cameras.** With Options → Advanced options → **Movie camera** off, the shots that fire once are skipped entirely, with either camera.
 
@@ -49,7 +51,7 @@ When a default changes, an `lba2.cfg` written by an earlier version moves to it 
 | Console | `lba2.cfg` key | Default | What it does | Off gives |
 | --- | --- | --- | --- | --- |
 | `cam_follow` | `FollowCamera` | 0 | The Auto camera itself | the classic camera |
-| `cam_hold_angle` | `FollowCamHoldAngle` | 0 | 1: keeps the angle you orbit to until you press Enter | comes back behind Twinsen as he walks |
+| `cam_hold_angle` | `FollowCamHoldAngle` | 0 | 1: keeps the angle you orbit to until you press Enter | comes back behind Twinsen as he walks, paced by `cam_world_return` |
 | `cam_ease_ms` | `FollowCamEaseMs` | 300 | How quickly the camera comes round behind Twinsen, in milliseconds (600 is the earlier pace) | 0: the earlier per-frame follow, which can stop up to a degree short |
 | `cam_target_ms` | `FollowCamTargetMs` | 300 | How far the view trails Twinsen, in milliseconds | 0: the view pinned to him |
 | `cam_shot_blend_ms` | `FollowCamShotBlendMs` | 900 | Glide into and out of a scripted shot, in milliseconds (indoors too, with the interior follow) | 0: a cut |
@@ -58,12 +60,14 @@ When a default changes, an `lba2.cfg` written by an earlier version moves to it 
 | `cam_zone_skip` | `FollowCamZoneSkip` | 1 | Shots that fire once leave you alone while you steer | they take the view for a moment |
 | `cam_zone_height` | `FollowCamZoneHeight` | 1 | Keeps a scripted shot's view off the ground: aims higher under a flat shot, tilts up over a hill behind Twinsen | the bottom of the frame can show the ground missing or go black |
 | `cam_scene_carry` | `FollowCamSceneCarry` | 1 | Starts behind Twinsen out of a building; keeps your angle between two outdoor scenes a script changes | the camera arrives to one side and swings round |
-| `cam_obstruct` | `FollowCamObstruct` | 1 | Tilts over scenery only while it is in the way | a steep tilt can stay after it is clear |
-| `cam_ground` | `FollowCamGround` | 1 | Rises over hills between the camera and Twinsen | a hill can hide him |
+| `cam_obstruct` | `FollowCamObstruct` | 1 | Tilts over what hides Twinsen only while it is in the way, and over what is in the way of a glide between two shots | a steep tilt can stay after it is clear |
+| `cam_see_past` | `FollowCamSeePast` | 1 | Houses, trees and other scenery that hide Twinsen turn see-through and the view stays level. Hills still tilt it. Needs `cam_obstruct` and `fix_near_scenery` | the camera tilts over scenery too |
+| `cam_ground` | `FollowCamGround` | 1 | Tilts up to stay out of a hill beside the camera, and over one between it and Twinsen | a hill can hide him or fill the picture with black |
 | `cam_world_anchor` | `FollowCamWorldAnchor` | 1 | Holds a direction in the world: Twinsen turns, the camera does not. With `cam_hold_angle 0` it comes back behind him as he walks, paced by `cam_world_return` (700) | the camera turns with Twinsen |
+| `cam_world_return` | `FollowCamWorldReturn` | 700 | How much ground Twinsen covers before the camera is back behind him: nearly there after three times this many world units. At a run, a quarter turn takes about 1.3 seconds at 700, 2 at 1400 and 3.6 at 2800. Works only with `cam_world_anchor 1` and `cam_hold_angle 0` | 0: the camera stays where it is until you turn it or press Enter |
 | `cam_zone_anchor` | `FollowCamZoneAnchor` | 0 | **Experimental.** Inside a shot that fires once, holds the shot's angle as Twinsen turns | |
 
-`settings_before cam_` in the console switches off, at once, every behaviour added since the Auto camera first shipped: the rows from `cam_ease_ms` to `cam_obstruct`, `cam_world_anchor` and the experimental `cam_zone_anchor`. The finer tuning values (`cam_ground_clear`, `cam_obstruct_hurry`, `cam_manual_hold`, `cam_recenter_*`) are described in [CAMERA_INTERNALS.md](CAMERA_INTERNALS.md), and `help <name>` in the console explains any of them.
+`settings_before cam_` in the console switches off, at once, every behaviour added since the Auto camera first shipped: the rows from `cam_ease_ms` to `cam_see_past`, `cam_world_anchor` and the experimental `cam_zone_anchor`. The finer tuning values (`cam_ground_clear`, `cam_obstruct_hurry`, `cam_manual_hold`, `cam_recenter_*`) are described in [CAMERA_INTERNALS.md](CAMERA_INTERNALS.md), and `help <name>` in the console explains any of them.
 
 A session recording carries the camera settings it was made with. A replay uses them for its length and then gives yours back.
 
@@ -81,7 +85,6 @@ Indoors the view is the original isometric one, and it moves only when Twinsen n
 
 - Outside the Dome of the Slate, the camera can end up inside the Dome and look straight down.
 - The camera can clip into scenery, and scenery that the obstruction check does not see can hide Twinsen for a few frames ([#363](https://github.com/LBALab/lba2-classic-community/issues/363)).
-- Orbiting with the mouse and then holding it still stops the camera dead instead of easing ([#514](https://github.com/LBALab/lba2-classic-community/issues/514)).
 - Crossing the edge between two outdoor scenes moves Twinsen and the camera a short step forward in one frame. It comes from the original game ([#707](https://github.com/LBALab/lba2-classic-community/issues/707)).
 - At 1080 lines and above, the framing is still being tuned.
 

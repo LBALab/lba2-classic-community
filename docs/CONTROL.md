@@ -613,7 +613,7 @@ disturb.
 | `ui inventory <path>` | The inventory wheel + items + scene background |
 | `ui holomap <path>` | The rotating planet globe + island name strip |
 | `ui holoplan <island> <path>` | The zoomed-in planet/island view for one island index |
-| `ui dialog <text-id> <path>` | The dialogue bubble + portrait + typewriter text for that text-id |
+| `ui dialog <text-id> <path>` | The dialogue bubble + portrait + typewriter text for that text-id. Without `<path>` it captures nothing and plays as in the game, until a key turns its last page |
 | `ui menu-options <path>` | The in-game ESC menu (Volume / Language / Advanced / Controls) over the scene, shaded only in a session opened from the boot menu (below) |
 | `ui menu-advanced <path>` | The Advanced options page (movies, text, the Camera row, the More options row) |
 | `ui menu-camera <path>` | The Camera page opened from Advanced options (Outdoors, Indoors) |

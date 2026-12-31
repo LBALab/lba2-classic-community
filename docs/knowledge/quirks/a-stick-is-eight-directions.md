@@ -35,7 +35,7 @@ Every stick that reaches the binding table. The one exception is the right stick
 
 # Behaviour
 
-`ApplyStickDirection` takes a stick's two axes, applies `GamepadDeadzone`, quantises the angle into eight sectors with hysteresis, and presses one or two virtual scancodes from the pad range at base 1024 into `TabKeys` through `SetVirtualKeyDown`. The binding table then treats them as keys. The magnitude is gone before the funnel sees it. The official 2022 builds list the stick axes as bindable digital keys in their own name table, so the stick has been eight directions in every generation of this game.[^joystick][^research]
+`ApplyStickDirection` takes a stick's two axes, applies `GamepadDeadzone` (outside play no less than `MENU_DEADZONE`, about 10%; the exact centre is neutral even at 0), quantises the angle into eight sectors with hysteresis, and presses one or two virtual scancodes from the pad range at base 1024 into `TabKeys` through `SetVirtualKeyDown`. The binding table then treats them as keys. The magnitude is gone before the funnel sees it. The official 2022 builds list the stick axes as bindable digital keys in their own name table, so the stick has been eight directions in every generation of this game.[^joystick][^research]
 
 # Why it is load bearing
 

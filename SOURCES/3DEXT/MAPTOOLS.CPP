@@ -254,6 +254,8 @@ U8	GiveTerrainCodeJeu( S32 x, S32 y, S32 z )
 // camtargetx -> VueOffsetX
 // CamPosX -> CameraX (lib)
 
+S32	SearchPastDecors = FALSE ;
+
 S32	SearchCameraPos( S32 x, S32 y, S32 z, S32 objbeta, S32 mode )
 {
 	S32	n, gy, i ;
@@ -310,7 +312,7 @@ S32	SearchCameraPos( S32 x, S32 y, S32 z, S32 objbeta, S32 mode )
 		// teste objets decors
 		ptrdec = ListDecors ;
 
-		for ( i=0; i<NbObjDecors; i++, ptrdec++ )
+		for ( i=0; i<NbObjDecors AND !SearchPastDecors; i++, ptrdec++ )
 		{
 			// pour passer par les tests !
 // Pourquoi ??????????,

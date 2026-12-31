@@ -45,6 +45,16 @@ static S32 s_replayPresence = -1; // Joystick_SetReplayPresence
 //***************************************************************************
 S32 JoystickDeadzone = LBA2_GAMEPAD_DEADZONE_DEFAULT;
 
+// The least deadzone outside play, about 10%. JoystickDeadzone goes down to 0 for those who
+// want all of the stick, and few sticks rest dead on their centre: without a least one of
+// their own the menus scroll by themselves, the one that would raise the setting included.
+static const S32 MENU_DEADZONE = 3277;
+static S32 s_gameplay = 0; // Joystick_SetGameplay
+
+static S32 MenuDeadzone(void) {
+    return JoystickDeadzone > MENU_DEADZONE ? JoystickDeadzone : MENU_DEADZONE;
+}
+
 // Every connected pad is open, so that whichever one is picked up can take over: a pad
 // that is not open sends no events. s_gamepad is the one being played with, or NULL.
 #define MAX_OPEN_PADS 8
@@ -92,6 +102,22 @@ static inline void ClearGamepadBits(void) {
         TabKeys[i] = 0;
     }
 }
+
+// The pad's scancodes as one word, a bit each.
+typedef char PadKeysFitAWord[K_GAMEPAD_COUNT <= 32 ? 1 : -1];
+#define PAD_KEYS_BIT(x) (1u << ((x) - K_GAMEPAD_BASE))
+static U32 PadKeysDown(void) {
+    U32 keys = 0;
+    for (U32 k = K_GAMEPAD_BASE; k < K_GAMEPAD_BASE + K_GAMEPAD_COUNT; k++) {
+        if (CheckKey(k))
+            keys |= PAD_KEYS_BIT(k);
+    }
+    return keys;
+}
+
+// The keys of the sticks and triggers that rested within MENU_DEADZONE on the last poll. In
+// play one may be down all the same, as the player's own deadzone has it; it is no "any key".
+static U32 s_restingKeys = 0;
 
 //***************************************************************************
 static S32 FindOpenPad(U32 id) {
@@ -255,8 +281,9 @@ void HandleEventsJoystick(const PlatformEvent *event) {
         if (s_gamepad != NULL && ev->gaxis.which != s_gamepadId)
             break;
         // Past-deadzone test: rest-state jitter on the sticks fires constant
-        // axis events and would otherwise pin the flag forever.
-        if (ev->gaxis.value > JoystickDeadzone || ev->gaxis.value < -JoystickDeadzone) {
+        // axis events and would otherwise pin the flag forever. The menus' one:
+        // they are who asks, to know whether a save's name can be typed.
+        if (ev->gaxis.value > MenuDeadzone() || ev->gaxis.value < -MenuDeadzone()) {
             LastInputWasKeyboard = 0;
             LastInputWasTouch = 0;
         }
@@ -267,21 +294,25 @@ void HandleEventsJoystick(const PlatformEvent *event) {
 }
 
 //***************************************************************************
+// The centre itself is within any deadzone, 0 included: it points nowhere.
+static bool WithinDeadzone(S16 x, S16 y, S32 deadzone) {
+    const float fx = (float)x, fy = (float)y, dz = (float)deadzone;
+    return (x == 0 && y == 0) || fx * fx + fy * fy < dz * dz;
+}
+
 // Convert an analog stick position (SDL axis units, Y+ = down) into at most
 // two virtual direction keys. Three-layer conversion:
-//  1. Radial deadzone: magnitude < JoystickDeadzone → neutral.
+//  1. Radial deadzone: magnitude < deadzone → neutral.
 //  2. Cardinal snap: within CARDINAL_SNAP_DEG of a cardinal, emit only that
 //     cardinal (prevents accidental diagonals from slight off-axis tilt).
 //  3. Hysteresis: the previous sector's band is widened by STICK_HYSTERESIS_DEG
 //     so single-frame oscillation at an octant boundary doesn't flicker the
 //     emitted direction (which otherwise causes zig-zag under auto-camera).
-static void ApplyStickDirection(S16 x, S16 y, U32 keyLeft, U32 keyRight,
+static void ApplyStickDirection(S16 x, S16 y, S32 deadzone, U32 keyLeft, U32 keyRight,
                                 U32 keyUp, U32 keyDown, StickDir *prevState) {
     float fx = (float)x;
     float fy = (float)y;
-    float mag2 = fx * fx + fy * fy;
-    float dz = (float)JoystickDeadzone;
-    if (mag2 < dz * dz) {
+    if (WithinDeadzone(x, y, deadzone)) {
         *prevState = DIR_NEUTRAL;
         return;
     }
@@ -360,17 +391,16 @@ static void ApplyStickDirection(S16 x, S16 y, U32 keyLeft, U32 keyRight,
 }
 
 //***************************************************************************
+void Joystick_SetGameplay(S32 gameplay) { s_gameplay = gameplay; }
+
+//***************************************************************************
 void UpdateJoystick(void) {
     // Snapshot previous gamepad bits before clearing, so we can diff after
     // polling to detect newly-pressed scancodes.
-    U32 firstByte = PAD_KEY_INDEX(K_GAMEPAD_BASE);
-    U32 lastByte = PAD_KEY_INDEX(K_GAMEPAD_BASE + K_GAMEPAD_COUNT - 1);
-    U8 prevBits[8];
-    for (U32 i = firstByte; i <= lastByte; i++) {
-        prevBits[i - firstByte] = TabKeys[i];
-    }
+    const U32 prevKeys = PadKeysDown() & ~s_restingKeys;
 
     ClearGamepadBits();
+    s_restingKeys = 0;
     s_firstPressedThisFrame = 0;
     s_rstickX = 0;
     s_rstickY = 0;
@@ -423,7 +453,11 @@ void UpdateJoystick(void) {
     s_rstickX = rx;
     s_rstickY = ry;
 
-    ApplyStickDirection(lx, ly, K_GAMEPAD_LSTICK_LEFT, K_GAMEPAD_LSTICK_RIGHT,
+    // Everything but the main loop's own poll reads the sticks for a cursor, a film to skip or
+    // a key to bind. What it is given goes into TabKeys, so a recording carries it as it was.
+    const S16 dz = (S16)(s_gameplay ? JoystickDeadzone : MenuDeadzone());
+
+    ApplyStickDirection(lx, ly, dz, K_GAMEPAD_LSTICK_LEFT, K_GAMEPAD_LSTICK_RIGHT,
                         K_GAMEPAD_LSTICK_UP, K_GAMEPAD_LSTICK_DOWN,
                         &s_prevLeftDir);
 
@@ -434,27 +468,33 @@ void UpdateJoystick(void) {
     if (GamepadCameraAnalog && FollowCamera && CubeMode == CUBE_EXTERIEUR) {
         s_prevRightDir = DIR_NEUTRAL;
     } else {
-        ApplyStickDirection(rx, ry, K_GAMEPAD_RSTICK_LEFT, K_GAMEPAD_RSTICK_RIGHT,
+        ApplyStickDirection(rx, ry, dz, K_GAMEPAD_RSTICK_LEFT, K_GAMEPAD_RSTICK_RIGHT,
                             K_GAMEPAD_RSTICK_UP, K_GAMEPAD_RSTICK_DOWN,
                             &s_prevRightDir);
     }
 
-    S16 dz = (S16)JoystickDeadzone;
     if (lt > dz)
         SetVirtualKeyDown(K_GAMEPAD_LTRIGGER);
     if (rt > dz)
         SetVirtualKeyDown(K_GAMEPAD_RTRIGGER);
 
-    // Edge-detect: find the first bit that went 0 -> 1 this frame.
-    for (U32 i = firstByte; i <= lastByte; i++) {
-        U8 pressed = (U8)(TabKeys[i] & ~prevBits[i - firstByte]);
-        if (pressed) {
-            for (U32 b = 0; b < 8; b++) {
-                if (pressed & (1u << b)) {
-                    s_firstPressedThisFrame = ((i - (256 - 32)) << 3) | b;
-                    return;
-                }
-            }
+    if (WithinDeadzone(lx, ly, MENU_DEADZONE))
+        s_restingKeys |= PAD_KEYS_BIT(K_GAMEPAD_LSTICK_LEFT) | PAD_KEYS_BIT(K_GAMEPAD_LSTICK_RIGHT) |
+                         PAD_KEYS_BIT(K_GAMEPAD_LSTICK_UP) | PAD_KEYS_BIT(K_GAMEPAD_LSTICK_DOWN);
+    if (WithinDeadzone(rx, ry, MENU_DEADZONE))
+        s_restingKeys |= PAD_KEYS_BIT(K_GAMEPAD_RSTICK_LEFT) | PAD_KEYS_BIT(K_GAMEPAD_RSTICK_RIGHT) |
+                         PAD_KEYS_BIT(K_GAMEPAD_RSTICK_UP) | PAD_KEYS_BIT(K_GAMEPAD_RSTICK_DOWN);
+    if (lt <= MENU_DEADZONE)
+        s_restingKeys |= PAD_KEYS_BIT(K_GAMEPAD_LTRIGGER);
+    if (rt <= MENU_DEADZONE)
+        s_restingKeys |= PAD_KEYS_BIT(K_GAMEPAD_RTRIGGER);
+
+    // Edge-detect: find the first key that went 0 -> 1 this frame.
+    const U32 pressed = PadKeysDown() & ~s_restingKeys & ~prevKeys;
+    for (U32 k = K_GAMEPAD_BASE; k < K_GAMEPAD_BASE + K_GAMEPAD_COUNT; k++) {
+        if (pressed & PAD_KEYS_BIT(k)) {
+            s_firstPressedThisFrame = k;
+            return;
         }
     }
 }
@@ -536,6 +576,11 @@ PlatformGamepadKind JoystickGetKind(void) {
     if (kind == PLATFORM_GAMEPAD_KIND_NONE && (s_virtualPad || s_replayPresence == 1))
         kind = PLATFORM_GAMEPAD_KIND_OTHER;
     return kind;
+}
+
+S32 Joystick_EastConfirms(void) {
+    return JoystickGetKind() == PLATFORM_GAMEPAD_KIND_NINTENDO &&
+           (s_pretend || !g_platform.input.gamepad_buttons_by_label);
 }
 
 void Joystick_Pretend(PlatformGamepadKind kind) {
