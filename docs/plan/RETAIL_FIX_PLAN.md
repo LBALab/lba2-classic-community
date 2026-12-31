@@ -89,6 +89,7 @@ booting anything.
 | `RetailFixRunningJump` | `fix_running_jump` | TRUTHY | 1 | 0..1 | 0 | yes | retail fix: permanent (#746, added later) |
 | `RetailFixStairWall` | `fix_stair_wall` | TRUTHY | 1 | 0..1 | 0 | yes | retail fix: permanent (#818, added later) |
 | `RetailFixOutdoorCorner` | `fix_outdoor_corner` | TRUTHY | 1 | 0..1 | 0 | yes | retail fix: permanent (#745, added later) |
+| `RetailFixDiscreetTurn` | `fix_discreet_turn` | TRUTHY | 1 | 0..1 | 0 | yes | retail fix: permanent (#423, added later) |
 | `RetailFixes` | `fix_retail` | OR_DEFAULT | 1 | 0..2 | 0 | yes | master: permanent |
 
 - cfg keys follow the cfg's CamelCase and cvars the console's prefix_snake, as every other row
@@ -216,7 +217,7 @@ alone does not decide it.
 | #748 | Super Jetpack cannot turn while descending | fix | one check: the descent anim (`GEN_ANIM_ARRIMAGE`) turns despite its `ANIM_MASTER_ROT` |
 | - | the magic overflow: the Protective spell's drain wraps the magic points round | exploit fix (decided 2026-12-23) | one check: the drain stops at 0 (EXTRA.CPP), under `fix_exploits` |
 | #818 | stuck between an indoor stairway and the wall | fix | one check in DoAnim: a step into the wall from a slope goes along it. The strip stays reachable; pushing Twinsen out of it (the issue's solution B) would be an exploit fix |
-| #423 | Discreet mode: rotation snaps on release | fix | one check; either suggested fix changes heading, so changes play |
+| #423 | Discreet mode: rotation snaps on release | fix | one check: the crouched hero turns as the turn adds up (the issue's A), so he ends on the heading the original gives him; his heading while crouched differs, so it changes play |
 | #749 | some penguin pickups set the count to 1 | fix | game-data fix, below: an override at the opcode (RETAILSCRIPT.CPP) |
 | #750 | Wannie mines clover box respawns | fix | game-data fix, below: an override at the opcode (RETAILSCRIPT.CPP) |
 | #751 | two clover boxes share one quest flag | fix | game-data fix, below: an override at the opcode (RETAILSCRIPT.CPP) |

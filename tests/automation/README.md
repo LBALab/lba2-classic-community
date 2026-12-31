@@ -80,6 +80,7 @@ suite still passes, since CI cannot say so.
 | [test_demo_behaviour_menu.sh](test_demo_behaviour_menu.sh) | big | #358 regression: the fixed-timestep throttle must not skip a full-scene-flip frame. | - |
 | [test_devices.sh](test_devices.sh) | small | `devices` says what the game thinks is plugged in, and pretends otherwise on request. | - |
 | [test_dialog_size.sh](test_dialog_size.sh) | medium | The dialogue grows with the screen (UiScale, SOURCES/MESSAGE.CPP on SOURCES/UI_CANVAS.CPP). | - |
+| [test_discreet_crouch_turn.sh](test_discreet_crouch_turn.sh) | medium | Crouched in Discreet, the hero must turn while Left or Right is held, not all at once later (#423). | - |
 | [test_dodge_direction.sh](test_dodge_direction.sh) | medium | The dodge is a modifier: it changes what a direction means rather than doing anything itself. | - |
 | [test_dump.sh](test_dump.sh) | small | --dump-state: the hand-written JSON is well-formed and has the expected shape. | save fixture |
 | [test_effect_strokes.sh](test_effect_strokes.sh) | medium | The rain and the particles outdoors are as thick, of the screen, as at 480 lines (ExtFov_StrokeNow in SOURCES/EXTFOV.H, used by RAIN.CPP, FLOW.CPP and POF.CPP). | - |
