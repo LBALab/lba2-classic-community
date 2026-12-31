@@ -182,7 +182,7 @@ After the camera come the cutscene bars: `CinemaMode`, the four values of their 
 
 ## ListVarGame – inventory and quest flags
 
-`ListVarGame` holds 256 S16 values. Indices 0–39 map to inventory flags; others are quest/scenario state. Values: `0` = don't have; `1` = have (flag); `1–65535` = quantity for stackable items.
+`ListVarGame` holds 256 S16 values. Indices 0–39 map to inventory flags; others are quest/scenario state. Values: `0` = don't have; `1` = have (flag); `1–32767` = quantity for stackable items.
 
 | Index | Constant | Item |
 |-------|----------|------|
@@ -226,11 +226,11 @@ After the camera come the cutscene bars: `CinemaMode`, the four values of their 
 | 37 | FLAG_CLEF_BOURGMESTRE | Franco Burgermaster's key |
 | 38 | FLAG_NOTE_BOURGMESTRE | Franco Burgermaster's notes |
 | 39 | FLAG_PROTECTION | Protective spell |
-| 40 | FLAG_SCAPHANDRE | (Space suit – scenario var) |
-| 79 | FLAG_CELEBRATION | Celebration crystal |
+| 40 | FLAG_SCAPHANDRE | Scripts: how far the story with Zoé has got in Twinsen's house (cube 0). The engine uses the number only as a `Weapon`, the space suit's laser |
+| 79 | FLAG_CELEBRATION | Celebration Island has changed: 0 no, 1 set in cube 93, 2 once its scene in cube 95 has played |
 | 94 | FLAG_DINO_VOYAGE | Dino-Fly travel |
 | 251 | FLAG_CLOVER | Clover leaves |
-| 252 | FLAG_VEHICULE_PRIS | Vehicle taken |
+| 252 | FLAG_VEHICULE_PRIS | Vehicle taken; no shipped script or engine code uses it |
 | 253 | FLAG_CHAPTER | Chapter |
 | 254 | FLAG_PLANETE_ESMER | Planet Esmer |
 

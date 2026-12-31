@@ -98,7 +98,7 @@ The dispatch fires when the hero is `NumObjFollow` and `ZONE_ON` is set, and the
 | `CubeMode == CUBE_INTERIEUR` | same, every frame: this is how interior cameras work at all |
 | `!ZONE_ACTIVE AND AllCameras` | fires **once**, then latches `ZONE_ACTIVE` (a *latching* zone) |
 
-`ZONE_ACTIVE` is cleared when the hero leaves the box, so re-entering re-arms the zone; a Life script can also clear it ([GERELIFE.CPP](../SOURCES/GERELIFE.CPP)). Of about 240 enabled exterior camera zones, a little over half latch and the rest are forced. The GOG and US disc data differ in the flags of three zones, two of them in cube 42, so check a zone named by cube and index against the data being played. `zonelist` prints `Info7` with its bits named.
+`ZONE_ACTIVE` is cleared when the hero leaves the box, so re-entering re-arms the zone; a Life script can also clear it ([GERELIFE.CPP](../SOURCES/GERELIFE.CPP)). Of the 247 exterior camera zones enabled in the GOG data, 133 latch and the rest are forced. The US disc has cube 42's zones 17 and 18 switched off and lacks cube 107's zone 17, so check a zone named by cube and index against the data being played. `zonelist` prints `Info7` with its bits named.
 
 ### What a camera zone also switches off
 
@@ -138,7 +138,7 @@ Knowing the hero is inside a latching zone's box needs more than `CameraZone`, w
 
 A lent shot gives the Auto camera its yaw and pitch, not its look-at point or its distance: the Auto camera swings its own boom (13,750 about the hero's feet, the look-at leading him by `DISTANCE_VISEE`) at the shot's pitch. Two things then put the eye at or under the ground, where the terrain near the camera is not drawn:
 
-- **A flat shot authored about a raised point.** The demo's Desert Island beach (cube 203) is 2.4 degrees about a point 1,100 over the sand; lent, the eye sits about 740 over the ground and the bottom of the frame shows the missing terrain. Of 132 latching shots in the game data, the median aims 768 over its box's floor.
+- **A flat shot authored about a raised point.** The demo's Desert Island beach (cube 203) is 2.4 degrees about a point 1,100 over the sand; lent, the eye sits about 740 over the ground and the bottom of the frame shows the missing terrain. Of the 133 latching exterior shots in the game data, the median aims 768 over its box's floor.
 - **A hill behind the hero.** The lent yaw turns with him, so a turn on the spot swings the boom round, and `cam_ground` leaves a shot's box alone. Turning left under cube 75's shot (Emerald Moon) takes the eye 1,100 under the hill.
 
 `cam_zone_height` (cfg `FollowCamZoneHeight`, on by default) answers each in the frame only, in `FollowCamHeightStep()` from `FollowCamSetView()`:

@@ -213,7 +213,7 @@ Discovery accepts a folder whose game data exists only inside the image: the `LB
 python3 scripts/dev/extract_lba2_gog_media.py /path/to/gog-install/
 ```
 
-This walks the ISO9660 filesystem inside `LBA2.GOG`, extracts everything under `/LBA2/VIDEO/`, `/LBA2/VOX/`, and `/LBA2/MUSIC/`, and writes them next to the existing HQRs (~522 MB total: 1× `VIDEO.HQR`, 39× `.VOX`, 24× ADPCM `.WAV`). Files extracted by this script are byte-identical to what the GOG Galaxy / Steam Classic SKUs ship in `Common/`, verified by md5.
+This walks the ISO9660 filesystem inside `LBA2.GOG`, extracts everything under `/LBA2/VIDEO/`, `/LBA2/VOX/`, and `/LBA2/MUSIC/`, and writes them next to the existing HQRs (~522 MB total: 1× `VIDEO.HQR`, 39× `.VOX`, 24× `.WAV`, all ADPCM but `JADPCM12.WAV`). Files extracted by this script are byte-identical to what the GOG Galaxy / Steam Classic SKUs ship in `Common/`, verified by md5.
 
 The script is idempotent (re-runs skip files already at the expected size; pass `--force` to overwrite). Python 3 stdlib only, no dependencies. After extraction, point the engine at the install root as usual.
 
@@ -391,8 +391,8 @@ What the data holds, against the retail CD:
 | `SCRSHOT.HQR` | present | absent |
 
 The HQR container is the same format throughout, same LZSS and LZMIT codecs and the same header
-layout, so every bank the demo does ship loads unmodified. The banks are subsets: 743 animations
-against 2084, 129 bodies against 470, 1243 background chunks against 18101. The demo ships its music
+layout, so every bank the demo does ship loads unmodified. The banks are subsets: 742 animations
+against 2083, 128 bodies against 469, 1242 background chunks against 18101. The demo ships its music
 as `MUSIC/*.WAV` where a modern retail tree ships `.ogg`, but the filenames are a subset of
 `ListJingle` either way, so the normal music path plays them with no special case. `SCRSHOT.HQR` is
 the one bank the demo adds, holding the marketing stills its slideshow shows.

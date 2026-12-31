@@ -10,12 +10,13 @@ For terms like "cube", "extra", "pof", "labyrinthe", see [GLOSSARY.md](GLOSSARY.
 
 ## Storage
 
-Two HQR resources hold the pixel data:
+Three HQR resources hold the pixel data:
 
 | Variable | Resource | Used for |
 | --- | --- | --- |
 | `HQRPtrSprite`    | `SPRITES.HQR`   | UI / HUD sprites (drawn unscaled by `PtrAffGraph` → `AffGraph`) |
 | `HQRPtrSpriteRaw` | `SPRIRAW.HQR`   | World-space sprites (drawn by `ScaleSprite` / `ScaleSpriteTransp`) |
+| `HQRPtrAnim3DS`   | `ANIM3DS.HQR`   | The frames of `ANIM_3DS` objects, and in the last entry the table of their sequences |
 
 Loaded by `PERSO.CPP:2535-2549` via `HQR_Init_Ressource`, with budgets `SpriteMem` / `SpriteRawMem` (`MEM.CPP`).
 
@@ -42,7 +43,7 @@ typedef struct {
 } Struc_Sprite;
 ```
 
-followed by `Delta_X * Delta_Y` palette-indexed bytes (color 0 = transparent). A sprite bank is a `U32` offset table at the start (`tab[num]` is the byte offset of sprite `num`'s header), used by both renderers.
+followed by the pixels: in `SPRIRAW.HQR` `Delta_X * Delta_Y` palette-indexed bytes (color 0 = transparent), in `SPRITES.HQR` and `ANIM3DS.HQR` run-length coded lines (see [ENGINE_FILE_FORMATS.md](ENGINE_FILE_FORMATS.md#sprite)). A sprite bank is a `U32` offset table at the start (`tab[num]` is the byte offset of sprite `num`'s header), used by both renderers.
 
 The hot-spot is what the engine places at `(x, y)`: `screen_x = x + Hot_X`. In the scaled blitter, the hot-spot itself is scaled by `factorx` so the visual centre of the sprite stays put as the sprite shrinks.
 
