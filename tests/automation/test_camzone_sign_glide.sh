@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# With cam_sign_glide on, a sign's text opens at once and the view glides into its shot behind it.
+# With cam_text_glide on, a sign's text opens at once and the view glides into its shot behind it.
 #
 # The pictures are what is tested, since nothing else tells: while a message is up the game's own
 # steps stand still. The same sign is read with the setting off and on. With it on the first
@@ -11,9 +11,9 @@ set -u
 . "$(dirname "$0")/lib.sh"
 . "$(dirname "$0")/camlib.sh"
 cam_precheck
-case "$(ctl_headless --exec 'help cam_sign_glide' --tick 2 --exit 2>/dev/null)" in
-    *cam_sign_glide*) ;;
-    *) skip "binary has no cam_sign_glide setting" ;;
+case "$(ctl_headless --exec 'help cam_text_glide' --tick 2 --exit 2>/dev/null)" in
+    *cam_text_glide*) ;;
+    *) skip "binary has no cam_text_glide setting" ;;
 esac
 python3 -c 'import zlib' 2>/dev/null || skip "python3 without zlib"
 
@@ -27,7 +27,7 @@ sign_run() {
     mkdir -p "$LBA2_USER_DIR" "$work/$1"
     ctl_headless --load "$CAM_SAVE" --fixed-dt 16 --resolution 1280x720 \
         --exec "cube 97; skipmodals 0" \
-        --exec-at 15 "cam_follow 1; cam_shot_blend_ms 600; cam_sign_glide $2" \
+        --exec-at 15 "cam_follow 1; cam_shot_blend_ms 600; cam_text_glide $2" \
         --exec-at 20 "teleport 24700 2450 13100 1024" \
         --exec-at 55 "camtrace 1; framedump $work/$1" \
         --exec-at 60 "input search 1; $3; key esc 2" \

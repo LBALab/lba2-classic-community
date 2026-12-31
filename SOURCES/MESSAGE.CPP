@@ -2331,8 +2331,9 @@ S32 Dial_ScriptState(void) {
     return s_dial_waiting ? 2 : 1;
 }
 
-/* cam_sign_glide: a sign's message is up while the view glides into the shot the
-   sign names. Set by the sign for the message it opens. */
+/* cam_text_glide: a message is up while the view glides, into the shot a sign
+   names (which says so here for the message it opens) or on a glide that was
+   running when somebody spoke. */
 S32 Dial_GlideUnder = FALSE;
 static S32 s_dial_glide = FALSE;       /* the scene is drawn whole on every frame */
 static S32 s_dial_glide_ended = FALSE; /* it was on the last one */
@@ -2471,7 +2472,8 @@ void Dial_RequestCapture(const char *path) {
 void Dial(S32 text, S32 drawscene) {
     S32 ret = 0;
     S32 flagabort = 0;
-    S32 glide = Dial_GlideUnder;
+    S32 forsign = Dial_GlideUnder;
+    S32 glide = forsign OR(FollowCamTextGlide AND FollowCamBlending());
     DialOpenScope openScope;
 
     Dial_GlideUnder = FALSE;
@@ -2515,12 +2517,14 @@ void Dial(S32 text, S32 drawscene) {
     if (GereFlagDial(text))
         return;
 
-    /* Only under a window that leaves the scene in sight: another message has the
-       sign's shot at once. */
+    /* Only under a window that leaves the scene in sight. Another message has a
+       sign's shot at once, and any other glide waits for it to close. */
     if (glide AND(!FlagDisplayText OR !FlagMessageShade OR(FlagDial & (DIAL_BIG | DIAL_FUL | DIAL_EXP | DIAL_DEM)) OR s_dial_capture_path[0])) {
         glide = FALSE;
-        FollowCamShotAtOnce();
-        AffScene(AFF_ALL_FLIP);
+        if (forsign) {
+            FollowCamShotAtOnce();
+            AffScene(AFF_ALL_FLIP);
+        }
     }
 
     //----- Si CAM_FOLLOW juste avant MESSAGE ( cas dans grot01 )

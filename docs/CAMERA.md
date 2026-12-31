@@ -56,6 +56,7 @@ When a default changes, an `lba2.cfg` written by an earlier version moves to it 
 | `cam_target_ms` | `FollowCamTargetMs` | 300 | How far the view trails Twinsen, in milliseconds | 0: the view pinned to him |
 | `cam_shot_blend_ms` | `FollowCamShotBlendMs` | 900 | Glide into and out of a scripted shot, in milliseconds (indoors too, with the interior follow) | 0: a cut |
 | `cam_sign_blend_ms` | `FollowCamSignBlendMs` | 0 | **Experimental.** Glides back from the place a sign shows over this many milliseconds when you close it, 600 for example, whatever `cam_shot_blend_ms` is | 0: as long as `cam_shot_blend_ms` |
+| `cam_text_glide` | `FollowCamTextGlide` | 0 | **Experimental.** The camera keeps gliding behind a text: into the place a sign shows, and when somebody speaks while it is on its way | 0: a sign's place is cut to, and a glide waits until the text is closed |
 | `cam_center_blend_ms` | `FollowCamCenterBlendMs` | 0 | **Experimental.** Glides behind Twinsen over this many milliseconds, 400 for example, when you put the camera there (Enter, the middle button or B) | 0: a cut |
 | `cam_zone_return` | `FollowCamZoneReturn` | 1 | Gives your angle and tilt back after a shot | the shot's angle stays until you move the camera |
 | `cam_zone_skip` | `FollowCamZoneSkip` | 1 | Shots that fire once leave you alone while you steer | they take the view for a moment |

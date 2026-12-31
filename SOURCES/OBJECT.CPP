@@ -7339,7 +7339,7 @@ void GereZoneMessage(T_OBJET *ptrobj, T_ZONE *ptrz) {
                      * the shot would hold its first instant, the view before
                      * the shot, for as long as the sign is read. Unless the
                      * message draws the scene itself while the blend runs
-                     * (cam_sign_glide). */
+                     * (cam_text_glide). */
                     if (FollowCamera)
                         Dial_GlideUnder = FollowCamSignGlides();
                     FlagCameraForcee = TRUE;
