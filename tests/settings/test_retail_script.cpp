@@ -89,6 +89,19 @@ static void test_the_bazaar_holomap_sets_its_flag(void) {
         ASSERT_TRUE(RetailScript_Find(36, 0, others[i], found0) == NULL);
 }
 
+/* #928: off Moya's back in the Desert's sea cave, MESSAGE 327, a text no language has,
+   says 337. The same MESSAGE on her back, 337 itself, is left alone. */
+static void test_the_cave_line_is_one_the_game_has(void) {
+    static const U8 say327[4] = {25, 0x47, 0x01, 31};
+    static const U8 say337[4] = {25, 0x51, 0x01, 15};
+    const T_RETAIL_SCRIPT *s = RetailScript_Find(113, 0, 219, say327);
+    ASSERT_TRUE(s != NULL);
+    ASSERT_EQ_INT(RETAIL_FIX_CAVE_LINE, s->Fix);
+    ASSERT_EQ_INT(RETAIL_SCRIPT_TEXT, s->Action);
+    ASSERT_EQ_INT(337, s->Var);
+    ASSERT_TRUE(RetailScript_Find(113, 0, 213, say337) == NULL);
+}
+
 int main(void) {
     RUN_TEST(test_every_row_finds_itself);
     RUN_TEST(test_anything_else_is_left_alone);
@@ -96,6 +109,7 @@ int main(void) {
     RUN_TEST(test_the_wannies_clover_box_sets_its_flag);
     RUN_TEST(test_the_cx_clover_box_has_a_flag_of_its_own);
     RUN_TEST(test_the_bazaar_holomap_sets_its_flag);
+    RUN_TEST(test_the_cave_line_is_one_the_game_has);
     TEST_SUMMARY();
     return test_failures != 0;
 }

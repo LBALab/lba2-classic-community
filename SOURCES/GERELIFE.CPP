@@ -1309,7 +1309,9 @@ void DoLife(U8 numobj) {
             break;
 
             //---------------------------------------------------------------------------
-        case LM_MESSAGE:
+        case LM_MESSAGE: {
+            /* (a text no language has: #928) */
+            const T_RETAIL_SCRIPT *slip = RetailScriptAt(ptrobj, PtrPrg - 1);
 #ifdef CDROM
             NumObjSpeak = numobj;
 #endif
@@ -1318,10 +1320,14 @@ void DoLife(U8 numobj) {
             // au cas ou l'on soit appelé pendant un eclair
             Palette(PtrPal);
 
-            LIFETRACE_ACT("MESSAGE dial=%d", (int)ReadLE_S16(PtrPrg));
-            Dial(ReadLE_S16(PtrPrg), TRUE);
+            num = ReadLE_S16(PtrPrg);
+            if (slip != NULL && slip->Action == RETAIL_SCRIPT_TEXT)
+                num = slip->Var;
+            LIFETRACE_ACT("MESSAGE dial=%d", (int)num);
+            Dial(num, TRUE);
             PtrPrg += 2;
             break;
+        }
 
             //---------------------------------------------------------------------------
         case LM_ADD_MESSAGE:
