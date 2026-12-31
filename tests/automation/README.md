@@ -82,6 +82,7 @@ suite still passes, since CI cannot say so.
 | [test_dialog_size.sh](test_dialog_size.sh) | medium | The dialogue grows with the screen (UiScale, SOURCES/MESSAGE.CPP on SOURCES/UI_CANVAS.CPP). | - |
 | [test_dodge_direction.sh](test_dodge_direction.sh) | medium | The dodge is a modifier: it changes what a direction means rather than doing anything itself. | - |
 | [test_dump.sh](test_dump.sh) | small | --dump-state: the hand-written JSON is well-formed and has the expected shape. | save fixture |
+| [test_effect_strokes.sh](test_effect_strokes.sh) | medium | The rain and the particles outdoors are as thick, of the screen, as at 480 lines (ExtFov_StrokeNow in SOURCES/EXTFOV.H, used by RAIN.CPP, FLOW.CPP and POF.CPP). | - |
 | [test_exec.sh](test_exec.sh) | small | --exec: console commands mutate observable state. | save fixture |
 | [test_exec_script.sh](test_exec_script.sh) | medium | Console scripts in the engine: autoexec.cfg, --exec-file, exec and wait. | save fixture |
 | [test_exploit_magic_overflow.sh](test_exploit_magic_overflow.sh) | medium | The Protective spell ends at the hero's last magic point, and with Fix retail exploits off it runs past it, the magic overflow speedruns use (docs/SPEEDRUN_MECHANICS.md, section 7). | - |

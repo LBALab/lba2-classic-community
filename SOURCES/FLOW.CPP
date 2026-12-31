@@ -1,5 +1,6 @@
 #include "C_EXTERN.H"
 #include "DIRECTORIES.H"
+#include "EXTFOV.H" /* ExtFov_StrokeNow */
 
 #include <SYSTEM/LE.H>
 #include <3D/CAMERA.H>       // IsoScale, ISO_PX: the interior view's scale (ISOVIEW.H)
@@ -472,24 +473,26 @@ typedef struct {
 static T_FLOW_GPUDOT *ListFlowGpuDots = NULL;
 static S32 NbFlowGpuDotsCap = 0;
 
-/* A particle dot at the interior view's scale (ISOVIEW.H). BoxFlow, which the
-   ASM equivalence tests pin, draws the 1997 2x2 block, top-left at (x, y); at
-   a scale the block is ISO_PX(2) square and moved up-left by half its growth,
-   so the dot stays centred where the 1997 one was and the cloud does not creep
-   down-right. */
-static S32 FlowDotGrow(void) {
-    return (ISO_PX(2) - 2) / 2;
+/* A particle dot is two 1997 pixels wide: at the interior view's scale (ISOVIEW.H) or the
+   exterior's (EXTFOV.H), and BoxFlow, the original's, when that is still two. */
+static S32 FlowDotSize(void) {
+    return CubeMode == CUBE_EXTERIEUR ? ExtFov_StrokeNow(2) : ISO_PX(2);
 }
 
-static void BoxFlowIso(S32 x, S32 y, S32 coul) {
-    S32 n, px, py;
+// How far it reaches to the left of its place and above.
+static S32 FlowDotGrow(void) {
+    return (FlowDotSize() - 2) / 2;
+}
+
+static void BoxFlowScaled(S32 x, S32 y, S32 coul) {
+    const S32 n = FlowDotSize();
+    S32 px, py;
     U8 *log;
 
-    if (IsoScale == ISO_SCALE_ONE) {
+    if (n == 2) {
         BoxFlow(x, y, coul);
         return;
     }
-    n = ISO_PX(2);
     x -= FlowDotGrow();
     y -= FlowDotGrow();
     log = (U8 *)Log;
@@ -542,7 +545,7 @@ S32 AffParticleFlow(S_PART_FLOW *ptrf) {
                     } else {
                         /* No buffer: software draw; the caller's recovery
                            re-applies terrain occlusion as it always did. */
-                        BoxFlow(Xp, Yp, ptrd->Couleur);
+                        BoxFlowScaled(Xp, Yp, ptrd->Couleur);
                     }
                 } else {
 #ifdef LBA_EDITOR
@@ -550,17 +553,16 @@ S32 AffParticleFlow(S_PART_FLOW *ptrf) {
                         Plot(Xp, Yp, ptrd->Couleur);
                     else
 #endif
-                        if (!GpuRenderer_DrawFlowDot(Xp, Yp,
-                                                     (U8)ptrd->Couleur, 0,
-                                                     0)) {
-                        BoxFlowIso(Xp, Yp, ptrd->Couleur);
+                        if (!GpuRenderer_DrawFlowDot(Xp - FlowDotGrow(), Yp - FlowDotGrow(),
+                                                     FlowDotSize(), (U8)ptrd->Couleur, NULL)) {
+                        BoxFlowScaled(Xp, Yp, ptrd->Couleur);
                     }
                 }
 
-                /* The dot's box, grown with it at the interior view's scale
-                   (BoxFlowIso): the 1997 (Xp, Yp)..(Xp + 1, Yp + 1) at ISO_SCALE_ONE. */
-                S32 d0 = Xp - FlowDotGrow(), d1 = Xp - FlowDotGrow() + ISO_PX(2) - 1;
-                S32 e0 = Yp - FlowDotGrow(), e1 = Yp - FlowDotGrow() + ISO_PX(2) - 1;
+                /* The dot's box, grown with it: the 1997 (Xp, Yp)..(Xp + 1, Yp + 1) at two
+                   pixels. */
+                S32 d0 = Xp - FlowDotGrow(), d1 = Xp - FlowDotGrow() + FlowDotSize() - 1;
+                S32 e0 = Yp - FlowDotGrow(), e1 = Yp - FlowDotGrow() + FlowDotSize() - 1;
                 if (d0 < ScreenXMin)
                     ScreenXMin = d0;
                 if (d1 > ScreenXMax)
@@ -599,22 +601,21 @@ S32 AffParticleFlow(S_PART_FLOW *ptrf) {
         incZ = (S32)((S64)(scaledZ0 - scaledZ1) / deltaY);
 
         for (i = 0; i < dotN; i++) {
-            /* Row r's z0Int: same U32 accumulation and >>16 the software
+            /* A row's z0Int: same U32 accumulation and >>16 the software
                sweep does, so GEQUAL and the ZBuf test decide alike. A dot
                outside the swept rows takes the nearest one's depth. */
-            const S32 dotY = ListFlowGpuDots[i].y < rowTop   ? rowTop
-                             : ListFlowGpuDots[i].y > rowBot ? rowBot
-                                                             : ListFlowGpuDots[i].y;
-            U32 r = (U32)(dotY - rowTop);
-            U16 zoTop = (U16)(((U32)scaledZ1 + (U32)incZ * r) >> 16);
-            U16 zoBot = (U16)(((U32)scaledZ1 + (U32)incZ * (r + 1)) >> 16);
+            const S32 size = FlowDotSize();
+            const S32 dotTop = ListFlowGpuDots[i].y - FlowDotGrow();
+            const S32 dotY = dotTop < rowTop ? rowTop : dotTop > rowBot ? rowBot
+                                                                        : dotTop;
+            U16 zo[GPU_FLOW_DOT_MAX];
+            for (S32 row = 0; row < size && row < GPU_FLOW_DOT_MAX; row++)
+                zo[row] = (U16)(((U32)scaledZ1 + (U32)incZ * (U32)(dotY - rowTop + row)) >> 16);
 
-            if (!GpuRenderer_DrawFlowDot(ListFlowGpuDots[i].x,
-                                         ListFlowGpuDots[i].y,
-                                         ListFlowGpuDots[i].coul, zoTop,
-                                         zoBot)) {
-                BoxFlow(ListFlowGpuDots[i].x, ListFlowGpuDots[i].y,
-                        ListFlowGpuDots[i].coul);
+            if (!GpuRenderer_DrawFlowDot(ListFlowGpuDots[i].x - FlowDotGrow(), dotTop,
+                                         size, ListFlowGpuDots[i].coul, zo)) {
+                BoxFlowScaled(ListFlowGpuDots[i].x, ListFlowGpuDots[i].y,
+                              ListFlowGpuDots[i].coul);
             }
         }
     }
