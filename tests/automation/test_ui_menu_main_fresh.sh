@@ -26,6 +26,7 @@ trap 'rm -rf "$tmp"' EXIT
 export LBA2_USER_DIR="$tmp/user"
 LBA2_TEST_SAVE=""
 seed_menu_save_dir "$LBA2_USER_DIR" fresh
+menu_look "$LBA2_USER_DIR" 0
 
 # Plasma strip excluded, as in test_ui_menu_main.sh; four rows higher here,
 # because a fresh install's menu has one entry fewer and the panel sits up.

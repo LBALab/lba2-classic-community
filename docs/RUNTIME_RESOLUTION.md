@@ -97,8 +97,8 @@ Add a **Display options** entry alongside Controls in the existing options menu.
 │ → 640x480    (4:3, classic)                 │
 │   768x480    (16:10, recommended)           │
 │   1024x480   (~21:10, recommended)          │
-│   1280x720   (16:9, experimental)           │
-│   1920x1080  (16:9, experimental)           │
+│   1280x720   (16:9, recommended)            │
+│   1920x1080  (16:9, recommended)            │
 │   ----------                                │
 │   Advanced...                               │
 │   Fullscreen: off                           │
@@ -145,7 +145,7 @@ If the new mode failed to allocate (out of memory) or SDL refused to create the 
 | Tier | Definition |
 |---|---|
 | **Classic** | Exactly `640×480`. Pinned at the top of every list. Never filtered out. The authentic-mode anchor. |
-| **Recommended** | A small fixed list of common aspect ratios, filtered to `≤ display`. Today's list: `640×480` (4:3), `768×480` (16:10), `1024×480` (~21:10), `1280×720` (16:9 — experimental), `1920×1080` (16:9 — experimental), plus a synthetic `Native` entry resolved to `display_W × display_H` snapped to `W % 8 == 0`. |
+| **Recommended** | A small fixed list of common aspect ratios, filtered to `≤ display`. Today's list: `640×480` (4:3), `768×480` (16:10), `1024×480` (~21:10), `1280×720` (16:9), `1920×1080` (16:9), plus a synthetic `Native` entry resolved to `display_W × display_H` snapped to `W % 8 == 0`. |
 | **Advanced** | A curated list of common modes (800×600 … 1680×1024), filtered to `≤ display`. Shown behind `resolution --all` so the default list isn't dozens of entries. |
 
 > **Menu vs console.** The two tiers above (`Res_BuildCatalog`) back the **console** `resolution` verb: a curated, power-user list plus arbitrary `WxH`. The **in-game menu** uses a different builder, `Res_BuildMenuList`: the `640×480` classic anchor plus a ladder of **display-aspect-matched** modes at 480/720/1080 render heights, computed per monitor. Every menu entry therefore fills the player's exact panel (no letterbox/pillarbox). For example, a 16:9 panel offers `640×480, 848×480, 1280×720, 1920×1080`; a 16:10 panel offers `768×480, 1152×720, 1728×1080`; an odd-aspect laptop gets its own widths. The `@480` rung equals the boot auto-detect value, so the first-launch resolution is always a listed (and markable) entry. Rungs that don't fit the panel, or whose width would exceed 1920 (ultrawide at 1080), are dropped.
@@ -155,7 +155,7 @@ If the new mode failed to allocate (out of memory) or SDL refused to create the 
 Display in the form `<W>x<H> (<aspect>, <tag>)`:
 
 - `aspect` is `gcd(W,H)` reduction → `16:9`, `16:10`, `21:9`, `4:3`, etc.
-- `tag` is one of `classic`, `recommended`, `experimental`, or `advanced` per tier and per gating rules.
+- `tag` is one of `classic`, `recommended` or `advanced`, per tier.
 - Mark current selection with `←` (or in console output, `← current`).
 
 ### Filter rules
@@ -166,7 +166,6 @@ Display in the form `<W>x<H> (<aspect>, <tag>)`:
 | `320 ≤ W ≤ 1920` | Matches `--resolution` CLI validator. |
 | `200 ≤ H ≤ 1024` | Same. |
 | `W ≤ display_W` and `H ≤ display_H` | Don't offer modes larger than the display; SDL would still scale, but it's misleading. |
-| `Y > 480` flagged `experimental` | A4 (terrain horizon) and A5 (holomap Z-buffer Y bounds) are now fixed (routed through `ModeDesiredY-1`, PR #262), as is the actor-shadow cull (#443). Tall modes stay flagged `experimental` for the remaining Phase 7 polish rather than correctness bugs: HUD and menu fonts blit 1:1 (tiny at 1080p), and the `ui holoplan` tall-res path is still unverified. The player can still pick them; we tell them what to expect. |
 
 ### SDL discovery
 

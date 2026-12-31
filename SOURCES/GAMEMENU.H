@@ -82,6 +82,8 @@ extern S32 ChoosePlayerName(S32 mess, S32 flagflip, S32 flagnew);
 extern void ShowGameSaveResult(S32 saved);
 extern void FinishSaveRename(S32 saved);
 /*--------------------------------------------------------------------------*/
+/* This menu is drawn on the UI's canvas (UI_CANVAS.H), larger than a pixel for a pixel. */
+extern S32 GameMenu_Scaled(const U16 *ptrmenu);
 extern void DrawOneChoice(S32 x, S32 y, S32 type, S32 num, S32 select);
 /* A Sound page's sounds, today's and the new menu's (SOURCES/OPTIONS/OPTIONS_UI.CPP):
    what a volume row plays while the cursor is on it (type as DrawOneChoice's: 2 samples,

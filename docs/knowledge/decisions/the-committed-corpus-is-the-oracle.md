@@ -42,7 +42,7 @@ The driver also checks the offline probe against the engine per save, which turn
 - **Committing game assets.** The archives the saves reference are the maintainer's rule to never add, and a save is committed on the argument that it is not one; the argument is written beside the files and is what a future corpus has to meet.[^agents]
 - **Committing further corpora.** The ignore rule's default is out, and each opt-in is one line for one directory, two at `as_of`.
 - **Committing a file with a real name in it.** The anonymisation preserved byte length so the corpus stayed bit-identical elsewhere; a new file goes through the same step before it goes in.
-- **A public CI run.** The host tests cover what runs without retail data; the corpus does not, and a green CI says nothing about it.
+- **A public CI run of the driver.** The host tests cover what runs without retail data. CI reads the corpus with the offline reader and compares its answers with pinned ones; whether the engine loads it, a green CI does not say.[^corpus-readme]
 
 [^wire-plan]: [docs/plan/SAVE_WIRE_PLAN.md](../../plan/SAVE_WIRE_PLAN.md), "Decisions (resolved 2026-07-07)", item 3, and "Decision 3: corpus provenance and handling".
 [^corpus-readme]: [tests/savegame/corpus/README.md](../../../tests/savegame/corpus/README.md), "Requires retail game data", "Bundled reference corpus" and the probe-versus-harness check.

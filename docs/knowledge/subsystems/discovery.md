@@ -71,7 +71,7 @@ sources:
 | Install roots | The folder an AppImage was launched from, then the folder the binary is in. Each tries itself, image-aware, then `Common/`, `data/` and `game/`.[^discovery-cpp] [^bundle-h] |
 | Working directory | Itself, image-aware, then its `Common/`.[^discovery-cpp] |
 | Android | The app-specific external files folder, then `/sdcard/lba2cc/` and `/storage/emulated/0/lba2cc/`, both image-aware, then `/sdcard/` and `/storage/emulated/0/` themselves. The paths are spelled without a platform conditional and name nothing elsewhere.[^discovery-cpp] |
-| Guesses | Up to eight parents of the working directory, then its `data/`, `../LBA2/` and `../game/`, then the sibling scan: up to 24 directories beside the working directory, each tried bare and with `CommonClassic`, `common`, `Common` and `Classic`. A sibling match logs a warning naming the neighbour it booted.[^discovery-cpp] |
+| Guesses | Up to eight parents of the working directory, then its `data/`, `../LBA2/` and `../game/`, then the sibling scan: up to 24 directories beside the working directory, each tried bare and with `Common/`. A sibling match logs a warning naming the neighbour it booted. GAME_DATA.md says which setup each guess is kept for.[^discovery-cpp] [^game-data-doc] |
 | Failure | Logs the marker it wanted and every path tried, with hints, and returns false. `main` then exits with an error under the harness or `--headless`; on Android the picker shows where to copy the data and the run exits; on a desktop the picker opens.[^discovery-cpp] [^perso-cpp] [^picker-cpp] |
 | The picker | A native folder dialog, validated with the image-aware check, reopened on an invalid pick, exiting on cancel. A valid pick is written to `last_game_dir.txt` and labelled `first-launch picker`.[^picker-cpp] [^perso-cpp] |
 | The label | Each probe sets its label before it tries, so the label left when a probe succeeds is that probe's. `Res_ResolvedFromUserInput` is true only for labels beginning `--game-dir` or `LBA2_GAME_DIR`.[^discovery-cpp] |
@@ -118,7 +118,7 @@ sources:
 [^bundle-h]: [LIB386/H/SYSTEM/BUNDLE.H](../../../LIB386/H/SYSTEM/BUNDLE.H), `Bundle_GetLauncherDir`.
 [^perso-cpp]: [SOURCES/PERSO.CPP](../../../SOURCES/PERSO.CPP), `main`, from `GetDefaultUserDir` to `DiscImage_Mount`.
 [^initadel]: [SOURCES/INITADEL.C](../../../SOURCES/INITADEL.C), `InitAdeline`, the banner block.
-[^game-data-doc]: [docs/GAME_DATA.md](../../GAME_DATA.md), "First-launch folder picker".
+[^game-data-doc]: [docs/GAME_DATA.md](../../GAME_DATA.md), "Why each probe is there" and "First-launch folder picker".
 [^android-doc]: [docs/ANDROID.md](../../ANDROID.md), "Game data on Android".
 [^test-discovery]: [tests/discovery/test_res_discovery.cpp](../../../tests/discovery/test_res_discovery.cpp), `test_persisted_last_game_dir`, `test_appimage_dir_disc_image` and `test_userdir_reconcile_reports_a_second_save_set`.
 [^test-picker]: [tests/picker/test_res_picker.cpp](../../../tests/picker/test_res_picker.cpp).

@@ -1,4 +1,5 @@
 #include "C_EXTERN.H"
+#include "EXTFOV.H" /* ExtFov_StrokeNow */
 
 //----------------------------------------------------------------------------
 #define RAIN_VX 200
@@ -94,6 +95,39 @@ void GereRain() {
 }
 
 //----------------------------------------------------------------------------
+static S32 s_rainShown; // something of the drop RainStroke draws is on screen
+
+/* LineRain as wide as a 1997 pixel is now. What it returns, which decides where a drop
+   splashes and so how many random numbers are drawn, is the thin line's alone: the rest is
+   drawn beside it and changes nothing but the picture. The box is of all that shows. */
+static S32 RainStroke(S32 x0, S32 y0, S32 z0, S32 x1, S32 y1, S32 z1, S32 coul) {
+    const S32 width = ExtFov_StrokeNow(1);
+    const S32 f = LineRain(x0, y0, z0, x1, y1, z1, coul);
+    S32 shown = f & 1;
+    S32 n;
+
+    if (width > 1) {
+        const S32 steep = abs(y1 - y0) >= abs(x1 - x0);
+        S32 xmin = ScreenXMin, ymin = ScreenYMin, xmax = ScreenXMax, ymax = ScreenYMax;
+        for (n = 1; n < width; n++) {
+            const S32 by = (n & 1) ? (n + 1) / 2 : -n / 2; // to one side and the other
+            const S32 dx = steep ? by : 0, dy = steep ? 0 : by;
+            if (!(LineRain(x0 + dx, y0 + dy, z0, x1 + dx, y1 + dy, z1, coul) & 1))
+                continue;
+            if (!shown) {
+                xmin = ScreenXMin, ymin = ScreenYMin, xmax = ScreenXMax, ymax = ScreenYMax;
+                shown = 1;
+                continue;
+            }
+            xmin = ade_min(xmin, ScreenXMin), ymin = ade_min(ymin, ScreenYMin);
+            xmax = ade_max(xmax, ScreenXMax), ymax = ade_max(ymax, ScreenYMax);
+        }
+        ScreenXMin = xmin, ScreenYMin = ymin, ScreenXMax = xmax, ScreenYMax = ymax;
+    }
+    s_rainShown |= shown;
+    return f;
+}
+
 void AffRain() {
     S32 i, c;
     S32 xp, yp;
@@ -134,11 +168,13 @@ void AffRain() {
 
             z = RegleTrois(0, 65535, ClipZFar, z);
 
-            f = LineRain(x, y, z, x0, y0, z, c);
-            f |= LineRain(x, y, z, x1, y0, z, c);
+            s_rainShown = 0;
+            RainStroke(x, y, z, x0, y0, z, c);
+            RainStroke(x, y, z, x1, y0, z, c);
 
-            if (f & 1) {
-                BoxMovingAdd(x0, y0, x1, y1);
+            if (s_rainShown) {
+                const S32 wider = ExtFov_StrokeNow(1) / 2;
+                BoxMovingAdd(x0 - wider, y0 - wider, x1 + wider, y1 + wider);
             }
 
             if (dt && !yp) {
@@ -177,9 +213,10 @@ void AffRain() {
 
             c = BoundRegleTrois(16 * 3 + 10, 16 * 3 + 3, ClipZFar - StartZFog, Z0);
 
-            f = LineRain(xp, yp, z0, Xp, Yp, z1, c);
+            s_rainShown = 0;
+            f = RainStroke(xp, yp, z0, Xp, Yp, z1, c);
 
-            if (f & 1) {
+            if (s_rainShown) {
                 BoxMovingAdd(ScreenXMin, ScreenYMin, ScreenXMax, ScreenYMax);
             }
 

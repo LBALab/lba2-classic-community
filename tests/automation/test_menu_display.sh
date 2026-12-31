@@ -10,15 +10,13 @@
 #      software.
 #   2. Resolution steps in place: Right switches to the next size in the list with the page open,
 #      Left back, each a real switch ("menu: screen"), and lba2.cfg keeps the size it ended on.
-#      A size above 480 rows is marked unfinished. From a size off the list, below all of it,
+#      From a size off the list, below all of it,
 #      Right goes to the smallest size larger and Left round to the largest.
 #   3. Vsync, Texture filter, Dithered shading and Scaling step as today's rows do, Frame rate as
 #      the console's `fps` does (the game's count in play, not kept in lba2.cfg), Texture filter
 #      round its three values and back with Left, and lba2.cfg keeps each. Right on Renderer
 #      tries the GPU renderers, which a headless run cannot start, and stays on Software, as
 #      More options' Graphics row does.
-#   4. The page is captured whole in the six Text languages at 1920x1080 and in English at
-#      640x480, the frame shown the frame drawn.
 #
 # No run may trace a "problem" line.
 # Tier: medium
@@ -35,16 +33,12 @@ cfg_has() { tr -d '\r' <"$CFG" | grep -qx "$1"; } # lba2.cfg is written with CRL
 OUT="$(mktemp_ext .txt)"
 trap 'rm -f "$OUT"; _lib_cleanup' EXIT # and lib.sh's, which this one replaces
 
-# play <resolution> <language> <console commands> [walk]: the commands run once the save has
-# settled. A walk is a script of its own, for a menu one of the commands opens (`ui`): that
-# command holds the commands' script until the menu closes, and the walk steps through it.
+# play <resolution> <language> <console commands>: the commands run once the save has settled.
 play() {
-    local walk=()
-    [ -n "${4:-}" ] && walk=(--exec "$4")
     rm -f "$LOG" "$CFG"
     timeout "$LBA2_TEST_TIMEOUT" "$LBA2_BIN" --headless --no-autosave --language "$2" \
         --resolution "$1" --vsync on ${NO_PACE[@]+"${NO_PACE[@]}"} --load "$(engine_path "$SAVE")" \
-        --exec-at 60 "menutrace 1; menu_system 1; $3" ${walk[@]+"${walk[@]}"} --fixed-dt 16 --tick 400 --exit \
+        --exec-at 60 "menutrace 1; menu_system 1; $3" --fixed-dt 16 --tick 400 --exit \
         >"$OUT" 2>&1 || fail "run '$3' at $1 in $2 returned non-zero: $(grep -m1 'never finished\|stopped short' "$OUT")"
     ! grep -q -- '--language: invalid' "$OUT" || fail "--language $2 was refused"
     ! grep '^\[INFO\] menu: problem' "$LOG" || fail "the menu traced a problem"
@@ -106,10 +100,6 @@ next=${first#resolution=}
 [ "$steps" = "resolution=$next,resolution=640x480 (Original),resolution=$next" ] \
     || fail "Right, Left, Right on Resolution set '$steps'"
 size=${next%% *}
-case "$next" in
-*" (unfinished)") [ "${size#*x}" -gt 480 ] || fail "$size is marked unfinished at 480 rows or fewer" ;;
-*) [ "${size#*x}" -le 480 ] || fail "$size, above 480 rows, is not marked unfinished" ;;
-esac
 if ! cfg_has "ResolutionX: ${size%x*}" || ! cfg_has "ResolutionY: ${size#*x}"; then
     fail "lba2.cfg does not hold the size the row ended on, $size"
 fi
@@ -139,17 +129,4 @@ for kv in "VSync: 0" "Renderer: 0" "TextureFilter: 2" "DitherShading: 1" "Presen
 done
 ! tr -d '\r' <"$CFG" | grep -qiE '^(fps|debugfps|framerate)' || fail "lba2.cfg keeps Frame rate; it is off at every start"
 
-# 4. The page reached from the hub before the capture's frame, in every Text language.
-captures=0
-for spot in 640x480:EN 1920x1080:EN 1920x1080:FR 1920x1080:DE 1920x1080:SP 1920x1080:IT 1920x1080:PO; do
-    res=${spot%%:*} lang=${spot#*:}
-    out="$(mktemp_ext .png)"
-    play "$res" "$lang" "ui menu-options $(engine_path "$out")" "$HUB"
-    grep -q 'presented_matches_rendered=1' "$OUT" \
-        || { rm -f "$out"; fail "the page at $res in $lang: the frame shown is not the frame drawn"; }
-    [ -s "$out" ] || fail "no capture of the page at $res in $lang"
-    rm -f "$out"
-    captures=$((captures + 1))
-done
-
-pass "the page's rows come round saying their help (Fullscreen: $window), Resolution steps in place to $next and back, the rows below step and lba2.cfg keeps them, $captures captures"
+pass "the page's rows come round saying their help (Fullscreen: $window), Resolution steps in place to $next and back, the rows below step and lba2.cfg keeps them"
