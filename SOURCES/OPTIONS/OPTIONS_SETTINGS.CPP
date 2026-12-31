@@ -275,7 +275,7 @@ static const Field kFields[] = {
     {"FollowCamEaseMs",               RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.13.0"},
     {"FollowCamTargetMs",             RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.13.0"},
     {"FollowCamShotBlendMs",          RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.13.0"},
-    {"FollowCamSignGlide",            RING_EXPERIMENTAL, ROLE_SWITCH,  "FollowCamera", false, CAT_CONTROLS, "0.14.0"},
+    {"FollowCamTextGlide",            RING_EXPERIMENTAL, ROLE_SWITCH,  "FollowCamera", false, CAT_CONTROLS, "0.14.0"},
     {"FollowCamSignBlendMs",          RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.14.0"},
     {"FollowCamCenterBlendMs",        RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.14.0"},
     // How the mouse and the right stick move the Auto camera: the player's feel, which no
