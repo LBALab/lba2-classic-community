@@ -55,7 +55,7 @@ SCRIPT="$(mktemp_ext .cfg)"
 play() {
     local walk=()
     [ -n "${2:-}" ] && walk=(--exec "$2")
-    { printf 'wait 60\n'; printf '%s' "renderer; devices pad none; devices mouse present; menutrace 1; menu_system 1; $1" | awk 'BEGIN { RS = "; *" } NF'; } >"$SCRIPT"
+    { printf 'wait 60\n'; printf '%s' "renderer; devices pad none; devices mouse present; menutrace 1; menu_system 1; menu_background 0; menu_font 0; $1" | awk 'BEGIN { RS = "; *" } NF'; } >"$SCRIPT"
     rm -f "$LOG"
     printf '%s\n' 'Language: English' 'LanguageCD: English' 'WaveVolume: 127' 'MusicVolume: 127' \
         'MasterVolume: 127' 'CDVolume: 66' 'ReverseStereo: 0' 'AllCameras: 1' >"$CFG"

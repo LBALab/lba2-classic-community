@@ -83,10 +83,10 @@
 
 U8 CoulTextMenu = COUL_TEXT_MENU;
 S32 LargeurMenu = 550;
-S32 MenuSystemChoice = MENU_SYSTEM_ORIGINAL;
+S32 MenuSystemChoice = MENU_SYSTEM_LBA2CC;
 S32 MenuAskOverwrite = 1;
-S32 MenuBackground = MENU_BACKGROUND_PICTURE;
-S32 MenuFont = MENU_FONT_GAME;
+S32 MenuBackground = MENU_BACKGROUND_TWINSUN;
+S32 MenuFont = MENU_FONT_ZILLA;
 
 /* What is behind the menus: the title's picture, or a scene. Not FlagShadeMenu, which a game sets for
    good: the reel, and the end of the game, put the picture back after one. */
@@ -4086,7 +4086,11 @@ S32 OptionsMenu(S32 flagflip) {
         // The door to the new menu (docs/plan/MENU_PLAN.md): set up and left as this menu is.
         // The Menu system row, which both menus have, goes from one to the other at once.
         if (newMenu) {
-            if (!Options_Run(switched))
+            const S32 typing = AsciiMode;
+            AsciiMode = TRUE; // for the cheat codes
+            const S32 instead = Options_Run(switched);
+            AsciiMode = typing;
+            if (!instead)
                 break;
             newMenu = FALSE;
             GameOptionMenu[0] = OPTIONS_ROW_MENU_SYSTEM;

@@ -30,14 +30,13 @@ void Options_GameSoundPageClose(S32 wasPaused);
 // The Display and graphics page's rows, as today's Display rows do them (GAMEMENU.CPP); the
 // screen's size and Fullscreen go through the host door (Host_StepScreen, Host_SetFullscreen).
 // The sizes the Resolution row steps through, read in one go: how many, the place of the size
-// in use (-1 off the list, set from the console or the command line), that size, whether it is
-// the 640x480 Original anchor, and whether it is above 480 rows, which is not finished yet.
+// in use (-1 off the list, set from the console or the command line), that size, and whether it
+// is the 640x480 Original anchor.
 struct GameScreen {
     int count;
     int at;
     unsigned w, h;
     bool classic;
-    bool unfinished;
 };
 void Options_GameScreen(GameScreen *out);
 bool Options_GameCanWindow(void);  // a window is possible here: no Fullscreen row on a phone or TV

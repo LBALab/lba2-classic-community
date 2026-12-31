@@ -145,7 +145,6 @@ MENU_LABEL_BILINEAR	Bilinear	Bilinéaire	Bilinear	Bilineal	Bilineare	Bilinear
 MENU_LABEL_NEAREST	Nearest	Brute	Direkt	Directo	Diretto	Direta
 MENU_LABEL_LINEAR	Linear	Linéaire	Linear	Lineal	Lineare	Linear
 MENU_LABEL_PIXEL_ART	Pixel art	Pixel art	Pixel-Art	Pixel art	Pixel art	Pixel art
-MENU_LABEL_MARK_UNFINISHED	(unfinished)	(inachevée)	(unfertig)	(sin terminar)	(incompiuta)	(inacabada)
 MENU_LABEL_RENDERER	Renderer	Rendu	Renderer	Renderizador	Renderer	Renderizador
 MENU_LABEL_SOFTWARE	Software	Logiciel	Software	Software	Software	Software
 MENU_LABEL_CONTROLS_CAMERA	Controls and camera	Commandes et caméra	Steuerung und Kamera	Controles y cámara	Comandi e telecamera	Controlos e câmara

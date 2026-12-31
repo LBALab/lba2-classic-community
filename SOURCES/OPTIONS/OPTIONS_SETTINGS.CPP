@@ -243,9 +243,9 @@ static const Field kFields[] = {
     {"InteriorView",                  RING_EXPERIMENTAL, ROLE_SETTING, NULL,           false, CAT_DISPLAY,  "0.14.0"},
     {"PictureSize",                   RING_EXPERIMENTAL, ROLE_SETTING, NULL,           false, CAT_DISPLAY,  "0.14.0"},
     {"UiScale",                       RING_EXPERIMENTAL, ROLE_SETTING, NULL,           false, CAT_DISPLAY,  "0.14.0"},
-    {"MenuSystem",                    RING_EXPERIMENTAL, ROLE_SETTING, NULL,           false, CAT_LANG,     "0.14.0"},
-    {"MenuBackground",                RING_EXPERIMENTAL, ROLE_SETTING, "MenuSystem",   false, CAT_LANG,     "0.14.0"},
-    {"MenuFont",                      RING_EXPERIMENTAL, ROLE_SETTING, "MenuSystem",   false, CAT_LANG,     "0.14.0"},
+    {"MenuSystem",                    RING_SHELL,        ROLE_SWITCH,  NULL,           false, CAT_LANG,     "0.14.0"},
+    {"MenuBackground",                RING_SHELL,        ROLE_SETTING, "MenuSystem",   false, CAT_LANG,     "0.14.0"},
+    {"MenuFont",                      RING_SHELL,        ROLE_SETTING, "MenuSystem",   false, CAT_LANG,     "0.14.0"},
     {"AskBeforeOverwriting",          RING_EXPERIMENTAL, ROLE_SWITCH,  "MenuSystem",   false, CAT_ADVANCED, "0.14.0"},
     // The cameras: the Auto camera outdoors, in Shell (#839), and the interior follow.
     {"FollowCamera",                  RING_SHELL,        ROLE_SWITCH,  NULL,           false, CAT_CONTROLS, "0.9.0"},
@@ -646,9 +646,7 @@ static const char *ScreenText(char *buf, size_t n, int lang) {
     Options_GameScreen(&sc);
     int used = snprintf(buf, n, "%ux%u", sc.w, sc.h);
     if (sc.classic && used >= 0 && (size_t)used < n)
-        used += snprintf(buf + used, n - used, " (%s)", MenuText_In(LABEL(MENU_LABEL_ORIGINAL), lang));
-    if (sc.unfinished && used >= 0 && (size_t)used < n)
-        snprintf(buf + used, n - used, " %s", MenuText_In(LABEL(MENU_LABEL_MARK_UNFINISHED), lang));
+        snprintf(buf + used, n - used, " (%s)", MenuText_In(LABEL(MENU_LABEL_ORIGINAL), lang));
     return buf;
 }
 static int FullscreenValue() { return Host_Fullscreen() ? 1 : 0; }

@@ -356,15 +356,17 @@ static const T_SETTING BootSettings[] = {
     {"FixedTimestep", NULL, NULL, &FixedTimestep, SETTING_OR_DEFAULT, 16, 0, 100,
      &StoredFixedTimestep, ForcedFixedTimestep, NULL, &SourceFixedTimestep, NULL, SETTING_NOT_RECORDED,
      SETTING_BEFORE_NONE},
-    /* Which menu Options opens (GAMEMENU.H). Experimental, and no preset
-       sets it: switching menus changes no other value. */
-    {"MenuSystem", NULL, "menu_system", &MenuSystemChoice, SETTING_OR_DEFAULT, MENU_SYSTEM_ORIGINAL,
+    /* Which menu the game shows (GAMEMENU.H). No preset sets it: switching menus changes no
+       other value. Recorded: the same keys land on other rows, so a recording from before
+       the new menu replays in the original one. */
+    {"MenuSystem", NULL, "menu_system", &MenuSystemChoice, SETTING_OR_DEFAULT, MENU_SYSTEM_LBA2CC,
      MENU_SYSTEM_ORIGINAL, MENU_SYSTEM_LBA2CC, NULL, NULL, NULL, NULL,
-     "Which menu the game shows, 0 original (today's), 1 lba2cc (the new one)", SETTING_NOT_RECORDED, SETTING_BEFORE(MENU_SYSTEM_ORIGINAL)},
-    {"MenuBackground", NULL, "menu_background", &MenuBackground, SETTING_OR_DEFAULT, MENU_BACKGROUND_PICTURE,
+     "Which menu the game shows, 0 original (the 1997 one), 1 lba2cc (the new one)", SETTING_RECORDED,
+     SETTING_BEFORE(MENU_SYSTEM_ORIGINAL), SETTING_ABSENT_BEFORE},
+    {"MenuBackground", NULL, "menu_background", &MenuBackground, SETTING_OR_DEFAULT, MENU_BACKGROUND_TWINSUN,
      MENU_BACKGROUND_PICTURE, MENU_BACKGROUND_OFF, NULL, NULL, NULL, NULL,
      "Behind the new menu when no game is: 0 the 1997 picture, 1 blue, 2 Twinsun turning, 3 black", SETTING_NOT_RECORDED, SETTING_BEFORE(MENU_BACKGROUND_PICTURE)},
-    {"MenuFont", NULL, "menu_font", &MenuFont, SETTING_OR_DEFAULT, MENU_FONT_GAME,
+    {"MenuFont", NULL, "menu_font", &MenuFont, SETTING_OR_DEFAULT, MENU_FONT_ZILLA,
      MENU_FONT_GAME, MENU_FONT_ZILLA, NULL, NULL, NULL, NULL,
      "The new menu's font: 0 the game's, 1 Zilla Slab Bold", SETTING_NOT_RECORDED, SETTING_BEFORE(MENU_FONT_GAME)},
     /* The new menu's two questions the 1997 menu did not ask (GAMEMENU.H). Recorded: with
