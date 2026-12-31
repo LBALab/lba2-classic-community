@@ -30,11 +30,11 @@ decompressing an entry.
 | LZSS / LZMIT | `SYSTEM` (`LZ`) | inside HQR entry | LBA1=LZSS; TC/LBA2=+LZMIT | LZMIT added 1994→96 |
 | Palette | `SVGA` / `SYSTEM` | HQR entry | all | stable (768 B VGA) |
 | 3D body | `3D` + `OBJECT` | HQR entry (`BODY`) | all | 16-bit (LBA1/TC) → 32-bit (LBA2) |
-| Animation | `ANIM` | HQR entry (`ANIM`) | all | header stable, keyframe grew |
+| Animation | `ANIM` | HQR entry (`ANIM`) | all | stable |
 | Sprite | `SVGA` | HQR entry (`SPRITES`) | all | stable |
 | Texture page | `pol_work` | HQR entry (`RESS`) | TC, LBA2 | added by 1996 (none in LBA1) |
 | Sound sample | `AIL` | HQR entry (`SAMPLES`) | all | VOC (LBA1) → RIFF/WAV (TC/LBA2) |
-| Music | `AIL` | HQR entry (`MIDI_*`) | all | XMIDI, stable |
+| Music | `AIL` | HQR entry (`MIDI_*`) | LBA1, TC | XMIDI; LBA2 ships WAV files instead |
 | XCF/ACF cinematic | `DEC_XCF` (dormant) | own file / HQR | TC (LBA2 uses Smacker) | XCF → Smacker by 1997 |
 | Scene / grid / island | `SYSTEM`+`3DEXT` | HQR / `.ILE`/`.OBL` | all | compatible model, repackaged |
 
@@ -106,8 +106,9 @@ The 3D mesh format read by `LIB386/3D` + `LIB386/OBJECT` (`AFF_OBJ`). Header fro
 ```
 LBA1 / Time Commando (16-bit):           LBA2 (32-bit):
   u16 Info                                 u32 Info        (e.g. 272)
-  s16 bbox[6]  (Xmin,Xmax,Ymin,…)          u32 SizeHeader  (e.g. 96)
-  … sequential poly / line / sphere blocks s32 bbox[6]
+  s16 bbox[6]  (Xmin,Xmax,Ymin,…)          s16 SizeHeader  (e.g. 96)
+  … sequential poly / line / sphere blocks s16 Dummy
+                                           s32 bbox[6]
                                            … count+offset table → groups, points, normals,
                                              normFaces, polys, lines, spheres, textures
 ```
@@ -181,15 +182,17 @@ polygons are of the five materials the engine has no filler for (1 to 4, and the
 Keyframe bone animation (`LIB386/ANIM`). Header (verified LBA1 + LBA2):
 
 ```
-u16  NbKeyframes
-u16  KeyframeSize       # bytes per keyframe (grew 21 → 24 LBA1→LBA2 as bone records widened)
-u16  NbBones / loop     # frame timing + bone count fields
-… per-keyframe bone transforms
+u16  NbFrames
+u16  NbGroups           # bone groups (entry 1: 21 in LBA1, 24 in LBA2)
+u16  LoopFrame          # the frame a looping clip goes back to
+u16  padding
+… NbFrames keyframes of 8 + 8 × NbGroups bytes
 ```
 
-The header shape is **stable across LBA1 and LBA2** (entry 1 of both is a 5-keyframe clip —
-almost certainly the same Twinsen animation, three years apart); only the per-keyframe record
-grew. Bodies and animations are bound at runtime by bone count.
+The header and the keyframe are the same in LBA1 and LBA2: an entry is
+`8 + NbFrames × (8 + 8 × NbGroups)` bytes long, which holds for all 516 animations of LBA1 and all
+2,083 of LBA2. Entry 1 of both is a 5-keyframe clip, longer in LBA2 only because that Twinsen has
+three more groups. Bodies and animations are bound at runtime by group count.
 
 ## Sprite
 
@@ -197,18 +200,22 @@ grew. Bodies and animations are bound at runtime by bone count.
 header (verified LBA1 + LBA2):
 
 ```
-u32  field0            # 8 in both games (render kind / flag)
-u32  PayloadSize
+u32  offset            # 8: where the sprite starts, a one-sprite offset table
+u32  PayloadSize       # the rest of the entry
 u8   Width
 u8   Height
-u8   OffsetX
-u8   OffsetY
-u8   pixels[]          # palette indices
+s8   OffsetX
+s8   OffsetY
+u8   data[]            # see below
 ```
 
-Same layout across titles (LBA1 13×13, LBA2 7×7 for entry 1). The sprite *system* (UI vs
+Same layout across titles (LBA1 13×13, LBA2 7×7 for entry 1). The data of `SPRITES.HQR`, and of
+LBA2's `ANIM3DS.HQR`, is run-length coded: each line starts with its number of runs, and a run is a
+byte whose low six bits hold its length less one and whose top two bits say what it is, 0 for
+transparent, 1 for that many palette indices, 2 for one index repeated. `SPRIRAW.HQR` has plain
+palette indices, `Width × Height` of them. The sprite *system* (UI vs
 world "extras" vs the brick atlas) is documented in [SPRITES.md](SPRITES.md); this is just the
-bank entry's on-disk header. Raw (uncompressed) sprite variants live in LBA2's `SPRIRAW.HQR`.
+bank entry's on-disk header.
 
 ## Texture page
 
@@ -233,7 +240,7 @@ code. Runtime audio architecture (the Miles→SDL `AIL` contract) is in [AUDIO.m
 ## Music
 
 XMIDI — IFF-wrapped MIDI (`FORM…XDIR` / `XMID` magic), in `MIDI_*.HQR`. Stable across LBA1 and
-TC (and LBA2's media layer); this is why the TimeCo reimplementation ships an `xmidi.c`. The
+TC (LBA2 ships none, its music is WAV); this is why the TimeCo reimplementation ships an `xmidi.c`. The
 GPLv2 decoder situation for the media wall is noted in the architecture corpus.
 
 ## XCF / ACF cinematic
@@ -257,7 +264,7 @@ The world/cube data. Two packagings of one model:
   loaded by `SOURCES/3DEXT/LOADISLE`.
 
 Scene blobs in `SCENE.HQR` also carry the inline **Life/Track scripts** — the engine/game
-membrane (see [ENGINE_GAME_INTERFACE.md](ENGINE_GAME_INTERFACE.md)). The 223-scene index and
+membrane (see [ENGINE_GAME_INTERFACE.md](ENGINE_GAME_INTERFACE.md)). The 222-scene index and
 interior/exterior split is in [SCENES.md](SCENES.md); the LBA1↔LBA2 grid/block compatibility
 assessment is in [LBA1_PORTING_SURFACE.md](LBA1_PORTING_SURFACE.md).
 

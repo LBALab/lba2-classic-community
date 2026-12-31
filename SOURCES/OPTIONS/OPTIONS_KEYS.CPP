@@ -466,6 +466,18 @@ static void Say() {
     }
 }
 
+void MenuBindings_Cell(int *device, int *slot, int *chip) {
+    *device = s_device;
+    *slot = kActions[CursorAction()].slot;
+    *chip = s_chip;
+}
+const char *MenuBindings_SlotName(int slot) { return NameIn(ActionOfSlot(slot), 0); }
+void MenuBindings_KeyName(int device, U32 code, char *out, size_t n) {
+    char name[NAME_MAX];
+    RowName(device, code, name);
+    snprintf(out, n, "%s", name);
+}
+
 const char *MenuBindings_LegendKey(const char *key) {
     // While it waits, the legend names the one key that cancels, on the device it waits for.
     if (s_waiting)
@@ -507,7 +519,16 @@ static S32 ChipY(S32 rowY0) {
     return rowY0 + ROW_H / 2 - Ui_KeyChipHeight(CHIP_SCALE) / 2 + (Menu_Wide() ? 1 : 0);
 }
 
+static KeyHead s_heads[CHIPS + 1];
+static int s_headCount;
+int MenuBindings_Heads(const KeyHead **out) {
+    *out = s_heads;
+    return s_headCount;
+}
+
 static void DrawHead(S32 x, S32 y, MenuText head, S32 scale) {
+    const KeyHead h = {x, y, x + Ui_WordWidth(MenuText_In(head, Ui_Lang()), scale) - 1, y + 8 * scale - 1, MenuText_En(head)};
+    s_heads[s_headCount++] = h;
     Ui_Word(x, y, MenuText_In(head, Ui_Lang()), INK_CONFIG_HEAD, scale);
 }
 
@@ -599,6 +620,7 @@ static void Draw() {
     for (int chip = 0; chip < CHIPS; chip++)
         if (Ui_WordWidth(MenuText_In(ChipHead(chip), Ui_Lang()), scale) > ChipW())
             scale = 1;
+    s_headCount = 0;
     const S32 headY = wide ? ChipY(rowsY) - 3 - 8 : rowsY - headsH + 8 * (CHIP_SCALE - scale);
     for (int chip = 0; chip < CHIPS; chip++)
         DrawHead(ChipX(x1, chip), headY, ChipHead(chip), scale);

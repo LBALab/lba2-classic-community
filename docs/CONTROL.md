@@ -644,10 +644,10 @@ disturb.
 | `ui inventory <path>` | The inventory wheel + items + scene background |
 | `ui holomap <path>` | The rotating planet globe + island name strip |
 | `ui holoplan <island> <path>` | The zoomed-in planet/island view for one island index |
-| `ui dialog <text-id> <path>` | The dialogue bubble + portrait + typewriter text for that text-id |
+| `ui dialog <text-id> <path>` | The dialogue bubble + portrait + typewriter text for that text-id. Without `<path>` it captures nothing and plays as in the game, until a key turns its last page |
 | `ui menu-options <path>` | The in-game ESC menu (Volume / Language / Advanced / Controls) over the scene, shaded only in a session opened from the boot menu (below) |
 | `ui menu-advanced <path>` | The Advanced options page (movies, text, the Camera row, the More options row) |
-| `ui menu-camera <path>` | The Camera page opened from Advanced options (Outdoors, Indoors) |
+| `ui menu-camera <path>` | The Camera page opened from Advanced options (Outdoors, Indoors, and Twinsen's place while Indoors is on Auto) |
 | `ui menu-main <path>` | The boot-time main menu (Resume / New Game / Load / Options / Quit) |
 | `ui menu-main-options <path>` | Options entered from the boot main menu |
 | `ui menu-pause <path>` | The main game menu as Esc opens it in play, over the dimmed scene; the game resumes after |
@@ -1158,8 +1158,8 @@ non-deterministic base.
 3. **Canned playthroughs.** Replay a whole session as a regression fixture — the
    gameplay-regression counterpart to the existing draw-call polyrec. There are two paths:
    - *Demo playthrough (effectively achieved).* The game's built-in attract reel is a
-     21-scene scripted tour of the game's locations rooted at cube 201 and ending with
-     `LM_THE_END` at cube 218 ("The Dark Monk statue (last)") — see
+     scripted tour of 29 scenes rooted at cube 193, where the menu starts it, and ending with
+     `LM_THE_END` at cube 218 (the Dark Monk statue) — see
      [SCENES.md](SCENES.md#demo-scenes-193-221). Under `--demo` + `--fixed-dt`, any of the
      reel's entry cubes replays the same scene chain, dialogue sequence, and gameplay state
      — sequential or parallel. This covers the regression-fixture use case without an

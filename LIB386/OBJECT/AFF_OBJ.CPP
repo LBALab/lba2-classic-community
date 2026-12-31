@@ -12,6 +12,7 @@
 #include <3D/COPYMAT.H>
 #include <3D/LPROJ.H>
 #include <SVGA/CLIP.H>
+#include <POLYGON/NEARCUT.H>
 #include <POLYGON/POLY.H>
 
 #include <stdio.h>
@@ -309,6 +310,71 @@ void GetZO4(Struc_Point *dst, U16 index1, U16 index2, U16 index3, U16 index4) {
     }
 }
 
+/* A decor's polygon with a corner nearer than the near clip (POLYGON/NEARCUT.H).
+ * ProjectList marks such a corner -0x8000, -0x8000. */
+S32 Obj_NearCut = FALSE;
+static const U16 *CutPoly = NULL; // the corners of the one being drawn, or NULL
+
+static inline S32 CornerGone(U16 p) {
+    return Obj_ListProjectedPoints[p].X == -0x8000 && Obj_ListProjectedPoints[p].Y == -0x8000;
+}
+
+/* A sphere is not cut: it goes when its centre is nearer than the cut, where its
+ * radius has no bound. */
+static S32 SphereIsCut(U16 centre) {
+    return Obj_NearCut && (CornerGone(centre) || -Obj_ListRotatedPoints[centre].Z - PosZWr < NearCut);
+}
+
+static S32 PolyIsCut(const U16 *corners, S32 n) {
+    if (!Obj_NearCut)
+        return FALSE;
+    for (S32 i = 0; i < n; i++) {
+        if (CornerGone(corners[i]))
+            return TRUE;
+    }
+    return FALSE;
+}
+
+static void CutCorner(T_CUT_CORNER *c, U16 p) {
+    memset(c, 0, sizeof(*c));
+    c->X = PosXWr + Obj_ListRotatedPoints[p].X;
+    c->Y = PosYWr + Obj_ListRotatedPoints[p].Y;
+    c->Z = -PosZWr - Obj_ListRotatedPoints[p].Z;
+    c->Placed = !CornerGone(p);
+    c->XE = Obj_ListProjectedPoints[p].X;
+    c->YE = Obj_ListProjectedPoints[p].Y;
+}
+
+static S32 CutPolyFaces(const U16 *corners) {
+    T_CUT_CORNER c[3];
+    for (S32 i = 0; i < 3; i++)
+        CutCorner(&c[i], corners[i]);
+    return NearCut_Faces(&c[0], &c[1], &c[2]);
+}
+
+/* Fill_Poly for the polygon routines below: a polygon that is cut takes the
+ * texture, light and state they set, and its places from the corners. */
+static S32 Body_Fill(S32 type, S32 colour, S32 n, Struc_Point *points) {
+    if (CutPoly == NULL)
+        return Fill_Poly(type, colour, n, points);
+
+    T_CUT_CORNER c[4];
+    for (S32 i = 0; i < n; i++) {
+        CutCorner(&c[i], CutPoly[i]);
+        c[i].U = points[i].Pt_MapU;
+        c[i].V = points[i].Pt_MapV;
+        c[i].Light = points[i].Pt_Light;
+    }
+    // Pt_W counts away from the eye here and towards it in the routines below
+    return NearCut_Fill(type, colour, n, c, type >= POLY_TEXTURE_Z ? -W_NORM : 0, Fill_Poly);
+}
+
+/* A corner level with the eye has no W; only a polygon that is cut has one, and
+ * Body_Fill works its own out. */
+static inline S32 Body_W(S32 z) {
+    return z != 0 ? W_NORM / z : 0;
+}
+
 // *************
 // *** SOLID ***
 // *************
@@ -323,7 +389,7 @@ S32 Triangle_Solid(U32 typePoly, void *poly) {
     ListFillPoly[2].Pt_XE = Obj_ListProjectedPoints[poly3->P3].X;
     ListFillPoly[2].Pt_YE = Obj_ListProjectedPoints[poly3->P3].Y;
 
-    return Fill_Poly(typePoly >> 2, poly3->Couleur & 0xFF, 3, ListFillPoly);
+    return Body_Fill(typePoly >> 2, poly3->Couleur & 0xFF, 3, ListFillPoly);
 }
 
 S32 Quad_Solid(U32 typePoly, void *poly) {
@@ -339,7 +405,7 @@ S32 Quad_Solid(U32 typePoly, void *poly) {
     ListFillPoly[3].Pt_XE = Obj_ListProjectedPoints[poly4->P4].X;
     ListFillPoly[3].Pt_YE = Obj_ListProjectedPoints[poly4->P4].Y;
 
-    return Fill_Poly(typePoly >> 2, poly4->Couleur & 0xFF, 4, ListFillPoly);
+    return Body_Fill(typePoly >> 2, poly4->Couleur & 0xFF, 4, ListFillPoly);
 }
 
 // ************
@@ -360,7 +426,7 @@ S32 Triangle_Flat(U32 typePoly, void *poly) {
     U16 normal = ListLights[poly3->Normale] >> 8;
     U8 color = (poly3->Couleur + normal) & 0xFF;
 
-    return Fill_Poly(1, color, 3, ListFillPoly);
+    return Body_Fill(1, color, 3, ListFillPoly);
 }
 
 S32 Quad_Flat(U32 typePoly, void *poly) {
@@ -380,7 +446,7 @@ S32 Quad_Flat(U32 typePoly, void *poly) {
     U16 normal = ListLights[poly4->Normale] >> 8;
     U8 color = (poly4->Couleur + normal) & 0xFF;
 
-    return Fill_Poly(1, color, 4, ListFillPoly);
+    return Body_Fill(1, color, 4, ListFillPoly);
 }
 
 // ***************
@@ -401,7 +467,7 @@ S32 Triangle_Gouraud(U32 typePoly, void *poly) {
     ListFillPoly[2].Pt_YE = Obj_ListProjectedPoints[poly3->P3].Y;
     ListFillPoly[2].Pt_Light = ListLights[poly3->P3];
 
-    return Fill_Poly(typePoly >> 2, poly3->Couleur, 3, ListFillPoly);
+    return Body_Fill(typePoly >> 2, poly3->Couleur, 3, ListFillPoly);
 }
 
 S32 Quad_Gouraud(U32 typePoly, void *poly) {
@@ -421,7 +487,7 @@ S32 Quad_Gouraud(U32 typePoly, void *poly) {
     ListFillPoly[3].Pt_YE = Obj_ListProjectedPoints[poly4->P4].Y;
     ListFillPoly[3].Pt_Light = ListLights[poly4->P4];
 
-    return Fill_Poly(typePoly >> 2, poly4->Couleur & 0xFF, 4, ListFillPoly);
+    return Body_Fill(typePoly >> 2, poly4->Couleur & 0xFF, 4, ListFillPoly);
 }
 
 // *********************
@@ -448,7 +514,7 @@ S32 Triangle_Texture_Solid(U32 typePoly, void *poly) {
     RepMask = textureInfo >> 16;
     PtrMap = ObjPtrMap + (textureInfo & 0xFFFF);
 
-    return Fill_Poly(typePoly >> 2, 0, 3, ListFillPoly);
+    return Body_Fill(typePoly >> 2, 0, 3, ListFillPoly);
 }
 
 S32 Quad_Texture_Solid(U32 typePoly, void *poly) {
@@ -476,7 +542,7 @@ S32 Quad_Texture_Solid(U32 typePoly, void *poly) {
     RepMask = textureInfo >> 16;
     PtrMap = ObjPtrMap + (textureInfo & 0xFFFF);
 
-    return Fill_Poly(typePoly >> 2, 0, 4, ListFillPoly);
+    return Body_Fill(typePoly >> 2, 0, 4, ListFillPoly);
 }
 
 // ********************
@@ -505,7 +571,7 @@ S32 Triangle_Texture_Flat(U32 typePoly, void *poly) {
 
     U16 normal = ListLights[poly3->Normale] >> 8;
 
-    return Fill_Poly(typePoly >> 2, normal, 3, ListFillPoly);
+    return Body_Fill(typePoly >> 2, normal, 3, ListFillPoly);
 }
 
 S32 Quad_Texture_Flat(U32 typePoly, void *poly) {
@@ -535,7 +601,7 @@ S32 Quad_Texture_Flat(U32 typePoly, void *poly) {
 
     U16 normal = ListLights[poly4->Normale] >> 8;
 
-    return Fill_Poly(typePoly >> 2, normal, 4, ListFillPoly);
+    return Body_Fill(typePoly >> 2, normal, 4, ListFillPoly);
 }
 
 // ***********************
@@ -565,7 +631,7 @@ S32 Triangle_Texture_Gouraud(U32 typePoly, void *poly) {
     RepMask = textureInfo >> 16;
     PtrMap = ObjPtrMap + (textureInfo & 0xFFFF);
 
-    return Fill_Poly(typePoly >> 2, ListLights[poly3->P3], 3, ListFillPoly);
+    return Body_Fill(typePoly >> 2, ListLights[poly3->P3], 3, ListFillPoly);
 }
 
 // Verified
@@ -598,7 +664,7 @@ S32 Quad_Texture_Gouraud(U32 typePoly, void *poly) {
     RepMask = textureInfo >> 16;
     PtrMap = ObjPtrMap + (textureInfo & 0xFFFF);
 
-    return Fill_Poly(typePoly >> 2, RepMask, 4, ListFillPoly);
+    return Body_Fill(typePoly >> 2, RepMask, 4, ListFillPoly);
 }
 
 // ***********************
@@ -654,12 +720,12 @@ S32 Triangle_TextureZ_Solid(U32 typePoly, void *poly) {
     z3 += PosZWr;
 
     // Calculate perspective correction factors
-    ListFillPoly[0].Pt_W = W_NORM / z1;
-    ListFillPoly[1].Pt_W = W_NORM / z2;
-    ListFillPoly[2].Pt_W = W_NORM / z3;
+    ListFillPoly[0].Pt_W = Body_W(z1);
+    ListFillPoly[1].Pt_W = Body_W(z2);
+    ListFillPoly[2].Pt_W = Body_W(z3);
 
     // Call polygon fill function with perspective-corrected texture mapping
-    return Fill_Poly(typePoly, 0, 3, ListFillPoly);
+    return Body_Fill(typePoly, 0, 3, ListFillPoly);
 }
 
 S32 Quad_TextureZ_Solid(U32 typePoly, void *poly) {
@@ -687,12 +753,12 @@ S32 Quad_TextureZ_Solid(U32 typePoly, void *poly) {
     RepMask = textureInfo >> 16;
     PtrMap = ObjPtrMap + (textureInfo & 0xFFFF);
 
-    ListFillPoly[0].Pt_W = W_NORM / (Obj_ListRotatedPoints[poly4->P1].Z + PosZWr);
-    ListFillPoly[1].Pt_W = W_NORM / (Obj_ListRotatedPoints[poly4->P2].Z + PosZWr);
-    ListFillPoly[2].Pt_W = W_NORM / (Obj_ListRotatedPoints[poly4->P3].Z + PosZWr);
-    ListFillPoly[3].Pt_W = W_NORM / (Obj_ListRotatedPoints[poly4->P4].Z + PosZWr);
+    ListFillPoly[0].Pt_W = Body_W(Obj_ListRotatedPoints[poly4->P1].Z + PosZWr);
+    ListFillPoly[1].Pt_W = Body_W(Obj_ListRotatedPoints[poly4->P2].Z + PosZWr);
+    ListFillPoly[2].Pt_W = Body_W(Obj_ListRotatedPoints[poly4->P3].Z + PosZWr);
+    ListFillPoly[3].Pt_W = Body_W(Obj_ListRotatedPoints[poly4->P4].Z + PosZWr);
 
-    return Fill_Poly(typePoly >> 2, 0, 4, ListFillPoly);
+    return Body_Fill(typePoly >> 2, 0, 4, ListFillPoly);
 }
 
 // **********************
@@ -722,11 +788,11 @@ S32 Triangle_TextureZ_Flat(U32 typePoly, void *poly) {
     RepMask = textureInfo >> 16;
     PtrMap = ObjPtrMap + (textureInfo & 0xFFFF);
 
-    ListFillPoly[0].Pt_W = W_NORM / (Obj_ListRotatedPoints[poly3->P1].Z + PosZWr);
-    ListFillPoly[1].Pt_W = W_NORM / (Obj_ListRotatedPoints[poly3->P2].Z + PosZWr);
-    ListFillPoly[2].Pt_W = W_NORM / (Obj_ListRotatedPoints[poly3->P3].Z + PosZWr);
+    ListFillPoly[0].Pt_W = Body_W(Obj_ListRotatedPoints[poly3->P1].Z + PosZWr);
+    ListFillPoly[1].Pt_W = Body_W(Obj_ListRotatedPoints[poly3->P2].Z + PosZWr);
+    ListFillPoly[2].Pt_W = Body_W(Obj_ListRotatedPoints[poly3->P3].Z + PosZWr);
 
-    return Fill_Poly(typePoly >> 2, intensity, 3, ListFillPoly);
+    return Body_Fill(typePoly >> 2, intensity, 3, ListFillPoly);
 }
 
 S32 Quad_TextureZ_Flat(U32 typePoly, void *poly) {
@@ -756,12 +822,12 @@ S32 Quad_TextureZ_Flat(U32 typePoly, void *poly) {
     RepMask = textureInfo >> 16;
     PtrMap = ObjPtrMap + (textureInfo & 0xFFFF);
 
-    ListFillPoly[0].Pt_W = W_NORM / (Obj_ListRotatedPoints[poly4->P1].Z + PosZWr);
-    ListFillPoly[1].Pt_W = W_NORM / (Obj_ListRotatedPoints[poly4->P2].Z + PosZWr);
-    ListFillPoly[2].Pt_W = W_NORM / (Obj_ListRotatedPoints[poly4->P3].Z + PosZWr);
-    ListFillPoly[3].Pt_W = W_NORM / (Obj_ListRotatedPoints[poly4->P4].Z + PosZWr);
+    ListFillPoly[0].Pt_W = Body_W(Obj_ListRotatedPoints[poly4->P1].Z + PosZWr);
+    ListFillPoly[1].Pt_W = Body_W(Obj_ListRotatedPoints[poly4->P2].Z + PosZWr);
+    ListFillPoly[2].Pt_W = Body_W(Obj_ListRotatedPoints[poly4->P3].Z + PosZWr);
+    ListFillPoly[3].Pt_W = Body_W(Obj_ListRotatedPoints[poly4->P4].Z + PosZWr);
 
-    return Fill_Poly(typePoly >> 2, intensity, 4, ListFillPoly);
+    return Body_Fill(typePoly >> 2, intensity, 4, ListFillPoly);
 }
 
 // *************************
@@ -813,11 +879,11 @@ S32 Triangle_TextureZ_Gouraud(U32 typePoly, void *poly) {
     S32 z2 = Obj_ListRotatedPoints[p2].Z + PosZWr;
     S32 z3 = Obj_ListRotatedPoints[p3].Z + PosZWr;
 
-    ListFillPoly[0].Pt_W = W_NORM / z1;
-    ListFillPoly[1].Pt_W = W_NORM / z2;
-    ListFillPoly[2].Pt_W = W_NORM / z3;
+    ListFillPoly[0].Pt_W = Body_W(z1);
+    ListFillPoly[1].Pt_W = Body_W(z2);
+    ListFillPoly[2].Pt_W = Body_W(z3);
 
-    return Fill_Poly(typePoly >> 2, 0, 3, ListFillPoly);
+    return Body_Fill(typePoly >> 2, 0, 3, ListFillPoly);
 }
 
 S32 Quad_TextureZ_Gouraud(U32 typePoly, void *poly) {
@@ -864,12 +930,12 @@ S32 Quad_TextureZ_Gouraud(U32 typePoly, void *poly) {
     ListFillPoly[3].Pt_MapV = poly4->V4;
 
     // Calculate perspective correct W values (1/Z) for each vertex
-    ListFillPoly[0].Pt_W = W_NORM / (Obj_ListRotatedPoints[p1].Z + PosZWr);
-    ListFillPoly[1].Pt_W = W_NORM / (Obj_ListRotatedPoints[p2].Z + PosZWr);
-    ListFillPoly[2].Pt_W = W_NORM / (Obj_ListRotatedPoints[p3].Z + PosZWr);
-    ListFillPoly[3].Pt_W = W_NORM / (Obj_ListRotatedPoints[p4].Z + PosZWr);
+    ListFillPoly[0].Pt_W = Body_W(Obj_ListRotatedPoints[p1].Z + PosZWr);
+    ListFillPoly[1].Pt_W = Body_W(Obj_ListRotatedPoints[p2].Z + PosZWr);
+    ListFillPoly[2].Pt_W = Body_W(Obj_ListRotatedPoints[p3].Z + PosZWr);
+    ListFillPoly[3].Pt_W = Body_W(Obj_ListRotatedPoints[p4].Z + PosZWr);
 
-    return Fill_Poly(typePoly >> 2, 0, 4, ListFillPoly);
+    return Body_Fill(typePoly >> 2, 0, 4, ListFillPoly);
 }
 
 // *************************
@@ -893,7 +959,7 @@ S32 Triangle_EnvTexture_Solid(U32 typePoly, void *poly) {
 
     SetEnvMappedTriangleUvs(ListFillPoly, poly3);
 
-    return Fill_Poly(typePoly >> 2, poly3->Couleur & 0xFF, 3, ListFillPoly);
+    return Body_Fill(typePoly >> 2, poly3->Couleur & 0xFF, 3, ListFillPoly);
 }
 
 S32 Quad_EnvTexture_Solid(U32 typePoly, void *poly) {
@@ -915,7 +981,7 @@ S32 Quad_EnvTexture_Solid(U32 typePoly, void *poly) {
 
     SetEnvMappedQuadUvs(ListFillPoly, poly4);
 
-    return Fill_Poly(typePoly >> 2, poly4->Couleur & 0xFF, 4, ListFillPoly);
+    return Body_Fill(typePoly >> 2, poly4->Couleur & 0xFF, 4, ListFillPoly);
 }
 
 // ************************
@@ -940,7 +1006,7 @@ S32 Triangle_EnvTexture_Flat(U32 typePoly, void *poly) {
 
     SetEnvMappedTriangleUvs(ListFillPoly, poly3);
 
-    return Fill_Poly(typePoly >> 2, intensity, 3, ListFillPoly);
+    return Body_Fill(typePoly >> 2, intensity, 3, ListFillPoly);
 }
 
 S32 Quad_EnvTexture_Flat(U32 typePoly, void *poly) {
@@ -964,7 +1030,7 @@ S32 Quad_EnvTexture_Flat(U32 typePoly, void *poly) {
 
     SetEnvMappedQuadUvs(ListFillPoly, poly4);
 
-    return Fill_Poly(typePoly >> 2, intensity, 4, ListFillPoly);
+    return Body_Fill(typePoly >> 2, intensity, 4, ListFillPoly);
 }
 
 // ***************************
@@ -992,7 +1058,7 @@ S32 Triangle_EnvTexture_Gouraud(U32 typePoly, void *poly) {
 
     SetEnvMappedTriangleUvs(ListFillPoly, poly3);
 
-    return Fill_Poly(typePoly >> 2, 0, 3, ListFillPoly);
+    return Body_Fill(typePoly >> 2, 0, 3, ListFillPoly);
 }
 
 S32 Quad_EnvTexture_Gouraud(U32 typePoly, void *poly) {
@@ -1020,7 +1086,7 @@ S32 Quad_EnvTexture_Gouraud(U32 typePoly, void *poly) {
 
     SetEnvMappedQuadUvs(ListFillPoly, poly4);
 
-    return Fill_Poly(typePoly >> 2, 0, 4, ListFillPoly);
+    return Body_Fill(typePoly >> 2, 0, 4, ListFillPoly);
 }
 
 // ************
@@ -1169,6 +1235,9 @@ S32 Line(U32 typePoly, void *poly) {
 S32 Sphere(U32 typePoly, void *poly) {
     T_OBJ_SPHERE *sphere = (T_OBJ_SPHERE *)poly;
 
+    if (SphereIsCut(sphere->P1))
+        return 0;
+
     S32 radius = sphere->Rayon;
 
     if (TypeProj != TYPE_3D) {
@@ -1240,6 +1309,9 @@ S32 Sphere(U32 typePoly, void *poly) {
 // *********************
 S32 Sphere_Transp(U32 typePoly, void *poly) {
     T_OBJ_SPHERE *sphere = (T_OBJ_SPHERE *)poly;
+
+    if (SphereIsCut(sphere->P1))
+        return 0;
 
     S32 radius = sphere->Rayon;
 
@@ -1409,7 +1481,8 @@ void InsertTriangle(U8 type, T_POLY_HEADER *header, void **poly, U32 *polyOffset
         // @@Do_Triangle:
         STRUC_POLY3_ENV *poly3 = (STRUC_POLY3_ENV *)*poly;
 
-        if (TestVisible(poly3)) {
+        const S32 cut = PolyIsCut(&poly3->P1, 3);
+        if (cut ? CutPolyFaces(&poly3->P1) : TestVisible(poly3)) {
             U32 zFar = TestZFar3(poly3);
 
             // | ZFar | Poly Number |
@@ -1446,13 +1519,14 @@ void InsertQuad(U8 type, T_POLY_HEADER *header, void **poly, U32 *polyOffset) {
         // @@Do_Quad:
         STRUC_POLY3_ENV *poly3 = (STRUC_POLY3_ENV *)*poly;
 
-        if (TestVisible(poly3)) {
+        const S32 cut = PolyIsCut(&poly3->P1, 4);
+        if (cut ? CutPolyFaces(&poly3->P1) : TestVisible(poly3)) {
             STRUC_POLY4_LIGHT *poly4 = (STRUC_POLY4_LIGHT *)*poly;
 
             S16 zFar = TestZFar4(poly3);
 
             TYPE_PT p4 = Obj_ListProjectedPoints[poly4->P4];
-            if (p4.X != -0x8000 || p4.Y != -0x8000) {
+            if (cut || p4.X != -0x8000 || p4.Y != -0x8000) {
                 U32 polyType = (header->TypePoly << 26);
                 if (type == 2) {
                     polyType |= (0b11 << 24); // Bit quad+environment
@@ -1642,7 +1716,10 @@ S32 EntityCreation(T_BODY_HEADER *body) {
         S32 offset = info & 0xFFFFFF;
 
         void *poly = (void *)((U8 *)lBody + offset);
+        if (type < MAX_POLYS_TYPE * 4 && PolyIsCut((const U16 *)poly, (type & 1) ? 4 : 3))
+            CutPoly = (const U16 *)poly;
         Poly_Jump[type](type, poly);
+        CutPoly = NULL;
         // @@Return_Display:
     }
 
@@ -1851,9 +1928,15 @@ S32 Return_BodyDisplay(TYPE_MAT *srcMatrix, TYPE_MAT *dstMatrix, S32 alpha, S32 
     ProjectList(Obj_ListProjectedPoints, (TYPE_VT16 *)Obj_ListRotatedPoints,
                 lBody->NbPoints, -PosXWr, -PosYWr, -PosZWr);
 
+    // A corner that has no place is not in the 2D box: with one, the box says
+    // nothing about what is in the picture. It is left as it is for the caller.
+    S32 cut = FALSE;
+    for (S32 i = 0; Obj_NearCut && !cut && i < lBody->NbPoints; i++)
+        cut = CornerGone((U16)i);
+
     // Is the object visible?
-    if (ScreenXMin > ClipXMax || ScreenYMin > ClipYMax ||
-        ScreenXMax < ClipXMin || ScreenYMax < ClipYMin) {
+    if (!cut && (ScreenXMin > ClipXMax || ScreenYMin > ClipYMax ||
+                 ScreenXMax < ClipXMin || ScreenYMax < ClipYMin)) {
         return 0;
     }
 

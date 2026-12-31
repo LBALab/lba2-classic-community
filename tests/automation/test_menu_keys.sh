@@ -11,7 +11,6 @@
 #   4. Opened with a pad the page shows the pad, and its button names; Tab, or View, shows the
 #      other device. Start is Menus' and cannot be changed or cleared; Start cancels the wait. A
 #      button is bound without a keyboard, and the press that bound it does nothing else.
-#   5. Captures in the six Text languages, the frame shown the frame drawn.
 #
 # No run may trace a "problem" line.
 # Tier: big
@@ -25,19 +24,17 @@ SAVE="$REPO/tests/savegame/corpus/saves/steam_classic_2023/Anon1.LBA"
 LOG="$(user_dir)/adeline.log"
 CFG="$(user_dir)/lba2.cfg"
 OUT="$(mktemp_ext .txt)"
-trap 'rm -f "$OUT" "${out:-}"; _lib_cleanup' EXIT # and lib.sh's, which this one replaces
+trap 'rm -f "$OUT"; _lib_cleanup' EXIT # and lib.sh's, which this one replaces
 
-# play <resolution> <language> <console commands> [walk]: as test_menu_controls.sh's. KEEP=1 keeps
+# play <resolution> <language> <console commands>: as test_menu_controls.sh's. KEEP=1 keeps
 # the lba2.cfg of the run before.
 DEVICES="devices pad none; devices mouse present"
 play() {
-    local walkargs=()
-    [ -n "${4:-}" ] && walkargs=(--exec "$4")
     rm -f "$LOG"
     [ -n "${KEEP:-}" ] || rm -f "$CFG"
     timeout "$LBA2_TEST_TIMEOUT" "$LBA2_BIN" --headless --no-autosave --language "$2" \
         --resolution "$1" --vsync on ${NO_PACE[@]+"${NO_PACE[@]}"} --load "$(engine_path "$SAVE")" \
-        --exec-at 60 "menutrace 1; menu_system 1; $DEVICES; $3" ${walkargs[@]+"${walkargs[@]}"} --fixed-dt 16 --tick 400 --exit >"$OUT" 2>&1 \
+        --exec-at 60 "menutrace 1; menu_system 1; $DEVICES; $3" --fixed-dt 16 --tick 400 --exit >"$OUT" 2>&1 \
         || fail "run '$3' at $1 in $2 returned non-zero"
     ! grep -q -- '--language: invalid' "$OUT" || fail "--language $2 was refused"
     ! grep '^\[INFO\] menu: problem' "$LOG" || fail "the menu traced a problem"
@@ -161,17 +158,4 @@ play 640x480 English "$PADOPEN$(into Movement pad-a)$(press pad-a)\
 key $LSUP 1; wait 30 polls; key $LSUP 60; key $LSLEFT 60; wait 90 polls; $(press pad-start pad-a)key $RSUP 200; wait 220 polls; $(press pad-b)$PADBACK"
 want_did "a stick" "device Gamepad|wait for a button|kept|wait for a button|ask swap button|answer no (esc)"
 
-# 5. A group's page in every Text language, on the keyboard and on the pad.
-DEVICES="devices pad nintendo; devices mouse present"
-captures=0
-for spot in 640x480:EN 1920x1080:EN 640x480:FR 640x480:DE 640x480:SP 640x480:IT 640x480:PO; do
-    res=${spot%%:*} lang=${spot#*:}
-    out="$(mktemp_ext .png)"
-    play "$res" "$lang" "ui menu-options $(engine_path "$out")" "$HUB$(into "Keys and buttons" pad-b)waitfor cursor Movement; $(into Movement pad-b)"
-    grep -q 'presented_matches_rendered=1' "$OUT" || fail "the page at $res in $lang: the frame shown is not the frame drawn"
-    [ -s "$out" ] || fail "no capture of the page at $res in $lang"
-    rm -f "$out"
-    captures=$((captures + 1))
-done
-
-pass "the groups come round, keys and buttons bind, clear, swap when asked and reset a device at a time, lba2.cfg keeps them, Start stays on the game menu, each pad's names, $captures captures"
+pass "the groups come round, keys and buttons bind, clear, swap when asked and reset a device at a time, lba2.cfg keeps them, Start stays on the game menu, each pad's names"

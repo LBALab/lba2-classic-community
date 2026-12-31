@@ -519,6 +519,9 @@ the `gfx_renderer` cvar, which is what More options' Graphics row does — goes 
 (`../SOURCES/RENDER_SWITCH.CPP`): it tears down the backend, sets the
 target's surface, which remakes the window, and re-inits, falling back to
 software on any failure — the same fallback path a boot-time failure uses.
+`DisplayRenderer`, which the cvar and the menu show, is the renderer that runs in
+either case. What differs is `lba2.cfg`: a boot's fallback leaves the player's
+choice there for the next start, a runtime switch saves what it ended on.
 Either way the game loop draws the next frame whole (`Renderer_TakeRedraw`,
 asked just before `AffScene`): the scene drawn so far went with the backend
 that drew it. The switch can run inside a present, in the middle of
@@ -652,7 +655,8 @@ the GPU path declines. The present path is chosen with the lba2.cfg
 `Renderer` key (0 software, 1 OpenGL, 2 SDL3 GPU), honoured at boot, and
 switched live with the `renderer` console command or More options' Graphics
 row (`gfx_renderer`); the
-`LBA2_GPU_RENDERER=opengl|sdl3gpu` env is kept as a one-run dev override. Absent or unknown values keep the
+`LBA2_GPU_RENDERER=opengl|sdl3gpu` env is kept as a one-run dev override, which the row shows and
+lba2.cfg does not take. Absent or unknown values keep the
 software rasterizer, which is still the shipped default.
 
 Two options belong to the GPU renderers. `GpuTexFilter` (cvar

@@ -231,8 +231,10 @@ DrawnRow &Menu_Record(const char *pane, const char *label, const char *value, Ro
 //   POINT_STEP    a value's arrow: a = -1 or +1, b = row. A click is Left or Right
 //   POINT_SLIDER  a slider's row: a = setting, b = row. A drag moves the value by how far it goes; a press alone does not
 //   POINT_KEY     a legend entry: a = the UiKey it names. A click presses it. b = POINT_KEY_BACK
-//                 for the corner Back, which takes the cursor while the mouse is on it
-enum { POINT_KEY_BACK = 1 };
+//                 for the corner Back, which takes the cursor while the mouse is on it,
+//                 POINT_KEY_TAP for an entry that takes a finger's tap and not the mouse's click
+enum { POINT_KEY_BACK = 1,
+       POINT_KEY_TAP = 2 };
 enum PointKind { POINT_ROW,
                  POINT_CHIP,
                  POINT_ANSWER,
@@ -307,7 +309,7 @@ const char *Menu_Tr(const char *english);
 
 void Menu_JsonString(FILE *f, const char *s);
 
-// What the last Menu_Draw recorded, for the self test (selftest.cpp).
+// What the last Menu_Draw recorded, for the bench's self test.
 int Menu_DrawnRows(const DrawnRow **rows);
 struct MenuHelp {
     const char *where; // band, help-line, dialogue, or none

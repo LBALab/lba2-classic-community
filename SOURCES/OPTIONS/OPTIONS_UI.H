@@ -127,13 +127,14 @@ S32 Ui_Chip(S32 x, S32 y, const char *key, S32 scale, bool lit = false, int pad 
 // A colour a role gives a chip's letters (the self test finds a chip's ink by colour).
 bool Ui_IsRoleInk(U8 c);
 
-// Every chip drawn this frame with its whole name inside, for the self test: the frame's
-// box, the name, whether it is on the plain shade (its letters in INK_CONFIG_MENU) and
+// Every chip drawn this frame, for the self test (OPTIONS_SELFTEST.CPP): the frame's
+// box, the name ("" for a binding with no key), whether it is on the plain shade (its letters in INK_CONFIG_MENU) and
 // whether it is a legend's key (a binding chip is as wide as its column).
 struct ChipBox {
     S32 x0, y0, x1, y1, scale;
     bool plain, legend;
-    int pad; // the pad family whose buttons key names, 0 for a key (OPTIONS_PADICONS.H)
+    bool cut; // the name is wider than the chip
+    int pad;  // the pad family whose buttons key names, 0 for a key (OPTIONS_PADICONS.H)
     char key[32];
 };
 void Ui_BeginFrame();

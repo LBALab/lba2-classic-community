@@ -1249,6 +1249,9 @@ static void UpdatePointer() {
     HostPointer in;
     Host_Pointer(&in);
     const PointTarget *at = PointAt(in.x, in.y);
+    // Refused here and not where it is drawn: that was before this press, maybe for the other pointer.
+    if (at && at->kind == POINT_KEY && at->b == POINT_KEY_TAP && Menu_LastPointer() == POINTER_MOUSE)
+        at = NULL;
     if (g_onBack && Menu_LastPointer() == POINTER_NONE && !Menu_Closed() && !g_menuConsole) {
         // A key while on Back only brings the cursor back to its row (decided 2026-11-13); Esc
         // still goes back, as Back would have.

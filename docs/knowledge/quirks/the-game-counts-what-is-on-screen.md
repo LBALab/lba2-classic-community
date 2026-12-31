@@ -46,7 +46,7 @@ Every scene. `AffScene` clears `WAS_DRAWN` on every actor and sets it again on t
 
 No actor lost life in the same runs without the cast, a second 640x480 run killed the same actors, and every kill fell on ticks 187 to 205, when the strike lands. In Sword the extra two are guards standing outside the 640x480 frame and inside the 1920x1080 one. The Auto camera at 640x480 killed the same actors as the classic camera in all twelve, but only three of the casts were outdoors, where it acts, so that says little about it.
 
-A scan of `SCENE.HQR` (GOG data, every one of its 223 scenes parsed) found 24 tests of `LF_OBJECT_DISPLAYED` in 11 scenes. Twenty-one are on island 2, cubes 62 to 72, each an actor testing whether it is itself off screen. What those scripts then do was not decoded.
+A scan of `SCENE.HQR` (GOG data, every one of its 222 scenes parsed) found 23 tests of `LF_OBJECT_DISPLAYED` in 10 scenes. Two are in cube 43 and twenty-one on island 2, cubes 62 to 72, each an actor testing whether it is itself off screen. What those scripts then do was not decoded.
 
 # Behaviour
 

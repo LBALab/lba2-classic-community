@@ -39,6 +39,7 @@ extern S32 GfxDitherShading;
 
 #include <SVGA/SCREEN.H>
 #include <SYSTEM/KEYBOARD_KEYS.H>
+#include <SYSTEM/MOUSE.H>
 #include "FOLLOWCAM.H"
 #include "FOLLOWCAM_CFG.H"  /* the *_DEFAULT tunables, read and written by the cfg below */
 #include "FOLLOWCAM_MATH.H" /* FollowCamIsoStep: one frame of the interior follow */
@@ -220,6 +221,7 @@ void CheckSavePcx() {
 
         BackupScreen(FALSE);
         CopyScreen(Log, Screen);
+        Canvas_PutInto(Screen); // painted over the frame, so not in Log
 
         GetNumPcxSave();
 
@@ -427,10 +429,16 @@ void GamePaused(U32 flags) {
     }
 
     if (flags & PAUSE_MESSAGE) {
-        ColorFont(LBAWHITE);
-        Font(5, ClipWindowYMax - 33, "Pause");
+        if (Canvas_ScalesUi()) {
+            S32 x = 0, y = ClipWindowYMax + 1;
+            Canvas_FromScreen(&x, &y);
+            DrawHudText(5, y - 1 - 33, "Pause", LBAWHITE, -1);
+        } else {
+            ColorFont(LBAWHITE);
+            Font(5, ClipWindowYMax - 33, "Pause");
 
-        BoxMovingAdd(5, ClipWindowYMax - 33, 100, ClipWindowYMax);
+            BoxMovingAdd(5, ClipWindowYMax - 33, 100, ClipWindowYMax);
+        }
         BoxBlit();
     }
 
@@ -1589,9 +1597,14 @@ restartloop:
                 RestoreTimer();
             }
 
-            if (Input & I_RETURN) /* recentre sur perso */
+            /* The interior follow looks toward a corner: the key gives the middle back, over
+             * the follow's glide. The view is on him already, so there is nothing to recentre. */
+            if ((Input & I_RETURN) AND FollowCamIsoToMiddle())
+                InitWaitNoInput(I_RETURN);
+            else if (Input & I_RETURN) /* recentre sur perso */
             {
-                if (!CameraZone /* si pas camera forcée */
+                if ((!CameraZone /* si pas camera forcée */
+                         OR FollowCamCanRelease())
                         AND !CinemaMode) {
                     SaveTimer();
 
@@ -1601,13 +1614,13 @@ restartloop:
                     StartYCube = ((ListObjet[NumObjFollow].Obj.Y + SIZE_BRICK_Y) / SIZE_BRICK_Y);
                     StartZCube = (ListObjet[NumObjFollow].Obj.Z + Z0) / SIZE_BRICK_XZ;
 
-                    CameraCenter(1);
-                    FirstTime = AFF_ALL_FLIP;
-
-                    /* Re-sync follow camera state so it continues
-                     * smoothly from the reset position. */
+                    /* With the Auto camera on, its own state is re-synced
+                     * as well, so it continues from the reset position. */
                     if (FollowCamera)
-                        FollowCamResetToView();
+                        FollowCamCenterView(TRUE);
+                    else
+                        CameraCenter(1);
+                    FirstTime = AFF_ALL_FLIP;
 
                     RestoreTimer();
 
@@ -1702,11 +1715,17 @@ restartloop:
                    (I_JOY) is deliberately excluded: it is held state the throttle is correct to
                    skip, and forcing a step on every walk change would defeat the frame-rate fix.
 
+                 - NewCube != -1: a cube change asked for above, as ResetCinemaMode does when the
+                   player skips an automatic scene. The object loop below ends such a frame before
+                   it is drawn (`if (NewCube != -1) goto startloop`). Without a step the frame
+                   reaches AffScene, whose tail spends the FlagFade meant for the new cube on
+                   fading the old one back in (#425).
+
                Promotes a would-skip frame to a single step; a no-op when a step already runs or
                nothing is pending, so the throttle and its --fixed-dt 16 byte-for-byte guarantee are
                otherwise untouched. */
             nSimSteps = Timer_ForceStepIfPending(nSimSteps,
-                                                 (InventoryAction >= 0) || (FirstTime == AFF_ALL_FLIP) || (((Input ^ LastInput) & I_ACTION_EDGE) != 0),
+                                                 (InventoryAction >= 0) || (FirstTime == AFF_ALL_FLIP) || (((Input ^ LastInput) & I_ACTION_EDGE) != 0) || (NewCube != -1),
                                                  TimerRefHR, FixedTimestep, &simBaseRef, &nextLastSim);
             LastSimRefHR = nextLastSim;
             if (nSimSteps <= 0) {
@@ -1769,6 +1788,7 @@ restartloop:
 
         CameraZone = FALSE;
         FollowCamInShotBox = FALSE; /* like CameraZone, re-established by this frame's zone check */
+        FollowCamNearShotBox = FALSE;
 
         GereAmbiance();
         CheckNextMusic();
@@ -1970,10 +1990,18 @@ restartloop:
         if (CinemaMode OR !FollowCamera)
             FollowCamForgetLoan();
 
+        /* The mouse's Center camera button, while a shot holds the view.
+         * GereExtKeys reads it otherwise, and is not called then. */
+        if (CameraZone AND FlagMouseCamera AND(Click & 4) AND FollowCamCanRelease()) {
+            FollowCamCenterView(FALSE);
+            FirstTime = AFF_ALL_FLIP;
+        }
+
         if (!CameraZone) {
             if (!CinemaMode) {
                 // AlphaCam (touches '+' et '-' *)
                 GereExtKeys(MyKey);
+                FollowCamIsoStick();
 
                 if (Input & I_CAMERA) {
                     SaveTimer();
@@ -2011,8 +2039,8 @@ restartloop:
 
         FollowCamTrace();
 
-        /* A blend into or out of a scripted shot moves the view whether or not
-         * anything else does, so the terrain is drawn again on every frame of
+        /* A blend (a scripted shot's, or Center camera's) moves the view whether
+         * or not anything else does, so the terrain is drawn again on every frame of
          * it. */
         if (FollowCamBlending()) {
             FirstTime = AFF_ALL_FLIP;
@@ -2930,7 +2958,7 @@ int Lba2Main(int argc, char *argv[]) {
             if (!SaveLoadTestMode && !Control_IsActive()) {
                 // pour Windows car ca prend du temps a scaner le CD
                 GetResPath(tmpFilePath, ADELINE_MAX_PATH, SCREEN_HQR_NAME);
-                Image_LoadCentered(tmpFilePath, Log, PCR_CDROM);
+                Image_LoadFitted(tmpFilePath, Log, PCR_CDROM, PictureSize);
                 BoxStaticFullflip();
 
                 // premiere fois
