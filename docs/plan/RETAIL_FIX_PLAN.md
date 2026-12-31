@@ -89,6 +89,7 @@ booting anything.
 | `RetailFixRunningJump` | `fix_running_jump` | TRUTHY | 1 | 0..1 | 0 | yes | retail fix: permanent (#746, added later) |
 | `RetailFixStairWall` | `fix_stair_wall` | TRUTHY | 1 | 0..1 | 0 | yes | retail fix: permanent (#818, added later) |
 | `RetailFixOutdoorCorner` | `fix_outdoor_corner` | TRUTHY | 1 | 0..1 | 0 | yes | retail fix: permanent (#745, added later) |
+| `RetailFixScriptOrders` | `fix_script_orders` | TRUTHY | 1 | 0..1 | 0 | yes | retail fix: permanent (#1057, added later) |
 | `RetailFixes` | `fix_retail` | OR_DEFAULT | 1 | 0..2 | 0 | yes | master: permanent |
 
 - cfg keys follow the cfg's CamelCase and cvars the console's prefix_snake, as every other row

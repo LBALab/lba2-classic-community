@@ -7,6 +7,7 @@
 #include <SYSTEM/LE.H>
 #include <SYSTEM/LOG.H> // lifetrace
 #include "AMBIANCE.H"
+#include "LIFEOPERANDS.H"
 #include "RETAILSCRIPT.H" /* the 1997 data's script slips, under their retail fixes */
 
 U8 *PtrPrg;
@@ -972,7 +973,12 @@ void DoLife(U8 numobj) {
 
                 switch (oldmove) {
                 case MOVE_WAGON:
-                    ptrobj->WorkFlags &= ~(MANUAL_INTER_FRAME);
+                    // Retail fix (#1057): the flag is the ordered object's, not the
+                    // one's whose script this is
+                    if (RetailFix_On(RETAIL_FIX_SCRIPT_ORDERS))
+                        ptrobjt->WorkFlags &= ~(MANUAL_INTER_FRAME);
+                    else
+                        ptrobj->WorkFlags &= ~(MANUAL_INTER_FRAME);
 
                 case MOVE_CIRCLE:
                 case MOVE_CIRCLE2:
@@ -1003,8 +1009,14 @@ void DoLife(U8 numobj) {
                 if (obj == NUM_PERSO AND ProtectActif AND ptrobjt->Move != MOVE_MANUAL) {
                     ToggleSortProtection();
                 }
-            } else
-                PtrPrg++;
+            } else {
+                const U8 move = *PtrPrg++;
+
+                // Retail fix (#1057): a move that names an object or a point has a byte
+                // more, which the original goes on at as if it were an instruction
+                if (RetailFix_On(RETAIL_FIX_SCRIPT_ORDERS))
+                    PtrPrg += LifeOperands_AfterMove(move);
+            }
         } break;
 
             //---------------------------------------------------------------------------
@@ -1872,6 +1884,8 @@ void DoLife(U8 numobj) {
                 PtrPrg += 2;
                 RestoreTimer();
                 AffScene(AFF_ALL_FLIP);
+            } else if (RetailFix_On(RETAIL_FIX_SCRIPT_ORDERS)) {
+                PtrPrg += 2; // Retail fix (#1057): the question's text number, as below
             }
             break;
 
@@ -1893,6 +1907,8 @@ void DoLife(U8 numobj) {
                     AffScene(AFF_ALL_FLIP);
                 }
                 PtrPrg += 2;
+            } else if (RetailFix_On(RETAIL_FIX_SCRIPT_ORDERS)) {
+                PtrPrg += 3; // the object and the text number
             }
             break;
 

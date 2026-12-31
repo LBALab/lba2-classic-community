@@ -4,7 +4,7 @@
 /* See RETAILFIX.H. */
 
 S32 RetailFixes = RETAIL_FIXES_YES;
-static S32 RetailFixOn[RETAIL_FIX_COUNT] = {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1};
+static S32 RetailFixOn[RETAIL_FIX_COUNT] = {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1};
 
 static void RetailFix_FixChanged(S32 value);
 
@@ -106,6 +106,15 @@ static const T_SETTING RetailFixSettings[] = {
     {"RetailFixOutdoorCorner", NULL, "fix_outdoor_corner", &RetailFixOn[RETAIL_FIX_OUTDOOR_CORNER], SETTING_TRUTHY,
      1, 0, 1, NULL, NULL, RetailFix_FixChanged, NULL,
      "Retail fix: outdoors, Twinsen catches on the corners of walls, cliffs and decor instead of sliding past",
+     SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
+    /* #1057. Three slips of the life-script interpreter (GERELIFE.CPP):
+       SET_DIR_OBJ to a dead object steps over the move and not its operand, and
+       clears a wagon's flag on the wrong object; ASK_CHOICE and ASK_CHOICE_OBJ
+       in a demo leave their operands to be read as instructions. Added after the
+       header carried every row. */
+    {"RetailFixScriptOrders", NULL, "fix_script_orders", &RetailFixOn[RETAIL_FIX_SCRIPT_ORDERS], SETTING_TRUTHY,
+     1, 0, 1, NULL, NULL, RetailFix_FixChanged, NULL,
+     "Retail fix: a script that orders a dead character to follow someone goes on from the wrong place",
      SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
     {"RetailFixes", NULL, "fix_retail", &RetailFixes, SETTING_OR_DEFAULT, RETAIL_FIXES_YES, RETAIL_FIXES_NO,
      RETAIL_FIXES_CUSTOM, NULL, NULL, NULL, NULL,
