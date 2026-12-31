@@ -8,8 +8,9 @@ extern "C" {
 #endif
 
 //──────────────────────────────────────────────────────────────────────────
-extern void SavePCX(char *filename, void *screen,
-                    S32 xres, S32 yres, void *ptrpalette);
+/* TRUE when the whole picture is on disk. */
+extern S32 SavePCX(char *filename, void *screen,
+                   S32 xres, S32 yres, void *ptrpalette);
 
 //──────────────────────────────────────────────────────────────────────────
 #ifdef __cplusplus

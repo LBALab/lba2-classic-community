@@ -297,10 +297,8 @@ static inline void Settings_MarkSetThisRun(T_SETTING_SOURCE *source) {
  * source to decide, which is why a row without one still gets the old answer
  * rather than a worse one.
  *
- * Left alone deliberately: a value from the game data's config is returned as it
- * stands. Not writing it back is the fix for an install's settings becoming the
- * player's, and it is a change to what the file ends up holding rather than to
- * this arithmetic. */
+ * A value from the game data's config is returned as it stands: whether to write
+ * it at all is Settings_WriteConfig's question, not this one's. */
 static inline S32 Settings_ValueToPersistFrom(S32 live, S32 stored, S32 forced, T_SETTING_SOURCE source) {
     if (forced < 0)
         return live; /* no flag touched it */
@@ -344,11 +342,17 @@ static inline S32 Settings_DescribeRecorded(const T_SETTING *table, S32 count, c
     return 1;
 }
 
-/* Apply the cfg to every row that names a key, clamped. */
+/* Apply the cfg to every row that names a key, clamped, and note the rows the
+ * game data's config gave. */
 extern void Settings_ReadConfig(const T_SETTING *table, S32 count);
 
-/* Persist every row that names a key, in table order. A row a replay has
- * borrowed persists the value it is to be given back, not the borrowed one. */
+/* Persist every row that names a key, in table order, into the player's own file,
+ * open on its own. A row a replay has borrowed persists the value it is to be given
+ * back, not the borrowed one.
+ *
+ * A row the game data's config gave is left out while it still holds that value and
+ * the player's file does not name it: an install's setting is real for the run and
+ * is not the player's, and written it would outlive the install. */
 extern void Settings_WriteConfig(const T_SETTING *table, S32 count);
 
 /* A default that changed after a release had written the old one into players'

@@ -62,9 +62,9 @@ run() { # run <user-dir> [extra args...] -> boot output on stdout
     ctl --user-dir "$u" --fixed-dt 16 --tick 2 --exit "$@" 2>&1
 }
 
-value_of() { # value_of <file> <key>
+value_of() { # value_of <file> <key>, without the comment after it (a key's name)
     grep -aE "^[[:space:]]*$2[[:space:]]*:" "$1" | head -1 |
-        sed -E "s/^[^:]*:[[:space:]]*//; s/[[:space:]]*$//" | tr -d '\r'
+        sed -E "s/^[^:]*:[[:space:]]*//; s/;.*$//; s/[[:space:]]*$//" | tr -d '\r'
 }
 
 release_line() { # release_line <boot output>

@@ -154,8 +154,8 @@ static void setup_texture_filler(U32 startY, U32 nbLines,
     Fill_MapV_LeftSlope = 0;
     Fill_MapU_XSlope = 0x10000; /* 1 texel per pixel in U */
     Fill_MapV_XSlope = 0x10000; /* 1 texel per pixel in V */
-    /* Flat non-ZBuf variants read PtrCLUTGouraud; Fill_Color.Num = 0 (color
-     * offset) is already set by setup_filler_common with color=0. */
+    /* Flat non-ZBuf variants read PtrCLUTGouraud at the light's row
+     * (init_flat_light). */
     PtrCLUTGouraud = g_test_clut;
 }
 
@@ -177,15 +177,25 @@ static void setup_tex_ck_filler(U32 startY, U32 nbLines,
     init_chromakey_texture();
 }
 
+/* What Jmp_TextureFlat gives its filler: the light << 8, the row of the CLUT.
+ * Each row holds other colours, so a filler that takes another one shows. */
+static void init_flat_light(void) {
+    for (int i = 0; i < TEST_CLUT_SIZE; i++)
+        g_test_clut[i] = (U8)(i ^ (i >> 8));
+    Fill_Color.Num = 5 << 8;
+}
+
 static void setup_tex_flat_filler(U32 startY, U32 nbLines,
                                   U32 xmin_fp, U32 xmax_fp) {
     setup_texture_filler(startY, nbLines, xmin_fp, xmax_fp);
+    init_flat_light();
 }
 
 static void setup_tex_flat_ck_filler(U32 startY, U32 nbLines,
                                      U32 xmin_fp, U32 xmax_fp) {
     setup_texture_filler(startY, nbLines, xmin_fp, xmax_fp);
     init_chromakey_texture();
+    init_flat_light();
 }
 
 static void setup_tex_fog_filler(U32 startY, U32 nbLines,
@@ -233,6 +243,39 @@ static void setup_tex_ck_fog_zbuf_filler(U32 startY, U32 nbLines,
     setup_tex_zbuf_filler(startY, nbLines, xmin_fp, xmax_fp);
     init_chromakey_texture();
     init_fog_palette();
+}
+
+/* U's fraction and the depth step as one 32-bit number, with a carry in from
+ * the depth's low byte and one out into the texture's column. These slopes make
+ * the step 0xFFFFFFFF, so with the carry in it is 2^32 and the carry out is
+ * always set. The random tests are unlikely to draw it. */
+static void set_full_carry_slopes(void) {
+    Fill_MapU_XSlope = 131071;
+    Fill_ZBuf_XSlope = -12;
+}
+
+static void setup_tex_zbuf_carry_filler(U32 startY, U32 nbLines,
+                                        U32 xmin_fp, U32 xmax_fp) {
+    setup_tex_zbuf_filler(startY, nbLines, xmin_fp, xmax_fp);
+    set_full_carry_slopes();
+}
+
+static void setup_tex_ck_zbuf_carry_filler(U32 startY, U32 nbLines,
+                                           U32 xmin_fp, U32 xmax_fp) {
+    setup_tex_ck_zbuf_filler(startY, nbLines, xmin_fp, xmax_fp);
+    set_full_carry_slopes();
+}
+
+static void setup_tex_fog_zbuf_carry_filler(U32 startY, U32 nbLines,
+                                            U32 xmin_fp, U32 xmax_fp) {
+    setup_tex_fog_zbuf_filler(startY, nbLines, xmin_fp, xmax_fp);
+    set_full_carry_slopes();
+}
+
+static void setup_tex_ck_fog_zbuf_carry_filler(U32 startY, U32 nbLines,
+                                               U32 xmin_fp, U32 xmax_fp) {
+    setup_tex_ck_fog_zbuf_filler(startY, nbLines, xmin_fp, xmax_fp);
+    set_full_carry_slopes();
 }
 
 /* ══════════════════════════════════════════════════════════════════
@@ -500,24 +543,32 @@ DEFINE_TEX_EQUIV_ZB(tex_flat_zbuf, Filler_TextureFlatZBuf,
                     setup_tex_zbuf_filler)
 DEFINE_TEX_RANDOM_ZB(tex_flat_zbuf, Filler_TextureFlatZBuf,
                      setup_tex_zbuf_filler, 0xF2BF1008)
+DEFINE_TEX_EQUIV_ZB(tex_flat_zbuf_carry, Filler_TextureFlatZBuf,
+                    setup_tex_zbuf_carry_filler)
 
 /* ── Filler_TextureFlatChromaKeyZBuf ───────────────────────────── */
 DEFINE_TEX_EQUIV_ZB(tex_flat_ck_zbuf, Filler_TextureFlatChromaKeyZBuf,
                     setup_tex_ck_zbuf_filler)
 DEFINE_TEX_RANDOM_ZB(tex_flat_ck_zbuf, Filler_TextureFlatChromaKeyZBuf,
                      setup_tex_ck_zbuf_filler, 0xFC2B1009)
+DEFINE_TEX_EQUIV_ZB(tex_flat_ck_zbuf_carry, Filler_TextureFlatChromaKeyZBuf,
+                    setup_tex_ck_zbuf_carry_filler)
 
 /* ── Filler_TextureFogZBuf ─────────────────────────────────────── */
 DEFINE_TEX_EQUIV_ZB(tex_fog_zbuf, Filler_TextureFogZBuf,
                     setup_tex_fog_zbuf_filler)
 DEFINE_TEX_RANDOM_ZB(tex_fog_zbuf, Filler_TextureFogZBuf,
                      setup_tex_fog_zbuf_filler, 0xF0B0100A)
+DEFINE_TEX_EQUIV_ZB(tex_fog_zbuf_carry, Filler_TextureFogZBuf,
+                    setup_tex_fog_zbuf_carry_filler)
 
 /* ── Filler_TextureChromaKeyFogZBuf ────────────────────────────── */
 DEFINE_TEX_EQUIV_ZB(tex_ck_fog_zbuf, Filler_TextureChromaKeyFogZBuf,
                     setup_tex_ck_fog_zbuf_filler)
 DEFINE_TEX_RANDOM_ZB(tex_ck_fog_zbuf, Filler_TextureChromaKeyFogZBuf,
                      setup_tex_ck_fog_zbuf_filler, 0xCFB0100B)
+DEFINE_TEX_EQUIV_ZB(tex_ck_fog_zbuf_carry, Filler_TextureChromaKeyFogZBuf,
+                    setup_tex_ck_fog_zbuf_carry_filler)
 
 /* ══════════════════════════════════════════════════════════════════
  *  NZW variants (No Z Write — compare framebuf + zbuf)
@@ -539,24 +590,32 @@ DEFINE_TEX_EQUIV_ZB(tex_flat_nzw, Filler_TextureFlatNZW,
                     setup_tex_zbuf_filler)
 DEFINE_TEX_RANDOM_ZB(tex_flat_nzw, Filler_TextureFlatNZW,
                      setup_tex_zbuf_filler, 0xF20D100E)
+DEFINE_TEX_EQUIV_ZB(tex_flat_nzw_carry, Filler_TextureFlatNZW,
+                    setup_tex_zbuf_carry_filler)
 
 /* ── Filler_TextureFlatChromaKeyNZW ────────────────────────────── */
 DEFINE_TEX_EQUIV_ZB(tex_flat_ck_nzw, Filler_TextureFlatChromaKeyNZW,
                     setup_tex_ck_zbuf_filler)
 DEFINE_TEX_RANDOM_ZB(tex_flat_ck_nzw, Filler_TextureFlatChromaKeyNZW,
                      setup_tex_ck_zbuf_filler, 0xFC2D100F)
+DEFINE_TEX_EQUIV_ZB(tex_flat_ck_nzw_carry, Filler_TextureFlatChromaKeyNZW,
+                    setup_tex_ck_zbuf_carry_filler)
 
 /* ── Filler_TextureFogNZW ──────────────────────────────────────── */
 DEFINE_TEX_EQUIV_ZB(tex_fog_nzw, Filler_TextureFogNZW,
                     setup_tex_fog_zbuf_filler)
 DEFINE_TEX_RANDOM_ZB(tex_fog_nzw, Filler_TextureFogNZW,
                      setup_tex_fog_zbuf_filler, 0xF02D1010)
+DEFINE_TEX_EQUIV_ZB(tex_fog_nzw_carry, Filler_TextureFogNZW,
+                    setup_tex_fog_zbuf_carry_filler)
 
 /* ── Filler_TextureChromaKeyFogNZW ─────────────────────────────── */
 DEFINE_TEX_EQUIV_ZB(tex_ck_fog_nzw, Filler_TextureChromaKeyFogNZW,
                     setup_tex_ck_fog_zbuf_filler)
 DEFINE_TEX_RANDOM_ZB(tex_ck_fog_nzw, Filler_TextureChromaKeyFogNZW,
                      setup_tex_ck_fog_zbuf_filler, 0xCF2D1011)
+DEFINE_TEX_EQUIV_ZB(tex_ck_fog_nzw_carry, Filler_TextureChromaKeyFogNZW,
+                    setup_tex_ck_fog_zbuf_carry_filler)
 
 /* ══════════════════════════════════════════════════════════════════ */
 
@@ -589,30 +648,38 @@ int main(void) {
     RUN_TEST(test_asm_random_tex_zbuf);
     RUN_TEST(test_asm_equiv_tex_flat_zbuf);
     RUN_TEST(test_asm_random_tex_flat_zbuf);
+    RUN_TEST(test_asm_equiv_tex_flat_zbuf_carry);
     RUN_TEST(test_asm_equiv_tex_fog_zbuf);
     RUN_TEST(test_asm_random_tex_fog_zbuf);
+    RUN_TEST(test_asm_equiv_tex_fog_zbuf_carry);
 
     /* NZW variants (non-ChromaKey first) */
     RUN_TEST(test_asm_equiv_tex_nzw);
     RUN_TEST(test_asm_random_tex_nzw);
     RUN_TEST(test_asm_equiv_tex_flat_nzw);
     RUN_TEST(test_asm_random_tex_flat_nzw);
+    RUN_TEST(test_asm_equiv_tex_flat_nzw_carry);
     RUN_TEST(test_asm_equiv_tex_fog_nzw);
     RUN_TEST(test_asm_random_tex_fog_nzw);
+    RUN_TEST(test_asm_equiv_tex_fog_nzw_carry);
 
     /* ChromaKey + ZBuf/NZW variants (CPP has known bugs — run last) */
     RUN_TEST(test_asm_equiv_tex_ck_zbuf);
     RUN_TEST(test_asm_random_tex_ck_zbuf);
     RUN_TEST(test_asm_equiv_tex_flat_ck_zbuf);
     RUN_TEST(test_asm_random_tex_flat_ck_zbuf);
+    RUN_TEST(test_asm_equiv_tex_flat_ck_zbuf_carry);
     RUN_TEST(test_asm_equiv_tex_ck_fog_zbuf);
     RUN_TEST(test_asm_random_tex_ck_fog_zbuf);
+    RUN_TEST(test_asm_equiv_tex_ck_fog_zbuf_carry);
     RUN_TEST(test_asm_equiv_tex_ck_nzw);
     RUN_TEST(test_asm_random_tex_ck_nzw);
     RUN_TEST(test_asm_equiv_tex_flat_ck_nzw);
     RUN_TEST(test_asm_random_tex_flat_ck_nzw);
+    RUN_TEST(test_asm_equiv_tex_flat_ck_nzw_carry);
     RUN_TEST(test_asm_equiv_tex_ck_fog_nzw);
     RUN_TEST(test_asm_random_tex_ck_fog_nzw);
+    RUN_TEST(test_asm_equiv_tex_ck_fog_nzw_carry);
 
     TEST_SUMMARY();
     return test_failures != 0;

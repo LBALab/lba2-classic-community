@@ -178,9 +178,11 @@ Layout as written by `SaveContexte()` (SAVEGAME.CPP ~706). All offsets below are
 
 The full `SaveContexte` / `LoadContexte` continues with patches, extras, zones, incrust, flows, camera, and more. See SAVEGAME.CPP lines 706–1076 (save) and 1080–1548 (load).
 
+After the camera come the cutscene bars: `CinemaMode`, the four values of their slide, and the clip window's top and bottom rows (`ClipWindowYMin`, `ClipWindowYMax`). The rows are those of the save's own render height: 0 and 479 without bars at 640×480, 40 and 439 with them in. The load keeps the top and takes the bottom from it at the current height, so a save made at one resolution shows both bars, and the full view without them, at another (`tests/automation/test_cinema_load.sh`).
+
 ## ListVarGame – inventory and quest flags
 
-`ListVarGame` holds 256 S16 values. Indices 0–39 map to inventory flags; others are quest/scenario state. Values: `0` = don't have; `1` = have (flag); `1–65535` = quantity for stackable items.
+`ListVarGame` holds 256 S16 values. Indices 0–39 map to inventory flags; others are quest/scenario state. Values: `0` = don't have; `1` = have (flag); `1–32767` = quantity for stackable items.
 
 | Index | Constant | Item |
 |-------|----------|------|
@@ -224,11 +226,11 @@ The full `SaveContexte` / `LoadContexte` continues with patches, extras, zones, 
 | 37 | FLAG_CLEF_BOURGMESTRE | Franco Burgermaster's key |
 | 38 | FLAG_NOTE_BOURGMESTRE | Franco Burgermaster's notes |
 | 39 | FLAG_PROTECTION | Protective spell |
-| 40 | FLAG_SCAPHANDRE | (Space suit – scenario var) |
-| 79 | FLAG_CELEBRATION | Celebration crystal |
+| 40 | FLAG_SCAPHANDRE | Scripts: how far the story with Zoé has got in Twinsen's house (cube 0). The engine uses the number only as a `Weapon`, the space suit's laser |
+| 79 | FLAG_CELEBRATION | Celebration Island has changed: 0 no, 1 set in cube 93, 2 once its scene in cube 95 has played |
 | 94 | FLAG_DINO_VOYAGE | Dino-Fly travel |
 | 251 | FLAG_CLOVER | Clover leaves |
-| 252 | FLAG_VEHICULE_PRIS | Vehicle taken |
+| 252 | FLAG_VEHICULE_PRIS | Vehicle taken; no shipped script or engine code uses it |
 | 253 | FLAG_CHAPTER | Chapter |
 | 254 | FLAG_PLANETE_ESMER | Planet Esmer |
 
@@ -299,6 +301,8 @@ else if (!flagload) InitLoadedGame(); else LoadFile3dObjects();
 ```
 
 So **`flagload == 0`** (falsy → **`InitLoadedGame()`**) is the **usual** full load path; **`LOADGAME_ERR_CONTEXT`** means the file could not be read whole (issues #62 and #947), and the scene then starts as if walked into; **non-zero positive `flagload`** skips **`InitLoadedGame`** and uses **`LoadFile3dObjects()`** only (extended state was already reconciled inside `LoadContexte`). **`LoadGameOldVersion`** returns **`TRUE`** (non-zero), so it always takes the **`LoadFile3dObjects()`** branch after the minimal restore.
+
+**`InitLoadedObjs`**, which **`InitLoadedGame()`** ends with, finds each object's files, body and animation again. It brings the animation up to the clock, then puts the object back where it was, so what the animation moved it by in between is lost. A clover leaf's way back (**`RestartValidePos`**, [SOURCES/VALIDPOS.CPP](../SOURCES/VALIDPOS.CPP)) goes through it too, on a clock later by all the time since the snapshot, and so does a scene `scene_keep` kept. That moves the height a bat flies at for good. With `fix_flight_height` the animations go on from where they were, after a load as well.
 
 ### Version mismatch and `LoadGameOldVersion`
 
@@ -424,7 +428,7 @@ A complete save format doc enables console commands such as:
 
 ## Tooling (`save_probe` / `save_decompress` / `--save-load-test`)
 
-- **[scripts/save_probe.py](../scripts/save_probe.py)** — Header, optional **LZSS** decompression via **`save_decompress`**, `NbObjets` at game-context offset **1478**, heuristic **`obj3d_abi`** (32 vs 64) using **`NbPatches`**, strict patch-blob fit, and extras count bound (reports **`ambiguous`** when neither stride wins clearly — use **`--obj3d-abi 32|64`** to force). Also walks the full `LoadContexte` field sequence (objects → patches → extras → zones → incrust → flows → flow-dots) under each ABI hypothesis using the engine's actual `MAX_` constants and emits **`predicted_abi`** + **`predicted_outcome`** (`ok` / `ctxerr_at_<field>` / `corrupt`). The forward-simulator is what disambiguates most "ambiguous" cases the score-based heuristic flagged; both signals are kept side-by-side for traceability. Environment **`LBA2_SAVE_PROBE_ABI=32|64`** applies when **`--obj3d-abi auto`** (CLI overrides env). **`--json-lines`** prints **NDJSON** (includes **`version_byte_hex`**, **`dump_lines`** as a string array when **`--dump`**). **`num_version` < 34** sets **`layout_warning`**. Flags: **`--dump`**, **`--json-lines`**, **`--compare`**, **`--recursive`**, **`--summary`** (counts on stderr, safe with **`--json-lines`**). Set **`LBA2_SAVE_DECOMPRESS`** to the helper if it is not found under `build/tools/` or `out/build/*/tools/` (or **`PATH`**).
+- **[scripts/save_probe.py](../scripts/save_probe.py)** — Header, optional **LZSS** decompression via **`save_decompress`**, `NbObjets` at game-context offset **1478**, heuristic **`obj3d_abi`** (32 vs 64) using **`NbPatches`**, strict patch-blob fit, and extras count bound (reports **`ambiguous`** when neither stride wins clearly — use **`--obj3d-abi 32|64`** to force). Also walks the full `LoadContexte` field sequence (objects → patches → extras → zones → incrust → flows → flow-dots) under each ABI hypothesis using the engine's actual `MAX_` constants and emits **`predicted_abi`** + **`predicted_outcome`** (`ok` / `ctxerr_at_<field>` / `corrupt`). The forward-simulator is what disambiguates most "ambiguous" cases the score-based heuristic flagged; both signals are kept side-by-side for traceability. Environment **`LBA2_SAVE_PROBE_ABI=32|64`** applies when **`--obj3d-abi auto`** (CLI overrides env). **`--json-lines`** prints **NDJSON** (includes **`version_byte_hex`**, **`dump_lines`** as a string array when **`--dump`**). **`num_version` < 34** sets **`layout_warning`**. Flags: **`--dump`**, **`--json-lines`**, **`--compare`**, **`--recursive`**, **`--summary`** (counts on stderr, safe with **`--json-lines`**), **`--predictions FILE`** (compares **`predicted_abi`** and **`predicted_outcome`** of the given saves with the ones pinned in **`FILE`**, or writes them with **`--update`**; CI runs it over [the bundled saves](../tests/savegame/corpus/README.md#pinned-predictions-runs-in-ci)). Set **`LBA2_SAVE_DECOMPRESS`** to the helper if it is not found under `build/tools/` or `out/build/*/tools/` (or **`PATH`**).
 - **`save_decompress`** (CMake target) — stdin = compressed tail, argv\[1\] = decompressed byte count, stdout = raw payload. Uses **`ExpandLZ(..., MinBloc=2)`** from [LIB386/SYSTEM/LZ.CPP](../LIB386/SYSTEM/LZ.CPP). Build: `cmake --build <dir> --target save_decompress` (option **`LBA2_BUILD_SAVE_TOOLS`**, default ON).
 - **[scripts/save_probe_lz_selftest.py](../scripts/save_probe_lz_selftest.py)** — Golden LZ vectors aligned with [tests/SYSTEM/test_lz.cpp](../tests/SYSTEM/test_lz.cpp). **`make save-probe-lz-selftest`** configures with **`LBA2_BUILD_SAVE_TOOLS=ON`**, builds **`save_decompress`**, runs the script.
 - **`lba2cc --save-load-test <path>`** — single-shot load harness. Boots the engine to the menu (skips logos in this mode), replicates the "Load Game" path on the given save (`InitGame(-1)` + `ChangeCube()`), prints `SAVE_LOAD_TEST: stage=<name> …` lines to stdout, and exits. Useful when investigating any save-loading bug — much faster iteration than navigating to the menu manually. Requires retail game data (use `--game-dir` or `LBA2_GAME_DIR`). Layer-3 driver scripts in [tests/savegame/corpus/](../tests/savegame/corpus/) wrap this for full-corpus regression matrices.

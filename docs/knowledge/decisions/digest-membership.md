@@ -15,6 +15,9 @@ sources:
   - id: control-h
     resource: ../../../SOURCES/CONTROL.H
     title: CONTROL.H, the class constants and their comment
+  - id: control-cpp
+    resource: ../../../SOURCES/CONTROL.CPP
+    title: CONTROL.CPP, the camera's state in the header
   - id: review
     resource: ../../plan/RECORDER_OBSERVER_REVIEW.md
     title: The recorder as an observer, "The digest needs a stated membership rule"
@@ -39,6 +42,8 @@ For every field the digest touches, exactly one of these is true, and the class 
 
 The five globals are class 2, not class 3: they reach the simulation, so the file carries them as `state.` header lines and the replay installs them all or nothing, on the borrow-and-return the binding tables already use. `DIGEST_LOOSE` is a diagnosis, not a destination: a field there wants carrying.[^plan]
 
+What the camera remembers across a load is carried the same way without being hashed at all: the angles it decides are `DIGEST_SAVED`, and a load restores them, but the first frame drawn after it moves them by what the camera still held from before (`state.camera`).[^control-cpp]
+
 Neither carrying the five nor repairing a class-3 field into class 2 moves `CONTROL_DIGEST_VERSION`, because the set of hashed fields did not change, and neither moves `REC_VERSION`, because the lines only add. An unknown digest version above the build's is refused by name; every known lower one is reproduced exactly, since fields are appended and never interleaved.[^plan]
 
 # Non-goals
@@ -50,4 +55,5 @@ Neither carrying the five nor repairing a class-3 field into class 2 moves `CONT
 
 [^plan]: [docs/plan/DIGEST_MEMBERSHIP.md](../../plan/DIGEST_MEMBERSHIP.md), "The classes", "The five globals are class 2" and "The versioning decision".
 [^control-h]: [SOURCES/CONTROL.H](../../../SOURCES/CONTROL.H), the `DIGEST_` constants and the comment above them.
+[^control-cpp]: [SOURCES/CONTROL.CPP](../../../SOURCES/CONTROL.CPP), `camera_slot` and the comment above `CAMERA_KEY`.
 [^review]: [docs/plan/RECORDER_OBSERVER_REVIEW.md](../../plan/RECORDER_OBSERVER_REVIEW.md), "The digest needs a stated membership rule".

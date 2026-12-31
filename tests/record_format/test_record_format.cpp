@@ -428,6 +428,64 @@ void CheckShortBuffersAreRefused() {
     CHECK(RecFmt_ChunkTailOk(buf, REC_CHUNK_TAIL - 1, 4) == 0, "or checked in one");
 }
 
+/* A list known by position: what comes back is the values the line has, and how many. */
+void CheckListRoundTrip() {
+    const S32 src[5] = {0, -1, 2147483647, -2147483647 - 1, 42};
+    S32 dst[8];
+    char line[128];
+
+    CHECK(RecFmt_WriteList(line, sizeof line, src, 5, "state.camera=") == 1, "a list that fits must be written");
+    CHECK(std::strcmp(line, "state.camera=0,-1,2147483647,-2147483648,42\n") == 0, "as one line: %s", line);
+
+    std::memset(dst, 0x55, sizeof dst);
+    CHECK(RecFmt_ReadList(line, "state.camera=", dst, 8) == 5, "a reader that knows more values gets the five there are");
+    CHECK(std::memcmp(src, dst, sizeof src) == 0, "unchanged");
+    CHECK(dst[5] == 0x55555555, "and the sixth is left alone");
+
+    std::memset(dst, 0x55, sizeof dst);
+    CHECK(RecFmt_ReadList(line, "state.camera=", dst, 3) == 3, "a reader that knows fewer takes its own");
+    CHECK(dst[2] == 2147483647 && dst[3] == 0x55555555, "and no more");
+
+    CHECK(RecFmt_WriteList(line, 20, src, 5, "state.camera=") == 0, "a list that does not fit is refused");
+    CHECK(RecFmt_WriteList(line, sizeof line, src, 0, "state.camera=") == 0, "and so is an empty one");
+}
+
+/* The camera's line, full of the longest numbers there are: it is read back whole by a reader of
+   RECFMT_LINE_MAX characters, and that is all it has room for. */
+void CheckCameraLineFits() {
+    S32 src[RECFMT_CAMERA_MAX + 1], dst[RECFMT_CAMERA_MAX];
+    char line[RECFMT_LINE_MAX];
+    int i;
+
+    for (i = 0; i <= RECFMT_CAMERA_MAX; i++)
+        src[i] = -2147483647 - 1;
+
+    CHECK(RecFmt_WriteList(line, sizeof line, src, RECFMT_CAMERA_MAX, "state.camera=") == 1,
+          "%d of the longest numbers must fit a header line", RECFMT_CAMERA_MAX);
+    CHECK(std::strlen(line) < sizeof line && line[std::strlen(line) - 1] == '\n', "with its newline");
+    std::memset(dst, 0, sizeof dst);
+    CHECK(RecFmt_ReadList(line, "state.camera=", dst, RECFMT_CAMERA_MAX) == RECFMT_CAMERA_MAX, "and read back");
+    CHECK(std::memcmp(src, dst, sizeof dst) == 0, "unchanged");
+
+    CHECK(RecFmt_WriteList(line, sizeof line, src, RECFMT_CAMERA_MAX + 1, "state.camera=") == 0,
+          "one more has no room, and is refused rather than cut");
+}
+
+/* The lines behind it are numbers too, so a list that is cut or damaged must not be made
+   whole out of them. */
+void CheckBrokenListIsRefused() {
+    S32 dst[4];
+
+    CHECK(RecFmt_ReadList("state.fade=0\nstate.camera=1,2\n7,8\n", "state.camera=", dst, 4) == 2,
+          "the list ends with its line");
+    CHECK(RecFmt_ReadList("state.camera=1,\n7,8\n", "state.camera=", dst, 4) == 0, "a value missing at the end");
+    CHECK(RecFmt_ReadList("state.camera=1,,3\n", "state.camera=", dst, 4) == 0, "a value missing in the middle");
+    CHECK(RecFmt_ReadList("state.camera=\n7\n", "state.camera=", dst, 4) == 0, "no values at all");
+    CHECK(RecFmt_ReadList("state.camera=1,x\n", "state.camera=", dst, 4) == 0, "something that is not a number");
+    CHECK(RecFmt_ReadList("state.camera=1 2\n", "state.camera=", dst, 4) == 0, "or not a list");
+    CHECK(RecFmt_ReadList("state.fade=0\n", "state.camera=", dst, 4) == 0, "and a file from before the line");
+}
+
 } // namespace
 
 int main() {
@@ -449,6 +507,9 @@ int main() {
     CheckShiftedTailIsRefused();
     CheckTailIsFoundFromTheEnd();
     CheckShortBuffersAreRefused();
+    CheckListRoundTrip();
+    CheckCameraLineFits();
+    CheckBrokenListIsRefused();
 
     if (fails == 0) {
         std::printf("test_record_format: all checks passed\n");

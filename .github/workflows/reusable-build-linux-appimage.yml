@@ -58,8 +58,11 @@ jobs:
       # CMake build are both incremental, so a second attempt costs seconds,
       # and appimagetool's own internal retries are already exhausted by then.
       - name: Make AppImage
+        # The container has no git when Code Checkout runs, so the checkout is an
+        # archive with no .git, and the build cannot find its commit by itself.
         env:
           LBA2_UPDATE_CHANNEL: ${{ inputs.update-channel }}
+          LBA2_BUILD_COMMIT: ${{ github.sha }}
         run: |
           for attempt in 1 2 3; do
             # Start each attempt from a clean AppDir: a run that died inside
@@ -83,6 +86,17 @@ jobs:
           HDR="build/LIB386/PLATFORM/SDL3/GPU/sdl3gpu_shader_formats.h"
           if ! grep -q "SDL3GPU_SHADERFORMAT_SPIRV_AVAILABLE 1" "$HDR"; then
             echo "expected SPIRV_AVAILABLE 1 in $HDR:" >&2
+            cat "$HDR" >&2
+            exit 1
+          fi
+      # A log or crash report names its source by this commit alone, and a build
+      # without it is otherwise green.
+      - name: Verify the commit is stamped
+        run: |
+          HDR="build/VERSION_GENERATED.h"
+          WANT="$(echo "$GITHUB_SHA" | cut -c1-12)"
+          if ! grep -q "LBA2_COMMIT_STRING \"$WANT\"" "$HDR"; then
+            echo "expected commit $WANT in $HDR:" >&2
             cat "$HDR" >&2
             exit 1
           fi

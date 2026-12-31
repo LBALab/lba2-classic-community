@@ -1,5 +1,5 @@
 #include "OPTIONS_MORE.H"
-#include "OPTIONS_CANVAS.H"
+#include "../UI_CANVAS.H"
 
 #include "OPTIONS_PIECES.H"
 #include "OPTIONS_HOST.H"

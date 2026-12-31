@@ -28,13 +28,10 @@ A `vargame` read names the index when the game names it, so `vargame 30` can say
 # Decision
 
 - **Append, never splice, never reorder.** New information goes after the value. `vargame[30] = 1 (diploma)` is the worked example: the name is at the end, where an existing match still finds the identifier and the value.[^console-doc]
-- **The format is owned by a pure formatter.** `Console_FormatVarGameLine` and `Console_FormatStatusIslandLine_FromState` in CONSOLE_STATE.CPP build the line from values, with no engine state behind them, so a host test can pin the exact string.[^console-state-cpp]
+- **A reply claims no more than has happened.** `screenshot` answers when the picture is asked for, and it is taken when the game's loop next comes round, so the reply ends in `(queued)` and `Screenshot saved: <path>` is the line that says the file is there. One that is not written is reported as `Error: Failed to save screenshot to <path>`, followed by ` (<why>)` when it was never taken, and fails a harness run.[^console-doc]
+- **The format is owned by a pure formatter.** `Console_FormatVarGameLine`, `Console_FormatScreenshotLine` and `Console_FormatStatusIslandLine_FromState` in CONSOLE_STATE.CPP build the line from values, with no engine state behind them, so a host test can pin the exact string.[^console-state-cpp]
 - **A host test pins each contract line.** `tests/console/test_console_state.cpp` asserts the formats, so a change to a matched line fails in CI rather than in a driver.[^state-test]
 - **Test a changed line against a real client as well.** The unit test says the string is what the author meant; only a driver says it is what the callers parse.
-
-# Where it is broken today
-
-`screenshot` prints its path when the capture is requested, and the capture runs at the end of a frame. An engine inside a loop that never completes a frame answers with the success line and writes nothing, which breaks the contract in the direction that matters most: a parsed line asserting something that did not happen. Filed as #669, open. Until it is fixed, a caller that needs the file checks for the file.
 
 # Non-goals
 
@@ -42,6 +39,6 @@ A `vargame` read names the index when the game names it, so `vargame 30` can say
 - **Reformatting for readability.** A line that reads awkwardly to a person stays as it is once something parses it.
 - **Quoting in the tokenizer.** Output contracts are about what comes out; the tokenizer's lack of quoting is a separate constraint on what goes in, and is left as it is.
 
-[^console-doc]: [docs/CONSOLE.md](../../CONSOLE.md), the `vargame` row of the command table.
+[^console-doc]: [docs/CONSOLE.md](../../CONSOLE.md), the `vargame` and `screenshot` rows of the command table.
 [^console-state-cpp]: [SOURCES/CONSOLE/CONSOLE_STATE.CPP](../../../SOURCES/CONSOLE/CONSOLE_STATE.CPP).
 [^state-test]: [tests/console/test_console_state.cpp](../../../tests/console/test_console_state.cpp).

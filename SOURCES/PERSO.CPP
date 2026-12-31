@@ -8,7 +8,7 @@
 extern S32 GfxDitherShading;
 #include "IMAGE_LOAD.H"
 
-#include "BUILD_INFO.h" /* LBA2_VERSION_STRING (for --version flag) */
+#include "BUILD_INFO.h" /* LBA2_VERSION_STRING, LBA2_PRODUCT_NAME, LBA2_DESKTOP_ID */
 #include "INITADEL.H"
 #include "DIRECTORIES.H"
 #include "DISTRIB.H"
@@ -38,6 +38,7 @@ extern S32 GfxDitherShading;
 
 #include <SVGA/SCREEN.H>
 #include <SYSTEM/KEYBOARD_KEYS.H>
+#include <SYSTEM/MOUSE.H>
 #include "FOLLOWCAM.H"
 #include "FOLLOWCAM_CFG.H"  /* the *_DEFAULT tunables, read and written by the cfg below */
 #include "FOLLOWCAM_MATH.H" /* FollowCamIsoStep: one frame of the interior follow */
@@ -198,9 +199,19 @@ void GetNumPcxSave() {
     }
 }
 
+/* Writes F9's picture to NamePcxSave and returns what to show over the game, two texts of
+   one length so that either covers the other. */
+static const char *SaveShootPcx(void *screen, U8 *pal) {
+    if (SavePCX(NamePcxSave, screen, ModeDesiredX, ModeDesiredY, pal))
+        return "Saving Screen into";
+    LogPrintf("Error: Failed to save screenshot to %s\n", NamePcxSave);
+    return "Could not write to";
+}
+
 void CheckSavePcx() {
     if (Key == K_F9) {
         S32 saveflagfade;
+        const char *said;
 
         SaveTimer();
         MemoClipWindow();
@@ -208,6 +219,7 @@ void CheckSavePcx() {
 
         BackupScreen(FALSE);
         CopyScreen(Log, Screen);
+        Canvas_PutInto(Screen); // painted over the frame, so not in Log
 
         GetNumPcxSave();
 
@@ -218,7 +230,7 @@ void CheckSavePcx() {
         CoulText(LBAWHITE, 0);
         GraphPrintf(TRUE, 50, 0, "Saving Screen into %s", NamePcxSave);
 
-        SavePCX(NamePcxSave, Screen, ModeDesiredX, ModeDesiredY, PtrPal);
+        said = SaveShootPcx(Screen, PtrPal);
 
         WaitNoInput();
 
@@ -241,7 +253,7 @@ void CheckSavePcx() {
         FixeCinemaMode(FALSE);
 
         FlagFade = saveflagfade;
-        GraphPrintf(FALSE, 50, 0, "Saving Screen into %s", NamePcxSave);
+        GraphPrintf(FALSE, 50, 0, "%s %s", said, NamePcxSave);
         BoxBlit();
         RestoreTimer();
     }
@@ -257,10 +269,10 @@ void CheckSaveLogPcx(U8 *pal) {
         snprintf(PCXFilename, sizeof(PCXFilename), "LBA%05d.PCX", NumPcxSave);
         GetShootPath(NamePcxSave, ADELINE_MAX_PATH, PCXFilename);
 
-        SavePCX(NamePcxSave, Log, ModeDesiredX, ModeDesiredY, pal);
+        const char *said = SaveShootPcx(Log, pal);
 
         CoulText(LBAWHITE, 0);
-        GraphPrintf(TRUE, 50, 0, "Saving Screen into %s", NamePcxSave);
+        GraphPrintf(TRUE, 50, 0, "%s %s", said, NamePcxSave);
 
         WaitNoInput();
 
@@ -415,10 +427,16 @@ void GamePaused(U32 flags) {
     }
 
     if (flags & PAUSE_MESSAGE) {
-        ColorFont(LBAWHITE);
-        Font(5, ClipWindowYMax - 33, "Pause");
+        if (Canvas_ScalesUi()) {
+            S32 x = 0, y = ClipWindowYMax + 1;
+            Canvas_FromScreen(&x, &y);
+            DrawHudText(5, y - 1 - 33, "Pause", LBAWHITE, -1);
+        } else {
+            ColorFont(LBAWHITE);
+            Font(5, ClipWindowYMax - 33, "Pause");
 
-        BoxMovingAdd(5, ClipWindowYMax - 33, 100, ClipWindowYMax);
+            BoxMovingAdd(5, ClipWindowYMax - 33, 100, ClipWindowYMax);
+        }
         BoxBlit();
     }
 
@@ -478,6 +496,10 @@ U8 WaitNoKey35 = FALSE;
 
 /*──────────────────────────────────────────────────────────────────────────*/
 
+static S32 SpellKeyHeld(U32 key) {
+    return CheckKey(key) AND !ConsoleHoldsKey(key);
+}
+
 // True if the keyboard (DefKeys) OR gamepad (GamepadKeys) binding for input
 // slot n is held. The four spell/gadget slots (32-35) sit outside the Input
 // bitfield (INPUT_TABLE_SLOTS == 32, and a 1<<i mask can't reach them), so both
@@ -485,8 +507,8 @@ U8 WaitNoKey35 = FALSE;
 // pad's D-pad bindings actually cast, now that the D-pad is its own input
 // source rather than an alias of the left stick (issue #360).
 static S32 SpellKeyDown(S32 n) {
-    return CheckKey(DefKeys[n].Key1) OR CheckKey(DefKeys[n].Key2)
-        OR CheckKey(GamepadKeys[n].Key1) OR CheckKey(GamepadKeys[n].Key2);
+    return SpellKeyHeld(DefKeys[n].Key1) OR SpellKeyHeld(DefKeys[n].Key2)
+        OR SpellKeyHeld(GamepadKeys[n].Key1) OR SpellKeyHeld(GamepadKeys[n].Key2);
 }
 
 /*──────────────────────────────────────────────────────────────────────────*/
@@ -903,14 +925,7 @@ restartloop:
            palette-index overlay, so the write composes it over the offscreen
            target (Control_ScreenshotTo) and the capture still shows the frame
            the player sees. */
-        {
-            char shotPath[ADELINE_MAX_PATH];
-            int is_png = 0;
-            if (Console_HasPendingScreenshot(shotPath, sizeof(shotPath), &is_png) && is_png) {
-                Control_ScreenshotTo(shotPath);
-                Console_ClearPendingScreenshot();
-            }
-        }
+        Control_TakePendingScreenshot();
 
         /*-------------------------------------------------------------------------*/
         /* gestion clavier */ /* game */
@@ -1580,9 +1595,14 @@ restartloop:
                 RestoreTimer();
             }
 
-            if (Input & I_RETURN) /* recentre sur perso */
+            /* The interior follow looks toward a corner: the key gives the middle back, over
+             * the follow's glide. The view is on him already, so there is nothing to recentre. */
+            if ((Input & I_RETURN) AND FollowCamIsoToMiddle())
+                InitWaitNoInput(I_RETURN);
+            else if (Input & I_RETURN) /* recentre sur perso */
             {
-                if (!CameraZone /* si pas camera forcée */
+                if ((!CameraZone /* si pas camera forcée */
+                         OR FollowCamCanRelease())
                         AND !CinemaMode) {
                     SaveTimer();
 
@@ -1592,13 +1612,13 @@ restartloop:
                     StartYCube = ((ListObjet[NumObjFollow].Obj.Y + SIZE_BRICK_Y) / SIZE_BRICK_Y);
                     StartZCube = (ListObjet[NumObjFollow].Obj.Z + Z0) / SIZE_BRICK_XZ;
 
-                    CameraCenter(1);
-                    FirstTime = AFF_ALL_FLIP;
-
-                    /* Re-sync follow camera state so it continues
-                     * smoothly from the reset position. */
+                    /* With the Auto camera on, its own state is re-synced
+                     * as well, so it continues from the reset position. */
                     if (FollowCamera)
-                        FollowCamResetToView();
+                        FollowCamCenterView(TRUE);
+                    else
+                        CameraCenter(1);
+                    FirstTime = AFF_ALL_FLIP;
 
                     RestoreTimer();
 
@@ -1693,11 +1713,17 @@ restartloop:
                    (I_JOY) is deliberately excluded: it is held state the throttle is correct to
                    skip, and forcing a step on every walk change would defeat the frame-rate fix.
 
+                 - NewCube != -1: a cube change asked for above, as ResetCinemaMode does when the
+                   player skips an automatic scene. The object loop below ends such a frame before
+                   it is drawn (`if (NewCube != -1) goto startloop`). Without a step the frame
+                   reaches AffScene, whose tail spends the FlagFade meant for the new cube on
+                   fading the old one back in (#425).
+
                Promotes a would-skip frame to a single step; a no-op when a step already runs or
                nothing is pending, so the throttle and its --fixed-dt 16 byte-for-byte guarantee are
                otherwise untouched. */
             nSimSteps = Timer_ForceStepIfPending(nSimSteps,
-                                                 (InventoryAction >= 0) || (FirstTime == AFF_ALL_FLIP) || (((Input ^ LastInput) & I_ACTION_EDGE) != 0),
+                                                 (InventoryAction >= 0) || (FirstTime == AFF_ALL_FLIP) || (((Input ^ LastInput) & I_ACTION_EDGE) != 0) || (NewCube != -1),
                                                  TimerRefHR, FixedTimestep, &simBaseRef, &nextLastSim);
             LastSimRefHR = nextLastSim;
             if (nSimSteps <= 0) {
@@ -1760,6 +1786,7 @@ restartloop:
 
         CameraZone = FALSE;
         FollowCamInShotBox = FALSE; /* like CameraZone, re-established by this frame's zone check */
+        FollowCamNearShotBox = FALSE;
 
         GereAmbiance();
         CheckNextMusic();
@@ -1961,10 +1988,18 @@ restartloop:
         if (CinemaMode OR !FollowCamera)
             FollowCamForgetLoan();
 
+        /* The mouse's Center camera button, while a shot holds the view.
+         * GereExtKeys reads it otherwise, and is not called then. */
+        if (CameraZone AND FlagMouseCamera AND(Click & 4) AND FollowCamCanRelease()) {
+            FollowCamCenterView(FALSE);
+            FirstTime = AFF_ALL_FLIP;
+        }
+
         if (!CameraZone) {
             if (!CinemaMode) {
                 // AlphaCam (touches '+' et '-' *)
                 GereExtKeys(MyKey);
+                FollowCamIsoStick();
 
                 if (Input & I_CAMERA) {
                     SaveTimer();
@@ -2002,8 +2037,8 @@ restartloop:
 
         FollowCamTrace();
 
-        /* A blend into or out of a scripted shot moves the view whether or not
-         * anything else does, so the terrain is drawn again on every frame of
+        /* A blend (a scripted shot's, or Center camera's) moves the view whether
+         * or not anything else does, so the terrain is drawn again on every frame of
          * it. */
         if (FollowCamBlending()) {
             FirstTime = AFF_ALL_FLIP;
@@ -2425,6 +2460,8 @@ int Lba2Main(int argc, char *argv[]) {
     MemoMemory = AvailableMem();       // memory at start
     MemoDosMemory = DosAvailableMem(); // Dos memory at start
 #endif
+
+    g_platform.system.set_app_metadata(LBA2_PRODUCT_NAME, LBA2_VERSION_STRING, LBA2_DESKTOP_ID);
 
     /* Filesystem services are needed before the game-data discovery pass. */
     if (!g_platform.system.init()) {
@@ -2906,7 +2943,7 @@ int Lba2Main(int argc, char *argv[]) {
             if (!SaveLoadTestMode && !Control_IsActive()) {
                 // pour Windows car ca prend du temps a scaner le CD
                 GetResPath(tmpFilePath, ADELINE_MAX_PATH, SCREEN_HQR_NAME);
-                Image_LoadCentered(tmpFilePath, Log, PCR_CDROM);
+                Image_LoadFitted(tmpFilePath, Log, PCR_CDROM, PictureSize);
                 BoxStaticFullflip();
 
                 // premiere fois
@@ -3292,6 +3329,10 @@ int Lba2Main(int argc, char *argv[]) {
         }
         if (Control_UnfiredExecAt() > 0) {
             TheEnd(PROGRAM_FAIL, "control: a command from the command line never ran");
+            return 1;
+        }
+        if (Control_ScreenshotsMissing() > 0) {
+            TheEnd(PROGRAM_FAIL, "control: a screenshot was not written");
             return 1;
         }
         TheEnd(PROGRAM_OK, "");

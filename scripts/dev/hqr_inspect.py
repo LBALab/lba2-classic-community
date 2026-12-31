@@ -40,9 +40,7 @@ def decompress_entry(data, off, size, csize, method):
         return data[off + 10 : off + 10 + size]
     return expand_lz(data[off + 10 : off + 10 + csize], size, method + 1)
 
-def entries(path):
-    with open(path, "rb") as f:
-        data = f.read()
+def entries_of(data):
     (first,) = struct.unpack_from("<I", data, 0)
     n = first // 4
     out = []
@@ -53,7 +51,30 @@ def entries(path):
             continue
         size, csize, method = struct.unpack_from("<IIh", data, off)
         out.append((i, off, size, csize, method))
-    return out, data
+    return out
+
+def entries(path):
+    with open(path, "rb") as f:
+        data = f.read()
+    return entries_of(data), data
+
+def replace_entry(data, index, payload):
+    """A copy of the archive with one entry's content replaced, stored (method 0).
+
+    The other entries keep their bytes, compressed or not. The slots of the entries
+    behind it, and the last slot, which holds the end of the file, move with it."""
+    _, off, size, csize, method = entries_of(data)[index]
+    if size is None:
+        raise ValueError(f"entry {index} is empty")
+    end = off + 10 + (csize if method else size)
+    entry = struct.pack("<IIh", len(payload), len(payload), 0) + payload
+    out = bytearray(data[:off] + entry + data[end:])
+    (first,) = struct.unpack_from("<I", data, 0)
+    for slot in range(0, first, 4):
+        (at,) = struct.unpack_from("<I", data, slot)
+        if at > off:
+            struct.pack_into("<I", out, slot, at + len(out) - len(data))
+    return bytes(out)
 
 def main():
     ap = argparse.ArgumentParser()

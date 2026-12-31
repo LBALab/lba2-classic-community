@@ -13,9 +13,13 @@
  * the folder it hands the engine comes from mktemp: on the build's own drive,
  * spelt with forward slashes. This runs in ctest -L host_quick, Windows PR job
  * included.
+ *
+ * GetSavePath is here for its answer, the name a save is written under: a path cut
+ * on the way names another file, which the load menu then does not list.
  */
 
 #include <SYSTEM/ADELINE_TYPES.H>
+#include <SYSTEM/FILES.H>
 #include <SYSTEM/LIMITS.H>
 
 #include "DIRECTORIES.H"
@@ -32,6 +36,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <string>
 #include <sys/stat.h>
 
 static int g_failures = 0;
@@ -67,6 +72,8 @@ static bool make_temp_dir(char *out, size_t out_sz) {
     return false;
 }
 
+static int mkdir_portable(const char *p) { return _mkdir(p); }
+static int rmdir_portable(const char *p) { return _rmdir(p); }
 static int chdir_portable(const char *p) { return _chdir(p); }
 static char *getcwd_portable(char *buf, size_t sz) { return _getcwd(buf, (int)sz); }
 
@@ -90,6 +97,8 @@ static bool make_temp_dir(char *out, size_t out_sz) {
     return mkdtemp(out) != NULL;
 }
 
+static int mkdir_portable(const char *p) { return mkdir(p, 0755); }
+static int rmdir_portable(const char *p) { return rmdir(p); }
 static int chdir_portable(const char *p) { return chdir(p); }
 static char *getcwd_portable(char *buf, size_t sz) { return getcwd(buf, sz); }
 
@@ -107,6 +116,59 @@ static void volume_root_of(const char *path, char *out, size_t out_sz) {
 #else
 #define SEP "/"
 #endif
+
+/* The longest path Windows opens, MAX_PATH less its terminator, and the longest user
+   folder that leaves room in it for `save` and a name. Windows makes no folder longer
+   than 247. */
+static const size_t LONGEST_FILE = 259;
+static const size_t LONG_USER_DIR = 240; /* its trailing separator included */
+
+/* A save in a folder as deep as Windows goes: the path GetSavePath answers is whole, and
+   the file is there under that name. */
+static void check_save_in_a_long_folder(const char *root) {
+    const std::string game = std::string(root) + SEP "game" SEP;
+    const std::string marker = game + Directories_GetResMarker();
+    const std::string user = std::string(root) + SEP + std::string(LONG_USER_DIR - 2 - strlen(root), 'u') + SEP;
+    const std::string save = user + "save" SEP;
+    const std::string name = std::string(LONGEST_FILE - save.size() - 4, 's') + ".lba";
+    const std::string want = save + name;
+    check(user.size() == LONG_USER_DIR && want.size() == LONGEST_FILE, "the long save path is not the length it is meant to be");
+
+    /* Folders by the system's own call, so what is under test is the path alone. */
+    mkdir_portable(game.c_str());
+    mkdir_portable(user.c_str());
+    mkdir_portable(save.c_str());
+    FILE *f = fopen(marker.c_str(), "wb");
+    if (f != NULL) {
+        fclose(f);
+    }
+    if (!is_dir(user.c_str()) || f == NULL) {
+        check(false, "could not make the long folders to test in");
+        return;
+    }
+
+    char got[ADELINE_MAX_PATH] = "";
+    InitDirectories(user.c_str(), game.c_str(), user.c_str(), "", 0);
+    GetSavePath(got, sizeof got, name.c_str());
+    if (want != got) {
+        printf("FAIL: the path of a save, %u characters, came back as %u: %s\n",
+               (unsigned)want.size(), (unsigned)strlen(got), got);
+        g_failures++;
+    }
+    f = fopen(got, "wb");
+    check(f != NULL, "could not write a save at the path GetSavePath gave");
+    if (f != NULL) {
+        fclose(f);
+    }
+    check(ExistsFileOrDir(want.c_str()) != 0, "the save is not in the folder under its own name");
+    EndDirectories();
+
+    remove(got);
+    remove(marker.c_str());
+    rmdir_portable(save.c_str());
+    rmdir_portable(user.c_str());
+    rmdir_portable(game.c_str());
+}
 
 int main(void) {
     char root[ADELINE_MAX_PATH];
@@ -140,6 +202,8 @@ int main(void) {
     }
     check(AddDirIfNot(taken) == 0, "AddDirIfNot claimed a file was a directory");
 
+    check_save_in_a_long_folder(root);
+
     /* The case the fixture cannot reach here. From the root of the volume the
        folder is going on, the first component of its absolute path resolves to a
        directory that cannot be created, and a create has to get past that to the
@@ -159,7 +223,7 @@ int main(void) {
     check(chdir_portable(here) == 0, "could not move back out of the volume root");
 
     if (g_failures == 0) {
-        printf("OK: directory creation, from a fresh folder and from the volume root\n");
+        printf("OK: directory creation, from a fresh folder and from the volume root, and a save in a long folder\n");
     }
     return (g_failures == 0) ? 0 : 1;
 }

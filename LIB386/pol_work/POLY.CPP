@@ -174,6 +174,8 @@ S32 Fill_Poly_GpuOnly(S32 Type_Poly, S32 Color_Poly, S32 Nb_Points,
 }
 
 U8 Fill_GroundTiles = 0;
+const Struc_Point *Fill_GroundWhole = NULL;
+U8 Fill_SeeThrough = 0;
 
 void Fill_Poly_Set3DPass(S32 open) {
     Fill_Flag_3DPass = open ? 1 : 0;
@@ -1523,11 +1525,11 @@ S32 Calc_TextureZGouraudLeftSlopeFPU(U32 fillType, S32 diffX, S32 diffY, Struc_P
     S32 lightA = PtA->Pt_Light & 0xFFFF;
     S32 lightB = PtB->Pt_Light & 0xFFFF;
 
-    S32 gouraudB = (lightB << 8) + 0x8000;
-    S32 gouraudA = (lightA + 0x80) << 8;
-    S32 diffLight = gouraudA - gouraudB;
+    S32 gouraudA = (lightA << 8) + 0x8000;
+    S32 gouraudB = (lightB + 0x80) << 8;
+    S32 diffLight = gouraudB - gouraudA;
 
-    Fill_CurGouraudMin = gouraudB;
+    Fill_CurGouraudMin = gouraudA;
 
     volatile POLY_REAL inv_dY = (POLY_REAL)1.0 / (POLY_REAL)diffY;
 

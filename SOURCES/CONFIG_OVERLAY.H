@@ -28,10 +28,18 @@
  * the file keeps the old value. The same limit as a command-line flag's run-only
  * setting (Settings_ValueToPersist).
  *
+ * A key the game data's config gave is not in the file at all, and its writer leaves
+ * it out (Settings_WriteConfig). A capture has to hear of it all the same, or a
+ * command moving it to or from that value would not be seen to: the writer passes it
+ * by ConfigOverlay_LeaveOut. And whether it is still the game data's is asked of the
+ * value from before the command (ConfigOverlay_Lasting), as the file is.
+ *
  * The core here names no engine state, so tests/config_overlay drives it alone.
  */
 
-#define CONFIG_OVERLAY_MAX_KEYS 64 /* settings autoexec.cfg can hold back */
+/* Settings autoexec.cfg can hold back: both binding tables whole, 145 lines, and as
+   many settings beside them as a file is likely to hold. */
+#define CONFIG_OVERLAY_MAX_KEYS 256
 /* Keys one full config write holds: about 240 in 2026-12 (144 bindings and the
    settings tables), so twice that. Past it, CaptureOverflowed says so. */
 #define CONFIG_OVERLAY_MAX_CAPTURE 512
@@ -49,6 +57,15 @@ T_DEFFILE_WRITE ConfigOverlay_Filter(const char *ident, const char *string, cons
    render before a command, 1 the render after. */
 void ConfigOverlay_CaptureBegin(int which);
 void ConfigOverlay_CaptureEnd(void);
+
+/* Leave `ident` out of the write: it is the game data's, not the player's. A capture
+   records `string` for it, marked as not in the file. */
+void ConfigOverlay_LeaveOut(const char *ident, const char *string);
+
+/* The value `ident` has without autoexec.cfg: the one from before the command while
+   it stands at the one the command set, else `string`. During a capture always
+   `string`, since that compares what the key holds. */
+const char *ConfigOverlay_Lasting(const char *ident, const char *string);
 
 /* Drop writes while a command from autoexec.cfg executes. */
 void ConfigOverlay_Suppress(int on);

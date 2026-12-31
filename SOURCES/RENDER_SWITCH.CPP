@@ -4,6 +4,7 @@
  */
 
 #include "RENDER_SWITCH.H"
+#include "CONFIG_FILE.H" /* ConfigFile_StackDataConfig */
 
 #include <stdlib.h>
 #include <string.h>
@@ -11,14 +12,13 @@
 #include <GPU/GPURENDERER.H> /* GpuRenderer Init/Shutdown (via RENDER_SWITCH.H) */
 #include <SYSTEM/DEFFILE.H>  /* DefFileBufferInit / ReadValueDefault / SaveState */
 #include <SYSTEM/EXIT.H>     /* PathConfigFile (extern char[ADELINE_MAX_PATH]) */
-#include <SYSTEM/FILES.H>    /* ExistsFileOrDir */
 #include <SYSTEM/LOG.H>
 #include <SYSTEM/WINDOW.H> /* Window_SetSurface */
 #include <GPU/RENDER_GL.H> /* RenderQuality (the GPU scale to replay) */
 #include <SVGA/SCREEN.H>   /* ModeDesiredX/Y — the framebuffer the engine runs at */
 
-/* The renderer the player chose (0 = software). Values match GpuRendererBackendId
-   so the cfg row and the menu agree without a mapping table. */
+/* The renderer that runs (0 = software). Values match GpuRendererBackendId so the
+   cfg row and the menu agree without a mapping table. */
 S32 DisplayRenderer = GPU_RENDERER_BACKEND_NONE;
 
 /* Scratch-buffer size for the transient, heap-free boot read of lba2.cfg below,
@@ -44,15 +44,16 @@ GpuRendererBackendId Renderer_LoadBootChoice(void) {
     /* Same transient, heap-free cfg read as Res_LoadBootDimensions /
        Res_LoadBootFullscreen: this must run before InitGraphics, which is before
        the engine heap and ScreenAux exist. The later ReadConfigFile ->
-       Settings_ReadConfig pass reads the same key into DisplayRenderer; agreeing
-       with it here keeps the run's choice and the player's stored preference the
-       same value. */
-    if (PathConfigFile[0] != '\0' && ExistsFileOrDir(PathConfigFile)) {
+       Settings_ReadConfig pass reads the same key as the player's stored
+       preference, and has to read what is read here. With no file of the
+       player's yet, the game data's answers. */
+    if (PathConfigFile[0] != '\0') {
         static char tmpCfgBuf[RENDER_BOOT_CFG_BUFSZ];
         T_DEFFILE_STATE savedDef;
         DefFileBufferSaveState(&savedDef);
         if (DefFileBufferInit(PathConfigFile, tmpCfgBuf,
                               (S32)sizeof tmpCfgBuf)) {
+            ConfigFile_StackDataConfig();
             const long v =
                 DefFileBufferReadValueDefault("Renderer",
                                               GPU_RENDERER_BACKEND_NONE);
@@ -70,12 +71,13 @@ GpuRendererBackendId Renderer_LoadBootChoice(void) {
 
 S32 Renderer_LoadBootQuality(void) {
     S32 quality = 1;
-    if (PathConfigFile[0] != '\0' && ExistsFileOrDir(PathConfigFile)) {
+    if (PathConfigFile[0] != '\0') {
         static char tmpCfgBuf[RENDER_BOOT_CFG_BUFSZ];
         T_DEFFILE_STATE savedDef;
         DefFileBufferSaveState(&savedDef);
         if (DefFileBufferInit(PathConfigFile, tmpCfgBuf,
                               (S32)sizeof tmpCfgBuf)) {
+            ConfigFile_StackDataConfig();
             const long value = DefFileBufferReadValueDefault("RenderQuality", 1);
             if (value >= 1 && value <= 4) {
                 quality = value == 3 ? 4 : (S32)value;

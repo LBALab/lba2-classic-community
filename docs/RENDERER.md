@@ -200,7 +200,10 @@ path untouched and the ASM equivalence tests free of GPU dependencies:
   into an ARGB buffer of its own, palette index 0 see-through, run the
   overlays on it and hand that over instead. `GL_GetPaletteLUT` exports the
   same 256-entry ARGB table, from the palette the frame is shown with, so
-  GPU-drawn content and the overlay always agree.
+  GPU-drawn content and the overlay always agree. The software present asks
+  the same question: a frame with an overlay is put together in the present's
+  own memory and uploaded, since an overlay reads the pixels under it and a
+  locked texture is slow to read on Direct3D 11, 12 and Vulkan.
   Work that needs no pixels (`SetPresentServiceCallback`: the `--listen` poll,
   the mouse capture) runs before either hand-off, so a renderer switch it
   makes takes that frame. A window resize presents the last frame again,
@@ -516,6 +519,9 @@ the `gfx_renderer` cvar, which is what More options' Graphics row does — goes 
 (`../SOURCES/RENDER_SWITCH.CPP`): it tears down the backend, sets the
 target's surface, which remakes the window, and re-inits, falling back to
 software on any failure — the same fallback path a boot-time failure uses.
+`DisplayRenderer`, which the cvar and the menu show, is the renderer that runs in
+either case. What differs is `lba2.cfg`: a boot's fallback leaves the player's
+choice there for the next start, a runtime switch saves what it ended on.
 Either way the game loop draws the next frame whole (`Renderer_TakeRedraw`,
 asked just before `AffScene`): the scene drawn so far went with the backend
 that drew it. The switch can run inside a present, in the middle of
@@ -547,10 +553,9 @@ applies them:
 - **Screen-affine depth.** The software Z-buffer and the type-24 fog step
   depth linearly across the screen (`Fill_CurZBuf`), not perspective-correct,
   so the shader takes the fog's depth from the affine `vZ`.
-- **Flat-lit rows.** `Filler_TextureFlat` (types 9 and 13) reads one CLUT row,
-  the batch's base row plus the polygon's colour under the Z-buffer and NZW
-  fillers (the ground's flat-lit cells, dirt and mud), and
-  `Filler_TextureZFlat` (17 and 21) the same; neither reads the vertex light.
+- **Flat-lit rows.** `Filler_TextureFlat` (types 9 and 13) and
+  `Filler_TextureZFlat` (17 and 21) read one CLUT row, the batch's base row plus
+  the polygon's colour, which is its light; neither reads the vertex light.
   `flatRow` pins that row.
 - **The fog fillers' row.** Under `Fill_Flag_Fog` (exterior bodies and
   decors) the solid, flat and trame types take their colour through
@@ -650,7 +655,8 @@ the GPU path declines. The present path is chosen with the lba2.cfg
 `Renderer` key (0 software, 1 OpenGL, 2 SDL3 GPU), honoured at boot, and
 switched live with the `renderer` console command or More options' Graphics
 row (`gfx_renderer`); the
-`LBA2_GPU_RENDERER=opengl|sdl3gpu` env is kept as a one-run dev override. Absent or unknown values keep the
+`LBA2_GPU_RENDERER=opengl|sdl3gpu` env is kept as a one-run dev override, which the row shows and
+lba2.cfg does not take. Absent or unknown values keep the
 software rasterizer, which is still the shipped default.
 
 Two options belong to the GPU renderers. `GpuTexFilter` (cvar

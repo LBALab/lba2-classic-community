@@ -4,7 +4,8 @@
 Operand layouts are the runtime's own reads: DoLife, DoFuncLife and DoTest in
 SOURCES/GERELIFE.CPP for Life, DoTrack and SearchOffsetTrack in
 SOURCES/GERETRAK.CPP for Track. Opcode numbers are parsed from SOURCES/COMMON.H.
-The format is written up in docs/SCRIPTS.md.
+The format is written up in docs/SCRIPTS.md. scene_asm.py turns the --cube listing
+back into bytes.
 
 --game lba1 reads LBA1's SCENE.HQR instead. Its tables come from the released
 LBA1 source at the commit that matches the GOG build (lba1-classic 7404567:
@@ -350,6 +351,7 @@ LBA1_NUMBERS = {
     "MOVE_": "- MANUAL FOLLOW TRACK FOLLOW_2 TRACK_ATTACK SAME_XZ RANDOM",
 }
 
+KINDS = ("track", "life")
 SIZE = {"B": 1, "b": 1, "h": 2, "H": 2, "I": 4, "J": 2, "G": 2}
 FMT = {"B": "<B", "b": "<b", "h": "<h", "H": "<H", "I": "<I", "J": "<h", "G": "<h"}
 
@@ -454,7 +456,7 @@ def read_test(b, pc, width, unsigned):
 def decode(b, kind):
     """Decode one script linearly. Returns [(offset, name, [(field, value, type)])]."""
     by_num, spec = (LIFE_BY_NUM, LIFE) if kind == "life" else (TRACK_BY_NUM, TRACK)
-    pc, out, switch_width = 0, [], None
+    pc, out, switch = 0, [], None
     while pc < len(b):
         start = pc
         op = b[pc]
@@ -478,14 +480,15 @@ def decode(b, kind):
                 text, _, pc = read_cond(b, pc, True)
                 args.append((field, text, t))
             elif t == "F":
-                text, switch_width, pc = read_cond(b, pc, False)
+                text, _, pc = read_cond(b, pc, False)
+                switch = text.split("(")[0]
                 args.append((field, text, t))
             elif t == "T":
                 # ExeSwitch is one slot per object, not a stack: after a nested switch
                 # ends, the outer CASEs compare at the inner switch's width.
-                if switch_width is None:
+                if switch is None:
                     raise DecodeError(f"{name} before any SWITCH at {start}")
-                text, pc = read_test(b, pc, switch_width, False)
+                text, pc = read_test(b, pc, FUNC[switch][1], switch in FUNC_U8)
                 args.append((field, text, t))
             elif t == "M":
                 need(b, pc, 1)
@@ -519,7 +522,9 @@ def check_jumps(ins, size):
 
 
 def scene_scripts(sc):
-    """Yield (object, track bytes, life bytes) in LoadScene order (DISKFUNC.CPP)."""
+    """Yield (object, position, track bytes, life bytes) in LoadScene order (DISKFUNC.CPP).
+
+    The position is that of the Track's length word; the Life's follows the Track."""
     if GAME == "lba1":
         yield from scene_scripts_lba1(sc)
         return
@@ -529,7 +534,7 @@ def scene_scripts(sc):
     track = sc[p + 2:p + 2 + t]
     p += 2 + t
     n, = struct.unpack_from("<H", sc, p)
-    yield 0, track, sc[p + 2:p + 2 + n]
+    yield 0, p - 2 - t, track, sc[p + 2:p + 2 + n]
     p += 2 + n
     nobj, = struct.unpack_from("<H", sc, p)
     p += 2
@@ -546,7 +551,7 @@ def scene_scripts(sc):
         track = sc[p + 2:p + 2 + t]
         p += 2 + t
         n, = struct.unpack_from("<H", sc, p)
-        yield obj, track, sc[p + 2:p + 2 + n]
+        yield obj, p - 2 - t, track, sc[p + 2:p + 2 + n]
         p += 2 + n
 
 
@@ -559,7 +564,7 @@ def scene_scripts_lba1(sc):
     track = sc[p + 2:p + 2 + t]
     p += 2 + t
     n, = struct.unpack_from("<H", sc, p)
-    yield 0, track, sc[p + 2:p + 2 + n]
+    yield 0, p - 2 - t, track, sc[p + 2:p + 2 + n]
     p += 2 + n
     nobj, = struct.unpack_from("<H", sc, p)
     p += 2
@@ -571,7 +576,7 @@ def scene_scripts_lba1(sc):
         track = sc[p + 2:p + 2 + t]
         p += 2 + t
         n, = struct.unpack_from("<H", sc, p)
-        yield obj, track, sc[p + 2:p + 2 + n]
+        yield obj, p - 2 - t, track, sc[p + 2:p + 2 + n]
         p += 2 + n
 
 
@@ -590,7 +595,7 @@ def decode_cube(sc):
         scripts = scripts_of(sc)
     except DecodeError as e:
         return objs, [("-", "scene", len(sc), str(e))]
-    for obj, track, life in scripts:
+    for obj, _, track, life in scripts:
         pair = []
         for kind, b in (("track", track), ("life", life)):
             try:
@@ -605,6 +610,16 @@ def decode_cube(sc):
     return objs, errors
 
 
+def script_ref(obj, name, args):
+    """What an instruction of obj's Life hands to another script, as (object, 0 for its
+    Track or 1 for its Life, offset); None if it hands over nothing."""
+    if name == "SET_TRACK":
+        return obj, 0, args[0][1]
+    if name in ("SET_TRACK_OBJ", "SET_COMPORTEMENT_OBJ", "SET_LIFE_OBJ"):
+        return args[0][1], 0 if name == "SET_TRACK_OBJ" else 1, args[1][1]
+    return None
+
+
 def cross_check(objs):
     """Offsets one script hands to another must land on an instruction start there."""
     starts = {o: tuple({s for s, _, _ in ins} if ins else None for ins in pair)
@@ -612,15 +627,10 @@ def cross_check(objs):
     errors = []
     for obj, (_, life) in objs.items():
         for s, name, args in life or []:
-            if name == "SET_TRACK":
-                target, kind, value = obj, 0, args[0][1]
-            elif name in ("SET_TRACK_OBJ", "SET_COMPORTEMENT_OBJ", "SET_LIFE_OBJ"):
-                target, value = args[0][1], args[1][1]
-                kind = 0 if name == "SET_TRACK_OBJ" else 1
-            else:
+            ref = script_ref(obj, name, args)
+            if ref is None or ref[2] == -1:
                 continue
-            if value == -1:
-                continue
+            target, kind, value = ref
             if target not in starts:
                 errors.append((obj, f"{name} at {s} names object {target}, which does not exist"))
             elif starts[target][kind] is not None and value not in starts[target][kind]:
@@ -662,48 +672,74 @@ def fmt_arg(field, value, t, labels):
     return f"{field}={value}"
 
 
-def listing(ins, b, out, note=None):
-    targets = sorted({v for _, _, a in ins for _, v, t in a if t in "JG"})
-    labels = {v: f"L_{v:04d}" for v in targets}
+def label_names(objs):
+    """{(object, 0 Track or 1 Life): {offset: label}} for every place a script jumps to
+    in itself or hands to another."""
+    labels = {(obj, kind): {} for obj in objs for kind in (0, 1)}
+    for obj, pair in objs.items():
+        for kind, ins in enumerate(pair):
+            for _, name, args in ins or []:
+                for _, v, t in args:
+                    if t in "JG" and v >= 0:
+                        labels[obj, kind][v] = f"L_{v:04d}"
+                ref = script_ref(obj, name, args) if kind == 1 else None
+                if ref and ref[:2] in labels:
+                    target, tkind, v = ref
+                    if any(s == v for s, _, _ in objs[target][tkind] or []):
+                        labels[target, tkind][v] = f"L_{v:04d}"
+    return labels
+
+
+def listing(obj, kind, ins, size, labels, out, note=None):
+    own = labels[obj, kind]
     for s, name, args in ins:
-        if s in labels:
-            out.append(f"{labels[s]}:")
-        text = " ".join(fmt_arg(f, v, t, labels) for f, v, t in args)
+        if s in own:
+            out.append(f"{own[s]}:")
+        words = [fmt_arg(f, v, t, own) for f, v, t in args]
+        ref = script_ref(obj, name, args) if kind == 1 else None
+        if ref and ref[2] in labels.get(ref[:2], {}):
+            words[-1] = f"{args[-1][0]} {labels[ref[:2]][ref[2]]}"
         extra = note(name, args) if note else ""
-        out.append(f"  {s:5d}  {name} {text}".rstrip() + extra)
-    if len(b) in labels:
-        out.append(f"{labels[len(b)]}:  ; end")
+        out.append(f"  {s:5d}  {name} {' '.join(words)}".rstrip() + extra)
+    if size in own:
+        out.append(f"{own[size]}:  ; end")
+
+
+def cube_listing(cube, sc):
+    """The --cube text of one scene. Returns (lines, errors as decode_cube has them)."""
+    objs, errors = decode_cube(sc)
+    out = [f"; cube {cube} (SCENE.HQR entry {entry_of(cube)})"]
+    labels = label_names(objs)
+    for obj, _, track, life in scripts_of(sc):
+
+        def note(name, args, obj=obj):
+            if name == "SET_TRACK":
+                return track_label(objs, obj, args[0][1])
+            if name == "SET_TRACK_OBJ":
+                return track_label(objs, args[0][1], args[1][1])
+            return ""
+
+        out.append("")
+        out.append(f"== object {obj}  track {len(track)} bytes  life {len(life)} bytes")
+        for kind, b in enumerate((track, life)):
+            out.append(f"-- {KINDS[kind]}")
+            if objs[obj][kind] is None:
+                out.append("  ; did not decode, see --check")
+            else:
+                listing(obj, kind, objs[obj][kind], len(b), labels, out, note if kind else None)
+    for obj, kind, _, err in errors:
+        out.append(f"; object {obj} {kind}: {err}")
+    return out, errors
 
 
 def cmd_cube(path, num):
     for cube, sc in cubes(path):
         if cube != num:
             continue
-        objs, errors = decode_cube(sc)
-        out = [f"; cube {cube} (SCENE.HQR entry {entry_of(cube)})"]
         try:
-            scripts = scripts_of(sc)
+            out, errors = cube_listing(cube, sc)
         except DecodeError as e:
             sys.exit(f"cube {cube}: {e}")
-        for obj, track, life in scripts:
-
-            def note(name, args, obj=obj):
-                if name == "SET_TRACK":
-                    return track_label(objs, obj, args[0][1])
-                if name == "SET_TRACK_OBJ":
-                    return track_label(objs, args[0][1], args[1][1])
-                return ""
-
-            out.append("")
-            out.append(f"== object {obj}  track {len(track)} bytes  life {len(life)} bytes")
-            for kind, b, ins in (("track", track, objs[obj][0]), ("life", life, objs[obj][1])):
-                out.append(f"-- {kind}")
-                if ins is None:
-                    out.append("  ; did not decode, see --check")
-                else:
-                    listing(ins, b, out, note if kind == "life" else None)
-        for obj, kind, _, err in errors:
-            out.append(f"; object {obj} {kind}: {err}")
         print("\n".join(out))
         return 1 if errors else 0
     sys.exit(f"no cube {num} in {path}")

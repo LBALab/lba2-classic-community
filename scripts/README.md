@@ -109,7 +109,7 @@ into each artifact.
 |--------|--------------|------------|
 | [dev/regen_projrec_baselines.sh](dev/regen_projrec_baselines.sh) | Regenerate projrec baseline hashes for the save corpus and attract-mode demo (tagged by render width). | manual ([CONTROL.md](../docs/CONTROL.md)) |
 | [dev/run-savegame-corpus.sh](dev/run-savegame-corpus.sh) | Build and run the savegame corpus harness from any working directory. | `make` (savegame corpus target) |
-| [save_probe.py](save_probe.py) | Offline probe of `.lba` save headers, LZSS bodies, fixed-offset fields, and a 32-vs-64 ABI forward-simulator. | `run-savegame-corpus.sh`, [SAVEGAME.md](../docs/SAVEGAME.md) |
+| [save_probe.py](save_probe.py) | Offline probe of `.lba` save headers, LZSS bodies, fixed-offset fields, and a 32-vs-64 ABI forward-simulator. `--predictions` compares its answers with a pinned file. | CI (`linux.yml`), `run-savegame-corpus.sh`, [SAVEGAME.md](../docs/SAVEGAME.md) |
 | [save_probe_lz_selftest.py](save_probe_lz_selftest.py) | Golden `ExpandLZ` vectors mirroring `tests/SYSTEM/test_lz.cpp`. | `make save-probe-lz-selftest` |
 | [dev/dist_check.sh](dev/dist_check.sh) | Sweep every retail distribution: one row per install, five assertions, non-zero exit if any fails. Needs real installs, so local only. | manual ([TESTING.md](../docs/TESTING.md)) |
 | [dev/png_hash.py](dev/png_hash.py) | Plain pixel hash of a PNG capture, which is enough because `--fixed-dt` makes UI captures exactly reproducible. | `dist_check.sh`, the control-harness UI tests |
@@ -121,9 +121,10 @@ for reproducibility; cited from the format and effects docs.
 
 | Script | What it does | Invoked by |
 |--------|--------------|------------|
-| [dev/hqr_inspect.py](dev/hqr_inspect.py) | List / extract / decompress HQR archive entries (LZSS + LZMIT). Also a **shared library** imported by the art and LBA1 tools below. | [ENGINE_FILE_FORMATS.md](../docs/ENGINE_FILE_FORMATS.md), imported |
+| [dev/hqr_inspect.py](dev/hqr_inspect.py) | List / extract / decompress HQR archive entries (LZSS + LZMIT). Also a **shared library** imported by the scene, art and LBA1 tools below, which can replace an entry too. | [ENGINE_FILE_FORMATS.md](../docs/ENGINE_FILE_FORMATS.md), imported |
 | [dev/impact_disasm.py](dev/impact_disasm.py) | Disassemble and round-trip IMPACT effect bytecode (`RESS_IMPACT=47`). | [IMPACT_SCRIPTS.md](../docs/IMPACT_SCRIPTS.md) |
 | [dev/scene_disasm.py](dev/scene_disasm.py) | Disassemble the Life and Track scripts in `SCENE.HQR`, LBA2 or (`--game lba1`) LBA1: one cube as text, `--find` uses of an opcode, `--check` that every script decodes, `--sweep` what the check catches. | [SCRIPTS.md](../docs/SCRIPTS.md) |
+| [dev/scene_asm.py](dev/scene_asm.py) | Assemble that text again and write a `SCENE.HQR` with the scene in it (LBA2 only): `--check` that every scene comes back byte for byte. | [SCRIPTS.md](../docs/SCRIPTS.md#editing-a-script), `tests/scene_asm`, `test_scene_asm.sh` |
 | [dev/flow_dump.py](dev/flow_dump.py) | Decode FLOW particle-emitter definitions (`RESS_FLOW=45`). | [IMPACT_SCRIPTS.md](../docs/IMPACT_SCRIPTS.md) |
 | [dev/pof_dump.py](dev/pof_dump.py) | Decode POF 2D wireframe shapes (`RESS_POF=46`). | [IMPACT_SCRIPTS.md](../docs/IMPACT_SCRIPTS.md) |
 | [dev/iso_bin.py](dev/iso_bin.py) | Read the ISO9660 filesystem out of a raw Mode1/2352 (or cooked 2048) CD image on the fly. | [DISC_IMAGE_SOURCE.md](../docs/DISC_IMAGE_SOURCE.md) |

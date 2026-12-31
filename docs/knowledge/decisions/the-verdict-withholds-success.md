@@ -33,7 +33,7 @@ Two limbs, one rule: do not print the success string without evidence that the s
 
 - A replay that covers 60% of the file still prints the success string. The band between half the file and all of it is unguarded; this is a first cut.
 - A mode difference. `mode differs` is announced with the boot banner and ignored at the verdict, the same shape, and it is a different predicate on different evidence: whether the run was comparable to the one recorded, not whether it covered the file. It wants its own calibration and is out of scope by name. [The `.rec` Format](/formats/rec.md) and [the exterior Quirk](/quirks/two-exterior-cubes-change-without-a-fade.md) carry the consequence.[^pr]
-- The console's `screenshot` verb printing its path before the capture completes is the same rule broken on the console's side, open as #669 under [the parsed-output Decision](/decisions/console-output-is-a-parsed-contract.md).
+- The console's side of the same rule, a `screenshot` reply that says the picture is queued and not that it is there, is [the parsed-output Decision](/decisions/console-output-is-a-parsed-contract.md)'s.
 
 # Non-goals
 

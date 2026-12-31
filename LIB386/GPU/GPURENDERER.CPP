@@ -163,6 +163,7 @@ static const void *s_batchAtlas = NULL;
 static float s_batchCLUTBaseRow = 0.0f;
 static float s_batchFogRow = -1.0f; /* the fog fillers' palette row, or -1 */
 static U8 s_batchGroundTiles = 0;   /* the batch is the ground's (Fill_GroundTiles) */
+static U8 s_batchSeeThrough = 0;    /* Fill_SeeThrough */
 static float s_batchScaledFogNear = 0.0f;
 static float s_batchFogRowScale = 0.0f;
 static const void *s_batchCLUTGouraud = NULL;
@@ -806,17 +807,24 @@ static void Common_BuildDrawParams(GpuDrawParams *out) {
     out->blend = out->alphaMode == 1 ? 2 : out->alphaMode == 2 ? 1
                                                                : 0;
 
+    /* Scenery drawn see-through keeps every other pixel, whole: it is no blend,
+       and it writes its depth. The pixels are the picture's, several of the
+       target's at a render quality above 1: the depth read back for the game takes
+       the nearest in each, and a finer stipple would leave it a solid wall. */
+    if (s_batchSeeThrough && out->alphaMode == 0) {
+        const S32 across = (S32)(s_backend->TargetWidth() / ModeDesiredX);
+
+        out->alphaMode = 2 + (across > 1 ? across : 1);
+    }
+
     out->clutBaseRow = s_batchCLUTBaseRow;
     out->scaledFogNear = s_batchScaledFogNear;
     out->fogRowScale = s_batchFogRowScale;
     out->bilinear = s_bilinearCLUT;
 
-    /* SW parity: Filler_TextureFlat (types 9/13) reads the CLUT only at the
-       batch base row -- base + the poly's colour byte under the Z-buffer and
-       NZW tables, where Jmp_TextureFlatZBuf points it at PtrCLUTGouraud +
-       colour * 256 (the exterior ground's flat-lit cells) -- and
-       Filler_TextureZFlat (17/21) at base + the colour byte. Neither ever
-       looks at Pt_Light, so a light-derived row
+    /* SW parity: Filler_TextureFlat (types 9/13) and Filler_TextureZFlat
+       (17/21) read the CLUT only at the batch base row + the poly's colour
+       byte, its light. Neither ever looks at Pt_Light, so a light-derived row
        repaints them with fog steps the software path never applies and with
        rows that sweep as the interpolated vertex light moves. Pin those
        rows; mode 0 keeps the light-derived row for every other textured
@@ -830,12 +838,9 @@ static void Common_BuildDrawParams(GpuDrawParams *out) {
         }
         if (sFlatParity) {
             if (s_currentTypePoly == POLY_TEXTURE_FLAT ||
-                s_currentTypePoly == POLY_TEXTURE_INCRUST_FLAT) {
-                out->flatRow = (s_batchZBuffer || s_batchNZW)
-                                   ? out->clutBaseRow + (float)(s_currentColorPoly & 0xFF)
-                                   : out->clutBaseRow;
-            } else if (s_currentTypePoly == POLY_TEXTURE_Z_FLAT ||
-                       s_currentTypePoly == POLY_TEXTURE_Z_INCRUST_FLAT) {
+                s_currentTypePoly == POLY_TEXTURE_INCRUST_FLAT ||
+                s_currentTypePoly == POLY_TEXTURE_Z_FLAT ||
+                s_currentTypePoly == POLY_TEXTURE_Z_INCRUST_FLAT) {
                 out->flatRow =
                     out->clutBaseRow + (float)(s_currentColorPoly & 0xFF);
             }
@@ -1516,45 +1521,46 @@ S32 GpuRenderer_DrawScaleSprite(S32 x, S32 y, S32 factorx, S32 factory,
 }
 
 //──────────────────────────────────────────────────────────────────────────
-// Flow particles (GpuScene phase 3): BoxFlow's 2x2 dot as quads.
+// Flow particles (GpuScene phase 3): BoxFlow's dot, 2x2 or larger, as quads.
 //──────────────────────────────────────────────────────────────────────────
 // Each displayed flow dot becomes one sprite-page rect (R = dot colour,
-// G = colour != 0) and two quads — one per row — in the sprite batch, so
+// G = colour != 0) and a quad for each row in the sprite batch, so
 // exterior terrain occlusion is the batch's GEQUAL test against each row's
 // interpolated depth instead of DrawRecover's later ZBufBoxOverWrite2 sweep
 // over the flow's bounding box. The rows are separate uniform-ZO quads
 // because the fragment shader interpolates depth across a quad while the
-// software test is row-constant. The clipped 2x2 footprint in Log is
-// punched unconditionally: BoxFlow wrote all four texels even at colour 0,
+// software test is row-constant. The clipped footprint in Log is
+// punched unconditionally: BoxFlow wrote all its texels even at colour 0,
 // and index 0 is the present's hole either way.
-S32 GpuRenderer_DrawFlowDot(S32 x, S32 y, U8 coul, U16 zoTop, U16 zoBot) {
+S32 GpuRenderer_DrawFlowDot(S32 x, S32 y, S32 size, U8 coul, const U16 *zo) {
     GpuBrickRect rect;
     GpuVertex *v;
     S32 row;
 
-    if (!s_active || !GpuScene || Log == NULL) {
+    if (!s_active || !GpuScene || Log == NULL || size < 2 || size > GPU_FLOW_DOT_MAX) {
         return 0;
     }
     /* BoxFlow's own clip test: a dot it would not touch is consumed here
        too, so the caller does not fall back for nothing. */
-    if (x >= ClipXMax || x < ClipXMin || y >= ClipYMax || y < ClipYMin) {
+    if (size == 2 ? (x >= ClipXMax || x < ClipXMin || y >= ClipYMax || y < ClipYMin)
+                  : (x > ClipXMax || x + size <= ClipXMin || y > ClipYMax || y + size <= ClipYMin)) {
         return 1;
     }
-    if (!Common_ShelfReserve(2, 2, &rect)) {
+    if (!Common_ShelfReserve(size, size, &rect)) {
         return 0;
     }
-    for (row = 0; row < 2; row++) {
+    for (row = 0; row < size; row++) {
         U8 *dstRow = s_spriteAtlasData +
                      (((U32)rect.y + (U32)row) * GPU_SPRITE_ATLAS_W +
                       (U32)rect.x) *
                          2;
         S32 col;
-        for (col = 0; col < 2; col++) {
+        for (col = 0; col < size; col++) {
             dstRow[col * 2] = coul;
             dstRow[col * 2 + 1] = (coul != 0) ? 1 : 0;
         }
     }
-    Common_ShelfCommit(2, 2);
+    Common_ShelfCommit(size, size);
 
     Common_UploadPalette();
     Common_UploadSprites();
@@ -1580,26 +1586,26 @@ S32 GpuRenderer_DrawFlowDot(S32 x, S32 y, U8 coul, U16 zoTop, U16 zoBot) {
     s_batchClipX1 = ClipXMax;
     s_batchClipY1 = ClipYMax;
 
-    if (s_batchVertCount + 12 > BATCH_MAX_VERTS) {
+    if (s_batchVertCount + 6 * size > BATCH_MAX_VERTS) {
         GpuRenderer_FlushBatch();
     }
-    for (row = 0; row < 2; row++) {
+    for (row = 0; row < size; row++) {
         S32 y0 = y + row;
         S32 y1 = y0 + 1;
-        U16 zo = row ? zoBot : zoTop;
+        U16 rowZ = zo ? zo[row] : 0;
 
         v = (GpuVertex *)(s_batchVerts + s_batchVertCount * sizeof(GpuVertex));
         v[0].XE = (S16)x;
         v[0].YE = (S16)y0;
         v[0].MapU = (U16)rect.x;
         v[0].MapV = (U16)(rect.y + row);
-        v[1].XE = (S16)(x + 2);
+        v[1].XE = (S16)(x + size);
         v[1].YE = (S16)y0;
-        v[1].MapU = (U16)(rect.x + 2);
+        v[1].MapU = (U16)(rect.x + size);
         v[1].MapV = (U16)(rect.y + row);
-        v[2].XE = (S16)(x + 2);
+        v[2].XE = (S16)(x + size);
         v[2].YE = (S16)y1;
-        v[2].MapU = (U16)(rect.x + 2);
+        v[2].MapU = (U16)(rect.x + size);
         v[2].MapV = (U16)(rect.y + row + 1);
         v[3] = v[0];
         v[4] = v[2];
@@ -1611,7 +1617,7 @@ S32 GpuRenderer_DrawFlowDot(S32 x, S32 y, U8 coul, U16 zoTop, U16 zoBot) {
             U32 k;
             for (k = 0; k < 6; k++) {
                 v[k].Light = 0;
-                v[k].ZO = zo;
+                v[k].ZO = rowZ;
                 v[k].RepMask = 0;
             }
         }
@@ -1619,10 +1625,16 @@ S32 GpuRenderer_DrawFlowDot(S32 x, S32 y, U8 coul, U16 zoTop, U16 zoBot) {
         s_batchTriCount += 2;
     }
 
-    for (row = 0; row < 2; row++) {
-        U8 *logRow = (U8 *)Log + TabOffLine[y + row];
-        logRow[x] = 0;
-        logRow[x + 1] = 0;
+    for (row = 0; row < size; row++) {
+        S32 col;
+        if (y + row < ClipYMin || y + row > ClipYMax) {
+            continue;
+        }
+        for (col = x; col < x + size; col++) {
+            if (col >= ClipXMin && col <= ClipXMax) {
+                ((U8 *)Log)[TabOffLine[y + row] + col] = 0;
+            }
+        }
     }
 
     return 1;
@@ -2239,6 +2251,7 @@ S32 GpuRenderer_RenderTriangleList(S32 typePoly, S32 colorPoly,
             s_batchCLUTGouraud != (const void *)PtrCLUTGouraud ||
             s_batchFogRow != fogRow ||
             s_batchGroundTiles != Fill_GroundTiles ||
+            s_batchSeeThrough != Fill_SeeThrough ||
             s_batchZBuffer != Fill_Flag_ZBuffer ||
             s_batchNZW != Fill_Flag_NZW ||
             s_batch3DPass != Fill_Flag_3DPass ||
@@ -2258,6 +2271,7 @@ S32 GpuRenderer_RenderTriangleList(S32 typePoly, S32 colorPoly,
     s_batchCLUTGouraud = (const void *)PtrCLUTGouraud;
     s_batchFogRow = fogRow;
     s_batchGroundTiles = Fill_GroundTiles;
+    s_batchSeeThrough = Fill_SeeThrough;
     s_batchZBuffer = Fill_Flag_ZBuffer;
     s_batchNZW = Fill_Flag_NZW;
     s_batch3DPass = Fill_Flag_3DPass;
@@ -2303,7 +2317,7 @@ S32 GpuRenderer_RenderTriangleList(S32 typePoly, S32 colorPoly,
     GpuVertex piece;
     const S32 onGround = Fill_GroundTiles && typePoly >= POLY_TEXTURE && nbPoints >= 3;
     if (onGround) {
-        Common_GroundPiece(&piece, ptrPoints);
+        Common_GroundPiece(&piece, Fill_GroundWhole != NULL ? Fill_GroundWhole : ptrPoints);
     }
     for (S32 i = 1; i < nbPoints - 1; i++) {
         if (s_batchVertCount + 3 > BATCH_MAX_VERTS) {
@@ -3349,12 +3363,12 @@ S32 GpuRenderer_DrawBlendSprite(S32 x, S32 y, S32 factorx, S32 factory,
     (void)transPal;
     return 0;
 }
-S32 GpuRenderer_DrawFlowDot(S32 x, S32 y, U8 coul, U16 zoTop, U16 zoBot) {
+S32 GpuRenderer_DrawFlowDot(S32 x, S32 y, S32 size, U8 coul, const U16 *zo) {
     (void)x;
     (void)y;
+    (void)size;
     (void)coul;
-    (void)zoTop;
-    (void)zoBot;
+    (void)zo;
     return 0;
 }
 S32 GpuRenderer_DrawHudText(S32 x, S32 y, const char *str) {

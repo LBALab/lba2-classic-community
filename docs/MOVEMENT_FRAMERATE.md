@@ -240,6 +240,11 @@ conditions:
   a simulated frame. Movement (`I_JOY`) is deliberately *excluded* from `I_ACTION_EDGE`: it is held
   state the throttle is correct to skip, and forcing a step on every walk change would defeat the
   frame-rate fix. Covered by `tests/automation/test_blowgun_release_throttle.sh`.
+- **A pending cube change** (`NewCube != -1`), which `ResetCinemaMode` sets above the simulation
+  when the player skips an automatic scene. The object loop ends that frame before it is drawn
+  (`goto startloop`). Without the promotion the frame is drawn, the tail of `AffScene` spends the
+  `FlagFade` armed for the next cube, and the scene just faded to black fades back in (#425).
+  Covered by `tests/automation/test_skip_scene_fade.sh`.
 
 All are no-ops under `--fixed-dt 16` (that path never skips), so the goldens are untouched.
 

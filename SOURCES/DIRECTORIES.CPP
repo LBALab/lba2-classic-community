@@ -840,7 +840,9 @@ static bool CopyFileContents(const char *src, const char *dest) {
     }
 
     bool ok = true;
-    char buf[16384];
+    /* Static, because CopyTree calls itself: a compiler that inlines this function there
+       puts whatever is on the stack here into every level of the tree. */
+    static char buf[16384];
     size_t n;
     while ((n = fread(buf, 1, sizeof(buf), in)) > 0) {
         if (fwrite(buf, 1, n, out) != n) {

@@ -7,10 +7,12 @@
  *   commands like give may run.
  * - Console_FormatStatusIslandLine_FromState: first line of the status command
  *   (island, cube, chapter); same string as cmd_status (raw globals, no masking).
+ * - Console_FormatScreenshotLine: the reply to the screenshot command.
  */
 
 #include "CONSOLE/CONSOLE_STATE.H"
 
+#undef NDEBUG /* the presets build Release, where assert is empty */
 #include <cassert>
 #include <cstdio>
 #include <cstring>
@@ -91,6 +93,13 @@ int main(void) {
     /* Truncation must not run off the buffer. */
     char tiny[8];
     Console_FormatVarGameLine(tiny, sizeof(tiny), 253, 10, "chapter");
+    assert(tiny[sizeof(tiny) - 1] == '\0');
+
+    /* The `screenshot` reply. Parsed too: the path keeps its place after the colon, and
+       what follows it keeps the line from reading as a picture that is there. */
+    Console_FormatScreenshotLine(buf, sizeof(buf), "save/shoot/shot_1.png");
+    assert(strcmp(buf, "Screenshot (no console): save/shoot/shot_1.png (queued)") == 0);
+    Console_FormatScreenshotLine(tiny, sizeof(tiny), "save/shoot/shot_1.png");
     assert(tiny[sizeof(tiny) - 1] == '\0');
 
     assert_avail_matches_in_scene_predicate(0, NULL, 1, 94);

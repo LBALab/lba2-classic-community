@@ -115,14 +115,14 @@ intentional framing, not as a corrupted extension.
 | 2  | `PCR_BUMPER`     | `letterbox`            | ✓ | One-shot intro card; HD bumps would be felt. |
 | 4  | `PCR_MENU`       | **open** — `letterbox` / `stretch` / `gradient` | ✓ | Stormy sea/sky. Letterbox is the fallback; `stretch` (resample 640→853, ~33% distortion, keeps LBA mood) and `gradient` (procedural blue replacement, no bitmap) are the candidates. Decide against rendered output. |
 | 6  | `PCR_ARDOISE`    | `letterbox`            |   | Slate frame is the content. |
-| 8  | `PCR_PEGOUT`     | `letterbox`            |   | Paper-on-wood sewer map. Orphan in current code. |
+| 8  | `PCR_PEGOUT`     | `letterbox`            |   | Paper-on-wood sewer map. |
 | 10 | `PCR_AEGOUT`     | `letterbox`            |   | Slate-grid sewer map. |
-| 12 | `PCR_PLABYRT`    | `letterbox`            |   | Paper labyrinth map. Orphan. |
+| 12 | `PCR_PLABYRT`    | `letterbox`            |   | Paper labyrinth map. |
 | 14 | `PCR_ALABYRT`    | `letterbox`            |   | Slate-grid labyrinth map. |
-| 16 | `PCR_PLUNE`      | `letterbox`            |   | Paper moon map. Orphan. |
+| 16 | `PCR_PLUNE`      | `letterbox`            |   | Paper moon map. |
 | 18 | `PCR_ALUNE`      | `letterbox`            |   | Slate-grid moon map. |
-| 20 | `PCR_HACIENDA`   | `letterbox`            |   | Cliff cove with baked circular vignette. Orphan. |
-| 22 | `PCR_VUPHARE`    | `letterbox`            | ✓ | Lighthouse establishing shot, baked frame. Orphan. |
+| 20 | `PCR_HACIENDA`   | `letterbox`            |   | Cliff cove with baked circular vignette. |
+| 22 | `PCR_VUPHARE`    | `letterbox`            | ✓ | Lighthouse establishing shot, baked frame. |
 | 24 | `PCR_VUPHARE2`   | `letterbox`            | ✓ | Lighthouse, porthole vignette. |
 | 26 | —                | `letterbox`            |   | Planet + comet on space. |
 | 28 | —                | `letterbox`            |   | Funfrock lab interior. |

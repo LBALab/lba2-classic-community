@@ -3,7 +3,7 @@
  * Tests all 18 Filler_TextureZ* functions at the filler level with
  * ASM-vs-CPP equivalence.  The perspective correction uses FPU/double-
  * precision math internally.  Fill_Color.Ptr must point to a valid CLUT
- * (used by the filler for palette lookup).
+ * for the Flat fillers, which look the texel up in it; the others don't.
  */
 #include "test_harness.h"
 #include <POLYGON/POLY.H>
@@ -80,20 +80,20 @@ static U8 texz_asm_buf[TEST_POLY_SIZE];
 static U16 texz_cpp_zbuf[TEST_POLY_SIZE];
 static U16 texz_asm_zbuf[TEST_POLY_SIZE];
 
-static void setup_texz_filler(U32 startY, U32 nbLines,
-                              U32 xmin_fp, U32 xmax_fp);
+static void setup_texz_solid_filler(U32 startY, U32 nbLines,
+                                    U32 xmin_fp, U32 xmax_fp);
 
 static void assert_texz_fb_case(U32 start_y, U32 nb_lines,
                                 U32 xmin_fp, U32 xmax_fp,
                                 U32 mapu_xslope, S32 cur_w,
                                 const char *label) {
-    setup_texz_filler(start_y, nb_lines, xmin_fp, xmax_fp);
+    setup_texz_solid_filler(start_y, nb_lines, xmin_fp, xmax_fp);
     Fill_MapU_XSlope = mapu_xslope;
     Fill_Cur_W = cur_w;
     Filler_TextureZ(nb_lines, xmin_fp, xmax_fp);
     memcpy(texz_cpp_buf, g_poly_framebuf, TEST_POLY_SIZE);
 
-    setup_texz_filler(start_y, nb_lines, xmin_fp, xmax_fp);
+    setup_texz_solid_filler(start_y, nb_lines, xmin_fp, xmax_fp);
     Fill_MapU_XSlope = mapu_xslope;
     Fill_Cur_W = cur_w;
     call_asm_Filler_TextureZ(nb_lines, xmin_fp, xmax_fp);
@@ -113,7 +113,7 @@ static void setup_texz_filler(U32 startY, U32 nbLines,
     RepMask = 0xFFFF;
     Fill_Patch = 1;
 
-    /* The TextureZ filler uses Fill_Color.Ptr as a CLUT */
+    /* The Flat fillers use Fill_Color.Ptr as a CLUT */
     Fill_Color.Ptr = g_test_clut;
 
     Fill_CurMapUMin = 0;
@@ -137,6 +137,17 @@ static void setup_texz_filler(U32 startY, U32 nbLines,
 }
 
 /* ── Category-specific setup helpers ───────────────────────────── */
+
+/* Filler_TextureZ writes the texel as it is: a CLUT that changes every byte
+ * shows a filler that reads one. */
+static void setup_texz_solid_filler(U32 startY, U32 nbLines,
+                                    U32 xmin_fp, U32 xmax_fp) {
+    static U8 unread_clut[TEST_CLUT_SIZE];
+    setup_texz_filler(startY, nbLines, xmin_fp, xmax_fp);
+    for (int i = 0; i < TEST_CLUT_SIZE; i++)
+        unread_clut[i] = (U8)(~i);
+    Fill_Color.Ptr = unread_clut;
+}
 
 static void init_chromakey_texture(void) {
     for (int i = 0; i < TEST_TEX_PIXELS; i++)
@@ -365,11 +376,11 @@ static void test_texz_cpp_wide(void) {
 }
 
 static void test_asm_equiv_texz(void) {
-    setup_texz_filler(30, 4, 20 << 16, 50 << 16);
+    setup_texz_solid_filler(30, 4, 20 << 16, 50 << 16);
     Filler_TextureZ(4, 20 << 16, 50 << 16);
     memcpy(texz_cpp_buf, g_poly_framebuf, TEST_POLY_SIZE);
 
-    setup_texz_filler(30, 4, 20 << 16, 50 << 16);
+    setup_texz_solid_filler(30, 4, 20 << 16, 50 << 16);
     call_asm_Filler_TextureZ(4, 20 << 16, 50 << 16);
     memcpy(texz_asm_buf, g_poly_framebuf, TEST_POLY_SIZE);
 
@@ -391,13 +402,13 @@ static void test_asm_random_texz(void) {
         U32 uslope = poly_rng_next() % 0x20000;
         S32 w = 0x8000 + (S32)(poly_rng_next() % 0x18000);
 
-        setup_texz_filler(y, h, x0 << 16, x1 << 16);
+        setup_texz_solid_filler(y, h, x0 << 16, x1 << 16);
         Fill_MapU_XSlope = uslope;
         Fill_Cur_W = w;
         Filler_TextureZ(h, x0 << 16, x1 << 16);
         memcpy(texz_cpp_buf, g_poly_framebuf, TEST_POLY_SIZE);
 
-        setup_texz_filler(y, h, x0 << 16, x1 << 16);
+        setup_texz_solid_filler(y, h, x0 << 16, x1 << 16);
         Fill_MapU_XSlope = uslope;
         Fill_Cur_W = w;
         call_asm_Filler_TextureZ(h, x0 << 16, x1 << 16);

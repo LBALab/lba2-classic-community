@@ -34,9 +34,9 @@ trap 'rm -rf "$tmp"' EXIT
 FREE_PAD=1039      # K_GAMEPAD_LSTICK_UP
 ROW0_DEFAULT=1048  # K_GAMEPAD_RTRIGGER, row 0 (I_UP) Key1 by default
 
-value_of() { # value_of <cfg> <key>
+value_of() { # value_of <cfg> <key>, without the comment after it (the key's name)
     grep -aE "^[[:space:]]*${2}[[:space:]]*:" "$1" 2>/dev/null | head -1 |
-        sed -E 's/^[^:]*:[[:space:]]*//; s/[[:space:]]*$//' | tr -d '\r'
+        sed -E 's/^[^:]*:[[:space:]]*//; s/;.*$//; s/[[:space:]]*$//' | tr -d '\r'
 }
 
 # drive <name> <keys...>: press each key in turn, 30 polls apart, then bind

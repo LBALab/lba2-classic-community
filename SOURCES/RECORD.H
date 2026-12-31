@@ -60,6 +60,9 @@ void Record_ArmReplay(const char *path);
    carries no obtainable starting state -- which the caller must refuse rather than boot
    fresh into. */
 int Record_ArmedReplayLoad(const char **out);
+/* Borrow the settings the armed recording was made under, for the boot's own load. Nothing
+   when no replay is armed, when its file cannot be read, or under --replay-own-settings. */
+void Record_ArmedReplaySettings(void);
 unsigned long Record_Squeeze(const char *path);
 /* The file the last Record_Start / Record_Play resolved to. A bare name is a name in
    the recordings folder, so this is where it actually went, which is not the string the

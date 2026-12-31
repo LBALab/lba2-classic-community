@@ -23,13 +23,6 @@ const int kMaxTried = 160;
 const int kParentWalkMax = 8;
 const int kMaxSiblingEntries = 24;
 
-static const char *const kSiblingSubdirs[] = {
-    "CommonClassic",
-    "common",
-    "Common",
-    "Classic",
-};
-
 void EnsureTrailingSeparator(char *path, U16 maxLen) {
     const size_t n = strlen(path);
     if (n == 0 || n + 2 > (size_t)maxLen) {
@@ -240,9 +233,11 @@ bool TryInstallRoot(const char *base, const char *rootName, char *outDir,
 
 /**
  * Under the parent of the current working directory, try each immediate
- * subdirectory as a game root, then common distributor subfolders (e.g.
- * CommonClassic). Bounded by kMaxSiblingEntries; only directories are
- * considered. Success still requires lba2.hqr (IsValidResourceDir).
+ * subdirectory as a game root, then the Common/ inside it: the two places an
+ * install keeps its HQRs. The CommonClassic/ of the Steam release holds
+ * pictures, texts and voices, never the marker. Bounded by
+ * kMaxSiblingEntries; only directories are considered. Success still requires
+ * lba2.hqr (IsValidResourceDir).
  */
 bool TryParentSiblingScan(char *outDir, U16 outMax, char tried[][ADELINE_MAX_PATH],
                           int *triedCount) {
@@ -290,17 +285,11 @@ bool TryParentSiblingScan(char *outDir, U16 outMax, char tried[][ADELINE_MAX_PAT
         }
         n++;
         EnsureTrailingSeparator(childPath, ADELINE_MAX_PATH);
-        if (TryJoinBaseSub(childPath, "", outDir, outMax, tried, triedCount)) {
+        if (TryJoinBaseSub(childPath, "", outDir, outMax, tried, triedCount) ||
+            TryJoinBaseSub(childPath, "Common", outDir, outMax, tried,
+                           triedCount)) {
             closedir(dirp);
             return true;
-        }
-        for (size_t si = 0; si < sizeof(kSiblingSubdirs) / sizeof(kSiblingSubdirs[0]);
-             si++) {
-            if (TryJoinBaseSub(childPath, kSiblingSubdirs[si], outDir, outMax, tried,
-                               triedCount)) {
-                closedir(dirp);
-                return true;
-            }
         }
     }
     closedir(dirp);
@@ -411,8 +400,10 @@ void Res_SetDiscoverySource(const char *label) {
 
 const char *Res_GetDiscoverySource(void) { return s_discoverySource; }
 
-bool ResolveGameDataDir(char *outDir, U16 outMax, int *argc, char **argv) {
-    char tried[kMaxTried][ADELINE_MAX_PATH];
+/* The probes of ResolveGameDataDir, in order. \p tried holds kMaxTried rows and
+   belongs to the caller. */
+static bool ProbeGameDataDirs(char *outDir, U16 outMax, int *argc, char **argv,
+                              char tried[][ADELINE_MAX_PATH]) {
     int triedCount = 0;
     char cliPath[ADELINE_MAX_PATH];
     char persisted[ADELINE_MAX_PATH];
@@ -685,6 +676,22 @@ bool ResolveGameDataDir(char *outDir, U16 outMax, int *argc, char **argv) {
 
     LogFailure(tried, triedCount);
     return false;
+}
+
+bool ResolveGameDataDir(char *outDir, U16 outMax, int *argc, char **argv) {
+    /* Allocated, because kMaxTried whole paths are more than belongs on the stack of a
+       thread whose size the platform chooses. A row is as wide as any path: AlreadyTried
+       compares them, and would take two folders with the same long beginning for one. */
+    char(*tried)[ADELINE_MAX_PATH] =
+        (char(*)[ADELINE_MAX_PATH])malloc((size_t)kMaxTried * ADELINE_MAX_PATH);
+    if (tried == NULL) {
+        Log_Error("RES_DISCOVERY: no memory for the list of folders tried");
+        return false;
+    }
+
+    const bool found = ProbeGameDataDirs(outDir, outMax, argc, argv, tried);
+    free(tried);
+    return found;
 }
 
 #ifdef __cplusplus

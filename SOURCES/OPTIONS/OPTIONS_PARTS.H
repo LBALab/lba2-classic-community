@@ -58,12 +58,14 @@ struct PageHooks {
     void (*keys)();         // its own keys, after Up and Down and before the row's
     void (*del)();          // Del on a row whose kind takes none
     void (*chip)(int chip); // the pointer on a chip of the cursor's row (POINT_CHIP)
-    void (*left)();         // the menu went elsewhere without Esc (`open`): nothing waits
+    void (*left)();         // it comes off the stack: nothing of it waits
     // The place string, whole ("Keys and buttons | Keyboard | Movement"); returns how much
     // deeper than its place on the stack it is (1 while it waits for a key).
     int (*where)(char *buf, size_t n);
     const char *stateName; // its part of `state`, under this name
     void (*writeState)(FILE *f);
+    // The legend's entries for its own keys, after the row's and before Esc.
+    void (*legend)(const char **keys, MenuText *words, int *n);
 };
 
 struct Page {
@@ -71,7 +73,7 @@ struct Page {
     const Row *rows;
     int count;
     const PageHooks *hooks; // NULL: a list of rows
-    bool keepsReturn;       // it shows its Return row (the "original" fixture, Keys and buttons' stand-in)
+    bool keepsReturn;       // it shows its Return row (the "original" fixture)
 };
 
 // What a row shows besides its label, for the views to draw: a kind says what it shows, and
@@ -158,10 +160,10 @@ void Menu_TopRowTo(int row);
 void Menu_SyncView();
 
 // The pages: the Options pages, then Keys and buttons (its groups) and a page of each group's
-// actions, which bindings.cpp makes from its tables (MenuBindings_Pages), then More options, a row
+// actions, which OPTIONS_KEYS.CPP makes from its tables (MenuBindings_Pages), then More options, a row
 // for each of its values, which OPTIONS_MORE.CPP makes from its table (MoreOptions_Pages), then
 // the game menu and its two save lists, then What's new (whats_new.cpp).
-enum { KEY_GROUPS = 7 }; // bindings.cpp kGroups
+enum { KEY_GROUPS = 7 }; // OPTIONS_KEYS.CPP kGroups
 enum {
     P_HUB,
     P_PRESET,
@@ -229,8 +231,10 @@ DrawnRow &Menu_Record(const char *pane, const char *label, const char *value, Ro
 //   POINT_STEP    a value's arrow: a = -1 or +1, b = row. A click is Left or Right
 //   POINT_SLIDER  a slider's row: a = setting, b = row. A drag moves the value by how far it goes; a press alone does not
 //   POINT_KEY     a legend entry: a = the UiKey it names. A click presses it. b = POINT_KEY_BACK
-//                 for the corner Back, which takes the cursor while the mouse is on it
-enum { POINT_KEY_BACK = 1 };
+//                 for the corner Back, which takes the cursor while the mouse is on it,
+//                 POINT_KEY_TAP for an entry that takes a finger's tap and not the mouse's click
+enum { POINT_KEY_BACK = 1,
+       POINT_KEY_TAP = 2 };
 enum PointKind { POINT_ROW,
                  POINT_CHIP,
                  POINT_ANSWER,
@@ -305,7 +309,7 @@ const char *Menu_Tr(const char *english);
 
 void Menu_JsonString(FILE *f, const char *s);
 
-// What the last Menu_Draw recorded, for the self test (selftest.cpp).
+// What the last Menu_Draw recorded, for the bench's self test.
 int Menu_DrawnRows(const DrawnRow **rows);
 struct MenuHelp {
     const char *where; // band, help-line, dialogue, or none

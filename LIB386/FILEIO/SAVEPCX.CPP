@@ -16,11 +16,12 @@ static void next_char(U32 fd, U8 *pt, S32 val) {
 }
 
 // ──────────────────────────────────────────────────────────────────────────
-void SavePCX(char *filename, void *screen, S32 xres, S32 yres, void *ptrpalette) {
+S32 SavePCX(char *filename, void *screen, S32 xres, S32 yres, void *ptrpalette) {
     S32 i, k, number, num_out;
     S32 ch, old_ch;
     U8 file_buf[SIZE_BUF];
     S32 fd;
+    S32 whole;
 
     PcxHeader.password = 0x0A;
     PcxHeader.version = 0x05;
@@ -42,7 +43,7 @@ void SavePCX(char *filename, void *screen, S32 xres, S32 yres, void *ptrpalette)
     fd = OpenWrite(filename);
 
     if (!fd) {
-        return;
+        return FALSE;
     }
 
     Write(fd, &PcxHeader, 128);
@@ -77,11 +78,16 @@ void SavePCX(char *filename, void *screen, S32 xres, S32 yres, void *ptrpalette)
 
     next_char(fd, file_buf, 0x0C);
 
-    Write(fd, file_buf, Index);
+    /* A full disk stops at one of the writes and at all of those after it. */
+    whole = Write(fd, file_buf, Index) == Index;
 
-    Write(fd, ptrpalette, 768);
+    if (Write(fd, ptrpalette, 768) != 768)
+        whole = FALSE;
 
-    Close(fd);
+    if (Close(fd) != 0)
+        whole = FALSE;
+
+    return whole;
 }
 
 // ──────────────────────────────────────────────────────────────────────────

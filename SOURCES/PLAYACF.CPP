@@ -4,6 +4,7 @@
 #include "BOOT_EXIT.H"
 #include "DIRECTORIES.H"
 
+#include "ACF_LIST.H"
 #include "IMAGE_LOAD.H"
 #include "VIDEO_FIT.H"
 
@@ -40,6 +41,7 @@ int VideoLogIsEnabled(void) {
 #include <SVGA/DIRTYBOX.H>
 #include <GPU/GPURENDERER.H> /* GpuRenderer_ClearFBO: the video's black over a black target */
 #include "RENDER_SWITCH.H"   /* Renderer_OweRedraw: the scene drawn whole after it */
+#include "UI_CANVAS.H"       /* Canvas_BeginPlay */
 #include <SVGA/SCREEN.H>
 #include <SVGA/VIDEO.H>
 #include <SYSTEM/KEYBOARD_KEYS.H>
@@ -129,37 +131,10 @@ void InitAcf(void) {
 
 //---------------------------------------------------------------------------
 
-char *PtrAcf;
+const char *PtrAcf;
 
-char *GetAcfName(char *name) {
-    char *ptr = name;
-    char c;
-
-    do /* saute cr/lf espace */
-    {
-        if (PtrAcf > EndListAcf) {
-            PtrAcf--;
-            return 0L;
-        }
-
-        c = *PtrAcf++;
-    } while (c <= 32);
-
-    do {
-        *ptr++ = c;
-        c = *PtrAcf++;
-    } while (c > 32);
-
-    if (PtrAcf > EndListAcf) {
-        PtrAcf--;
-        return 0L;
-    }
-
-    if (c == 26)
-        PtrAcf--;
-
-    *ptr++ = 0;
-    return name;
+char *GetAcfName(char *name, S32 size) {
+    return AcfList_Next(&PtrAcf, EndListAcf, name, size);
 }
 
 //---------------------------------------------------------------------------
@@ -179,7 +154,7 @@ S32 GetNumAcf(const char *name) {
 
     char getname[15];
     PtrAcf = ListAcf;
-    while (GetAcfName(getname)) {
+    while (GetAcfName(getname, sizeof(getname))) {
         const char *getNameDotAt = strchr(getname, '.');
         const size_t getNameNoDotLen = (getNameDotAt)
                                            ? (getNameDotAt - getname)
@@ -213,7 +188,7 @@ void PlayAllAcf(void) {
     FadeOutVolumeMusic();
 #endif
 
-    while (GetAcfName(getname)) {
+    while (GetAcfName(getname, sizeof(getname))) {
 #ifdef LBA_EDITOR
         if ((ListVarGame[var].Value & (1 << n))
 #else
@@ -459,6 +434,28 @@ S32 Acf_IsPlaying(void) {
     return s_playacf_playing;
 }
 
+#ifdef USE_MVIDEO_SMACKER
+/* A film that cannot be played is passed over, and the game goes on as if the
+   player had skipped it. The screen is left as a played one leaves it, black,
+   since every caller reveals the next scene with its own fade-in. 1997 quit
+   here and asked for the CD, which was the usual reason then. */
+static S32 PassOverMovie(const char *name) {
+    Log_Error("Video '%s' cannot be played, going on without it", name);
+
+    SetBlackPal();
+    BoxReset();
+    Cls();
+    BoxStaticFullflip();
+
+    HQ_ResumeSamples();
+    InitWaitNoKey();
+    InitWaitNoInput(I_MENUS);
+    Renderer_OweRedraw();
+    s_playacf_playing = 0;
+    return 0;
+}
+#endif
+
 S32 PlayAcf(const char *name) {
     if (Control_IsVerbose())
         fprintf(stderr, "[control] modal: PlayAcf '%s' -- cutscene, blocks --exit\n", name);
@@ -497,12 +494,13 @@ S32 PlayAcf(const char *name) {
         if (!smkObject) {
             if (VideoLogIsEnabled())
                 Log_Info("[VIDEO] PlayAcf: video source failed for index %d", (int)n);
-            TheEnd(PROGRAM_OK, MessageNoCD);
+            return PassOverMovie(name);
         }
 
         SetBlackPal();
         BoxReset();
         Cls();
+        Canvas_BeginPlay(); // what was shown over the scene goes with it
         BoxUpdate();
         InitWaitNoKey();
         InitWaitNoInput(I_JOY | I_FIRE | I_MENUS);
@@ -514,7 +512,8 @@ S32 PlayAcf(const char *name) {
         smk_info_video(smkObject, &w, &h, NULL);
         if (w != 320 || h != 200) {
             smk_close(smkObject);
-            TheEnd(PROGRAM_FAIL, "Unsupported video format (320x200 only)");
+            Log_Error("Video '%s': a picture of %lux%lu, only 320x200 is supported", name, w, h);
+            return PassOverMovie(name);
         }
 
         U8 a_t = 0, a_c[7] = {0}, a_d[7] = {0};
@@ -642,8 +641,9 @@ S32 PlayAcf(const char *name) {
                Either way it is written before the fade-to-black at fin_play. */
             if (s_video_capture_path[0] && c >= 25u) {
                 if (!Control_ScreenshotWindow(s_video_capture_path))
-                    SavePNG(s_video_capture_path, Log, (S32)ModeDesiredX,
-                            (S32)ModeDesiredY, pal ? pal : PtrPal);
+                    Control_NoteScreenshot(s_video_capture_path,
+                                           SavePNG(s_video_capture_path, Log, (S32)ModeDesiredX,
+                                                   (S32)ModeDesiredY, pal ? pal : PtrPal));
                 s_video_capture_path[0] = '\0';
                 goto fin_play;
             }

@@ -149,6 +149,9 @@ extern S32 SceneStage_Extra(S32 sprite, S32 x, S32 y, S32 z);
 extern void SceneStage_FromCamera(S32 *x, S32 *z, S32 behind, S32 aside);
 /*--------------------------------------------------------------------------*/
 extern void SetZoneCamera(T_ZONE *ptrz);
+/* FALSE once the camera has been recentred for a followed object drawn fully hidden, until
+   the object is seen again: one recentre for each time it goes out of sight. */
+extern S32 TestNumObjFollow;
 /*--------------------------------------------------------------------------*/
 extern void CheckZoneSce(T_OBJET *ptrobj, U8 numobj);
 /*--------------------------------------------------------------------------*/

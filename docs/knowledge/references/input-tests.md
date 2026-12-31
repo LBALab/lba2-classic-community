@@ -15,6 +15,9 @@ sources:
   - id: keynav
     resource: ../../../tests/menu_keynav/test_menu_keynav.cpp
     title: The keypad legend for raw-key screens
+  - id: key-names
+    resource: ../../../tests/key_names/test_key_names.cpp
+    title: The names a binding can be written with
   - id: bindings
     resource: ../../../tests/input_bindings/test_input_config.cpp
     title: The cfg round trip of the binding table
@@ -54,6 +57,7 @@ Host tests, no retail data, in CI:
 - `tests/input_funnel` pins the funnel's latch rules and that a pad binding in the combined table is masked like a key; it builds its own table so it pins the rules and not the retail layout.[^funnel]
 - `tests/input_device` pins the device classification the save menu gates on.[^device]
 - `tests/menu_keynav` pins the one statement of the Num-Lock-off keypad legend for the screens that compare raw scancodes.[^keynav]
+- `tests/key_names` pins every key name against its number, both ways, and what is refused.[^key-names]
 - `tests/input_bindings` pins the cfg round trip of the keyboard bindings, including the all-zero guard and the first-session rebind that once vanished; it links `SOURCES/INPUT.CPP`, which the research survey had found in no test.[^bindings]
 
 Automation fixtures, a real engine headless, retail data required:
@@ -67,6 +71,7 @@ What none of them pins: the consumption of the 93 raw scancode sites, which need
 [^funnel]: [tests/input_funnel/test_input_funnel.cpp](../../../tests/input_funnel/test_input_funnel.cpp), the file comment.
 [^device]: [tests/input_device/test_input_device.cpp](../../../tests/input_device/test_input_device.cpp), the file comment.
 [^keynav]: [tests/menu_keynav/test_menu_keynav.cpp](../../../tests/menu_keynav/test_menu_keynav.cpp), the file comment.
+[^key-names]: [tests/key_names/test_key_names.cpp](../../../tests/key_names/test_key_names.cpp), the file comment.
 [^bindings]: [tests/input_bindings/test_input_config.cpp](../../../tests/input_bindings/test_input_config.cpp), the file comment, and [tests/input_bindings/CMakeLists.txt](../../../tests/input_bindings/CMakeLists.txt).
 [^melee]: [tests/automation/test_melee_throttle.sh](../../../tests/automation/test_melee_throttle.sh).
 [^blowgun]: [tests/automation/test_blowgun_release_throttle.sh](../../../tests/automation/test_blowgun_release_throttle.sh).

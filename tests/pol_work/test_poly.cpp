@@ -1081,9 +1081,9 @@ static void test_texturez_gouraud_leftslope(void) {
         volatile X87_REAL inv256_dY = inv_dY * ((X87_REAL)1.0 / (X87_REAL)256.0);
 
         /* Gouraud slope */
-        S32 gouraudB = ((S32)(ptB.Pt_Light & 0xFFFF) << 8) + 0x8000;
-        S32 gouraudA = ((S32)(ptA.Pt_Light & 0xFFFF) + 0x80) << 8;
-        S32 diffLight = gouraudA - gouraudB;
+        S32 gouraudA = ((S32)(ptA.Pt_Light & 0xFFFF) << 8) + 0x8000;
+        S32 gouraudB = ((S32)(ptB.Pt_Light & 0xFFFF) + 0x80) << 8;
+        S32 diffLight = gouraudB - gouraudA;
         volatile X87_REAL GSlope = (X87_REAL)diffLight * inv_dY;
         S32 expected_GLeft = (S32)GSlope;
 
@@ -1141,7 +1141,7 @@ static void test_texturez_gouraud_leftslope(void) {
         snprintf(msg, sizeof(msg), "TextureZGouraudLeftSlope WLeft #%d", i);
         ASSERT_ASM_CPP_EQ_INT(expected_WLeft, Fill_W_LeftSlope, msg);
         snprintf(msg, sizeof(msg), "TextureZGouraudLeftSlope CurG #%d", i);
-        ASSERT_ASM_CPP_EQ_INT(gouraudB, Fill_CurGouraudMin, msg);
+        ASSERT_ASM_CPP_EQ_INT(gouraudA, Fill_CurGouraudMin, msg);
         snprintf(msg, sizeof(msg), "TextureZGouraudLeftSlope CurU #%d", i);
         ASSERT_ASM_CPP_EQ_INT(expected_CurU, Fill_CurMapUMin, msg);
         snprintf(msg, sizeof(msg), "TextureZGouraudLeftSlope CurV #%d", i);

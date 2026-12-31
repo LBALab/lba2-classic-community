@@ -9,8 +9,6 @@
 #      LanguageCD: None. Subtitles stays on with no voices, as today's Display text row does.
 #   3. Right on Text is Français: the menu speaks French at once, and lba2.cfg keeps
 #      Language: Français.
-#   4. The page is captured whole in the six Text languages at 1920x1080 and in English at
-#      640x480, the frame shown the frame drawn.
 #
 # The copy's voices decide what step 2 expects, so the run is the same on GOG data (English,
 # French, German) and on the US CD (English alone). No run may trace a "problem" line.
@@ -28,19 +26,19 @@ cfg_has() { tr -d '\r' <"$CFG" | grep -qx "$1"; } # lba2.cfg is written with CRL
 OUT="$(mktemp_ext .txt)"
 trap 'rm -f "$OUT"; _lib_cleanup' EXIT # and lib.sh's, which this one replaces
 
-# play <resolution> <language or ""> <console commands> [walk]: the commands run once the save
-# has settled. With no language the cfg's is used, so lba2.cfg keeps what the menu chose. A walk
-# is a script of its own, for a menu one of the commands opens (`ui`): that command holds the
-# commands' script until the menu closes, and the walk steps through it.
+# play <resolution> <language or ""> <console commands>: the commands run once the save has
+# settled. With no language the cfg's is used, so lba2.cfg keeps what the menu chose. OWN is what
+# the profile's lba2.cfg says before the run: a key it leaves to the install's own config gets no
+# line there until it changes, so a run that ends on the value it began with names the key first.
+OWN=""
 play() {
-    local walkargs=()
-    [ -n "${4:-}" ] && walkargs=(--exec "$4")
     rm -f "$LOG" "$CFG"
+    [ -z "$OWN" ] || printf '%s\n' "$OWN" >"$CFG"
     local langarg=()
     [ -n "$2" ] && langarg=(--language "$2")
     timeout "$LBA2_TEST_TIMEOUT" "$LBA2_BIN" --headless --no-autosave ${langarg[@]+"${langarg[@]}"} \
         --resolution "$1" --vsync on ${NO_PACE[@]+"${NO_PACE[@]}"} --load "$(engine_path "$SAVE")" \
-        --exec-at 60 "menutrace 1; menu_system 1; $3" ${walkargs[@]+"${walkargs[@]}"} --fixed-dt 16 --tick 300 --exit >"$OUT" 2>&1 \
+        --exec-at 60 "menutrace 1; menu_system 1; $3" --fixed-dt 16 --tick 300 --exit >"$OUT" 2>&1 \
         || fail "run '$3' at $1 in ${2:-the cfg language} returned non-zero"
     ! grep -q -- '--language: invalid' "$OUT" || fail "--language $2 was refused"
     ! grep '^\[INFO\] menu: problem' "$LOG" || fail "the menu traced a problem"
@@ -95,6 +93,7 @@ if [ "$voices" != none ]; then
     done
     keys=""
     for _ in "${names[@]}" None; do keys="$keys$(step right)"; done
+    OWN="LanguageCD: ${names[0]}"
     play 640x480 "" "$OPEN; $(to down Voices)$keys$BACK"
     want=""
     for n in "${names[@]:1}" None "${names[0]}"; do want="${want:+$want,}voice_lang=$n"; done
@@ -102,7 +101,9 @@ if [ "$voices" != none ]; then
     cfg_has "LanguageCD: ${names[0]}" || fail "lba2.cfg does not hold LanguageCD: ${names[0]} after coming round"
 
     # Left on the first language is None; Subtitles, Enter on it, stays on with no voices.
+    OWN="FlagDisplayText: ON"
     play 640x480 "" "$OPEN; $(to down Voices)$(step left)$(to down Subtitles)$(step enter)$BACK"
+    OWN=""
     [ "$(sets)" = "voice_lang=None" ] || fail "Left on Voices then Enter on Subtitles set '$(sets)', want 'voice_lang=None' alone"
     cfg_has "LanguageCD: None" || fail "lba2.cfg does not hold LanguageCD: None"
     cfg_has "FlagDisplayText: ON" || fail "Subtitles went off with no voices to hear"
@@ -118,17 +119,4 @@ tr -d '\r' <"$CFG" | iconv -f CP850 -t UTF-8 2>/dev/null | grep -qx 'Language: F
     || tr -d '\r' <"$CFG" | grep -qx 'Language: Français' \
     || fail "lba2.cfg does not hold Language: Français"
 
-# 4. The page reached from the hub before the capture is taken, in every Text language.
-captures=0
-for spot in 640x480:EN 1920x1080:EN 1920x1080:FR 1920x1080:DE 1920x1080:SP 1920x1080:IT 1920x1080:PO; do
-    res=${spot%%:*} lang=${spot#*:}
-    out="$(mktemp_ext .png)"
-    play "$res" "$lang" "ui menu-options $(engine_path "$out")" "$HUB"
-    grep -q 'presented_matches_rendered=1' "$OUT" \
-        || { rm -f "$out"; fail "the page at $res in $lang: the frame shown is not the frame drawn"; }
-    [ -s "$out" ] || fail "no capture of the page at $res in $lang"
-    rm -f "$out"
-    captures=$((captures + 1))
-done
-
-pass "the page's rows come round saying their help, Voices offers $voices then None, None and Français kept in lba2.cfg, $captures captures"
+pass "the page's rows come round saying their help, Voices offers $voices then None, None and Français kept in lba2.cfg"

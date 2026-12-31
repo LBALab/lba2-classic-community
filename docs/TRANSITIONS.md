@@ -65,7 +65,7 @@ present-only, deliberately not `BoxUpdate` -- see the object-layer-wipe class be
 | `SetBlackPal()` | Force the hardware palette to all-black immediately (no ramp) and set `FlagBlackPal`. |
 | `FadePalToPal(a,b)` | Cross-fade palette `a` to `b` (used by `FadeToPalIndex` / the `LM_FADE_TO_PAL` script opcode for a lit-to-lit change). Presents each step via `BoxBlit`, like `FadePal` (#418). |
 | `WhiteFade` / `FadeWhiteToPal` | White-flash variants (special effects, not the normal transition path). |
-| `ChoicePalette()` | Load the cube's `.XPL` palette and re-point `PtrPal` to it. **Does not sync the hardware palette** and does not set `FlagPal`; the reveal that follows is expected to sync it. |
+| `ChoicePalette()` | Load the cube's `.XPL` palette and re-point `PtrPal` to it. **Does not sync the hardware palette** and does not set `FlagPal`; the reveal that follows is expected to sync it, or `ChangeCube` where no reveal follows and the palette is another one. |
 
 The `AndSamples` variants deliberately time the *visual* fade on `TimerSystemHR`
 and only use the audio sample-fade return value to ramp SFX volume, so audio state
@@ -94,7 +94,8 @@ The presentation facade must retain `Phys` between updates and present it rather
 Entry: the main loop (`MainLoop`, `SOURCES/PERSO.CPP`) sees `NewCube != -1` at the top
 of the loop and calls `ChangeCube` (`SOURCES/OBJECT.CPP`). `NewCube` is set by a zone
 crossing (`GereZoneChangeCube`), a Life-script `LM_CHANGE_CUBE`, a phantom teleport,
-or the console `cube` command.
+the skip of an automatic scene that has a destination cube (`ResetCinemaMode`), or the
+console `cube` command.
 
 `ChangeCube` does, in order:
 
@@ -114,6 +115,12 @@ or the console `cube` command.
    `AffScene` tail consumes `FlagFade` -> `FadeToPalAndSamples` reveals it.
 
 So the fade-out is inside the load; the fade-in is the next frame's render tail.
+
+The `goto startloop` sits in the object loop, after each object. A `NewCube` set earlier in
+the frame, as `ResetCinemaMode` does on the player's key, depends on that loop running: the
+fixed-timestep throttle gives such a frame a step even when none is due, so the frame ends
+there and is not drawn (see [MOVEMENT_FRAMERATE.md](MOVEMENT_FRAMERATE.md), "One-frame
+signals on a skipped frame").
 
 ## FMV transitions (`PlayAcf`)
 
@@ -145,6 +152,8 @@ Input buffering uses a 64 KiB decoded cache. HQR compression methods 1 and 2 add
 The existing audio prefill, track selection, frame pacing and palette transitions are unchanged. A frame read failure is logged and follows the normal stop-audio, close-decoder, fade-to-black and resume-samples cleanup rather than replaying stale frame data.
 
 `test_video_source` in [the host tests](../tests/video_source/test_video_source.cpp) compares complete decoded frames, palettes and audio against the memory decoder, including rewind, keyframe seeks, both HQR compression methods, short reads and deterministic randomized inputs. It also limits bytes read while opening a large synthetic movie and decoding its first frame, and checks archive ownership on input failures. GCC and Clang also run `test_video_source_unsigned_char`, rebuilding the decoder with unsigned plain `char` to pin error propagation under ARM compiler defaults; frame and read statuses must represent `SMK_ERROR` as a negative value.
+
+The same tests also code pictures of their own, with branching trees and every kind of block of Smacker versions 2 and 4, and check each decoded pixel. A picture whose data ends early must keep the previous picture from that point on, with either sign of plain `char`.
 
 ### The `PlayAcf` contract (critical)
 
@@ -210,12 +219,14 @@ black(new) -> ramp up -> ... bright(new)
 
 The rule: **no present shows changed or new content at a lit palette until the
 fade-in ramp has started.** The black brackets the content swap on both sides. The
-two failure modes are:
+three failure modes are:
 
 - **pop-out**: content changes (an actor torn down, the new scene composited) while
   the palette is still lit, before the fade-out covered it.
 - **pop-in**: the new scene is shown lit before the fade-in ramps it up from black
   (the #404 flash).
+- **reveal before swap**: the fade-in runs while the old scene is still up, so the old
+  scene comes back out of the black and the world switches afterwards (#425).
 
 ## Regression classes seen so far
 
@@ -237,6 +248,13 @@ two failure modes are:
   scripts fire it on entry (island-arrival exteriors), visible in the attract reel.
   Fixed by presenting each step (`BoxStaticAdd` + `BoxBlit`) like the rest of the
   family. The rule: a palette ramp must re-present, not just `PaletteSync`.
+- **Reveal on a frame without a simulation step** (#425): skipping an automatic scene
+  (`ResetCinemaMode`) fades to black, arms `FlagFade` and sets `NewCube`. The guard that
+  ends such a frame before it is drawn is in the object loop, which the fixed-timestep
+  throttle skips when the frame rate is above the step rate. The old scene was drawn and
+  faded back in, and between two exterior cubes, which change without a fade, the new
+  one then replaced it at full brightness. Fixed by giving a frame with a cube change
+  pending its step.
 - **Letterbox timer** (#354): the cutscene black bars (`FixeCinemaMode`, a clip
   window, not a palette fade) stuck then snapped; same subsystem, different
   mechanism.
@@ -253,6 +271,10 @@ two failure modes are:
   after the last one, not after each.
 
 ## Observing a transition
+
+`framedump <folder>` writes every frame shown, fades included.
+`tests/automation/test_skip_scene_fade.sh` uses it to check which scene comes out of the
+black.
 
 An observability harness (present trace + oracle + grader) lives on the branch
 `test/fade-transition-trace-404` (not shipped). It fingerprints every present with a

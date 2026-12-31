@@ -34,8 +34,11 @@ U32 LastEvaluate;
 // unchanged.
 #define FPS_EVAL_WINDOW_MS 250
 
-// How far behind real time the paced clock may fall before it stops trying to catch up.
-#define PACE_GIVEUP_MS 1000
+// How far behind real time the paced clock may fall before it stops trying to catch up. Two
+// steps of 16 ms: a sleep that wakes late or a slow frame is repaid, so the game keeps real
+// time, and anything longer is given up, because repaying it is the game running fast. A scene
+// load repaid inside the fade that follows it leaves nothing of the fade to see.
+#define PACE_GIVEUP_MS 32
 
 // Fixed-dt deterministic clock (harness-only). Inert unless Timer_EnableFixedDt() is
 // called: while active, ManageTime() reads FixedDtNow instead of g_platform.system.ticks_ms().
@@ -203,9 +206,9 @@ static void FixedDtStep(void) {
     ahead = Timer_SleepUntil(PaceAnchor + PaceSteps * FixedDt);
     if (ahead < -PACE_GIVEUP_MS) {
         /* Too far behind to catch up. Give the time up rather than sprint to win it
-           back, which would run the game fast to make up for having run it slow. The
-           ordinary way to reach this is a window that lost focus: the clock stops, the
-           wall clock does not, and the run resumes owing more time than it can repay. */
+           back, which would run the game fast to make up for having run it slow. A scene
+           load reaches this, and so does a run whose frames take longer than a step for
+           as long as they do: it plays slow, and at its own speed again after. */
         PaceAnchor = (U32)g_platform.system.ticks_ms();
         PaceSteps = 0;
     }

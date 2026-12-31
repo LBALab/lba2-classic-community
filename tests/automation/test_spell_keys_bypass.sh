@@ -4,8 +4,8 @@
 # Four of the thirty-six binding slots are not read the way the other thirty-two are. The
 # spells go through SpellKeyDown in PERSO.CPP,
 #
-#     return CheckKey(DefKeys[n].Key1) OR CheckKey(DefKeys[n].Key2)
-#         OR CheckKey(GamepadKeys[n].Key1) OR CheckKey(GamepadKeys[n].Key2);
+#     return SpellKeyHeld(DefKeys[n].Key1) OR SpellKeyHeld(DefKeys[n].Key2)
+#         OR SpellKeyHeld(GamepadKeys[n].Key1) OR SpellKeyHeld(GamepadKeys[n].Key2);
 #
 # which reads the binding table directly and never sets a bit in `Input`. It has to: slots 32
 # to 35 were given action bits that collide with the movement ones, so I_PINGOUIN and I_UP are

@@ -7,7 +7,8 @@
 #include "DIRECTORIES.H"
 #include "INPUT.H"
 #include "MENU_INPUT.H"
-#include "UI_LAYOUT.H" /* UI_VCENTER_OFS */
+#include "UI_CANVAS.H"
+#include "UI_LAYOUT.H"
 
 #include <FILEIO/SAVEPNG.H>
 #include <GPU/GPURENDERER.H> /* the globe on the software fillers */
@@ -17,12 +18,23 @@
 #include "AMBIANCE.H"
 #include "BOOT_EXIT.H"
 
-// Globe planet vertical centre. CENTERY (220) is authored on the 480-tall UI
-// canvas; UI_VCENTER_OFS floats the whole globe to the vertical middle on a
-// taller framebuffer (no-op at 480). Raw CENTERY stays put for HOLOPLAN's
-// zoom-in, which adds the same offset separately (anim_imageY0), so the plan
-// zoom starts exactly on the floated globe centre.
-#define PLANET_CENTREY (CENTERY + UI_VCENTER_OFS)
+// The holomap is authored on 640x480, which is centred on what the UI is laid
+// out on: the canvas when UiScale enlarges it (UI_CANVAS.H), else the screen.
+S32 Holo_X(S32 x) {
+    x += UiCanvasOriginX(UiRoom_W());
+    return Canvas_ScalesUi() ? Canvas_X(x) : x;
+}
+S32 Holo_Y(S32 y) {
+    y += UiCanvasOriginY(UiRoom_H());
+    return Canvas_ScalesUi() ? Canvas_Y(y) : y;
+}
+S32 Holo_Size(S32 size) {
+    float s, x, y;
+    if (!Canvas_ScalesUi())
+        return size;
+    Canvas_Fit(&s, &x, &y);
+    return (S32)((float)size * s + 0.5f);
+}
 
 //────────────────────────────────────────────────────────────────────────────
 //	Concerning BODY and ANIM
@@ -170,51 +182,41 @@ static void AdjustZBufMinMax(void) {
 //────────────────────────────────────────────────────────────────────────────
 //────────────────────────────────────────────────────────────────────────────
 //────────────────────────────────────────────────────────────────────────────
-void AffUpperLeft(S32 x, S32 y, S32 flag) {
-    Line(x, y, x + SX, y, ColRet);
-    Line(x, y + 1, x + SX - 1, y + 1, ColRet);
-    Line(x, y, x, y + SY, ColRet);
-    Line(x + 1, y, x + 1, y + SY - 1, ColRet);
+// A bracket's corner is at x, y and its arms go the way of dx and dy, 1 or -1:
+// two lines each, the inner a pixel shorter, in the holomap's own pixels.
+static void AffBracket(S32 x, S32 y, S32 dx, S32 dy, S32 flag) {
+    const S32 one = Holo_Size(1), two = Holo_Size(2);
+    const S32 arms[4][2] = {{Holo_Size(SX + 1), one}, {Holo_Size(SX), two}, {one, Holo_Size(SY + 1)}, {two, Holo_Size(SY)}};
+    S32 i;
 
-    if (flag)
-        BoxMovingAdd(x, y, x + SX, y + SY); //	U L
+    for (i = 0; i < 4; i++) {
+        const S32 xe = x + dx * (arms[i][0] - 1), ye = y + dy * (arms[i][1] - 1);
+        Box(dx > 0 ? x : xe, dy > 0 ? y : ye, dx > 0 ? xe : x, dy > 0 ? ye : y, ColRet);
+    }
+
+    if (flag) {
+        const S32 xe = x + dx * (arms[0][0] - 1), ye = y + dy * (arms[2][1] - 1);
+        const S32 top = dy > 0 ? y : ye, low = dy > 0 ? ye : y;
+        if (top <= ClipYMax)
+            BoxMovingAdd(dx > 0 ? x : xe, top, dx > 0 ? xe : x, low > ClipYMax ? ClipYMax : low);
+    }
 }
 //────────────────────────────────────────────────────────────────────────────
-void AffLowerLeft(S32 x, S32 y, S32 flag) {
-    Line(x, y, x + SX, y, ColRet);
-    Line(x, y - 1, x + SX - 1, y - 1, ColRet);
-    Line(x, y, x, y - SY, ColRet);
-    Line(x + 1, y, x + 1, y - (SY - 1), ColRet);
+void AffUpperLeft(S32 x, S32 y, S32 flag) { AffBracket(x, y, 1, 1, flag); }
 
-    if (flag)
-        BoxMovingAdd(x, y - SY, x + SX, y); //	L L
-}
 //────────────────────────────────────────────────────────────────────────────
-void AffUpperRight(S32 x, S32 y, S32 flag) {
-    Line(x, y, x - SX, y, ColRet);
-    Line(x, y + 1, x - (SX - 1), y + 1, ColRet);
-    Line(x, y, x, y + SY, ColRet);
-    Line(x - 1, y, x - 1, y + SY - 1, ColRet);
-
-    if (flag)
-        BoxMovingAdd(x - SX, y, x, y + SY); //	U R
-}
+void AffLowerLeft(S32 x, S32 y, S32 flag) { AffBracket(x, y, 1, -1, flag); }
 //────────────────────────────────────────────────────────────────────────────
-void AffLowerRight(S32 x, S32 y, S32 flag) {
-    Line(x, y, x - SX, y, ColRet);
-    Line(x, y - 1, x - (SX - 1), y - 1, ColRet);
-    Line(x, y, x, y - SY, ColRet);
-    Line(x - 1, y, x - 1, y - (SY - 1), ColRet);
-
-    if (flag)
-        BoxMovingAdd(x - SX, y - SY, x, y); //	L R
-}
+void AffUpperRight(S32 x, S32 y, S32 flag) { AffBracket(x, y, -1, 1, flag); }
+//────────────────────────────────────────────────────────────────────────────
+void AffLowerRight(S32 x, S32 y, S32 flag) { AffBracket(x, y, -1, -1, flag); }
 //────────────────────────────────────────────────────────────────────────────
 
 //	Pas gegene, je reve d'autre chose, mais quoi ?
 void AffReticule() {
     S32 x0, y0;
     S32 x1, y1;
+    S32 size;
 
     if (NumObjectif != OldObjectif) //	if -1 reinit ok
     {
@@ -231,17 +233,23 @@ void AffReticule() {
     else if ((!FlagMap)AND(((TimerRefHR) & 0xFF) < 5 * 20))
         return;
 
-    x0 = XpObjectif - SizeRet;
-    y0 = YpObjectif - SizeRet;
-    x1 = XpObjectif + SizeRet;
-    y1 = YpObjectif + SizeRet;
+    size = Holo_Size(SizeRet);
+    x0 = XpObjectif - size;
+    y0 = YpObjectif - size;
+    x1 = XpObjectif + size;
+    y1 = YpObjectif + size;
 
     UnsetClip();
+    // Drawn over, the enlarged strip would lose what is painted there for good.
+    if (Canvas_ScalesUi())
+        SetClip(0, 0, ModeDesiredX - 1, Dial_Y0 - 1);
 
     AffUpperLeft(x0, y0, 1);
     AffLowerLeft(x0, y1, 1);
     AffUpperRight(x1, y0, 1);
     AffLowerRight(x1, y1, 1);
+
+    UnsetClip();
 }
 //────────────────────────────────────────────────────────────────────────────
 
@@ -272,7 +280,7 @@ void AffHoloMess() {
             NextDialWindow();
 
             dx = SizeFont(PtDial);
-            X_Dial = (S32)ModeDesiredX / 2 - dx / 2; //	Center
+            X_Dial = UiRoom_W() / 2 - dx / 2; //	Center
 
             DialStatHolo = 1;
         } else
@@ -330,7 +338,7 @@ void PrepareObjectifPlanet() {
     XpObjectif = XpNextObjectif;
     YpObjectif = YpNextObjectif;
     NextObjectif = -1;
-    DistObjectif = 100; // Arbitrary (distance 2d ;)
+    DistObjectif = Holo_Size(100); // Arbitrary (distance 2d ;)
 }
 //────────────────────────────────────────────────────────────────────────────
 void ComputeObjectifPlanet(S32 arrow) {
@@ -352,7 +360,7 @@ void ComputeObjectifPlanet(S32 arrow) {
     LongWorldRotatePoint(x, y, z);
     LongProjectPoint(X0, Y0, Z0);
 
-    dist = Distance2D(Xp, Yp, (S32)ModeDesiredX / 2, PLANET_CENTREY);
+    dist = Distance2D(Xp, Yp, Holo_X(CENTERX), Holo_Y(CENTERY));
 
     if (dist < DistObjectif) {
         DistObjectif = dist;
@@ -875,7 +883,7 @@ void InitHoloGlobe(S32 planet) {
 
     //-----
 
-    SetProjection((S32)ModeDesiredX / 2, PLANET_CENTREY, 128, 1024, 1024);
+    SetProjection(Holo_X(CENTERX), Holo_Y(CENTERY), 128, Holo_Size(1024), Holo_Size(1024));
     //	SetProjection( CENTERX, CENTERY, 128,700,700 ) ;
     SetLightVector(0, 0, 0);
 
@@ -963,7 +971,7 @@ void FindAngleIsland(S32 island) {
 
             LongProjectPoint(X0, Y0, Z0);
 
-            dist = Distance2D(Xp, Yp, (S32)ModeDesiredX / 2, PLANET_CENTREY);
+            dist = Distance2D(Xp, Yp, Holo_X(CENTERX), Holo_Y(CENTERY));
             if (dist < min) {
                 min = dist;
                 DestAlpha = halpha;
@@ -1121,6 +1129,7 @@ void HoloGlobe(S32 planet) {
                 InitHoloGlobe(Planet);
                 Cls();
                 BoxUpdate();
+                HoloInitDialWindow(); // the frame was cleared under what is painted over it
                 FlagMap = 0;
                 InitWaitNoInput(I_JOY);
                 MenuInput_Suppress(MENU_INPUT_ALL);
@@ -1228,6 +1237,7 @@ void InitHoloMap() {
 }
 /*══════════════════════════════════════════════════════════════════════════*/
 void HoloMap() {
+    const UiScaleHold hold; // it keeps the size it opened at
     S32 flagproto = FALSE;
 
     //----- DEBUG
@@ -1316,6 +1326,7 @@ void HoloMap() {
     InitObjects(NULL, 0, GivePtrBody, GivePtrAnim);
 
     FadeToBlack(PtrPal); // Restauration + Fade
+    Canvas_BeginFrame(); // nothing of the text strip is left
     FlagFade = TRUE;
     RestoreCamera();
     PtrInit3DGame();

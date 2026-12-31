@@ -39,17 +39,17 @@ The horizon flag is set at every detail level but the lowest, which is the only 
 
 # Evidence
 
-`untested`, read against the original source. The gate is in the initial import with the same three terms.[^original] No test or fixture in the tree walks an exterior boundary with the fade under observation.
+`untested`, read against the original source. The gate is in the initial import with the same three terms.[^original] [test_console_cube_palette.sh](../../../tests/automation/test_console_cube_palette.sh) pins the first frames after a console jump from one exterior cube to another, neighbours included; no test or fixture in the tree walks the boundary with the fade under observation.
 
 # Behaviour
 
-`LoadScene` fades to black, stops the ambient sample, resets the dirty boxes, clears and presents only when `!FlagLoadGame AND (!FlagDrawHorizon OR CubeMode + LastCubeMode != 2)`. `ChangeCube` arms `FlagFade` under the same condition; when it fails and the palette happens to be black with no fade pending, it arms `FlagPal` for an instant sync instead, and otherwise touches neither flag.[^diskfunc-cpp][^object-cpp] So between two exterior cubes the new cube is loaded behind the old frame, rendered, and presented over it with the palette it already had; the ambient sample runs on; the moving box list carries over.
+`LoadScene` fades to black, stops the ambient sample, resets the dirty boxes, clears and presents only when `!FlagLoadGame AND (!FlagDrawHorizon OR CubeMode + LastCubeMode != 2)`. `ChangeCube` arms `FlagFade` under the same condition; when it fails with no fade pending, it arms `FlagPal` for an instant sync if the palette happens to be black, syncs the new cube's palette itself if that is not the old cube's (the port's own, for the console's `cube`), and otherwise touches neither flag nor palette.[^diskfunc-cpp][^object-cpp] So between two exterior cubes of one palette the new cube is loaded behind the old frame, rendered, and presented over it with the palette it already had; the ambient sample runs on; the moving box list carries over.
 
 # Why it is load bearing
 
 - The island walk is seamless by design. The neighbouring cubes are already on screen as the horizon, so a fade at the boundary would be a blackout in a continuous world. A reader who takes "black brackets the load" as universal and adds the fade, or the clear, or a `BoxReset`, to the ungated path changes what the game looks like on every outdoor step.[^transitions-doc]
 - The exception cuts the other way for an oracle. A check that every cube change fades, or that `FlagFade` is set after every `ChangeCube`, or that the clock is pumped across every load, false-alarms on an exterior walk; and the recorder's carried `FlagFade` and `FlagBlackPal` differ after an exterior change from after an interior one, which is correct and not a divergence.
-- The palette is not synced on this path unless it was black. Two exterior cubes are expected to share a palette and nothing checks that they do; a palette difference between neighbours would show as the new cube rendered under the old palette until something else syncs.
+- The palette is synced on this path only when it was black or when the two cubes chose different ones. The game's own ways do not need the second: of the 256 zones and `LM_CHANGE_CUBE` lines that join two exterior cubes in the GOG data, 4 lead to other colours, the storm's palette aside (120 to 98 and back, and in the demo 212 to 213 and 213 to 120), and each of those fades or plays a video. The console's `cube` joins any two. That sync comes before the new cube's first present; `FlagPal` would leave one frame of it in the old colours.
 
 # What it does not tell you
 

@@ -251,6 +251,14 @@ Console output is mirrored to stdout, so any command's output is readable from a
 - **A rendered artifact needs a tick.** `--screenshot` forces a minimum of one tick (you
   can't screenshot a frame that was never drawn). A `--dump-state` with `--tick 0` reflects
   the loaded state before any simulation step.
+- **A screenshot that was not written fails the run.** That goes for `--screenshot`, the
+  console's `screenshot` and the `ui` captures: a folder that does not exist, a full disk, a
+  `screenshot` asked for in a menu the run ends in, or a script's `exit` before the tick
+  `--screenshot` was waiting for. The run goes on to its end, then says how many are missing and
+  names the first on stderr, and exits non-zero. The reply to `screenshot` ends in `(queued)`;
+  `Screenshot saved: <path>` is the line that says the file is there. A `screenshot` on the last
+  tick, or right before `exit`, is taken before the run ends. `--screenshot` refuses a path over
+  1023 characters (exit 2).
 - **Vsync is off under the harness.** A `--exit` run disables the renderer's vsync cap so
   the loop runs flat-out instead of at ~60 fps — a long `--tick N` run is ~10-14x faster
   (e.g. 2000 ticks: ~34 s to ~2.5 s here). Presentation only: the dumped state and rendered
@@ -496,8 +504,9 @@ reading `<<END>>`. Anything the engine logs while the command runs lands in the 
 too, since the log fans out to the console. `stream on` additionally pushes every log
 record as it happens, each prefixed `! `, which is how the trace verbs (`objtrace`,
 `lifetrace`, `cubetrace`, `camtrace`, `menutrace`, `input trace`) reach a driver live rather than only
-`adeline.log`. One client at a time; `exit` shuts the engine down and is the last command a
-connection gets an answer to.
+`adeline.log`. The reply to `screenshot` comes before the picture is taken, so the stream is also
+where `Screenshot saved: <path>` arrives. One client at a time; `exit` shuts the engine down
+and is the last command a connection gets an answer to.
 
 ### Two traps worth knowing before reading any number off a session
 
@@ -604,10 +613,10 @@ disturb.
 | `ui inventory <path>` | The inventory wheel + items + scene background |
 | `ui holomap <path>` | The rotating planet globe + island name strip |
 | `ui holoplan <island> <path>` | The zoomed-in planet/island view for one island index |
-| `ui dialog <text-id> <path>` | The dialogue bubble + portrait + typewriter text for that text-id |
+| `ui dialog <text-id> <path>` | The dialogue bubble + portrait + typewriter text for that text-id. Without `<path>` it captures nothing and plays as in the game, until a key turns its last page |
 | `ui menu-options <path>` | The in-game ESC menu (Volume / Language / Advanced / Controls) over the scene, shaded only in a session opened from the boot menu (below) |
 | `ui menu-advanced <path>` | The Advanced options page (movies, text, the Camera row, the More options row) |
-| `ui menu-camera <path>` | The Camera page opened from Advanced options (Outdoors, Indoors) |
+| `ui menu-camera <path>` | The Camera page opened from Advanced options (Outdoors, Indoors, and Twinsen's place while Indoors is on Auto) |
 | `ui menu-main <path>` | The boot-time main menu (Resume / New Game / Load / Options / Quit) |
 | `ui menu-main-options <path>` | Options entered from the boot main menu |
 | `ui menu-pause <path>` | The main game menu as Esc opens it in play, over the dimmed scene; the game resumes after |
@@ -826,8 +835,11 @@ ships `Language: Français`.
 
 A fresh profile is not an empty one. It is engine defaults plus the install's layered
 `lba2.cfg`, which is where `DisplayFullScreen: 1` comes from, since the engine's own
-default for that key is `FALSE`. That layer is a separate problem: values in it become the
-player's own settings on first exit, which is #495.
+default for that key is `FALSE`. The layer answers in every run and is never copied into
+the profile ([CONFIG.md](CONFIG.md#lifecycle)), so a key the install names is missing from
+the profile's own `lba2.cfg` until something changes it. A fixture that reads a setting
+back from that file after an exit has to allow for that, or ask the running engine
+(`get <cvar>`).
 
 ### Adding a new UI surface — the family pattern
 
@@ -1114,8 +1126,8 @@ non-deterministic base.
 3. **Canned playthroughs.** Replay a whole session as a regression fixture — the
    gameplay-regression counterpart to the existing draw-call polyrec. There are two paths:
    - *Demo playthrough (effectively achieved).* The game's built-in attract reel is a
-     21-scene scripted tour of the game's locations rooted at cube 201 and ending with
-     `LM_THE_END` at cube 218 ("The Dark Monk statue (last)") — see
+     scripted tour of 29 scenes rooted at cube 193, where the menu starts it, and ending with
+     `LM_THE_END` at cube 218 (the Dark Monk statue) — see
      [SCENES.md](SCENES.md#demo-scenes-193-221). Under `--demo` + `--fixed-dt`, any of the
      reel's entry cubes replays the same scene chain, dialogue sequence, and gameplay state
      — sequential or parallel. This covers the regression-fixture use case without an

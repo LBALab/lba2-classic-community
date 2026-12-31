@@ -14,20 +14,6 @@
 /* malloc and friends */
 #include "smk_malloc.h"
 
-/*
-	Bitstream structure
-	Pointer to raw block of data and a size limit.
-	Maintains internal pointers to byte_num and bit_number.
-*/
-struct smk_bit_t
-{
-	const unsigned char* buffer;
-	unsigned long size;
-
-	unsigned long byte_num;
-	char bit_num;
-};
-
 /* BITSTREAM Functions */
 struct smk_bit_t* smk_bs_init(const unsigned char* b, const unsigned long size)
 {
@@ -54,9 +40,9 @@ error:
 
 /* Reads a bit
 	Returns -1 if error encountered */
-char _smk_bs_read_1(struct smk_bit_t* bs)
+signed char _smk_bs_read_1(struct smk_bit_t* bs)
 {
-	unsigned char ret = -1;
+	signed char ret = -1;
 
 	/* sanity check */
 	smk_assert(bs);
@@ -90,7 +76,7 @@ error:
 	Returns -1 if error. */
 short _smk_bs_read_8(struct smk_bit_t* bs)
 {
-	unsigned char ret = -1;
+	short ret = -1;
 
 	/* sanity check */
 	smk_assert(bs);
@@ -107,7 +93,7 @@ short _smk_bs_read_8(struct smk_bit_t* bs)
 		/* unaligned read */
 		ret = bs->buffer[bs->byte_num] >> bs->bit_num;
 		bs->byte_num ++;
-		ret |= (bs->buffer[bs->byte_num] << (8 - bs->bit_num));
+		ret |= (bs->buffer[bs->byte_num] << (8 - bs->bit_num)) & 0xFF;
 	} else {
 		/* aligned read */
 		ret = bs->buffer[bs->byte_num ++];

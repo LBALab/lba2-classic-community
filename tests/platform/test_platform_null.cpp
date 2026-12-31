@@ -219,6 +219,8 @@ static void test_software_surface_only() {
 int main() {
     Platform_SetLogOutput(quiet_log, NULL);
     ASSERT_TRUE(strcmp(g_platform.name, "null") == 0);
+    g_platform.system.set_app_metadata("Null conformance", "1.2-fixture", "null-conformance");
+    ASSERT_TRUE(g_platform.system.get_error()[0] == '\0');
     ASSERT_TRUE(g_platform.system.set_headless());
     ASSERT_TRUE(g_platform.system.init());
     RUN_TEST(test_offscreen_frames_and_lifecycle);

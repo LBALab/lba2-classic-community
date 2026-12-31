@@ -19,3 +19,10 @@ set_tests_properties(test_version_drift PROPERTIES
 add_test(NAME test_vita_package_version
     COMMAND ${CMAKE_COMMAND} -P ${CMAKE_CURRENT_SOURCE_DIR}/check_vita_version.cmake)
 set_tests_properties(test_vita_package_version PROPERTIES LABELS host_quick)
+
+add_test(NAME test_build_commit
+    COMMAND ${CMAKE_COMMAND}
+            -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/build_commit
+            -DGIT_EXECUTABLE=${GIT_EXECUTABLE}
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/check_build_commit.cmake)
+set_tests_properties(test_build_commit PROPERTIES LABELS host_quick)

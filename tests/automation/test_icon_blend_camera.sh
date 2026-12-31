@@ -49,7 +49,7 @@ nest_run() {
 }
 
 # steps <tick>: the simulation steps that run recorded, one camera trace line each.
-steps() { grep -c '\[cam\]' "$work/user-$1/adeline.log"; }
+steps() { grep -c '\[cam\] heroBeta' "$work/user-$1/adeline.log"; }
 
 # The first tick from 440 on that ends on a step: the step count goes up by one.
 nest_run 439
@@ -69,7 +69,7 @@ next=$((step + 1))
 nest_run "$next"
 [ "$(steps "$next")" = "$rows" ] || fail "tick $next ran a step too: no frame without one to check"
 
-blend="$(grep '\[cam\]' "$work/user-$next/adeline.log" | tail -1 | sed -n 's/.* blend *\([0-9]*\) .*/\1/p')"
+blend="$(grep '\[cam\] heroBeta' "$work/user-$next/adeline.log" | tail -1 | sed -n 's/.* blend *\([0-9]*\) .*/\1/p')"
 [ "${blend:-0}" -gt 0 ] || fail "the blend had ended by tick $next: nothing for the frame to get wrong"
 
 # Pixels that differ between the two frames, leaving out the icon's corner.

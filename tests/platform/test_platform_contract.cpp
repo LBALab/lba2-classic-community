@@ -45,6 +45,7 @@ S32 CubeMode = 0;
 S32 GamepadCameraAnalog = 0;
 S32 FollowCamera = 0;
 }
+S32 FollowCamIsoTakesStick(void) { return 0; }
 
 namespace {
 U64 s_ticks = 1000;
@@ -747,6 +748,53 @@ static void test_wall_clock_wrap_and_fixed_dt() {
     Timer_DisableFixedDt();
 }
 
+/* A paced clock (a recording's) with one tick `over` ms late, then a fade's thirteen steps:
+   how long those take of the host's clock. Every step is 16 ms of game time either way. */
+static U64 paced_fade_after(U64 over) {
+    s_ticks = 1000;
+    InitTimer();
+    Timer_EnableFixedDt(16);
+    Timer_SetFixedDtPaced(1);
+    Timer_FixedDtAdvance();
+    s_ticks += 16 + over;
+    Timer_FixedDtAdvance();
+    ManageTime();
+    const U32 clock = TimerRefHR;
+    const U64 start = s_ticks;
+    for (int i = 0; i < 13; i++)
+        Timer_FixedDtPump();
+    ManageTime();
+    ASSERT_EQ_UINT(13 * 16, TimerRefHR - clock);
+    Timer_DisableFixedDt();
+    return s_ticks - start;
+}
+
+static void test_a_paced_clock_repays_a_slow_tick_and_not_a_load() {
+    ASSERT_EQ_UINT(208, paced_fade_after(0));
+    /* A frame a little late is made up for, which is what keeps the game at real time. */
+    ASSERT_EQ_UINT(208 - 20, paced_fade_after(20));
+    /* A scene load is not: repaid, it takes the fade that follows it with it. */
+    ASSERT_EQ_UINT(208, paced_fade_after(150));
+    ASSERT_EQ_UINT(208, paced_fade_after(400));
+    ASSERT_EQ_UINT(208, paced_fade_after(5000));
+
+    /* Frames longer than a step for as long as something slow is up, then quick ones: the game
+       is slow meanwhile and must not run fast after to win it back. */
+    s_ticks = 1000;
+    InitTimer();
+    Timer_EnableFixedDt(16);
+    Timer_SetFixedDtPaced(1);
+    for (int i = 0; i < 100; i++) {
+        Timer_FixedDtAdvance();
+        s_ticks += 25;
+    }
+    const U64 start = s_ticks;
+    for (int i = 0; i < 16; i++)
+        Timer_FixedDtAdvance();
+    ASSERT_TRUE(s_ticks - start >= 16 * 16 - 48);
+    Timer_DisableFixedDt();
+}
+
 static void test_gamepad_deadzone_defaults_and_boundaries() {
     ASSERT_EQ_INT(LBA2_GAMEPAD_DEADZONE_DEFAULT, JoystickDeadzone);
     const S32 savedAnalog = GamepadCameraAnalog;
@@ -872,6 +920,111 @@ static void ClearPads() {
     memset(s_axes, 0, sizeof(s_axes));
     memset(s_axes2, 0, sizeof(s_axes2));
     memset(TabKeys, 0, sizeof(TabKeys));
+}
+
+static void SetSticks(S16 lx, S16 ly, S16 rx, S16 ry, S16 lt, S16 rt) {
+    s_axes[PLATFORM_GAMEPAD_AXIS_LEFTX] = lx;
+    s_axes[PLATFORM_GAMEPAD_AXIS_LEFTY] = ly;
+    s_axes[PLATFORM_GAMEPAD_AXIS_RIGHTX] = rx;
+    s_axes[PLATFORM_GAMEPAD_AXIS_RIGHTY] = ry;
+    s_axes[PLATFORM_GAMEPAD_AXIS_LEFT_TRIGGER] = lt;
+    s_axes[PLATFORM_GAMEPAD_AXIS_RIGHT_TRIGGER] = rt;
+}
+
+/* A pad that rests off its centre, with the player's deadzone at 0. Play gets what the player
+   asked for; a menu, a film and "any key" get nothing until a stick is pushed. */
+static void test_gamepad_that_rests_off_its_centre() {
+    const S32 savedDeadzone = JoystickDeadzone, savedAnalog = GamepadCameraAnalog;
+    const U8 none[TABKEYS_NUM_KEYS] = {};
+    GamepadCameraAnalog = 0;
+    memset(s_buttons, 0, sizeof(s_buttons));
+    SetSticks(0, 0, 0, 0, 0, 0);
+    memset(TabKeys, 0, sizeof(TabKeys));
+    InitJoystick();
+    UpdateJoystick();
+    JoystickDeadzone = 0;
+
+    /* The centre is no direction, in play or out of it. */
+    for (S32 gameplay = 0; gameplay < 2; ++gameplay) {
+        Joystick_SetGameplay(gameplay);
+        UpdateJoystick();
+        ASSERT_MEM_EQ(none, TabKeys, sizeof(none));
+    }
+
+    /* Drift and slack, every way, as it goes from one side to the other. */
+    static const S16 ways[][2] = {{3000, 0}, {2100, 2100}, {0, 3000}, {-2100, 2100}, {-3000, 0}, {-2100, -2100}, {0, -3000}, {2100, -2100}, {300, -40}};
+    Joystick_SetGameplay(0);
+    for (size_t i = 0; i < sizeof(ways) / sizeof(ways[0]); ++i) {
+        SetSticks(ways[i][0], ways[i][1], ways[i][1], ways[i][0], 3000, 200);
+        UpdateJoystick();
+        ASSERT_MEM_EQ(none, TabKeys, sizeof(none));
+        ASSERT_EQ_UINT(0, JoystickFirstPressedScancode());
+    }
+
+    /* In play the same drift is a direction, but nobody has pressed a key. */
+    Joystick_SetGameplay(1);
+    for (size_t i = 0; i < sizeof(ways) / sizeof(ways[0]); ++i) {
+        SetSticks(ways[i][0], ways[i][1], ways[i][1], ways[i][0], 3000, 200);
+        UpdateJoystick();
+        ASSERT_TRUE(memcmp(none, TabKeys, sizeof(none)) != 0);
+        ASSERT_EQ_UINT(0, JoystickFirstPressedScancode());
+    }
+    ASSERT_TRUE(CheckKey(K_GAMEPAD_LSTICK_RIGHT)); /* 300, -40 */
+    ASSERT_TRUE(CheckKey(K_GAMEPAD_LTRIGGER));
+    ASSERT_TRUE(CheckKey(K_GAMEPAD_RTRIGGER));
+
+    /* Pushed on from there it is one, though its scancode was down already. Once. */
+    SetSticks(20000, 0, 0, 0, 0, 0);
+    UpdateJoystick();
+    ASSERT_EQ_UINT(K_GAMEPAD_LSTICK_RIGHT, JoystickFirstPressedScancode());
+    UpdateJoystick();
+    ASSERT_EQ_UINT(0, JoystickFirstPressedScancode());
+    SetSticks(0, 0, 0, 0, 3000, 0);
+    UpdateJoystick();
+    SetSticks(0, 0, 0, 0, 20000, 0);
+    UpdateJoystick();
+    ASSERT_EQ_UINT(K_GAMEPAD_LTRIGGER, JoystickFirstPressedScancode());
+
+    /* A tenth of the way is a push in a menu as well, on either side of the line. */
+    Joystick_SetGameplay(0);
+    SetSticks(0, 0, 0, 0, 0, 0);
+    UpdateJoystick();
+    SetSticks(0, 3276, 0, 0, 0, 0);
+    UpdateJoystick();
+    ASSERT_MEM_EQ(none, TabKeys, sizeof(none));
+    SetSticks(0, 3277, 0, 0, 0, 0);
+    UpdateJoystick();
+    ASSERT_TRUE(CheckKey(K_GAMEPAD_LSTICK_DOWN));
+    ASSERT_EQ_UINT(K_GAMEPAD_LSTICK_DOWN, JoystickFirstPressedScancode());
+
+    /* The player's own is what counts everywhere once it is the larger. */
+    JoystickDeadzone = 12000;
+    for (S32 gameplay = 0; gameplay < 2; ++gameplay) {
+        Joystick_SetGameplay(gameplay);
+        SetSticks(11999, 0, 0, -11999, 12000, 0);
+        UpdateJoystick();
+        ASSERT_MEM_EQ(none, TabKeys, sizeof(none));
+        SetSticks(12000, 0, 0, -12000, 12001, 0);
+        UpdateJoystick();
+        ASSERT_TRUE(CheckKey(K_GAMEPAD_LSTICK_RIGHT));
+        ASSERT_TRUE(CheckKey(K_GAMEPAD_RSTICK_UP));
+        ASSERT_TRUE(CheckKey(K_GAMEPAD_LTRIGGER));
+    }
+
+    /* A stick at rest does not say that the pad is in use, which a save's name asks. */
+    JoystickDeadzone = 0;
+    LastInputWasKeyboard = 1;
+    PadEvent(PLATFORM_EVENT_GAMEPAD_AXIS_MOTION, s_pad.id, 1200);
+    ASSERT_EQ_INT(1, LastInputWasKeyboard);
+    PadEvent(PLATFORM_EVENT_GAMEPAD_AXIS_MOTION, s_pad.id, 5000);
+    ASSERT_EQ_INT(0, LastInputWasKeyboard);
+
+    SetSticks(0, 0, 0, 0, 0, 0);
+    Joystick_SetGameplay(0);
+    UpdateJoystick();
+    EndJoystick();
+    JoystickDeadzone = savedDeadzone;
+    GamepadCameraAnalog = savedAnalog;
 }
 
 static void test_gamepad_follows_the_one_touched() {
@@ -1061,6 +1214,23 @@ static void test_present_lock_palette_and_overlay_order() {
     }
     UnlockVideoSurface();
     ASSERT_EQ_INT(2, s_presentCalls);
+
+    /* With both queries registered, a frame neither draws on carries no overlay, and one
+       of them drawing brings both callbacks. */
+    SetPrePresentNeedsArgb(GpuNeedsArgb);
+    SetOverlayPrePresentNeedsArgb(GpuNeedsArgb);
+    for (int draws = 0; draws < 2; ++draws) {
+        s_gpuNeedsArgb = draws ? TRUE : FALSE;
+        s_orderLength = 0;
+        s_presentOrder[0] = '\0';
+        LockVideoSurface();
+        CopyVideoArea(Phys, Log, TabOffPhysLine, &area);
+        UnlockVideoSurface();
+        ASSERT_TRUE(strcmp(s_presentOrder, draws ? "BMOPE" : "BPE") == 0);
+    }
+    s_gpuNeedsArgb = FALSE;
+    SetPrePresentNeedsArgb(NULL);
+    SetOverlayPrePresentNeedsArgb(NULL);
     SetPrePresentCallback(NULL);
     SetOverlayPrePresentCallback(NULL);
     SetPresentTimingCallbacks(NULL, NULL);
@@ -1351,7 +1521,9 @@ int main() {
     RUN_TEST(test_keyboard_layout_filters_and_replay_order);
     RUN_TEST(test_mouse_and_focus_event_order);
     RUN_TEST(test_wall_clock_wrap_and_fixed_dt);
+    RUN_TEST(test_a_paced_clock_repays_a_slow_tick_and_not_a_load);
     RUN_TEST(test_gamepad_deadzone_defaults_and_boundaries);
+    RUN_TEST(test_gamepad_that_rests_off_its_centre);
     RUN_TEST(test_gamepad_state_edges_and_hotplug);
     RUN_TEST(test_gamepad_follows_the_one_touched);
     RUN_TEST(test_gamepad_pretend);
