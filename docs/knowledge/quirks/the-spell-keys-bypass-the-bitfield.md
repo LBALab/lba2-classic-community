@@ -14,6 +14,9 @@ sources:
   - id: perso
     resource: ../../../SOURCES/PERSO.CPP
     title: PERSO.CPP, SpellKeyDown and its four call sites
+  - id: input-cpp
+    resource: ../../../SOURCES/INPUT.CPP
+    title: INPUT.CPP, SlotKeyDown, the read of one slot's keys
   - id: input-h
     resource: ../../../SOURCES/INPUT.H
     title: INPUT.H, the spell bits sharing positions with the movement bits
@@ -38,7 +41,7 @@ Unconditional. The four slots are in the config screen and in lba2.cfg like ever
 
 # Behaviour
 
-`SpellKeyDown(n)` tests `DefKeys[n]` and `GamepadKeys[n]`, both keys each, with `CheckKey`, leaving out a key held since the console was open (`ConsoleHoldsKey`), which the latch on `Input` cannot do for it, and returns the result; the four call sites in `MainLoop` are the penguin, the jetpack, the protection spell and the lightning spell. No `Input` bit is set, because none could be: the spell bits in INPUT.H are a second set of names on the low positions, `I_PINGOUIN` is `1 << 0`, the same bit as `I_UP`, and the bitfield has thirty-two positions for thirty-six slots.[^perso][^input-h]
+`SpellKeyDown(n)` asks `SlotKeyDown(n)`, which tests `DefKeys[n]` and `GamepadKeys[n]`, both keys each, with `CheckKey`, leaving out a key held since the console was open (`ConsoleHoldsKey`), which the latch on `Input` cannot do for it; the four call sites in `MainLoop` are the penguin, the jetpack, the protection spell and the lightning spell. No `Input` bit is set, because none could be: the spell bits in INPUT.H are a second set of names on the low positions, `I_PINGOUIN` is `1 << 0`, the same bit as `I_UP`, and the bitfield has thirty-two positions for thirty-six slots. With `dpad_items` on, `SpellKeyDown` is false and the four slots use the player's own items instead, read past the bitfield just the same; see [Input](/subsystems/input.md).[^perso][^input-cpp][^input-h]
 
 # Why it is load bearing
 
@@ -52,6 +55,7 @@ Unconditional. The four slots are in the config screen and in lba2.cfg like ever
 - **That the table has thirty-six actions.** The bitfield has thirty-two; anything that derives the action set from the bits is four short.
 
 [^perso]: [SOURCES/PERSO.CPP](../../../SOURCES/PERSO.CPP), `SpellKeyDown` and its four call sites in `MainLoop`.
+[^input-cpp]: [SOURCES/INPUT.CPP](../../../SOURCES/INPUT.CPP), `SlotKeyDown`.
 [^input-h]: [SOURCES/INPUT.H](../../../SOURCES/INPUT.H), `I_PINGOUIN` and `I_UP`.
 [^original]: Commit 333929ab, the initial import, SOURCES/PERSO.CPP, `CheckKey(DefKeys[33].Key1)` and the penguin's twin.
 [^bypass-test]: [tests/automation/test_spell_keys_bypass.sh](../../../tests/automation/test_spell_keys_bypass.sh), the header comment.

@@ -741,7 +741,8 @@ pages the recorded keys turn: an older recording replays at the original size. T
 dialogue's own size, `UiScale`, because larger letters are fewer to a page: an older recording replays
 unscaled. The two that invert
 the camera's turn, `MouseInvertX` and `GamepadCameraInvertX`: an older recording turns the way it was
-played. For the first,
+played. The items on the D-pad, `DPadItems`: an older recording's shortcuts use the original's four.
+For the first,
 the console reads
 
 ```

@@ -81,6 +81,7 @@ suite still passes, since CI cannot say so.
 | [test_devices.sh](test_devices.sh) | small | `devices` says what the game thinks is plugged in, and pretends otherwise on request. | - |
 | [test_dialog_size.sh](test_dialog_size.sh) | medium | The dialogue grows with the screen (UiScale, SOURCES/MESSAGE.CPP on SOURCES/UI_CANVAS.CPP). | - |
 | [test_dodge_direction.sh](test_dodge_direction.sh) | medium | The dodge is a modifier: it changes what a direction means rather than doing anything itself. | - |
+| [test_dpad_items.sh](test_dpad_items.sh) | medium | Items of the player's choice on the D-pad (#370): with dpad_items on, the inventory puts one on a direction, and the direction uses it in play as choosing it in the inventory does. | - |
 | [test_dump.sh](test_dump.sh) | small | --dump-state: the hand-written JSON is well-formed and has the expected shape. | save fixture |
 | [test_effect_strokes.sh](test_effect_strokes.sh) | medium | The rain and the particles outdoors are as thick, of the screen, as at 480 lines (ExtFov_StrokeNow in SOURCES/EXTFOV.H, used by RAIN.CPP, FLOW.CPP and POF.CPP). | - |
 | [test_exec.sh](test_exec.sh) | small | --exec: console commands mutate observable state. | save fixture |

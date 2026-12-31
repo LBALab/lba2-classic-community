@@ -8,6 +8,7 @@
 #include <SVGA/SCREEN.H>
 
 #include "CONSOLE/CONSOLE.H"
+#include "DPADITEMS.H"
 #include "JOYSTICK.H"
 #include "TOUCH_INPUT.H"
 
@@ -46,3 +47,5 @@ U32 JoystickFirstPressedScancode(void) { return 0; }
 S32 Joystick_EastConfirms(void) { return 0; }
 S32 Joystick_IsButtonScancode(U32) { return 0; }
 }
+
+void DPadItems_Poll(U32, S32) {}
