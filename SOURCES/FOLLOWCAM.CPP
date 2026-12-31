@@ -51,7 +51,7 @@ S32 FollowCamWorldLeash = FOLLOW_CAM_WORLD_LEASH_DEFAULT;
 S32 FollowCamEaseMs = FOLLOW_CAM_EASE_MS_DEFAULT;
 S32 FollowCamTargetMs = FOLLOW_CAM_TARGET_MS_DEFAULT;
 S32 FollowCamShotBlendMs = FOLLOW_CAM_SHOT_BLEND_MS_DEFAULT;
-S32 FollowCamTextGlide = 0;
+S32 FollowCamTextGlide = FOLLOW_CAM_TEXT_GLIDE_DEFAULT;
 S32 FollowCamSignBlendMs = FOLLOW_CAM_SIGN_BLEND_MS_DEFAULT;
 S32 FollowCamCenterBlendMs = FOLLOW_CAM_CENTER_BLEND_MS_DEFAULT;
 
@@ -2767,7 +2767,7 @@ static const T_SETTING FollowCamSettings[] = {
      FOLLOW_CAM_SIGN_BLEND_MS_DEFAULT, 0, FOLLOW_CAM_SHOT_BLEND_MS_MAX, NULL, NULL, NULL, NULL,
      "Auto cam: blend back from the shot a sign shows over this many ms (0 = as cam_shot_blend_ms)", SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
     {"FollowCamTextGlide", NULL, "cam_text_glide", &FollowCamTextGlide, SETTING_CLAMP,
-     0, 0, 1, NULL, NULL, NULL, NULL,
+     FOLLOW_CAM_TEXT_GLIDE_DEFAULT, 0, 1, NULL, NULL, NULL, NULL,
      "Auto cam: glides go on behind a text, and a sign's shot is glided into (0 = they wait, and it cuts)", SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
     {"FollowCamCenterBlendMs", NULL, "cam_center_blend_ms", &FollowCamCenterBlendMs, SETTING_CLAMP,
      FOLLOW_CAM_CENTER_BLEND_MS_DEFAULT, 0, FOLLOW_CAM_SHOT_BLEND_MS_MAX, NULL, NULL, NULL, NULL,

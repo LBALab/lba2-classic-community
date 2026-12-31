@@ -37,7 +37,7 @@ sign_run() {
     mkdir -p "$LBA2_USER_DIR"
     ctl_headless --load "$CAM_SAVE" --fixed-dt 16 \
         --exec "cube 97; skipmodals 1" \
-        --exec-at 15 "camtrace 1; cam_follow 1; $cvars" \
+        --exec-at 15 "camtrace 1; cam_follow 1; cam_text_glide 0; $cvars" \
         --exec-at 20 "teleport 24700 2450 13100 1024" \
         --exec-at 60 "input search 1" \
         --exec-at 175 "teleport 10000 2500 15600 1024" \

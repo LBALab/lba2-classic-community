@@ -25,11 +25,13 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   instead of cutting, holds a shot where the ground dips below its zone, and
   stops where the mouse stops. It also settles in a straight line after a walk,
   and a loaded game starts from its normal tilt.
+- The Auto camera keeps gliding behind a text: it glides to the place a sign
+  shows instead of cutting, and no longer stops halfway when somebody speaks
+  (`cam_text_glide`).
 - New camera options, all off until you turn them on. In **More options**:
   Center camera can glide instead of cutting (`cam_center_blend_ms`), and can
   let go of a scripted shot (`cam_zone_release`); the way back from a sign can
-  have a speed of its own (`cam_sign_blend_ms`); the camera can keep
-  gliding behind a text (`cam_text_glide`); tilting down can bring the
+  have a speed of its own (`cam_sign_blend_ms`); tilting down can bring the
   camera closer (`cam_pitch_zoom`); and the camera can turn slowly toward where
   Twinsen heads instead of swinging round behind him (`cam_world_leash`).
 - With Indoors on Auto, the right stick looks toward a corner of the room, to

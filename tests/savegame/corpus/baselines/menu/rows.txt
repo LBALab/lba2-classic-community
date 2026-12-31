@@ -128,7 +128,7 @@ set cam_ease_ms=350
 set cam_target_ms=350
 set cam_shot_blend_ms=950
 set cam_sign_blend_ms=50
-set cam_text_glide=On
+set cam_text_glide=Off
 set cam_center_blend_ms=50
 set mouse_confine=Always
 set cam_mouse=Off
@@ -191,7 +191,7 @@ cfg FollowCamSeePast: 1 -> 0
 cfg FollowCamShotBlendMs: 900 -> 950
 cfg FollowCamSignBlendMs: 0 -> 50
 cfg FollowCamTargetMs: 300 -> 350
-cfg FollowCamTextGlide: 0 -> 1
+cfg FollowCamTextGlide: 1 -> 0
 cfg FollowCamWorldAnchor: 1 -> 0
 cfg FollowCamWorldLeash: 0 -> 50
 cfg FollowCamWorldReturn: 700 -> 750
@@ -256,7 +256,7 @@ set cam_world_return=650
 set cam_ease_ms=250
 set cam_target_ms=250
 set cam_shot_blend_ms=850
-set cam_text_glide=On
+set cam_text_glide=Off
 set mouse_confine=Never
 set cam_mouse=Off
 set cam_mouse_drag=Free orbit
@@ -315,7 +315,7 @@ cfg FollowCamSceneCarry: 1 -> 0
 cfg FollowCamSeePast: 1 -> 0
 cfg FollowCamShotBlendMs: 900 -> 850
 cfg FollowCamTargetMs: 300 -> 250
-cfg FollowCamTextGlide: 0 -> 1
+cfg FollowCamTextGlide: 1 -> 0
 cfg FollowCamWorldAnchor: 1 -> 0
 cfg FollowCamWorldReturn: 700 -> 650
 cfg FollowCamZoneAnchor: 0 -> 1

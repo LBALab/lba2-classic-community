@@ -243,6 +243,10 @@
  * cam_shot_blend_ms, for one length throughout. */
 #define FOLLOW_CAM_SIGN_BLEND_MS_DEFAULT 0
 
+/* cam_text_glide: a glide goes on behind a text, and a sign's shot is glided
+ * into. A frame of it costs what one of the camera turning does. */
+#define FOLLOW_CAM_TEXT_GLIDE_DEFAULT 1
+
 /* cam_center_blend_ms: Center camera puts every camera parameter behind the hero
  * at once, as a shot does. With this above 0 the frame blends there from the view on
  * screen over this many milliseconds, by the same blend as a shot's. A length of

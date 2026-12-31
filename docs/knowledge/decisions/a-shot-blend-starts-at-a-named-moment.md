@@ -67,7 +67,7 @@ The seam was at first a cut like every other scene change. A shot whose box lies
 # Non-goals
 
 - **Smoothing a cutscene, any other scene change or a recentre the player did not ask for.** They are cuts on purpose.
-- **Gliding out into a sign's shot.** It would delay every sign's text by the blend; left for the maintainer to decide.
+- **Holding a sign's text back until its shot is reached.** It would delay every sign by the blend. The message draws the glide behind itself instead (`cam_text_glide`, on by default), and so does one that opens while any other blend runs.
 - **Changing what a shot does to the camera's state.** That is `cam_zone_return`'s, and the blend is measured to leave it alone.
 
 [^pr-blend]: Pull request 708 on origin, the before and after on the covered bridge and the byte-identical check at 0.
