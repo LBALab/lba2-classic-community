@@ -45,7 +45,7 @@ lows() { # clover|keep, lba2.cfg lines -> "<clovers spent | scenes resumed> <low
     printf '%b' "$rules" >"$dir/user/lba2.cfg"
     if [ "$what" = clover ]; then
         back='' # the clover's snapshot puts the clock back
-        play=(--exec-at $DROWN "teleport 8000 768 23500" --tick $((DROWN + 400)))
+        play=(--exec-at "$DROWN" "teleport 8000 768 23500" --tick $((DROWN + 400)))
     else
         back='resumed as it was left'
         play=(--exec-at 177 "teleport 9700 3840 800 2048" --exec-at 179 "input up 150"
