@@ -8,8 +8,10 @@
 #      pitch, the help and the legend fit their window, a key name fits its chip, all is translated.
 #   2. keys, in the one column and wide: Enter and Esc from the hub down, every setting stepped away
 #      and back, a dimmed row takes no key.
+#   3. pointer, in the one column and wide: the same by the mouse alone, then by a finger. Rows,
+#      arrows, sliders, chips, answers, the scroll bar, and the corner's and the legend's Back.
 #
-# A named save is there to list, and three of the runs have a pad connected, whose button names and
+# A named save is there to list (more than the page holds for the pointer), and four of the runs have a pad connected, whose button names and
 # stick rows then show.
 #
 # Each run must report its size and a count, so a run that did not happen is not a pass.
@@ -24,17 +26,20 @@ SAVE="$REPO/tests/savegame/corpus/saves/steam_classic_2023/Anon1.LBA"
 DIR="$(mktemp -d "${TMPDIR:-/tmp}/menu_selftest.XXXXXX")"
 trap 'rm -rf "$DIR"; _lib_cleanup' EXIT # and lib.sh's, which this one replaces
 
-# run <layout|keys> <resolution> <pad>: with a user folder of its own, so the runs go side by side.
+# run <layout|keys|pointer> <resolution> <pad>: with a user folder of its own, so the runs go side by side.
 run() {
     local dir="$DIR/$1-$2"
     mkdir -p "$dir/save"
     cp "$SAVE" "$dir/save/"
+    if [ "$1" = pointer ]; then
+        for n in 1 2 3 4 5 6 7 8 9; do cp "$SAVE" "$dir/save/Copy$n.LBA"; done
+    fi
     LBA2_USER_DIR="$(engine_path "$dir")" timeout "$LBA2_TEST_TIMEOUT" "$LBA2_BIN" --headless --no-autosave \
         --language English --resolution "$2" --vsync on ${NO_PACE[@]+"${NO_PACE[@]}"} \
         --load "$(engine_path "$SAVE")" --exec-at 60 "devices pad $3; devices mouse present; menu_selftest $1; key 61 3" \
         --fixed-dt 16 --tick 200 --exit >"$dir/out.txt" 2>&1
 }
-RUNS="layout:640x480:none layout:1024x768:nintendo layout:1280x720:playstation layout:1920x1080:none keys:640x480:none keys:1920x1080:xbox"
+RUNS="layout:640x480:none layout:1024x768:nintendo layout:1280x720:playstation layout:1920x1080:none keys:640x480:none keys:1920x1080:xbox pointer:640x480:none pointer:1280x720:xbox"
 pids=()
 for r in $RUNS; do
     IFS=: read -r test size pad <<<"$r"
@@ -58,4 +63,4 @@ for r in $RUNS; do
     [ "${line%% *}" -gt 100 ] || fail "$test at $size made only ${line%% *} checks"
     checks=$((checks + ${line%% *}))
 done
-pass "the menu keeps its layout's rules at four sizes in six languages and two fonts, and its keys go where they say ($checks checks)"
+pass "the menu keeps its layout's rules at four sizes in six languages and two fonts, and its keys and pointer go where they say ($checks checks)"

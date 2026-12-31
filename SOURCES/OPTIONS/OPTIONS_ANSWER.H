@@ -9,6 +9,9 @@
 void Options_HostFrame(void);
 void Options_HostReset(void);
 void Options_HostNoPointer(void); // as after a key: no mouse or finger is in use
+// A frame's pointer for the self test: at x, y of the canvas, the left button (or a finger) down or not.
+void Options_HostPoint(S32 x, S32 y, bool held, bool finger);
+void Options_HostRightClick(void);
 // The console the Console row opened (Host_OpenConsole) is up; not one F12 opened.
 bool Options_ConsoleFromRow(void);
 void Options_ConsoleClosed(void);
