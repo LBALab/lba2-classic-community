@@ -111,6 +111,15 @@ U32 Image_LoadFittedFillFromEdge(const char *file, void *dest, S32 index, S32 fi
     U32 size = Load_HQR(file, ImageStaging, index);
     if (size == 0)
         return 0;
+    Image_RenderFittedFillFromEdge(dest, fitToFrame);
+    return size;
+}
+
+void Image_RenderCenteredFromStaging(void *dest) {
+    Image_CopyCenteredFromStaging(dest);
+}
+
+void Image_RenderFittedFillFromEdge(void *dest, S32 fitToFrame) {
     /* Sample the loaded bitmap's top-left pixel and use it as the
        sidebar fill. For centred-on-uniform-bg PCXs (boot bumpers, the
        Adeline logo with its white background) the edge colour is the
@@ -121,9 +130,4 @@ U32 Image_LoadFittedFillFromEdge(const char *file, void *dest, S32 index, S32 fi
     memset(dest, ImageStaging[0],
            (size_t)ModeDesiredX * (size_t)ModeDesiredY);
     Image_FitFromStaging(dest, fitToFrame);
-    return size;
-}
-
-void Image_RenderCenteredFromStaging(void *dest) {
-    Image_CopyCenteredFromStaging(dest);
 }

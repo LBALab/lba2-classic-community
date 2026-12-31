@@ -247,6 +247,8 @@ static const Field kFields[] = {
     {"InteriorView",                  RING_EXPERIMENTAL, ROLE_SETTING, NULL,           false, CAT_DISPLAY,  "0.14.0"},
     {"PictureSize",                   RING_EXPERIMENTAL, ROLE_SETTING, NULL,           false, CAT_DISPLAY,  "0.14.0"},
     {"UiScale",                       RING_EXPERIMENTAL, ROLE_SETTING, NULL,           false, CAT_DISPLAY,  "0.14.0"},
+    // The port's own start-up screen, off by default.
+    {"CommunitySplash",               RING_EXPERIMENTAL, ROLE_SWITCH,  NULL,           false, CAT_DISPLAY,  "0.14.0"},
     {"MenuSystem",                    RING_SHELL,        ROLE_SWITCH,  NULL,           false, CAT_LANG,     "0.14.0"},
     {"MenuBackground",                RING_SHELL,        ROLE_SETTING, "MenuSystem",   false, CAT_LANG,     "0.14.0"},
     {"MenuFont",                      RING_SHELL,        ROLE_SETTING, "MenuSystem",   false, CAT_LANG,     "0.14.0"},

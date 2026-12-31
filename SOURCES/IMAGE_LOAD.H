@@ -88,6 +88,9 @@ U32 Image_LoadFittedFillFromEdge(const char *file, void *dest, S32 index, S32 fi
    repeatedly from a previously-loaded bitmap. */
 void Image_RenderCenteredFromStaging(void *dest);
 
+/* Image_LoadFittedFillFromEdge for what the staging buffer holds already. */
+void Image_RenderFittedFillFromEdge(void *dest, S32 fitToFrame);
+
 #ifdef __cplusplus
 }
 #endif

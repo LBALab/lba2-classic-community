@@ -1,4 +1,5 @@
 #include "C_EXTERN.H"
+#include "COMMUNITY_SPLASH.H" /* PCR_COMMUNITY, for ShowLogo */
 #include "CONFIG.H"
 #include "CONTROL.H" /* Control_KeyHold (AskChoice_RequestDrive) */
 #include "DIRECTORIES.H"
@@ -5997,14 +5998,16 @@ S32 ShowLogo(S32 numscr, S32 nsec) {
     // distributor's logo is on one colour. A demo's own picture (3 * 2, DistribLogo) is not, and
     // keeps black sides. At 640x480 the picture covers all of either.
     U32 loaded;
-    if (numscr == PCR_BUMPER OR numscr == PCR_ACTIVISION OR numscr == PCR_EA OR numscr == PCR_VIRGIN) {
+    if (numscr == PCR_COMMUNITY) {
+        loaded = CommunitySplash_Draw(PalettePcx);
+    } else if (numscr == PCR_BUMPER OR numscr == PCR_ACTIVISION OR numscr == PCR_EA OR numscr == PCR_VIRGIN) {
         loaded = Image_LoadFittedFillFromEdge(tmpFilePath, Log, numscr, PictureSize);
     } else {
         memset(Log, 0, (size_t)ModeDesiredX * (size_t)ModeDesiredY);
         loaded = Image_LoadFitted(tmpFilePath, Log, numscr, PictureSize);
     }
     if (loaded
-            AND Load_HQR(tmpFilePath, PalettePcx, numscr + 1)) {
+            AND(numscr == PCR_COMMUNITY OR Load_HQR(tmpFilePath, PalettePcx, numscr + 1))) {
         WaitNoInput();
 
         PtrPal = PalettePcx;

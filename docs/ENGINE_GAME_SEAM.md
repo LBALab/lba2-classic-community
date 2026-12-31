@@ -86,7 +86,7 @@ In `lba2-classic` but not `lba1-classic`. Two sub-kinds:
 
 ### Layer 3 — community / port additions (in this fork only)
 
-`ASSET_PREFLIGHT` `AUDIO_BALANCE` `BUILD_INFO` `COMPRESS` `CONTROL` `COPY` `CREDITS_PARSE`
+`ASSET_PREFLIGHT` `AUDIO_BALANCE` `BUILD_INFO` `COMMUNITY_SPLASH` `COMPRESS` `CONTROL` `COPY` `CREDITS_PARSE`
 `DEMO_SEED` `DIRECTORIES` `EMBEDDED_CFG_WRITE` `EXIT_SCREEN` `FLOW_A` `FOLLOWCAM_CFG`
 `GAMEMENU_MOUSE` `GRILLE_A` `HERCUL_A` `HQR_NAMES` `IMAGE_LOAD` `INITADEL` `PERFTRACE`
 `PLASMA` `RES_DISCOVERY` `RES_MENU` `RES_PICKER` `RES_SWITCH` `SAVEGAME_LOAD_BOUNDS`
@@ -207,7 +207,7 @@ dormant: `COPY`, `DEC`, `DEC_XCF`, `HERCUL_A`, `KEYB`.
 | `IMAGE_LOAD` | platform | live | Image (PCX/etc.) loading |
 | `ASSET_PREFLIGHT` | platform | live | Asset validation at boot |
 | `CONSOLE/` (`CONSOLE`, `_CMD`, `_GIVE`, `_STATE`) | platform | live | Debug console (`CONSOLE_MODULE`) |
-| `GAMEMENU_MOUSE`, `AUDIO_BALANCE`, `EXIT_SCREEN`, `FOLLOWCAM_CFG` | platform | live | QoL / port features |
+| `GAMEMENU_MOUSE`, `AUDIO_BALANCE`, `COMMUNITY_SPLASH`, `EXIT_SCREEN`, `FOLLOWCAM_CFG` | platform | live | QoL / port features |
 | `SAVEGAME_LOAD_BOUNDS`, `SAVENAME_VALIDATION` | platform | live | Save-path hardening |
 | `BUILD_INFO`, `EMBEDDED_CFG_WRITE` | platform | live | Build metadata / embedded default config |
 
