@@ -200,7 +200,7 @@ The world/cube data. Two packagings of one model:
   loaded by `SOURCES/3DEXT/LOADISLE`.
 
 Scene blobs in `SCENE.HQR` also carry the inline **Life/Track scripts** — the engine/game
-membrane (see [ENGINE_GAME_INTERFACE.md](ENGINE_GAME_INTERFACE.md)). The 223-scene index and
+membrane (see [ENGINE_GAME_INTERFACE.md](ENGINE_GAME_INTERFACE.md)). The 222-scene index and
 interior/exterior split is in [SCENES.md](SCENES.md); the LBA1↔LBA2 grid/block compatibility
 assessment is in [LBA1_PORTING_SURFACE.md](LBA1_PORTING_SURFACE.md).
 
