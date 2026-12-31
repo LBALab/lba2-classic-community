@@ -35,9 +35,9 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   show more of it. Without a gamepad, **Indoors view** in the camera menu does
   the same.
 
-- The dialogue and its choices, the inventory, the behaviour menu, the holomap
-  and what play shows over the scene (the counters, the words over a head, the
-  item found or used, "Pause") grow with the screen: twice their size at
+- The dialogue and its choices, the inventory, the behaviour menu, the holomap,
+  the magic slate, the end credits and what play shows over the scene (the
+  counters, the words over a head, the item found or used, "Pause") grow with the screen: twice their size at
   1920x1080, 1.33 times at 1280x720. A long text can take more pages. At 640x480 nothing changes. **More options**, `gfx_ui_scale 0`
   in the console or `UiScale: 0` in `lba2.cfg` keeps the original size.
 
@@ -182,9 +182,10 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   its default. Fix retail bugs and each of its fixes are there, under Fix
   retail bugs. Experimental settings are tagged "experimental", once on the
   group's name when the whole group is.
-- Menu system, the last row of Options, switches to the new menu, in place of
-  the main menu, Load game, Save game and Options. The same row in the new menu,
-  on Language and interface, switches back. The original menu stays the default.
+- A new menu, in place of the main menu, Load game, Save game and Options. It is
+  the default, with the planet Twinsun turning behind it and its letters in Zilla
+  Slab Bold. Menu system, on its Language and interface page, goes back to the
+  original menu; the same row, the last of the original's Options, returns.
   In the console it is `menu_system`, in `lba2.cfg` `MenuSystem`. The new menu
   grows with the screen, its letters sharp at any size. It has the main menu (its title is
   the LBA 2 logo with a small cc, building in as in the 1997 intro; New Game asks
@@ -207,6 +208,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Advanced and reset page (Fix retail bugs,
   the row that opens More options, and Console, which opens the console and
   shows the version).
+- Cheat codes typed on Options, opened from play, work in the new menu too.
 - In the new menu, letting go of the left stick no longer undoes the change you
   made or changes the row you moved to.
 - With two or more gamepads connected, the game follows the one you pick up. It
