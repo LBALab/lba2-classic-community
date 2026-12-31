@@ -387,6 +387,9 @@ static void KeyText(const char *key, char *out, size_t n) {
 
 // A legend entry the pointer can press: the key its word stands for. The arrows' entries
 // (Adjust, and Choose on a question) take no click: the rows and arrows are pointed at.
+// Nor do Load, Save and More options' Default: the mouse puts the cursor on each row it crosses on
+// its way down here, and they would act on the last one without asking. A click on the row itself
+// loads or saves. Delete asks, and shows which save.
 static int LegendKeyOf(const char *key, const char *word) {
     static const struct {
         const char *word;
@@ -402,11 +405,8 @@ static int LegendKeyOf(const char *key, const char *word) {
         {"Answer", KEY_ENTER},
         {"Choose", KEY_ENTER},
         {"Restore", KEY_ENTER},
-        {"Load", KEY_ENTER},
-        {"Save", KEY_ENTER},
         {"Delete", KEY_DEL},
         {"Clear", KEY_DEL},
-        {"Default", KEY_DEL},
         {"Defaults", KEY_DEL},
         {"Keyboard", KEY_TAB},
         {"Gamepad", KEY_TAB},

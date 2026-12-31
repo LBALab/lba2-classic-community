@@ -259,19 +259,21 @@ static void CheckTable(const MoreOptionsTable &t, S32 W, S32 H, bool wide) {
     }
 }
 
-// What the pointer takes is on the canvas, each key the legend names but the arrows is there to click,
+// What the pointer takes is on the canvas, each key the legend names is there to click but the
+// arrows and the few LegendKeyOf leaves out (OPTIONS_DRAW.CPP),
 // and the corner Back is clear of the rest.
 static void CheckPoints(S32 W, S32 H) {
     const MenuPoint *pts;
     const int n = Menu_Points(&pts);
     const ChipBox *boxes;
     const int chips = Ui_ChipBoxes(&boxes);
+    int spared = strstr(g_menuLegend, "] Load") || strstr(g_menuLegend, "] Save") || (Menu_TopPage() == P_MORE && strstr(g_menuLegend, "] Default"));
     for (int c = 0; c < chips; c++) {
         bool taken = !boxes[c].legend || boxes[c].key[0] == '\x11' || boxes[c].key[0] == '\x18';
         for (int i = 0; !taken && i < n; i++)
             taken = pts[i].kind == POINT_KEY && pts[i].x0 <= boxes[c].x0 && pts[i].x1 >= boxes[c].x1 &&
                     pts[i].y0 <= boxes[c].y1 && pts[i].y1 >= boxes[c].y0;
-        if (!taken)
+        if (!taken && spared-- <= 0)
             Problem("pointer: '%s' takes no click in the legend: '%s'", boxes[c].key, g_menuLegend);
     }
     const BackBox &b = g_menuBackBox;
@@ -770,21 +772,36 @@ static void PointSetting(const Row &r, int row) {
 // More options' arrows, on its first row.
 static void PointTuning(int i, int row) {
     const int was = Tuning_Value(i);
-    MenuPoint p;
     Press(KEY_RIGHT);
-    const int next = Tuning_Value(i);
+    int next = Tuning_Value(i);
+    int first = 1; // the arrow to start with: at its end a number goes no further right
     Press(KEY_LEFT);
-    PointAside();
-    for (int way = 1; way >= -1; way -= 2) {
-        if (!FindPoint(POINT_STEP, way, row, &p)) {
-            Problem("pointer: '%s' has no arrow to click", MoreOptions_CursorName());
+    if (Tuning_Value(i) != was) {
+        Tuning_Set(Tuning_Row(i).name, was);
+        Press(KEY_LEFT);
+        next = Tuning_Value(i);
+        first = -1;
+        Press(KEY_RIGHT);
+        if (Tuning_Value(i) != was) { // near neither end's step: no way there and back
+            Tuning_Set(Tuning_Row(i).name, was);
             return;
         }
+    }
+    PointAside();
+    for (int k = 0; k < 2; k++) {
+        const int way = k ? -first : first;
+        MenuPoint p;
+        if (!FindPoint(POINT_STEP, way, row, &p)) {
+            Problem("pointer: '%s' has no arrow to click", MoreOptions_CursorName());
+            break;
+        }
         Click(p);
-        if (Tuning_Value(i) != (way > 0 ? next : was))
+        if (Tuning_Value(i) != (k ? was : next))
             Problem("pointer: the %s arrow took '%s' to %d, from %d", way > 0 ? "right" : "left", MoreOptions_CursorName(),
                     Tuning_Value(i), was);
     }
+    if (Tuning_Value(i) != was)
+        Tuning_Set(Tuning_Row(i).name, was);
 }
 
 // A chip waits for its new key; the legend's Cancel lets it be. *waits: how many did (a fixed key does not).
