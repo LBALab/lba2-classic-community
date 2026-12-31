@@ -4,7 +4,7 @@
 #include "DIRECTORIES.H"
 #include "DISTRIB.H"
 #include "FOLLOWCAM.H"     /* FollowCamera, FollowCamInterior (Camera page) */
-#include "FOLLOWCAM_CFG.H" /* FOLLOW_CAM_ANCHOR_* (the same page) */
+#include "FOLLOWCAM_CFG.H" /* FOLLOW_CAM_LOOK_* (the same page) */
 #include "INPUT.H"
 #include "ISOVIEW.H"   /* the interior view's scale, set by Init3DView */
 #include <3D/CAMERA.H> /* SetIsoScale, ISO_PX */
@@ -643,8 +643,8 @@ static void BuildCustomMenuText(S32 num, char *string) {
     case MENU_ID_CAMERA_PLACE: {
         static const enum MenuLocalizedLabel places[] = {MENU_LABEL_PLACE_MIDDLE, MENU_LABEL_PLACE_TOP_LEFT, MENU_LABEL_PLACE_TOP_RIGHT,
                                                          MENU_LABEL_PLACE_BOTTOM_LEFT, MENU_LABEL_PLACE_BOTTOM_RIGHT};
-        FormatUtf8ToCp850(string, 256, GetLocalizedMenuLabel(MENU_LABEL_TWINSEN_AT),
-                          GetLocalizedMenuLabel(places[FollowCamInteriorAnchor]));
+        FormatUtf8ToCp850(string, 256, GetLocalizedMenuLabel(MENU_LABEL_INDOORS_VIEW_AT),
+                          GetLocalizedMenuLabel(places[FollowCamInteriorLook]));
         break;
     }
 
@@ -3834,7 +3834,7 @@ S32 GereCameraMenu(void) {
             break;
 
         case MENU_ID_CAMERA_PLACE:
-            FollowCamInteriorAnchor = (FollowCamInteriorAnchor + 1) % (FOLLOW_CAM_ANCHOR_BOTTOM_RIGHT + 1);
+            FollowCamInteriorLook = (FollowCamInteriorLook + 1) % (FOLLOW_CAM_LOOK_BOTTOM_RIGHT + 1);
             break;
         }
     }

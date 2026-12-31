@@ -390,53 +390,48 @@ static inline S32 FollowCamIsoGlideMs(S32 panX, S32 panY, S32 floorMs, S32 msPer
     return (S32)ms;
 }
 
-/* Where an anchor of the interior follow (cam_interior_anchor, FOLLOWCAM_CFG.H) puts the hero, off the
- * middle of the picture: ten-thousandths of its width and of its height, right and down positive. */
-static inline S32 FollowCamAnchorShareX(S32 anchor) {
-    if (anchor == FOLLOW_CAM_ANCHOR_TOP_LEFT || anchor == FOLLOW_CAM_ANCHOR_BOTTOM_LEFT)
-        return -FOLLOW_CAM_ANCHOR_SIDE;
-    if (anchor == FOLLOW_CAM_ANCHOR_TOP_RIGHT || anchor == FOLLOW_CAM_ANCHOR_BOTTOM_RIGHT)
-        return FOLLOW_CAM_ANCHOR_SIDE;
+/* Where the hero stands with the interior follow looking toward a corner (cam_interior_look,
+ * FOLLOWCAM_CFG.H), which is on the other side: ten-thousandths of the picture's width and of its height
+ * off its middle, right and down positive. */
+static inline S32 FollowCamLookShareX(S32 look) {
+    if (look == FOLLOW_CAM_LOOK_TOP_LEFT || look == FOLLOW_CAM_LOOK_BOTTOM_LEFT)
+        return FOLLOW_CAM_LOOK_SIDE;
+    if (look == FOLLOW_CAM_LOOK_TOP_RIGHT || look == FOLLOW_CAM_LOOK_BOTTOM_RIGHT)
+        return -FOLLOW_CAM_LOOK_SIDE;
     return 0;
 }
 
-static inline S32 FollowCamAnchorShareY(S32 anchor) {
-    if (anchor == FOLLOW_CAM_ANCHOR_TOP_LEFT || anchor == FOLLOW_CAM_ANCHOR_TOP_RIGHT)
-        return -FOLLOW_CAM_ANCHOR_UP;
-    if (anchor == FOLLOW_CAM_ANCHOR_BOTTOM_LEFT || anchor == FOLLOW_CAM_ANCHOR_BOTTOM_RIGHT)
-        return FOLLOW_CAM_ANCHOR_DOWN;
+static inline S32 FollowCamLookShareY(S32 look) {
+    if (look == FOLLOW_CAM_LOOK_TOP_LEFT || look == FOLLOW_CAM_LOOK_TOP_RIGHT)
+        return FOLLOW_CAM_LOOK_DOWN;
+    if (look == FOLLOW_CAM_LOOK_BOTTOM_LEFT || look == FOLLOW_CAM_LOOK_BOTTOM_RIGHT)
+        return -FOLLOW_CAM_LOOK_UP;
     return 0;
 }
 
 /* The same in pixels, of a picture `size` wide or high. */
-static inline S32 FollowCamAnchorPx(S32 share, S32 size) {
+static inline S32 FollowCamLookPx(S32 share, S32 size) {
     return (S32)((S64)share * size / 10000);
 }
 
 /* The corner the right stick is pushed to (`x` right, `y` down), or 0 for a push that is not far enough,
  * or that is within 14 degrees of straight up, down or sideways and so nearer to no corner. */
-static inline S32 FollowCamAnchorStickCorner(S32 x, S32 y) {
+static inline S32 FollowCamLookStickCorner(S32 x, S32 y) {
     S64 ax = x < 0 ? -(S64)x : x;
     S64 ay = y < 0 ? -(S64)y : y;
 
-    if (ax * ax + ay * ay < (S64)FOLLOW_CAM_ANCHOR_STICK_PUSH * FOLLOW_CAM_ANCHOR_STICK_PUSH)
+    if (ax * ax + ay * ay < (S64)FOLLOW_CAM_LOOK_STICK_PUSH * FOLLOW_CAM_LOOK_STICK_PUSH)
         return 0;
     if (4 * ax < ay || 4 * ay < ax)
         return 0;
     if (y < 0)
-        return x < 0 ? FOLLOW_CAM_ANCHOR_TOP_LEFT : FOLLOW_CAM_ANCHOR_TOP_RIGHT;
-    return x < 0 ? FOLLOW_CAM_ANCHOR_BOTTOM_LEFT : FOLLOW_CAM_ANCHOR_BOTTOM_RIGHT;
+        return x < 0 ? FOLLOW_CAM_LOOK_TOP_LEFT : FOLLOW_CAM_LOOK_TOP_RIGHT;
+    return x < 0 ? FOLLOW_CAM_LOOK_BOTTOM_LEFT : FOLLOW_CAM_LOOK_BOTTOM_RIGHT;
 }
 
 /* Whether the stick has been let go, so that the next push is a new one. */
-static inline S32 FollowCamAnchorStickLetGo(S32 x, S32 y) {
-    return (S64)x * x + (S64)y * y < (S64)FOLLOW_CAM_ANCHOR_STICK_LET_GO * FOLLOW_CAM_ANCHOR_STICK_LET_GO;
-}
-
-/* The anchor after a push toward `corner`: that corner, but the middle for a push back from the opposite
- * one. */
-static inline S32 FollowCamAnchorPushed(S32 anchor, S32 corner) {
-    return anchor + corner == 5 ? FOLLOW_CAM_ANCHOR_MIDDLE : corner;
+static inline S32 FollowCamLookStickLetGo(S32 x, S32 y) {
+    return (S64)x * x + (S64)y * y < (S64)FOLLOW_CAM_LOOK_STICK_LET_GO * FOLLOW_CAM_LOOK_STICK_LET_GO;
 }
 
 /* `weight` thousandths of the way from `from` to `to`. */

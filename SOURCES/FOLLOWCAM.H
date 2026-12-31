@@ -293,12 +293,12 @@ extern void FollowCamIsoPan(S32 *x, S32 *y);
  * make. */
 extern void FollowCamIsoGlideReset(void);
 
-/* cam_interior_anchor. The right stick picks the corner the interior follow holds the hero at. Called
+/* cam_interior_look. The right stick picks the corner the interior follow looks toward. Called
  * once per simulation step from the main loop, where the player may move the camera: not under a camera
  * zone's shot nor in a cutscene. */
 extern void FollowCamIsoStick(void);
 
-/* The centre key with the hero held at a corner: he goes back to the middle, over the follow's glide.
+/* The centre key with the view toward a corner: he goes back to the middle, over the follow's glide.
  * Returns FALSE, having done nothing, where the key has only its own recentre to do. */
 extern S32 FollowCamIsoToMiddle(void);
 
@@ -340,7 +340,7 @@ extern S32 GamepadCameraInvertX;
 extern S32 FollowCamera;                  /* the Auto camera is on (config key FollowCamera) */
 extern S32 FollowCamInterior;             /* the interior view follows the hero (config key
                                            * FollowCameraInterior) -- see FOLLOWCAM_CFG.H */
-extern S32 FollowCamInteriorAnchor;       /* where it holds him: FOLLOW_CAM_ANCHOR_* (cvar cam_interior_anchor) */
+extern S32 FollowCamInteriorLook;       /* where it looks: FOLLOW_CAM_LOOK_* (cvar cam_interior_look) */
 extern S32 FollowCamReengageFrames;       /* frames before auto-cam re-centers after a manual pan */
 extern S32 FollowCamDriftDivisor;         /* auto-cam re-center drift divisor (higher = gentler) */
 extern S32 FollowCamSceneCarry;           /* start behind the hero in a new outdoor scene, pitch kept (cvar cam_scene_carry) */

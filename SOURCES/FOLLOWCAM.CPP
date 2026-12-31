@@ -28,7 +28,7 @@ S32 FollowCamera = FALSE;
 S32 MouseCameraInvertX = FALSE;
 S32 GamepadCameraInvertX = FALSE;
 S32 FollowCamInterior = FOLLOW_CAM_INTERIOR_DEFAULT;
-S32 FollowCamInteriorAnchor = FOLLOW_CAM_INTERIOR_ANCHOR_DEFAULT;
+S32 FollowCamInteriorLook = FOLLOW_CAM_INTERIOR_LOOK_DEFAULT;
 S32 FollowCamReengageFrames = FOLLOW_CAM_REENGAGE_FRAMES_DEFAULT;
 S32 FollowCamDriftDivisor = FOLLOW_CAM_DRIFT_DIVISOR_DEFAULT;
 S32 FollowCamSceneCarry = FOLLOW_CAM_SCENE_CARRY_DEFAULT;
@@ -117,12 +117,13 @@ static S32 FollowCamIsoPanTileZ = -1;
 static S32 FollowCamIsoShownX = 0;
 static S32 FollowCamIsoShownY = 0;
 static S32 FollowCamIsoShownZ = 0;
-static S32 FollowCamIsoShownAtX = 0; /* and where on the picture that eye is, off the middle (FollowCamAnchorShareX) */
+static S32 FollowCamIsoShownAtX = 0; /* and where on the picture that eye is, off the middle (FollowCamLookShareX) */
 static S32 FollowCamIsoShownAtY = 0;
 static S32 FollowCamIsoShownSet = FALSE;
 static S32 FollowCamIsoShownCube = -1;
 static S32 FollowCamIsoWasOwned = FALSE;
-static S32 FollowCamIsoWasAnchor = FOLLOW_CAM_ANCHOR_MIDDLE; /* the anchor and the object the last placement was for */
+static S32 FollowCamIsoWasLook = FOLLOW_CAM_LOOK_MIDDLE; /* where it looked and the object the last placement was for */
+static S32 FollowCamIsoCouldLook = FALSE; /* and whether the player had it then (iso_view_can_look) */
 static S32 FollowCamIsoWasObj = NUM_PERSO;
 static S32 FollowCamIsoStickCorner = 0;       /* the corner the right stick has been pushed to, until it is let go */
 static S32 FollowCamIsoOwnerFresh = TRUE;     /* after a cut: the next owner is noted, not blended into */
@@ -137,7 +138,7 @@ static U32 FollowCamIsoBlendStart = 0; /* TimerRefHR */
 static S32 FollowCamIsoBlendDur = 0;
 static S32 FollowCamIsoBlendDurPending = FALSE; /* its length is set from the distance, once known */
 static S32 iso_blend_left(void);
-static void iso_view_blend_from_shown(void);
+static void iso_view_blend_from_shown(S32 ms);
 
 /* The eases paced by the clock (cam_ease_ms, cam_target_ms). They are paced by
  * the game clock's time since the previous update, which is a frame's length
@@ -2007,13 +2008,13 @@ S32 FollowCamIsoOwned(void) {
 
 /* Whether the hero may stand off the middle: while the player walks him under the follow's own view. A
  * cutscene, and a script's view of somebody else, have the middle, as the designers framed them. */
-static S32 iso_view_anchorable(void) {
+static S32 iso_view_can_look(void) {
     return iso_view_owned() AND !CinemaMode AND NumObjFollow == NUM_PERSO;
 }
 
-/* The anchor in force this frame. */
-static S32 iso_view_anchor(void) {
-    return iso_view_anchorable() ? FollowCamInteriorAnchor : FOLLOW_CAM_ANCHOR_MIDDLE;
+/* Where the view looks this frame. */
+static S32 iso_view_look(void) {
+    return iso_view_can_look() ? FollowCamInteriorLook : FOLLOW_CAM_LOOK_MIDDLE;
 }
 
 /* Whether the eye is close enough to its tile for the distance to be a pan rather than a cut.
@@ -2085,24 +2086,24 @@ void FollowCamIsoStick(void) {
     S16 x = 0, y = 0;
     S32 corner;
 
-    if (!iso_view_anchorable() OR !GamepadCameraAnalog)
+    if (!iso_view_can_look() OR !GamepadCameraAnalog)
         return;
 
     JoystickGetRightStick(&x, &y);
-    if (FollowCamAnchorStickLetGo(x, y))
+    if (FollowCamLookStickLetGo(x, y))
         FollowCamIsoStickCorner = 0;
-    corner = FollowCamAnchorStickCorner(x, y);
+    corner = FollowCamLookStickCorner(x, y);
     if (corner == 0 OR corner == FollowCamIsoStickCorner)
         return;
 
     FollowCamIsoStickCorner = corner;
-    FollowCamInteriorAnchor = FollowCamAnchorPushed(FollowCamInteriorAnchor, corner);
+    FollowCamInteriorLook = corner;
 }
 
 S32 FollowCamIsoToMiddle(void) {
-    if (!iso_view_anchorable() OR FollowCamInteriorAnchor == FOLLOW_CAM_ANCHOR_MIDDLE)
+    if (!iso_view_can_look() OR FollowCamInteriorLook == FOLLOW_CAM_LOOK_MIDDLE)
         return FALSE;
-    FollowCamInteriorAnchor = FOLLOW_CAM_ANCHOR_MIDDLE;
+    FollowCamInteriorLook = FOLLOW_CAM_LOOK_MIDDLE;
     return TRUE;
 }
 
@@ -2118,12 +2119,16 @@ S32 FollowCamIsoTakesStick(void) {
  * both placements (CameraCenter's and the glide's) before either moves the view, because a zone
  * takes the view through CameraCenter(0), between two glides.
  *
- * The hero's place on the picture changes the same way (cam_interior_anchor): another corner picked, or
- * a cutscene that has the middle. Not with the object the view is on: that is a cut. */
+ * Where the view looks changes the same way (cam_interior_look): another corner picked, or a cutscene
+ * that has the middle. Not with the object the view is on: that is a cut. One the player picks takes
+ * FOLLOW_CAM_LOOK_MS; a shot's and a cutscene's hand-over keep their own length, with a corner or
+ * without. */
 static void iso_view_note_owner(void) {
     S32 owned = iso_view_owned();
-    S32 anchor = iso_view_anchor();
-    S32 moved = (anchor != FollowCamIsoWasAnchor) && (NumObjFollow == FollowCamIsoWasObj);
+    S32 look = iso_view_look();
+    S32 canLook = iso_view_can_look();
+    S32 moved = (look != FollowCamIsoWasLook) && (NumObjFollow == FollowCamIsoWasObj);
+    S32 picked = moved && canLook && FollowCamIsoCouldLook;
 
     S32 handover = (owned != FollowCamIsoWasOwned || moved) && FollowCamInterior && (FollowCamShotBlendMs > 0);
     S32 shownHere = (CubeMode == CUBE_INTERIEUR) && FollowCamIsoShownSet && (FollowCamIsoShownCube == NumCube);
@@ -2135,17 +2140,19 @@ static void iso_view_note_owner(void) {
     FollowCamIsoOwnerFresh = FALSE;
 
     if (handover AND shownHere)
-        iso_view_blend_from_shown();
+        iso_view_blend_from_shown(picked ? FOLLOW_CAM_LOOK_MS : 0);
     FollowCamIsoWasOwned = owned;
-    FollowCamIsoWasAnchor = anchor;
+    FollowCamIsoWasLook = look;
+    FollowCamIsoCouldLook = canLook;
     FollowCamIsoWasObj = NumObjFollow;
 }
 
 /* Start a blend from the view on screen (iso_view_note_owner's rule, without the change of owner).
  * ON SCREEN means drawn: a room that opens inside a camera zone has the follow's view set up by the
  * load and the zone's shot written over it on the first tick, before any frame shows it, so a blend
- * from it would open the room sliding in from a view nobody saw (570 pixels in cube 202). */
-static void iso_view_blend_from_shown(void) {
+ * from it would open the room sliding in from a view nobody saw (570 pixels in cube 202). It takes
+ * `ms`, or with 0 as long as its distance needs. */
+static void iso_view_blend_from_shown(S32 ms) {
     S32 shownHere = (CubeMode == CUBE_INTERIEUR) && FollowCamIsoShownSet && (FollowCamIsoShownCube == NumCube);
 
     if (!FollowCamInterior OR FollowCamShotBlendMs <= 0 OR FollowCamIsoOwnerFresh OR !shownHere
@@ -2158,8 +2165,8 @@ static void iso_view_blend_from_shown(void) {
     FollowCamIsoBlendFromAtX = FollowCamIsoShownAtX;
     FollowCamIsoBlendFromAtY = FollowCamIsoShownAtY;
     FollowCamIsoBlendStart = TimerRefHR;
-    FollowCamIsoBlendDur = FollowCamShotBlendMs;
-    FollowCamIsoBlendDurPending = TRUE;
+    FollowCamIsoBlendDur = ms;
+    FollowCamIsoBlendDurPending = (ms <= 0);
     FollowCamIsoBlendOn = TRUE;
 }
 
@@ -2167,20 +2174,20 @@ void FollowCamIsoShotTookView(void) {
     /* A zone is about to write a new shot. From the follow's view this is also a change of owner,
        which iso_view_note_owner would catch one call later; starting it here covers the case it
        cannot see: one zone's shot replacing another's, with nobody else owning the view between. */
-    iso_view_blend_from_shown();
+    iso_view_blend_from_shown(0);
 }
 
 /* The eye the frame shows: the view's own, or while a blend runs, that far from where the blend
  * started toward the view as it is now (which moves with the hero, so the blend lands on him). `atX`
- * and `atY` are where on the picture it is, off the middle (cam_interior_anchor). */
+ * and `atY` are where on the picture it is, off the middle (cam_interior_look). */
 static void iso_view_shown(S32 *x, S32 *y, S32 *z, S32 *atX, S32 *atY) {
-    S32 anchor = iso_view_anchor();
+    S32 look = iso_view_look();
 
     *x = FollowCamIsoViewX;
     *y = FollowCamIsoViewY;
     *z = FollowCamIsoViewZ;
-    *atX = FollowCamAnchorShareX(anchor);
-    *atY = FollowCamAnchorShareY(anchor);
+    *atX = FollowCamLookShareX(look);
+    *atY = FollowCamLookShareY(look);
 
     if (!FollowCamIsoBlendOn)
         return;
@@ -2193,8 +2200,8 @@ static void iso_view_shown(S32 *x, S32 *y, S32 *z, S32 *atX, S32 *atY) {
         S32 dy = *y - FollowCamIsoBlendFromY;
         S32 dz = *z - FollowCamIsoBlendFromZ;
         /* A place on the picture is in its own pixels; the glide's are the 1997 view's (IsoScale). */
-        S32 atPx = FollowCamAnchorPx(*atX - FollowCamIsoBlendFromAtX, ModeDesiredX) * ISO_SCALE_ONE / IsoScale;
-        S32 atPy = FollowCamAnchorPx(*atY - FollowCamIsoBlendFromAtY, ModeDesiredY) * ISO_SCALE_ONE / IsoScale;
+        S32 atPx = FollowCamLookPx(*atX - FollowCamIsoBlendFromAtX, ModeDesiredX) * ISO_SCALE_ONE / IsoScale;
+        S32 atPy = FollowCamLookPx(*atY - FollowCamIsoBlendFromAtY, ModeDesiredY) * ISO_SCALE_ONE / IsoScale;
 
         FollowCamIsoBlendDur = FollowCamIsoGlideMs(FollowCamIsoPanX(dx, dz) + atPx, FollowCamIsoPanY(dx, dy, dz) + atPy,
                                                    FollowCamShotBlendMs, FOLLOW_CAM_ISO_GLIDE_MS_PER_PX,
@@ -2254,8 +2261,8 @@ static void iso_view_pan_wanted(S32 *x, S32 *y, S32 *sx, S32 *sy, S32 *sz, S32 *
 
     /* At the interior view's scale (ISOVIEW.H): the projectors scale every offset. The place on the
        picture is a share of the picture, whatever the scale. */
-    *x = ISO_PX(FollowCamIsoPanX(*sx - tx, *sz - tz)) + FollowCamAnchorPx(*atX, ModeDesiredX);
-    *y = ISO_PX(FollowCamIsoPanY(*sx - tx, *sy - ty, *sz - tz)) + FollowCamAnchorPx(*atY, ModeDesiredY);
+    *x = ISO_PX(FollowCamIsoPanX(*sx - tx, *sz - tz)) + FollowCamLookPx(*atX, ModeDesiredX);
+    *y = ISO_PX(FollowCamIsoPanY(*sx - tx, *sy - ty, *sz - tz)) + FollowCamLookPx(*atY, ModeDesiredY);
 }
 
 /* Move the projection centre to the pan the view wants now. Only a frame that redraws the bricks does
@@ -2744,9 +2751,9 @@ static const T_SETTING FollowCamSettings[] = {
      FOLLOW_CAM_INTERIOR_DEFAULT, 0, 1, NULL, NULL, NULL, NULL,
      "Interior camera follows the player (1) or stays classic (0)", SETTING_RECORDED, SETTING_BEFORE(0)},
     /* The right stick writes it too (FollowCamIsoStick). */
-    {"FollowCamInteriorAnchor", NULL, "cam_interior_anchor", &FollowCamInteriorAnchor, SETTING_OR_DEFAULT,
-     FOLLOW_CAM_INTERIOR_ANCHOR_DEFAULT, FOLLOW_CAM_ANCHOR_MIDDLE, FOLLOW_CAM_ANCHOR_BOTTOM_RIGHT, NULL, NULL, NULL, NULL,
-     "Interior follow: hold Twinsen in the middle (0), top left (1), top right (2), bottom left (3) or bottom right (4)",
+    {"FollowCamInteriorLook", NULL, "cam_interior_look", &FollowCamInteriorLook, SETTING_OR_DEFAULT,
+     FOLLOW_CAM_INTERIOR_LOOK_DEFAULT, FOLLOW_CAM_LOOK_MIDDLE, FOLLOW_CAM_LOOK_BOTTOM_RIGHT, NULL, NULL, NULL, NULL,
+     "Interior follow: look at Twinsen (0), or toward the top left (1), top right (2), bottom left (3) or bottom right (4)",
      SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
     /* No value from before here: it is on FollowCamera's row, which has no console name, so
        `settings_before cam_` keeps the Auto camera on and only `settings_before` with no

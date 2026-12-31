@@ -124,10 +124,9 @@ zoom stays on the keyboard and mouse. With `cam_pitch_zoom 1` (experimental,
 down to the ground, which gives the stick a close view.
 
 In an interior with the interior follow on ([CAMERA.md](CAMERA.md#interiors)) the
-stick picks where on the screen the view holds the hero (`FollowCamIsoStick`,
-`cam_interior_anchor`): a push past two thirds of its travel toward a corner is
-that corner, a push toward the opposite one or the centre key (`I_RETURN`: Enter,
-B) is the middle, and within 14 degrees of an axis it is nothing. A push is one
+stick picks which corner of the screen the view looks toward (`FollowCamIsoStick`,
+`cam_interior_look`): a push past two thirds of its travel toward a corner is
+that corner, the centre key (`I_RETURN`: Enter, B) is the middle, and within 14 degrees of an axis it is nothing. A push is one
 pick until the stick is back under a third of its travel, or is rolled on to
 another corner. The digital scancodes stop there as they do for the orbit, by the
 scene and not by who has the view, so a camera shot does not bring the bindings

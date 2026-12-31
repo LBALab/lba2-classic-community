@@ -83,17 +83,17 @@ Indoors the view is the original isometric one, and it moves only when Twinsen n
 - In the console (`F12`): `cam_interior 1`, or `cam_interior 0` for the original view.
 - In `lba2.cfg`: `FollowCameraInterior: 1`.
 
-With the interior follow on, the right stick **holds Twinsen at a corner** of the screen instead, to see more of the room on the other side of him:
+With the interior follow on, the right stick **looks toward a corner** of the screen, to see more of the room on that side:
 
-- Push the stick toward a corner and let it go: the view glides until he stands there, a quarter of the picture from its side and a third or so from its top or bottom.
-- Push it back the other way, toward the opposite corner, or press Enter (B on a gamepad), and he glides back to the middle.
+- Push the stick toward a corner and let it go: the view moves that way, until Twinsen stands on the other side, a quarter of the picture from its edge and a third or so from its top or bottom. It stays there.
+- Push it another way to look there. Enter (B on a gamepad) puts him back in the middle.
 - Straight up, down or sideways picks nothing.
 
 It only moves the view; nothing turns. The corner is kept from room to room, in the next session and by a load, like the other camera settings. A camera shot, a cutscene and the labyrinth have the view to themselves, and it glides back to the corner after them. The mouse has no part in it; without a gamepad the corner is chosen in the menu or the console:
 
-- In the game: Options → Advanced options → Camera → **Twinsen**, which is there while Indoors is on Auto.
-- In the console: `cam_interior_anchor`, 0 for the middle (the default), 1 top left, 2 top right, 3 bottom left, 4 bottom right.
-- In `lba2.cfg`: `FollowCamInteriorAnchor`, the same numbers.
+- In the game: Options → Advanced options → Camera → **Indoors view**, which is there while Indoors is on Auto.
+- In the console: `cam_interior_look`, 0 for the middle (the default), 1 top left, 2 top right, 3 bottom left, 4 bottom right.
+- In `lba2.cfg`: `FollowCamInteriorLook`, the same numbers.
 
 `cam_stick_analog 0` takes the stick away from both cameras and leaves it its bindings. `settings_before cam_` switches the interior follow off with the rest, and puts him back in the middle.
 

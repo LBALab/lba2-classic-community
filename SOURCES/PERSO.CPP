@@ -1588,7 +1588,7 @@ restartloop:
                 RestoreTimer();
             }
 
-            /* The interior follow holds the hero at a corner: the key gives the middle back, over
+            /* The interior follow looks toward a corner: the key gives the middle back, over
              * the follow's glide. The view is on him already, so there is nothing to recentre. */
             if ((Input & I_RETURN) AND FollowCamIsoToMiddle())
                 InitWaitNoInput(I_RETURN);

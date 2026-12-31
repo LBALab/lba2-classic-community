@@ -117,18 +117,18 @@ want="Outdoors camera,Indoors camera,Movie camera,Keys and buttons"
 
 play 640x480 English "cam_interior 1; $OPEN; key down 75; waitfor menu $PAGE; $BACK"
 rows=$(walk | paste -sd, -)
-want="Outdoors camera,Indoors camera,Twinsen,Movie camera,Invert mouse,Mouse speed,Invert stick,Stick speed,Keys and buttons"
+want="Outdoors camera,Indoors camera,Indoors view,Movie camera,Invert mouse,Mouse speed,Invert stick,Stick speed,Keys and buttons"
 [ "$rows" = "$want" ] || fail "with Indoors camera on Auto the page's rows came '$rows', want '$want'"
-says "Twinsen" MENU_HELP_CAM_PLACE
+says "Indoors view" MENU_HELP_CAM_LOOK
 
 # 2. Right, Left, Right on Outdoors camera, Right on Indoors camera, Right, Left, Left on
-#    Twinsen, Enter on Movie camera.
+#    Indoors view, Enter on Movie camera.
 play 640x480 English "$OPEN; $(to down "Outdoors camera")$(step right)$(step left)$(step right)\
-$(to down "Indoors camera")$(step right)$(to down Twinsen)$(step right)$(step left)$(step left)\
+$(to down "Indoors camera")$(step right)$(to down "Indoors view")$(step right)$(step left)$(step left)\
 $(to down "Movie camera")$(step enter)$BACK"
-want="cam_out=Auto,cam_out=Original,cam_out=Auto,cam_in=Auto,cam_place=Top left,cam_place=Middle,cam_place=Bottom right,movie_cam=Off"
+want="cam_out=Auto,cam_out=Original,cam_out=Auto,cam_in=Auto,cam_look=Top left,cam_look=Middle,cam_look=Bottom right,movie_cam=Off"
 [ "$(sets)" = "$want" ] || fail "the camera rows set '$(sets)', want '$want'"
-for kv in "FollowCamera: 1" "FollowCameraInterior: 1" "FollowCamInteriorAnchor: 4" "AllCameras: 0"; do
+for kv in "FollowCamera: 1" "FollowCameraInterior: 1" "FollowCamInteriorLook: 4" "AllCameras: 0"; do
     cfg_has "$kv" || fail "lba2.cfg does not hold $kv"
 done
 play 640x480 English "$OPEN; $(to down "Outdoors camera")$(to down "Indoors camera")$(step right)$(step left)\
