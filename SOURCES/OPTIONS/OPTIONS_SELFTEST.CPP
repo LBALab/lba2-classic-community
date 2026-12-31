@@ -1,0 +1,609 @@
+// The new menu's self test: opens every page, puts the cursor on every row and holds what was drawn
+// to the layout's rules, then presses the keys and checks that they go where they say
+// (docs/plan/MENU_PLAN.md, Testing, points 5 and 6). It came over from the menu prototype's
+// self test; its UX notes have the rules and why.
+//
+// It reads the draw record (Menu_Record, Ui_ChipBoxes, MoreOptions_Table) and the page tables, so a
+// row or a page added later is walked without a change here. Nothing it draws is presented.
+// Console `menu_selftest` arms it (Options_RegisterSelftest). Every problem is a line in the log.
+//
+//   layout  every page, row and value in the six Text languages and both fonts, at the screen's size
+//   keys    Enter and Esc from the hub down, and every setting stepped away and back
+//
+// A value is changed through the menu, so for real, and put back. The player's lba2.cfg is written
+// before the test and not again that run (ConfigFile_KeepAsItIs): a value that only a flag gave, say,
+// would otherwise be saved as the player's. The rows that change the screen, the renderer or the
+// voices' files are left alone.
+#include "OPTIONS.H"
+#include "OPTIONS_ANSWER.H"
+#include "OPTIONS_INTERNAL.H"
+#include "OPTIONS_LANG.H"
+#include "OPTIONS_PADICONS.H"
+#include "OPTIONS_PIECES.H"
+#include "OPTIONS_TRACE.H"
+#include "../CONFIG_FILE.H" /* ConfigFile_KeepAsItIs */
+#include "../UI_CANVAS.H"
+
+#include "../CONSOLE/CONSOLE.H"
+
+#include <SVGA/CLIP.H>
+#include <SVGA/SCREEN.H>
+#include <SYSTEM/LOG.H>
+
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+// ───────────────────────────── Problems ─────────────────────────────
+
+enum { TEST_NONE,
+       TEST_LAYOUT,
+       TEST_KEYS };
+static int s_armed = TEST_NONE;
+static int s_checks, s_problems;
+
+// The same line again (a row drawn while the cursor is on another) is said once.
+enum { SAID_MAX = 256 };
+static U32 s_said[SAID_MAX];
+static int s_saidCount;
+
+static bool SaidBefore(const char *line) {
+    U32 h = 2166136261u;
+    for (; *line; line++)
+        h = (h ^ (U8)*line) * 16777619u;
+    for (int i = 0; i < s_saidCount; i++)
+        if (s_said[i] == h)
+            return true;
+    if (s_saidCount < SAID_MAX)
+        s_said[s_saidCount++] = h;
+    return false;
+}
+
+static void Problem(const char *fmt, ...) {
+    char what[384], line[512];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(what, sizeof what, fmt, ap);
+    va_end(ap);
+    snprintf(line, sizeof line, "[%s] %s, %s: %s", g_menuDepth ? MenuText_En(g_menuPages[Menu_TopPage()].name) : "-",
+             MenuText_En(MenuSettings_Def(S_TEXT_LANG).names[Ui_Lang()]), MenuSettings_Value(S_FONT) ? "Zilla" : "game font",
+             what);
+    if (SaidBefore(line))
+        return;
+    s_problems++;
+    if (s_saidCount < SAID_MAX) // past it, only counted
+        Log_Info("menu_selftest: problem %s", line);
+}
+
+static int Max(int a, int b) { return a > b ? a : b; }
+static bool IsPane(const DrawnRow &r, const char *pane) { return !strcmp(r.pane, pane); }
+static bool Centred(const DrawnRow &r) { return IsPane(r, "column") || IsPane(r, "confirm") || IsPane(r, "picture"); }
+
+// ───────────────────────────── The rules ─────────────────────────────
+
+// Long help pages, so its length is no problem (decided 2026-12-05), up to two windows: a third is
+// a text to shorten. Past the most lines the voice wraps it is cut off.
+static void CheckHelp() {
+    S32 page, pages;
+    MenuVoice_LastPage(&page, &pages);
+    if (g_menuVoiceNeeded >= VOICE_MAX_LINES)
+        Problem("help cut off (%d lines or more): '%s'", g_menuVoiceNeeded, g_menuVoice.text);
+    if (g_menuVoiceNeeded && pages > 2)
+        Problem("help in %d windows: '%s'", (int)pages, g_menuVoice.text);
+}
+
+static void CheckLegend(S32 W, S32 H) {
+    // A value Enter also steps names Enter beside the arrows; one it leaves does not.
+    bool isValue;
+    const bool steps = Menu_CursorEnterSteps(&isValue);
+    if (isValue && g_menuLegend[0] && (strstr(g_menuLegend, "[<>/") != NULL) != steps)
+        Problem("legend %s Enter on a value Enter %s: '%s'", steps ? "leaves out" : "names", steps ? "steps" : "leaves",
+                g_menuLegend);
+    const LegendBox &l = g_menuLegendBox;
+    const HelpBox &h = g_menuHelpBox;
+    if (!l.shown)
+        return;
+    if (h.shown && (l.x0 < h.x0 + 2 || l.y0 < h.y0 + 2 || l.x1 > h.x1 - 2 || l.y1 > h.y1 - 2))
+        Problem("legend: out of the %s by %d px: '%s'", h.kind,
+                Max(Max(h.x0 + 2 - l.x0, h.y0 + 2 - l.y0), Max(l.x1 - (h.x1 - 2), l.y1 - (h.y1 - 2))), g_menuLegend);
+    if (l.x0 < 0 || l.y0 < 0 || l.x1 >= W || l.y1 >= H)
+        Problem("legend: off the screen: '%s'", g_menuLegend);
+}
+
+// A one-letter legend chip is square, and a name fits its chip and sits in its middle, read from
+// the pixels, where the canvas is the screen's own.
+static void CheckChips(S32 W, S32 H) {
+    const ChipBox *boxes;
+    const int n = Ui_ChipBoxes(&boxes);
+    for (int i = 0; i < n; i++) {
+        const ChipBox &c = boxes[i];
+        if (c.cut)
+            Problem("key name cut in its chip: '%s'", c.key);
+        if (c.legend && PadIcons_Width(c.key, 1, c.pad) == 8 && c.x1 - c.x0 != c.y1 - c.y0)
+            Problem("chip '%s' not square: %dx%d", c.key, (int)(c.x1 - c.x0 + 1), (int)(c.y1 - c.y0 + 1));
+        if (!Canvas_Plain() || c.pad || !c.plain || c.cut || !c.key[0] || c.x0 < 0 || c.y0 < 0 || c.x1 >= W || c.y1 >= H)
+            continue;
+        S32 x0 = W, y0 = H, x1 = -1, y1 = -1;
+        for (S32 y = c.y0 + 1; y < c.y1; y++)
+            for (S32 x = c.x0 + 1; x < c.x1; x++) {
+                const U8 p = ((const U8 *)Log)[TabOffLine[y] + x];
+                if (p != INK_CONFIG_MENU && !Ui_IsRoleInk(p))
+                    continue;
+                x0 = x < x0 ? x : x0, x1 = x > x1 ? x : x1;
+                y0 = y < y0 ? y : y0, y1 = y > y1 ? y : y1;
+            }
+        if (x1 < 0)
+            continue; // covered: a question over the page
+        const int left = x0 - c.x0, right = c.x1 - x1, top = y0 - c.y0, bottom = c.y1 - y1;
+        if (abs(left - right) > 1)
+            Problem("chip '%s' off centre: %d px left of its letters, %d right", c.key, left, right);
+        // For names as tall as a capital: the others keep the capitals' baseline.
+        if (y1 - y0 + 1 == 7 * c.scale && abs(top - bottom) > 1)
+            Problem("chip '%s' off centre: %d px above its letters, %d below", c.key, top, bottom);
+    }
+}
+
+// Exactly one row, chip or table line is lit.
+static void CheckOneCursor(const MoreOptionsTable *table) {
+    int cursors = 0, things = g_menuDrawnCount + (table ? table->count : 0);
+    for (int i = 0; i < g_menuDrawnCount; i++)
+        cursors += !strcmp(g_menuDrawn[i].fill, "cursor");
+    const ChipBox *boxes;
+    const int n = Ui_ChipBoxes(&boxes);
+    for (int i = 0; i < n; i++)
+        cursors += !boxes[i].legend && !boxes[i].plain;
+    for (int i = 0; table && i < table->count; i++)
+        cursors += table->lines[i].cursor;
+    if (things && cursors != 1)
+        Problem("%d cursors on the screen", cursors);
+}
+
+// Where a row's text must end: on Keys and buttons before the first chip, else the row's edge.
+static int TextRoom(const DrawnRow &r) {
+    int room = r.x1;
+    const ChipBox *boxes;
+    const int n = IsPane(r, "keys") ? Ui_ChipBoxes(&boxes) : 0;
+    for (int i = 0; i < n; i++)
+        if (!boxes[i].legend && boxes[i].y0 >= r.y0 && boxes[i].y1 <= r.y1 && boxes[i].x0 <= room)
+            room = boxes[i].x0 - 1;
+    return room;
+}
+
+static void CheckRow(const DrawnRow &r, S32 W, S32 H, bool wide) {
+    const HelpBox &h = g_menuHelpBox;
+    if (r.y1 >= H || r.x1 >= W || r.x0 < 0 || r.y0 < 0)
+        Problem("row off the canvas: '%s' [%d, %d, %d, %d]", r.label, r.x0, r.y0, r.x1, r.y1);
+    if (h.shown && r.y1 >= h.y0 && r.y0 <= h.y1 && r.x1 >= h.x0 && r.x0 <= h.x1)
+        Problem("row overlaps the %s by %d px: '%s'", h.kind, r.y1 - h.y0 + 1, r.label);
+    // The text slides when it is too wide, as 1997's did. That is for what a player typed, and for a
+    // developer's build's version on the Console row: a text of the menu's own fits.
+    if (r.textRight > TextRoom(r) && Menu_TopPage() != P_LOAD && Menu_TopPage() != P_SAVE &&
+        !strstr(r.value, kMenuVersion))
+        Problem("text spills %d px: '%s' '%s'", r.textRight - TextRoom(r), r.label, r.value);
+    if (r.setting && !r.value[0])
+        Problem("value: setting '%s' shows no value", r.label);
+    if (!strncmp(r.label, "Return to ", 10))
+        Problem("return: '%s' is shown, and Esc goes back", r.label);
+    if (wide && (r.x0 < WIDE_INSET_X || r.y0 < WIDE_INSET_Y || r.x1 > W - 1 - WIDE_INSET_X || r.y1 > H - 1 - WIDE_INSET_Y))
+        Problem("margin: '%s' [%d, %d, %d, %d] in the margin", r.label, r.x0, r.y0, r.x1, r.y1);
+    if (wide && r.valueRight > 0 && r.valueRight != r.x1 - VALUE_INSET)
+        Problem("trailing: '%s' ends at x %d, not %d", r.label, r.valueRight, r.x1 - VALUE_INSET);
+}
+
+// A pane's rows share their edges, start a pitch apart and are as tall as a row. The last is
+// further from the help than rows are from each other.
+static void CheckPanes(bool wide) {
+    const HelpBox &h = g_menuHelpBox;
+    for (int i = 0; i < g_menuDrawnCount; i++) {
+        const DrawnRow &r = g_menuDrawn[i];
+        if (IsPane(r, "title") || IsPane(r, "picture"))
+            continue;
+        if (wide && !Centred(r) && r.textLeft != r.x0 + ROW_TEXT_INSET)
+            Problem("edge: '%s' starts at x %d, not %d", r.label, r.textLeft, r.x0 + ROW_TEXT_INSET);
+        if (r.y1 - r.y0 != ROW_H)
+            Problem("pitch: '%s' is %d tall, not %d", r.label, r.y1 - r.y0, (int)ROW_H);
+        const int gap = h.y0 - r.y1 - 1;
+        if (h.shown && gap >= 0 && gap <= ROW_PITCH - ROW_H - 1)
+            Problem("proximity: %d px between '%s' and the %s, rows are %d apart", gap, r.label, h.kind,
+                    ROW_PITCH - ROW_H - 1);
+        int j = i - 1; // the pane's row above
+        while (j >= 0 && !IsPane(g_menuDrawn[j], r.pane))
+            j--;
+        if (j < 0)
+            continue;
+        const DrawnRow &a = g_menuDrawn[j];
+        if (r.x0 != a.x0 || r.x1 != a.x1)
+            Problem("edge: '%s' at x %d..%d, the row above at %d..%d", r.label, r.x0, r.x1, a.x0, a.x1);
+        if (r.y0 - a.y0 != ROW_PITCH)
+            Problem("pitch: '%s' starts %d below the row above, not %d", r.label, r.y0 - a.y0, (int)ROW_PITCH);
+    }
+}
+
+// More options' table: clear of the canvas's edge and the help, its lines on one strip, the names
+// on one edge, the values on another and clear of the names, above the status line, which fits.
+static void CheckTable(const MoreOptionsTable &t, S32 W, S32 H, bool wide) {
+    const HelpBox &h = g_menuHelpBox;
+    const int s = t.scale;
+    if (t.y1 >= H || t.x1 >= W || t.x0 < 0)
+        Problem("table off the canvas: [%d, %d, %d, %d]", t.x0, t.y0, t.x1, t.y1);
+    if (wide && (t.x0 < WIDE_INSET_X || t.y0 < WIDE_INSET_Y || t.x1 > W - 1 - WIDE_INSET_X || t.y1 > H - 1 - WIDE_INSET_Y))
+        Problem("margin: the table [%d, %d, %d, %d] in the margin", t.x0, t.y0, t.x1, t.y1);
+    if (h.shown && h.y0 - t.y1 - 1 <= ROW_PITCH - ROW_H - 1)
+        Problem("proximity: %d px between the table and the %s", h.y0 - t.y1 - 1, h.kind);
+    if (t.rowHelpCut)
+        Problem("table: row help cut off: '%s'", t.rowHelp);
+    if (t.statusRight > t.x1 - 24)
+        Problem("table: the status line ends at x %d, past %d: '%s'", t.statusRight, t.x1 - 24, t.status);
+    for (int i = 0; i < t.count; i++) {
+        const MoreOptionsLine &l = t.lines[i];
+        if (l.x0 != t.x0 + 8 || l.x1 != t.x1 - 8 || l.textLeft != t.x0 + 16)
+            Problem("edge: '%s' at x %d..%d, its text from %d", l.text, l.x0, l.x1, l.textLeft);
+        if (l.y0 <= t.y0 || l.y1 >= t.statusTop)
+            Problem("table: '%s' [%d..%d] outside the panel's lines", l.text, l.y0, l.y1);
+        if (l.y1 - l.y0 != 10 * s - 1 || (i && l.y0 - t.lines[i - 1].y0 != 10 * s))
+            Problem("pitch: '%s' at y %d..%d, lines are %d apart", l.text, l.y0, l.y1, 10 * s);
+        if (l.head)
+            continue;
+        const int edge = l.cursor ? t.x1 - 24 : t.valueEdge;
+        if (l.valueRight != edge)
+            Problem("trailing: '%s' ends at x %d, not %d", l.text, l.valueRight, edge);
+        if (l.textRight + 8 * s >= l.valueLeft)
+            Problem("text spills %d px: '%s' '%s'", l.textRight + 8 * s - l.valueLeft + 1, l.text, l.value);
+        if (l.cursor && l.first && !(i && t.lines[i - 1].head))
+            Problem("table: '%s' is first in its group, and its group's head is not shown", l.text);
+    }
+}
+
+// The save picture is clear of the title and the rows.
+static void CheckPicture() {
+    for (int i = 0; i < g_menuDrawnCount; i++) {
+        const DrawnRow &p = g_menuDrawn[i];
+        for (int j = 0; IsPane(p, "picture") && j < g_menuDrawnCount; j++) {
+            const DrawnRow &r = g_menuDrawn[j];
+            if (j != i && r.x0 <= p.x1 && r.x1 >= p.x0 && r.y0 <= p.y1 && r.y1 >= p.y0)
+                Problem("picture: at y %d..%d, over '%s' at y %d..%d", p.y0, p.y1, r.label, r.y0, r.y1);
+        }
+    }
+}
+
+static void Look() {
+    Menu_UpdateVoice();
+    Menu_Draw();
+    s_checks++;
+    const S32 W = (S32)Host_LogicalW(), H = (S32)Host_LogicalH();
+    const bool wide = Menu_Wide();
+    MoreOptionsTable table;
+    const bool hasTable = MoreOptions_Table(&table);
+    // A clip left on hides what is drawn after it.
+    if (ClipXMin != 0 || ClipYMin != 0 || ClipXMax != (S32)ModeDesiredX - 1 || ClipYMax != (S32)ModeDesiredY - 1)
+        Problem("clip left on after the frame: [%d, %d, %d, %d]", (int)ClipXMin, (int)ClipYMin, (int)ClipXMax, (int)ClipYMax);
+    CheckHelp();
+    CheckLegend(W, H);
+    CheckChips(W, H);
+    CheckOneCursor(hasTable ? &table : NULL);
+    for (int i = 0; i < g_menuDrawnCount; i++)
+        CheckRow(g_menuDrawn[i], W, H, wide);
+    CheckPanes(wide);
+    CheckPicture();
+    if (hasTable)
+        CheckTable(table, W, H, wide);
+}
+
+// ───────────────────────────── The walks ─────────────────────────────
+
+static void Press(UiKey k) {
+    Host_PressNow(k);
+    Menu_Update();
+    Host_Unpress(k);
+    s_checks++;
+}
+
+static const char *CursorName() {
+    const Row *r = Menu_CursorRow();
+    return r ? Menu_RowLabel(*r, 0) : "-";
+}
+
+// The rows the cursor can be on.
+static int Selectables() {
+    int n, heads = 0;
+    const int *shown = Menu_ShownRows(Menu_TopPage(), &n);
+    for (int i = 0; i < n; i++)
+        heads += g_menuPages[Menu_TopPage()].rows[shown[i]].type == R_HEADING;
+    return n - heads;
+}
+
+// Rows whose values are not stepped: the screen, the renderer and the voices are files and
+// windows, and the test's own loop has the language and the font. A camera speed whose two axes
+// differ (0, Custom) would not come back.
+static bool LeftAlone(int s) {
+    if ((s == S_MOUSE_SPEED || s == S_STICK_SPEED) && MenuSettings_Value(s) == 0)
+        return true;
+    return s == S_RESOLUTION || s == S_RENDERER || s == S_FULLSCREEN || s == S_VOICE_LANG;
+}
+
+static void PutBack(int s, int value) {
+    if (MenuSettings_Value(s) != value && !MenuSettings_Put(s, value))
+        Problem("setting %s was not put back to %d", MenuSettings_Def(s).id, value);
+}
+
+// Every value the row's setting has, drawn.
+static void LookAtValues() {
+    const Row *r = Menu_CursorRow();
+    if (!r || r->type != R_SETTING || !Menu_RowActive(*r) || LeftAlone(r->arg) || r->arg == S_TEXT_LANG ||
+        r->arg == S_FONT || r->arg == S_BACKGROUND)
+        return;
+    const int s = r->arg, was = MenuSettings_Value(s), max = MenuSettings_Def(s).max;
+    if (MenuSettings_Def(s).kind == K_SLIDER) { // its ends
+        if (MenuSettings_Put(s, 0))
+            Look();
+        if (MenuSettings_Put(s, max))
+            Look();
+    } else {
+        for (int v = 0; v <= max; v++)
+            if (MenuSettings_Put(s, v)) // a value may not be a player's to choose (Fix retail bugs' Custom)
+                Look();
+    }
+    PutBack(s, was);
+}
+
+// Down from where the page opens until it comes round, a look at each row, its other help and values.
+static void WalkRows(bool values) {
+    const int page = Menu_TopPage(), first = Menu_TopRow(), rows = Selectables();
+    int seen = 0;
+    do {
+        Look();
+        S32 at, pages;
+        MenuVoice_LastPage(&at, &pages);
+        for (S32 w = 1; w < pages; w++) {
+            Press(KEY_MORE);
+            Look();
+        }
+        if (values)
+            LookAtValues();
+        Press(KEY_DOWN);
+        seen++;
+    } while (Menu_TopPage() == page && Menu_TopRow() != first && seen <= rows);
+    if (seen != rows)
+        Problem("reach: Down came to %d rows of %d", seen, rows);
+}
+
+// Del asks before it resets or deletes. Both answers are looked at, and Esc is No.
+static void WalkQuestion() {
+    Press(KEY_DEL);
+    if (!Menu_Asking()) {
+        Problem("Del on '%s' asked nothing", CursorName());
+        return;
+    }
+    Look();
+    Press(KEY_DOWN);
+    Look();
+    Press(KEY_ESC);
+    if (Menu_Asking())
+        Problem("Esc left the question up");
+}
+
+static void WalkKeyPages() {
+    for (int device = 0; device < 2; device++) {
+        Menu_OpenAlone(P_KEYS);
+        // The page opens on the device used last, and a group keeps it: Tab shows the other.
+        for (int g = 0; g < KEY_GROUPS; g++) {
+            Menu_Push(P_KEY_GROUP + g);
+            if (device)
+                Press(KEY_TAB);
+            WalkRows(false);
+            Press(KEY_RIGHT);
+            WalkRows(false); // the second chip
+            Press(KEY_ENTER);
+            Look(); // the wait for a key, or a key that is fixed
+            Press(KEY_ESC);
+            if (device)
+                Press(KEY_TAB);
+            if (Menu_TopPage() != P_KEYS)
+                Press(KEY_ESC);
+            if (Menu_TopPage() != P_KEYS) {
+                Problem("Esc did not leave the group");
+                return;
+            }
+        }
+        if (device)
+            Press(KEY_TAB);
+        WalkRows(false);
+        WalkQuestion();
+    }
+}
+
+static void WalkLayout() {
+    static const int kPages[] = {P_HUB, P_LANG, P_DISPLAY, P_SOUND, P_CONTROLS, P_ADVANCED, P_MORE, P_MAIN};
+    for (size_t i = 0; i < sizeof kPages / sizeof kPages[0]; i++) {
+        Menu_OpenAlone(kPages[i]);
+        WalkRows(true);
+    }
+    // The camera rows come, go and dim with the two cameras.
+    const int out = MenuSettings_Value(S_CAM_OUT), in = MenuSettings_Value(S_CAM_IN);
+    for (int c = 0; c < 4; c++) {
+        MenuSettings_Put(S_CAM_OUT, c & 1);
+        MenuSettings_Put(S_CAM_IN, c >> 1);
+        Menu_OpenAlone(P_CONTROLS);
+        WalkRows(c == 3); // with both, every row that can be changed is there
+    }
+    PutBack(S_CAM_OUT, out);
+    PutBack(S_CAM_IN, in);
+    WalkKeyPages();
+    Options_GameReadSaves();
+    if (Game_HaveSaves()) {
+        Menu_OpenAlone(P_LOAD);
+        WalkRows(false);
+        Press(KEY_HOME);
+        if (Game_SaveCount()) // the autosave is never deleted
+            WalkQuestion();
+    }
+    Menu_OpenAlone(P_SAVE);
+    WalkRows(false);
+}
+
+// A setting's row: Right changes it, Left gives it back (or the other way round at a slider's
+// end), Enter steps it when the legend says so, a choice goes round, and the row shows it.
+static void WalkSetting(const Row &r) {
+    const int s = r.arg, was = MenuSettings_Value(s);
+    const char *id = MenuSettings_Def(s).id;
+    if (!Menu_RowActive(r)) {
+        Press(KEY_RIGHT);
+        Press(KEY_ENTER);
+        if (MenuSettings_Value(s) != was)
+            Problem("dimmed %s took a key", id);
+        return;
+    }
+    if (LeftAlone(s) || s == S_FIXBUGS) // Right from Custom does not come back to it
+        return;
+    if (s == S_SUBTITLES && !Options_GameSpeaks()) // the text is the dialogue then, and stays on
+        return;
+    char before[sizeof g_menuDrawn[0].label + sizeof g_menuDrawn[0].value] = "", after[sizeof before] = "";
+    // A slider steps by 8 and stops at its ends.
+    const bool atEnd = MenuSettings_Def(s).kind == K_SLIDER && was > MenuSettings_Def(s).max - 8;
+    const UiKey away = atEnd ? KEY_LEFT : KEY_RIGHT, back = atEnd ? KEY_RIGHT : KEY_LEFT;
+    for (int pass = 0; pass < 2; pass++) {
+        Look();
+        for (int i = 0; i < g_menuDrawnCount; i++)
+            if (!strcmp(g_menuDrawn[i].fill, "cursor"))
+                snprintf(pass ? after : before, sizeof before, "%s%s", g_menuDrawn[i].label, g_menuDrawn[i].value);
+        if (!pass)
+            Press(away);
+    }
+    if (MenuSettings_Value(s) == was)
+        Problem("%s: a step did not change it from %d", id, was);
+    else if (!strcmp(before, after))
+        Problem("%s: changed, and its row still shows '%s'", id, after);
+    Press(back);
+    if (MenuSettings_Value(s) != was)
+        Problem("%s: a step away and back gave %d, not %d", id, MenuSettings_Value(s), was);
+    bool isValue;
+    if (Menu_CursorEnterSteps(&isValue)) {
+        int steps = 0;
+        do {
+            Press(KEY_ENTER);
+            steps++;
+        } while (MenuSettings_Value(s) != was && steps <= MenuSettings_Def(s).max + 1);
+        if (steps < 2 || MenuSettings_Value(s) != was)
+            Problem("%s: Enter %d times came to %d, from %d", id, steps, MenuSettings_Value(s), was);
+    }
+    PutBack(s, was);
+}
+
+// The top page's rows, and what Enter opens from them, down to the last page. *reached: a bit a page.
+static void WalkDown(U32 *reached) {
+    const int page = Menu_TopPage(), depth = g_menuDepth, rows = Selectables();
+    *reached |= 1u << page;
+    for (int i = 0; i < rows; i++) {
+        const Row r = *Menu_CursorRow();
+        const int at = Menu_TopRow();
+        if (r.type == R_SETTING) {
+            WalkSetting(r);
+        } else if (r.type == R_CATEGORY || (r.type == R_ACTION && (r.arg == A_KEYS || r.arg == A_EXP))) {
+            Press(KEY_ENTER);
+            Look();
+            if (g_menuDepth != depth + 1) {
+                Problem("Enter on '%s' opened nothing", CursorName());
+            } else {
+                if (r.type == R_CATEGORY && Menu_TopPage() != r.arg)
+                    Problem("Enter opened page %d, not its row's %d", Menu_TopPage(), r.arg);
+                WalkDown(reached);
+                Press(KEY_ESC);
+            }
+            if (g_menuDepth != depth || Menu_TopPage() != page || Menu_TopRow() != at) {
+                Problem("esc: not back on the row Enter was pressed on");
+                return;
+            }
+        }
+        Press(KEY_DOWN);
+    }
+    // Up is Down's way back.
+    const int first = Menu_TopRow();
+    Press(KEY_DOWN);
+    Press(KEY_UP);
+    if (Menu_TopRow() != first)
+        Problem("Down then Up moved the cursor");
+}
+
+static void WalkKeys() {
+    U32 reached = 0;
+    const int out = MenuSettings_Value(S_CAM_OUT), in = MenuSettings_Value(S_CAM_IN);
+    // As it is, then with the cameras the mouse and stick rows need.
+    for (int pass = 0; pass < 2; pass++) {
+        if (pass)
+            MenuSettings_Put(S_CAM_OUT, 1), MenuSettings_Put(S_CAM_IN, 1);
+        Menu_OpenAlone(P_HUB);
+        WalkDown(&reached);
+    }
+    PutBack(S_CAM_OUT, out);
+    PutBack(S_CAM_IN, in);
+    for (int p = 0; p < P_COUNT; p++) {
+        if (g_menuPages[p].count && p < P_MAIN && !(reached & 1u << p))
+            Problem("reach: no keys from the hub lead to '%s'", MenuText_En(g_menuPages[p].name));
+    }
+    Press(KEY_ESC);
+    if (!Menu_Closed())
+        Problem("esc: Esc on the hub did not close Options");
+}
+
+// ───────────────────────────── The command ─────────────────────────────
+
+bool Options_SelftestTakeArmed(void) { return s_armed != TEST_NONE; }
+
+void Options_SelftestRun(void) {
+    const int test = s_armed, whole = g_menuSwWhole;
+    const int lang = MenuSettings_Value(S_TEXT_LANG), font = MenuSettings_Value(S_FONT), back = MenuSettings_Value(S_BACKGROUND);
+    s_armed = TEST_NONE;
+    s_checks = s_problems = s_saidCount = 0;
+    ConfigFile_KeepAsItIs();
+    GamePieces_InitPlasma();
+    Options_HostReset();
+    Options_HostNoPointer();
+    Menu_OpenAlone(P_HUB);
+    Menu_Update(); // the pointer may have been left on the corner Back: the cursor is on its row again
+    Ui_ClearMissed();
+    g_menuSwWhole = 1; // help shown whole: a check does not depend on how far the typing got
+    if (test == TEST_KEYS) {
+        WalkKeys();
+    } else {
+        MenuSettings_Put(S_BACKGROUND, 3); // off, so that a chip's letters are all that has their colour
+        for (int f = 0; f <= MenuSettings_Def(S_FONT).max; f++)
+            for (int l = 0; l < LANG_COUNT; l++) {
+                if (!MenuSettings_Put(S_FONT, f) || !MenuSettings_Put(S_TEXT_LANG, l))
+                    Problem("font %d and language %d could not be chosen", f, l);
+                WalkLayout();
+            }
+        PutBack(S_FONT, font);
+        PutBack(S_TEXT_LANG, lang);
+        PutBack(S_BACKGROUND, back);
+    }
+    for (int i = 0; i < Ui_MissedCount(); i++)
+        Problem("not translated: '%s'", Ui_MissedAt(i));
+    for (int i = 0; i < Menu_VoiceMissedCount(); i++)
+        Problem("not translated: '%s'", Menu_VoiceMissedAt(i));
+    g_menuSwWhole = whole;
+    Log_Info("menu_selftest: %s at %ux%u: %d checks, %d problems", test == TEST_KEYS ? "keys" : "layout",
+             (unsigned)ModeDesiredX, (unsigned)ModeDesiredY, s_checks, s_problems);
+    Console_Print("menu_selftest: %d checks, %d problems (in the log)", s_checks, s_problems);
+}
+
+static void cmd_menu_selftest(int argc, const char *argv[]) {
+    if (argc >= 2 && !strcmp(argv[1], "keys"))
+        s_armed = TEST_KEYS;
+    else if (argc < 2 || !strcmp(argv[1], "layout"))
+        s_armed = TEST_LAYOUT;
+    else {
+        Console_Print("usage: menu_selftest [layout|keys]");
+        return;
+    }
+    Console_Print("menu_selftest: runs when Options opens from play");
+}
+
+void Options_RegisterSelftest(void) {
+    Console_RegisterCommandEx("menu_selftest", cmd_menu_selftest, "Check the new menu's layout or its keys",
+                              "menu_selftest [layout|keys]",
+                              "Runs the next time Options opens from play, in its place, and logs each problem and a "
+                              "count. layout: every page and row in six languages and both fonts, at the screen's size. "
+                              "keys: every page opened and left, every setting stepped away and back. It changes the "
+                              "settings as it goes and puts them back, and lba2.cfg is not written again that run.");
+}

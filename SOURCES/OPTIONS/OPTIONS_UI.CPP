@@ -549,11 +549,12 @@ int Ui_ChipBoxes(const ChipBox **out) {
     return s_chipCount;
 }
 
-static void NoteChip(S32 x0, S32 y0, S32 x1, S32 y1, const char *key, S32 scale, bool plain, bool legend, int pad) {
+static void NoteChip(S32 x0, S32 y0, S32 x1, S32 y1, const char *key, S32 scale, bool plain, bool legend, int pad,
+                     bool cut = false) {
     if (s_chipCount >= (int)(sizeof s_chips / sizeof s_chips[0]))
         return;
     ChipBox &c = s_chips[s_chipCount++];
-    c.x0 = x0, c.y0 = y0, c.x1 = x1, c.y1 = y1, c.scale = scale, c.plain = plain, c.legend = legend, c.pad = pad;
+    c.x0 = x0, c.y0 = y0, c.x1 = x1, c.y1 = y1, c.scale = scale, c.plain = plain, c.legend = legend, c.pad = pad, c.cut = cut;
     snprintf(c.key, sizeof c.key, "%s", key);
 }
 
@@ -667,8 +668,7 @@ bool Ui_KeyChip(S32 x, S32 y, S32 w, const char *name, S32 scale, ChipFill fill,
     SetClip(x + 2, y + 1, x1 - 2, y1 - 1);
     PadIcons_Text(tx, ty, text, ink, scale, fill == CHIP_SHADE, pad);
     clip.Restore();
-    if (tw <= inner && !empty)
-        NoteChip(x, y, x1, y1, text, scale, fill == CHIP_SHADE, false, pad);
+    NoteChip(x, y, x1, y1, empty ? "" : text, scale, fill == CHIP_SHADE, false, pad, tw > inner);
     return tw <= inner;
 }
 
