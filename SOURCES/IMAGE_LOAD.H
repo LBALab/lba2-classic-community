@@ -64,6 +64,11 @@ U32 Image_LoadCentered(const char *file, void *dest, S32 index);
    them. At 640x480 both are byte-identical to Image_LoadCentered. */
 U32 Image_LoadFitted(const char *file, void *dest, S32 index, S32 fitToFrame);
 
+/* Same as Image_LoadCentered, but scaled nearest-neighbour to the box x0..x1,
+   y0..y1 of <dest>, both ends included and within it. A box of 640x480 takes
+   the picture byte for byte. */
+U32 Image_LoadInBox(const char *file, void *dest, S32 index, S32 x0, S32 y0, S32 x1, S32 y1);
+
 /* Same as Image_LoadCentered but nearest-neighbour stretches the 640x480
    content to fill the entire (ModeDesiredX, ModeDesiredY) area of <dest>. */
 U32 Image_LoadStretched(const char *file, void *dest, S32 index);

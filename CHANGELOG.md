@@ -26,10 +26,10 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   stops where the mouse stops. It also settles in a straight line after a walk,
   and a loaded game starts from its normal tilt.
 
-- The dialogue, the inventory and the behaviour menu grow with the screen: twice
-  their size at 1920x1080, 1.33 times at 1280x720. A long text can take more
-  pages. At 640x480 nothing changes. **More options**, `gfx_ui_scale 0` in the
-  console or `UiScale: 0` in `lba2.cfg` keeps the original size.
+- The dialogue, the inventory, the behaviour menu and the holomap grow with the
+  screen: twice their size at 1920x1080, 1.33 times at 1280x720. A long text can
+  take more pages. At 640x480 nothing changes. **More options**, `gfx_ui_scale 0`
+  in the console or `UiScale: 0` in `lba2.cfg` keeps the original size.
 
 - The logos at startup fill the screen's height as the dialogue pictures do.
   `gfx_picture_size 0` keeps them at 640x480. A distributor's logo has its
