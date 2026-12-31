@@ -1126,8 +1126,8 @@ non-deterministic base.
 3. **Canned playthroughs.** Replay a whole session as a regression fixture — the
    gameplay-regression counterpart to the existing draw-call polyrec. There are two paths:
    - *Demo playthrough (effectively achieved).* The game's built-in attract reel is a
-     21-scene scripted tour of the game's locations rooted at cube 201 and ending with
-     `LM_THE_END` at cube 218 ("The Dark Monk statue (last)") — see
+     scripted tour of 29 scenes rooted at cube 193, where the menu starts it, and ending with
+     `LM_THE_END` at cube 218 (the Dark Monk statue) — see
      [SCENES.md](SCENES.md#demo-scenes-193-221). Under `--demo` + `--fixed-dt`, any of the
      reel's entry cubes replays the same scene chain, dialogue sequence, and gameplay state
      — sequential or parallel. This covers the regression-fixture use case without an

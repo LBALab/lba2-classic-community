@@ -42,7 +42,7 @@ Local, a real engine headless, retail data required, in no CI workflow: the `tes
 - `test_camzone_blend.sh` asserts the blend's length and ends, and compares the camera's own trace fields against a run with the setting at 0, leaving out the shown view and `hid`, up to the first hidden-hero recentre.[^blend]
 - `test_camzone_seam.sh` walks the hero over a seam between two outdoor scenes, into a shot, from one shot into another and with a blend running, at three frame lengths, and asserts that no step of the frame jumps and that a seam that fades and a door are still cuts.[^seam]
 
-Run them on both data sets, the default and the US disc: three camera zones differ in their flags between the two.
+Run them on both data sets, the default and the US disc: two camera zones of cube 42 differ in their flags between the two, and one of cube 107 is missing on the disc.
 
 What none of them pins: feel. The camera's later behaviours were each judged by a scripted play test read back from the trace, and that found faults the fixtures did not. Nor do they pin cutscenes, which have no harness route, or a message box, which stops the tick harness and was driven over the `--listen` socket instead.
 
