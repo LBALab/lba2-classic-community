@@ -7,6 +7,7 @@
 #include <SYSTEM/LE.H>
 #include <SYSTEM/LOG.H> // lifetrace
 #include "AMBIANCE.H"
+#include "OBJ_INTERP.H"   /* a door set open, an actor set on a point: not drawn on the way there */
 #include "RETAILSCRIPT.H" /* the 1997 data's script slips, under their retail fixes */
 
 U8 *PtrPrg;
@@ -1609,6 +1610,7 @@ void DoLife(U8 numobj) {
         case LM_SET_DOOR_LEFT:
             ptrobj->Obj.Beta = (768 * MUL_ANGLE);
             ptrobj->Obj.X = ptrobj->Obj.LastAnimStepX - ReadLE_S16(PtrPrg);
+            ObjInterp_Snap(numobj);
             ptrobj->WorkFlags &= ~AUTO_STOP_DOOR;
             ptrobj->SRot = 0;
             PtrPrg += 2;
@@ -1618,6 +1620,7 @@ void DoLife(U8 numobj) {
         case LM_SET_DOOR_RIGHT:
             ptrobj->Obj.Beta = (256 * MUL_ANGLE);
             ptrobj->Obj.X = ptrobj->Obj.LastAnimStepX + ReadLE_S16(PtrPrg);
+            ObjInterp_Snap(numobj);
             ptrobj->WorkFlags &= ~AUTO_STOP_DOOR;
             ptrobj->SRot = 0;
             PtrPrg += 2;
@@ -1627,6 +1630,7 @@ void DoLife(U8 numobj) {
         case LM_SET_DOOR_UP:
             ptrobj->Obj.Beta = (512 * MUL_ANGLE);
             ptrobj->Obj.Z = ptrobj->Obj.LastAnimStepZ - ReadLE_S16(PtrPrg);
+            ObjInterp_Snap(numobj);
             ptrobj->WorkFlags &= ~AUTO_STOP_DOOR;
             ptrobj->SRot = 0;
             PtrPrg += 2;
@@ -1636,6 +1640,7 @@ void DoLife(U8 numobj) {
         case LM_SET_DOOR_DOWN:
             ptrobj->Obj.Beta = (0 * MUL_ANGLE);
             ptrobj->Obj.Z = ptrobj->Obj.LastAnimStepZ + ReadLE_S16(PtrPrg);
+            ObjInterp_Snap(numobj);
             ptrobj->WorkFlags &= ~AUTO_STOP_DOOR;
             ptrobj->SRot = 0;
             PtrPrg += 2;
@@ -1793,6 +1798,7 @@ void DoLife(U8 numobj) {
             ptrobj->Obj.X = X0;
             ptrobj->Obj.Y = Y0;
             ptrobj->Obj.Z = Z0;
+            ObjInterp_Snap(numobj);
 
             // Reinit Wagon pour le cas ou il se trouvait
             // dans un virage ou dans un aiguillage

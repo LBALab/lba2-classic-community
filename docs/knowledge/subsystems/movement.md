@@ -20,6 +20,9 @@ sources:
   - id: render-split
     resource: ../../plan/ENGINE_RENDER_SPLIT_RESEARCH.md
     title: Engine and render split research, the five couplings
+  - id: render-interp
+    resource: ../../../SOURCES/OBJ_INTERP.H
+    title: OBJ_INTERP.H, the picture between two steps
   - id: interdep
     resource: ../../../LIB386/ANIM/INTERDEP.CPP
     title: INTERDEP.CPP, the keyframe step
@@ -73,12 +76,13 @@ Distilled from [docs/MOVEMENT_FRAMERATE.md](../../MOVEMENT_FRAMERATE.md), which 
 # What it does not tell you
 
 - **That distance is a velocity.** Nothing walks at a speed times a time; a walker covers what its keyframes say, once per step, and the same held direction covers different ground at a different step size.
-- **That the render is smooth.** The throttle re-presents the settled pose on skipped frames, so above 60 fps motion updates sixty times a second whatever the display does; the interpolated render that would smooth it was designed, measured as imperceptible on every display to hand, and parked.[^render-split]
+- **That the render is smooth.** The throttle re-presents the settled pose on skipped frames, so above 60 fps motion updates sixty times a second whatever the display does, unless `gfx_interp` is on: off by default, it draws the actors and the view that follows one between the last two steps, puts every value back after the draw, and leaves the simulation as it is.[^render-interp]
 - **That a walk and a turn scale alike.** The turn is an accumulator and the walk is a keyframe, so a held direction and rotation carve an arc whose halves respond to the step differently; see [the arc Quirk](/quirks/the-turn-is-an-accumulator-and-the-walk-is-a-keyframe.md).
 - **What the simulation step is, to the world.** The world still runs inside the render's iteration: modal loops own the clock, game code calls the renderer, the render writes world state, and a present is also the tick. The step is a loop around one block of that iteration, not a ticker of its own.[^render-split]
 
 [^movement-doc]: [docs/MOVEMENT_FRAMERATE.md](../../MOVEMENT_FRAMERATE.md), "The short version", "Evidence", "Mechanism", "Fix" and "Implementation plan".
-[^render-split]: [docs/plan/ENGINE_RENDER_SPLIT_RESEARCH.md](../../plan/ENGINE_RENDER_SPLIT_RESEARCH.md), "What still ties the two together"; [docs/plan/RENDER_INTERP_PLAN.md](../../plan/RENDER_INTERP_PLAN.md) for the parked interpolation.
+[^render-split]: [docs/plan/ENGINE_RENDER_SPLIT_RESEARCH.md](../../plan/ENGINE_RENDER_SPLIT_RESEARCH.md), "What still ties the two together" and "What this is not".
+[^render-interp]: [SOURCES/OBJ_INTERP.H](../../../SOURCES/OBJ_INTERP.H), the comment at its head; [docs/plan/RENDER_INTERP_PLAN.md](../../plan/RENDER_INTERP_PLAN.md).
 [^interdep]: [LIB386/ANIM/INTERDEP.CPP](../../../LIB386/ANIM/INTERDEP.CPP), `ObjectSetInterDep`.
 [^move]: [LIB386/3D/MOVE.CPP](../../../LIB386/3D/MOVE.CPP), `ChangeSpeedMove`, `GetDeltaMove` and `GetDeltaAccMove`.
 [^object]: [SOURCES/OBJECT.CPP](../../../SOURCES/OBJECT.CPP), `GereObjAnim`, the `MOVE_MANUAL` case and `InitAnim`.

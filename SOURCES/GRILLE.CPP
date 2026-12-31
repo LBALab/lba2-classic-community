@@ -1401,11 +1401,13 @@ void AffGrilleLabyrinthe() {
    AffGraph so no second FBO batch is submitted. */
 void AffGrille_BuildScreenPlate(void) {
     s_swPlateBricks = 1;
+    FollowCamSceneBegin(); /* the plate is of the room as it stands on screen */
     if (ModeLabyrinthe) {
         AffGrilleLabyrinthe();
     } else {
         AffGrille();
     }
+    FollowCamSceneEnd();
     s_swPlateBricks = 0;
 
     CopyScreen(Log, Screen);

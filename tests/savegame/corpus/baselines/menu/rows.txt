@@ -104,7 +104,7 @@ set ask_overwrite=Off
 cfg AskBeforeOverwriting: 1 -> 0
 cfg RetailFixes: 1 -> 0
 # More options
-rows cam_recenter_delay,cam_recenter_drift,cam_scene_carry,cam_zone_skip,cam_obstruct,cam_see_past,cam_obstruct_hurry,cam_ground,cam_ground_clear,cam_manual_hold,cam_pitch_zoom,cam_hold_angle,cam_zone_return,cam_zone_anchor,cam_zone_height,cam_zone_release,cam_world_anchor,cam_world_return,cam_world_leash,cam_ease_ms,cam_target_ms,cam_shot_blend_ms,cam_sign_blend_ms,cam_text_glide,cam_center_blend_ms,mouse_confine,cam_mouse,cam_mouse_drag,cam_mouse_x,cam_mouse_y,cam_mouse_invert_x,cam_mouse_invert,cam_mouse_div,cam_smooth,cam_glide,pad_deadzone,cam_stick_analog,cam_stick_x,cam_stick_y,cam_stick_invert_x,cam_stick_invert,cam_stick_max_x,cam_stick_max_y,gfx_renderer,gpu_texfilter,quality,gpuscene,gfx_fov,gfx_iso_view,gfx_picture_size,gfx_ui_scale,snd_cd,scene_keep,scene_keep_indoors,fix_retail,fix_found_obj_walk,fix_terrain_seams,fix_penguin_pickups,fix_wannies_clover,fix_shared_clover,fix_jetpack_turn,fix_bazaar_holomap,fix_near_scenery,fix_flight_height,fix_running_jump,fix_stair_wall,fix_outdoor_corner,fix_exploits
+rows cam_recenter_delay,cam_recenter_drift,cam_scene_carry,cam_zone_skip,cam_obstruct,cam_see_past,cam_obstruct_hurry,cam_ground,cam_ground_clear,cam_manual_hold,cam_pitch_zoom,cam_hold_angle,cam_zone_return,cam_zone_anchor,cam_zone_height,cam_zone_release,cam_world_anchor,cam_world_return,cam_world_leash,cam_ease_ms,cam_target_ms,cam_shot_blend_ms,cam_sign_blend_ms,cam_text_glide,cam_center_blend_ms,mouse_confine,cam_mouse,cam_mouse_drag,cam_mouse_x,cam_mouse_y,cam_mouse_invert_x,cam_mouse_invert,cam_mouse_div,cam_smooth,cam_glide,pad_deadzone,cam_stick_analog,cam_stick_x,cam_stick_y,cam_stick_invert_x,cam_stick_invert,cam_stick_max_x,cam_stick_max_y,gfx_renderer,gpu_texfilter,quality,gpuscene,gfx_fov,gfx_iso_view,gfx_picture_size,gfx_ui_scale,gfx_interp,snd_cd,scene_keep,scene_keep_indoors,fix_retail,fix_found_obj_walk,fix_terrain_seams,fix_penguin_pickups,fix_wannies_clover,fix_shared_clover,fix_jetpack_turn,fix_bazaar_holomap,fix_near_scenery,fix_flight_height,fix_running_jump,fix_stair_wall,fix_outdoor_corner,fix_exploits
 ## right
 set cam_recenter_delay=65
 set cam_recenter_drift=25
@@ -159,6 +159,7 @@ set gfx_fov=Off
 set gfx_iso_view=2
 set gfx_picture_size=Original size
 set gfx_ui_scale=Original size
+set gfx_interp=On
 set snd_cd=74
 set scene_keep=1
 set scene_keep_indoors=On
@@ -225,6 +226,7 @@ cfg MouseInvertY: 0 -> 1
 cfg MouseSensitivityX: 4 -> 5
 cfg MouseSensitivityY: 4 -> 5
 cfg PictureSize: 1 -> 0
+cfg RenderInterp: 0 -> 1
 cfg RenderQuality: 1 -> 2
 cfg RetailFixBazaarHolomap: 1 -> 0
 cfg RetailFixFlightHeight: 1 -> 0
@@ -293,6 +295,7 @@ set gfx_fov=Off
 set gfx_iso_view=0
 set gfx_picture_size=Original size
 set gfx_ui_scale=Original size
+set gfx_interp=On
 set snd_cd=58
 set scene_keep_indoors=On
 set fix_retail=No
@@ -356,6 +359,7 @@ cfg MouseInvertY: 0 -> 1
 cfg MouseSensitivityX: 4 -> 3
 cfg MouseSensitivityY: 4 -> 3
 cfg PictureSize: 1 -> 0
+cfg RenderInterp: 0 -> 1
 cfg RetailFixBazaarHolomap: 1 -> 0
 cfg RetailFixFlightHeight: 1 -> 0
 cfg RetailFixFoundObjWalk: 1 -> 0
