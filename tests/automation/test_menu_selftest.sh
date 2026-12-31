@@ -9,6 +9,9 @@
 #   2. keys, in the one column and wide: Enter and Esc from the hub down, every setting stepped away
 #      and back, a dimmed row takes no key.
 #
+# A named save is there to list, and three of the runs have a pad connected, whose button names and
+# stick rows then show.
+#
 # Each run must report its size and a count, so a run that did not happen is not a pass.
 # Tier: medium
 TESTNAME=menu_selftest
@@ -21,19 +24,21 @@ SAVE="$REPO/tests/savegame/corpus/saves/steam_classic_2023/Anon1.LBA"
 DIR="$(mktemp -d "${TMPDIR:-/tmp}/menu_selftest.XXXXXX")"
 trap 'rm -rf "$DIR"; _lib_cleanup' EXIT # and lib.sh's, which this one replaces
 
-# run <layout|keys> <resolution>: with a user folder of its own, so the runs go side by side.
+# run <layout|keys> <resolution> <pad>: with a user folder of its own, so the runs go side by side.
 run() {
     local dir="$DIR/$1-$2"
-    mkdir -p "$dir"
+    mkdir -p "$dir/save"
+    cp "$SAVE" "$dir/save/"
     LBA2_USER_DIR="$(engine_path "$dir")" timeout "$LBA2_TEST_TIMEOUT" "$LBA2_BIN" --headless --no-autosave \
         --language English --resolution "$2" --vsync on ${NO_PACE[@]+"${NO_PACE[@]}"} \
-        --load "$(engine_path "$SAVE")" --exec-at 60 "menu_selftest $1; key 61 3" \
+        --load "$(engine_path "$SAVE")" --exec-at 60 "devices pad $3; devices mouse present; menu_selftest $1; key 61 3" \
         --fixed-dt 16 --tick 200 --exit >"$dir/out.txt" 2>&1
 }
-RUNS="layout:640x480 layout:1024x768 layout:1280x720 layout:1920x1080 keys:640x480 keys:1920x1080"
+RUNS="layout:640x480:none layout:1024x768:nintendo layout:1280x720:playstation layout:1920x1080:none keys:640x480:none keys:1920x1080:xbox"
 pids=()
 for r in $RUNS; do
-    run "${r%%:*}" "${r#*:}" &
+    IFS=: read -r test size pad <<<"$r"
+    run "$test" "$size" "$pad" &
     pids+=($!)
 done
 bad=0
@@ -42,7 +47,7 @@ for pid in "${pids[@]}"; do wait "$pid" || bad=$((bad + 1)); done
 
 checks=0
 for r in $RUNS; do
-    test=${r%%:*} size=${r#*:}
+    IFS=: read -r test size pad <<<"$r"
     log="$DIR/$test-$size/adeline.log"
     line=$(sed -n "s/^\[INFO\] menu_selftest: $test at $size: //p" "$log")
     [ -n "$line" ] || fail "$test at $size did not report: $(grep '^\[INFO\] menu_selftest' "$log" | tail -1)"

@@ -880,7 +880,16 @@ static void WriteOwnedConfigFolded(void) {
 }
 
 /*──────────────────────────────────────────────────────────────────────────*/
+static S32 KeptAsItIs = FALSE;
+
+void ConfigFile_KeepAsItIs(void) {
+    WriteConfigFile();
+    KeptAsItIs = TRUE;
+}
+
 void WriteConfigFile(void) {
+    if (KeptAsItIs)
+        return;
     WriteOwnedConfigFolded();
     /* Reads after this point see what the boot assembled, which matters because
        this is also called mid-run: the options menu and a resolution switch. */
@@ -888,6 +897,8 @@ void WriteConfigFile(void) {
 }
 
 S32 WriteConfigFileAside(void) {
+    if (KeptAsItIs)
+        return FALSE;
     void *buffer = malloc(OWNED_CONFIG_SIZE);
     if (!buffer)
         return FALSE;

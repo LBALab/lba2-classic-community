@@ -1,7 +1,7 @@
 // The new menu's self test: opens every page, puts the cursor on every row and holds what was drawn
 // to the layout's rules, then presses the keys and checks that they go where they say
 // (docs/plan/MENU_PLAN.md, Testing, points 5 and 6). It came over from the menu prototype's
-// src/selftest.cpp, whose docs/UX.md has the rules and why.
+// self test; its UX notes have the rules and why.
 //
 // It reads the draw record (Menu_Record, Ui_ChipBoxes, MoreOptions_Table) and the page tables, so a
 // row or a page added later is walked without a change here. Nothing it draws is presented.
@@ -10,8 +10,10 @@
 //   layout  every page, row and value in the six Text languages and both fonts, at the screen's size
 //   keys    Enter and Esc from the hub down, and every setting stepped away and back
 //
-// A value is changed through the menu, so for real, and put back. The rows that change the screen,
-// the renderer or the voices' files are left alone.
+// A value is changed through the menu, so for real, and put back. The player's lba2.cfg is written
+// before the test and not again that run (ConfigFile_KeepAsItIs): a value that only a flag gave, say,
+// would otherwise be saved as the player's. The rows that change the screen, the renderer or the
+// voices' files are left alone.
 #include "OPTIONS.H"
 #include "OPTIONS_ANSWER.H"
 #include "OPTIONS_INTERNAL.H"
@@ -19,6 +21,7 @@
 #include "OPTIONS_PADICONS.H"
 #include "OPTIONS_PIECES.H"
 #include "OPTIONS_TRACE.H"
+#include "../CONFIG_FILE.H" /* ConfigFile_KeepAsItIs */
 #include "../UI_CANVAS.H"
 
 #include "../CONSOLE/CONSOLE.H"
@@ -156,16 +159,28 @@ static void CheckOneCursor(const MoreOptionsTable *table) {
         Problem("%d cursors on the screen", cursors);
 }
 
+// Where a row's text must end: on Keys and buttons before the first chip, else the row's edge.
+static int TextRoom(const DrawnRow &r) {
+    int room = r.x1;
+    const ChipBox *boxes;
+    const int n = IsPane(r, "keys") ? Ui_ChipBoxes(&boxes) : 0;
+    for (int i = 0; i < n; i++)
+        if (!boxes[i].legend && boxes[i].y0 >= r.y0 && boxes[i].y1 <= r.y1 && boxes[i].x0 <= room)
+            room = boxes[i].x0 - 1;
+    return room;
+}
+
 static void CheckRow(const DrawnRow &r, S32 W, S32 H, bool wide) {
     const HelpBox &h = g_menuHelpBox;
     if (r.y1 >= H || r.x1 >= W || r.x0 < 0 || r.y0 < 0)
         Problem("row off the canvas: '%s' [%d, %d, %d, %d]", r.label, r.x0, r.y0, r.x1, r.y1);
     if (h.shown && r.y1 >= h.y0 && r.y0 <= h.y1 && r.x1 >= h.x0 && r.x0 <= h.x1)
         Problem("row overlaps the %s by %d px: '%s'", h.kind, r.y1 - h.y0 + 1, r.label);
-    // The text slides when it is too wide, as 1997's did. That is for what a player typed: a text
-    // of the menu's own fits.
-    if (r.textRight > r.x1 && Menu_TopPage() != P_LOAD && Menu_TopPage() != P_SAVE)
-        Problem("text spills %d px: '%s' '%s'", r.textRight - r.x1, r.label, r.value);
+    // The text slides when it is too wide, as 1997's did. That is for what a player typed, and for a
+    // developer's build's version on the Console row: a text of the menu's own fits.
+    if (r.textRight > TextRoom(r) && Menu_TopPage() != P_LOAD && Menu_TopPage() != P_SAVE &&
+        !strstr(r.value, kMenuVersion))
+        Problem("text spills %d px: '%s' '%s'", r.textRight - TextRoom(r), r.label, r.value);
     if (r.setting && !r.value[0])
         Problem("value: setting '%s' shows no value", r.label);
     if (!strncmp(r.label, "Return to ", 10))
@@ -299,8 +314,11 @@ static int Selectables() {
 }
 
 // Rows whose values are not stepped: the screen, the renderer and the voices are files and
-// windows, and the test's own loop has the language and the font.
+// windows, and the test's own loop has the language and the font. A camera speed whose two axes
+// differ (0, Custom) would not come back.
 static bool LeftAlone(int s) {
+    if ((s == S_MOUSE_SPEED || s == S_STICK_SPEED) && MenuSettings_Value(s) == 0)
+        return true;
     return s == S_RESOLUTION || s == S_RENDERER || s == S_FULLSCREEN || s == S_VOICE_LANG;
 }
 
@@ -407,16 +425,18 @@ static void WalkLayout() {
         MenuSettings_Put(S_CAM_OUT, c & 1);
         MenuSettings_Put(S_CAM_IN, c >> 1);
         Menu_OpenAlone(P_CONTROLS);
-        WalkRows(false);
+        WalkRows(c == 3); // with both, every row that can be changed is there
     }
     PutBack(S_CAM_OUT, out);
     PutBack(S_CAM_IN, in);
     WalkKeyPages();
+    Options_GameReadSaves();
     if (Game_HaveSaves()) {
         Menu_OpenAlone(P_LOAD);
         WalkRows(false);
-        Press(KEY_HOME); // the newest: the autosave, last, is never deleted
-        WalkQuestion();
+        Press(KEY_HOME);
+        if (Game_SaveCount()) // the autosave is never deleted
+            WalkQuestion();
     }
     Menu_OpenAlone(P_SAVE);
     WalkRows(false);
@@ -439,7 +459,8 @@ static void WalkSetting(const Row &r) {
     if (s == S_SUBTITLES && !Options_GameSpeaks()) // the text is the dialogue then, and stays on
         return;
     char before[sizeof g_menuDrawn[0].label + sizeof g_menuDrawn[0].value] = "", after[sizeof before] = "";
-    const bool atEnd = MenuSettings_Def(s).kind == K_SLIDER && was == MenuSettings_Def(s).max;
+    // A slider steps by 8 and stops at its ends.
+    const bool atEnd = MenuSettings_Def(s).kind == K_SLIDER && was > MenuSettings_Def(s).max - 8;
     const UiKey away = atEnd ? KEY_LEFT : KEY_RIGHT, back = atEnd ? KEY_RIGHT : KEY_LEFT;
     for (int pass = 0; pass < 2; pass++) {
         Look();
@@ -506,8 +527,16 @@ static void WalkDown(U32 *reached) {
 
 static void WalkKeys() {
     U32 reached = 0;
-    Menu_OpenAlone(P_HUB);
-    WalkDown(&reached);
+    const int out = MenuSettings_Value(S_CAM_OUT), in = MenuSettings_Value(S_CAM_IN);
+    // As it is, then with the cameras the mouse and stick rows need.
+    for (int pass = 0; pass < 2; pass++) {
+        if (pass)
+            MenuSettings_Put(S_CAM_OUT, 1), MenuSettings_Put(S_CAM_IN, 1);
+        Menu_OpenAlone(P_HUB);
+        WalkDown(&reached);
+    }
+    PutBack(S_CAM_OUT, out);
+    PutBack(S_CAM_IN, in);
     for (int p = 0; p < P_COUNT; p++) {
         if (g_menuPages[p].count && p < P_MAIN && !(reached & 1u << p))
             Problem("reach: no keys from the hub lead to '%s'", MenuText_En(g_menuPages[p].name));
@@ -526,8 +555,12 @@ void Options_SelftestRun(void) {
     const int lang = MenuSettings_Value(S_TEXT_LANG), font = MenuSettings_Value(S_FONT), back = MenuSettings_Value(S_BACKGROUND);
     s_armed = TEST_NONE;
     s_checks = s_problems = s_saidCount = 0;
+    ConfigFile_KeepAsItIs();
     GamePieces_InitPlasma();
     Options_HostReset();
+    Options_HostNoPointer();
+    Menu_OpenAlone(P_HUB);
+    Menu_Update(); // the pointer may have been left on the corner Back: the cursor is on its row again
     Ui_ClearMissed();
     g_menuSwWhole = 1; // help shown whole: a check does not depend on how far the typing got
     if (test == TEST_KEYS) {
@@ -572,5 +605,5 @@ void Options_RegisterSelftest(void) {
                               "Runs the next time Options opens from play, in its place, and logs each problem and a "
                               "count. layout: every page and row in six languages and both fonts, at the screen's size. "
                               "keys: every page opened and left, every setting stepped away and back. It changes the "
-                              "settings as it goes and puts them back.");
+                              "settings as it goes and puts them back, and lba2.cfg is not written again that run.");
 }

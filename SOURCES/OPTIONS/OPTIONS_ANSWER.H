@@ -8,6 +8,7 @@
 // For the host answer (OPTIONS_HOST.CPP): a frame's input, and the keys held as the menu opens.
 void Options_HostFrame(void);
 void Options_HostReset(void);
+void Options_HostNoPointer(void); // as after a key: no mouse or finger is in use
 // The console the Console row opened (Host_OpenConsole) is up; not one F12 opened.
 bool Options_ConsoleFromRow(void);
 void Options_ConsoleClosed(void);

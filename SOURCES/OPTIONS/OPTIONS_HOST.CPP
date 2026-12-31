@@ -358,6 +358,11 @@ bool Options_ConsoleFromRow() {
 }
 void Options_ConsoleClosed() { s_consoleFromRow = false; }
 int Host_LastPointer() { return s_lastPointer; }
+void Options_HostNoPointer() {
+    s_lastPointer = POINTER_NONE;
+    s_ptr.moved = s_ptr.held = s_ptr.pressed = s_ptr.released = s_ptr.rightPressed = false;
+    s_ptr.wheel = 0;
+}
 void Host_Pointer(HostPointer *out) {
     *out = s_ptr;
     Canvas_FromScreen(&out->x, &out->y);
