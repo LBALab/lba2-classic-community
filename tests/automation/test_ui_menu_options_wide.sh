@@ -18,4 +18,9 @@ GOLDEN="$REPO/tests/savegame/corpus/baselines/ui/menu_options_Anon1.png"
 
 # Same plasma-strip exclusion as test_ui_menu_options.sh, in the 640 golden's
 # coordinates: the centred crop has already put both images on one origin.
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+export LBA2_USER_DIR="$tmp/user"
+menu_look "$LBA2_USER_DIR" 0
+
 ui_compare_wide "768x480" --exclude 46,43,549,49 "--black-bg menu-options" "$GOLDEN"

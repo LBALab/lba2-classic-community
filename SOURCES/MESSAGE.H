@@ -32,6 +32,7 @@ extern S32 Dial_Letterbox;
    find a text-id that's authored with that mode. Set to 0 to disable.
    Production callers should leave at 0. */
 extern S32 Dial_ForceFlag;
+extern S32 Dial_GlideUnder; /* the next message opens over a sign's glide (cam_text_glide) */
 
 extern S32 FlagAnimWhoSpeak;
 

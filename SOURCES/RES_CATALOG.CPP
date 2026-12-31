@@ -14,11 +14,11 @@ static bool catalog_contains(const ResModeEntry *list, int n, U32 w, U32 h);
 /* Always-present recommended modes, ordered. Filtered to <= display at build
    time; 640x480 is pinned at index 0 unconditionally. */
 static const ResModeEntry kRecommended[] = {
-    {640, 480, "classic"},        /* 4:3, the authentic-mode anchor */
-    {768, 480, "recommended"},    /* 16:10 */
-    {1024, 480, "recommended"},   /* ~21:10 */
-    {1280, 720, "experimental"},  /* 16:9; Y>480, holoplan zoom may glitch */
-    {1920, 1080, "experimental"}, /* 16:9; same caveat */
+    {640, 480, "classic"},       /* 4:3, the authentic-mode anchor */
+    {768, 480, "recommended"},   /* 16:10 */
+    {1024, 480, "recommended"},  /* ~21:10 */
+    {1280, 720, "recommended"},  /* 16:9 */
+    {1920, 1080, "recommended"}, /* 16:9 */
 };
 #define kRecommendedCount ((int)(sizeof(kRecommended) / sizeof(kRecommended[0])))
 

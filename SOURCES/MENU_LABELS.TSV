@@ -145,13 +145,19 @@ MENU_LABEL_BILINEAR	Bilinear	Bilinéaire	Bilinear	Bilineal	Bilineare	Bilinear
 MENU_LABEL_NEAREST	Nearest	Brute	Direkt	Directo	Diretto	Direta
 MENU_LABEL_LINEAR	Linear	Linéaire	Linear	Lineal	Lineare	Linear
 MENU_LABEL_PIXEL_ART	Pixel art	Pixel art	Pixel-Art	Pixel art	Pixel art	Pixel art
-MENU_LABEL_MARK_UNFINISHED	(unfinished)	(inachevée)	(unfertig)	(sin terminar)	(incompiuta)	(inacabada)
 MENU_LABEL_RENDERER	Renderer	Rendu	Renderer	Renderizador	Renderer	Renderizador
 MENU_LABEL_SOFTWARE	Software	Logiciel	Software	Software	Software	Software
 MENU_LABEL_CONTROLS_CAMERA	Controls and camera	Commandes et caméra	Steuerung und Kamera	Controles y cámara	Comandi e telecamera	Controlos e câmara
 MENU_LABEL_KEYS_BUTTONS	Keys and buttons	Touches et boutons	Tasten und Knöpfe	Teclas y botones	Tasti e pulsanti	Teclas e botões
 MENU_LABEL_OUTDOORS_CAMERA	Outdoors camera	Caméra extérieure	Kamera draußen	Cámara exterior	Telecamera esterni	Câmara exterior
 MENU_LABEL_INDOORS_CAMERA	Indoors camera	Caméra intérieure	Kamera drinnen	Cámara interior	Telecamera interni	Câmara interior
+MENU_LABEL_INDOORS_VIEW	Indoors view	Vue intérieure	Blick drinnen	Vista interior	Vista interni	Vista interior
+MENU_LABEL_INDOORS_VIEW_AT	View: %s	Vue : %s	Blick: %s	Vista: %s	Vista: %s	Vista: %s
+MENU_LABEL_PLACE_MIDDLE	Middle	Au milieu	Mitte	Centro	Al centro	Ao centro
+MENU_LABEL_PLACE_TOP_LEFT	Top left	En haut à gauche	Oben links	Arriba izquierda	In alto a sinistra	Superior esquerda
+MENU_LABEL_PLACE_TOP_RIGHT	Top right	En haut à droite	Oben rechts	Arriba derecha	In alto a destra	Superior direita
+MENU_LABEL_PLACE_BOTTOM_LEFT	Bottom left	En bas à gauche	Unten links	Abajo izquierda	In basso a sinistra	Inferior esquerda
+MENU_LABEL_PLACE_BOTTOM_RIGHT	Bottom right	En bas à droite	Unten rechts	Abajo derecha	In basso a destra	Inferior direita
 MENU_LABEL_MOVIE_CAMERA	Movie camera	Caméra cinéma	Filmkamera	Cámara de cine	Telecamera cinema	Câmara de cinema
 MENU_LABEL_INVERT_MOUSE	Invert mouse	Inverser la souris	Maus umkehren	Invertir ratón	Inverti mouse	Inverter rato
 MENU_LABEL_MOUSE_SPEED	Mouse speed	Vitesse de la souris	Maustempo	Velocidad del ratón	Velocità mouse	Velocidade do rato
@@ -221,8 +227,8 @@ MENU_LABEL_YES_RESET_BUTTONS	Yes, reset buttons	Oui, réinitialiser	Ja, zurücks
 MENU_LABEL_NO_KEEP_IT_ON	No, keep it on %s	Non, laisser à %s	Nein, bei %s lassen	No, dejar en %s	No, lascialo a %s	Não, deixar em %s
 MENU_LABEL_YES_GETS	Yes, %s gets %s	Oui, %s prend %s	Ja, %s nimmt %s	Sí, %s pasa a %s	Sì, %s prende %s	Sim, %s leva %s
 MENU_LABEL_YES_KEEPS	Yes, %s keeps %s	Oui, %s garde %s	Ja, %s behält %s	Sí, %s conserva %s	Sì, %s tiene %s	Sim, %s mantém %s
-MENU_LABEL_YES_NO_KEY	Yes, %s has no key	Oui, %s sans touche	Ja, %s hat keine Taste	Sí, %s sin tecla	Sì, %s resta senza tasto	Sim, %s sem tecla
-MENU_LABEL_YES_NO_BUTTON	Yes, %s has no button	Oui, %s sans bouton	Ja, %s hat keinen Knopf	Sí, %s sin botón	Sì, %s resta senza pulsante	Sim, %s sem botão
+MENU_LABEL_YES_NO_KEY	Yes, %s has no key	Oui, %s sans touche	Ja, %s ohne Taste	Sí, %s sin tecla	Sì, %s senza tasto	Sim, %s sem tecla
+MENU_LABEL_YES_NO_BUTTON	Yes, %s: no button	Oui, %s sans bouton	Ja, %s ohne Knopf	Sí, %s sin botón	Sì, %s resta senza	Sim, %s sem botão
 
 # The achievements (ACHIEVE.CPP): the notice when one is earned, or several at once, and
 # their names. Stand-in translations, not yet reviewed by native speakers.
