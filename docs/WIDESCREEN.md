@@ -25,6 +25,7 @@ The 640×480 number meant two unrelated things, and most of the work was separat
 | What | Rule | Setting | Test |
 |---|---|---|---|
 | Exterior 3D | The focal grows with the height, so the vertical view is the 1997 one and only the horizontal widens | `ExteriorFov`, `gfx_fov` | |
+| Rain, splashes, particles, the stars of a hit | Their strokes are as many 1997 pixels thick as ever: a streak of rain is 2 pixels at 1080 lines, a particle 5. Indoors they follow the interior view | `ExteriorFov`, `gfx_fov` | [test_effect_strokes.sh](../tests/automation/test_effect_strokes.sh) |
 | Interiors | The whole room is scaled by the height; models gain the detail, bricks and sprites are the 1997 pixel art enlarged | `InteriorView`, `gfx_iso_view` | |
 | The new menu | The canvas, always | | [test_menu_size.sh](../tests/automation/test_menu_size.sh) |
 | Dialogue and its choices | The canvas. Lines hold fewer letters than unscaled, so a long text can take more pages; the scale is recorded for that reason, and a recording from before it replays unscaled | `UiScale`, `gfx_ui_scale` | [test_dialog_size.sh](../tests/automation/test_dialog_size.sh) |

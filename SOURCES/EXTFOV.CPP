@@ -1,5 +1,7 @@
 #include "EXTFOV.H"
 
+#include "C_EXTERN.H"    /* CubeMode */
+#include <3D/CAMERA.H>   /* IsoScale: an interior's strokes */
 #include <SVGA/SCREEN.H> /* ModeDesiredY, the frame the projection is set for */
 
 /* See EXTFOV.H. */
@@ -41,4 +43,12 @@ S32 ExtFov_NearClipNow(S32 clipNear) {
 
 S32 ExtFov_Margin(S32 px, S32 exterior) {
     return exterior ? ExtFov_Pixels(ExteriorFov, px, (S32)ModeDesiredY) : px;
+}
+
+S32 ExtFov_StrokeNow(S32 px) {
+    if (CubeMode == CUBE_EXTERIEUR)
+        return ExtFov_Stroke(ExteriorFov, px, (S32)ModeDesiredY);
+    if (IsoScale <= ISO_SCALE_ONE)
+        return px; // never thinner than the original's
+    return (S32)(((S64)px * IsoScale + ISO_SCALE_ONE / 2) >> ISO_SCALE_SHIFT);
 }

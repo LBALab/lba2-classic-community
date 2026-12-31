@@ -26,8 +26,10 @@
  * the enemies drawn, a life script tests a drawn actor, the classic camera
  * snaps on the hero's projected position), so the view is game state at any
  * height but 480. Sprites follow the focal like the geometry around them
- * (CalculeScaleFactorSprite in EXTFUNC.CPP); particle dots, text and the HUD,
- * drawn in pixels, stay as they are. */
+ * (CalculeScaleFactorSprite in EXTFUNC.CPP); so do the rain, the
+ * particle dots and the outline effects, whose strokes are so many 1997 pixels
+ * wide (ExtFov_StrokeNow). Text and the HUD, drawn in pixels, have a scale of
+ * their own (UI_CANVAS.H). */
 
 #define EXTFOV_BASE_H 480
 
@@ -59,6 +61,11 @@ static inline S32 ExtFov_Pixels(S32 lock, S32 px, S32 h) {
     return lock ? px * h / EXTFOV_BASE_H : px;
 }
 
+/* The width of a stroke or a dot px 1997 pixels wide, to the nearest pixel. */
+static inline S32 ExtFov_Stroke(S32 lock, S32 px, S32 h) {
+    return lock && h > EXTFOV_BASE_H ? (px * h + EXTFOV_BASE_H / 2) / EXTFOV_BASE_H : px;
+}
+
 /* The same for the live framebuffer. */
 extern S32 ExtFov_FocalNow(S32 focal);
 extern S32 ExtFov_NearClipNow(S32 clipNear);
@@ -77,6 +84,9 @@ extern S32 ExtFov_TakePending(void);
  * exterior frame under the lock, px as it is otherwise (an interior's camera is
  * isometric and not concerned). */
 extern S32 ExtFov_Margin(S32 px, S32 exterior);
+
+/* ExtFov_Stroke in this scene; an interior's is at its view's scale (ISOVIEW.H). */
+extern S32 ExtFov_StrokeNow(S32 px);
 
 /* The ExteriorFov row's hook (the boot table in CONFIG_FILE.CPP, which also
  * gives it its cvar and its More options row): a change leaves the projection
