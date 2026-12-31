@@ -45,6 +45,19 @@ void ChangeVolumeStream(S32 volume);
 S32 GetVolumeStream();
 
 //--------------------------------------------------------------------------
+//	InverseStereoStream :		Reverse left and right channels of the
+//					stream, as InverseStereoSample does for
+//					the samples. What is already queued plays
+//					as it was: a change made while a stream
+//					plays is heard once that has played out.
+//
+//			inverse:	TRUE for inverse, FALSE to reset
+//
+//	Returns	:			nothing
+//--------------------------------------------------------------------------
+void InverseStereoStream(S32 inverse);
+
+//--------------------------------------------------------------------------
 //	StopStream :			stop playing stream
 //
 //	Returns	:			nothing

@@ -77,6 +77,7 @@ static int g_opens = 0;
 static bool g_openWav = false;
 static int g_openFrame = 0;
 static int g_sourceRate = RATE;
+static int g_sourceChannels = 2;
 static int g_queueQueries = 0;
 static std::vector<Uint8> *g_capturePCM = NULL;
 
@@ -179,7 +180,7 @@ bool AILAudio_LoadWAV(const char *path, SDL_AudioSpec *spec, Uint8 **data, Uint3
         return false;
     spec->freq = g_sourceRate;
     spec->format = AIL_AUDIO_S16;
-    spec->channels = 2;
+    spec->channels = (Uint8)g_sourceChannels;
     *bytes = (Uint32)MsToBytes(menu ? WAV_MENU_MS : WAV_TRACK_MS);
     *data = (Uint8 *)SDL_calloc(1, *bytes);
     return *data != NULL;
@@ -522,7 +523,8 @@ static const int CD_FILE_SECTORS = 400;
 static char g_cdTrack[] = TEST_TMP_DIR "/cd/music/TADPCM2.WAV";
 
 // Music-like 16-bit stereo: a sine well below a quarter of full scale, the
-// level the byte-order check treats as correctly ordered.
+// level the byte-order check treats as correctly ordered. The right channel is
+// half as loud, so a comparison sees which is which.
 static std::vector<Uint8> CdPcm() {
     std::vector<Uint8> pcm((size_t)CD_FILE_SECTORS * CD_SECTOR);
     for (size_t i = 0; i < pcm.size() / 4; ++i) {
@@ -530,6 +532,7 @@ static std::vector<Uint8> CdPcm() {
         for (int c = 0; c < 2; ++c) {
             pcm[i * 4 + c * 2] = (Uint8)(v & 0xff);
             pcm[i * 4 + c * 2 + 1] = (Uint8)((v >> 8) & 0xff);
+            v /= 2;
         }
     }
     return pcm;
@@ -624,6 +627,97 @@ static void test_cd_track_resumes_mid_sector() {
     PlayCdToEndAndCompare(actual, (size_t)MsToBytes(1100));
 }
 
+// ── Reverse stereo ──────────────────────────────────────────────────────────
+
+// `pcm` with left and right exchanged from byte `from` on, 16-bit stereo.
+static std::vector<Uint8> Exchanged(const std::vector<Uint8> &pcm, size_t from) {
+    std::vector<Uint8> out(pcm);
+    for (size_t i = from; i + 4 <= pcm.size(); i += 4) {
+        out[i] = pcm[i + 2];
+        out[i + 1] = pcm[i + 3];
+        out[i + 2] = pcm[i];
+        out[i + 3] = pcm[i + 1];
+    }
+    return out;
+}
+
+static std::vector<Uint8> WavPcm() {
+    std::vector<Uint8> pcm(MsToBytes(WAV_TRACK_MS));
+    for (size_t i = 0; i < pcm.size(); ++i)
+        pcm[i] = PCMByte((Uint32)i);
+    return pcm;
+}
+
+// Plays `name` to its end with the streams reversed or not, and returns what the
+// device was handed. With `switchAt`, they are reversed once the first queue is full,
+// and it says how many bytes the device had by then.
+static std::vector<Uint8> PlayReversed(char *name, bool reversed, size_t *switchAt) {
+    Reset();
+    std::vector<Uint8> actual;
+    g_capturePCM = &actual;
+    InverseStereoStream(reversed && !switchAt);
+    PlayStream(name);
+    WaitDecoded();
+    if (switchAt) {
+        std::lock_guard<std::mutex> hold(g_lock);
+        *switchAt = actual.size();
+        InverseStereoStream(TRUE);
+    }
+    Advance(WAV_TRACK_MS + 1000);
+    StopStream();
+    InverseStereoStream(FALSE);
+    g_capturePCM = NULL;
+    return actual;
+}
+
+static void AssertSamePcm(const std::vector<Uint8> &expected, const std::vector<Uint8> &actual) {
+    ASSERT_EQ_INT((int)expected.size(), (int)actual.size());
+    if (expected.size() == actual.size() && !expected.empty())
+        ASSERT_MEM_EQ(&expected[0], &actual[0], expected.size());
+}
+
+// Every kind of track, from its first byte to its last: exchanged with the streams
+// reversed, untouched without.
+static void test_reversed_streams_exchange_left_and_right() {
+    ASSERT_TRUE(WriteCdDisc(true));
+    std::vector<Uint8> cd = CdPcm();
+    cd.resize((size_t)CD_TRACK_SECTORS * CD_SECTOR);
+    struct {
+        Setup setup;
+        char *name;
+        std::vector<Uint8> pcm;
+    } tracks[] = {
+        {SETUP_WAV, g_track, WavPcm()},
+        {SETUP_OGG, g_chirp, g_chirpPcm},
+        {SETUP_WAV, g_cdTrack, cd},
+    };
+    for (int i = 0; i < 3; ++i) {
+        g_setup = tracks[i].setup;
+        printf("# reversed: %s\n", tracks[i].name);
+        ASSERT_TRUE(Exchanged(tracks[i].pcm, 0) != tracks[i].pcm);
+        AssertSamePcm(tracks[i].pcm, PlayReversed(tracks[i].name, false, NULL));
+        AssertSamePcm(Exchanged(tracks[i].pcm, 0), PlayReversed(tracks[i].name, true, NULL));
+    }
+    g_setup = SETUP_WAV;
+}
+
+// A change while a track plays: what is queued stays as it was, the next batch is
+// exchanged, and no frame is lost, repeated or cut in two.
+static void test_reversing_mid_track_keeps_every_frame() {
+    size_t at = 0;
+    std::vector<Uint8> actual = PlayReversed(g_track, true, &at);
+    ASSERT_TRUE(at > 0 && at <= 65536);
+    ASSERT_EQ_INT(0, (int)(at % BYTES_PER_FRAME));
+    AssertSamePcm(Exchanged(WavPcm(), at), actual);
+}
+
+// A mono track has nothing to exchange.
+static void test_reversed_mono_track_is_untouched() {
+    g_sourceChannels = 1;
+    AssertSamePcm(WavPcm(), PlayReversed(g_track, true, NULL));
+    g_sourceChannels = 2;
+}
+
 // ── Fixture files ───────────────────────────────────────────────────────────
 
 static bool CopyFile(const char *from, const char *to) {
@@ -702,6 +796,9 @@ int main() {
     g_setup = SETUP_WAV;
     RUN_TEST(test_cd_track_streams_exact_pcm);
     RUN_TEST(test_cd_track_resumes_mid_sector);
+    RUN_TEST(test_reversed_streams_exchange_left_and_right);
+    RUN_TEST(test_reversing_mid_track_keeps_every_frame);
+    RUN_TEST(test_reversed_mono_track_is_untouched);
     StopStream();
     TEST_SUMMARY();
     return test_failures != 0;

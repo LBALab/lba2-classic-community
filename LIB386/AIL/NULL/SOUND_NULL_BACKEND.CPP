@@ -64,6 +64,7 @@ void OpenStream() {}
 void PlayStream(char *name) {}
 void ChangeVolumeStream(S32 volume) { streamVolume = volume; }
 S32 GetVolumeStream() { return streamVolume; }
+void InverseStereoStream(S32 inverse) {}
 void StopStream() {}
 void PauseStream() {}
 void ResumeStream() {}

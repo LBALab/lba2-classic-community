@@ -140,6 +140,7 @@ These are the C headers every backend must implement. They live in `LIB386/H/AIL
 | `PlayStream` | `void PlayStream(char *name)` | Stream a WAV/OGG file from disk. |
 | `ChangeVolumeStream` | `void ChangeVolumeStream(S32 volume)` | Set stream volume (0-127). |
 | `GetVolumeStream` | `S32 GetVolumeStream()` | Get current stream volume. |
+| `InverseStereoStream` | `void InverseStereoStream(S32 inverse)` | Swap left/right channels when `inverse` is TRUE, from the next batch handed to the device on. A mono stream stays as it is. See [Reverse stereo](#reverse-stereo). |
 | `StopStream` | `void StopStream()` | Stop playing stream. |
 | `PauseStream` | `void PauseStream()` | Pause playing stream (parks the resume position). |
 | `ResumeStream` | `void ResumeStream()` | Resume paused stream (from the parked position). |
@@ -177,6 +178,20 @@ Each sound backend implements this contract. SDL provides real audio; NULL and M
 | `StopVideoAudio` | `void StopVideoAudio(void)` |
 
 `ChangeVolumeVideoAudio` takes 0 (silent) to 127 (as recorded) and clamps the rest; SDL sets the stream's gain to `volume / 127`, linear like the sample mix. The value outlives the stream, so one set before `StartVideoAudio` applies to the stream it opens. `PlayAcf` ([PLAYACF.CPP](../SOURCES/PLAYACF.CPP)) gives it the sound-effect volume scaled by the master volume, `BoundRegleTrois(0, MasterVolume, 127, SampleVolume)`, as the 1997 code gave Smacker's `SmackVolumePan`: a movie's track mixes music, effects and speech, and it follows the effects row. It does so when the stream opens and again when a movie frozen by the console resumes, so a volume written in the console while frozen is heard.
+
+### Reverse stereo
+
+`ReverseStereo` swaps left and right of the samples, which are the effects and the voices, as in 1997. With `ReverseStereoMusic` on too it swaps the music and the movies. Each stream is swapped at one place:
+
+| Stream | Where | A change is heard |
+|--------|-------|-------------------|
+| Samples | [SAMPLE.CPP](../LIB386/AIL/SDL/SAMPLE.CPP), as the voices are mixed (`InverseStereoSample`) | at the next chunk mixed, 1024 frames at most |
+| Music | [STREAM.CPP](../LIB386/AIL/SDL/STREAM.CPP), `PutBatch`: every batch of every kind of track goes to the device through it | once the queue, 64 KiB at most, has played out: 0.37 s at 44.1 kHz |
+| Movies | [PLAYACF.CPP](../SOURCES/PLAYACF.CPP), after the tracks of a frame are mixed | once the queued frames have played out |
+
+None of them fades, restarts or drops a frame over a change. The music and the movies share [STEREO_SWAP.H](../LIB386/H/AIL/STEREO_SWAP.H), `Stereo_Swap`, which exchanges whole samples of the source before the device converts them, so it is the same on every transport. `Audio_ReversesStreams` ([AMBIANCE.CPP](../SOURCES/AMBIANCE.CPP)) says whether they are swapped. The Miles backend streams the music by itself and leaves it as it is.
+
+[`test_reverse_stereo_music.sh`](../tests/automation/test_reverse_stereo_music.sh) plays a track and a movie under both settings into a file, through SDL's disk driver, and compares the samples.
 
 ---
 
