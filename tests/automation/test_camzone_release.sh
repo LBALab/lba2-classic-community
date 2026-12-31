@@ -3,7 +3,7 @@
 #
 # A shot that holds the view answers no camera control: Enter, the pad's B and the mouse's middle
 # button do nothing in its box. With cam_zone_release on, Center camera there releases the shot:
-# the frame glides out to the Auto camera's view behind the hero, that view is the player's for as
+# the shot stays 600 ms more, then the frame glides out to the Auto camera's view behind the hero, that view is the player's for as
 # long as he stays in the box, and going out and in again has the shot back. A shot that fires once
 # is released the same way.
 #
@@ -59,6 +59,7 @@ bridge() {
 #   behind           1 if the last row shows the camera's own view, behind the hero, and that is free
 #   glide <n>        the n-th blend: "<rows> <starts on the view on screen> <largest yaw, pitch,
 #                    look-at step>"; a new blend starts where the state changes under one
+#   still <n>        how many rows of the n-th blend show the view it starts from
 #   cut              the largest one-row change of the shown yaw after the first shot's own blend
 #   entered <n>      his x on the row before the n-th time a shot takes the view, and on that row
 #   differs <tsv>    the first row whose camera differs from that run's, -1 if none
@@ -95,6 +96,13 @@ elif q == "glide":
           max(turn(rows[i - 1], rows[i]) for i in span),
           max(abs(I(rows[i], "salpha") - I(rows[i - 1], "salpha")) for i in span),
           max(look(rows[i - 1], rows[i]) for i in span))
+elif q == "still":
+    starts = [i for i in range(1, len(rows)) if on[i] and (not on[i - 1] or who[i] != who[i - 1])]
+    a = starts[int(ask[1]) - 1]
+    b = a
+    while shown(rows[b]) == shown(rows[a - 1]):
+        b += 1
+    print(b - a)
 elif q == "cut":
     a = who.index("shot") + 1
     print(max(turn(rows[i - 1], rows[i]) for i in range(a, len(rows))))
@@ -131,10 +139,19 @@ glides() {
         || fail "$what: the frame still jumped, by yaw $yaw, pitch $pitch, look-at $look in one step"
 }
 
-ENTER=(--exec-at 230 "key enter 2" --tick 330)
+# holds <run> <n> <what>: the run's n-th blend shows the shot for HOLD steps before it moves.
+HOLD=38 # 600 ms, of 16 ms steps
+holds() {
+    local still
+    still="$(read_run "$1" still "$2")"
+    [ "$still" -ge "$HOLD" ] && [ "$still" -le "$((HOLD + 4))" ] \
+        || fail "$3: the shot stayed for $still steps, not about $HOLD"
+}
+
+ENTER=(--exec-at 230 "key enter 2" --tick 380)
 
 # --- The shot keeps the view, with the setting at 0 ----------------------------------------------
-bridge nopress "cam_zone_release 0" --tick 330
+bridge nopress "cam_zone_release 0" --tick 380
 goes nopress "walking in" "free shot* shot"
 bridge off "cam_zone_release 0" "${ENTER[@]}"
 [ "$(read_run off differs "$work/nopress.tsv")" = -1 ] \
@@ -143,26 +160,32 @@ bridge off "cam_zone_release 0" "${ENTER[@]}"
 # --- Released ------------------------------------------------------------------------------------
 bridge enter "cam_zone_release 1" "${ENTER[@]}"
 goes enter "Enter in the box" "free shot* shot free* free"
-glides enter 2 "Enter in the box" 57 # the shots' 900 ms, of 16 ms steps
+holds enter 2 "Enter in the box"
+glides enter 2 "Enter in the box" "$((HOLD + 57))" # the shots' 900 ms, of 16 ms steps
 [ "$(read_run enter behind)" = 1 ] || fail "Enter in the box: the view did not end behind him"
 
 # While the shot is still blending in, the glide out starts from there.
 bridge early "cam_zone_release 1" --exec-at 180 "key enter 2" --tick 330
 goes early "Enter while the shot blends in" "free shot* free* free"
+[ "$(read_run early still 2)" -le 4 ] || fail "a shot still on its way in was held for $(read_run early still 2) steps"
 glides early 2 "Enter while the shot blends in" 57
 
-bridge middle "cam_zone_release 1" --exec-at 230 "mouse 0 0 40 4" --tick 330
+bridge middle "cam_zone_release 1" --exec-at 230 "mouse 0 0 40 4" --tick 380
 goes middle "the middle button in the box" "free shot* shot free* free"
-glides middle 2 "the middle button in the box" 57
+holds middle 2 "the middle button in the box"
+glides middle 2 "the middle button in the box" "$((HOLD + 57))"
 
 # The button kept down from outside is not asking for this shot: it has the view until the button
 # goes down in the box.
-bridge kept "cam_zone_release 1" --exec-at 90 "mouse 0 0 110 4" --exec-at 240 "mouse 0 0 4 4" --tick 340
+bridge kept "cam_zone_release 1" --exec-at 90 "mouse 0 0 110 4" --exec-at 240 "mouse 0 0 4 4" --tick 380
 goes kept "the middle button kept down from outside, then pressed" "free shot free* free"
 
 # --- How long the glide is -----------------------------------------------------------------------
 bridge own "cam_zone_release 1; cam_center_blend_ms 400" "${ENTER[@]}"
-glides own 2 "with a length of Center camera's own" 25
+glides own 2 "with a length of Center camera's own" "$((HOLD + 25))"
+# A second press while it is held goes to him without the wait.
+bridge twice "cam_zone_release 1" --exec-at 230 "key enter 2" --exec-at 245 "key enter 2" --tick 280
+goes twice "Enter twice" "free shot* shot free* free"
 bridge cut "cam_zone_release 1; cam_shot_blend_ms 0" "${ENTER[@]}"
 goes cut "with both lengths at 0" "free shot free"
 [ "$(read_run cut cut)" -ge 400 ] \
@@ -190,22 +213,22 @@ case "$dip" in
 esac
 
 # A save made there is a save of that view, and a load shows it.
-bridge saved "cam_zone_release 1" --exec-at 210 "key enter 2" --exec-at 290 "savebug released" \
-    --exec-at 300 "loadbug released" --exec-at 320 "camtrace 1; zonelist" --tick 380
+bridge saved "cam_zone_release 1" --exec-at 210 "key enter 2" --exec-at 320 "savebug released" \
+    --exec-at 330 "loadbug released" --exec-at 350 "camtrace 1; zonelist" --tick 410
 grep -q "Loading bug save: released" "$work/saved.log" || fail "the save was not loaded"
 grep "camera .*flags=.*released" "$work/saved.log" | grep -q "<-- HERO" \
     || fail "after the load the zone he stands in is not listed as released"
 goes saved "saved and loaded in a released shot" "free shot* shot free* free"
 
 # A scene he comes back to has its shots back. (cam_zone_skip: the other scene starts in a box.)
-bridge scene "cam_zone_release 1; cam_zone_skip 1" --exec-at 210 "key enter 2" --exec-at 290 "cube 90" \
-    --exec-at 320 "cube 97" --exec-at 350 "teleport 14080 2500 15600 1024" --tick 460
+bridge scene "cam_zone_release 1; cam_zone_skip 1" --exec-at 210 "key enter 2" --exec-at 320 "cube 90" \
+    --exec-at 350 "cube 97" --exec-at 380 "teleport 14080 2500 15600 1024" --tick 490
 goes scene "another scene and back" "free shot* shot free* free shot* shot"
 
 # --- Where the Auto camera does not have the view --------------------------------------------------
 # A cutscene's shot is the script's: it is shown, and is there after it.
-bridge cinema "cam_zone_release 1" --exec-at 210 "key enter 2" --exec-at 300 "cinema 1" \
-    --exec-at 330 "key enter 2" --exec-at 360 "cinema 0" --tick 400
+bridge cinema "cam_zone_release 1" --exec-at 210 "key enter 2" --exec-at 330 "cinema 1" \
+    --exec-at 360 "key enter 2" --exec-at 390 "cinema 0" --tick 430
 goes cinema "a cutscene in a released shot" "free shot* shot free* free shot"
 
 bridge classic "cam_zone_release 1; cam_follow 0" "${ENTER[@]}"
@@ -216,10 +239,11 @@ bridge classic_off "cam_zone_release 0; cam_follow 0" "${ENTER[@]}"
 # --- A shot that fires once ------------------------------------------------------------------------
 # The scene starts in its box, so he goes out first.
 LATCH=(--exec-at 40 "teleport 18000 3900 8000 1024" --exec-at 70 "teleport 13000 4000 8000 1024"
-    --exec-at 200 "key enter 2" --tick 330)
+    --exec-at 200 "key enter 2" --tick 380)
 release_run latch 90 "cam_zone_release 1" "${LATCH[@]}"
 goes latch "Enter in the box of a shot that fires once" "in free shot* in* in free* free"
-glides latch 3 "Enter in the box of a shot that fires once" 57
+holds latch 3 "Enter in the box of a shot that fires once"
+glides latch 3 "Enter in the box of a shot that fires once" "$((HOLD + 57))"
 [ "$(read_run latch behind)" = 1 ] || fail "a shot that fires once, released: the view did not end behind him"
 
 pass "Center camera takes the view back from a shot, by the key and by the mouse's button, and the shot has it again once he has left its box"

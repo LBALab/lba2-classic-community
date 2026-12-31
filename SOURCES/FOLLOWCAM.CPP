@@ -206,6 +206,8 @@ static S32 FollowCamBlendTurned = 0; /* the yaw from there to the camera's own, 
 static S32 FollowCamBlendOn = FALSE;
 static U32 FollowCamBlendStart = 0; /* TimerRefHR */
 static S32 FollowCamBlendDur = 0;
+static S32 FollowCamBlendHold = 0; /* how much of it the view it starts from is held for, ms */
+static S32 FollowCamCenterHold = 0; /* the same, of the blend Center camera is to have (FollowCamCentered) */
 static S32 FollowCamBlendRise = 0;        /* cam_obstruct: pitch the blend adds in its middle, for him to stay in sight */
 static S32 FollowCamBlendRiseSet = FALSE; /* it has been worked out since the blend started */
 static U32 FollowCamBlendRiseTime = 0;    /* TimerRefHR when it last was */
@@ -431,7 +433,7 @@ static S32 FollowCamBlendWeightNow(void) {
      * blend) would hold the view at the start for good. Finish instead. */
     if (elapsed < 0)
         return 1000;
-    return FollowCamBlendWeight(elapsed, FollowCamBlendDur);
+    return FollowCamBlendWeight(elapsed - FollowCamBlendHold, FollowCamBlendDur - FollowCamBlendHold);
 }
 
 /* `w` thousandths of the way from the view the blend started at toward the
@@ -582,15 +584,17 @@ static S32 FollowCamBlendable(S32 ms) {
 }
 
 /* A shot has just taken the view, or given it back, or Center camera has moved
- * it: start a blend over `ms` from what the frame last showed. */
-static void FollowCamBlendFromShown(S32 ms) {
+ * it: start a blend over `ms` from what the frame last showed, once that has
+ * been held for `hold`. */
+static void FollowCamBlendFromShown(S32 ms, S32 hold) {
     FollowCamBlendOn = FollowCamBlendable(ms);
     if (!FollowCamBlendOn)
         return;
 
     FollowCamBlendFrom = FollowCamShown;
     FollowCamBlendStart = TimerRefHR;
-    FollowCamBlendDur = ms;
+    FollowCamBlendDur = hold + ms;
+    FollowCamBlendHold = hold;
     FollowCamBlendTurned = 0;
     FollowCamBlendRise = 0;
     FollowCamBlendRiseSet = FALSE;
@@ -613,6 +617,7 @@ static void FollowCamBlendCut(void) {
     FollowCamBlendOn = FALSE;
     FollowCamShotHadView = FALSE;
     FollowCamCentered = 0;
+    FollowCamCenterHold = 0;
     FollowCamCutThisStep = TRUE;
 }
 
@@ -1132,11 +1137,12 @@ void UpdateFollowCameraExt(void) {
      * back, from a shot that held it while the hero stood in its box, or from
      * one that fired once on the step before. Or the first since Center camera. */
     if (FollowCamShotHadView)
-        FollowCamBlendFromShown(FollowCamShotMs());
+        FollowCamBlendFromShown(FollowCamShotMs(), 0);
     else if (FollowCamCentered)
-        FollowCamBlendFromShown(FollowCamCentered);
+        FollowCamBlendFromShown(FollowCamCentered, FollowCamCenterHold);
     FollowCamShotHadView = FALSE;
     FollowCamCentered = 0;
+    FollowCamCenterHold = 0;
 
     /* First-frame init: sync to current camera state.
                      * FollowCamTargetBeta defaults to 0 but BetaCam starts ~2048
@@ -1710,6 +1716,7 @@ void FollowCamCenterView(S32 zoom) {
     S32 goesOn = held AND FollowCamBlendOn;
     S32 release = !held AND FollowCamCanRelease();
     S32 ms = held ? FollowCamCentered : FollowCamCenterBlendMs;
+    S32 hold = held ? FollowCamCenterHold : 0;
 
     FollowCamCenteredFrame = FollowCamFrame;
     if (release) {
@@ -1717,6 +1724,10 @@ void FollowCamCenterView(S32 zoom) {
         /* A shot glides out, whether or not Center camera is a cut elsewhere. */
         if (ms <= 0)
             ms = FollowCamShotBlendMs;
+        /* It stays a moment first, so that what it shows is not taken away at
+         * once. One still on its way in is let go where it is. */
+        if (!FollowCamBlendOn)
+            hold = FOLLOW_CAM_RELEASE_HOLD_MS;
     } else if (CameraZone) {
         return;
     }
@@ -1743,6 +1754,7 @@ void FollowCamCenterView(S32 zoom) {
     FollowCamCutThisStep = FALSE;
     FollowCamBlendOn = goesOn;
     FollowCamCentered = ms;
+    FollowCamCenterHold = hold;
 }
 
 void FollowCamNoteHidden(S32 what) {
@@ -1835,7 +1847,7 @@ void FollowCamApplyShownView(void) {
 }
 
 void FollowCamShotTookView(void) {
-    FollowCamBlendFromShown(FollowCamShotMs());
+    FollowCamBlendFromShown(FollowCamShotMs(), 0);
     FollowCamShotHadView = TRUE;
 }
 

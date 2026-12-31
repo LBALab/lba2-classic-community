@@ -206,6 +206,7 @@
  * hero, and leaves it there until he goes out of its box and comes in again.
  * cvar cam_zone_release. */
 #define FOLLOW_CAM_ZONE_RELEASE_DEFAULT 0
+#define FOLLOW_CAM_RELEASE_HOLD_MS 600 /* how long the shot stays after Center camera, before the view glides out of it */
 
 /* cam_shot_blend_ms: a shot taking the view from the Auto camera, and the Auto
  * camera taking it back, is a cut of every camera parameter at once: the look-at
