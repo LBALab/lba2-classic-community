@@ -5,10 +5,11 @@
 #
 #   1. layout, at a size of each kind: every page, row and value in the six Text languages and both
 #      fonts keeps the layout's rules. Text fits its row, one cursor, rows share their edges and
-#      pitch, the help and the legend fit their window, a key name fits its chip, all is translated.
+#      pitch, the help and the legend fit their window, a key name fits its chip and is under its head, all is translated.
 #   2. keys, in the one column and wide: Enter and Esc from the hub down, every setting stepped away
 #      and back, a dimmed row takes no key. A key or button another action has is swapped as the
-#      question's answer says, in every place of Keys and buttons.
+#      question's answer says, in every place of Keys and buttons. A pad alone clears them all and
+#      still gets out and in. Every value of More options steps, stops at its ends and goes back.
 #   3. pointer, in the one column and wide: the same by the mouse alone, then by a finger. Rows,
 #      arrows, sliders, chips, answers, the scroll bar, and the corner's and the legend's Back.
 #
@@ -40,7 +41,7 @@ run() {
         --load "$(engine_path "$SAVE")" --exec-at 60 "devices pad $3; devices mouse present; menu_selftest $1; key 61 3" \
         --fixed-dt 16 --tick 200 --exit >"$dir/out.txt" 2>&1
 }
-RUNS="layout:640x480:none layout:1024x768:nintendo layout:1280x720:playstation layout:1920x1080:none keys:640x480:none keys:1920x1080:xbox pointer:640x480:none pointer:1280x720:xbox"
+RUNS="layout:640x480:none layout:1024x768:nintendo layout:1280x720:playstation layout:1920x1080:none keys:640x480:none keys:1920x1080:nintendo pointer:640x480:none pointer:1280x720:xbox"
 pids=()
 for r in $RUNS; do
     IFS=: read -r test size pad <<<"$r"

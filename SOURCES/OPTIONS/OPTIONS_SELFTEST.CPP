@@ -9,7 +9,8 @@
 //
 //   layout  every page, row and value in the six Text languages and both fonts, at the screen's size
 //   keys    Enter and Esc from the hub down, every setting stepped away and back, and keys another
-//           action has asked for in every place of Keys and buttons
+//           action has asked for in every place of Keys and buttons, all of that page by a pad's
+//           buttons alone, and every value of More options
 //   pointer the same by the mouse alone, then by a finger: every row, arrow, slider, chip, answer,
 //           scroll bar and way back
 //
@@ -21,6 +22,9 @@
 #include "OPTIONS_ANSWER.H"
 #include "OPTIONS_BINDINGS.H"
 #include "OPTIONS_INTERNAL.H"
+#include "OPTIONS_HOST.H"
+#include "OPTIONS_MORE.H"
+#include "OPTIONS_SETTINGS.H"
 #include "OPTIONS_LANG.H"
 #include "OPTIONS_PADICONS.H"
 #include "OPTIONS_PIECES.H"
@@ -31,6 +35,7 @@
 #include "../UI_CANVAS.H"
 
 #include "../CONSOLE/CONSOLE.H"
+#include "../CONTROL.H" /* Control_KeyHold */
 
 #include <SVGA/CLIP.H>
 #include <SVGA/SCREEN.H>
@@ -310,6 +315,50 @@ static void CheckPicture() {
     }
 }
 
+// Keys and buttons' heads: each over its chips and no wider, the device's on the names' edge, in the
+// first row (wide) or nearer the rows than the title (the one column), and clear of each other.
+static void CheckHeads(bool wide) {
+    if (Menu_Asking() || Menu_TopPage() < P_KEY_GROUP || Menu_TopPage() >= P_KEY_GROUP + KEY_GROUPS)
+        return;
+    const KeyHead *heads;
+    const int n = MenuBindings_Heads(&heads);
+    if (n != (wide ? 2 : 3)) {
+        Problem("head: %d drawn", n);
+        return;
+    }
+    const DrawnRow *title = NULL, *row = NULL; // the first row
+    for (int i = 0; i < g_menuDrawnCount; i++) {
+        if (IsPane(g_menuDrawn[i], "title"))
+            title = &g_menuDrawn[i];
+        else if (IsPane(g_menuDrawn[i], "keys") && !row)
+            row = &g_menuDrawn[i];
+    }
+    if (!title || !row) {
+        Problem("head: no title or no row under it");
+        return;
+    }
+    const ChipBox *boxes, *chips[2] = {NULL, NULL};
+    const int count = Ui_ChipBoxes(&boxes);
+    for (int i = 0, k = 0; i < count && k < 2; i++) // the first row's, left to right
+        if (!boxes[i].legend)
+            chips[k++] = &boxes[i];
+    for (int i = 0; i < n; i++) {
+        const KeyHead &h = heads[i];
+        for (int j = 0; j < i; j++)
+            if (h.x0 <= heads[j].x1 && h.x1 >= heads[j].x0)
+                Problem("head: '%s' runs into '%s'", h.text, heads[j].text);
+        if (i == 2 && h.x0 != row->x0 + ROW_TEXT_INSET)
+            Problem("head: '%s' starts at x %d, the names at %d", h.text, (int)h.x0, row->x0 + ROW_TEXT_INSET);
+        if (i < 2 && (!chips[i] || h.x0 != chips[i]->x0 || h.x1 > chips[i]->x1 || h.y1 >= chips[i]->y0))
+            Problem("head: '%s' at x %d..%d is not over its chip", h.text, (int)h.x0, (int)h.x1);
+        if (wide && (h.y0 <= row->y0 || h.y1 >= row->y1 || h.x0 <= row->textRight))
+            Problem("head: '%s' is out of the first row's room", h.text);
+        if (!wide && (h.y1 >= row->y0 || row->y0 - h.y1 >= h.y0 - title->y1))
+            Problem("head: '%s' is %d px over the rows and %d under the title", h.text, (int)(row->y0 - h.y1 - 1),
+                    (int)(h.y0 - title->y1 - 1));
+    }
+}
+
 static void Look() {
     Menu_UpdateVoice();
     Menu_Draw();
@@ -330,6 +379,7 @@ static void Look() {
     CheckPanes(wide);
     CheckPicture();
     CheckPoints(W, H);
+    CheckHeads(wide);
     if (hasTable)
         CheckTable(table, W, H, wide);
 }
@@ -816,6 +866,187 @@ static void LookAtSwaps() {
     GiveKeysBack(players);
 }
 
+// ───────────────────────────── The pad alone ─────────────────────────────
+
+// A button down for one read of the pad and up for the next, through the reading itself.
+static void PadPress(U32 button) {
+    Control_KeyClear();
+    Control_KeyHold(button, 0, 1);
+    for (int frame = 0; frame < 2; frame++) {
+        Options_HostFrame();
+        Menu_Update();
+        Control_KeyClear();
+    }
+    if (!Menu_Closed())
+        Look();
+}
+
+// The d-pad down to the page's row of that kind, then the button that confirms.
+static bool PadOpen(RowType type, int arg) {
+    const int depth = g_menuDepth;
+    for (int i = Selectables(); i > 0 && (Menu_CursorRow()->type != type || Menu_CursorRow()->arg != arg); i--)
+        PadPress(K_GAMEPAD_DPAD_DOWN);
+    PadPress(Bindings_PadConfirm());
+    if (g_menuDepth != depth + 1)
+        Problem("pad: '%s' did not open", CursorName());
+    return g_menuDepth == depth + 1;
+}
+
+// A player with only a pad cannot lock themselves out: from the hub by its buttons, every place is
+// offered Start, which keeps what it has, and is then cleared. Start is on Game menu still, and the
+// way out and in again works.
+static void PadCells() {
+    for (int g = 0; g < KEY_GROUPS; g++) {
+        if (!PadOpen(R_CATEGORY, P_KEY_GROUP + g))
+            return;
+        const PageHooks *h = Menu_TopHooks();
+        const int rows = Selectables();
+        for (int i = 0; i < 2 * rows; i++) {
+            Cell c;
+            MenuBindings_Cell(&c.device, &c.slot, &c.chip);
+            if (c.device != BINDEDIT_PAD || c.chip != i % 2) {
+                Problem("pad: the page is not on the pad's %s", CellName(c));
+                return;
+            }
+            const bool fixed = BindEdit_Fixed(c.device, c.slot, c.chip) != 0;
+            const U32 was = KeyIn(c);
+            PadPress(Bindings_PadConfirm());
+            if (h->busy() == fixed)
+                Problem("pad: %s %s", CellName(c), fixed ? "is fixed, and waits for another" : "does not wait for a button");
+            if (h->busy())
+                PadPress(K_GAMEPAD_START);
+            if (h->busy() || Menu_Asking() || KeyIn(c) != was)
+                Problem("pad: Start did not leave %s as it was", CellName(c));
+            PadPress(K_GAMEPAD_X);
+            if (KeyIn(c) != (fixed ? (U32)K_GAMEPAD_START : 0))
+                Problem("pad: X did not %s %s", fixed ? "leave" : "clear", CellName(c));
+            PadPress(i % 2 ? K_GAMEPAD_DPAD_LEFT : K_GAMEPAD_DPAD_RIGHT);
+            if (i % 2)
+                PadPress(K_GAMEPAD_DPAD_DOWN);
+        }
+        PadPress(Bindings_PadBack());
+        if (Menu_TopPage() != P_KEYS) {
+            Problem("pad: the group did not close");
+            return;
+        }
+    }
+}
+static void WalkPad() {
+    KeyTables players;
+    KeepKeys(&players);
+    BindEdit_Reset(BINDEDIT_PAD);
+    Menu_OpenAlone(P_HUB);
+    if (PadOpen(R_CATEGORY, P_CONTROLS) && PadOpen(R_ACTION, A_KEYS)) {
+        PadCells();
+        int left = 0;
+        for (int s = 0; s < MAX_INPUT_SLOTS; s++)
+            for (int k = 0; k < 2; k++)
+                left += BindEdit_Get(BINDEDIT_PAD, s, k) != 0;
+        if (left != 1 || !Bindings_StartOpensMenu())
+            Problem("pad: with all cleared %d buttons are left, and Start %s the menu", left,
+                    Bindings_StartOpensMenu() ? "opens" : "does not open");
+        PadPress(Bindings_PadBack());
+        if (PadOpen(R_ACTION, A_KEYS))
+            PadPress(Bindings_PadBack());
+        PadPress(Bindings_PadBack());
+        PadPress(Bindings_PadBack());
+        if (!Menu_Closed())
+            Problem("pad: the way out ends on '%s'", MenuText_En(g_menuPages[Menu_TopPage()].name));
+    }
+    GiveKeysBack(players);
+    Options_HostReset();
+}
+
+// ───────────────────────────── More options' values ─────────────────────────────
+
+static void SetTuning(int i, int value) {
+    if (!Tuning_Set(Tuning_Row(i).name, value) || Tuning_Value(i) != value)
+        Problem("more options: %s does not take %d", Tuning_Row(i).name, value);
+}
+
+// The cursor's row, from its default: a step each way comes back, Del does too, Enter steps all but
+// a number, a number stops at its ends, and no other group's row moves.
+static void WalkTuning(int i) {
+    const TuningRow &t = Tuning_Row(i);
+    int before[TUNING_MAX], after[TUNING_MAX];
+    Tuning_Default(i);
+    Tuning_Get(before);
+    Look();
+    if (Ui_Lang() == 0 && strcmp(g_menuVoice.text, MenuText_En(MoreOptions_CursorGroupHelp())))
+        Problem("more options: on %s the voice says '%s'", t.name, g_menuVoice.text);
+    Press(KEY_RIGHT);
+    const bool atEnd = Tuning_Value(i) == t.def;
+    if (atEnd)
+        Press(KEY_LEFT);
+    if (Tuning_Value(i) == t.def)
+        Problem("more options: neither Left nor Right changes %s", t.name);
+    Look();
+    MoreOptionsTable table;
+    char text[24];
+    for (int k = 0; MoreOptions_Table(&table) && k < table.count; k++)
+        if (table.lines[k].cursor && strcmp(table.lines[k].value, Tuning_ValueText(i, Tuning_Value(i), text, sizeof text)))
+            Problem("more options: %s is %s, and its row shows '%s'", t.name, text, table.lines[k].value);
+    Tuning_Get(after);
+    for (int k = 0; k < Tuning_Count(); k++)
+        if (after[k] != before[k] && Tuning_Row(k).group != t.group)
+            Problem("more options: %s changed %s", t.name, Tuning_Row(k).name);
+    Press(atEnd ? KEY_RIGHT : KEY_LEFT);
+    if (Tuning_Value(i) != t.def)
+        Problem("more options: a step away and back leaves %s at %d, not %d", t.name, Tuning_Value(i), t.def);
+    Press(atEnd ? KEY_LEFT : KEY_RIGHT);
+    Press(KEY_DEL);
+    if (Tuning_Value(i) != t.def)
+        Problem("more options: Del leaves %s at %d, not %d", t.name, Tuning_Value(i), t.def);
+    Press(KEY_ENTER);
+    if ((Tuning_Value(i) != t.def) != (t.kind != TUNING_NUMBER))
+        Problem("more options: Enter %s %s", t.kind == TUNING_NUMBER ? "changes" : "leaves", t.name);
+    if (t.kind == TUNING_NUMBER) {
+        const int ends[2] = {t.min, t.max};
+        for (int e = 0; e < 2; e++) {
+            if (abs(ends[e]) == TUNING_ANY)
+                continue;
+            SetTuning(i, ends[e]);
+            Look();
+            Press(e ? KEY_RIGHT : KEY_LEFT);
+            if (Tuning_Value(i) != ends[e])
+                Problem("more options: %s went past its end, %d, to %d", t.name, ends[e], Tuning_Value(i));
+        }
+    } else {
+        for (int v = t.min; v <= t.max; v++)
+            if (Tuning_Set(t.name, v))
+                Look();
+    }
+    Tuning_Put(before);
+}
+
+static void WalkMoreOptions() {
+    int players[TUNING_MAX], now[TUNING_MAX];
+    Tuning_Get(players);
+    Menu_OpenAlone(P_MORE);
+    const int rows = Tuning_Count();
+    Press(KEY_PGDN);
+    if (Menu_TopRow() < 2)
+        Problem("more options: Page Down went to row %d", Menu_TopRow());
+    for (int i = 0; i < rows; i++)
+        Press(KEY_PGDN);
+    if (Menu_TopRow() != rows - 1)
+        Problem("more options: Page Down stops on row %d of %d", Menu_TopRow(), rows);
+    for (int i = 0; i < rows; i++)
+        Press(KEY_PGUP);
+    if (Menu_TopRow() != 0)
+        Problem("more options: Page Up stops on row %d", Menu_TopRow());
+    for (int i = 0; i < rows; i++) {
+        if (strcmp(Tuning_Row(i).name, "gfx_renderer")) // left alone, as its row on Display and graphics is
+            WalkTuning(i);
+        Tuning_Put(players);
+        Press(KEY_DOWN);
+    }
+    Tuning_Get(now);
+    for (int i = 0; i < rows; i++)
+        if (now[i] != players[i])
+            Problem("more options: %s was not put back to %d", Tuning_Row(i).name, players[i]);
+}
+
 // ───────────────────────────── The pointer ─────────────────────────────
 
 static bool s_finger; // the walk is a finger's: it is nowhere until it presses
@@ -1055,6 +1286,37 @@ static void PointChip(const MenuPoint &chip, int *waits) {
     }
 }
 
+// The legend's Clear is for a finger. The mouse would cross other rows on its way to it.
+static void PointClear(const MenuPoint &chip) {
+    Cell c;
+    KeyTables was;
+    MenuPoint p;
+    Hover(chip);
+    MenuBindings_Cell(&c.device, &c.slot, &c.chip);
+    if (BindEdit_Fixed(c.device, c.slot, c.chip))
+        return;
+    if (!FindPoint(POINT_KEY, KEY_DEL, POINT_KEY_TAP, &p)) {
+        Problem("pointer: no Clear to tap for %s", CellName(c));
+        return;
+    }
+    KeepKeys(&was);
+    BindEdit_Set(c.device, c.slot, c.chip, c.device == BINDEDIT_PAD ? K_GAMEPAD_Y : K_Z);
+    const bool finger = s_finger;
+    if (!finger) {
+        const U32 key = KeyIn(c);
+        Click(p);
+        if (KeyIn(c) != key)
+            Problem("pointer: the mouse's click on Clear cleared %s", CellName(c));
+        s_finger = true; // a finger's first tap after the mouse
+    }
+    Click(p);
+    s_finger = finger;
+    if (KeyIn(c))
+        Problem("pointer: a tap on Clear left %s its key", CellName(c));
+    GiveKeysBack(was);
+    PointAside();
+}
+
 // The legend's Del asks; each answer takes the pointer, and a click on No is no.
 static void PointQuestion() {
     MenuPoint p;
@@ -1168,6 +1430,7 @@ static void PointPage(U32 *reached) {
                 Hover(p);
                 CheckPointed(p);
                 PointChip(p, &waits);
+                PointClear(p);
                 chips++;
                 i = -1; // the frame is a new one
                 continue;
@@ -1267,6 +1530,8 @@ void Options_SelftestRun(void) {
     if (test == TEST_KEYS) {
         WalkKeys();
         WalkSwaps();
+        WalkMoreOptions();
+        WalkPad();
     } else if (test == TEST_POINTER) {
         WalkPointer();
     } else {
