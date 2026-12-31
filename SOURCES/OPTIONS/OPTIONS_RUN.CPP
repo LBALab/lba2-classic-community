@@ -221,7 +221,10 @@ static void RunOn(int page, bool onMenuSystem = false) {
 
 S32 Options_Run(S32 switched) {
     s_instead = 0;
-    RunOn(P_HUB, switched != FALSE);
+    if (Options_SelftestTakeArmed())
+        Options_SelftestRun();
+    else
+        RunOn(P_HUB, switched != FALSE);
     Canvas_MenuClosed(false);
     return s_instead != 0;
 }

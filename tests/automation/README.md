@@ -82,6 +82,7 @@ suite still passes, since CI cannot say so.
 | [test_dialog_size.sh](test_dialog_size.sh) | medium | The dialogue grows with the screen (UiScale, SOURCES/MESSAGE.CPP on SOURCES/UI_CANVAS.CPP). | - |
 | [test_dodge_direction.sh](test_dodge_direction.sh) | medium | The dodge is a modifier: it changes what a direction means rather than doing anything itself. | - |
 | [test_dump.sh](test_dump.sh) | small | --dump-state: the hand-written JSON is well-formed and has the expected shape. | save fixture |
+| [test_effect_strokes.sh](test_effect_strokes.sh) | medium | The rain and the particles outdoors are as thick, of the screen, as at 480 lines (ExtFov_StrokeNow in SOURCES/EXTFOV.H, used by RAIN.CPP, FLOW.CPP and POF.CPP). | - |
 | [test_exec.sh](test_exec.sh) | small | --exec: console commands mutate observable state. | save fixture |
 | [test_exec_script.sh](test_exec_script.sh) | medium | Console scripts in the engine: autoexec.cfg, --exec-file, exec and wait. | save fixture |
 | [test_exploit_magic_overflow.sh](test_exploit_magic_overflow.sh) | medium | The Protective spell ends at the hero's last magic point, and with Fix retail exploits off it runs past it, the magic overflow speedruns use (docs/SPEEDRUN_MECHANICS.md, section 7). | - |
@@ -141,6 +142,7 @@ suite still passes, since CI cannot say so.
 | [test_menu_pad_buttons.sh](test_menu_pad_buttons.sh) | medium | The pad's own menu buttons, which no binding moves (Bindings_SetMenu, INPUT_BINDINGS.CPP): in both menus A confirms and B goes back, on a Nintendo pad the other way round, as its A is on the right, and Start opens the game menu. | - |
 | [test_menu_save_game.sh](test_menu_save_game.sh) | big | The new menu's Save game page (SOURCES/OPTIONS/, docs/plan/MENU_PLAN.md), from the game menu and by play's Save key. | - |
 | [test_menu_scroll.sh](test_menu_scroll.sh) | medium | The new menu's window over a list longer than the screen (SOURCES/OPTIONS/, docs/plan/MENU_PLAN.md M2, #738), walked by its keys and the mouse wheel from play. | - |
+| [test_menu_selftest.sh](test_menu_selftest.sh) | medium | The new menu's self test, run in the engine (console `menu_selftest`, SOURCES/OPTIONS/ OPTIONS_SELFTEST.CPP, docs/plan/MENU_PLAN.md Testing points 5 and 6). | - |
 | [test_menu_size.sh](test_menu_size.sh) | medium | The new menu grows with the screen (SOURCES/UI_CANVAS.CPP): a 960x540 composition on a screen 3:2 or wider, the 640x480 column on any other, as large as it fits. | - |
 | [test_menu_stick.sh](test_menu_stick.sh) | small | The left stick steps a row of the new menu once a push, as it springs back too. | save fixture |
 | [test_menu_system_row.sh](test_menu_system_row.sh) | medium | The Menu system row (docs/plan/MENU_PLAN.md, open question 19): the last row of today's Options and of the new menu's Language and interface. | - |

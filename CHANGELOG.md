@@ -44,6 +44,10 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   1920x1080, 1.33 times at 1280x720. A long text can take more pages. At 640x480 nothing changes. **More options**, `gfx_ui_scale 0`
   in the console or `UiScale: 0` in `lba2.cfg` keeps the original size.
 
+- Rain and its splashes, particles and the stars of a hit are as thick on a large
+  screen as they were at 640x480, where they had stayed one or two pixels wide.
+  `gfx_fov 0` keeps the original pixels outdoors.
+
 - The logos at startup fill the screen's height as the dialogue pictures do.
   `gfx_picture_size 0` keeps them at 640x480. A distributor's logo has its
   background to the screen's edges, as Adeline's has.
@@ -252,6 +256,10 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   changes last for that run and `lba2.cfg` keeps its own, so deleting the file
   undoes them. `--exec-file <file>` runs a script from the command line, and
   `--exec` and `--exec-at` take `wait` too; `--no-autoexec` skips the file.
+
+- The console's `menu_selftest` checks the new menu: every page and row in six
+  languages and both fonts for text that does not fit and rows out of place, or
+  every page and setting by its keys. It came from the menu's prototype.
 
 - The console's `devices` lists the gamepads connected and the kind of each, and
   can pretend there is another kind, none, or no mouse, to try a menu as a

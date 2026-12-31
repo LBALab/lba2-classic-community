@@ -310,6 +310,7 @@ void Options_RegisterCommands(void) {
                               "Logs a \"menu:\" line for each page opened or closed, cursor move, "
                               "setting changed and line said, so a headless run can read back what "
                               "the new menu did.");
+    Options_RegisterSelftest();
 }
 
 // The look door (OPTIONS_LOOK.H). lba2cc's menu has the game font and today's backdrop, the

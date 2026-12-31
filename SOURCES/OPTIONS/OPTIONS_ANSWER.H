@@ -8,6 +8,7 @@
 // For the host answer (OPTIONS_HOST.CPP): a frame's input, and the keys held as the menu opens.
 void Options_HostFrame(void);
 void Options_HostReset(void);
+void Options_HostNoPointer(void); // as after a key: no mouse or finger is in use
 // The console the Console row opened (Host_OpenConsole) is up; not one F12 opened.
 bool Options_ConsoleFromRow(void);
 void Options_ConsoleClosed(void);
@@ -89,5 +90,11 @@ int Options_GameReadSaves(void); // reads the save folder again: how many named 
 U32 Options_HostIdleMs(void);
 void Options_HostNotIdle(void); // the console is up, and takes the keys
 bool Options_HostReelKey(void);
+
+// The self test (OPTIONS_SELFTEST.CPP): console `menu_selftest` arms it, and the next Options from
+// play runs it in the loop's place. TakeArmed says so once.
+void Options_RegisterSelftest(void);
+bool Options_SelftestTakeArmed(void);
+void Options_SelftestRun(void);
 
 #endif

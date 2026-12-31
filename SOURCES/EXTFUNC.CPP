@@ -129,6 +129,14 @@ void ExtFov_ApplyPending(void) {
     }
 }
 
+S32 ExtFov_StrokeNow(S32 px) {
+    if (CubeMode == CUBE_EXTERIEUR)
+        return ExtFov_Stroke(ExteriorFov, px, (S32)ModeDesiredY);
+    if (IsoScale <= ISO_SCALE_ONE)
+        return px; // never thinner than the original's
+    return (S32)(((S64)px * IsoScale + ISO_SCALE_ONE / 2) >> ISO_SCALE_SHIFT);
+}
+
 /*──────────────────────────────────────────────────────────────────────────*/
 // a appeler a chaque fois que l'on change de cube en 3d exterieur
 // pour réinitialiser la caméra et les pointeurs de fonctions

@@ -22,6 +22,9 @@ extern void ReadConfigFile(void);
  * override is currently forcing are written back at their stored preference, and
  * values the game data's own config gave are left out (Settings_WriteConfig). */
 extern void WriteConfigFile(void);
+/* Writes it now, then nothing more for the rest of the run: what changes the settings to try them
+ * (console `menu_selftest`) leaves the player's file as the player had it. */
+extern void ConfigFile_KeepAsItIs(void);
 
 /* WriteConfigFile from outside the game's own flow, the app being suspended:
  * it works in a buffer of its own rather than ScreenAux, which may hold the

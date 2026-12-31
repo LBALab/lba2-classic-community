@@ -307,7 +307,7 @@ const char *Menu_Tr(const char *english);
 
 void Menu_JsonString(FILE *f, const char *s);
 
-// What the last Menu_Draw recorded, for the self test (selftest.cpp).
+// What the last Menu_Draw recorded, for the bench's self test.
 int Menu_DrawnRows(const DrawnRow **rows);
 struct MenuHelp {
     const char *where; // band, help-line, dialogue, or none
