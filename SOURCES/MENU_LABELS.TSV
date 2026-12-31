@@ -227,5 +227,5 @@ MENU_LABEL_YES_RESET_BUTTONS	Yes, reset buttons	Oui, réinitialiser	Ja, zurücks
 MENU_LABEL_NO_KEEP_IT_ON	No, keep it on %s	Non, laisser à %s	Nein, bei %s lassen	No, dejar en %s	No, lascialo a %s	Não, deixar em %s
 MENU_LABEL_YES_GETS	Yes, %s gets %s	Oui, %s prend %s	Ja, %s nimmt %s	Sí, %s pasa a %s	Sì, %s prende %s	Sim, %s leva %s
 MENU_LABEL_YES_KEEPS	Yes, %s keeps %s	Oui, %s garde %s	Ja, %s behält %s	Sí, %s conserva %s	Sì, %s tiene %s	Sim, %s mantém %s
-MENU_LABEL_YES_NO_KEY	Yes, %s has no key	Oui, %s sans touche	Ja, %s hat keine Taste	Sí, %s sin tecla	Sì, %s resta senza tasto	Sim, %s sem tecla
-MENU_LABEL_YES_NO_BUTTON	Yes, %s has no button	Oui, %s sans bouton	Ja, %s hat keinen Knopf	Sí, %s sin botón	Sì, %s resta senza pulsante	Sim, %s sem botão
+MENU_LABEL_YES_NO_KEY	Yes, %s has no key	Oui, %s sans touche	Ja, %s ohne Taste	Sí, %s sin tecla	Sì, %s senza tasto	Sim, %s sem tecla
+MENU_LABEL_YES_NO_BUTTON	Yes, %s: no button	Oui, %s sans bouton	Ja, %s ohne Knopf	Sí, %s sin botón	Sì, %s resta senza	Sim, %s sem botão

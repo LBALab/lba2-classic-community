@@ -12,6 +12,8 @@ void Options_HostNoPointer(void); // as after a key: no mouse or finger is in us
 // A frame's pointer for the self test: at x, y of the canvas, the left button (or a finger) down or not.
 void Options_HostPoint(S32 x, S32 y, bool held, bool finger);
 void Options_HostRightClick(void);
+// The key or button the page's wait finds pressed next, for the self test.
+void Options_HostNextPress(U32 code);
 // The console the Console row opened (Host_OpenConsole) is up; not one F12 opened.
 bool Options_ConsoleFromRow(void);
 void Options_ConsoleClosed(void);

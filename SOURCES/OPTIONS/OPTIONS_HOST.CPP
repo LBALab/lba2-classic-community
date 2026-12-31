@@ -294,7 +294,14 @@ void Host_WatchPresses() {
         s_watched[k] = Bindable(k) && KeyDown(k);
     s_lean = 0;
 }
+static U32 s_nextPress;
+void Options_HostNextPress(U32 code) { s_nextPress = code; }
 S32 Host_NewPress() {
+    if (s_nextPress) {
+        const U32 code = s_nextPress;
+        s_nextPress = 0;
+        return (S32)code;
+    }
     U32 first = 0, lean = 0, leans = 0;
     for (U32 k = 1; k < sizeof s_watched / sizeof s_watched[0]; k++) {
         const bool was = s_watched[k], down = Bindable(k) && KeyDown(k);

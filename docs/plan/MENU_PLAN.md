@@ -1216,9 +1216,13 @@ which is nowhere until it presses. Every row is pointed at, clicks open the page
 settings, a slider takes a drag and not a click, a chip waits and Cancel lets it be, the scroll
 bar takes taps and drags, and the corner's Back, the legend's and the right button all go back.
 
-Not carried over, and so still held only by the prototype's self test: the pad-only walk and the
-swap of a key another action has, the column heads of Keys and buttons, and stepping More options'
-values past its first row.
+A key another action has is asked for in every place of Keys and buttons, on both devices, with four
+other actions' keys each: No and Esc change nothing, Yes does what its answer said and no more, and
+the same the other way round undoes it. The answers fit in the six languages, but for those with a
+key's name in them, which slide in their row when they are too long, as in 1997.
+
+Not carried over, and so still held only by the prototype's self test: the pad-only walk, the column
+heads of Keys and buttons, and stepping More options' values past its first row.
 
 The page tables and the config layout are plain data, so most of this needs no game data. The
 page tables and the menu's own table can be host tests if they name settings by `lba2.cfg` key
