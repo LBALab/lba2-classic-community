@@ -1708,7 +1708,7 @@ void MenuInventory(U32 tempo) {
    inventory icon at the top-left". At wider widths the box stuck in the
    left half (centre at 320, not ModeDesiredX/2), so the object cinema
    appeared off-centre.
-   Re-anchor X via ModeDesiredX/2 and Y via UI_VCENTER_OFS so the appear box
+   Re-anchor X and Y on the middle of the UI's room (UiRoom_W, UiRoom_H) so the appear box
    tracks the centre of a taller framebuffer too; box size 128×130 is preserved.
    The fly-to destination at lines 1677-1680 (top-left "16") stays literal;
    that is the actual position of the inventory HUD icon (corner-anchored, does
@@ -1717,10 +1717,10 @@ void MenuInventory(U32 tempo) {
    (256, 320, 384 / 48, 178) so the existing ui_found_object golden still
    matches. */
 #define FOUND_BOX_W 128
-#define FOUND_X0 (((S32)ModeDesiredX - FOUND_BOX_W) / 2)
-#define FOUND_Y0 (48 + UI_VCENTER_OFS)
+#define FOUND_X0 ((UiRoom_W() - FOUND_BOX_W) / 2)
+#define FOUND_Y0 (48 + UiCanvasOriginY(UiRoom_H()))
 #define FOUND_X1 (FOUND_X0 + FOUND_BOX_W)
-#define FOUND_Y1 (178 + UI_VCENTER_OFS)
+#define FOUND_Y1 (178 + UiCanvasOriginY(UiRoom_H()))
 #define FOUND_XO (FOUND_X0 + FOUND_BOX_W / 2)
 #define FOUND_YO ((FOUND_Y0 + FOUND_Y1) / 2)
 
@@ -1784,6 +1784,7 @@ void DoFoundObj(S32 numvar) {
     S32 numobj;
     S32 saveyclip;
     U8 memobulle = Bulle;
+    const UiScaleHold sameScale;
     //	U8	esc = FALSE ;
 
 #ifndef LBA_EDITOR
@@ -2007,23 +2008,26 @@ void DoFoundObj(S32 numvar) {
         xo = (x0 + x1) / 2;
         yo = (y0 + y1) / 2;
 
-        BackupAngles(x0, y0, x1, y1);
-        ShadeBoxBlk(x0, y0, x1, y1, SHADE_INVENT_LVL);
-        SetClip(x0, y0, x1, y1);
-
         // Valeurs choisies arbitrairement
         SaveCamera();
         SetLightVector(OBJ_ALPHA_LIGHT, OBJ_BETA_LIGHT, 0);
 
-        DrawObjInventory(xo, yo, ptr3do,
-                         TimerRefHR * 40 / 20, zoom, 10000);
+        if (Canvas_ScalesUi()) {
+            DrawHudObject(x0, y0, x1, y1, SHADE_INVENT_LVL, ptr3do,
+                          TimerRefHR * 40 / 20, zoom, 10000);
+        } else {
+            BackupAngles(x0, y0, x1, y1);
+            ShadeBoxBlk(x0, y0, x1, y1, SHADE_INVENT_LVL);
+            SetClip(x0, y0, x1, y1);
+            DrawObjInventory(xo, yo, ptr3do,
+                             TimerRefHR * 40 / 20, zoom, 10000);
+            DrawCadre(x0, y0, x1, y1, ALL_ANGLES);
+            RestoreAngles(x0, y0, x1, y1);
+            BoxMovingAdd(x0, y0, x1, y1);
+        }
 
         RestoreCamera();
         SetLightVector(AlphaLight, BetaLight, 0);
-
-        DrawCadre(x0, y0, x1, y1, ALL_ANGLES);
-        RestoreAngles(x0, y0, x1, y1);
-        BoxMovingAdd(x0, y0, x1, y1);
 
         PtrInit3DView();
         CameraCenter(200); // 200: parametre inutilisé

@@ -1,6 +1,8 @@
 // The UI's canvas: the size it is laid out at, and how that is drawn on the screen. The new menu
-// draws on it, and with UiScale on the dialogue (MESSAGE.CPP), the inventory (INVENT.CPP), the
-// behaviour menu (COMPORTE.CPP) and the holomap (HOLOGLOB.CPP, HOLOPLAN.CPP); the rest of the UI is still laid out by UI_LAYOUT.H.
+// draws on it, and with UiScale on the dialogue (MESSAGE.CPP) and its choices (GAMEMENU.CPP), the
+// inventory (INVENT.CPP), the behaviour menu (COMPORTE.CPP), the holomap (HOLOGLOB.CPP,
+// HOLOPLAN.CPP) and what play shows over the scene (INCRUST.CPP). What else there is is laid out by
+// UI_LAYOUT.H.
 //
 // A screen 3:2 or wider takes a 960x540 composition, any other the 640x480 column, as large as the
 // screen holds, never under 1 (docs/plan/MENU_PLAN.md, north star 2). What draws on it works in the
@@ -89,6 +91,19 @@ U16 *Canvas_Mask(S32 *x0, S32 *y0, S32 *x1, S32 *y1, U8 colour, size_t *stride);
 void Canvas_Fit(float *scale, float *x, float *y);
 
 void Canvas_BeginFrame(void); // forgets what the last frame painted over
+
+// While it lives, what is captured is play's: a counter, the speech bubble. It is painted over the
+// presented frame at every scale, so Log and its boxes stay the scene's, and it lies under the UI's.
+// It goes when the scene is drawn again (Canvas_BeginPlay), once the palette has gone to black, or once
+// Log changes under it, after a frame was shown with it.
+struct PlayInk {
+    void *before;
+    PlayInk();
+    ~PlayInk();
+};
+void Canvas_BeginPlay(void);
+void Canvas_PutInto(void *screen); // what is painted over the frame, into a copy of Log: F9's picture
+void Canvas_BeginWindow(void);     // Canvas_BeginFrame, but play's stays: a dialogue opens over the scene
 // What is painted over from here on goes with Canvas_ForgetSinceMark, what was before it stays: a
 // page of the dialogue, and its frame.
 void Canvas_Mark(void);
