@@ -25,7 +25,8 @@ static void Check(bool ok, const char *what) {
     Failures++;
 }
 
-/* The engine's side: a frame, and a font of 10 pixels a letter that notes what it is given. */
+/* The engine's side: a frame, and a font of 10 pixels a letter that notes what it is given
+ * and draws one pixel of it. */
 #define FRAME_MAX (1280 * 720)
 static U8 Frame[FRAME_MAX];
 void *Log = Frame;
@@ -37,6 +38,7 @@ S32 SizeFont(char *str) { return (S32)strlen(str) * 10; }
 S32 Font(S32 x, S32 y, const char *str) {
     FontX = x, FontY = y, FontCalls++;
     snprintf(FontText, sizeof(FontText), "%s", str);
+    Frame[y * (S32)ModeDesiredX + x] = ColMask;
     return 0;
 }
 void CopyUtf8ToCp850(char *dst, size_t size, const char *src) { snprintf(dst, size, "%s", src); }
@@ -65,27 +67,34 @@ static U32 Read(const std::vector<U8> &file) {
     return got;
 }
 
-static void TestDraw(U32 w, U32 h) {
+/* On a frame of w x h with PictureSize <fit>, where the picture is to be pw x ph. */
+static void TestDraw(U32 w, U32 h, S32 fit, U32 pw, U32 ph) {
     static U8 staging[IMAGE_STAGING_BYTES], palette[768];
     ImageStaging = staging;
-    ModeDesiredX = w, ModeDesiredY = h, FontCalls = 0;
+    ModeDesiredX = w, ModeDesiredY = h, FontCalls = 0, PictureSize = fit;
     memset(Frame, 0xEE, sizeof(Frame));
     Check(CommunitySplash_Draw(palette) == IMAGE_STAGING_BYTES, "drawn");
     Check(!memcmp(palette, &Palette[0], 768), "the picture's colours");
-    const U32 left = (w - 640) / 2, top = (h - 480) / 2;
-    bool picture = true, around = true;
+    const U32 left = (w - pw) / 2, top = (h - ph) / 2;
+    const U32 lineX = 320 - 40, lineY = 384;
+    bool picture = true, around = true, line = true;
     for (U32 y = 0; y < h; y++)
         for (U32 x = 0; x < w; x++) {
             const U8 got = Frame[y * w + x];
-            if (x >= left && x < left + 640 && y >= top && y < top + 480)
-                picture = picture && got == Pixels[(y - top) * 640 + x - left];
-            else
+            if (x >= left && x < left + pw && y >= top && y < top + ph) {
+                const U32 px = (x - left) * 640 / pw, py = (y - top) * 480 / ph;
+                if (px == lineX && py == lineY)
+                    line = line && got == 255;
+                else
+                    picture = picture && got == Pixels[py * 640 + px];
+            } else
                 around = around && got == Pixels[0];
         }
     Check(picture, "the picture in the middle");
     Check(around, "its first pixel's colour round it");
+    Check(line, "the line enlarged with it");
     Check(FontCalls == 1 && !strcmp(FontText, "the line") && ColMask == 255, "one line of text, in colour 255");
-    Check(FontX == (S32)w / 2 - 40 && FontY == (S32)top + 384, "the line centred under the name");
+    Check(FontX == (S32)w / 2 - 40 && FontY == ((S32)h - 480) / 2 + 384, "the line centred under the name");
 }
 
 int main() {
@@ -103,8 +112,9 @@ int main() {
     for (int i = 640 * 384; i < 640 * 430; i++)
         room = room && Pixels[i] == Pixels[0];
     Check(room, "nothing drawn where the line goes");
-    TestDraw(640, 480);
-    TestDraw(1280, 720);
+    TestDraw(640, 480, 1, 640, 480);
+    TestDraw(1280, 720, 1, 960, 720);
+    TestDraw(1280, 720, 0, 640, 480);
 
     /* Not a picture, or not all of one. */
     const std::vector<U8> trailer(good.end() - 769, good.end());

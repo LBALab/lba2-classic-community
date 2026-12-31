@@ -7,7 +7,8 @@
 #   2. On: the same, and the splash between Adeline's and the title, for 3 seconds. It is
 #      assets/splash/community.pcx to the pixel, with one line of text centred under the name.
 #   3. A key ends it as it ends the two before it.
-#   4. On a wider screen it stands in the middle, with its own background round it.
+#   4. On a wider screen it is as large as the logos, PictureSize's size, in the middle with its own
+#      background round it.
 #   5. A run that shows no logos (--boot title, --load) shows no splash either.
 # Tier: medium
 TESTNAME=community_splash
@@ -40,40 +41,47 @@ run() {
     echo $? >"$d/rc"
 }
 ON='CommunitySplash: 1'
-boot() { run "$@" --boot logos --exec 'waitfor title; exit'; }
+# The title's first frames are black.
+TITLE='waitfor title; wait 30 polls; exit'
+boot() { run "$@" --boot logos --exec "$TITLE"; }
 boot off '' 640x480 - &
 boot on "$ON" 640x480 - &
 boot key "$ON" 640x480 f13 &
 boot wide "$ON" 1280x720 f13 &
+boot small "$ON"$'\n''PictureSize: 0' 1280x720 f13 &
 wait
-run title "$ON" 640x480 - --boot title --exec 'waitfor title; exit' &
+run title "$ON" 640x480 - --boot title --exec "$TITLE" &
 run load "$ON" 640x480 - --load "$(engine_path "$LBA2_TEST_SAVE")" &
 wait
-for r in off on key wide title load; do
+for r in off on key wide small title load; do
     [ "$(cat "$tmp/$r/rc")" = 0 ] || fail "$r: the run failed: $(tail -2 "$tmp/$r/log")"
 done
 
-# seen <run>: its pictures in order, each as <what>:<whole seconds its longest frame stood>.
+# seen <run> [height]: its pictures in order, each as <what>:<whole seconds its longest frame stood>.
+# The splash has to be that high, 480 unless given.
 # What is "splash", "title" for the last one, or a sum of the brightest frame.
 seen() {
-    python3 - "$REPO/assets/splash/community.pcx" "$tmp/$1/frames" <<'PY'
+    python3 - "$REPO/assets/splash/community.pcx" "$tmp/$1/frames" "${2:-480}" <<'PY'
 import hashlib, os, sys
 from PIL import Image, ImageChops
 splash = Image.open(sys.argv[1])
 ground = tuple(splash.getpalette()[splash.getpixel((0, 0)) * 3:][:3])
 ink = tuple(splash.getpalette()[255 * 3:][:3])
-splash, folder = splash.convert("RGB"), sys.argv[2]
+splash, folder, high = splash.convert("RGB"), sys.argv[2], int(sys.argv[3])
 LINE = (0, 384, 640, 430)  # where the line of text goes
+step = 480 / high  # a pixel of the screen in the picture's, which takes the one at or before it
+wide = 640 * high // 480
+splash = splash.transform((wide, high), Image.AFFINE, (step, 0, 0.001 - step / 2, 0, step, 0.001 - step / 2))
 
 def is_splash(frame):
-    x, y = (frame.width - 640) // 2, (frame.height - 480) // 2
+    x, y = (frame.width - wide) // 2, (frame.height - high) // 2
     want = Image.new("RGB", frame.size, ground)
     want.paste(splash, (x, y))
     box = ImageChops.difference(frame, want).getbbox()
     if box is None:
         return False
     text = frame.crop(box)
-    line = [v + (y if i % 2 else x) for i, v in enumerate(LINE)]
+    line = [v / step + (y if i % 2 else x) for i, v in enumerate(LINE)]
     return (box[0] >= line[0] and box[1] >= line[1] and box[2] <= line[2] and box[3] <= line[3]
             and abs(box[0] + box[2] - frame.width) <= 4 and any(c == ink for _, c in text.getcolors(1 << 16)))
 
@@ -96,7 +104,7 @@ for p in pictures:
 print(" ".join(out))
 PY
 }
-off=$(seen off) on=$(seen on) key=$(seen key) wide=$(seen wide) title=$(seen title) load=$(seen load)
+off=$(seen off) on=$(seen on) key=$(seen key) wide=$(seen wide 720) small=$(seen small) title=$(seen title) load=$(seen load)
 [ "$off" = title:0 ] && skip "this build shows no logos"
 
 case "$off" in *:2\ *:3\ title:0) ;; *) fail "off, the start showed '$off', want a picture for 2 s, one for 3 s, the title" ;; esac
@@ -106,6 +114,7 @@ want="${off% title:0} splash:3 title:0"
 want=$(printf '%s' "$want" | sed 's/:[0-9]*/:0/g')
 [ "$key" = "$want" ] || fail "with a key pressed at each, the start showed '$key', want '$want'"
 case "$wide" in *:0\ *:0\ splash:0\ title:0) ;; *) fail "at 1280x720, with a key pressed at each, the start showed '$wide'" ;; esac
+case "$small" in *:0\ *:0\ splash:0\ title:0) ;; *) fail "at 1280x720 with PictureSize 0, the start showed '$small'" ;; esac
 [ "$title" = title:0 ] || fail "--boot title showed '$title', want the title alone"
 case "$load" in *splash*) fail "a run on a save showed the splash: '$load'" ;; esac
 

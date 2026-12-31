@@ -23,9 +23,9 @@ Any other in its place is shown after the next build. It has to be:
 - plain from 384 to 430 pixels down, where the game writes that line, centred, in the player's
   language (`MENU_LABEL_COMMUNITY_PORT` in `SOURCES/MENU_LABELS.TSV`).
 
-A wider screen shows it in the middle, with the colour of its first pixel, the top left one, all
-round it. The build refuses a file of another size or kind, and `test_community_splash` one that
-breaks the rest.
+A larger screen shows it and its line as large as the other logos (`PictureSize`), in the middle,
+with the colour of its first pixel, the top left one, all round it. The build refuses a file of
+another size or kind, and `test_community_splash` one that breaks the rest.
 
 ## Licence
 

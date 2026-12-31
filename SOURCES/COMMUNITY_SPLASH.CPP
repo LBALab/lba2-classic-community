@@ -50,17 +50,22 @@ U32 CommunitySplash_ReadPcx(const U8 *file, U32 size, U8 *pixels, U8 *palette) {
 
 U32 CommunitySplash_Draw(U8 *palette) {
     char line[128];
+    const S32 left = ((S32)ModeDesiredX - IMAGE_AUTHORED_WIDTH) / 2;
+    const S32 top = ((S32)ModeDesiredY - IMAGE_AUTHORED_HEIGHT) / 2;
 
     if (!CommunitySplash_ReadPcx(COMMUNITY_PCX, sizeof(COMMUNITY_PCX), ImageStaging, palette))
         return 0;
 
-    /* The picture's first pixel is what is round it on a larger frame, as round Adeline's. */
-    memset(Log, ImageStaging[0], (size_t)ModeDesiredX * (size_t)ModeDesiredY);
+    /* The line goes on the picture at its own size, and the two are enlarged as one. */
     Image_RenderCenteredFromStaging(Log);
-
     CopyUtf8ToCp850(line, sizeof(line), GetLocalizedMenuLabel(MENU_LABEL_COMMUNITY_PORT));
     ColorFont(LINE_COLOUR);
-    Font(UI_CENTER_X - SizeFont(line) / 2,
-         ((S32)ModeDesiredY - IMAGE_AUTHORED_HEIGHT) / 2 + LINE_TOP, line);
+    Font(UI_CENTER_X - SizeFont(line) / 2, top + LINE_TOP, line);
+    for (S32 y = 0; y < IMAGE_AUTHORED_HEIGHT; y++)
+        memcpy(ImageStaging + y * IMAGE_AUTHORED_WIDTH, (const U8 *)Log + (top + y) * (S32)ModeDesiredX + left,
+               IMAGE_AUTHORED_WIDTH);
+
+    /* As large as the logos, the picture's first pixel round it as round Adeline's. */
+    Image_RenderFittedFillFromEdge(Log, PictureSize);
     return IMAGE_STAGING_BYTES;
 }
