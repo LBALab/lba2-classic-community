@@ -389,8 +389,11 @@ static void KeyText(const char *key, char *out, size_t n) {
 // (Adjust, and Choose on a question) take no click: the rows and arrows are pointed at.
 // Nor do Load, Save and More options' Default: the mouse puts the cursor on each row it crosses on
 // its way down here, and they would act on the last one without asking. A click on the row itself
-// loads or saves. Delete asks, and shows which save.
+// loads or saves. Delete asks, and shows which save. Clear, which does not ask, takes a finger's
+// tap and not the mouse's click: a finger comes down on it without crossing the rows.
 static int LegendKeyOf(const char *key, const char *word) {
+    if (!strcmp(word, "Clear") && Menu_LastPointer() == POINTER_MOUSE)
+        return -1;
     static const struct {
         const char *word;
         UiKey key;
