@@ -1,5 +1,6 @@
 #include "C_EXTERN.H"
 
+#include "ACHIEVE.H" /* Achieve_NoteCheat */
 #include "INPUT.H"
 
 #include <ctype.h>
@@ -108,6 +109,8 @@ static void ApplyCheat(S32 cheat, S32 *text, S32 *sprite) {
     T_OBJET *ptrobj = &ListObjet[NUM_PERSO];
     *text = -1;
     *sprite = -1;
+    if (cheat != CHEAT_SPEED) /* the frame rate, no part of the game */
+        Achieve_NoteCheat();
     switch (cheat) {
     case CHEAT_LIFE:
         if (ptrobj->LifePoint > 0) {
