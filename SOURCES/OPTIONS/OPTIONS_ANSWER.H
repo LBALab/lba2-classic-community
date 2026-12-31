@@ -8,6 +8,12 @@
 // For the host answer (OPTIONS_HOST.CPP): a frame's input, and the keys held as the menu opens.
 void Options_HostFrame(void);
 void Options_HostReset(void);
+void Options_HostNoPointer(void); // as after a key: no mouse or finger is in use
+// A frame's pointer for the self test: at x, y of the canvas, the left button (or a finger) down or not.
+void Options_HostPoint(S32 x, S32 y, bool held, bool finger);
+void Options_HostRightClick(void);
+// The key or button the page's wait finds pressed next, for the self test.
+void Options_HostNextPress(U32 code);
 // The console the Console row opened (Host_OpenConsole) is up; not one F12 opened.
 bool Options_ConsoleFromRow(void);
 void Options_ConsoleClosed(void);
@@ -30,14 +36,13 @@ void Options_GameSoundPageClose(S32 wasPaused);
 // The Display and graphics page's rows, as today's Display rows do them (GAMEMENU.CPP); the
 // screen's size and Fullscreen go through the host door (Host_StepScreen, Host_SetFullscreen).
 // The sizes the Resolution row steps through, read in one go: how many, the place of the size
-// in use (-1 off the list, set from the console or the command line), that size, whether it is
-// the 640x480 Original anchor, and whether it is above 480 rows, which is not finished yet.
+// in use (-1 off the list, set from the console or the command line), that size, and whether it
+// is the 640x480 Original anchor.
 struct GameScreen {
     int count;
     int at;
     unsigned w, h;
     bool classic;
-    bool unfinished;
 };
 void Options_GameScreen(GameScreen *out);
 bool Options_GameCanWindow(void);  // a window is possible here: no Fullscreen row on a phone or TV
@@ -55,8 +60,6 @@ int Options_GameRenderValue(int row); // 0 Texture filter, 1 Dithered shading, 2
 bool Options_GameSoftwareRenderer(void);
 bool Options_GameHasGpuRenderer(void); // the build has GPU renderers, so the Renderer row has a choice
 void Options_GameRenderStep(int row, int dir);
-// Today's Controller page, run to its end: the Keys and buttons row opens it.
-void Options_GameControllerPage(void);
 
 // The game menu (GAMEMENU.H says more). The rows are the ones today's main menu would have.
 bool Options_GameOffers(S32 id);
@@ -92,5 +95,11 @@ int Options_GameReadSaves(void); // reads the save folder again: how many named 
 U32 Options_HostIdleMs(void);
 void Options_HostNotIdle(void); // the console is up, and takes the keys
 bool Options_HostReelKey(void);
+
+// The self test (OPTIONS_SELFTEST.CPP): console `menu_selftest` arms it, and the next Options from
+// play runs it in the loop's place. TakeArmed says so once.
+void Options_RegisterSelftest(void);
+bool Options_SelftestTakeArmed(void);
+void Options_SelftestRun(void);
 
 #endif

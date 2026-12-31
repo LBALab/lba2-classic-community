@@ -4,9 +4,9 @@ How the manual camera works and which input sources drive it.
 
 ## Menu navigation
 
-UI navigation uses fixed controls, independent of gameplay movement: the left stick and D-pad navigate menus, save lists, inventory, memo pages, the behaviour selector and holomap. RT/LT remain gameplay forward/backward and do not navigate these screens. Confirm, back and item-use buttons retain their existing bindings.
+UI navigation uses fixed controls, independent of gameplay movement: the left stick and D-pad navigate menus, save lists, inventory, memo pages, the behaviour selector and holomap. RT/LT remain gameplay forward/backward and do not navigate these screens. In the menus A confirms, B goes back and Start opens the game menu, whatever they are bound to ([MENU.md](MENU.md#the-pads-buttons)); in the inventory and the other screens the bindings hold.
 
-Keyboard navigation uses arrows and keypad 8/2/4/6. These UI controls are not configurable and have no binding editor or config entries; Options → Controls edits gameplay bindings only. See [MENU.md](MENU.md#navigation).
+Keyboard navigation uses arrows and keypad 8/2/4/6. These UI controls are not configurable and have no binding editor or config entries; Options → Controls, and Keys and buttons in the new menu, edit gameplay bindings only. See [MENU.md](MENU.md#navigation).
 
 ## Which gamepad
 
@@ -52,7 +52,7 @@ the hero after `FOLLOW_CAM_REENGAGE_FRAMES` (tunables in
 [FOLLOWCAM_CFG.H](../SOURCES/FOLLOWCAM_CFG.H)).
 
 Manual camera is exterior plus Auto camera only. Interior scenes and the classic
-fixed cameras have no orbit to drive.
+fixed cameras have no orbit to drive; indoors the right stick has another job, below.
 
 ## Input sources
 
@@ -119,7 +119,19 @@ on their own behalf, so neither needs a device plugged in
 
 The deadzone is shared with the rest of the gamepad (`GamepadDeadzone`). There is
 no stick zoom: the triggers are movement and the remaining buttons are bound, so
-zoom stays on the keyboard and mouse.
+zoom stays on the keyboard and mouse. With `cam_pitch_zoom 1` (experimental,
+[CAMERA.md](CAMERA.md#settings)) the elevation brings the camera in as it goes
+down to the ground, which gives the stick a close view.
+
+In an interior with the interior follow on ([CAMERA.md](CAMERA.md#interiors)) the
+stick picks which corner of the screen the view looks toward (`FollowCamIsoStick`,
+`cam_interior_look`): a push past two thirds of its travel toward a corner is
+that corner, the centre key (`I_RETURN`: Enter, B) is the middle, and within 14 degrees of an axis it is nothing. A push is one
+pick until the stick is back under a third of its travel, or is rolled on to
+another corner. The digital scancodes stop there as they do for the orbit, by the
+scene and not by who has the view, so a camera shot does not bring the bindings
+back for its length. With `GamepadCameraAnalog` 0 the stick keeps its bindings
+and picks nothing. The mouse has no part in it.
 
 ## Live tuning (console cvars)
 
@@ -134,13 +146,14 @@ completes names.
 | `cam_stick_invert_x` / `cam_stick_invert` | invert right-stick orbit / elevation |
 | `cam_stick_analog` | analog right-stick camera in Auto cam (off = digital bindings) |
 | `cam_stick_max_x` / `cam_stick_max_y` | right-stick orbit / elevation speed ceiling (at sens 10) |
-| `pad_deadzone` | gamepad stick deadzone (SDL units) |
+| `pad_deadzone` | gamepad stick deadzone (SDL units), as low as 0 in play; a menu never uses less than about 10% |
 | `cam_mouse` / `cam_mouse_drag` | mouse camera enable / right-drag vs free orbit |
 | `mouse_confine` | keep the cursor in the window: 0 never, 1 fullscreen, 2 always |
 | `cam_mouse_x` / `cam_mouse_y` | mouse orbit / elevation sensitivity (1-10) |
 | `cam_mouse_invert_x` / `cam_mouse_invert` | invert mouse orbit / elevation |
 | `cam_mouse_div` | pixel-to-angle divisor |
 | `cam_smooth` | manual orbit lerp (1 = snap, higher = laggier) |
+| `cam_glide` | right stick only: % of the orbit speed kept per frame after letting go (0 = stop dead); a mouse orbit ends where the pointer put it |
 | `cam_recenter_delay` | frames before Auto cam re-centers after a manual pan |
 | `cam_recenter_drift` | re-center drift divisor (higher = gentler) |
 

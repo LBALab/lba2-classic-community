@@ -1,5 +1,8 @@
 #include "MENU_INPUT.H"
 
+#include "INPUT_BINDINGS.H"
+#include "JOYSTICK.H"
+
 #include <SYSTEM/KEYBOARD.H>
 #include <SYSTEM/KEYBOARD_KEYS.H>
 
@@ -19,11 +22,19 @@ U32 MenuInput_Capture(S32 isolated, U32 reservedKey) {
         for (S32 key = 0; key < 4; ++key)
             if (keys[direction][key] != reservedKey && CheckKey(keys[direction][key]))
                 sample |= 1u << direction;
+    if (Bindings_EastConfirms()) // as this poll was read, which a replay has to repeat
+        sample |= MENU_INPUT_EAST_CONFIRMS;
     return sample;
 }
 
 void MenuInput_SetReplaySample(S32 sample) {
     s_replaySample = sample;
+}
+
+S32 MenuInput_EastConfirms(void) {
+    if (s_replaySample >= 0)
+        return ((U32)s_replaySample & MENU_INPUT_EAST_CONFIRMS) != 0;
+    return Joystick_EastConfirms();
 }
 
 void MenuInput_Poll(S32 isolated) {

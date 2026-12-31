@@ -123,7 +123,7 @@ void ObjectInitAnim(T_OBJ_3D *obj, void *anim) {
         }
 
         U32 diff = obj->NbGroups - increasedToNbGroups;
-        U32 *nextOfsFrame = (U32 *)((U8 *)anim + (U64)obj->NextOfsFrame) + (increasedToNbGroups + 1) * 8;
+        U32 *nextOfsFrame = (U32 *)((U8 *)anim + (U64)obj->NextOfsFrame) + (increasedToNbGroups + 1) * 2;
         U32 count = diff << 1;
         for (int i = 0; i < count; i++) {
             bufferAnim[i] = nextOfsFrame[i];

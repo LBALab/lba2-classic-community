@@ -48,12 +48,28 @@ static void test_the_margins_follow_the_focal(void) {
     ASSERT_EQ_INT(120, ExtFov_Pixels(1, 80, 720));
 }
 
+/* A stroke is never thinner than the original's, and 1997's own at 480 lines or without the lock. */
+static void test_a_stroke_keeps_its_share_of_the_screen(void) {
+    ASSERT_EQ_INT(1, ExtFov_Stroke(0, 1, 1080));
+    ASSERT_EQ_INT(2, ExtFov_Stroke(0, 2, 1080));
+    ASSERT_EQ_INT(1, ExtFov_Stroke(1, 1, 480));
+    ASSERT_EQ_INT(2, ExtFov_Stroke(1, 2, 480));
+    ASSERT_EQ_INT(1, ExtFov_Stroke(1, 1, 200));
+    ASSERT_EQ_INT(2, ExtFov_Stroke(1, 1, 720));
+    ASSERT_EQ_INT(3, ExtFov_Stroke(1, 2, 720));
+    ASSERT_EQ_INT(2, ExtFov_Stroke(1, 1, 1080));
+    ASSERT_EQ_INT(5, ExtFov_Stroke(1, 2, 1080));
+    ASSERT_EQ_INT(5, ExtFov_Stroke(1, 1, 2160));
+    ASSERT_EQ_INT(9, ExtFov_Stroke(1, 2, 2160));
+}
+
 int main(void) {
     RUN_TEST(test_off_is_the_fixed_focal);
     RUN_TEST(test_on_at_the_base_height_is_the_original);
     RUN_TEST(test_the_focal_follows_the_height);
     RUN_TEST(test_the_near_clip_stays_put_under_the_lock);
     RUN_TEST(test_the_margins_follow_the_focal);
+    RUN_TEST(test_a_stroke_keeps_its_share_of_the_screen);
     TEST_SUMMARY();
     return test_failures != 0;
 }

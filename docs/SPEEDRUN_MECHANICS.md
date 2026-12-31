@@ -10,7 +10,8 @@ working tree; re-grep before relying on an exact one.
 **This doubles as a specification.** Every behaviour below is depended on by people, so it is
 regression surface. Several are original bugs, and the comments prove the 1997 team knew.
 [BIT_EXACTNESS.md](BIT_EXACTNESS.md) decides what may change in this port. For the movement
-techniques, sections 1 to 6, the answer is nothing: they stay as they are. A bug that is fixed even
+techniques, sections 1 to 6, the answer is nothing: they stay as they are, but for the running jump
+a scene change or a load loses (section 2), a retail fix with its own switch. A bug that is fixed even
 though runs use it, section 7, is fixed under a switch that gives it back: **Fix retail exploits**,
 in Options → Advanced options → More options. It is on by default. **Set it to No for a run**
 (`fix_exploits 0` in the console, `ExploitFixes: 0` in `lba2.cfg`), and the trick works as in the
@@ -110,6 +111,14 @@ Two consequences follow, and the second is the useful one:
   on frame rate. The window therefore moves relative to wall-clock as frame rate changes. This is
   the most likely explanation for jumps being picky on some setups and not others, and it means a
   run's movement tech is not portable across frame rates. See section 6.
+
+**A scene change and a load lose the foot.** Both put the walk back at the frame it was on through
+`InitAnim`, which clears the two flags. The original gives the plain jump until the walk reaches its
+next foot, up to 0.4 s into the new scene. A save does not hold the wind-up state below, which is set
+only on the walk's first frame, so in a run held through a load from the title, or from standing,
+every jump is the plain one until Twinsen stops. The plain jump goes 1919 units, the running one
+3063. **Fix retail bugs** keeps the running jump over both; `fix_running_jump 0`, or the row set to
+No, gives the original's.
 
 There is also a wind-up state. `Jumping = 1024` is set when a jump is being primed from a walk,
 and the low bits carry the variant:
@@ -288,6 +297,25 @@ the Save menu one in the Activision Windows build. The overflow itself is held b
 [tests/automation/test_exploit_magic_overflow.sh](../tests/automation/test_exploit_magic_overflow.sh),
 which reaches it with long frames, not with either method's timing.
 
+## 8. The strip between a stairway and the wall
+
+**What runners do.** Get between an indoor stairway and the wall beside it, at the stairway's top
+corner or by dropping onto it from the floor next to it. #818 links a clip of what it is used for.
+
+**Why it works.** Twinsen's box reaches 250 units to each side, just under half a brick. `DoCornerReajustTwinsen`
+([SOURCES/OBJECT.CPP](../SOURCES/OBJECT.CPP)) keeps each of its corners out of the walls by where the
+corner was before the step: one that was open is put back, one that was in a wall already is let be.
+Up on the floor beside the stairway there is no wall, so he can come onto the stairs with his middle
+closer than 250 units to the wall's face. From there on, those corners are in the wall before and
+after every step, and only the test of his middle, in `DoAnim`, still holds him.
+
+**What it is like in there.** That test slides him along a wall over empty cells only, and a
+stairway's cells are slopes. In the original he moves only when he faces almost flush along the wall:
+62 frames of walking up or down take him 777 units facing flush, 95 at 11 degrees off and 21 at 44.
+**Fix retail bugs** slides him along it, as he slides along the wall on the stairway's other side. The
+strip is got into the same way and leads to the same places. `fix_stair_wall 0`, or the row set to
+No, gives the original's.
+
 ## What is here that is not on the internet
 
 For anyone checking this against community knowledge rather than reading it fresh:
@@ -301,6 +329,7 @@ For anyone checking this against community knowledge rather than reading it fres
 | nothing | simultaneous opposite directions resolve first-listed-wins |
 | nothing | two behaviour keys in one frame resolve by list order |
 | the magic overflow, by the Holomap or by holding Escape | both are the clock left running, so one frame owes the whole wait; the Holomap only from the inventory, not from its key; staying longer lowers the result |
+| the strip beside a stairway, where he moves only facing flush | why the corners of his box no longer hold him there, and that the slide along a wall counts only empty cells |
 | the game behaves oddly at unusual frame rates | which parts are animation-driven and which are time-driven, and that the split predicts arcs and jump windows changing shape |
 
 ## Could the original behaviour be preserved alongside fixes?

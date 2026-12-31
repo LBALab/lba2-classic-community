@@ -53,7 +53,7 @@ retail CD.
 The first time you launch "@LBA2_PRODUCT_NAME@.app", a folder picker
 will open and ask you to point at your retail install — the folder
 that contains lba2.hqr (alongside music/, video/, vox/, etc., or
-under a Common/ or CommonClassic/ subfolder for Steam/GOG re-releases).
+under a Common/ subfolder for Steam/GOG re-releases).
 Your choice is remembered, so subsequent launches skip the picker.
 
 To re-pick later (e.g. switching between two installs), launch from

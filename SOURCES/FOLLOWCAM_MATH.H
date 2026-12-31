@@ -3,6 +3,8 @@
 
 #include <SYSTEM/ADELINE_TYPES.H>
 
+#include "FOLLOWCAM_CFG.H" /* the interior follow's anchors */
+
 /* The Auto camera's angle arithmetic, in one place and free of engine state.
  *
  * Angles are 4096 units to the turn. Two of the three functions here express a
@@ -94,6 +96,41 @@ static inline S32 FollowCamRotStep(S32 diff, S32 divisor, S32 minStep) {
     return step;
 }
 
+/* One update of the leash (cam_world_leash): how far the view turns, in angle
+ * units, for the hero's move of (dx, dz) at the end of a leash `length` world
+ * units long. (viewX, viewZ) is the way the camera looks, FOLLOW_CAM_LEASH_VIEW
+ * long.
+ *
+ * What is pulled on a leash turns toward the pull by the part of it that is across
+ * the leash, over the leash's length. A move straight away from the camera or
+ * straight at it turns nothing, one across turns the most, and the turn slows down
+ * as the view comes round: along a straight path it ends on the path and never
+ * past it, for any move of up to one and a half times the leash.
+ *
+ * Half of the move along the view counts into the length. That makes the turn the
+ * path's own rather than a sum of corners, so the same path ends on the same angle
+ * in however many updates it is walked.
+ *
+ * A step at a run is a unit or two, so it is worked out in thousandths and what
+ * does not make a whole unit is kept in `carry`. */
+#define FOLLOW_CAM_LEASH_VIEW 16384
+static inline S32 FollowCamLeashStep(S32 dx, S32 dz, S32 viewX, S32 viewZ, S32 length, S32 *carry) {
+    S64 along = (S64)dx * viewX + (S64)dz * viewZ;
+    S64 across = (S64)dx * viewZ - (S64)dz * viewX;
+    S64 want;
+    S32 step;
+
+    if (length < 1)
+        length = 1;
+
+    /* 651899 is a radian in thousandths of a unit. */
+    want = across * 651899 / ((S64)length * FOLLOW_CAM_LEASH_VIEW + along / 2) + *carry;
+    step = (S32)(want / 1000);
+    *carry = (S32)(want - (S64)step * 1000);
+
+    return step;
+}
+
 /* One frame of the INTERIOR follow: the view's tile, stepped toward the hero's.
  *
  * An interior's camera is the tile grid, not an angle (INTEXT.CPP's CameraCenter(0) positions the eye
@@ -159,9 +196,65 @@ static inline S32 FollowCamEasePan(S32 pan, S32 target, S32 divisor, S32 minStep
     return (pan + FollowCamRotStep(diff, divisor, minStep)) & 4095;
 }
 
-/* The same for a value that does not wrap (the pitch). */
+/* The same for a value that does not wrap (what the clearance adds to the pitch). */
 static inline S32 FollowCamEaseValue(S32 value, S32 target, S32 divisor, S32 minStep) {
     return value + FollowCamRotStep(target - value, divisor, minStep);
+}
+
+/* Integer square root, rounded down, one bit a turn: 32 turns whatever the value. */
+static inline S64 FollowCamSqrt(U64 v) {
+    U64 root = 0;
+    U64 bit = (U64)1 << 62;
+
+    while (bit > v)
+        bit >>= 2;
+    while (bit != 0) {
+        if (v >= root + bit) {
+            v -= root + bit;
+            root = (root >> 1) + bit;
+        } else {
+            root >>= 1;
+        }
+        bit >>= 2;
+    }
+    return (S64)root;
+}
+
+/* How much of a distance of `left` thousandths of a unit the eases below close in
+ * `dtMs` (above 0), and never more than all of it.
+ *
+ * Far off, a share of what is left. An exponential slows down for ever and never
+ * arrives, and one held to a slowest speed crawls at that speed and stops dead.
+ * So once it has come down to `brakePerSec` units a second, which is `tauMs` of
+ * that speed away, it brakes instead: it loses speed at an even rate and has none
+ * left on the target, two time constants later. Its speed over the last stretch is
+ * sqrt(brake * left / tau), the share's own where the one takes over from the
+ * other, so there is no kink in it.
+ *
+ * A move at an even rate of braking has an exact length for any `dtMs`: how far
+ * the speed it starts at would carry it, less brake * dt * dt / (4 * tau). Units a
+ * second are thousandths of a unit a millisecond. */
+static inline S64 FollowCamEaseLength(S64 left, S32 dtMs, S32 tauMs, S32 brakePerSec) {
+    S64 move;
+
+    if (tauMs < 1)
+        tauMs = 1;
+    if (brakePerSec < 1)
+        brakePerSec = 1;
+
+    if (left > (S64)brakePerSec * tauMs) {
+        move = left * 2 * dtMs / ((S64)tauMs * 2 + dtMs);
+    } else {
+        S64 reach = FollowCamSqrt((U64)(left * brakePerSec * dtMs * dtMs / tauMs));
+
+        if (reach >= left * 2)
+            return left; /* it stops within this update */
+        move = reach - (S64)brakePerSec * dtMs * dtMs / ((S64)tauMs * 4);
+    }
+    /* A unit a second at the least, so that rounding never leaves it short. */
+    if (move < dtMs)
+        move = dtMs;
+    return (move > left) ? left : move;
 }
 
 /* One update of an ease paced by the clock: how far to move toward a target
@@ -177,9 +270,8 @@ static inline S32 FollowCamEaseValue(S32 value, S32 target, S32 divisor, S32 min
  * The plain dt / tau runs a tenth fast at 20 frames a second and passes the
  * target on any frame longer than the time constant.
  *
- * `minPerSec` is the slowest the ease may go, in units a second. It does the job
- * the minimum step does above, where integer division would otherwise stop the
- * move short of its target.
+ * `brakePerSec` is the speed, in units a second, at which it turns from a share
+ * to braking to a stop (FollowCamEaseLength).
  *
  * The move is worked out in thousandths of a unit, and what does not make a
  * whole unit is kept in `carry` for the next update. Dropped instead, it is up
@@ -191,8 +283,8 @@ static inline S32 FollowCamEaseValue(S32 value, S32 target, S32 divisor, S32 min
  *
  * No time, no move: a `dtMs` of 0 is the update running twice on one reading of
  * the clock, or the first update after the clock was restarted. */
-static inline S32 FollowCamEaseStepMs(S32 diff, S32 dtMs, S32 tauMs, S32 minPerSec, S32 *carry) {
-    S64 want, least;
+static inline S32 FollowCamEaseStepMs(S32 diff, S32 dtMs, S32 tauMs, S32 brakePerSec, S32 *carry) {
+    S64 want;
     S32 step;
 
     if (diff == 0) {
@@ -201,21 +293,17 @@ static inline S32 FollowCamEaseStepMs(S32 diff, S32 dtMs, S32 tauMs, S32 minPerS
     }
     if (dtMs <= 0)
         return 0;
-    if (tauMs < 1)
-        tauMs = 1;
-    if (minPerSec < 1)
-        minPerSec = 1; /* with no floor at all a small enough move is no thousandths, for ever */
 
     /* What was carried belongs to a move in the direction it was carried in. */
     if ((diff > 0 && *carry < 0) || (diff < 0 && *carry > 0))
         *carry = 0;
 
-    want = (S64)diff * 1000 * 2 * dtMs / ((S64)tauMs * 2 + dtMs);
-    least = (S64)minPerSec * dtMs; /* units a second times milliseconds is thousandths of a unit */
-    if (diff > 0 && want < least)
-        want = least;
-    if (diff < 0 && want > -least)
-        want = -least;
+    /* What is carried has been taken off the distance already. */
+    want = (S64)diff * 1000 - *carry;
+    if (diff > 0)
+        want = FollowCamEaseLength(want, dtMs, tauMs, brakePerSec);
+    else
+        want = -FollowCamEaseLength(-want, dtMs, tauMs, brakePerSec);
 
     want += *carry;
     step = (S32)(want / 1000);
@@ -227,6 +315,27 @@ static inline S32 FollowCamEaseStepMs(S32 diff, S32 dtMs, S32 tauMs, S32 minPerS
     }
 
     return step;
+}
+
+/* The same ease for a distance with a direction: what is left along each axis, in
+ * thousandths of a unit, shrinks by one share taken of the length of the three
+ * together. Eased apart, an axis with less to go starts braking first and lands
+ * while the others are still on their way, and the last stretch runs along a
+ * world axis. As one, the way there is straight and all three arrive on the same
+ * update. Thousandths need no carry, since nothing is dropped. */
+static inline void FollowCamEaseVectorMs(S32 *x, S32 *y, S32 *z, S32 dtMs, S32 tauMs, S32 brakePerSec) {
+    S64 length, left;
+
+    if (dtMs <= 0)
+        return;
+    length = FollowCamSqrt((U64)((S64)*x * *x) + (U64)((S64)*y * *y) + (U64)((S64)*z * *z));
+    if (length == 0)
+        return;
+
+    left = length - FollowCamEaseLength(length, dtMs, tauMs, brakePerSec);
+    *x = (S32)(*x * left / length);
+    *y = (S32)(*y * left / length);
+    *z = (S32)(*z * left / length);
 }
 
 /* A blend `elapsedMs` into one `durMs` long: how far along it the view is, in
@@ -245,38 +354,84 @@ static inline S32 FollowCamBlendWeight(S32 elapsedMs, S32 durMs) {
     return (S32)(t * t * (3000 - 2 * t) / 1000000);
 }
 
+/* The arm's length at the pitch `alpha`, for a player's zoom of `dist` (cam_pitch_zoom).
+ * From `fullAlpha` up it is his zoom. Below, it comes in as the camera goes down to
+ * `lowAlpha`, where `lowPercent` of what his zoom has past `nearest` is left of it.
+ * Eased at both ends by the curve above, so a camera tilted through either neither
+ * starts nor stops with a jolt. The pitch and the zoom alone decide it: the same tilt
+ * comes to the same distance however it was reached. A zoom at `nearest` or closer is
+ * left as it is. */
+static inline S32 FollowCamPitchZoomDist(S32 dist, S32 alpha, S32 lowAlpha, S32 fullAlpha, S32 nearest, S32 lowPercent) {
+    S32 low;
+
+    if (dist <= nearest)
+        return dist;
+
+    low = nearest + (dist - nearest) * lowPercent / 100;
+    return low + (S32)((S64)(dist - low) * FollowCamBlendWeight(alpha - lowAlpha, fullAlpha - lowAlpha) / 1000);
+}
+
 /* How long the interior view takes to glide `panX`, `panY` pixels: long enough that it never moves
  * faster than `msPerPx` allows at the eased curve's middle, which is half again its average speed.
  * `floorMs` is the shortest glide (cam_shot_blend_ms; 0 or less is a cut, and stays one), and
  * `ceilMs` the longest, unless the floor is longer still. A fixed length moved a 340-pixel hand-over
  * at 14 pixels a frame, against the follow's 1 to 3 while he walks. */
 static inline S32 FollowCamIsoGlideMs(S32 panX, S32 panY, S32 floorMs, S32 msPerPx, S32 ceilMs) {
-    U64 sq = (U64)((S64)panX * panX + (S64)panY * panY);
-    U64 d = 0;
-    U64 bit = (U64)1 << 62;
     S64 ms;
 
     if (floorMs <= 0)
         return 0;
-    /* Integer square root, one bit a turn: 32 turns whatever the distance. */
-    while (bit > sq)
-        bit >>= 2;
-    while (bit != 0) {
-        if (sq >= d + bit) {
-            sq -= d + bit;
-            d = (d >> 1) + bit;
-        } else {
-            d >>= 1;
-        }
-        bit >>= 2;
-    }
 
-    ms = (S64)d * msPerPx;
+    ms = FollowCamSqrt((U64)((S64)panX * panX + (S64)panY * panY)) * msPerPx;
     if (ms > ceilMs)
         ms = ceilMs;
     if (ms < floorMs)
         ms = floorMs;
     return (S32)ms;
+}
+
+/* Where the hero stands with the interior follow looking toward a corner (cam_interior_look,
+ * FOLLOWCAM_CFG.H), which is on the other side: ten-thousandths of the picture's width and of its height
+ * off its middle, right and down positive. */
+static inline S32 FollowCamLookShareX(S32 look) {
+    if (look == FOLLOW_CAM_LOOK_TOP_LEFT || look == FOLLOW_CAM_LOOK_BOTTOM_LEFT)
+        return FOLLOW_CAM_LOOK_SIDE;
+    if (look == FOLLOW_CAM_LOOK_TOP_RIGHT || look == FOLLOW_CAM_LOOK_BOTTOM_RIGHT)
+        return -FOLLOW_CAM_LOOK_SIDE;
+    return 0;
+}
+
+static inline S32 FollowCamLookShareY(S32 look) {
+    if (look == FOLLOW_CAM_LOOK_TOP_LEFT || look == FOLLOW_CAM_LOOK_TOP_RIGHT)
+        return FOLLOW_CAM_LOOK_DOWN;
+    if (look == FOLLOW_CAM_LOOK_BOTTOM_LEFT || look == FOLLOW_CAM_LOOK_BOTTOM_RIGHT)
+        return -FOLLOW_CAM_LOOK_UP;
+    return 0;
+}
+
+/* The same in pixels, of a picture `size` wide or high. */
+static inline S32 FollowCamLookPx(S32 share, S32 size) {
+    return (S32)((S64)share * size / 10000);
+}
+
+/* The corner the right stick is pushed to (`x` right, `y` down), or 0 for a push that is not far enough,
+ * or that is within 14 degrees of straight up, down or sideways and so nearer to no corner. */
+static inline S32 FollowCamLookStickCorner(S32 x, S32 y) {
+    S64 ax = x < 0 ? -(S64)x : x;
+    S64 ay = y < 0 ? -(S64)y : y;
+
+    if (ax * ax + ay * ay < (S64)FOLLOW_CAM_LOOK_STICK_PUSH * FOLLOW_CAM_LOOK_STICK_PUSH)
+        return 0;
+    if (4 * ax < ay || 4 * ay < ax)
+        return 0;
+    if (y < 0)
+        return x < 0 ? FOLLOW_CAM_LOOK_TOP_LEFT : FOLLOW_CAM_LOOK_TOP_RIGHT;
+    return x < 0 ? FOLLOW_CAM_LOOK_BOTTOM_LEFT : FOLLOW_CAM_LOOK_BOTTOM_RIGHT;
+}
+
+/* Whether the stick has been let go, so that the next push is a new one. */
+static inline S32 FollowCamLookStickLetGo(S32 x, S32 y) {
+    return (S64)x * x + (S64)y * y < (S64)FOLLOW_CAM_LOOK_STICK_LET_GO * FOLLOW_CAM_LOOK_STICK_LET_GO;
 }
 
 /* `weight` thousandths of the way from `from` to `to`. */
@@ -287,6 +442,38 @@ static inline S32 FollowCamBlendValue(S32 from, S32 to, S32 weight) {
 /* The same for an angle, the shortest way round. */
 static inline S32 FollowCamBlendAngle(S32 from, S32 to, S32 weight) {
     return (from + (S32)((S64)FollowCamAngleDiff(to & 4095, from & 4095) * weight / 1000)) & 4095;
+}
+
+/* What a blend adds to the pitch on its way, `weight` thousandths along it, for
+ * a rise of `rise`: nothing at either end, all of it in the middle. */
+static inline S32 FollowCamBlendRiseAt(S32 rise, S32 weight) {
+    return (S32)((S64)rise * 4 * weight * (1000 - weight) / 1000000);
+}
+
+/* The rise that adds at least `need` at `weight`. 0 at the ends, where no rise
+ * adds anything. */
+static inline S32 FollowCamBlendRiseFor(S32 need, S32 weight) {
+    S64 share = (S64)4 * weight * (1000 - weight);
+
+    if (need <= 0 || share <= 0)
+        return 0;
+    return (S32)(((S64)need * 1000000 + share - 1) / share);
+}
+
+/* How far a blend that started at `from` has to turn to reach `to`, for a `to`
+ * that keeps moving. The shortest way round at first, with `turned` 0; from then
+ * on the side it has taken, `turned` being what this last came to. Half a turn
+ * from the start the shortest way changes sides, and a view part of the way there
+ * would jump by that part of a whole turn: with the camera in front of the hero,
+ * his slightest turn is enough. */
+static inline S32 FollowCamBlendTurn(S32 from, S32 to, S32 turned) {
+    S32 d = FollowCamAngleDiff(to & 4095, from & 4095);
+
+    while (d - turned > 2048)
+        d -= 4096;
+    while (d - turned < -2048)
+        d += 4096;
+    return d;
 }
 
 #endif /* FOLLOWCAM_MATH_H */
