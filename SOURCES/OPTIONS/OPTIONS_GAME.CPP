@@ -1,8 +1,6 @@
-// lba2cc's answers to the game door (OPTIONS_GAME.H) and to the doors whose pages have not come
-// over yet: Keys and buttons (OPTIONS_BINDINGS.H, the menu plan's M6) and What's new
-// (OPTIONS_WHATSNEW.H, M5). The loop names those, so they are answered; none of their pages is
-// reachable here but Keys and buttons' stand-in, which the run loop closes before it is drawn,
-// and each answer gives way to the real one in the step that brings its page.
+// lba2cc's answers to the game door (OPTIONS_GAME.H) and to the one whose page has not come over
+// yet, What's new (OPTIONS_WHATSNEW.H, the menu plan's M5): the loop names it, so it is answered,
+// and the answer gives way to the real one in the step that brings its page.
 //
 // The game door notes what the player chose and does nothing else: the menu closes, and
 // MainGameMenu carries the choice out, as it does for today's menu (Options_RunGameMenu). So
@@ -10,7 +8,6 @@
 // Game_Playing() or Game_QuitShown() says so. The saves are SAVELIST.H's, read as Load game or
 // Save game opens. A save alone is made here and now, while the menu is up.
 #include "OPTIONS_ANSWER.H"
-#include "OPTIONS_BINDINGS.H"
 #include "OPTIONS_GAME.H"
 #include "OPTIONS_HOST.H"
 #include "OPTIONS_INTERNAL.H"
@@ -165,54 +162,6 @@ GameSpot Game_CurrentSpot() { return MakeSpot(SPOT_CURRENT, 0); }
 GameSpot Game_SaveSpot(int save) { return MakeSpot(SPOT_SAVE, save); }
 void Game_UnderMenu(bool inGame) { (void)inGame; }
 void Game_UnderOptions() {}
-
-// Keys and buttons: no page yet. Its row opens a page the run loop (OPTIONS_RUN.CPP) takes as
-// today's Controller page and closes again before it is drawn; its Return row is kept so the
-// cursor has a row while it is open, and it says nothing, so the row's help is still there,
-// whole, when the Controller page comes back. The menu's own keys are the host's
-// (OPTIONS_HOST.CPP); a game action never opens a page from inside the menu.
-static const Row kKeysRows[] = {{R_RETURN, HQR(26), 0, NO_TEXT, NULL, NULL, NO_TEXT}};
-static void KeysSay() {}
-static const PageHooks kKeysHooks = {NULL, NULL, KeysSay, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL};
-void MenuBindings_Pages(Page *pages) {
-    const Page keys = {LABEL(MENU_LABEL_KEYS_BUTTONS), kKeysRows, 1, &kKeysHooks, true};
-    pages[P_KEYS] = keys;
-}
-bool MenuBindings_ActionPressed(const char *action) {
-    (void)action;
-    return false;
-}
-int MenuBindings_LegendPadFamily() { return Host_LastInputWasPad() ? 1 : 0; }
-
-// After a pad press, the legend names the pad's buttons for the menu's fixed keys (A Enter,
-// B Esc, X Del, Back Tab, Y Space), as the host maps them.
-static const char *PadName(const char *key) {
-    if (!Host_LastInputWasPad())
-        return key;
-    static const char *const kFixed[][2] = {{"Enter", "A"}, {"Esc", "B"}, {"Del", "X"}, {"Tab", "Back"}, {"Space", "Y"}};
-    for (size_t i = 0; i < sizeof kFixed / sizeof kFixed[0]; i++)
-        if (!strcmp(key, kFixed[i][0]))
-            return kFixed[i][1];
-    return key;
-}
-
-// A key of several keys is named one at a time into one buffer, however many it joins.
-const char *MenuBindings_LegendKey(const char *key) {
-    if (!strchr(key, CHIP_AND[0]))
-        return PadName(key);
-    static char joined[48];
-    joined[0] = 0;
-    for (const char *part = key;;) {
-        const char *and_ = strchr(part, CHIP_AND[0]);
-        char one[24];
-        snprintf(one, sizeof one, "%.*s", and_ ? (int)(and_ - part) : (int)strlen(part), part);
-        strncat(joined, PadName(one), sizeof joined - strlen(joined) - 1);
-        if (!and_)
-            return joined;
-        strncat(joined, CHIP_AND, sizeof joined - strlen(joined) - 1);
-        part = and_ + 1;
-    }
-}
 
 // What's new: nothing is new until the menu can say what moved (the plan's S5 and M5).
 void WhatsNew_Pages(Page *pages) { (void)pages; }

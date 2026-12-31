@@ -876,7 +876,7 @@ S32 Filler_TextureFlatZBuf(U32 nbLines, U32 fillCurXMin, U32 fillCurXMax) {
 
                 U8 carry = (zDec > (0xFFFFFFFF - POLYTEXT_DecZBuf));
                 zDec += POLYTEXT_DecZBuf;
-                U8 carry2 = (decU_intZ > (0xFFFFFFFF - POLYTEXT_DecMapUIntZBuf - carry));
+                U8 carry2 = ((U64)decU_intZ + (U64)POLYTEXT_DecMapUIntZBuf + carry) > 0xFFFFFFFF;
                 decU_intZ += POLYTEXT_DecMapUIntZBuf + carry;
 
                 offset++;
@@ -989,7 +989,7 @@ S32 Filler_TextureFlatChromaKeyZBuf(U32 nbLines, U32 fillCurXMin, U32 fillCurXMa
 
                 U8 carry = (zDec > (0xFFFFFFFF - POLYTEXT_DecZBuf));
                 zDec += POLYTEXT_DecZBuf;
-                U8 carry2 = (decU_intZ > (0xFFFFFFFF - POLYTEXT_DecMapUIntZBuf - carry));
+                U8 carry2 = ((U64)decU_intZ + (U64)POLYTEXT_DecMapUIntZBuf + carry) > 0xFFFFFFFF;
                 decU_intZ += POLYTEXT_DecMapUIntZBuf + carry;
 
                 offset++;
@@ -1120,7 +1120,7 @@ S32 Filler_TextureFogZBuf(U32 nbLines, U32 fillCurXMin, U32 fillCurXMax) {
 
                 U8 carry = (decZ > (0xFFFFFFFF - POLYTEXT_DecZBuf));
                 decZ += POLYTEXT_DecZBuf;
-                U8 carry2 = (decU_intZ > (0xFFFFFFFF - POLYTEXT_DecMapUIntZBuf - carry));
+                U8 carry2 = ((U64)decU_intZ + (U64)POLYTEXT_DecMapUIntZBuf + carry) > 0xFFFFFFFF;
                 decU_intZ += POLYTEXT_DecMapUIntZBuf + carry;
                 mapIndex = (mapIndex & 0xFFFFFF00) | (((POLYTEXT_IntMapU & 0xFF) + (mapIndex & 0xFF) + carry2) & 0xFF);
 
@@ -1259,7 +1259,7 @@ S32 Filler_TextureChromaKeyFogZBuf(U32 nbLines, U32 fillCurXMin, U32 fillCurXMax
 
                 U8 carry = (decZ > (0xFFFFFFFF - POLYTEXT_DecZBuf));
                 decZ += POLYTEXT_DecZBuf;
-                U8 carry2 = (decU_intZ > (0xFFFFFFFF - POLYTEXT_DecMapUIntZBuf - carry));
+                U8 carry2 = ((U64)decU_intZ + (U64)POLYTEXT_DecMapUIntZBuf + carry) > 0xFFFFFFFF;
                 decU_intZ += POLYTEXT_DecMapUIntZBuf + carry;
 
                 offset++;
@@ -1579,7 +1579,7 @@ S32 Filler_TextureFlatNZW(U32 nbLines, U32 fillCurXMin, U32 fillCurXMax) {
 
                 U8 carry = (zDec > (0xFFFFFFFF - POLYTEXT_DecZBuf));
                 zDec += POLYTEXT_DecZBuf;
-                U8 carry2 = (decU_intZ > (0xFFFFFFFF - POLYTEXT_DecMapUIntZBuf - carry));
+                U8 carry2 = ((U64)decU_intZ + (U64)POLYTEXT_DecMapUIntZBuf + carry) > 0xFFFFFFFF;
                 decU_intZ += POLYTEXT_DecMapUIntZBuf + carry;
 
                 offset++;
@@ -1684,7 +1684,7 @@ S32 Filler_TextureFlatChromaKeyNZW(U32 nbLines, U32 fillCurXMin, U32 fillCurXMax
 
                 U8 carry = (zDec > (0xFFFFFFFF - POLYTEXT_DecZBuf));
                 zDec += POLYTEXT_DecZBuf;
-                U8 carry2 = (decU_intZ > (0xFFFFFFFF - POLYTEXT_DecMapUIntZBuf - carry));
+                U8 carry2 = ((U64)decU_intZ + (U64)POLYTEXT_DecMapUIntZBuf + carry) > 0xFFFFFFFF;
                 decU_intZ += POLYTEXT_DecMapUIntZBuf + carry;
 
                 offset++;
@@ -1788,7 +1788,7 @@ S32 Filler_TextureFogNZW(U32 nbLines, U32 fillCurXMin, U32 fillCurXMax) {
 
                 U8 carry = (decZ > (0xFFFFFFFF - POLYTEXT_DecZBuf));
                 decZ += POLYTEXT_DecZBuf;
-                U8 carry2 = (decU_intZ > (0xFFFFFFFF - POLYTEXT_DecMapUIntZBuf - carry));
+                U8 carry2 = ((U64)decU_intZ + (U64)POLYTEXT_DecMapUIntZBuf + carry) > 0xFFFFFFFF;
                 decU_intZ += POLYTEXT_DecMapUIntZBuf + carry;
                 mapIndex = (mapIndex & 0xFFFFFF00) | (((POLYTEXT_IntMapU & 0xFF) + (mapIndex & 0xFF) + carry2) & 0xFF);
 
@@ -1892,7 +1892,7 @@ S32 Filler_TextureChromaKeyFogNZW(U32 nbLines, U32 fillCurXMin, U32 fillCurXMax)
 
                 U8 carry = (decZ > (0xFFFFFFFF - POLYTEXT_DecZBuf));
                 decZ += POLYTEXT_DecZBuf;
-                U8 carry2 = (decU_intZ > (0xFFFFFFFF - POLYTEXT_DecMapUIntZBuf - carry));
+                U8 carry2 = ((U64)decU_intZ + (U64)POLYTEXT_DecMapUIntZBuf + carry) > 0xFFFFFFFF;
                 decU_intZ += POLYTEXT_DecMapUIntZBuf + carry;
 
                 offset++;

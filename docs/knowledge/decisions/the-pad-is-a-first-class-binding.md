@@ -34,7 +34,7 @@ The pad's bindings were once applied as a bolt-on: after `GetInput` had rebuilt 
 
 # Decision
 
-Fold `GamepadKeys` into the table `InitInput` builds beside `DefKeys`, so the funnel rebuilds `Input` from both and the latch applies to both; the host test drives the funnel with a pad binding and asserts it is masked like a key. For the raw path, `MyGetInput` sets `MyKey` to the pad's first newly pressed scancode when no keyboard key is down, so intro skips, `WaitInput` and menu prompts respond to a pad without touching each site; pad scancodes start at 1024 and cannot collide with a keyboard comparison. For the credits the bar is higher by the maintainer's choice: keyboard means any key, as it always did, and pad means a deliberate button only, through `JoystickButtonPressed`, which excludes the eight stick directions and the two triggers, because a stick resting past its deadzone or a trigger on a lap would end the credits by accident.[^input-cpp][^credits][^joystick]
+Fold `GamepadKeys` into the table `InitInput` builds beside `DefKeys`, so the funnel rebuilds `Input` from both and the latch applies to both; the host test drives the funnel with a pad binding and asserts it is masked like a key. For the raw path, `MyGetInput` sets `MyKey` to the pad's first newly pressed scancode when no keyboard key is down, so intro skips, `WaitInput` and menu prompts respond to a pad without touching each site; pad scancodes start at 1024 and cannot collide with a keyboard comparison. A stick or a trigger within a tenth of its centre is at rest for this whatever the player's own deadzone, which goes down to 0: drift is nobody pressing a key. For the credits the bar is higher by the maintainer's choice: keyboard means any key, as it always did, and pad means a deliberate button only, through `JoystickButtonPressed`, which excludes the eight stick directions and the two triggers, because a stick resting past its deadzone or a trigger on a lap would end the credits by accident.[^input-cpp][^credits][^joystick]
 
 # Non-goals
 
@@ -45,6 +45,6 @@ Fold `GamepadKeys` into the table `InitInput` builds beside `DefKeys`, so the fu
 [^funnel-test]: [tests/input_funnel/test_input_funnel.cpp](../../../tests/input_funnel/test_input_funnel.cpp), the file comment.
 [^input-cpp]: [SOURCES/INPUT.CPP](../../../SOURCES/INPUT.CPP), `MyGetInput`, the comment above the `GetJoys` call and the one above the `JoystickFirstPressedScancode` fallback.
 [^credits]: [SOURCES/CREDITS.CPP](../../../SOURCES/CREDITS.CPP), the comment above the `JoystickButtonPressed` test in the credits loop.
-[^joystick]: [SOURCES/JOYSTICK.CPP](../../../SOURCES/JOYSTICK.CPP), `JoystickFirstPressedScancode` and `JoystickButtonPressed`.
+[^joystick]: [SOURCES/JOYSTICK.CPP](../../../SOURCES/JOYSTICK.CPP), `JoystickFirstPressedScancode` and `JoystickButtonPressed`; `MENU_DEADZONE` is the tenth.
 [^pr-bindings]: Pull request 346 on origin.
 [^pr-credits]: Pull request 367 on origin.

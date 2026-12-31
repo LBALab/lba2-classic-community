@@ -287,7 +287,7 @@ ctl_recovery() { # <name>
     mkdir -p "$LBA2_USER_DIR"
     ctl_headless --load "$CAM_SAVE" --fixed-dt 16 \
         --exec "cube 90" \
-        --exec-at 15 "camtrace 1; cam_follow 1; cam_hold_angle 1; $CAM_PLAIN; cam_zone_return 1" \
+        --exec-at 15 "camtrace 1; cam_follow 1; cam_hold_angle 1; $CAM_PLAIN; fix_near_scenery 0; cam_zone_return 1" \
         --exec-at 20 "teleport $NEUTRAL" \
         --exec-at 100 "camnudge 0 5 6" \
         --exec-at 150 "teleport $LATCH" \

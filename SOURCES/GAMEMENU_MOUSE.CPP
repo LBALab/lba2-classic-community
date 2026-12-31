@@ -1,6 +1,7 @@
 #include "GAMEMENU_MOUSE.H"
 
 #include "C_EXTERN.H"
+#include "UI_CANVAS.H"
 #include "UI_LAYOUT.H" /* UI_CENTER_X, UI_VCENTER_OFS */
 
 #include <SYSTEM/MOUSE.H>
@@ -86,17 +87,25 @@ S32 GameMenuHitTestRow(const U16 *ptrmenu, U32 mx, U32 my, const U16 *gameMainMe
     S32 ycenter = ptrmenu[2];
     S32 y;
     S32 n;
-    S32 x0 = GM_MENU_XMID - GM_MENU_HALF_WIDTH;
-    S32 x1 = GM_MENU_XMID + GM_MENU_HALF_WIDTH;
+    // A question's choices, when they grow with the screen, are on the UI's canvas.
+    const S32 scaled = GameMenu_Scaled(ptrmenu);
+    const S32 xmid = scaled ? UiRoom_W() / 2 : GM_MENU_XMID;
+    const S32 vofs = scaled ? UiCanvasOriginY(UiRoom_H()) : UI_VCENTER_OFS;
+    S32 x0 = xmid - GM_MENU_HALF_WIDTH;
+    S32 x1 = xmid + GM_MENU_HALF_WIDTH;
+    S32 px = (S32)mx, py = (S32)my;
+
+    if (scaled)
+        Canvas_FromScreen(&px, &py);
 
     if (nb <= 0)
         return -1;
 
     // Y must track DrawGameMenu's UI_VCENTER_OFS float (both branches); no-op at 480.
     if (ycenter == 0)
-        y = GM_HAUTEUR_STANDARD / 2 + 10 + UI_VCENTER_OFS;
+        y = GM_HAUTEUR_STANDARD / 2 + 10 + vofs;
     else
-        y = ycenter + UI_VCENTER_OFS - (GM_HAUTEUR_STANDARD * nb + (nb - 1) * GM_MENU_SPACE) / 2;
+        y = ycenter + vofs - (GM_HAUTEUR_STANDARD * nb + (nb - 1) * GM_MENU_SPACE) / 2;
 
     for (n = 0; n < nb; n++) {
         S32 num = ptrmenu[4 + n * 2 + 1];
@@ -113,7 +122,7 @@ S32 GameMenuHitTestRow(const U16 *ptrmenu, U32 mx, U32 my, const U16 *gameMainMe
         {
             S32 y0 = y - GM_HAUTEUR_STANDARD / 2;
             S32 y1 = y + GM_HAUTEUR_STANDARD / 2;
-            if ((S32)mx >= x0 && (S32)mx <= x1 && (S32)my >= y0 && (S32)my <= y1)
+            if (px >= x0 && px <= x1 && py >= y0 && py <= y1)
                 return n;
         }
         y += GM_HAUTEUR_STANDARD + GM_MENU_SPACE;

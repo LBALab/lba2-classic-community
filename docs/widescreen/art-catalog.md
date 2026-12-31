@@ -44,15 +44,15 @@ appear in retail data but no live code path references them.
 | 2  | `PCR_BUMPER`     | bumper     | "LBA2" bumper card                                       | Boot splash ([GAMEMENU.CPP:4463, 4551, 4581](../../SOURCES/GAMEMENU.CPP)) |
 | 4  | `PCR_MENU`       | menu       | Cloudy-sky main-menu background                          | Main menu + save thumbnails ([GAMEMENU.CPP:2375, 2486, 3444, 4133](../../SOURCES/GAMEMENU.CPP)) |
 | 6  | `PCR_ARDOISE`    | ardoise    | Slate (wooden-framed chalkboard, grid)                   | Slate dialog backdrop ([INVENT.CPP:2147](../../SOURCES/INVENT.CPP)) |
-| 8  | `PCR_PEGOUT`     | pegout     | Sewer map — paper-on-wood ("Petit Égouts")               | Orphan in current code; loadable by script |
+| 8  | `PCR_PEGOUT`     | pegout     | Sewer map — paper-on-wood ("Petit Égouts")               | Script: cube 9 |
 | 10 | `PCR_AEGOUT`     | aegout     | Sewer map — black slate grid ("Agrandi Égouts")          | Slate inventory ([INVENT.CPP:2120-2159](../../SOURCES/INVENT.CPP) via `ListArdoise`) |
-| 12 | `PCR_PLABYRT`    | plabyrt    | Labyrinth map — paper                                    | Orphan |
+| 12 | `PCR_PLABYRT`    | plabyrt    | Labyrinth map — paper                                    | Script: cube 44 |
 | 14 | `PCR_ALABYRT`    | alabyrt    | Labyrinth map — slate                                    | Slate inventory |
-| 16 | `PCR_PLUNE`      | plune      | Moon map — paper                                         | Orphan |
+| 16 | `PCR_PLUNE`      | plune      | Moon map — paper                                         | Script: cube 31 |
 | 18 | `PCR_ALUNE`      | alune      | Moon map — slate                                         | Slate inventory |
-| 20 | `PCR_HACIENDA`   | hacienda   | Hacienda cliff-cove view (framed circular)               | Orphan in current code (named, no caller) |
-| 22 | `PCR_VUPHARE`    | vuphare    | Lighthouse establishing shot (framed)                    | Orphan in current code (named, no caller) |
-| 24 | `PCR_VUPHARE2`   | vuphare2   | Lighthouse, porthole-vignette second take                | Orphan |
+| 20 | `PCR_HACIENDA`   | hacienda   | Hacienda cliff-cove view (framed circular)               | Script: cube 72, and its demo copy 204 |
+| 22 | `PCR_VUPHARE`    | vuphare    | Lighthouse establishing shot (framed)                    | Script: cube 48 |
+| 24 | `PCR_VUPHARE2`   | vuphare2   | Lighthouse, porthole-vignette second take                | Script: cube 48 |
 | 26 | —                | unnamed    | Planet + comet through space (cinematic still)           | Script-driven cinematic |
 | 28 | —                | unnamed    | Dr Funfrock & lieutenants in lab interior                | Script-driven cinematic |
 | 30 | —                | unnamed    | Picnic with friends + alien hand (cinematic still)       | Script-driven cinematic |
@@ -61,19 +61,19 @@ appear in retail data but no live code path references them.
 | 36 | —                | unnamed    | Celestial diagram — planet sliced into labelled sectors  | Script-driven cinematic |
 | 38 | —                | unnamed    | Mona-Lisa pastiche portrait (gallery)                    | Script-driven cinematic |
 | 40 | —                | unnamed    | Volcano world — paper-style top-down                     | Script-driven cinematic |
-| 42 | —                | unnamed    | Volcano world — black slate-grid top-down                | Script-driven cinematic |
+| 42 | —                | unnamed    | Volcano world — black slate-grid top-down                | Slate inventory, noted by the script of cube 139 |
 | 44 | —                | unnamed    | Hand turning album page in front of bald guard           | Script-driven cinematic |
 | 46 | —                | unnamed    | Bicorn-hatted bust on classical plinth                   | Script-driven cinematic |
 | 48 | —                | unnamed    | Three soldier-musicians on parade                        | Script-driven cinematic |
 | 50 | —                | unnamed    | Slaves in checkered prison cell (top-down)               | Script-driven cinematic |
 | 52 | —                | unnamed    | Twinsen vs dragon, fire breath                           | Script-driven cinematic |
-| 54 | —                | unnamed    | Temple/forum with red sky and dragon silhouette          | Script-driven cinematic |
+| 54 | —                | unnamed    | Temple/forum with red sky and dragon silhouette          | Orphan: no shipped script shows it |
 | 56 | —                | unnamed    | Twinsen's spaceship approaching pink-cloud volcano world | Script-driven cinematic |
 | 58 | —                | unnamed    | Coin/marble explosion celebration                        | Script-driven cinematic |
 | 60 | `PCR_CDROM`      | cdrom      | "Insert CD" plate                                        | Disc-check fallback ([MESSAGE.CPP:592](../../SOURCES/MESSAGE.CPP), [PERSO.CPP:2432](../../SOURCES/PERSO.CPP), [CONFIG.CPP:1444](../../SOURCES/CONFIG.CPP)) |
 | 62 | —                | unnamed    | Glowing Sendell-baby figure inside dark orb              | Script-driven cinematic |
 | 64 | —                | unnamed    | Twinsen's house — paper architectural sketch             | Script-driven cinematic |
-| 66 | —                | unnamed    | Twinsen's house — slate-grid blueprint                   | Script-driven cinematic |
+| 66 | —                | unnamed    | Twinsen's house — slate-grid blueprint                   | Slate inventory, noted by the script of cube 148 |
 | 68 | —                | unnamed    | Twinsen close-up with medallion, cloudy backdrop         | Script-driven cinematic |
 | 70 | —                | unnamed    | Sendell-form glowing Twinsen, ocean horizon              | Script-driven cinematic |
 | 72 | `PCR_ACTIVISION` | activision | Activision distributor bumper                            | Boot splash, US version ([GAMEMENU.CPP:4443](../../SOURCES/GAMEMENU.CPP)) |
@@ -86,9 +86,8 @@ appear in retail data but no live code path references them.
 of the same scene. The slate-grid versions get loaded into the in-game slate
 inventory via `ListArdoise[]` ([INVENT.CPP:530-532](../../SOURCES/INVENT.CPP)
 seeds the default 5/7/9 → entries 10/14/18 = AEGOUT/ALABYRT/ALUNE). The paper
-versions are orphans in the current code path — no live caller, though they
-remain reachable from `GERELIFE.CPP`'s cinematic script opcode. Likely
-historical artwork or kept for a cut feature.
+versions are what the player sees on finding the map: the scene's script shows
+the paper map with `LM_PCX` and notes the slate one with `LM_MEMO_ARDOISE`.
 
 **Porthole-vignette frame.** Several cinematic stills (24, 32, possibly 22)
 share the same circular vignette frame, baked into each bitmap rather than

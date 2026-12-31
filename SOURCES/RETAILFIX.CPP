@@ -4,7 +4,7 @@
 /* See RETAILFIX.H. */
 
 S32 RetailFixes = RETAIL_FIXES_YES;
-static S32 RetailFixOn[RETAIL_FIX_COUNT] = {1, 1, 1, 1, 1, 1, 1};
+static S32 RetailFixOn[RETAIL_FIX_COUNT] = {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1};
 
 static void RetailFix_FixChanged(S32 value);
 
@@ -69,6 +69,43 @@ static const T_SETTING RetailFixSettings[] = {
     {"RetailFixBazaarHolomap", NULL, "fix_bazaar_holomap", &RetailFixOn[RETAIL_FIX_BAZAAR_HOLOMAP], SETTING_TRUTHY,
      1, 0, 1, NULL, NULL, RetailFix_FixChanged, NULL,
      "Retail fix: the holomap bought at the Desert bazaar can't be used, and is for sale again on the next visit",
+     SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
+    /* The 1997 near clip leaves out every polygon of the ground and the scenery with
+       a corner nearer than CLIP_NEAR, and paints black where that took the ground
+       (NEARSCENERY.H). Recorded: rain splashes test the depths it draws and draw
+       from the shared random stream. Added after the header carried every row. */
+    {"RetailFixNearScenery", NULL, "fix_near_scenery", &RetailFixOn[RETAIL_FIX_NEAR_SCENERY], SETTING_TRUTHY,
+     1, 0, 1, NULL, NULL, RetailFix_FixChanged, NULL,
+     "Retail fix: outdoor walls and ground close to the camera go missing or turn black",
+     SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
+    /* #498. Putting a scene's objects back, from a clover leaf's snapshot, a save or a
+       kept scene, drops the rest of the animation frame each object is in
+       (KeepObjectFrame, OBJECT.CPP). Added after the header carried every row. */
+    {"RetailFixFlightHeight", NULL, "fix_flight_height", &RetailFixOn[RETAIL_FIX_FLIGHT_HEIGHT], SETTING_TRUTHY,
+     1, 0, 1, NULL, NULL, RetailFix_FixChanged, NULL,
+     "Retail fix: a clover leaf used up, or a load, moves the height bats and other flying creatures fly at",
+     SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
+    /* #746. A scene change and a load start Twinsen's run again at the frame it
+       was on, and InitAnim (OBJECT.CPP) clears the foot a running jump takes off
+       from. Added after the header carried every row. */
+    {"RetailFixRunningJump", NULL, "fix_running_jump", &RetailFixOn[RETAIL_FIX_RUNNING_JUMP], SETTING_TRUTHY,
+     1, 0, 1, NULL, NULL, RetailFix_FixChanged, NULL,
+     "Retail fix: a Sporty run into another scene, or in a loaded save, gives the jump from a stand",
+     SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
+    /* #818. DoAnim (OBJECT.CPP) slides along a wall only over empty cells, and a
+       stairway's cells are slopes, so where his feet reach the wall itself Twinsen
+       is held in place. Added after the header carried every row. */
+    {"RetailFixStairWall", NULL, "fix_stair_wall", &RetailFixOn[RETAIL_FIX_STAIR_WALL], SETTING_TRUTHY,
+     1, 0, 1, NULL, NULL, RetailFix_FixChanged, NULL,
+     "Retail fix: between an indoor stairway and the wall, Twinsen gets stuck unless he faces along the wall",
+     SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
+    /* #745. DoAnimExt (EXTFUNC.CPP) lets a step into a decor box at its corner,
+       and refuses one that meets a third box, or that leaves one square of ground
+       for the next along an edge of forbidden ground. Added after the header
+       carried every row. */
+    {"RetailFixOutdoorCorner", NULL, "fix_outdoor_corner", &RetailFixOn[RETAIL_FIX_OUTDOOR_CORNER], SETTING_TRUTHY,
+     1, 0, 1, NULL, NULL, RetailFix_FixChanged, NULL,
+     "Retail fix: outdoors, Twinsen catches on the corners of walls, cliffs and decor instead of sliding past",
      SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
     {"RetailFixes", NULL, "fix_retail", &RetailFixes, SETTING_OR_DEFAULT, RETAIL_FIXES_YES, RETAIL_FIXES_NO,
      RETAIL_FIXES_CUSTOM, NULL, NULL, NULL, NULL,

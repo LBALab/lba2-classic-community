@@ -79,8 +79,8 @@ separate source's job, not an external file.
    filesystem WAV and the filesystem OGG fallback miss, `PlayWavFromImage` reads the file's bytes via
    `DiscImage_OpenRead`/`Read` and decodes the WAV from memory (`SDL_LoadWAV_IO` over
    `SDL_IOFromConstMem`). The WAV/OGG resolution order already exists; this only adds the image as a
-   final source. Covers LBA2-GOG's in-BIN `JADPCM*`/`TADPCM*` music, which are IMA-ADPCM WAV that
-   SDL decodes. In-BIN OGG is not needed for LBA2-GOG (its `LBA2.OGG` is an external file) and the
+   final source. Covers LBA2-GOG's in-BIN `JADPCM*`/`TADPCM*` music, which are WAV that SDL decodes,
+   IMA ADPCM but for `JADPCM12`, which is PCM. In-BIN OGG is not needed for LBA2-GOG (its `LBA2.OGG` is an external file) and the
    trimmed `stb_vorbis.h` exposes no memory entry point, so OGG-from-image is a deferred extension
    (declare `stb_vorbis_open_memory` and feed the decode thread). The chosen WAV source is logged via
    the existing `[MUSIC]` trace (gated by the audio log toggle).
@@ -177,8 +177,8 @@ Data payload versus GOG, compared by md5 inside both images:
 - **Differs:** `RESS.HQR`, `SCENE.HQR`, `TEXT.HQR`, `SAMPLES.HQR` (same size, different content),
   `VIDEO.HQR` (231403412 vs 233966456 bytes).
 
-Entry counts match on every differing HQR (`TEXT` 181, `RESS` 50, `SCENE` 224, `SAMPLES` 896,
-`VIDEO` 35), so the differences are localisation and master revision, not a different container
+The offset tables have the same length in every differing HQR (`TEXT` 181, `RESS` 50, `SCENE` 224,
+`SAMPLES` 896, `VIDEO` 35; the last slot is the file size, not an entry), so the differences are localisation and master revision, not a different container
 layout. Nothing here challenges the frozen `TEXT.HQR` contract in [TEXT.md](TEXT.md).
 
 ## What the retail rip already worked with
@@ -330,7 +330,7 @@ Rule 4 sits above rule 5 but only engages on cues that rule 5 handles badly (or 
 is purely additive. GOG and Steam Classic both resolve their music at steps 1 to 3 and never reach
 either.
 
-`CDTRACKS` holds the disc's track order (CD track N is `ListJingle[N-1]`, tracks 2 to 8). It lives
+`CDTRACKS` holds the disc's track order (CD track N is `ListJingle[N]`, tracks 2 to 7). It lives
 beside the disc sources rather than in `MUSIC.CPP` because it describes a disc layout, not the
 engine's music indirection, the same reason `CD.CPP` keeps its first-track constants. Its test reads
 `MUSIC.CPP` and asserts the order still matches, so the two cannot drift apart quietly.

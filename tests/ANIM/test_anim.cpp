@@ -142,6 +142,73 @@ static void test_asm_equiv_same_anim_promotes_pending_visuals(void) {
                           "ObjectInitAnim same anim pending visuals");
 }
 
+/* An animation with 3 groups, then one with 6: the 3 added ones have no pose
+ * to blend from, so the buffer takes theirs from the new animation's frame 0.
+ * Both arrays go on in zeros past the animation, so a start taken from too far
+ * on reads those and not another test's data. */
+static U8 anim_fewer_groups[512];
+static U8 anim_more_groups[512];
+
+static void build_growing_anims(void) {
+    memset(anim_fewer_groups, 0, sizeof(anim_fewer_groups));
+    memset(anim_more_groups, 0, sizeof(anim_more_groups));
+    build_anim_header(anim_fewer_groups, 2, 3, 0, 100);
+    build_anim_header(anim_more_groups, 2, 6, 0, 100);
+    for (U16 f = 0; f < 2; f++) {
+        for (U16 g = 1; g < 3; g++)
+            set_anim_group(anim_fewer_groups, 3, f, g, 0,
+                           (S16)(100 * f + 10 * g + 1), (S16)(100 * f + 10 * g + 2), (S16)(100 * f + 10 * g + 3));
+        for (U16 g = 1; g < 6; g++)
+            set_anim_group(anim_more_groups, 6, f, g, 0,
+                           (S16)(1000 + 100 * f + 10 * g + 1), (S16)(1000 + 100 * f + 10 * g + 2),
+                           (S16)(1000 + 100 * f + 10 * g + 3));
+    }
+}
+
+static void test_cpp_added_groups(void) {
+    T_OBJ_3D obj;
+    build_growing_anims();
+    init_test_obj(&obj);
+    init_anim_buffer();
+    TransFctAnim = NULL;
+    ObjectInitAnim(&obj, anim_fewer_groups);
+    ObjectInitAnim(&obj, anim_more_groups);
+    ASSERT_EQ_UINT(6, obj.NbGroups);
+
+    /* The buffer: a 16-byte head, then groups 1 to 5. */
+    const T_GROUP_INFO *stored = (const T_GROUP_INFO *)(g_anim_buffer + 16);
+    ASSERT_EQ_INT(11, stored[0].Alpha); /* groups 1 and 2: the pose it had */
+    ASSERT_EQ_INT(23, stored[1].Gamma);
+    for (int g = 3; g < 6; g++) { /* groups 3 to 5: the new animation's frame 0 */
+        ASSERT_EQ_INT(1000 + 10 * g + 1, stored[g - 1].Alpha);
+        ASSERT_EQ_INT(1000 + 10 * g + 2, stored[g - 1].Beta);
+        ASSERT_EQ_INT(1000 + 10 * g + 3, stored[g - 1].Gamma);
+    }
+}
+
+static void test_asm_equiv_added_groups(void) {
+    T_OBJ_3D cpp_obj, asm_obj;
+    static U8 cpp_buffer[TEST_ANIM_BUFFER_SIZE];
+    build_growing_anims();
+    TransFctAnim = NULL;
+
+    init_test_obj(&cpp_obj);
+    init_anim_buffer();
+    ObjectInitAnim(&cpp_obj, anim_fewer_groups);
+    ObjectInitAnim(&cpp_obj, anim_more_groups);
+    memcpy(cpp_buffer, g_anim_buffer, sizeof(cpp_buffer));
+
+    init_test_obj(&asm_obj);
+    init_anim_buffer();
+    asm_ObjectInitAnim(&asm_obj, anim_fewer_groups);
+    asm_ObjectInitAnim(&asm_obj, anim_more_groups);
+
+    ASSERT_ASM_CPP_MEM_EQ((U8 *)&asm_obj, (U8 *)&cpp_obj, sizeof(T_OBJ_3D),
+                          "ObjectInitAnim added groups object state");
+    ASSERT_ASM_CPP_MEM_EQ(g_anim_buffer, cpp_buffer, TEST_ANIM_BUFFER_SIZE,
+                          "ObjectInitAnim added groups anim buffer");
+}
+
 static void test_random_batch(void) {
     rng_seed(0xA01B0001);
     int prev = test_failures;
@@ -181,6 +248,8 @@ int main(void) {
     RUN_TEST(test_cpp_single_frame);
     RUN_TEST(test_asm_equiv);
     RUN_TEST(test_asm_equiv_same_anim_promotes_pending_visuals);
+    RUN_TEST(test_cpp_added_groups);
+    RUN_TEST(test_asm_equiv_added_groups);
     RUN_TEST(test_random_batch);
     TEST_SUMMARY();
     return test_failures != 0;

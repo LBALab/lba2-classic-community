@@ -14,7 +14,9 @@ extern "C" {
 #endif
 
 /*--------------------------------------------------------------------------*/
-extern S32 JoystickDeadzone; // GamepadDeadzone config, SDL axis units (0..32767)
+// GamepadDeadzone config, SDL axis units (0..32767). Play reads the sticks with it as it is;
+// any other poll with no less than about 10% (MENU_DEADZONE in JOYSTICK.CPP).
+extern S32 JoystickDeadzone;
 
 /*--------------------------------------------------------------------------*/
 void InitJoystick(void);
@@ -24,6 +26,10 @@ void UpdateJoystick(void);
 void GetJoys(U32 *bitfield);
 void HandleEventsJoystick(const PlatformEvent *event);
 
+// Whether the next polls are the main loop's (1), where the player's deadzone holds as it is,
+// or a menu's, a film's or a message's (0). Set before every poll, as the bindings' is.
+void Joystick_SetGameplay(S32 gameplay);
+
 // True iff a gamepad is connected. Use this to gate gamepad-dependent
 // code paths; there is no separate enable flag — if a pad is connected, it's on.
 S32 JoystickIsPresent(void);
@@ -31,6 +37,10 @@ S32 JoystickIsPresent(void);
 // The kind of pad being played with: the one last touched when several are connected.
 // NONE when there is none.
 PlatformGamepadKind JoystickGetKind(void);
+
+// The pad's A, which confirms in a menu, comes as K_GAMEPAD_B: a Nintendo pad's is on the right.
+// Not with SDL2, which gives that pad's buttons by their labels.
+S32 Joystick_EastConfirms(void);
 
 // The word for a kind in the log and on the console: none, xbox, playstation, nintendo, other.
 const char *Joystick_KindName(PlatformGamepadKind kind);
