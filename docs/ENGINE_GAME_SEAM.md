@@ -87,7 +87,7 @@ In `lba2-classic` but not `lba1-classic`. Two sub-kinds:
 ### Layer 3 — community / port additions (in this fork only)
 
 `ASSET_PREFLIGHT` `AUDIO_BALANCE` `BUILD_INFO` `COMPRESS` `CONTROL` `COPY` `CREDITS_PARSE`
-`DEMO_SEED` `DIRECTORIES` `EMBEDDED_CFG_WRITE` `EXIT_SCREEN` `FLOW_A` `FOLLOWCAM_CFG`
+`CREDITS_SPACING` `DEMO_SEED` `DIRECTORIES` `EMBEDDED_CFG_WRITE` `EXIT_SCREEN` `FLOW_A` `FOLLOWCAM_CFG`
 `GAMEMENU_MOUSE` `GRILLE_A` `HERCUL_A` `HQR_NAMES` `IMAGE_LOAD` `INITADEL` `PERFTRACE`
 `PLASMA` `RES_DISCOVERY` `RES_MENU` `RES_PICKER` `RES_SWITCH` `SAVEGAME_LOAD_BOUNDS`
 `SAVENAME_VALIDATION` `TOUCH_INPUT`
@@ -195,7 +195,7 @@ dormant: `COPY`, `DEC`, `DEC_XCF`, `HERCUL_A`, `KEYB`.
 | `IMPACT` | game | live | Impact scripts |
 | `HOLOBODY`, `HOLOGLOB`, `HOLOPLAN` | game | live | Holomap (LBA1's single `HOLOMAP`, re-grown) |
 | `MESSTWIN` | game | live | Twinsen chapter-message data tables |
-| `CREDITS`, `CREDITS_PARSE` | game | live | End credits |
+| `CREDITS`, `CREDITS_PARSE`, `CREDITS_SPACING` | game | live | End credits |
 
 ### SOURCES — platform / port layer (this fork)
 
