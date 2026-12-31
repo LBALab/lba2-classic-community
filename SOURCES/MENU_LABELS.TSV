@@ -90,6 +90,10 @@ MENU_LABEL_RETAIL_FIXES_YES	fix_retail|Yes	corrigés	behoben	corregidos	corretti
 MENU_LABEL_RETAIL_FIXES_CUSTOM	fix_retail|Custom	sur mesure	angepasst	a medida	su misura	sob medida
 MENU_LABEL_ASK_OVERWRITE	Ask before overwriting	Demander avant d'écraser	Vor Überschreiben fragen	Avisar al sobrescribir	Avviso di sovrascrittura	Avisar ao sobrescrever
 MENU_LABEL_NEW_SAVE	New save	Nouvelle sauvegarde	Neuer Spielstand	Nueva partida guardada	Nuovo salvataggio	Nova gravação
+# When a save was made, under its name. YYYY, MM, DD, hh and mm are the year, month, day, hour and
+# minute; the rest is drawn as it is. English is read with the day first and with the month first, so
+# the year goes first there, as in an automatic name.
+MENU_LABEL_SAVE_DATE	YYYY-MM-DD hh:mm	DD/MM/YYYY hh:mm	DD.MM.YYYY hh:mm	DD/MM/YYYY hh:mm	DD/MM/YYYY hh:mm	DD/MM/YYYY hh:mm
 MENU_LABEL_NO_KEEP_IT	No, keep it	Non, la garder	Nein, behalten	No, conservarla	No, tienilo	Não, manter
 MENU_LABEL_NO_KEEP_IMPROVED	No, keep Improved	Non, garder Amélioré	Nein, Verbessert behalten	No, mantener Mejorado	No, tieni Migliorato	Não, manter Melhorado
 MENU_LABEL_NO_KEEP_MY_GAME	No, keep my game	Non, garder ma partie	Nein, mein Spiel behalten	No, mantener mi partida	No, tieni la mia partita	Não, manter o meu jogo

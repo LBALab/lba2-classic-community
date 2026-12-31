@@ -11,7 +11,7 @@
 #   5. Delete asks, on No; No and Esc delete nothing, Yes that one file. With the last save gone the
 #      page closes, and Load Game is off the menu.
 #   6. Play's Load key: Esc goes back to the same game, Enter loads, and with no save nothing opens.
-#   7. An automatic name is shown without its dash and seconds.
+#   7. An automatic name gives way to its island's, from the scene the save is in.
 # Tier: big
 TESTNAME=menu_load_game
 . "$(dirname "$0")/lib.sh"
@@ -163,6 +163,6 @@ same_state key_esc_dump flag || fail "the Load key, then Esc, changed the game"
 [ "$(screens key_none)" = play ] || fail "the Load key with no save: $(screens key_none)"
 
 # --- 7. automatic names ------------------------------------------------------------------------
-[ "$(cursors auto)" = "Citadel Island 2026-05-17 14-30" ] || fail "an automatic name is shown as: $(cursors auto)"
+[ "$(cursors auto)" = "White Leaf Desert" ] || fail "an automatic name is shown as: $(cursors auto)"
 
 pass "every save listed, each row its own file, a damaged one refused, delete asks, and play's Load key"

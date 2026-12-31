@@ -103,6 +103,8 @@ struct RowShow {
     bool current;  // off the cursor, the current-value plasma (switch greencurrent)
     // The value as `state` records it, in English: in the wide list, and in the one column.
     char wideEn[48], columnEn[48];
+    // Small words under the label, a save's place and date; NULL: none. Good until the next row's.
+    const char *about;
     int save; // the save whose picture the page shows on it, -1 the autosave, SHOW_NEW_SAVE one made now; SHOW_NO_SAVE
 };
 // What r shows in that language (0 English): its kind's show, or its label alone.

@@ -33,6 +33,10 @@ bool Game_Unsaved();
 int Game_SaveCount();
 const char *Game_SaveName(int i);
 const char *Game_AutosaveName();
+// Where save i (the autosave: i < 0) was made and when, from the save itself, in the Text language:
+// "School of Magic, 2026-05-17 14:30". The place is left out where the name says it; "" for neither.
+// Good until the next call.
+const char *Game_SaveAbout(int i);
 // The named save the game in play came from or was last saved as; -1: none, or no game.
 int Game_PlayingSave();
 // What it plays, for the pretend game's screen: a save's name, AUTOSAVE, or "" for a new game.

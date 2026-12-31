@@ -32,6 +32,7 @@ bool Game_Save(int, const char *) { return true; }
 bool Game_NameFree(const char *) { return true; }
 void Game_ErrorSound() {}
 int Game_SaveCount() { return 0; }
+const char *Game_SaveAbout(int) { return ""; }
 const char *Game_SaveName(int) { return ""; }
 void Game_Start() {}
 void Game_StartAgain() {}

@@ -55,7 +55,11 @@ int Options_GameReadSaves() {
     s_haveNow = false;
     s_pictureOf[0] = 0; // the same file may hold another save now
     s_savesRead = true;
-    return (int)SaveList_Read();
+    const int count = (int)SaveList_Read();
+    // its file | the name its row shows | the small words under it
+    for (int i = SaveList_HasAutosave() ? -1 : 0; i < count; i++)
+        Menu_Trace("save %s | %s | %s", SaveList_Path(i), SaveList_Shown(i), Game_SaveAbout(i));
+    return count;
 }
 
 // A picture for GameSpot: `island` says whose it is, `scene` which save.
@@ -111,6 +115,14 @@ bool Game_Unsaved() { return Options_GamePlayUnsaved(s_inGame); }
 int Game_SaveCount() { return (int)SaveList_Count(); }
 const char *Game_SaveName(int i) { return SaveList_Shown(i); }
 const char *Game_AutosaveName() { return SaveList_Shown(-1); }
+const char *Game_SaveAbout(int i) {
+    static char about[128];
+    char when[32];
+    const char *place = strcmp(SaveList_Place(i), SaveList_Shown(i)) ? SaveList_Place(i) : "";
+    SaveList_When(i, MenuText_In(LABEL(MENU_LABEL_SAVE_DATE), MenuSettings_Value(S_TEXT_LANG)), when, sizeof when);
+    snprintf(about, sizeof about, "%s%s%s", place, place[0] && when[0] ? ", " : "", when);
+    return about;
+}
 int Game_PlayingSave() { return Options_GamePlayingSave(); }
 const char *Game_PlayingWhat() { return ""; }
 void Game_New() { s_choice = GAME_CHOICE_NEW; }

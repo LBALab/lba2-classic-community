@@ -365,6 +365,7 @@ static void TestDamaged() {
 
 static void TestName() {
     char name[MAX_SIZE_PLAYER_NAME + 1] = "untouched";
+    S32 cube = -7;
     Bytes b;
 
     for (int n = 0; n <= 5; n++) {
@@ -374,12 +375,15 @@ static void TestName() {
     }
     b.assign(4000, 'x'); /* a name with no end */
     WriteFile(b);
-    CHECK(!ReadSaveName(Path.c_str(), name));
-    CHECK(!strcmp(name, "untouched"));
+    CHECK(!ReadSaveName(Path.c_str(), name, &cube));
+    CHECK(!strcmp(name, "untouched") && cube == -7);
 
     b[5 + MAX_SIZE_PLAYER_NAME] = 0; /* the longest there is */
     WriteFile(b);
     CHECK(ReadSaveName(Path.c_str(), name) && strlen(name) == MAX_SIZE_PLAYER_NAME);
+
+    WriteFile(SaveFile(7, 5, TRUE, TRUE, TRUE)); /* and the scene number after it */
+    CHECK(ReadSaveName(Path.c_str(), name, &cube) && !strcmp(name, "A made-up game") && cube == 42);
 
     remove(Path.c_str());
     CHECK(!ReadSaveName(Path.c_str(), name));

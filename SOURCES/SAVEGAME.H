@@ -1,6 +1,8 @@
 #ifndef SAVEGAME_H
 #define SAVEGAME_H
 
+#include <stddef.h> /* NULL */
+
 extern U8 *PtrSave;
 
 #define MAX_SIZE_PLAYER_NAME 100 // Calculé avec des ',' par Isabelle
@@ -52,9 +54,10 @@ extern void LoadGameNumCube(void);
 /* FALSE, and PlayerName left alone, when GamePathname names no save. */
 extern S32 LoadGamePlayerName(void);
 /*--------------------------------------------------------------------------*/
-/* The name inside the save at path, into MAX_SIZE_PLAYER_NAME + 1 bytes. FALSE
- * for a file that is no save (empty, or cut short in its first bytes). */
-extern S32 ReadSaveName(const char *path, char *name);
+/* The name inside the save at path, into MAX_SIZE_PLAYER_NAME + 1 bytes, and the
+ * scene number after it, which can be anything in a damaged file. FALSE for a file
+ * that is no save (empty, or cut short in its first bytes). */
+extern S32 ReadSaveName(const char *path, char *name, S32 *cube = NULL);
 /*--------------------------------------------------------------------------*/
 /* FALSE when the save GamePathname names is cut short or damaged. For before a
  * load: InitGame(-1) lets the game being played go. */
