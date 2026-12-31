@@ -883,7 +883,7 @@ static void WriteOwnedConfigFolded(void) {
 static S32 KeptAsItIs = FALSE;
 
 void ConfigFile_KeepAsItIs(void) {
-    WriteConfigFile();
+    WriteConfigFileAside(); /* called with a menu up: the scene behind it is in ScreenAux */
     KeptAsItIs = TRUE;
 }
 
