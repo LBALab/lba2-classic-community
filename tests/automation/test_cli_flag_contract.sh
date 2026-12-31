@@ -37,14 +37,15 @@ SAVE="$REPO/tests/savegame/corpus/saves/steam_classic_2023/Anon1.LBA"
 # --exec split into words becomes a different command, and the case would then
 # pass or fail for a reason that has nothing to do with the flag. One case per
 # flag that takes part; the coverage check below proves the list is complete.
-# Flags that exit before the engine boots (--help, -h, --version, --help-all) and
-# the ones needing a display or an image nobody can assume (--pick-game-dir,
-# --disc) are listed as skipped, on purpose and by name, so "not covered" is
-# never silent.
+# Flags that exit before the engine boots (--help, -h, --version, --help-all; --body,
+# which test_lba1_body.sh checks) and the ones needing a display or an image nobody can
+# assume (--pick-game-dir, --disc) are listed as skipped, on purpose and by name, so
+# "not covered" is never silent.
 MODES="
 --resolution|--resolution 1280x720
 --language|--language Deutsch
 --no-audio|--no-audio
+--game|--game lba2
 --game-dir|--game-dir \"$LBA2_GAME_DIR\"
 --data-dir|--data-dir \"$LBA2_GAME_DIR\"
 --user-dir|
@@ -94,7 +95,7 @@ WRITERS="
 # --listen declares that it writes because it carries console commands, exactly as
 # --exec does. Proving it needs a client on the socket sending one, which is the
 # control server's own test rather than this one's job.
-NOT_RUN="--help -h --version --help-all --pick-game-dir --disc --listen"
+NOT_RUN="--help -h --version --help-all --body --pick-game-dir --disc --listen"
 
 # --headless-gpu stops the run on a platform with no GPU renderer to hide (SDL2, null,
 # UWP), before any settings exist, so there it is listed as not run.

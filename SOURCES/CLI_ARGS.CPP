@@ -156,6 +156,11 @@ static const T_CLI_FLAG CliFlags[] = {
                                         "recording: for scripted runs, which then finish\n"
                                         "sooner; what is recorded is the same"},
 
+    {"--game", 1, 0, 0, 0, "Other games", "<lba2|lba1>", "whose files --game-dir holds; lba2 without this.\n"
+                                                         "lba1 can't be played: --body is all it does"},
+    {"--body", 1, 0, 0, 0, NULL, "<n>", "draw body <n> of --game lba1 from four sides to\n"
+                                        "--screenshot, and exit"},
+
     {"--polyrec", 1, 0, 0, 0, "Engine self-tests", "<path>", "record polygon draw calls (ENABLE_POLY_RECORDING builds)"},
     {"--capture-projection", 1, 0, 0, 0, NULL, "<path>", "capture projection records"},
     {"--projection-hash", 1, 0, 0, 0, NULL, "<path>", "write the projection hash"},

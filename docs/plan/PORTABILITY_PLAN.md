@@ -276,9 +276,9 @@ an LBA2 one:
 | LBA2 only | `ANIM3DS`, `HOLOMAP`, `LBA2`, `LBA_BKG`, `OBJFIX`, `SCREEN`, `SPRIRAW` |
 
 `RESS.HQR` is shared, and it is what the demo build validates on. A demo binary already accepts a
-retail LBA2 folder for that reason; an LBA1 install would be a third folder it accepts. Whatever
-marker LBA1 takes should come from its own column, `FILE3D.HQR` being the obvious one, and the demo's
-marker deserves revisiting at the same time.
+retail LBA2 folder for that reason; an LBA1 install would be a third folder it accepts. LBA1's marker
+is from its own column, `FILE3D.HQR` (`SOURCES/GAMEPROFILE.CPP`, asked for by `--game lba1` alone),
+and the demo's deserves revisiting.
 
 **LBA1 has no release identity to report.** It ships `LBA.CFG` in the same DefFile format with the
 same `Language` and `LanguageCD` keys, so the layered read carries straight over. It has no

@@ -134,6 +134,10 @@ lba2cc --help                 print the player-facing flag list and exit (an unk
        --demo                 attract/demo mode: scripts drive the scene, modals auto-advance
        --dump-state <path>    write a JSON snapshot of engine state
        --screenshot <path>    write a PNG of the rendered frame
+       --game <lba2|lba1>     whose files --game-dir holds; lba2 without it, and never guessed.
+                              LBA1 can't be played: --body is all there is for it
+       --body <n>             draw body <n> of --game lba1 to --screenshot and exit; see
+                              "Looking at LBA1's bodies"
        --polyrec <path>       record polygon draw calls of the frame (ENABLE_POLY_RECORDING builds)
        --capture-projection <path>   record every projection-pipeline event to a text file
        --projection-hash <path>      record only an FNV-1a 64-bit digest of the above (CI-friendly)
@@ -380,6 +384,33 @@ Console output is mirrored to stdout, so any command's output is readable from a
   typo'd save name handed back plausible artifacts of the wrong scene (cube 0) and a green
   exit code. Note that a *name* resolves against the user save directory, not the retail
   `SAVE/` folder; pass a path if the save lives elsewhere.
+
+## Looking at LBA1's bodies
+
+`--game lba1 --body <n>` draws one body of an LBA1 install with the engine's own renderer:
+
+```bash
+lba2cc --headless --game lba1 --game-dir /path/to/LBA --body 1 --screenshot twinsen.png
+```
+
+`--game-dir` is the folder with `FILE3D.HQR` in it, which only LBA1 has (with `BODY.HQR` and
+`RESS.HQR`). The flag has to be there: the folder `LBA2_GAME_DIR` names and the one the engine
+remembers are LBA2's. `<n>` counts from 0; retail has 0 to 131, and 1 is Twinsen in the asylum's
+clothes. The picture is 640x480, or `--resolution`'s, with the body from four sides, as large as they
+go, in the pose it is stored in. The log says what it is made of:
+
+```
+[INFO] Body 1 of BODY.HQR: 180 points in 19 groups, 230 polygons, 21 lines, 5 spheres
+```
+
+The run takes the place of the boot. It opens no window and none of LBA2's files, and writes nothing
+but the picture and the log. It exits 0 with the picture, 1 when a file or a body is refused, with
+the reason in the log, and 2 for a command line that makes no sense. No other flag has a say, and
+`--game lba1` without `--body` is refused: there is no LBA1 to play yet
+([LBA1_PORT_PLAN.md](plan/LBA1_PORT_PLAN.md)).
+
+How a body is read is in [ENGINE_FILE_FORMATS.md](ENGINE_FILE_FORMATS.md#lba1-body), what differs
+between the games in `SOURCES/GAMEPROFILE.H`.
 
 ## `--dump-state` JSON
 
@@ -1015,6 +1046,7 @@ they need retail data and a display, and skip cleanly otherwise (not part of hos
 ```bash
 LBA2_GAME_DIR=/path/to/data tests/automation/run.sh
 # LBA2_TEST_SAVE=/path/to/save.lba  to pin the save used by --load tests
+# LBA1_GAME_DIR=/path/to/LBA        an LBA1 install, for test_lba1_body.sh, which skips without one
 ```
 
 The keystone is `test_tick.sh`: it loads, advances 1 vs 60 ticks, and asserts the game

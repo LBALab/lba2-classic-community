@@ -102,6 +102,9 @@ int Control_ScreenshotsMissing(void);
    UI-capture hooks in the modal loops route here for the same reason --screenshot
    does: Log alone is only the overlay once the 3D lives in the target. */
 void Control_ScreenshotTo(const char *path);
+/* The path --screenshot named, or NULL without one: for a run that draws its own picture
+   (BODYVIEW.H) and has no frame of the game to capture. */
+const char *Control_GetScreenshotPath(void);
 
 /* The picture a console `screenshot` asked for. Take writes it: MainLoop calls it each
    time round, where Log holds a whole frame of play, so one asked for in a menu, a

@@ -131,12 +131,22 @@ typedef struct {
 #pragma pack(pop)
 
 // -----------------------------------------------------------------------------
+/* What one body can have: the renderer's lists are this long. Lines and spheres are sorted with
+   the polygons and count as such. */
+#define MAX_NB_POINTS 550
+#define MAX_NB_POLYS 550
+#define MAX_NB_GROUPES 30
+
+// -----------------------------------------------------------------------------
 #define TYPE_ROTATE 0
 #define TYPE_TRANSLATE 1
 #define MASK_OBJECT_VERSION (0xff) //; Dans Obj_Info
 #define MASK_OBJECT_ANIMATED (1 << 8)
 #define MASK_OBJECT_NO_SORT (1 << 9)
 #define MASK_OBJECT_TRANSPARENT (1 << 10)
+/* The engine's own, set in no body of LBA2's: an isometric view sorts the polygons by their height
+   as well. LBA1 does, and its bodies count on it. */
+#define MASK_OBJECT_SORT_HEIGHT (1 << 11)
 
 // -----------------------------------------------------------------------------
 extern U8 *ObjPtrMap; // Ptr on the current texture page
