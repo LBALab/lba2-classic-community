@@ -33,6 +33,9 @@ extern Func_InitGrille InitGrilleExt;
 //▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
 extern void AffGrilleExt(void);
 
+/* Whether other scenery hides the hero now than in the picture on screen (NEARSCENERY.H). */
+extern S32 NearSceneryMoved(void);
+
 // Rebuild Screen as the exterior software plate under a GPU backend (the
 // terrain lives only in the FBO, so OpenInventory's CopyScreen(Screen, Log)
 // would otherwise shade zeros). Forces the software fillers for one

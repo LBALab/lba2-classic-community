@@ -85,6 +85,7 @@ take one name for every surface.
 |---|---|---|---|---|
 | Auto camera | Outdoors: Auto / Original | `FollowCamera` (reads the older `AutoCameraCenter`) | `cam_follow` | `FollowCamera` |
 | Interior follow | Indoors: Auto / Original | `FollowCameraInterior` | `cam_interior` | `FollowCamInterior` |
+| Interior follow's look | Indoors view: Middle / Top left / Top right / Bottom left / Bottom right | `FollowCamInteriorLook` | `cam_interior_look` | `FollowCamInteriorLook` |
 | Fix retail bugs | Fix retail bugs: Yes / No / Custom | `RetailFixes` | `fix_retail` | `RetailFixes` |
 | Fix retail exploits | Fix retail exploits: Yes / No | `ExploitFixes` | `fix_exploits` | `ExploitFixes` |
 | Menu system | Menu system: Original / lba2cc | `MenuSystem` | `menu_system` | `MenuSystemChoice` (enum `MenuSystem`) |
@@ -98,7 +99,7 @@ take one name for every surface.
 
 | Term | Also known as | Definition | Code location | Reference |
 |------|---------------|------------|---------------|-----------|
-| Cube | Scene, Room | A single game level or room. The world has 223 cubes (0-222). `NumCube` holds the current index. See [SCENES.md](SCENES.md) for the full index with location names. | `SOURCES/OBJECT.CPP` (`ChangeCube`) | -- |
+| Cube | Scene, Room | A single game level or room. The world has 222 cubes (0-221). `NumCube` holds the current index. See [SCENES.md](SCENES.md) for the full index with location names. | `SOURCES/OBJECT.CPP` (`ChangeCube`) | -- |
 | CubeMode | -- | 0 = interior (isometric grid), 1 = exterior (3D heightmap). | `SOURCES/COMMON.H` (`CUBE_INTERIEUR`, `CUBE_EXTERIEUR`) | -- |
 | BufCube | Collision grid | 64x64x25 cell grid loaded per interior scene. Each cell holds a collision value. | `SOURCES/GRILLE.CPP` | -- |
 | Zone | Trigger zone | Axis-aligned bounding box that triggers an action when the hero enters it. | `SOURCES/COMMON.H` (`T_ZONE`), `SOURCES/OBJECT.CPP` (`CheckZoneSce`) | -- |
@@ -151,7 +152,7 @@ in `SOURCES/EXTFUNC.CPP` (lines 202-213). Table below shows asset filenames.
 | `Ilotcx.ile/obl` | Island CX |
 | `Ascence.ile/obl` | Elevator to the Undergas |
 | `Souscelb.ile/obl` | Volcano Island |
-| `Moon.ile/obl` | Emerald Moon (second visit) |
+| `Moon.ile/obl` | A second Emerald Moon, on the disc but never loaded: `IleLst` has only `emeraude` |
 
 ### VOX files (voice packs)
 

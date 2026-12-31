@@ -142,14 +142,15 @@ engine. lba2cc does not carry these over:
    Gameplay opens with its second row, and until then Fix retail bugs is listed in More options
    and, in the new menu, on Advanced and reset.
 5. **The original stays reachable** (principle 1). The 1997 menu code stays as the reference, and
-   today's menu stays the default until the new one is ready
+   today's menu stays one row away now that the new one is the default
    ([Today's menu and the new menu](#todays-menu-and-the-new-menu)).
 
 ## Today's menu and the new menu
 
-Today's menu stays the default, and the menu this plan builds comes in beside it behind a
-switch (decided 2026-12-01). A player gets the original's menu with a way to the new one,
-and the new one can land a part at a time without changing what anyone plays. The switch is
+The menu this plan builds came in beside today's menu, behind a switch (decided 2026-12-01),
+so it could land a part at a time without changing what anyone plays. Since 2026-12-31 it is the
+default, with Twinsun behind it and Zilla Slab Bold for its letters, and today's menu is the
+choice. The switch is
 `menu_system`, Original (today's menu) or lba2cc (the new one), named for what each is rather
 than for which came last (decided 2026-12-01; Original and lba2cc since M1, so a menu's name is
 not a preset's). In `lba2.cfg` it is `MenuSystem`, 0 or 1.
@@ -164,7 +165,7 @@ not a preset's). In `lba2.cfg` it is `MenuSystem`, 0 or 1.
   tables, `lba2.cfg` written on leaving Options), held to main by
   [Testing](#testing-against-the-original), point 1. A setting added from now on has a
   row in the new menu only, besides the console and `lba2.cfg`; it lands off by default, so a
-  player who stays on today's menu misses nothing they did not choose.
+  player who goes back to today's menu misses nothing they did not choose.
 - **The new menu** is the prototype's, carried over: pages as data, reading the settings
   tables.
 - **The seam is the settings.** Both menus read and write the same settings, today's through
@@ -194,9 +195,11 @@ not a preset's). In `lba2.cfg` it is `MenuSystem`, 0 or 1.
   hands back to today's game menu and save screens would read as two menus stitched together,
   not as one.
   Then the default, with today's menu one row away: once the whole menu is across, lba2cc is
-  the menu system and Original stays as a choice, not the default (decided 2026-12-04). When
-  that step lands is a decision of its own with its own evidence, and this plan does not
-  schedule it.
+  the menu system and Original stays as a choice, not the default (decided 2026-12-04). That
+  step is taken (the maintainer's decision, 2026-12-31), with the Background on Twinsun and the
+  Font on Zilla Slab Bold. The three settings moved to Shell with it, without the release there
+  that [moving inward](../ARCHITECTURE.md#moving-inward) asks for: no release has had them, so
+  no player's stored value changes meaning, and no preset or recording carries them.
 - **The Menu system row says what is behind it.** Once What's new is in (M5) it carries its dot
   (open question 16),
   and it reads changed when the player has changed a setting only the new menu has a row for,
@@ -399,8 +402,8 @@ stands](#where-it-stands) up to date, and an open question is closed by the PR t
   `OPTIONS_MORE.CPP` with the headers they include, byte for byte as the prototype has them
   (`src/OPTIONS`) at commit 0ae957c, which formats them by lba2cc's `.clang-format`. Its key walks run in the game
   ([tests/automation/test_menu_more_options.sh](../../tests/automation/test_menu_more_options.sh));
-  the layout rules still run only in the prototype's self test, over the same files, until
-  they move into the engine's automation (point 5 of [Testing](#testing-against-the-original)).
+  the layout rules ran only in the prototype's self test until they moved into the engine
+  (point 5 of [Testing](#testing-against-the-original)).
 - **M2, the hub and the category pages (#782)**, new labels in six languages, the windowed
   lists with a scroll bar (#738). PR #835's filter rows land here by agreement with its
   author. A check fails a label that uses a reserved word (GLOSSARY) against its rule
@@ -452,8 +455,8 @@ stands](#where-it-stands) up to date, and an open question is closed by the PR t
   that fit with a scroll bar, the window follows the cursor and the wrap, and the wheel and the
   bar move it. At 640x480 Display and graphics shows 4 of its 8 rows, and the hub 4 of its 5.
   The game checks it with `menutrace`'s view lines and a `wheel` console command
-  ([tests/automation/test_menu_scroll.sh](../../tests/automation/test_menu_scroll.sh)); a press
-  or a drag on the bar is still checked only in the prototype's self test. The save list gets
+  ([tests/automation/test_menu_scroll.sh](../../tests/automation/test_menu_scroll.sh)), and a press
+  or a drag on the bar with `menu_selftest pointer`. The save list gets
   its window with the game's own pages, and #738 stays open until the new menu replaces today's.
 - **S2, every setting's fields**, which store nothing: they live in a table of the menu's own,
   `kFields` in [SOURCES/OPTIONS/OPTIONS_SETTINGS.CPP](../../SOURCES/OPTIONS/OPTIONS_SETTINGS.CPP),
@@ -526,18 +529,17 @@ Then **the Menu system row**, done: the last row of today's Options (open questi
 new menu's Language and interface, so the new menu is an option. Choosing it goes to the other
 menu at once, on the same row, so one more press goes back; leaving Options then lands on the
 chosen menu's title, or in play. It has no preset row until M4, and the row carries no What's new dot, nor reads changed for a value only the new menu shows, until M5. The
-camera presets (#733) are a PR of their own when they are ready. The new menu as the default, with Original kept as a choice (decided 2026-12-04), comes when
-its evidence is in, not as a step here.
+camera presets (#733) are a PR of their own when they are ready. The new menu is the default since 2026-12-31, with Original kept as a choice.
 
-**The Background row**, done, the first of the interface rows: the 1997 picture (the default), Blue,
-Twinsun or Off, behind the new menu wherever the title's picture would be, never over a game's
+**The Background row**, done, the first of the interface rows: the 1997 picture, Blue,
+Twinsun (the default since 2026-12-31) or Off, behind the new menu wherever the title's picture would be, never over a game's
 scene ([tests/automation/test_menu_background.sh](../../tests/automation/test_menu_background.sh)
 goes in every way there is). Twinsun is the prototype's, the holomap's planet from below, one turn
 in three minutes; its stars twinkle, where the prototype's were still (decided in play,
 2026-12-24). With a background other than the picture, the menu fades in on it at start-up, and
 the picture is not shown first. No preset sets it.
 
-**The Font row**, done: Game default (the default) or Zilla Slab Bold for the new menu's rows, titles,
+**The Font row**, done: Game default or Zilla Slab Bold (the default since 2026-12-31) for the new menu's rows, titles,
 voice and small words; key names, More options' table and the console stay in the 8x8 font (decided
 2026-11-12). The letters are painted over the frame at the screen's resolution at every scale
 ([SOURCES/OPTIONS/OPTIONS_FONT.CPP](../../SOURCES/OPTIONS/OPTIONS_FONT.CPP),
@@ -595,7 +597,7 @@ M5 and the Menu system row are in, the run after an update has no way to name wh
 ([What an update may change](#what-an-update-may-change), rule 4), so Improved does not move.
 With the storage steps later, no default moves before they land. The publisher logo going off
 by default in S7 is not held by this: it is presentation, not a rule or the player's setup, so
-it lands with a line in the release notes.
+it lands with a line in the release notes. Nor is the new menu, for the same reason.
 
 M1 is the first slice, because whether the doors hold is this plan's largest unknown. The rest
 is direction, settled one PR at a time.
@@ -866,13 +868,10 @@ holds. These are the parts that rest on lba2cc rather than on the prototype:
   rows under the cursor.
 - **The Resolution list** offers 640x480, a widescreen rung 480 pixels high that fills the
   display's width, and rungs 720 and 1080 high
-  ([RUNTIME_RESOLUTION.md](../RUNTIME_RESOLUTION.md), `Res_BuildMenuList`). Widescreen is
-  finished; HD is not: at 720 and 1080 the UI is a 640x480 block in the middle, interiors are a
-  640-class blit, and the vertical framing is undecided
-  ([WIDESCREEN.md, Phase 7](../WIDESCREEN.md#phase-7-native-hd)). The console's list already tags
-  those rungs experimental (`RES_CATALOG.CPP`); today's menu shows them bare. The new menu's
-  Resolution row marks a size above 480 rows unfinished, until Phase 7 lands (open question 9);
-  its help says what the row is for, as every row's does.
+  ([RUNTIME_RESOLUTION.md](../RUNTIME_RESOLUTION.md), `Res_BuildMenuList`). The row marked a size
+  above 480 rows unfinished, and the console's list tagged it experimental, until
+  [HD was built](../WIDESCREEN.md#phase-7-native-hd) (open question 9); neither does now.
+  Its help says what the row is for, as every row's does.
 - **Frame rate** shows the frame count in a corner while the player plays, as the console's
   `fps` and the 1997 SPEED code do (`DebugFps`, drawn by `AffNbFps` in
   [SOURCES/OBJECT.CPP](../../SOURCES/OBJECT.CPP)). It is not kept in `lba2.cfg`: off at every
@@ -1073,16 +1072,14 @@ Not a promise; the direction the steps above should not close off. The prototype
    strokes keep one weight (nearest neighbour was tried and gave strokes of 1 and 2 pixels by
    turns). Zilla Slab is drawn at the scale. The prototype draws this (decided 2026-11-16, from
    EPmager's proposal).
-   This is part of finishing HD ([WIDESCREEN.md, Phase 7](../WIDESCREEN.md#phase-7-native-hd):
-   the UI is an unscaled 640x480 block there today, and its bitmap fonts item).
-   **Done for the new menu** ([SOURCES/OPTIONS/OPTIONS_CANVAS.CPP](../../SOURCES/OPTIONS/OPTIONS_CANVAS.CPP),
+   **Done for the new menu** ([SOURCES/UI_CANVAS.CPP](../../SOURCES/UI_CANVAS.CPP),
    [tests/automation/test_menu_size.sh](../../tests/automation/test_menu_size.sh)). There is no
    scaled canvas to blit: fills (shade, plasma, boxes, the save's picture) are drawn at their size
    into the frame, over a backdrop at the screen's own resolution, and what is drawn in lines a
    pixel wide (letters, frames, arrows) is captured at 1x and enlarged, into the frame at a whole
-   step and over it as it is presented between. Dialogue, inventory and holomap text could share
-   it. Today's menu stays at 640x480. Not done:
-   a UI scale row (Auto, 1x, 2x,
+   step and over it as it is presented between. The rest of the UI followed
+   on the same canvas ([WIDESCREEN.md, Phase 7](../WIDESCREEN.md#phase-7-native-hd), item 1).
+   Today's menu stays at 640x480. Not done: a UI scale row (Auto, 1x, 2x,
    3x) lets the player choose, and Auto can use the display's content scale where the platform
    reports one (SDL3 has `SDL_GetDisplayContentScale`). A handheld shows why the row is not
    enough alone: a 7-inch 1280x800 screen gets the composition at 1.33x (1x with whole steps
@@ -1207,13 +1204,30 @@ The menu does not touch the game's rules, so the world hash cannot see it. Six c
    pad-only walk offers Start to every pad binding and clears them all, then still reaches
    Options with pad buttons alone.
 
-Each problem found by 5 or 6 comes with the command line that opens the screen it was found on.
-Both need game data for the font, as the captures do. The rules are written once, in the
-engine's automation, and take the row and group counts from the tables rather than restate them.
-The prototype's self test holds them today, with a second copy in Python (`tools/sweep.py`) that
-reads the same record from outside as a cross-check, and both still restate some counts (the
-actions per group, the More options rows per group); carried over, they read them from the
-tables.
+Points 5 and 6 are in the engine as the console's `menu_selftest`
+([OPTIONS_SELFTEST.CPP](../../SOURCES/OPTIONS/OPTIONS_SELFTEST.CPP)), which
+[test_menu_selftest.sh](../../tests/automation/test_menu_selftest.sh) runs at two sizes with the
+one column and two wide. It reads the draw record and the page tables, so no count is restated. A
+problem names its page, language and font. Both need game data for the font, as the captures do.
+Help may take two windows, since long help pages; three is a problem.
+
+The pointer has a walk of its own there: from the hub down by the mouse alone, then by a finger,
+which is nowhere until it presses. Every row is pointed at, clicks open the pages and step the
+settings, a slider takes a drag and not a click, a chip waits and Cancel lets it be, the scroll
+bar takes taps and drags, and the corner's Back, the legend's and the right button all go back.
+
+A key another action has is asked for in every place of Keys and buttons, on both devices, with four
+other actions' keys each: No and Esc change nothing, Yes does what its answer said and no more, and
+the same the other way round undoes it. The answers fit in the six languages, but for those with a
+key's name in them, which slide in their row when they are too long, as in 1997.
+
+The pad-only walk goes from the hub to Keys and buttons and out again by the pad's own buttons, read
+as the game reads them. Every value of More options is stepped away and back, put to its default,
+and, a number, held to its ends; the renderer is left alone. `layout` holds the heads of Keys and
+buttons to their chips and rows.
+
+The legend's Clear takes a finger's tap and not the mouse's click: it does not ask, and the mouse puts
+the cursor on each row it crosses on the way down to it.
 
 The page tables and the config layout are plain data, so most of this needs no game data. The
 page tables and the menu's own table can be host tests if they name settings by `lba2.cfg` key
@@ -1248,7 +1262,7 @@ writers persisting the player's tables while a replay has borrowed them.
 7. The reference file's name, and whether it is written every run or only when the build changes.
 8. Who checks the translations of the new labels.
 9. Settled: the 720 and 1080 rungs stay in the resolution list, marked unfinished, until Phase 7
-   (decided 2026-12-05).
+   (decided 2026-12-05). It is built, and the mark is gone (2026-12-31).
 10. Whether a `Preset` line in an imported file takes out the player's own values for settings
     presets set, as choosing the preset in the menu does, and whether an imported key equal to
     the new base stays in the file as one the player named. Left alone, an Improved player who

@@ -4,7 +4,8 @@
 #   1. --boot title with a returning player's save folder stops at the title: `waitfor title`
 #      holds, and every Down moves the cursor one row (the first one too: `title` holds only
 #      once the menu takes keys), wrapping from Quit to Resume Game. With no save, as on a fresh
-#      install, it stops there too, on New Game, after both logos.
+#      install, it stops there too, on New Game, after both logos. The menu is the new one, with
+#      Twinsun behind it, in Zilla Slab Bold.
 #   2. Resume Game from the title loads the current save and plays: the tick budget counts
 #      from there, and the run ends on it at exit 0 in the save's cube.
 #   3. New Game from the title starts a new game, through the intro, with nothing in hand, and
@@ -49,13 +50,19 @@ step='key down 2\nwait 4 polls\nonscreen\n'
 boot rows "waitfor title\nonscreen\n$step$step$step$step$step""exit\n" --boot title --tick 50 --exit \
     || fail "the title walk failed: $(tail -2 "$tmp/rows.err")"
 got=$(onscreen rows)
-want="title, cursor Resume Game|title, cursor New Game|title, cursor Load Game|title, cursor Options Menu|title, cursor Quit|title, cursor Resume Game"
+want="menu Game menu, cursor Resume Game|menu Game menu, cursor New Game|menu Game menu, cursor Load Game|menu Game menu, cursor Options Menu|menu Game menu, cursor Quit|menu Game menu, cursor Resume Game"
 [ "$got" = "$want" ] || fail "rows: '$got', want '$want'"
 
 boot fresh "waitfor title\nonscreen\n$step$step$step""exit\n" --boot logos --verbose --tick 50 --exit \
     || fail "a fresh install's title walk failed: $(tail -2 "$tmp/fresh.err")"
-want="title, cursor New Game|title, cursor Options Menu|title, cursor Quit|title, cursor New Game"
+want="menu Game menu, cursor New Game|menu Game menu, cursor Options Menu|menu Game menu, cursor Quit|menu Game menu, cursor New Game"
 [ "$(onscreen fresh)" = "$want" ] || fail "a fresh install: '$(onscreen fresh)', want '$want'"
+
+while read -r key want; do
+    tr -d '\r' <"$tmp/fresh/lba2.cfg" | grep -qx "$key: $want" || fail "a fresh install's lba2.cfg does not hold $key: $want"
+done <<<"MenuSystem 1
+MenuBackground 2
+MenuFont 1"
 
 # --- 2. Resume Game ----------------------------------------------------------------------------
 boot resume 'waitfor title\nkey enter 2\nwaitfor play\nstatus\n' --boot title --tick 30 \
@@ -83,7 +90,7 @@ read -r first second more <<<"$polls"
 # --- 4. the logos ------------------------------------------------------------------------------
 boot logos 'waitfor title\nonscreen\nexit\n' --boot logos --tick 20 --exit \
     || fail "--boot logos failed: $(tail -2 "$tmp/logos.err")"
-[ "$(onscreen logos)" = "title, cursor Resume Game" ] || fail "--boot logos: '$(onscreen logos)'"
+[ "$(onscreen logos)" = "menu Game menu, cursor Resume Game" ] || fail "--boot logos: '$(onscreen logos)'"
 
 # --- 5. refused --------------------------------------------------------------------------------
 boot refused 'exit\n' --boot title --load "$(engine_path "$LBA2_TEST_SAVE")" --tick 2 --exit

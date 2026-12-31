@@ -36,16 +36,16 @@ target_compile_definitions(test_console_give PRIVATE
 )
 
 target_link_libraries(test_console_state PRIVATE console)
-target_link_libraries(test_console_commands PRIVATE console)
+target_link_libraries(test_console_commands PRIVATE console sys)
 target_link_libraries(test_console_give PRIVATE console)
-target_link_libraries(test_console_render PRIVATE console)
-target_link_libraries(test_console_script PRIVATE console)
+target_link_libraries(test_console_render PRIVATE console sys)
+target_link_libraries(test_console_script PRIVATE console sys)
 target_include_directories(test_console_script PRIVATE
     ${CMAKE_SOURCE_DIR}/SOURCES
     ${CMAKE_SOURCE_DIR}/LIB386/H
 )
-target_link_libraries(test_console_complete PRIVATE console)
-target_link_libraries(test_console_input PRIVATE console)
+target_link_libraries(test_console_complete PRIVATE console sys)
+target_link_libraries(test_console_input PRIVATE console sys)
 
 set_target_properties(test_console_state PROPERTIES CXX_STANDARD 11)
 set_target_properties(test_console_commands PROPERTIES CXX_STANDARD 11)

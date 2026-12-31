@@ -4,12 +4,12 @@
 // not know which one they run on.
 //
 // The menu is laid out on a canvas of its own size, drawn as large as the screen holds
-// (OPTIONS_CANVAS.H): the logical screen is that canvas, the physical one ModeDesiredX x
+// (UI_CANVAS.H): the logical screen is that canvas, the physical one ModeDesiredX x
 // ModeDesiredY.
 #include "OPTIONS_HOST.H"
 
 #include "OPTIONS_ANSWER.H"
-#include "OPTIONS_CANVAS.H"
+#include "../UI_CANVAS.H"
 #include "OPTIONS_STICK.H"
 
 #include "../CONSOLE/CONSOLE.H" /* Console_Open */
@@ -294,7 +294,14 @@ void Host_WatchPresses() {
         s_watched[k] = Bindable(k) && KeyDown(k);
     s_lean = 0;
 }
+static U32 s_nextPress;
+void Options_HostNextPress(U32 code) { s_nextPress = code; }
 S32 Host_NewPress() {
+    if (s_nextPress) {
+        const U32 code = s_nextPress;
+        s_nextPress = 0;
+        return (S32)code;
+    }
     U32 first = 0, lean = 0, leans = 0;
     for (U32 k = 1; k < sizeof s_watched / sizeof s_watched[0]; k++) {
         const bool was = s_watched[k], down = Bindable(k) && KeyDown(k);
@@ -358,6 +365,29 @@ bool Options_ConsoleFromRow() {
 }
 void Options_ConsoleClosed() { s_consoleFromRow = false; }
 int Host_LastPointer() { return s_lastPointer; }
+void Options_HostNoPointer() {
+    s_lastPointer = POINTER_NONE;
+    s_ptr.moved = s_ptr.held = s_ptr.pressed = s_ptr.released = s_ptr.rightPressed = false;
+    s_ptr.wheel = 0;
+}
+void Options_HostPoint(S32 x, S32 y, bool held, bool finger) {
+    const bool wasHeld = s_ptr.held;
+    x = Canvas_X(x), y = Canvas_Y(y); // the screen's, as a device's is
+    s_ptr.moved = x != s_ptr.x || y != s_ptr.y;
+    s_ptr.x = x, s_ptr.y = y;
+    s_ptr.held = held;
+    s_ptr.pressed = held && !wasHeld;
+    s_ptr.released = !held && wasHeld;
+    s_ptr.rightPressed = false;
+    s_ptr.wheel = 0;
+    if (s_ptr.moved || s_ptr.pressed)
+        s_lastPointer = finger ? POINTER_TOUCH : POINTER_MOUSE;
+}
+void Options_HostRightClick() {
+    s_ptr.moved = s_ptr.held = s_ptr.pressed = s_ptr.released = false;
+    s_ptr.rightPressed = true;
+    s_lastPointer = POINTER_MOUSE;
+}
 void Host_Pointer(HostPointer *out) {
     *out = s_ptr;
     Canvas_FromScreen(&out->x, &out->y);
@@ -373,7 +403,7 @@ bool Host_RuleChoseWide() { return Canvas_Wide(); }
 // Host_Fullscreen and Host_DrawBackground read the game's settings: OPTIONS_UI.CPP answers them.
 
 // The prototype's picture modes, and its ways to scale, are the bench's: lba2cc has the one its
-// maintainer settled on there (OPTIONS_CANVAS.H).
+// maintainer settled on there (UI_CANVAS.H).
 void Host_SetPropScale(int mode) { (void)mode; }
 void Host_SetBackgroundRes(int mode) { (void)mode; }
 int Host_BackgroundRes() { return 1; }

@@ -26,7 +26,7 @@ dump() { # dump <run> <folder> <polls>
 }
 run() { # run <name> <commands> <args...>
     local n=$1
-    printf 'menutrace 1\nmenu_system 1\n%s\n' "$2" >"$tmp/$n.cfg"
+    printf 'menutrace 1\nmenu_system 1\nmenu_font 0\n%s\n' "$2" >"$tmp/$n.cfg"
     shift 2
     ctl --user-dir "$(engine_path "$tmp/$n")" --language English --vsync on --fixed-dt 16 --no-autosave \
         --exec-file "$(engine_path "$tmp/$n.cfg")" "$@" --tick 600 --exit >"$tmp/$n.out" 2>"$tmp/$n.err" </dev/null

@@ -4,7 +4,7 @@
 #include "OPTIONS_RUN.H"
 
 #include "OPTIONS_ANSWER.H"
-#include "OPTIONS_CANVAS.H"
+#include "../UI_CANVAS.H"
 
 #include "OPTIONS.H"
 #include "OPTIONS_INTERNAL.H"
@@ -125,6 +125,14 @@ static void LeaveOptions() {
     s_optionsUp = false;
 }
 
+static void TakeCheats() {
+    if (const char *said = Options_GameCheatTyped()) {
+        snprintf(g_menuToast, sizeof g_menuToast, "%s", said);
+        g_menuToastUntil = Host_TimeMs() + 2000;
+        Menu_Trace("cheat %s", said);
+    }
+}
+
 static bool GameMenuFrame() {
     if (Menu_Closed())
         return false;
@@ -152,11 +160,7 @@ static bool GameMenuFrame() {
         Menu_Trace("reel");
         return true;
     }
-    if (const char *said = Options_GameCheatTyped()) {
-        snprintf(g_menuToast, sizeof g_menuToast, "%s", said);
-        g_menuToastUntil = Host_TimeMs() + 2000;
-        Menu_Trace("cheat %s", said);
-    }
+    TakeCheats();
     return false;
 }
 
@@ -200,6 +204,8 @@ static void RunOn(int page, bool onMenuSystem = false) {
             break;
         if (Menu_Closed())
             break;
+        if (page == P_HUB && Menu_TopPage() == P_HUB && !Console_IsOpen()) // Options from play
+            TakeCheats();
         Menu_Draw();
         TraceView();
         Present();
@@ -215,7 +221,10 @@ static void RunOn(int page, bool onMenuSystem = false) {
 
 S32 Options_Run(S32 switched) {
     s_instead = 0;
-    RunOn(P_HUB, switched != FALSE);
+    if (Options_SelftestTakeArmed())
+        Options_SelftestRun();
+    else
+        RunOn(P_HUB, switched != FALSE);
     Canvas_MenuClosed(false);
     return s_instead != 0;
 }

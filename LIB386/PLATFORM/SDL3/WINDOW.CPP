@@ -670,7 +670,7 @@ bool SDL3_SetSurface(PlatformSurfaceKind kind) {
     if (grab)
         SDL_SetWindowMouseGrab(s_window, true);
     if (textInput)
-        SDL_StartTextInput(s_window);
+        SDL3_StartTextInput(s_window);
     HideGameCursor();
     if (!presents)
         return SDL_SetError("%s", reason);

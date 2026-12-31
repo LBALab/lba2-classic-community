@@ -24,6 +24,7 @@ arm_dir() { # arm_dir <name>
     export LBA2_USER_DIR
     save_dir="$LBA2_USER_DIR/save"
     mkdir -p "$save_dir"
+    menu_look "$LBA2_USER_DIR" 0 # the keys below are the 1997 save list's
 }
 
 # The save files, one per line, minus the screenshot folder.
