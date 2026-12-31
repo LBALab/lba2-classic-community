@@ -94,7 +94,7 @@ static const char *const kNotListed[] = {
     "gfx_detail", "gfx_shadow", "gfx_movie_size", "movie_camera",             // 1997's own
     "menu_mouse",                                                             // lba2.cfg only
     "snd_wave", "snd_voice", "snd_music", "snd_master", "snd_reverse_stereo", // Volume, Advanced
-    "cam_follow", "cam_interior", "cam_interior_look",                      // Camera
+    "cam_follow", "cam_interior", "cam_interior_look",                        // Camera
     "menu_ask_overwrite",                                                     // Advanced and reset
     "menu_background", "menu_font",                                           // Language and interface
     "menu_system",                                                            // Language and interface, and today's Options

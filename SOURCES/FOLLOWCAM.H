@@ -340,7 +340,7 @@ extern S32 GamepadCameraInvertX;
 extern S32 FollowCamera;                  /* the Auto camera is on (config key FollowCamera) */
 extern S32 FollowCamInterior;             /* the interior view follows the hero (config key
                                            * FollowCameraInterior) -- see FOLLOWCAM_CFG.H */
-extern S32 FollowCamInteriorLook;       /* where it looks: FOLLOW_CAM_LOOK_* (cvar cam_interior_look) */
+extern S32 FollowCamInteriorLook;         /* where it looks: FOLLOW_CAM_LOOK_* (cvar cam_interior_look) */
 extern S32 FollowCamReengageFrames;       /* frames before auto-cam re-centers after a manual pan */
 extern S32 FollowCamDriftDivisor;         /* auto-cam re-center drift divisor (higher = gentler) */
 extern S32 FollowCamSceneCarry;           /* start behind the hero in a new outdoor scene, pitch kept (cvar cam_scene_carry) */
