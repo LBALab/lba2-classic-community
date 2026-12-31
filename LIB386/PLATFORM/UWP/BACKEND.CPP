@@ -169,6 +169,7 @@ PlatformInterface Interface() {
     memset(&api, 0, sizeof api);
     api.name = "uwp";
     api.capabilities.windowed = false;
+    api.capabilities.keyboard = false;
     api.capabilities.transient_window_loss = false;
     api.capabilities.touch_overlay = false;
     api.capabilities.touch_recenter = false;

@@ -11,7 +11,9 @@
 
 #include "INPUT.H"
 #include "MENU_INPUT.H"
-#include "UI_LAYOUT.H" /* UI_VCENTER_OFS */
+#include "UI_CANVAS.H"
+#include "UI_FRAME.H"
+#include "UI_LAYOUT.H" /* UiCanvasOriginY */
 #include "WEAPON_WHEEL.H"
 #include "JOYSTICK.H" /* JoystickGetRightStick */
 
@@ -98,18 +100,19 @@ S32 IndexComportement = 0;
 
 /* Behaviour-modal frame. Original literals were 100, 100, 550, 290 — a
    450×190 box positioned (mostly) centred on the 640×480 authored canvas.
-   Re-anchor X via ModeDesiredX/2 so the modal stays centred at any render
+   Re-anchor X on the frame's middle so the modal stays centred at any render
    width (768, 1024, 1280, 1920…) rather than sticking to the top-left of
    the wider framebuffer. Box width is preserved so the 4-tile layout +
    info-bar geometry inside (which all derive from CTRL_X0..CTRL_X1)
-   reflows automatically. CTRL_Y0/Y1 float via UI_VCENTER_OFS so the box also
+   reflows automatically. CTRL_Y0/Y1 float via UiCanvasOriginY so the box also
    centres vertically on a taller framebuffer; the 190px height and the tile /
-   info-bar geometry (all derived from CTRL_Y0..CTRL_Y1) follow. No-op at 480. */
+   info-bar geometry (all derived from CTRL_Y0..CTRL_Y1) follow. No-op at 480.
+   With UiScale the frame is the canvas (UI_CANVAS.H), and so are its pixels. */
 #define CTRL_BOX_W 450
-#define CTRL_X0 (((S32)ModeDesiredX - CTRL_BOX_W) / 2)
+#define CTRL_X0 ((UiRoom_W() - CTRL_BOX_W) / 2)
 #define CTRL_X1 (CTRL_X0 + CTRL_BOX_W)
-#define CTRL_Y0 (100 + UI_VCENTER_OFS)
-#define CTRL_Y1 (290 + UI_VCENTER_OFS)
+#define CTRL_Y0 (100 + UiCanvasOriginY(UiRoom_H()))
+#define CTRL_Y1 (290 + UiCanvasOriginY(UiRoom_H()))
 
 /*══════════════════════════════════════════════════════════════════════════*/
 
@@ -206,6 +209,136 @@ void DrawObjComportement(S32 x0, S32 y0, S32 x1, S32 y1,
 }
 
 /*──────────────────────────────────────────────────────────────────────────*/
+/* With UiScale the menu is drawn whole each time, as the new menu is: the scene
+   behind it (Screen) shaded, the behaviours, the name and the hero's state. */
+static void Comp_DrawOne(S32 num, S32 comportement) {
+    const S32 x0 = CTRL_X0 + DebComportement + num * 110 - 1, y0 = CTRL_Y0 + 10 - 1;
+    const S32 x1 = x0 + 99 + 1, y1 = y0 + 119 + 1;
+    T_OBJ_3D *ptrobj3d = &InvObjTwinsen[comportement];
+
+    UiFrame_KeepCorners(x0, y0, x1, y1);
+    Canvas_Box(x0, y0, x1, y1, comportement == Comportement ? COUL_SELECT_MENU : 0);
+    {
+        const CanvasClip inside;
+        const S32 isoScale = IsoScale;
+        float scale, left, top;
+
+        ClipXMin = x0 + 1, ClipYMin = y0 + 1, ClipXMax = x1 - 1, ClipYMax = y1 - 1;
+        const ScreenClip onScreen;
+        SetIsoProjection((ClipXMin + ClipXMax) / 2, (ClipYMin + ClipYMax) / 2);
+        ptrobj3d->X = 0;
+        ptrobj3d->Y = -600;
+        ptrobj3d->Z = 0;
+        /* the 1997 scale, as DrawObjComportement's, times the canvas's */
+        Canvas_Fit(&scale, &left, &top);
+        SetIsoScale((S32)((float)ISO_SCALE_ONE * scale + 0.5f));
+        ObjectDisplay(ptrobj3d);
+        SetIsoScale(isoScale);
+    }
+    UiFrame_PutCorners(x0, y0, x1, y1);
+    UiFrame_Draw(x0, y0, x1, y1, false);
+}
+
+static void Comp_DrawName() {
+    const S32 x0 = CTRL_X0 + 10, y0 = CTRL_Y0 + 139, x1 = CTRL_X1 - 10, y1 = y0 + 40;
+    U32 type = ALL_ANGLES;
+
+    if (GetNextMenuComp() != ComportementMenu)
+        type |= ARROW_ID;
+    if (GetPreviousMenuComp() != ComportementMenu)
+        type |= ARROW_SG;
+
+    UiFrame_KeepCorners(x0, y0, x1, y1);
+    Canvas_Box(x0, y0, x1, y1, 0);
+    UiFrame_PutCorners(x0, y0, x1, y1);
+
+    GetMultiText(Comportement + START_TEXT_COMPORTEMENT, String);
+    for (Ink ink(x0, y0, x1, y1); ink.Pass();) {
+        DrawCadre(x0, y0, x1, y1, type);
+        ColorFont(LBAWHITE);
+        Font((CTRL_X1 + CTRL_X0 - SizeFont(String)) / 2, CTRL_Y0 + 140, String);
+    }
+}
+
+static void Comp_DrawInfo(S32 x0, S32 y0) {
+    S32 l, n, x, magic = x0 + 25;
+    S32 lifepoint = ListObjet[NUM_PERSO].LifePoint;
+
+    // blindage
+    if (lifepoint > MAX_LIFE_POINTS)
+        lifepoint = MAX_LIFE_POINTS;
+
+    UiFrame_KeepCorners(x0, y0, x0 + 450, y0 + 80);
+    Canvas_Box(x0, y0, x0 + 450, y0 + 80, 0);
+    UiFrame_PutCorners(x0, y0, x0 + 450, y0 + 80);
+
+    // the bars' corners are on the box's black: put back as every corner is
+    UiFrame_KeepCorners(x0 + 25, y0 + 10, x0 + 325, y0 + 10 + 15);
+    x = RegleTrois(x0 + 25, x0 + 325, MAX_LIFE_POINTS, lifepoint);
+    Canvas_Box(x0 + 25, y0 + 10, x, y0 + 10 + 15, COUL_LIFE_POINTS);
+    UiFrame_PutCorners(x0 + 25, y0 + 10, x0 + 325, y0 + 10 + 15);
+    if (MagicLevel) {
+        magic = RegleTrois(x0 + 25, x0 + 325, 40, MagicLevel * 10);
+        UiFrame_KeepCorners(x0 + 25, y0 + 35, magic, y0 + 35 + 15);
+        x = RegleTrois(x0 + 25, x0 + 325, 80, MagicPoint);
+        Canvas_Box(x0 + 25, y0 + 35, x, y0 + 35 + 15, COUL_MAGIC_POINTS);
+        UiFrame_PutCorners(x0 + 25, y0 + 35, magic, y0 + 35 + 15);
+    }
+
+    n = ListVarGame[FLAG_CLOVER];
+    for (Ink ink(x0, y0, x0 + 450, y0 + 80); ink.Pass();) {
+        ScaleFactorSprite = DEF_SCALE_FACTOR;
+
+        PtrAffGraph(x0 + 9, y0 + 13, SPRITE_COEUR);
+        DrawCadre(x0 + 25, y0 + 10, x0 + 325, y0 + 10 + 15, ALL_ANGLES);
+
+        PtrAffGraph(x0 + 9, y0 + 36, SPRITE_MAGIE);
+        if (MagicLevel)
+            DrawCadre(x0 + 25, y0 + 35, magic, y0 + 35 + 15, ALL_ANGLES);
+
+        PtrAffGraph(x0 + 340, y0 + 15, SPRITE_PIECE);
+        ColorFont(155);
+        Font(x0 + 370, y0 + 5, Itoa(Planet >= 2 ? NbZlitosPieces : NbGoldPieces));
+
+        PtrAffGraph(x0 + 340, y0 + 55, SPRITE_CLE);
+        ColorFont(155);
+        Font(x0 + 370, y0 + 40, Itoa(NbLittleKeys));
+
+        // full boxes, then empty ones
+        for (l = 0; l < n OR l < NbCloverBox; l++)
+            PtrAffGraph(RegleTrois(x0 + 25, x0 + 325, MAX_CLOVER_BOX, l), y0 + 58,
+                        l < n ? SPRITE_FULL_CLOVER_BOX : SPRITE_CLOVER_BOX);
+
+        DrawCadre(x0, y0, x0 + 450, y0 + 80, ALL_ANGLES);
+    }
+}
+
+static void Comp_DrawAll() {
+    const T_MENU_COMP *ptrmcomp = &ListMenuComp[ComportementMenu];
+    S32 x0 = CTRL_X0, y0 = CTRL_Y0, x1 = CTRL_X1, y1 = CTRL_Y1 + 90;
+    S32 n;
+
+    UiRoom_ToScreen(&x0, &y0, &x1, &y1);
+    Canvas_BeginFrame();
+    CopyBlock(x0, y0, x1, y1, Screen, x0, y0, Log);
+    {
+        const CanvasClip clip;
+
+        UiFrame_KeepCorners(CTRL_X0, CTRL_Y0, CTRL_X1, CTRL_Y1);
+        UiFrame_Shade(CTRL_X0 + 1, CTRL_Y0 + 1, CTRL_X1 - 1, CTRL_Y1 - 1, 8);
+        UiFrame_PutCorners(CTRL_X0, CTRL_Y0, CTRL_X1, CTRL_Y1);
+        UiFrame_Draw(CTRL_X0, CTRL_Y0, CTRL_X1, CTRL_Y1, false);
+
+        for (n = 0; n < ptrmcomp->NbComps; n++)
+            Comp_DrawOne(n, ptrmcomp->Comps[n]);
+        Comp_DrawName();
+        Comp_DrawInfo(CTRL_X0, CTRL_Y1 + 10);
+    }
+    BoxStaticAdd(x0, y0, x1, y1);
+    BoxUpdate();
+}
+
+/*──────────────────────────────────────────────────────────────────────────*/
 void DrawComportement(S32 num, S32 comportement, S32 beta, S32 copyblock) {
     S32 x0, y0, x1, y1;
 
@@ -215,6 +348,16 @@ void DrawComportement(S32 num, S32 comportement, S32 beta, S32 copyblock) {
     y1 = y0 + 119 + 1;
 
     ObjectSetInterAnim(&InvObjTwinsen[comportement]);
+
+    if (Canvas_ScalesUi()) {
+        T_OBJ_3D *ptrobj3d = &InvObjTwinsen[comportement];
+        if (beta == -1)
+            beta = (ptrobj3d->Beta + GetDeltaMove(&RealRot)) & 4095;
+        ptrobj3d->Beta = beta;
+        if (copyblock)
+            Comp_DrawAll();
+        return;
+    }
 
     if (!copyblock) /* init */
     {
@@ -383,6 +526,16 @@ void DrawMenuComportement(S32 beta) {
     SetAngleCamera(0, 0, 0);
     SetLightVector(AlphaLight, BetaLight, 0);
 
+    if (Canvas_ScalesUi()) {
+        for (n = 0; n < ptrmcomp->NbComps; n++) {
+            if (ptrmcomp->Comps[n] == Comportement)
+                IndexComportement = n;
+            DrawComportement(n, ptrmcomp->Comps[n], beta, FALSE);
+        }
+        Comp_DrawAll();
+        return;
+    }
+
     BackupAngles(CTRL_X0, CTRL_Y0, CTRL_X1, CTRL_Y1);
     DrawCadre(CTRL_X0, CTRL_Y0, CTRL_X1, CTRL_Y1, ALL_ANGLES);
     ShadeBoxBlk(CTRL_X0 + 1, CTRL_Y0 + 1, CTRL_X1 - 1, CTRL_Y1 - 1, 8);
@@ -411,8 +564,8 @@ void CalculeDebComportement(T_MENU_COMP *ptrmcomp) {
 
 /*══════════════════════════════════════════════════════════════════════════*/
 
-/* Around a panel of 2D over the frozen scene, within x0,y0..x1,y1, such as the
-   behaviour menu's: one that shades Log through the CLUT and paints intentional
+/* Around a panel of 2D over the frozen scene, within x0,y0..x1,y1 of what the UI
+   is laid out on (UI_CANVAS.H), such as the behaviour menu's: one that shades Log through the CLUT and paints intentional
    index-0 strokes (DrawCadreBox colour 0, empty life/magic bars). Under a GPU
    backend Log holds zeros for the FBO composite outside 2D content, so
    ShadeBoxBlk would darken holes to a flat shade and index 0 would present as
@@ -433,6 +586,7 @@ static void PanelBegin(S32 x0, S32 y0, S32 x1, S32 y1) {
        can be made. */
     const S32 flattened = GpuRenderer_IsActive() &&
                           GpuRenderer_FlattenScene(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
+    UiRoom_ToScreen(&x0, &y0, &x1, &y1);
     if (!flattened)
         GpuRenderer_SetOverlayOpaqueRect(x0, y0, x1, y1);
     if (!flattened && GpuRenderer_IsActive()) {
@@ -458,6 +612,9 @@ static void PanelBegin(S32 x0, S32 y0, S32 x1, S32 y1) {
    3D target again once the panel owns nothing. Clear before RestoreScreen
    so its AffScene present is not forced opaque over the whole frame. */
 static void PanelEnd(void) {
+    if (Canvas_ScalesUi())
+        Canvas_BeginFrame(); // what is painted over the frame goes with it
+
     GpuRenderer_SetOverlayOpaqueRect(0, 0, 0, 0);
     GpuRenderer_FlattenEnd(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
 
@@ -469,6 +626,7 @@ static void PanelEnd(void) {
 // si on lache rapidement la touche <CTRL>
 
 void MenuComportement(S32 affone) {
+    const UiScaleHold held;
     T_OBJET *ptrobj;
     U8 *memoptrfile3d;
     S32 oldindex;
@@ -640,8 +798,9 @@ void MenuComportement(S32 affone) {
             oldindex = IndexComportement;
             Comportement = (U8)ptrmcomp->Comps[IndexComportement];
 
-            CopyBlock(CTRL_X0, CTRL_Y0, CTRL_X1, CTRL_Y1, Screen,
-                      CTRL_X0, CTRL_Y0, Log);
+            if (!Canvas_ScalesUi())
+                CopyBlock(CTRL_X0, CTRL_Y0, CTRL_X1, CTRL_Y1, Screen,
+                          CTRL_X0, CTRL_Y0, Log);
 
             DrawMenuComportement(-1);
 
@@ -776,9 +935,9 @@ static S32 WheelInHand(U32 owned) {
 #define WHEEL_BOX_H INV_SIZEO_Y
 #define WHEEL_W 342
 #define WHEEL_H 330
-#define WHEEL_X0 (((S32)ModeDesiredX - WHEEL_W) / 2)
+#define WHEEL_X0 ((UiRoom_W() - WHEEL_W) / 2)
 #define WHEEL_X1 (WHEEL_X0 + WHEEL_W)
-#define WHEEL_Y0 (49 + UI_VCENTER_OFS)
+#define WHEEL_Y0 (49 + UiCanvasOriginY(UiRoom_H()))
 #define WHEEL_Y1 (WHEEL_Y0 + WHEEL_H)
 #define WHEEL_NAME_Y0 (WHEEL_Y1 + 10)
 #define WHEEL_NAME_Y1 (WHEEL_NAME_Y0 + INV_NAME_Y1 - INV_NAME_Y0)
@@ -792,13 +951,18 @@ static S32 WheelObject(S32 place) {
     return inv->TabObj3D[inv->IdObj3D];
 }
 
+/* The middle of a place's box. */
+static void WheelBoxMiddle(S32 place, S32 *x, S32 *y) {
+    WeaponWheel_Place(place, WHEEL_RADIUS, x, y);
+    *x += (WHEEL_X0 + WHEEL_X1) / 2;
+    *y += WHEEL_Y0 + 10 + WHEEL_BOX_H / 2 + WHEEL_RADIUS;
+}
+
 static void DrawWheelBox(S32 place, U32 owned, S32 inhand, S32 selected, S32 beta) {
     S32 x, y, x0, y0, x1, y1;
     U32 flags = ALL_ANGLES;
 
-    WeaponWheel_Place(place, WHEEL_RADIUS, &x, &y);
-    x += (WHEEL_X0 + WHEEL_X1) / 2;
-    y += WHEEL_Y0 + 10 + WHEEL_BOX_H / 2 + WHEEL_RADIUS;
+    WheelBoxMiddle(place, &x, &y);
     x0 = x - WHEEL_BOX_W / 2;
     y0 = y - WHEEL_BOX_H / 2;
     x1 = x0 + WHEEL_BOX_W;
@@ -857,7 +1021,96 @@ static void DrawWheelName(S32 place) {
     }
 }
 
+/*──────────────────────────────────────────────────────────────────────────*/
+/* With UiScale the wheel is drawn whole each time, as the behaviour menu is: the
+   scene behind it (Screen) shaded, the boxes and the name, in the canvas's pixels. */
+static void Wheel_DrawBox(S32 place, U32 owned, S32 inhand, S32 selected, S32 beta) {
+    const T_INV_OBJ *inv = &TabInv[WheelWeapons[place]];
+    const S32 has = (owned & (1u << place)) != 0;
+    const S32 value = has AND(inv->FlagInv & FLAG_INV_VALUE); // the horn's charge
+    const S32 out = place == inhand ? 3 : 0;
+    const U32 flags = ALL_ANGLES | (place == inhand ? CADRE_RED : 0); // as the inventory marks it
+    S32 x, y;
+
+    WheelBoxMiddle(place, &x, &y);
+    const S32 x0 = x - WHEEL_BOX_W / 2, y0 = y - WHEEL_BOX_H / 2;
+    const S32 x1 = x0 + WHEEL_BOX_W, y1 = y0 + WHEEL_BOX_H;
+    const S32 barx = (x1 - x0) >> 4, bary = (y1 - y0) >> 4;
+
+    UiFrame_KeepCorners(x0, y0, x1, y1);
+    Canvas_Box(x0, y0, x1, y1, selected ? COUL_SELECT_MENU : 0);
+    if (has) {
+        const CanvasClip inside;
+        float scale, left, top;
+
+        ClipXMin = x0, ClipYMin = y0, ClipXMax = x1, ClipYMax = y1;
+        Canvas_Fit(&scale, &left, &top);
+        const ScreenClip onScreen;
+        DrawObjInventory((ClipXMin + ClipXMax) >> 1, (ClipYMin + ClipYMax) >> 1,
+                         (S16 *)GivePtrObjFix(WheelObject(place)), beta, (S32)(200.0f * scale + 0.5f), 15000);
+    }
+    UiFrame_PutCorners(x0, y0, x1, y1); // before what is painted over the frame
+
+    if (value) {
+        const S32 full = RegleTrois(x0 + barx, x1 - barx, INV_MAX_VALUE, inv->PtMagie);
+        if (full > x0 + barx)
+            Canvas_Box(x0 + barx + 1, y1 - bary - bary + 1, full, y1 - bary - 1, 73);
+    }
+
+    for (Ink ink(x0 - out, y0 - out, x1 + out, y1 + out); ink.Pass();) {
+        if (has AND(inv->FlagInv & FLAG_INV_FEWER)) { // darts left
+            char *count = Itoa(ListVarGame[WheelWeapons[place]]);
+
+            ColorFont(LBAWHITE);
+            Font(x1 - SizeFont(count), y1 - 31, count);
+        }
+        if (value)
+            Rect(x0 + barx, y1 - bary - bary, x1 - barx, y1 - bary, LBAWHITE);
+        for (S32 n = out; n > 0; n--) {
+            DrawCadre(x0 - n, y0 - n, x1 + n, y1 + n, flags);
+            DrawCadre(x0 - n, y0 - n + 1, x1 + n, y1 + n - 1, flags);
+        }
+        DrawCadre(x0, y0, x1, y1, flags);
+    }
+}
+
+static void Wheel_DrawPanel(S32 x0, S32 y0, S32 x1, S32 y1) {
+    UiFrame_KeepCorners(x0, y0, x1, y1);
+    UiFrame_Shade(x0 + 1, y0 + 1, x1 - 1, y1 - 1, 8);
+    UiFrame_PutCorners(x0, y0, x1, y1);
+    UiFrame_Draw(x0, y0, x1, y1, false);
+}
+
+static void Wheel_DrawAll(U32 owned, S32 inhand, S32 place, S32 beta) {
+    S32 x0 = INV_NAME_X0, y0 = WHEEL_Y0, x1 = INV_NAME_X1, y1 = WHEEL_NAME_Y1;
+
+    UiRoom_ToScreen(&x0, &y0, &x1, &y1);
+    Canvas_BeginFrame();
+    CopyBlock(x0, y0, x1, y1, Screen, x0, y0, Log);
+    {
+        const CanvasClip clip;
+
+        Wheel_DrawPanel(WHEEL_X0, WHEEL_Y0, WHEEL_X1, WHEEL_Y1);
+        for (S32 n = 0; n < WEAPON_WHEEL_PLACES; n++)
+            Wheel_DrawBox(n, owned, inhand, n == place, n == place ? beta : 0);
+
+        Wheel_DrawPanel(INV_NAME_X0, WHEEL_NAME_Y0, INV_NAME_X1, WHEEL_NAME_Y1);
+        if (place != WEAPON_WHEEL_NONE) {
+            GetMultiText(100 + WheelObject(place), String);
+            const S32 x = (INV_NAME_X0 + INV_NAME_X1 - SizeFont(String)) / 2;
+            for (Ink ink(INV_NAME_X0 + 1, WHEEL_NAME_Y0 + 1, INV_NAME_X1 - 1, WHEEL_NAME_Y1 - 1); ink.Pass();) {
+                ColorFont(BLACK);
+                Font(x + 2, WHEEL_NAME_Y0 + 2 + 4, String);
+                ColorFont(COUL_PERSO * 16 + 12);
+                Font(x, WHEEL_NAME_Y0 + 2, String);
+            }
+        }
+    }
+    BoxStaticAdd(x0, y0, x1, y1);
+}
+
 U32 MenuWeaponWheel(void) {
+    const UiScaleHold held;
     const U32 owned = WheelOwned();
     const S32 inhand = WheelInHand(owned);
     const S32 memoalphalight = AlphaLight;
@@ -890,10 +1143,12 @@ U32 MenuWeaponWheel(void) {
     SetAngleCamera(0, 0, 0);
     SetLightVector(OBJ_ALPHA_LIGHT, OBJ_BETA_LIGHT, 0);
 
-    DrawWheelPanel(WHEEL_X0, WHEEL_Y0, WHEEL_X1, WHEEL_Y1);
-    for (S32 n = 0; n < WEAPON_WHEEL_PLACES; n++)
-        DrawWheelBox(n, owned, inhand, FALSE, 0);
-    DrawWheelName(place);
+    if (!Canvas_ScalesUi()) { // whole each time round, else
+        DrawWheelPanel(WHEEL_X0, WHEEL_Y0, WHEEL_X1, WHEEL_Y1);
+        for (S32 n = 0; n < WEAPON_WHEEL_PLACES; n++)
+            DrawWheelBox(n, owned, inhand, FALSE, 0);
+        DrawWheelName(place);
+    }
 
     ManageTime();
     turning = TimerRefHR;
@@ -919,15 +1174,18 @@ U32 MenuWeaponWheel(void) {
             if (!(owned & (1u << at)))
                 at = WEAPON_WHEEL_NONE; // an empty place: he keeps what he has
             if (at != place) {
-                if (place != WEAPON_WHEEL_NONE)
+                if (place != WEAPON_WHEEL_NONE AND !Canvas_ScalesUi())
                     DrawWheelBox(place, owned, inhand, FALSE, 0);
                 place = at;
                 turning = TimerRefHR;
-                DrawWheelName(place);
+                if (!Canvas_ScalesUi())
+                    DrawWheelName(place);
             }
         }
 
-        if (place != WEAPON_WHEEL_NONE)
+        if (Canvas_ScalesUi())
+            Wheel_DrawAll(owned, inhand, place, (S32)(TimerRefHR - turning) & 4095);
+        else if (place != WEAPON_WHEEL_NONE)
             DrawWheelBox(place, owned, inhand, TRUE, (S32)(TimerRefHR - turning) & 4095);
         BoxUpdate();
 

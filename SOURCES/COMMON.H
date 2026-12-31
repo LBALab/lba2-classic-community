@@ -217,6 +217,10 @@ typedef	struct	{
 #define	ZONE_ON                 2
 #define	ZONE_ACTIVE		4
 #define	ZONE_OBLIGATOIRE	8
+// A flag of the port's, for a camera zone: Center camera took the view back from
+// it (cam_zone_release). It says so only beside ZONE_ACTIVE, so whatever clears
+// that ends it. A few retail zones hold leftovers in the bits under this one.
+#define	ZONE_RELEASED		(1<<24)
 // Flag Permettant de ne pas reajuster la position de Twinsen lors d'un
 // changement de cube
 #define	ZONE_DONT_REAJUST_POS_TWINSEN		2

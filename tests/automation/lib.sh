@@ -212,6 +212,14 @@ need_save() {
 # golden or baseline taken under one is not the software one. A run that puts `renderer` in
 # its commands prints the live renderer; is_software <console output> reads it back.
 software_renderer() { unset LBA2_GPU_RENDERER; }
+
+# menu_look <user folder> <0 original | 1 lba2cc> -- which menu the runs in that folder show, on the
+# title's picture and in the game's font. For a fixture about one of the two menus, or one whose
+# golden is a menu's: the defaults are lba2cc, Twinsun turning and Zilla Slab Bold.
+menu_look() {
+    mkdir -p "$1"
+    printf 'MenuSystem: %d\nMenuBackground: 0\nMenuFont: 0\n' "$2" >>"$1/lba2.cfg"
+}
 is_software() { grep -q '^\[control\] Renderer: none' "$1"; }
 
 # NO_PACE -- the flag that tells the engine not to hold a recording to real time, as an

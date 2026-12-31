@@ -17,7 +17,7 @@ original retail CD.
 Easiest setup: just double-click @LBA2_EXECUTABLE_NAME@.exe. A folder
 picker will open and ask you to point at your retail install — the
 folder containing lba2.hqr (alongside music\, video\, vox\, etc., or
-under a Common\ or CommonClassic\ subfolder for Steam/GOG re-releases).
+under a Common\ subfolder for Steam/GOG re-releases).
 Your choice is remembered, so subsequent launches skip the picker.
 
 Alternative — drop @LBA2_EXECUTABLE_NAME@.exe directly into your
