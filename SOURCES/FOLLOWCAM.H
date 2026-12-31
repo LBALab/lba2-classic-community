@@ -88,6 +88,21 @@ extern void FollowCamShotTookView(void);
  * cam_sign_blend_ms when that is set. */
 extern void FollowCamShotAtOnce(void);
 
+/* cam_sign_glide. The same for a sign's shot that is to be glided into under its
+ * message: the blend into it goes on, and the message draws the scene whole for
+ * as long as it runs. FALSE, and the shot is shown at once, where none runs. */
+extern S32 FollowCamSignGlides(void);
+
+/* cam_sign_glide. The view the glide ends on, for what a message has to know of
+ * it before it is shown. FollowCamApplyShownView puts back the frame's. */
+extern void FollowCamApplyGlobalView(void);
+
+/* cam_sign_glide. A message sets the game clock back when it closes. A blend
+ * still running then goes on from where it is: take the first before the clock
+ * changes and give it to the second after. */
+extern S32 FollowCamBlendElapsed(void);
+extern void FollowCamBlendGoOnFrom(S32 elapsed);
+
 /* TRUE while a blend runs (cam_shot_blend_ms, cam_center_blend_ms). The scene is
  * redrawn whole on every frame of one, since the view moves whether or not the
  * hero does. */
@@ -363,6 +378,7 @@ extern S32 FollowCamWorldLeash;           /* in its place: turn toward where he 
 extern S32 FollowCamEaseMs;               /* time constant of the yaw's ease behind the hero, ms; 0 = per-frame lerp (cvar cam_ease_ms) */
 extern S32 FollowCamTargetMs;             /* time constant of the look-at point's ease, ms; 0 = pinned to the hero (cvar cam_target_ms) */
 extern S32 FollowCamShotBlendMs;          /* blend into and out of a scripted shot, ms; 0 = cut (cvar cam_shot_blend_ms) */
+extern S32 FollowCamSignGlide;            /* glide into a sign's shot under its message, 0 = cut (cvar cam_sign_glide) */
 extern S32 FollowCamSignBlendMs;          /* blend back from a sign's shot, ms; 0 = as cam_shot_blend_ms (cvar cam_sign_blend_ms) */
 extern S32 FollowCamCenterBlendMs;        /* blend behind the hero on Center camera, ms; 0 = cut (cvar cam_center_blend_ms) */
 

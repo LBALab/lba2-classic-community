@@ -51,6 +51,7 @@ S32 FollowCamWorldLeash = FOLLOW_CAM_WORLD_LEASH_DEFAULT;
 S32 FollowCamEaseMs = FOLLOW_CAM_EASE_MS_DEFAULT;
 S32 FollowCamTargetMs = FOLLOW_CAM_TARGET_MS_DEFAULT;
 S32 FollowCamShotBlendMs = FOLLOW_CAM_SHOT_BLEND_MS_DEFAULT;
+S32 FollowCamSignGlide = 0;
 S32 FollowCamSignBlendMs = FOLLOW_CAM_SIGN_BLEND_MS_DEFAULT;
 S32 FollowCamCenterBlendMs = FOLLOW_CAM_CENTER_BLEND_MS_DEFAULT;
 
@@ -1861,6 +1862,34 @@ void FollowCamShotAtOnce(void) {
     FollowCamSignUntil = FollowCamFrame + 2;
 }
 
+S32 FollowCamSignGlides(void) {
+    S32 glides = FollowCamSignGlide AND FollowCamBlendOn;
+
+    if (!glides) {
+        FollowCamShotAtOnce();
+        return FALSE;
+    }
+    FollowCamHeldCube = -1;
+    FollowCamSignUntil = FollowCamFrame + 2;
+    return TRUE;
+}
+
+void FollowCamApplyGlobalView(void) {
+    T_FOLLOW_CAM_VIEW v;
+
+    FollowCamGlobalView(&v);
+    SetFollowCamera(v.X, v.Y, v.Z, v.Alpha, v.Beta, v.Gamma, v.Dist);
+}
+
+S32 FollowCamBlendElapsed(void) {
+    return (S32)(TimerRefHR - FollowCamBlendStart);
+}
+
+void FollowCamBlendGoOnFrom(S32 elapsed) {
+    FollowCamBlendStart = TimerRefHR - elapsed;
+    FollowCamBlendRiseTime = TimerRefHR;
+}
+
 S32 FollowCamBlending(void) {
     return FollowCamBlendOn;
 }
@@ -2737,6 +2766,9 @@ static const T_SETTING FollowCamSettings[] = {
     {"FollowCamSignBlendMs", NULL, "cam_sign_blend_ms", &FollowCamSignBlendMs, SETTING_CLAMP,
      FOLLOW_CAM_SIGN_BLEND_MS_DEFAULT, 0, FOLLOW_CAM_SHOT_BLEND_MS_MAX, NULL, NULL, NULL, NULL,
      "Auto cam: blend back from the shot a sign shows over this many ms (0 = as cam_shot_blend_ms)", SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
+    {"FollowCamSignGlide", NULL, "cam_sign_glide", &FollowCamSignGlide, SETTING_CLAMP,
+     0, 0, 1, NULL, NULL, NULL, NULL,
+     "Auto cam: glide into the shot a sign shows, under its text (0 = cut to it)", SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
     {"FollowCamCenterBlendMs", NULL, "cam_center_blend_ms", &FollowCamCenterBlendMs, SETTING_CLAMP,
      FOLLOW_CAM_CENTER_BLEND_MS_DEFAULT, 0, FOLLOW_CAM_SHOT_BLEND_MS_MAX, NULL, NULL, NULL, NULL,
      "Auto cam: glide behind the hero over this many ms on Center camera (0 = cut)", SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},

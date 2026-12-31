@@ -24,6 +24,7 @@
 #include <SVGA/SCREEN.H>
 #include <SVGA/VIDEO.H>
 #include "DIRECTORIES.H"
+#include "FOLLOWCAM.H"
 #include "UI_CANVAS.H" /* the dialogue at the screen's size, UiScale */
 #include "UI_FRAME.H"
 #include "UI_LAYOUT.H" /* UI_VCENTER_OFS, UI_VBOTTOM_OFS */
@@ -244,6 +245,14 @@ typedef struct
 static T_STACKCAR StackCar[MAX_STACK];
 
 static S32 NbCar;
+
+/* What the page on show has: every letter pushed since its window was last
+   empty, and its arrow. A scene drawn again under it (DialGlideFrame) takes
+   them away, and they are put back from here. */
+#define MAX_PAGE 512
+static T_STACKCAR PageCar[MAX_PAGE];
+static S32 NbPageCar = 0;
+static S32 PageArrow = FALSE;
 
 #define NB_DEGRADE 14
 static S32 MinDegrade;
@@ -1453,6 +1462,9 @@ static inline S32 PushCar(S32 x, S32 y, char c) {
     StackCar[NbCar].y = y;
     NbCar++;
 
+    if (NbPageCar < MAX_PAGE)
+        PageCar[NbPageCar++] = StackCar[NbCar - 1];
+
     return TRUE;
 }
 
@@ -1785,6 +1797,7 @@ static void AffDialSprite(S32 x, S32 y, S32 sprite) {
 }
 
 void AffFleche(void) {
+    PageArrow = TRUE;
     if (Dial_Scaled)
         AffDialSprite(Box_X1 - 27, Box_Y1 - 27, 6); // as DrawAngles has it
     else
@@ -1900,6 +1913,8 @@ void NewInitDialWindow() {
 
     //----- Reset Char Display
     NbCar = 0;
+    NbPageCar = 0;
+    PageArrow = FALSE;
 }
 /*-------------------------------------------------------------------------*/
 void NextDialWindow() {
@@ -1915,6 +1930,8 @@ void NextDialWindow() {
 
     //----- Reset Char Display
     NbCar = 0;
+    NbPageCar = 0;
+    PageArrow = FALSE;
 }
 /*-------------------------------------------------------------------------*/
 //      Utilise pour HoloGlobe et HoloPlan ( sans AffScene ni clip box )
@@ -2314,8 +2331,63 @@ S32 Dial_ScriptState(void) {
     return s_dial_waiting ? 2 : 1;
 }
 
+/* cam_sign_glide: a sign's message is up while the view glides into the shot the
+   sign names. Set by the sign for the message it opens. */
+S32 Dial_GlideUnder = FALSE;
+static S32 s_dial_glide = FALSE;       /* the scene is drawn whole on every frame */
+static S32 s_dial_glide_ended = FALSE; /* it was on the last one */
+
+/* The page as it stands, over its empty window. In the order the letters were
+   left in: one that has its full colour was drawn over the one before it, and
+   those still changing are drawn from the newest back (AffAllCar). */
+static void DialRedrawPage(void) {
+    S32 i;
+
+    for (i = 0; i < NbPageCar - NbCar; i++)
+        AffOneCar(PageCar[i].x, PageCar[i].y, PageCar[i].c, MaxDegrade);
+    AffAllCar();
+    if (PageArrow)
+        AffFleche();
+}
+
+/* One frame of the glide: the scene from the view as it is now, its copy for
+   when the message closes, then the window and the page over it. */
+static void DialGlideFrame(void) {
+    S32 speaks = FlagAnimWhoSpeak;
+    S32 nbcar = NbCar, nbpage = NbPageCar, arrow = PageArrow;
+
+    GpuRenderer_FlattenEnd(NULL, NULL, (U32)ModeDesiredX, (U32)ModeDesiredY);
+
+    FlagAnimWhoSpeak = TRUE; /* the scene's own timers wait, as in any message */
+    AffScene(AFF_ALL_NO_FLIP);
+    FlagAnimWhoSpeak = speaks;
+    UnsetClip();
+
+    CopyScreen(Screen, ScreenAux);
+    if (!speaks) { /* nobody is drawn again after this: InitWhoSpeak */
+        CopyScreen(Log, Screen);
+        BoxReset();
+    }
+    GpuRenderer_FlattenScene(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
+
+    NewInitDialWindow();
+    NbCar = nbcar;
+    NbPageCar = nbpage;
+    PageArrow = arrow;
+    DialRedrawPage();
+    BoxStaticAdd(0, 0, ModeDesiredX - 1, ModeDesiredY - 1);
+
+    s_dial_glide = FollowCamBlending();
+    s_dial_glide_ended = !s_dial_glide;
+}
+
 void SpeakAnimation() {
     S32 saveyclip;
+    const S32 glides = s_dial_glide, settles = s_dial_glide_ended;
+
+    s_dial_glide_ended = FALSE;
+    if (glides)
+        DialGlideFrame();
 
     if (FlagZoomed)
         DrawOneInventory(InvSelect);
@@ -2340,7 +2412,7 @@ void SpeakAnimation() {
                reads the offscreen target, which is black behind the strip
                below Dial_Y0 as well. */
             Control_ClearCaptureTarget();
-        } else {
+        } else if (!glides) {
             AffScene(AFF_OBJETS_NO_FLIP);
         }
 
@@ -2360,6 +2432,11 @@ void SpeakAnimation() {
         PtrWhoSpeak->Obj.Y = YSpeak;
         PtrWhoSpeak->Obj.Z = ZSpeak;
     }
+
+    /* The glide's last frame drew the bodies behind the window too, and cleaning
+       up after them took what of the page was there. */
+    if (settles)
+        DialRedrawPage();
 
     BoxUpdate(); // For Char & perhaps Speaking guy...
 
@@ -2394,7 +2471,11 @@ void Dial_RequestCapture(const char *path) {
 void Dial(S32 text, S32 drawscene) {
     S32 ret = 0;
     S32 flagabort = 0;
+    S32 glide = Dial_GlideUnder;
     DialOpenScope openScope;
+
+    Dial_GlideUnder = FALSE;
+    s_dial_glide = s_dial_glide_ended = FALSE;
 
 #ifndef COMPILATOR
     if (Control_IsVerbose())
@@ -2433,6 +2514,14 @@ void Dial(S32 text, S32 drawscene) {
                 // éviter plantage.
     if (GereFlagDial(text))
         return;
+
+    /* Only under a window that leaves the scene in sight: another message has the
+       sign's shot at once. */
+    if (glide AND(!FlagDisplayText OR !FlagMessageShade OR(FlagDial & (DIAL_BIG | DIAL_FUL | DIAL_EXP | DIAL_DEM)) OR s_dial_capture_path[0])) {
+        glide = FALSE;
+        FollowCamShotAtOnce();
+        AffScene(AFF_ALL_FLIP);
+    }
 
     //----- Si CAM_FOLLOW juste avant MESSAGE ( cas dans grot01 )
     // Déplacé le 30/05/97
@@ -2491,7 +2580,13 @@ void Dial(S32 text, S32 drawscene) {
     }
     //-----
 
+    /* Whether the speaker can be drawn above the window is for the view he is read
+       in, the one the glide ends on. */
+    if (glide)
+        FollowCamApplyGlobalView();
     InitWhoSpeak(NumObjDial);
+    if (glide)
+        FollowCamApplyShownView();
 
     /* Under a GPU renderer the box shades and the text's shadow strokes need
        the scene's own pixels in Log, as on software (after the backup, which
@@ -2499,6 +2594,7 @@ void Dial(S32 text, S32 drawscene) {
     GpuRenderer_FlattenScene(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
 
     OpenDial(text);
+    s_dial_glide = glide;
 
     while (TRUE) {
         ret = NextDialCar();
@@ -2609,7 +2705,11 @@ void Dial(S32 text, S32 drawscene) {
         CopyScreen(ScreenAux, Screen);
         CopyScreen(ScreenAux, Log);
         BoxStaticAdd(0, 0, ModeDesiredX, ModeDesiredY);
+        const S32 glided = FollowCamBlendElapsed();
         RestoreTimer();
+        if (s_dial_glide) /* closed on the way: from there, not from the start */
+            FollowCamBlendGoOnFrom(glided);
+        s_dial_glide = s_dial_glide_ended = FALSE;
         SaveTimer();
         AffScene(AFF_OBJETS_NO_FLIP);
         FixeCinemaMode(FALSE);
