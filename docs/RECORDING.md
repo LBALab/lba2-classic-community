@@ -415,9 +415,9 @@ wrong.
 | The mouse, the right stick and the pad's first-pressed scancode | None of the three has a scancode, so none rides the key table the rest of the input rides. Twenty bytes on the polls that carry any of them, nothing on the polls that do not |
 | The console commands the session was driven with | Otherwise a recording cannot stand in for a harness-driven fixture |
 | Gameplay keyboard/gamepad binding tables | A replay borrows both tables for its duration and returns the player's own on exit. UI navigation uses fixed physical keys, not binding tables; recordings made with gameplay-driven UI directions can diverge when replayed through a modal |
-| Controller binding context | `bindings.context` carries the modal Circle remapping mode, gameplay/modal selection and physical release latch. Replay borrows and restores them with the tables, so handheld recordings retain Circle's modal Return action on desktop builds. Older recordings without the field keep the replaying run's controller mode and report that limitation; malformed or unsupported context metadata is refused before replay starts |
+| Controller binding context | `bindings.context` carries the modal Circle remapping mode, gameplay/modal selection and physical release latch, and whether the pad's fixed menu buttons are in force, with their own latch. A recording from before those buttons replays without them, except inside the 1997 gamepad editor, whose own buttons are fixed now. Replay borrows and restores them with the tables, so handheld recordings retain Circle's modal Return action on desktop builds. Older recordings without the field keep the replaying run's controller mode and report that limitation; malformed or unsupported context metadata is refused before replay starts |
 | UI release latch | `input.menu_suppressed` carries directions suppressed until release, so starting replay does not discard an unsuppressed first UI press |
-| UI input samples | From format 17, poll flag `0x10` carries one byte when fixed UI directions or console isolation change. This preserves held directions hidden from the gameplay key stream while the console is open, including its closing frame; replay keeps them suppressed until release |
+| UI input samples | From format 17, poll flag `0x10` carries one byte when fixed UI directions, console isolation or the side the pad's A is on change. This preserves held directions hidden from the gameplay key stream while the console is open, including its closing frame; replay keeps them suppressed until release |
 | A savegame at each end | Where the session started, and where it finished. Both inside the file |
 | What no savegame holds of the state it began in | The `state.` lines: the open modal's, the fade's, and what the camera remembers between two frames |
 | An FNV-1a digest of simulation state, per tick | Scene, hero, camera, the other actors, the open modal, and all 336 script variables |
@@ -629,7 +629,7 @@ The limits below are unaffected by it.
 recording's view, and the first frame after it works on from there with what the camera remembered
 from before the load: whether something other than the player set its pitch, whether it has already
 been recentred for a hero hidden behind the scenery, and what the Auto camera eases from (the
-player's zoom, the yaw it is turning to, the ground lift, the last view it showed). A replay that
+player's zoom, the yaw it is turning to, the extra pitch, the last view it showed). A replay that
 starts on its own turns the same view another way: at tick 0 in `AlphaCam` and `VueOffsetX/Y/Z` with
 the hero behind something, or some dozens of ticks in, by the unit an ease had left over (issue
 #642). The world hash matches throughout, since all of this is the view's.
@@ -730,14 +730,16 @@ absent. Neither is a divergence; both say which settings the replay could not ch
 
 The exception is a setting added after the header carried every setting: a recording without it was
 made before it existed, so it ran on the setting's value from before, and the replay borrows that
-and says so (`SETTING_ABSENT_BEFORE` in `SETTINGS.H`). Six rows do. The terrain-seams retail fix,
+and says so (`SETTING_ABSENT_BEFORE` in `SETTINGS.H`). Seven rows do. The terrain-seams retail fix,
 `RetailFixTerrainSeams`, because its depths reach rain splashes and the random stream: an older
 recording replays with the outdoor ground on the float path it was made on, whatever **Fix retail
 bugs** says. The exterior view's lock, `ExteriorFov`, because the original reads what is on
 screen: an older recording replays with the fixed focal, whatever `gfx_fov` says. The interior
 view, `InteriorView`, for the same reason: an older recording replays at the 1997 pixel scale. The
 dialogue pictures' size, `PictureSize`, because the text wraps to the picture and so decides how many
-pages the recorded keys turn: an older recording replays at the original size. The two that invert
+pages the recorded keys turn: an older recording replays at the original size. The
+dialogue's own size, `UiScale`, because larger letters are fewer to a page: an older recording replays
+unscaled. The two that invert
 the camera's turn, `MouseInvertX` and `GamepadCameraInvertX`: an older recording turns the way it was
 played. For the first,
 the console reads

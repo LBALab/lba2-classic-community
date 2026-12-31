@@ -440,23 +440,22 @@ void InitHoloPlan() {
     GetResPath(tmpFilePath, ADELINE_MAX_PATH, HOLO_HQR_NAME);
 
     // The planet-detail HQR entry is a 640×480 raw bitmap. A raw Load_HQR
-    // smears it diagonally into a wider Log; Image_LoadCentered blits it
-    // centred with proper row stride. Clear Log first so the sidebars are
+    // smears it diagonally into a wider Log; Image_LoadInBox puts it where the
+    // 640x480 is on the screen. Clear Log first so the sidebars are
     // black instead of showing whatever HoloGlobe left behind.
     memset(Log, 0, (size_t)ModeDesiredX * (size_t)ModeDesiredY);
-    Image_LoadCentered(tmpFilePath, Log, id);
-
-    Load_HQR(tmpFilePath, buffer, id + 1);
-    FromLE32InPlace(buffer, 9); // the camera record: nine S32, little-endian
 
     // Anchor UI to the *image* rect, not the framebuffer rect. The corner
     // brackets sit on the image corners; the 3D projection used for arrows
     // + Twinsen + Buggy/Dyno targets the image centre so models line up
     // with the texture features (citadel, arrows, etc.).
-    const S32 imageX0 = ((S32)ModeDesiredX - IMAGE_AUTHORED_WIDTH) / 2;
-    const S32 imageY0 = ((S32)ModeDesiredY - IMAGE_AUTHORED_HEIGHT) / 2;
-    const S32 imageX1 = imageX0 + IMAGE_AUTHORED_WIDTH - 1;
-    const S32 imageY1 = imageY0 + IMAGE_AUTHORED_HEIGHT - 1;
+    const S32 imageX0 = Holo_X(0), imageY0 = Holo_Y(0);
+    const S32 imageX1 = Holo_X(IMAGE_AUTHORED_WIDTH) - 1;
+    const S32 imageY1 = Holo_Y(IMAGE_AUTHORED_HEIGHT) - 1;
+    Image_LoadInBox(tmpFilePath, Log, id, imageX0, imageY0, imageX1, imageY1);
+
+    Load_HQR(tmpFilePath, buffer, id + 1);
+    FromLE32InPlace(buffer, 9); // the camera record: nine S32, little-endian
 
     AffUpperLeft(imageX0, imageY0, 0);
     AffLowerLeft(imageX0, imageY1, 0);
@@ -496,8 +495,8 @@ void InitHoloPlan() {
     ScaleRotBody3D(BufDyno, SCALE_DYNO_PLAN, FALSE);
 
     //	SetProjection( 320, 240, 1024, 1024, 1024 ) 			;
-    SetProjection(imageX0 + IMAGE_AUTHORED_WIDTH / 2,
-                  imageY0 + IMAGE_AUTHORED_HEIGHT / 2, 1024, 700, 700);
+    SetProjection(Holo_X(IMAGE_AUTHORED_WIDTH / 2), Holo_Y(IMAGE_AUTHORED_HEIGHT / 2),
+                  1024, Holo_Size(700), Holo_Size(700));
     SetFollowCamera(orgmx, 0, orgmz, alpha, beta, 0, distance);
     SetLightVector(lalpha, lbeta, 0);
 
@@ -875,17 +874,17 @@ void HoloPlan(S32 numplan) {
             // rect. Only the growing box is marked, so everything outside
             // it, sidebars included, keeps the last globe frame until the
             // full flip below, as in the original.
-            const S32 anim_imageX0 = ((S32)ModeDesiredX - IMAGE_AUTHORED_WIDTH) / 2;
-            const S32 anim_imageY0 = ((S32)ModeDesiredY - IMAGE_AUTHORED_HEIGHT) / 2;
-            const S32 anim_imageX1 = anim_imageX0 + IMAGE_AUTHORED_WIDTH - 1;
-            const S32 anim_imageY1 = anim_imageY0 + IMAGE_AUTHORED_HEIGHT - 1;
+            const S32 anim_imageX0 = Holo_X(0), anim_imageY0 = Holo_Y(0);
+            const S32 anim_imageX1 = Holo_X(IMAGE_AUTHORED_WIDTH) - 1;
+            const S32 anim_imageY1 = Holo_Y(IMAGE_AUTHORED_HEIGHT) - 1;
+            const S32 from = Holo_Size(8);
             while (TRUE) {
                 ManageTime();
                 timer = TimerRefHR - MemoTimerRot;
-                x0 = BoundRegleTrois(CENTERX + anim_imageX0 - 8, anim_imageX0, 1000, timer);
-                y0 = BoundRegleTrois(CENTERY + anim_imageY0 - 8, anim_imageY0, 1000, timer);
-                x1 = BoundRegleTrois(CENTERX + anim_imageX0 + 8, anim_imageX1, 1000, timer);
-                y1 = BoundRegleTrois(CENTERY + anim_imageY0 + 8, anim_imageY1, 1000, timer);
+                x0 = BoundRegleTrois(Holo_X(CENTERX) - from, anim_imageX0, 1000, timer);
+                y0 = BoundRegleTrois(Holo_Y(CENTERY) - from, anim_imageY0, 1000, timer);
+                x1 = BoundRegleTrois(Holo_X(CENTERX) + from, anim_imageX1, 1000, timer);
+                y1 = BoundRegleTrois(Holo_Y(CENTERY) + from, anim_imageY1, 1000, timer);
 
                 if (x0 == anim_imageX0) {
                     break; // Before Crash!

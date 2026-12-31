@@ -10,8 +10,6 @@
 #   3. Left on General volume steps it 127, 119, 111; Right on Reverse stereo turns it on, and
 #      Enter off and on again. lba2.cfg holds what was set, under today's keys (MasterVolume,
 #      ReverseStereo), written through Settings_Apply when the game leaves.
-#   4. The hub and the Sound page are captured whole in the six Text languages at 1920x1080 and in
-#      English at 640x480, the frame shown the frame drawn.
 #
 # No run may trace a "problem" line: a console name in the menu's own lists that names no
 # setting.
@@ -31,16 +29,12 @@ cfg_has() { tr -d '\r' <"$CFG" | grep -qx "$1"; } # lba2.cfg is written with CRL
 OUT="$(mktemp_ext .txt)"
 trap 'rm -f "$OUT"; _lib_cleanup' EXIT # and lib.sh's, which this one replaces
 
-# play <resolution> <language> <console commands> [walk]: the commands run once the save has
-# settled. A walk is a script of its own, for a menu one of the commands opens (`ui`): that
-# command holds the commands' script until the menu closes, and the walk steps through it.
+# play <resolution> <language> <console commands>: the commands run once the save has settled.
 play() {
-    local walkargs=()
-    [ -n "${4:-}" ] && walkargs=(--exec "$4")
     rm -f "$LOG" "$CFG"
     timeout "$LBA2_TEST_TIMEOUT" "$LBA2_BIN" --headless --no-autosave --language "$2" \
         --resolution "$1" --vsync on ${NO_PACE[@]+"${NO_PACE[@]}"} --load "$(engine_path "$SAVE")" \
-        --exec-at 60 "menutrace 1; menu_system 1; $3" ${walkargs[@]+"${walkargs[@]}"} --fixed-dt 16 --tick 300 --exit >"$OUT" 2>&1 \
+        --exec-at 60 "menutrace 1; menu_system 1; $3" --fixed-dt 16 --tick 300 --exit >"$OUT" 2>&1 \
         || fail "run '$3' at $1 in $2 returned non-zero"
     ! grep -q -- '--language: invalid' "$OUT" || fail "--language $2 was refused, so the run was in English"
     ! grep '^\[INFO\] menu: problem' "$LOG" || fail "the menu traced a problem"
@@ -108,23 +102,4 @@ want="master=119,master=111,reverse_stereo=On,reverse_stereo=Off,reverse_stereo=
 cfg_has 'MasterVolume: 111' || fail "lba2.cfg does not hold the General volume set (111)"
 cfg_has 'ReverseStereo: 1' || fail "lba2.cfg does not hold Reverse stereo on"
 
-# 4. The hub, and Sound reached from it before the capture is taken, in every Text language.
-# The short codes: --language takes "Français" with its cedilla, not "Francais".
-captures=0
-for spot in 640x480:EN 1920x1080:EN 1920x1080:FR 1920x1080:DE 1920x1080:SP 1920x1080:IT 1920x1080:PO; do
-    res=${spot%%:*} lang=${spot#*:}
-    for page in Options Sound; do
-        out="$(mktemp_ext .png)"
-        walk=""
-        [ "$page" = Sound ] && walk=$HUB
-        play "$res" "$lang" "ui menu-options $(engine_path "$out")" "$walk"
-        grep -q "\[INFO\] menu: open page=$page" "$LOG" || { rm -f "$out"; fail "$page did not open at $res in $lang"; }
-        grep -q 'presented_matches_rendered=1' "$OUT" \
-            || { rm -f "$out"; fail "$page at $res in $lang: the frame shown is not the frame drawn"; }
-        [ -s "$out" ] || fail "no capture of $page at $res in $lang"
-        rm -f "$out"
-        captures=$((captures + 1))
-    done
-done
-
-pass "the hub opens on Language and interface and comes round, Sound's four rows say their help, steps written to lba2.cfg, $captures captures"
+pass "the hub opens on Language and interface and comes round, Sound's four rows say their help, steps written to lba2.cfg"

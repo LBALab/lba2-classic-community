@@ -12,6 +12,46 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Display & render
 
+- Outdoors, walls, roofs and ground close to the camera no longer go missing or
+  turn black: they are cut close to the eye and the rest is drawn. Something that
+  would then hide Twinsen, such as the banner over the race's start, is drawn
+  see-through. A retail fix, on by default (`fix_near_scenery`); with it off the
+  original's rule is back.
+- The Auto camera stays level when a house or a tree comes between it and
+  Twinsen: the scenery turns see-through instead of the view tilting over it.
+  Hills still tilt it (`cam_see_past`).
+- The Auto camera is steadier outdoors. It rises before a hill gets between it
+  and Twinsen, glides into a scripted shot when he walks into the next scene
+  instead of cutting, holds a shot where the ground dips below its zone, and
+  stops where the mouse stops. It also settles in a straight line after a walk,
+  and a loaded game starts from its normal tilt.
+- The Auto camera keeps gliding behind a text: it glides to the place a sign
+  shows instead of cutting, and no longer stops halfway when somebody speaks
+  (`cam_text_glide`).
+- New camera options, all off until you turn them on. In **More options**:
+  Center camera can glide instead of cutting (`cam_center_blend_ms`), and can
+  let go of a scripted shot (`cam_zone_release`); the way back from a sign can
+  have a speed of its own (`cam_sign_blend_ms`); tilting down can bring the
+  camera closer (`cam_pitch_zoom`); and the camera can turn slowly toward where
+  Twinsen heads instead of swinging round behind him (`cam_world_leash`).
+- With Indoors on Auto, the right stick looks toward a corner of the room, to
+  show more of it. Without a gamepad, **Indoors view** in the camera menu does
+  the same.
+
+- The dialogue and its choices, the inventory, the behaviour menu, the holomap,
+  the magic slate, the end credits and what play shows over the scene (the
+  counters, the words over a head, the item found or used, "Pause") grow with the screen: twice their size at
+  1920x1080, 1.33 times at 1280x720. A long text can take more pages. At 640x480 nothing changes. **More options**, `gfx_ui_scale 0`
+  in the console or `UiScale: 0` in `lba2.cfg` keeps the original size.
+
+- Rain and its splashes, particles and the stars of a hit are as thick on a large
+  screen as they were at 640x480, where they had stayed one or two pixels wide.
+  `gfx_fov 0` keeps the original pixels outdoors.
+
+- The logos at startup fill the screen's height as the dialogue pictures do.
+  `gfx_picture_size 0` keeps them at 640x480. A distributor's logo has its
+  background to the screen's edges, as Adeline's has.
+
 - The smallest resolution is 640x480, the original's. 320x200, 320x240, 400x300
   and 512x384, which only the console, `--resolution` and `lba2.cfg` offered,
   are gone: menus did not fit them and the game could crash. A smaller size in
@@ -128,6 +168,19 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Gameplay
 
+- Bats and other flying creatures keep the height they fly at when a clover leaf
+  brings Twinsen back, when a save is loaded, and in a scene `scene_keep` kept.
+  Each used to move them up or down until he left the scene. A retail fix, on by
+  default (`fix_flight_height`).
+- A running jump counts right after walking into another scene, and after loading
+  a save made in a run. It used to come out as the short jump from a stand. A
+  retail fix, on by default (`fix_running_jump`).
+- Twinsen no longer gets stuck between an indoor stairway and the wall beside it:
+  he slides along the wall at any angle. The strip can still be got into, as in
+  the original. A retail fix, on by default (`fix_stair_wall`).
+- Outdoors, Twinsen slides past the corners of trees, posts and other decor,
+  over the joints of a fence and along cliffs, where he used to stop or walk
+  halfway into them. A retail fix, on by default (`fix_outdoor_corner`).
 - Options → Advanced options → More options has a new row, **Fix retail
   exploits**, for bugs of the 1997 game that speedruns use. They are fixed by
   default; set it to No and they work as in the original, with the retail
@@ -149,9 +202,10 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   its default. Fix retail bugs and each of its fixes are there, under Fix
   retail bugs. Experimental settings are tagged "experimental", once on the
   group's name when the whole group is.
-- Menu system, the last row of Options, switches to the new menu, in place of
-  the main menu, Load game, Save game and Options. The same row in the new menu,
-  on Language and interface, switches back. The original menu stays the default.
+- A new menu, in place of the main menu, Load game, Save game and Options. It is
+  the default, with the planet Twinsun turning behind it and its letters in Zilla
+  Slab Bold. Menu system, on its Language and interface page, goes back to the
+  original menu; the same row, the last of the original's Options, returns.
   In the console it is `menu_system`, in `lba2.cfg` `MenuSystem`. The new menu
   grows with the screen, its letters sharp at any size. It has the main menu (its title is
   the LBA 2 logo with a small cc, building in as in the 1997 intro; New Game asks
@@ -168,12 +222,13 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Menu system), a Display and graphics page (Resolution, Renderer,
   Fullscreen, Vsync, Frame rate and the software renderer's three rows), a
   Sound page (the volumes and Reverse stereo), a Controls and camera page
-  (Keys and buttons, which opens today's Controller page, the Outdoors,
+  (Keys and buttons, below, the Outdoors,
   Indoors and Movie cameras, and how the mouse and the stick turn the Auto
   camera: invert, up and down or left and right, and speed for each) and an
   Advanced and reset page (Fix retail bugs,
   the row that opens More options, and Console, which opens the console and
   shows the version).
+- Cheat codes typed on Options, opened from play, work in the new menu too.
 - In the new menu, letting go of the left stick no longer undoes the change you
   made or changes the row you moved to.
 - With two or more gamepads connected, the game follows the one you pick up. It
@@ -184,6 +239,21 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Opened from the new menu's Console row after a pad button, the console shows
   its messages without a prompt, and any key or button closes it.
 
+- On a gamepad, A confirms and B goes back in the original menu too, as in the new
+  one, and Start always opens the game menu, whatever the buttons are bound to. B
+  used to confirm there and A did nothing, and a player with only a pad could change
+  the buttons so that nothing opened the menu or picked a row. X still confirms. On a
+  Nintendo pad the button marked A confirms, in both menus; on the Vita, Circle does.
+  An `lba2.cfg` that gave Start to another action keeps it if another button opens
+  the menu.
+
+- The new menu's Keys and buttons page: the 36 actions in seven groups, with
+  two keys and two gamepad buttons each, and the buttons named and drawn as on
+  the pad in use (Xbox, PlayStation or Nintendo). A change applies at once, a
+  key another action has asks before the two swap, and the keyboard and the
+  gamepad each go back to their defaults on their own. Start stays on the game
+  menu. The original menu keeps its own two screens.
+
 ### Developer tools
 
 - The console runs scripts. `exec <file>` runs a file of console commands
@@ -192,6 +262,11 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   changes last for that run and `lba2.cfg` keeps its own, so deleting the file
   undoes them. `--exec-file <file>` runs a script from the command line, and
   `--exec` and `--exec-at` take `wait` too; `--no-autoexec` skips the file.
+
+- The console's `menu_selftest` checks the new menu: every page and row in six
+  languages and both fonts for text that does not fit and rows out of place, or
+  every page and setting by its keys, or by the mouse and a finger. It came from
+  the menu's prototype.
 
 - The console's `devices` lists the gamepads connected and the kind of each, and
   can pretend there is another kind, none, or no mouse, to try a menu as a
@@ -291,9 +366,32 @@ camera trace, a recording and a video
 Thanks to EPmager for play-testing the Auto camera and finding the 900 ms glide
 into and out of scripted shots.
 
+Thanks to P-h-r-e-a-k for the work on the Auto camera's movement: hills, scripted
+shots, the mouse, and how it comes to rest.
+
 Thanks to P-h-r-e-a-k for finding and fixing the clock catching up on the time
 the game spent in the background, with its host test and the measurements on a
 moving lift ([#953](https://github.com/LBALab/lba2-classic-community/pull/953)).
+
+Thanks to P-h-r-e-a-k for finding why a clover leaf moves a bat up or down, and
+why a running jump falls short after a scene change or a load, and for fixing
+both, with their fixtures
+([#1001](https://github.com/LBALab/lba2-classic-community/pull/1001),
+[#1017](https://github.com/LBALab/lba2-classic-community/pull/1017)).
+
+Thanks to P-h-r-e-a-k for finding why Twinsen gets stuck beside stairways, at
+the corners of decor and along cliffs, and for fixing all three, with their
+fixtures ([#1045](https://github.com/LBALab/lba2-classic-community/pull/1045)).
+
+Thanks to EPmager for reporting the strip beside the stairs, with a video, a
+comparison with the retail CD and the solution taken
+([#818](https://github.com/LBALab/lba2-classic-community/issues/818)), and for
+reporting the corners Twinsen catches on
+([#745](https://github.com/LBALab/lba2-classic-community/issues/745)).
+
+Thanks to EPmager for reporting the bat that flies too high on the way out of
+the protection spell's dungeon, with a video
+([#498](https://github.com/LBALab/lba2-classic-community/issues/498)).
 
 ## [0.13.2] - 2026-10-22
 

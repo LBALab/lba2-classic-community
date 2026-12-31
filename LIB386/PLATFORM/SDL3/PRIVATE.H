@@ -68,6 +68,7 @@ uint32_t SDL3_Keycode(int32_t scancode, uint16_t modifiers);
 const char *SDL3_ScancodeName(int32_t scancode);
 uint16_t SDL3_Modifiers(void);
 void SDL3_TextInput(bool enabled);
+void SDL3_StartTextInput(SDL_Window *window);
 #ifdef LBA2_SDL3_TESTS
 void SDL3_SetTextInputFocusProbe(SDL_Window *(*focus)(void));
 #endif

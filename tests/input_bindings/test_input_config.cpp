@@ -68,6 +68,7 @@
 extern int TestConsoleOpen;
 extern int TestConsoleSuppress;
 extern S32 TestTouchGameplay;
+extern S32 TestStickGameplayRead;
 extern int TestPresents;
 extern int TestStaticBoxes;
 extern "C" int WriteEmbeddedDefaultLba2Cfg(const char *destPath);
@@ -864,6 +865,19 @@ void CheckTouchGameplayLifetime(void) {
     TestConsoleSuppress = 0;
 }
 
+/* The player's own stick deadzone is play's (JOYSTICK.CPP): any other poll says so before the
+   pad is read. */
+void CheckStickDeadzoneLifetime(void) {
+    ResetMenuInput();
+    MyGetGameplayInput();
+    CHECK(TestStickGameplayRead == 1, "the main loop's poll reads the sticks as play");
+    MyGetMenuInput();
+    CHECK(TestStickGameplayRead == 0, "a menu's poll reads the sticks as a menu");
+    MyGetGameplayInput();
+    MyGetInput();
+    CHECK(TestStickGameplayRead == 0, "a film's or a message's poll reads the sticks as a menu");
+}
+
 #ifdef LBA2_GAMEPAD_STICK_LAYOUT
 void CheckCircleContextRelease(void) {
     const U32 directions[] = {K_GAMEPAD_LSTICK_UP, K_GAMEPAD_LSTICK_DOWN,
@@ -1175,6 +1189,7 @@ int main() {
     CheckMenuRebindIsolation();
     CheckMenuSuppression();
     CheckTouchGameplayLifetime();
+    CheckStickDeadzoneLifetime();
 #ifdef LBA2_GAMEPAD_STICK_LAYOUT
     CheckCircleContextRelease();
 #endif

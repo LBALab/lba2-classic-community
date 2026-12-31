@@ -29,6 +29,11 @@ CAM_SAVE="$REPO/tests/savegame/corpus/saves/steam_classic_2023/Wannies fragment.
 # shellcheck disable=SC2034  # read by the fixtures that source this file
 CAM_PLAIN="settings_before cam_"
 
+# What the record of a frame starts with. Not every `[cam]` line in the log is one: others say
+# that something happened, such as the camera taking to another object. A reader of frames looks
+# for this, so a line of another kind is never taken for a frame, or for a record that came cut.
+CAM_FRAME="[INFO] [cam] heroBeta"
+
 # cam_precheck -- everything the camera fixtures need, on top of the usual precheck.
 cam_precheck() {
     precheck
@@ -50,7 +55,7 @@ cam_run() {
     ctl_headless --load "$CAM_SAVE" --fixed-dt 16 \
         --exec "cam_follow 1; cam_hold_angle 1; camtrace 1; $execs" \
         "$@" --exit > "$log" 2>&1 || fail "engine run failed: exit $?"
-    grep -q "\[INFO\] \[cam\]" "$log" || fail "no camera trace in the run (is this an exterior?)"
+    grep -qF "$CAM_FRAME" "$log" || fail "no camera trace in the run (is this an exterior?)"
 }
 
 # cam_tsv <log> -- one row per traced frame, in frame order, with a header.
@@ -58,7 +63,7 @@ cam_run() {
 # A captured run holds every trace line twice: the log's own "[INFO] [cam] ..." and the console's
 # echo of it, "[control] [cam] ...". They are two streams written to one capture, and they
 # collide: the log's line regularly starts in the middle of an echo, glued behind whatever of the
-# echo had been written so far. So a record is taken from wherever "[INFO] [cam]" appears, not
+# echo had been written so far. So a record is taken from wherever $CAM_FRAME appears, not
 # only from the start of a line. Reading only the lines that began with it dropped the glued ones,
 # four or five frames in a hundred and twenty, without a word. Every per-frame count came out
 # short, and which frames went missing moved whenever the trace line changed length, so two builds
@@ -72,7 +77,7 @@ cam_run() {
 # Fields are read by name rather than position: each value is taken from the token after its
 # label, so the order below is the column order and not an assumption about the line.
 cam_tsv() {
-    python3 - "$1" <<'PY'
+    python3 - "$1" "$CAM_FRAME" <<'PY'
 import sys
 # Every field the trace carries. A field the trace emits and this does not name is simply
 # invisible to the fixtures: a query for it comes back empty and reads as "the thing never
@@ -82,14 +87,14 @@ KEYS = ("heroBeta", "add", "beta", "target", "step", "delay", "orbit", "moving",
         "dt", "tlag", "vx", "vy", "vz", "blend", "sbeta", "salpha", "sdist", "sx", "sy", "sz",
         "iso", "tx", "ty", "tz", "hx", "hz", "hxw", "hzw", "vxw", "vzw",
         "lagx", "lagy", "lagz", "panx", "pany", "camt", "ibl")
-MARK = "[INFO] [cam]"
+MARK = sys.argv[2]
 print("\t".join(KEYS))
 cut = 0
 for line in open(sys.argv[1], errors="replace"):
     at = line.find(MARK)
     if at < 0:
         continue
-    toks = line[at + len(MARK):].split()
+    toks = line[at:].split()
     vals = {}
     for i, tok in enumerate(toks):
         if tok in KEYS and tok not in vals and i + 1 < len(toks):

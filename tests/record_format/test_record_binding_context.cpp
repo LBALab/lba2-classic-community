@@ -20,7 +20,7 @@ static void test_context_metadata() {
     U32 context = 99;
     ASSERT_EQ_INT(0, RecFmt_ReadBindingContext("bindings.keyboard=1:2\n", &context));
     ASSERT_EQ_UINT(99, context);
-    for (const char *value : {"", "-1", "8", "4294967296", "1junk", "1:0", "\n1"}) {
+    for (const char *value : {"", "-1", "128", "4294967296", "1junk", "1:0", "\n1"}) {
         char header[64];
         snprintf(header, sizeof(header), "bindings.context=%s\n", value);
         ASSERT_EQ_INT(-1, RecFmt_ReadBindingContext(header, &context));
@@ -114,6 +114,12 @@ static void test_restored_release_latch() {
                 expected = 0;
             else if (!(context & BINDINGS_CONTEXT_GAMEPLAY))
                 expected = I_RETURN;
+        }
+        if (context & BINDINGS_CONTEXT_MENU_BUTTONS) {
+            if (context & BINDINGS_CONTEXT_EAST_HELD)
+                expected = 0;
+            else if (context & BINDINGS_CONTEXT_MENU)
+                expected = context & BINDINGS_CONTEXT_MODAL_CIRCLE ? I_RETURN : I_MENUS;
         }
         ASSERT_EQ_UINT(expected, Input);
     }
