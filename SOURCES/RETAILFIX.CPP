@@ -5,7 +5,6 @@
 
 S32 RetailFixes = RETAIL_FIXES_YES;
 static S32 RetailFixOn[RETAIL_FIX_COUNT] = {1, 1, 1, 1, 1, 1, 1, 1, 1, 1};
-static S32 RetailFixOn[RETAIL_FIX_COUNT] = {1, 1, 1, 1, 1, 1, 1, 1, 1, 1};
 
 static void RetailFix_FixChanged(S32 value);
 
@@ -85,6 +84,7 @@ static const T_SETTING RetailFixSettings[] = {
     {"RetailFixFlightHeight", NULL, "fix_flight_height", &RetailFixOn[RETAIL_FIX_FLIGHT_HEIGHT], SETTING_TRUTHY,
      1, 0, 1, NULL, NULL, RetailFix_FixChanged, NULL,
      "Retail fix: a clover leaf used up moves the height bats and other flying creatures fly at",
+     SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
     /* #746. A scene change and a load start Twinsen's run again at the frame it
        was on, and InitAnim (OBJECT.CPP) clears the foot a running jump takes off
        from. Added after the header carried every row. */

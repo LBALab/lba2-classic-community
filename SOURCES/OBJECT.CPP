@@ -9,7 +9,6 @@
 #include "FOLLOWCAM_CFG.H"
 #include "NEARSCENERY.H" /* what hides the hero close to the camera */
 #include "RECORD.H"      /* Record_SeedHook: the boot scene load's seed on a replay */
-#include "RETAILFIX.H"   /* RetailFix_On (DoDir: the Super Jetpack's turn coming down) */
 #include "RECORD.H"    /* Record_SeedHook: the boot scene load's seed on a replay */
 #include "RETAILFIX.H" /* RetailFix_On (the running jump over a scene change and a load; the Super Jetpack's turn) */
 #include "SAVEGAME.H"
