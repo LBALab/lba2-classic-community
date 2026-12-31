@@ -9,8 +9,7 @@
 #include "FOLLOWCAM_CFG.H"
 #include "NEARSCENERY.H" /* what hides the hero close to the camera */
 #include "RECORD.H"      /* Record_SeedHook: the boot scene load's seed on a replay */
-#include "RECORD.H"    /* Record_SeedHook: the boot scene load's seed on a replay */
-#include "RETAILFIX.H" /* RetailFix_On (the running jump over a scene change and a load; the Super Jetpack's turn) */
+#include "RETAILFIX.H"   /* RetailFix_On (the running jump over a scene change and a load; the Super Jetpack's turn) */
 #include "SAVEGAME.H"
 #include "SCENEKEEP.H" /* SceneKeep, SCENE_KEEP_MAX: scenes kept as they were left (#538) */
 #include "ZONE_GEOM.H" // ZonePointInBox -- single source of truth for the zone box test
