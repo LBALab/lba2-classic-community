@@ -14,6 +14,7 @@
 #include "KEY_NAMES.H"
 #include "MENU_INPUT.H"
 #include "TOUCH_INPUT.H"
+#include "WEAPON_WHEEL.H"
 
 #include <SYSTEM/LOG.H>
 #include "JOYSTICK.H"
@@ -429,6 +430,7 @@ static void GetModalInput(S32 menu) {
     Bindings_SetMenu(menu);
     Joystick_SetGameplay(0);
     TouchInput_SetGameplay(0);
+    WeaponWheel_PollMouse(FALSE);
     PollInput(FALSE);
 }
 
@@ -440,6 +442,7 @@ void MyGetGameplayInput(void) {
     Bindings_SetMenu(FALSE);
     Joystick_SetGameplay(1);
     TouchInput_SetGameplay(!Console_IsOpen());
+    WeaponWheel_PollMouse(!Console_IsOpen());
     PollInput(TRUE);
     TouchInput_EndGameplayPoll();
 }

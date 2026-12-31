@@ -47,6 +47,7 @@ extern S32 GfxDitherShading;
 #include "BOOT_EXIT.H"
 #include "UI_LAYOUT.H" /* UI_VCENTER_OFS */
 #include "MOUSE_CAPTURE.H"
+#include "WEAPON_WHEEL.H"
 #include <SYSTEM/STRING.H>
 #include <SYSTEM/WINDOW.H>
 
@@ -938,7 +939,7 @@ restartloop:
         const U32 screenInputs = I_HELP | I_MENUS | I_OPTIONS | I_SAVE | I_LOAD | I_PAUSE |
                                  I_INVENTORY | I_COMPORTEMENT | I_HOLOMAP;
         if (!FlagFade && FirstTime == AFF_ALL_FLIP &&
-            ((Input & screenInputs) || MyKey == K_ESC || MyKey == K_G)) {
+            ((Input & screenInputs) || MyKey == K_ESC || MyKey == K_G || WeaponWheel_Held())) {
             AffScene(AFF_ALL_FLIP);
         }
 
@@ -1354,6 +1355,18 @@ restartloop:
                                              AND(ptrobj->Obj.Body.Num != -1)
                                                  AND !(ptrobj->WorkFlags & SKATING)
                                                      AND(ptrobj->Move == MOVE_MANUAL)) {
+                /* Both give the weapon's own key, for the lines below. */
+                if (WeaponWheel) {
+                    U32 weaponkey = TurnWeaponWheel();
+
+                    if (WeaponWheel_Held()) {
+                        weaponkey = MenuWeaponWheel();
+                        /* A direction still held pointed at a weapon: it casts no spell. */
+                        WaitNoKey32 = WaitNoKey33 = WaitNoKey34 = WaitNoKey35 = TRUE;
+                    }
+                    Input |= weaponkey;
+                }
+
                 if (Input & I_WEAPON_1) // Balle magique
                 {
                     if (ListVarGame[FLAG_BALLE_MAGIQUE]) {

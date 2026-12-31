@@ -20,5 +20,12 @@ extern void MenuComportement(S32 affone);
 /*--------------------------------------------------------------------------*/
 extern void IncrustComportement(U8 Comportement);
 /*--------------------------------------------------------------------------*/
+/* The weapon wheel (WEAPON_WHEEL.H), for as long as its button is held: the key
+   of the weapon it was let go on, as an I_WEAPON_ bit, or 0. */
+extern U32 MenuWeaponWheel(void);
+/*--------------------------------------------------------------------------*/
+/* The same bit for the weapon a turn of the mouse wheel has stopped at, or 0. */
+extern U32 TurnWeaponWheel(void);
+/*--------------------------------------------------------------------------*/
 
 #endif // COMPORTE_H

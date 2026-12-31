@@ -88,6 +88,7 @@ take one name for every surface.
 | Interior follow's look | Indoors view: Middle / Top left / Top right / Bottom left / Bottom right | `FollowCamInteriorLook` | `cam_interior_look` | `FollowCamInteriorLook` |
 | Fix retail bugs | Fix retail bugs: Yes / No / Custom | `RetailFixes` | `fix_retail` | `RetailFixes` |
 | Fix retail exploits | Fix retail exploits: Yes / No | `ExploitFixes` | `fix_exploits` | `ExploitFixes` |
+| Weapon wheel | weapon_wheel: On / Off | `WeaponWheel`, `WeaponWheelKey`, `WeaponWheelPad` | `weapon_wheel`, `weapon_wheel_key`, `weapon_wheel_pad` | `WeaponWheel`, `WeaponWheelKey`, `WeaponWheelPad` |
 | Menu system | Menu system: Original / lba2cc | `MenuSystem` | `menu_system` | `MenuSystemChoice` (enum `MenuSystem`) |
 | Window fullscreen | Fullscreen / Windowed | `DisplayFullScreen` | `gfx_fullscreen` | `DisplayFullScreen` |
 | Movie camera | Movie camera: On / Off | `AllCameras` | `movie_camera` | `AllCameras` |
