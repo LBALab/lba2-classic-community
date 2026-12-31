@@ -15,7 +15,8 @@ a scene change or a load loses (section 2), a retail fix with its own switch. A 
 though runs use it, section 7, is fixed under a switch that gives it back: **Fix retail exploits**,
 in Options → Advanced options → More options. It is on by default. **Set it to No for a run**
 (`fix_exploits 0` in the console, `ExploitFixes: 0` in `lba2.cfg`), and the trick works as in the
-original with every other fix still on.
+original with every other fix still on. Section 8 is not a trick, and has a row under **Fix retail
+bugs**.
 
 **Attribution.** The French comments quoted below are from the original Adeline codebase and
 reflect the 1990s team, not this community, following the practice in
@@ -315,6 +316,17 @@ stairway's cells are slopes. In the original he moves only when he faces almost 
 **Fix retail bugs** slides him along it, as he slides along the wall on the stairway's other side. The
 strip is got into the same way and leads to the same places. `fix_stair_wall 0`, or the row set to
 No, gives the original's.
+
+## 8. A crossing between outdoor scenes covers a brick for free
+
+**Kept by `fix_outdoor_crossing` set to 0**, or by Fix retail bugs set to No.
+
+The original holds Twinsen half a brick inside the edge of an outdoor scene (`DoAnimExt` in
+[SOURCES/EXTFUNC.CPP](../SOURCES/EXTFUNC.CPP)) and puts him half a brick inside the next one
+(`GereZoneChangeCube` in [SOURCES/OBJECT.CPP](../SOURCES/OBJECT.CPP)). The brick between, 512
+units, takes no time. **Fix retail bugs** has him walk it, and a crossing at a Sporty run then takes a
+sixth of a second longer. The original also takes him up to a brick to the side at eight of the edges, and
+between scenes 97 and 99 it moves him up or down too; with the fix he keeps his place.
 
 ## What is here that is not on the internet
 

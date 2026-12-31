@@ -173,6 +173,8 @@ suite still passes, since CI cannot say so.
 | [test_retail_bazaar_holomap.sh](test_retail_bazaar_holomap.sh) | medium | The holomap bought at the White Leaf Desert bazaar must work, and stay sold. | - |
 | [test_retail_flight_height.sh](test_retail_flight_height.sh) | medium | A clover leaf, a load and a kept scene must not move the height a bat flies at (#498). | - |
 | [test_retail_outdoor_corner.sh](test_retail_outdoor_corner.sh) | medium | Outdoors, Twinsen must slide past the corners of decor and along cliffs, not catch on them (#745). | - |
+| [test_retail_outdoor_crossing.sh](test_retail_outdoor_crossing.sh) | medium | Walking over the edge between two outdoor scenes must not move Twinsen a brick in one frame (#707). | - |
+| [test_retail_outdoor_edges.sh](test_retail_outdoor_edges.sh) | big | Every edge between two outdoor scenes, walked across once each way: the right scene, no step but his own (#707). | - |
 | [test_retail_penguin_pickups.sh](test_retail_penguin_pickups.sh) | medium | Three Meca-Penguins found lying about must add one to the count, not set it to one (#749). | - |
 | [test_retail_running_jump.sh](test_retail_running_jump.sh) | medium | A Sporty run carried into another scene, or on from a loaded save, must still give a running jump (#746). | - |
 | [test_retail_shared_clover.sh](test_retail_shared_clover.sh) | medium | The clover boxes in the hideout under Celebration and in Island CX's secret passage must each be had once (#751). | - |
