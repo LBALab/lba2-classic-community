@@ -17,6 +17,7 @@
 #include "INPUT.H"         /* Read/WriteInputConfig, Read/WriteGamepadConfig, ReadConfigKey */
 #include "UI_CANVAS.H"     /* UiScale, the dialogue's size */
 #include "JOYSTICK.H"      /* JoystickDeadzone */
+#include "LOCKON.H"        /* lock_on and its keys */
 #include "MOUSE_CAPTURE.H" /* MouseConfine */
 #include "RES_SWITCH.H"
 #include "RETAILFIX.H"         /* the retail fixes' settings */
@@ -461,6 +462,8 @@ const T_SETTING *ConfigFile_SettingTable(S32 i, S32 *count) {
         return SceneKeep_Settings(count);
     case 7:
         return ExploitFix_Settings(count);
+    case 8:
+        return LockOn_Settings(count);
     default:
         *count = 0;
         return NULL;
@@ -681,6 +684,7 @@ void ReadConfigFile(void) {
     RetailFix_ReadConfig();
     SceneKeep_ReadConfig();
     ExploitFix_ReadConfig();
+    LockOn_ReadConfig();
 
     NoteHandKeys();
 }
@@ -763,6 +767,7 @@ static void WriteOwnedConfigBody(S32 batch) {
     RetailFix_WriteConfig();
     SceneKeep_WriteConfig();
     ExploitFix_WriteConfig();
+    LockOn_WriteConfig();
 
     if (batched) {
         DefFileBufferEndBatch();
