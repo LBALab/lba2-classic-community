@@ -34,6 +34,7 @@ ring_check_rows
 RING_UNEXERCISED="
 cam_manual_hold   how soon cam_ground's margin over a hill is back after a manual nudge; none here is beside one
 cam_obstruct_hurry how fast the tilt goes once he is drawn hidden; cam_ground tilts before a hill hides him here
+cam_text_glide    acts only while a text is up; test_camzone_sign_glide.sh and test_camzone_talk_glide.sh read one
 cam_zone_height   acts only while a flat shot, or one with a hill behind it, has the camera; no scene here has one
 "
 
