@@ -1449,7 +1449,7 @@ S32 AskForCD(void) {
     ret = ConfirmMenu(ask_txt, ok_txt, cancel_txt);
 
     GetResPath(tmpFilePath, ADELINE_MAX_PATH, SCREEN_HQR_NAME);
-    Image_LoadCentered(tmpFilePath, Log, PCR_CDROM);
+    Image_LoadFitted(tmpFilePath, Log, PCR_CDROM, PictureSize);
     BoxStaticFullflip();
 
     return ret;

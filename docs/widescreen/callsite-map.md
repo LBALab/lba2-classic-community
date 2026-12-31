@@ -135,8 +135,9 @@ Callers:
   commented-out `Help()`. Dead code; references undefined `PCR_HELP`.
 - [GERELIFE.CPP:2137, 2147](../../SOURCES/GERELIFE.CPP) — script opcode reads
   `num` and `effect` from `*PtrPrg++` bytecode, then calls `EffectPcx` or
-  `EffectPcxMess`. Every unnamed cinematic still (entries 26-58, 62-70) lands
-  through this one path.
+  `EffectPcxMess`. The unnamed cinematic stills (entries 26-58, 62-70) land
+  through this one path, but for 42 and 66, which the slate shows, and 54, which no
+  shipped script uses. So do the named 8, 12, 16, 20, 22 and 24.
 - [GAMEMENU.CPP:4662](../../SOURCES/GAMEMENU.CPP) `EffectPcxMess()` wrapper
   for cinematic stills with an overlaid text message.
 
@@ -159,10 +160,9 @@ Identical "load and full-flip" shape. Widescreen-safe with a centred blit.
 
 ## Coverage gaps in this map
 
-- `GERELIFE.CPP` script opcode 2137/2147 covers most cinematic stills, but the
-  exact entry an opcode loads depends on per-scene bytecode. We don't have a
-  static map of "which scene's life-script calls EffectPcx with which num."
-  Building that would mean parsing `LIFE.HQR` bytecode — TBD.
+- The entry a script loads is in its bytecode, in `SCENE.HQR`: `LM_PCX` and
+  `LM_PCX_MESS_OBJ` carry the picture's number, half its entry number.
+  `scripts/dev/scene_asm.py` lists them (see [SCRIPTS.md](../SCRIPTS.md)).
 - Found-object cinematic (the rotating 3D item) is a different render path
   (3D, not bitmap-from-`SCREEN.HQR`) and is not in scope here.
 - Holomap, dialog box, found-object are bitmap-composite UI but draw from

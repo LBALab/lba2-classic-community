@@ -24,6 +24,9 @@
 #include <SVGA/SCREEN.H>
 #include <SVGA/VIDEO.H>
 #include "DIRECTORIES.H"
+#include "FOLLOWCAM.H"
+#include "UI_CANVAS.H" /* the dialogue at the screen's size, UiScale */
+#include "UI_FRAME.H"
 #include "UI_LAYOUT.H" /* UI_VCENTER_OFS, UI_VBOTTOM_OFS */
 #include "VIDEO_FIT.H" /* Video_ComputePictureRect: a fitted picture's box, which the text keeps to */
 #include <SYSTEM/KEYBOARD_KEYS.H>
@@ -124,6 +127,12 @@ S32 Dial_Y0 = 334;
 S32 Dial_X1 = 639 - 16;
 S32 Dial_Y1 = 479 - 16;
 static S32 DialMaxSize = ((623 - 8) - (16 + 8));
+
+/* The window is laid out here, in the pixels its letters have: the canvas's
+   (UI_CANVAS.H) when Dial_Scaled, the frame's otherwise. Dial_X0 to Dial_Y1 are
+   where it is in the frame, for the scene round it and the dirty boxes. */
+static S32 Box_X0 = 16, Box_Y0 = 334, Box_X1 = 639 - 16, Box_Y1 = 479 - 16;
+static S32 Dial_Scaled = FALSE;
 
 /* See MESSAGE.H. Set by SlideShow / EffectPcx for the duration of a
    centred-PCX cinematic so the *WinDial configurators inset the dialog box
@@ -236,6 +245,14 @@ typedef struct
 static T_STACKCAR StackCar[MAX_STACK];
 
 static S32 NbCar;
+
+/* What the page on show has: every letter pushed since its window was last
+   empty, and its arrow. A scene drawn again under it (DialGlideFrame) takes
+   them away, and they are put back from here. */
+#define MAX_PAGE 512
+static T_STACKCAR PageCar[MAX_PAGE];
+static S32 NbPageCar = 0;
+static S32 PageArrow = FALSE;
 
 #define NB_DEGRADE 14
 static S32 MinDegrade;
@@ -880,7 +897,7 @@ S32 CopyFileCD_HD(char *filecd, char *filehd) {
     FadeToBlack(PtrPal);
 
     GetResPath(tmpFilePath, ADELINE_MAX_PATH, SCREEN_HQR_NAME);
-    Image_LoadCentered(tmpFilePath, Log, PCR_CDROM);
+    Image_LoadFitted(tmpFilePath, Log, PCR_CDROM, PictureSize);
     BoxUpdate();
 
     FadeToPal(PtrPalNormal);
@@ -1445,6 +1462,9 @@ static inline S32 PushCar(S32 x, S32 y, char c) {
     StackCar[NbCar].y = y;
     NbCar++;
 
+    if (NbPageCar < MAX_PAGE)
+        PageCar[NbPageCar++] = StackCar[NbCar - 1];
+
     return TRUE;
 }
 
@@ -1463,6 +1483,22 @@ void AffOneCar(S32 x, S32 y, char c, S32 coul) {
     S32 x0, y0, x1, y1;
 
     if ((c != 32) AND(c != CODE_HARD_SPACE)) {
+        if (Dial_Scaled) {
+            /* Drawn again at each step of its shade, so in the place of the last. */
+            const CanvasClip clip;
+            S32 dx, dy;
+            GetDxDyMask((U8)c, &dx, &dy, LbaFont);
+            x1 = x + 2 + dx;
+            y1 = y + 4 + INTER_LINE;
+            for (Ink ink(x, y, x1, y1, true); ink.Pass();) {
+                ColorFont(BLACK);
+                CarFont(x + 2, y + 4, c);
+                ColorFont(coul);
+                CarFont(x, y, c);
+            }
+            BoxStaticAdd(Canvas_X(x), Canvas_Y(y), Canvas_X(x1 + 1) - 1, Canvas_Y(y1 + 1) - 1);
+            return;
+        }
 #ifdef LBA_EDITOR
         if (!(OptionsDebug & OPT_QUICK_MESSAGES))
 #endif
@@ -1518,53 +1554,96 @@ void TestCoulDial(S32 coul) {
     MaxDegrade = coul * 16 + 12;
 }
 /*-------------------------------------------------------------------------*/
+/* The part of the frame a scene's dialogue has, between its bars or in its
+   picture, both ends included: in the canvas's pixels when it is drawn on it. */
+static void DialRoom(S32 *x0, S32 *y0, S32 *x1, S32 *y1) {
+    const S32 inset = DialLetterboxInset(), insetY = DialLetterboxInsetY();
+
+    *x0 = inset;
+    *y0 = ClipWindowYMin + insetY;
+    *x1 = (S32)ModeDesiredX - 1 - inset;
+    *y1 = ClipWindowYMax - insetY;
+    /* Over a picture left at its own size (PictureSize) the text keeps its own,
+       which the picture has the room for. */
+    Dial_Scaled = Canvas_ScalesUi() AND !(Dial_Letterbox AND !PictureSize);
+    if (Dial_Scaled) {
+        const S32 right = (S32)Canvas_W() - 1, bottom = (S32)Canvas_H() - 1;
+        Canvas_FromScreen(x0, y0);
+        Canvas_FromScreen(x1, y1);
+        *x0 = *x0 < 0 ? 0 : *x0;
+        *y0 = *y0 < 0 ? 0 : *y0;
+        *x1 = *x1 > right ? right : *x1;
+        *y1 = *y1 > bottom ? bottom : *y1;
+    }
+}
+
+/* The window is drawn over the inventory, which stays round it. */
+static S32 Dial_OverInventory = FALSE;
+
+/* The window's box, as it was just laid out, in the frame. */
+static void PlaceDial() {
+    Dial_OverInventory = FALSE;
+    Dial_X0 = Box_X0;
+    Dial_Y0 = Box_Y0;
+    Dial_X1 = Box_X1;
+    Dial_Y1 = Box_Y1;
+    if (Dial_Scaled) {
+        Dial_X0 = Canvas_X(Box_X0);
+        Dial_Y0 = Canvas_Y(Box_Y0);
+        Dial_X1 = Canvas_X(Box_X1 + 1) - 1;
+        Dial_Y1 = Canvas_Y(Box_Y1 + 1) - 1;
+    }
+    DialMaxSize = ((Box_X1 - 8) - (Box_X0 + 8));
+}
+/*-------------------------------------------------------------------------*/
 void NormalWinDial() {
-    S32 inset = DialLetterboxInset();
-    S32 insetY = DialLetterboxInsetY();
-    Dial_X0 = inset + 8;
-    Dial_Y0 = ClipWindowYMax - insetY - 137; // 334 at YMax==479; insetY pins to picture bottom when letterboxed
-    Dial_X1 = (S32)ModeDesiredX - 1 - inset - 8;
-    Dial_Y1 = ClipWindowYMax - insetY - 8;
+    S32 x0, y0, x1, y1;
+    DialRoom(&x0, &y0, &x1, &y1);
+    Box_X0 = x0 + 8;
+    Box_Y0 = y1 - 137; // 334 at YMax==479; pinned to the picture's bottom when letterboxed
+    Box_X1 = x1 - 8;
+    Box_Y1 = y1 - 8;
 
     MaxLineDial = 3;
-    DialMaxSize = ((Dial_X1 - 8) - (Dial_X0 + 8));
+    PlaceDial();
 }
 /*-------------------------------------------------------------------------*/
 void DemoWinDial() {
     S32 inset = DialLetterboxInset();
-    Dial_X0 = inset - 6; // demo dialog bleeds 6 px past each edge of the active region
-    Dial_Y0 = 340;       // 334 lorsque ClipWindowYMax==479
-    Dial_X1 = (S32)ModeDesiredX - 1 - inset + 6;
-    Dial_Y1 = 8;
+    Dial_Scaled = FALSE;
+    Box_X0 = inset - 6; // demo dialog bleeds 6 px past each edge of the active region
+    Box_Y0 = 340;       // 334 lorsque ClipWindowYMax==479
+    Box_X1 = (S32)ModeDesiredX - 1 - inset + 6;
+    Box_Y1 = 8;
 
     MaxLineDial = 3;
-    DialMaxSize = ((Dial_X1 - 8) - (Dial_X0 + 8));
+    PlaceDial();
 }
 /*-------------------------------------------------------------------------*/
 void BigWinDial() {
-    S32 inset = DialLetterboxInset();
-    S32 insetY = DialLetterboxInsetY();
-    Dial_X0 = inset + 8;
-    Dial_Y0 = ClipWindowYMin + insetY + 8;
-    Dial_X1 = (S32)ModeDesiredX - 1 - inset - 8;
-    Dial_Y1 = ClipWindowYMax - insetY - 8;
+    S32 x0, y0, x1, y1;
+    DialRoom(&x0, &y0, &x1, &y1);
+    Box_X0 = x0 + 8;
+    Box_Y0 = y0 + 8;
+    Box_X1 = x1 - 8;
+    Box_Y1 = y1 - 8;
 
-    MaxLineDial = (Dial_Y1 - Dial_Y0) / 42;
-    DialMaxSize = ((Dial_X1 - 8) - (Dial_X0 + 8));
+    MaxLineDial = (Box_Y1 - Box_Y0) / 42;
+    PlaceDial();
 }
 /*-------------------------------------------------------------------------*/
 void HoloWinDial() {
-    S32 inset = DialLetterboxInset();
-    Dial_X0 = inset + 8;
-    // Single-line holomap name strip. Authored at the bottom of the 480 canvas;
-    // UI_VBOTTOM_OFS pins it to the bottom edge of a taller framebuffer so it
-    // stays a bottom strip rather than drifting to mid-screen. No-op at 480.
-    Dial_Y0 = 425 + UI_VBOTTOM_OFS;
-    Dial_X1 = (S32)ModeDesiredX - 1 - inset - 8;
-    Dial_Y1 = 477 + UI_VBOTTOM_OFS;
+    // Single-line holomap name strip. Authored at the bottom of 480 lines, and
+    // kept at the bottom of what it is laid out on, whatever its height.
+    const S32 bottom = UiCanvasBottomOfsY(UiRoom_H());
+    Dial_Scaled = Canvas_ScalesUi();
+    Box_X0 = 8;
+    Box_Y0 = 425 + bottom;
+    Box_X1 = UiRoom_W() - 1 - 8;
+    Box_Y1 = 477 + bottom;
 
     MaxLineDial = 1;
-    DialMaxSize = ((Dial_X1 - 8) - (Dial_X0 + 8));
+    PlaceDial();
 }
 /*-------------------------------------------------------------------------*/
 /*
@@ -1589,13 +1668,15 @@ void    DefWinDial( S32 x0, S32 y0, S32 x1, S32 y1 )
 */
 /*-------------------------------------------------------------------------*/
 void ExplainWinDial() {
-    Dial_X0 = INV_START_X + INV_INTER_X;
-    Dial_Y0 = INV_START_Y + (3 * INV_INTER_Y) + INV_SIZEO_Y;
-    Dial_X1 = INV_END_X - INV_INTER_X;
-    Dial_Y1 = INV_END_Y - INV_INTER_Y;
+    Dial_Scaled = Canvas_ScalesUi();
+    Box_X0 = INV_START_X + INV_INTER_X;
+    Box_Y0 = INV_START_Y + (3 * INV_INTER_Y) + INV_SIZEO_Y;
+    Box_X1 = INV_END_X - INV_INTER_X;
+    Box_Y1 = INV_END_Y - INV_INTER_Y;
 
-    MaxLineDial = (Dial_Y1 - Dial_Y0) / 42;
-    DialMaxSize = ((Dial_X1 - 8) - (Dial_X0 + 8));
+    MaxLineDial = (Box_Y1 - Box_Y0) / 42;
+    PlaceDial();
+    Dial_OverInventory = TRUE;
 }
 /*-------------------------------------------------------------------------*/
 S32 GereFlagDial(S32 text) {
@@ -1700,7 +1781,28 @@ S32 GetText(S32 text) {
 }
 /*-------------------------------------------------------------------------*/
 
-#define AffFleche() DrawAngles(Dial_X0, Dial_Y0, Dial_X1, Dial_Y1, ARROW_ID /*|A_FLIP*/);
+/* A sprite of the window's, its corner at x, y in the canvas. */
+static void AffDialSprite(S32 x, S32 y, S32 sprite) {
+    const void *bank = HQR_Get(HQRPtrSprite, sprite);
+    const CanvasClip clip;
+    S32 x0, y0, x1, y1;
+
+    GetBoxGraph(0, &x0, &y0, &x1, &y1, bank);
+    x0 += x, y0 += y, x1 += x, y1 += y;
+    for (Ink ink(x0, y0, x1, y1, true); ink.Pass();) {
+        AffGraph(0, x, y, bank);
+        UiFrame_CutCorners(ink, Box_X0, Box_Y0, Box_X1, Box_Y1);
+    }
+    BoxStaticAdd(Canvas_X(x0), Canvas_Y(y0), Canvas_X(x1 + 1) - 1, Canvas_Y(y1 + 1) - 1);
+}
+
+void AffFleche(void) {
+    PageArrow = TRUE;
+    if (Dial_Scaled)
+        AffDialSprite(Box_X1 - 27, Box_Y1 - 27, 6); // as DrawAngles has it
+    else
+        DrawAngles(Dial_X0, Dial_Y0, Dial_X1, Dial_Y1, ARROW_ID /*|A_FLIP*/);
+}
 
 /*-------------------------------------------------------------------------*/
 //----- : incrust vignette Radio
@@ -1725,6 +1827,18 @@ void TestAndDrawRadio(void) {
         mindx = PtrZvExtra[sprite * 8 + 0];
         mindy = PtrZvExtra[sprite * 8 + 1];
 
+        if (FlagDisplayText AND Dial_Scaled) {
+            AffDialSprite(mindx + Box_X1, mindy + Box_Y0, sprite);
+            return;
+        }
+
+        if (!FlagDisplayText AND Canvas_ScalesUi()) {
+            S32 x = 0, y = ClipWindowYMin;
+            Canvas_FromScreen(&x, &y);
+            DrawHudGraph(mindx + UiRoom_W() - 1, mindy + y, sprite);
+            return;
+        }
+
         if (FlagDisplayText) {
             // affiché en haut à droite de la fenetre de dialogue
             mindx += Dial_X1;
@@ -1748,23 +1862,35 @@ void TestAndDrawRadio(void) {
 /*-------------------------------------------------------------------------*/
 //      Prepare le Screen avec boite message shade et cadre et bulle
 void NewInitDialWindow() {
+    if (!(Dial_OverInventory AND Dial_Scaled))
+        Canvas_BeginWindow(); // nothing of a dialogue before it is left
+
     //----- Cadre et Shade
-    if (FlagMessageShade) {
+    if (FlagMessageShade AND Dial_Scaled) {
+        const CanvasClip clip;
+        UiFrame_KeepCorners(Box_X0, Box_Y0, Box_X1, Box_Y1);
+        UiFrame_Shade(Box_X0 + 1, Box_Y0 + 1, Box_X1 - 1, Box_Y1 - 1, 8);
+        UiFrame_PutCorners(Box_X0, Box_Y0, Box_X1, Box_Y1); // or the frame's would drop the portrait
+    } else if (FlagMessageShade) {
         BackupAngles(Dial_X0, Dial_Y0, Dial_X1, Dial_Y1);
         ShadeBoxBlk(Dial_X0 + 1, Dial_Y0 + 1, Dial_X1 - 1, Dial_Y1 - 1, 8);
     }
 
     //----- Pour Big Message surtout et bulle a cheval sur texte
     if (Bulle)
-        DrawBulle(NumObjDial);
+        DrawBulle(NumObjDial, Dial_Y0);
 
     //----- incrust vignette Radio
     TestAndDrawRadio();
 
-    if (FlagMessageShade) {
+    if (FlagMessageShade AND Dial_Scaled) {
+        const CanvasClip clip;
+        UiFrame_Draw(Box_X0, Box_Y0, Box_X1, Box_Y1, false);
+    } else if (FlagMessageShade) {
         DrawCadre(Dial_X0, Dial_Y0, Dial_X1, Dial_Y1, ALL_ANGLES);
         RestoreAngles(Dial_X0, Dial_Y0, Dial_X1, Dial_Y1);
     }
+    Canvas_Mark(); // the letters go with their page, this stays
 
     //----- Debug for Editor
     //----- Save Result in Screen ( J'en prends plus car apres, le BoxStaticAdd
@@ -1779,15 +1905,22 @@ void NewInitDialWindow() {
     //           sur une frame noire) !
 
     if (FlagFade) {
+        if (Dial_Scaled) // what is painted over the frame needs its window shown there
+            BoxUpdate();
         FadeToPalAndSamples(PtrPal);
         FlagFade = FALSE;
     }
 
     //----- Reset Char Display
     NbCar = 0;
+    NbPageCar = 0;
+    PageArrow = FALSE;
 }
 /*-------------------------------------------------------------------------*/
 void NextDialWindow() {
+    if (Dial_Scaled)
+        Canvas_ForgetSinceMark();
+
     //----- Restore Window saved in Screen ( and scratch old text )
     CopyBlock(Dial_X0, Dial_Y0, Dial_X1, Dial_Y1, Screen,
               Dial_X0, Dial_Y0, Log);
@@ -1797,16 +1930,27 @@ void NextDialWindow() {
 
     //----- Reset Char Display
     NbCar = 0;
+    NbPageCar = 0;
+    PageArrow = FALSE;
 }
 /*-------------------------------------------------------------------------*/
 //      Utilise pour HoloGlobe et HoloPlan ( sans AffScene ni clip box )
 void HoloInitDialWindow() {
     HoloWinDial();
+    Canvas_BeginFrame(); // nothing of the strip before it is left
 
-    BackupAngles(Dial_X0, Dial_Y0, Dial_X1, Dial_Y1);
-    ShadeBoxBlk(Dial_X0 + 1, Dial_Y0 + 1, Dial_X1 - 1, Dial_Y1 - 1, 8);
-    DrawCadre(Dial_X0, Dial_Y0, Dial_X1, Dial_Y1, ALL_ANGLES);
-    RestoreAngles(Dial_X0, Dial_Y0, Dial_X1, Dial_Y1);
+    if (Dial_Scaled) {
+        const CanvasClip clip;
+        UiFrame_KeepCorners(Box_X0, Box_Y0, Box_X1, Box_Y1);
+        UiFrame_Shade(Box_X0 + 1, Box_Y0 + 1, Box_X1 - 1, Box_Y1 - 1, 8);
+        UiFrame_Draw(Box_X0, Box_Y0, Box_X1, Box_Y1, false);
+    } else {
+        BackupAngles(Dial_X0, Dial_Y0, Dial_X1, Dial_Y1);
+        ShadeBoxBlk(Dial_X0 + 1, Dial_Y0 + 1, Dial_X1 - 1, Dial_Y1 - 1, 8);
+        DrawCadre(Dial_X0, Dial_Y0, Dial_X1, Dial_Y1, ALL_ANGLES);
+        RestoreAngles(Dial_X0, Dial_Y0, Dial_X1, Dial_Y1);
+    }
+    Canvas_Mark(); // the letters go with their text, this stays
 
     CopyBlock(Dial_X0, Dial_Y0, Dial_X1, Dial_Y1, Log,
               Dial_X0, Dial_Y0, Screen);
@@ -1818,8 +1962,8 @@ void CommonOpenDial(S32 text) {
 
     CurrentDial = text;
 
-    X_Dial = Dial_X0 + 8;
-    Y_Dial = Dial_Y0 + 8;
+    X_Dial = Box_X0 + 8;
+    Y_Dial = Box_Y0 + 8;
     NbLineDial = 0;
     PtDial = (char *)PtText;
     *Word = 0;
@@ -1873,7 +2017,7 @@ void GetNextLine() {
             }
         }
 
-        DialMaxSize = ((Dial_X1 - clipxmax) - (Dial_X0 + 8));
+        DialMaxSize = ((Box_X1 - clipxmax) - (Box_X0 + 8));
     }
     //-----
     while (TRUE) {
@@ -2011,8 +2155,8 @@ S32 NextDialCar() {
                 if (FlagEndPage == 2) {
                     FlagEndPage = 0;
                     NextDialWindow();
-                    X_Dial = Dial_X0 + 8;
-                    Y_Dial = Dial_Y0 + 8;
+                    X_Dial = Box_X0 + 8;
+                    Y_Dial = Box_Y0 + 8;
                     flagnewpage = TRUE;
                     res = 1; // RETURN 1
                     break;
@@ -2027,7 +2171,7 @@ S32 NextDialCar() {
                 //-----------------------------
 
                 if (flagfirstline == FALSE) {
-                    X_Dial = Dial_X0 + 8;
+                    X_Dial = Box_X0 + 8;
                     Y_Dial += INTER_LINE;
                     if (++NbLineDial >= MaxLineDial) {
                         FlagEndPage = 1; // Pre PAGE
@@ -2187,8 +2331,64 @@ S32 Dial_ScriptState(void) {
     return s_dial_waiting ? 2 : 1;
 }
 
+/* cam_text_glide: a message is up while the view glides, into the shot a sign
+   names (which says so here for the message it opens) or on a glide that was
+   running when somebody spoke. */
+S32 Dial_GlideUnder = FALSE;
+static S32 s_dial_glide = FALSE;       /* the scene is drawn whole on every frame */
+static S32 s_dial_glide_ended = FALSE; /* it was on the last one */
+
+/* The page as it stands, over its empty window. In the order the letters were
+   left in: one that has its full colour was drawn over the one before it, and
+   those still changing are drawn from the newest back (AffAllCar). */
+static void DialRedrawPage(void) {
+    S32 i;
+
+    for (i = 0; i < NbPageCar - NbCar; i++)
+        AffOneCar(PageCar[i].x, PageCar[i].y, PageCar[i].c, MaxDegrade);
+    AffAllCar();
+    if (PageArrow)
+        AffFleche();
+}
+
+/* One frame of the glide: the scene from the view as it is now, its copy for
+   when the message closes, then the window and the page over it. */
+static void DialGlideFrame(void) {
+    S32 speaks = FlagAnimWhoSpeak;
+    S32 nbcar = NbCar, nbpage = NbPageCar, arrow = PageArrow;
+
+    GpuRenderer_FlattenEnd(NULL, NULL, (U32)ModeDesiredX, (U32)ModeDesiredY);
+
+    FlagAnimWhoSpeak = TRUE; /* the scene's own timers wait, as in any message */
+    AffScene(AFF_ALL_NO_FLIP);
+    FlagAnimWhoSpeak = speaks;
+    UnsetClip();
+
+    CopyScreen(Screen, ScreenAux);
+    if (!speaks) { /* nobody is drawn again after this: InitWhoSpeak */
+        CopyScreen(Log, Screen);
+        BoxReset();
+    }
+    GpuRenderer_FlattenScene(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
+
+    NewInitDialWindow();
+    NbCar = nbcar;
+    NbPageCar = nbpage;
+    PageArrow = arrow;
+    DialRedrawPage();
+    BoxStaticAdd(0, 0, ModeDesiredX - 1, ModeDesiredY - 1);
+
+    s_dial_glide = FollowCamBlending();
+    s_dial_glide_ended = !s_dial_glide;
+}
+
 void SpeakAnimation() {
     S32 saveyclip;
+    const S32 glides = s_dial_glide, settles = s_dial_glide_ended;
+
+    s_dial_glide_ended = FALSE;
+    if (glides)
+        DialGlideFrame();
 
     if (FlagZoomed)
         DrawOneInventory(InvSelect);
@@ -2213,7 +2413,7 @@ void SpeakAnimation() {
                reads the offscreen target, which is black behind the strip
                below Dial_Y0 as well. */
             Control_ClearCaptureTarget();
-        } else {
+        } else if (!glides) {
             AffScene(AFF_OBJETS_NO_FLIP);
         }
 
@@ -2233,6 +2433,11 @@ void SpeakAnimation() {
         PtrWhoSpeak->Obj.Y = YSpeak;
         PtrWhoSpeak->Obj.Z = ZSpeak;
     }
+
+    /* The glide's last frame drew the bodies behind the window too, and cleaning
+       up after them took what of the page was there. */
+    if (settles)
+        DialRedrawPage();
 
     BoxUpdate(); // For Char & perhaps Speaking guy...
 
@@ -2267,7 +2472,12 @@ void Dial_RequestCapture(const char *path) {
 void Dial(S32 text, S32 drawscene) {
     S32 ret = 0;
     S32 flagabort = 0;
+    S32 forsign = Dial_GlideUnder;
+    S32 glide = forsign OR(FollowCamTextGlide AND FollowCamBlending());
     DialOpenScope openScope;
+
+    Dial_GlideUnder = FALSE;
+    s_dial_glide = s_dial_glide_ended = FALSE;
 
 #ifndef COMPILATOR
     if (Control_IsVerbose())
@@ -2306,6 +2516,16 @@ void Dial(S32 text, S32 drawscene) {
                 // éviter plantage.
     if (GereFlagDial(text))
         return;
+
+    /* Only under a window that leaves the scene in sight. Another message has a
+       sign's shot at once, and any other glide waits for it to close. */
+    if (glide AND(!FlagDisplayText OR !FlagMessageShade OR(FlagDial & (DIAL_BIG | DIAL_FUL | DIAL_EXP | DIAL_DEM)) OR s_dial_capture_path[0])) {
+        glide = FALSE;
+        if (forsign) {
+            FollowCamShotAtOnce();
+            AffScene(AFF_ALL_FLIP);
+        }
+    }
 
     //----- Si CAM_FOLLOW juste avant MESSAGE ( cas dans grot01 )
     // Déplacé le 30/05/97
@@ -2364,7 +2584,13 @@ void Dial(S32 text, S32 drawscene) {
     }
     //-----
 
+    /* Whether the speaker can be drawn above the window is for the view he is read
+       in, the one the glide ends on. */
+    if (glide)
+        FollowCamApplyGlobalView();
     InitWhoSpeak(NumObjDial);
+    if (glide)
+        FollowCamApplyShownView();
 
     /* Under a GPU renderer the box shades and the text's shadow strokes need
        the scene's own pixels in Log, as on software (after the backup, which
@@ -2372,6 +2598,7 @@ void Dial(S32 text, S32 drawscene) {
     GpuRenderer_FlattenScene(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
 
     OpenDial(text);
+    s_dial_glide = glide;
 
     while (TRUE) {
         ret = NextDialCar();
@@ -2470,12 +2697,23 @@ void Dial(S32 text, S32 drawscene) {
 
     GpuRenderer_FlattenEnd(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
 
+    /* What the text painted over the frame goes with it: at once where the scene
+       is drawn over it, with the picture it is on otherwise. */
+    if (drawscene)
+        Canvas_BeginFrame();
+    else if (!(Dial_OverInventory AND Dial_Scaled))
+        Canvas_LeaveToFade();
+
     //----- remplace le RestoreScreen pour le CinemaMode (c crade !)
     if (drawscene) {
         CopyScreen(ScreenAux, Screen);
         CopyScreen(ScreenAux, Log);
         BoxStaticAdd(0, 0, ModeDesiredX, ModeDesiredY);
+        const S32 glided = FollowCamBlendElapsed();
         RestoreTimer();
+        if (s_dial_glide) /* closed on the way: from there, not from the start */
+            FollowCamBlendGoOnFrom(glided);
+        s_dial_glide = s_dial_glide_ended = FALSE;
         SaveTimer();
         AffScene(AFF_OBJETS_NO_FLIP);
         FixeCinemaMode(FALSE);

@@ -174,6 +174,8 @@ S32 Fill_Poly_GpuOnly(S32 Type_Poly, S32 Color_Poly, S32 Nb_Points,
 }
 
 U8 Fill_GroundTiles = 0;
+const Struc_Point *Fill_GroundWhole = NULL;
+U8 Fill_SeeThrough = 0;
 
 void Fill_Poly_Set3DPass(S32 open) {
     Fill_Flag_3DPass = open ? 1 : 0;

@@ -1,5 +1,8 @@
 #include "DEFINES.H"
 
+#include "../NEARSCENERY.H"
+
+#include <POLYGON/NEARCUT.H>
 #include <SYSTEM/QSORT.H>
 
 /*══════════════════════════════════════════════════════════════════════════*
@@ -271,15 +274,32 @@ void AffichageObjetDecorsZV(void) {
 
 /*══════════════════════════════════════════════════════════════════════════*/
 
+// Whether any of a decor whose origin is nearer than the near clip is in front of
+// where it is cut (fix_near_scenery)
+static S32 DecorsReachesPicture(const T_DECORS *ptrobj) {
+    S32 k;
+
+    for (k = 0; k < 8; k++) {
+        LongWorldRotatePoint((k & 1) ? ptrobj->XMax : ptrobj->XMin,
+                             (k & 2) ? ptrobj->YMax : ptrobj->YMin,
+                             (k & 4) ? ptrobj->ZMax : ptrobj->ZMin);
+        if (CameraZr - Z0 > NearCut)
+            return TRUE;
+    }
+    return FALSE;
+}
+
 // Version masques compris
 
-void AffichageObjetDecorsZBuf(void) {
+// cubex, cubey: the outdoor cube whose decors ListDecors holds
+void AffichageObjetDecorsZBuf(S32 cubex, S32 cubey) {
     S32 i;
     T_LIST_TRI *ptrtri;
     T_DECORS *ptrobj;
     S32 clipzstart;
     S32 numvar;
     S32 zr;
+    S32 nb1997;
 
     ObjPtrMap = ObjTexture; // texture obj
 
@@ -341,13 +361,15 @@ void AffichageObjetDecorsZBuf(void) {
                                  ptrobj->Yworld,
                                  ptrobj->Zworld);
 
-            if (LongProjectPoint(X0, Y0, Z0)) {
+            zr = CameraZr - Z0;
+
+            if (LongProjectPoint(X0, Y0, Z0) OR(NearCut AND DecorsReachesPicture(ptrobj))) {
                 // Test preclipping a mettre ici
                 //				if( (Xp>VIEW_EXT_X0) AND (Xp<VIEW_EXT_X1)
                 //				AND (Yp>VIEW_EXT_Y0) AND (Yp<VIEW_EXT_Y1) )
                 {
                     // add dans listtri
-                    ptrtri->Zrot = CameraZr - Z0;
+                    ptrtri->Zrot = zr;
                     ptrtri->Num = i;
                     ptrtri->PtrDec = ptrobj;
                     ptrtri++;
@@ -365,27 +387,52 @@ void AffichageObjetDecorsZBuf(void) {
     // which no C library's qsort gives (SYSTEM/QSORT.H).
     RetailQsort(ListTriExt, NbObjScreen, sizeof(T_LIST_TRI), sub_qsort_decors_zbuf);
 
+    NearScenery_Cube(cubex, cubey);
+
     clipzstart = ClipZFar - StartZFog;
 
     //	Switch_Fillers( FILL_POLY_FOG_ZBUFFER );
 
     // affiche les objets statiques
     ptrtri = ListTriExt;
+    nb1997 = 0;
     for (i = 0; i < NbObjScreen; i++, ptrtri++) {
+        S32 hides, shown;
+
         UnsetClip();
         ptrobj = ptrtri->PtrDec;
+
+        hides = NearScenery_Hides(i);
 
         SetCLUT(PalLevel +
                 16 * BoundRegleTrois(0, 15,
                                      clipzstart,
                                      ptrtri->Zrot - StartZFog));
 
-        if (BodyDisplay(ptrobj->Xworld,
-                        ptrobj->Yworld,
-                        ptrobj->Zworld,
-                        0,
-                        (ptrobj->Beta & 0xFFFF), 0,
-                        HQR_Get(HQR_Isle_Obj, ptrobj->Body & 0xFFFF))) {
+        if (hides)
+            NearScenery_SeeThroughBegin();
+        Obj_NearCut = NearCut != 0;
+
+        shown = BodyDisplay(ptrobj->Xworld,
+                            ptrobj->Yworld,
+                            ptrobj->Zworld,
+                            0,
+                            (ptrobj->Beta & 0xFFFF), 0,
+                            HQR_Get(HQR_Isle_Obj, ptrobj->Body & 0xFFFF));
+
+        Obj_NearCut = FALSE;
+        if (hides)
+            NearScenery_SeeThroughEnd();
+
+        // The shadows read this list and DEC_DRAWN (BEZIER.CPP), and the jetpack
+        // the hero's shadow: both stay what the 1997 rule makes them. A decor
+        // whose origin is near was not in the list, and the 2D box holds only
+        // the corners that rule could place.
+        if (ptrtri->Zrot < NearClip)
+            continue;
+        ListTriExt[nb1997++] = *ptrtri;
+
+        if (shown) {
             SetClip(ScreenXMin, ScreenYMin, ScreenXMax, ScreenYMax);
             if (ClipXMin <= ClipXMax
                                 AND ClipYMin <= ClipYMax) {
@@ -393,6 +440,8 @@ void AffichageObjetDecorsZBuf(void) {
             }
         }
     }
+    if (NearCut)
+        NbObjScreen = nb1997;
 
     //	Switch_Fillers( FILL_TEXTURES_ON );
 

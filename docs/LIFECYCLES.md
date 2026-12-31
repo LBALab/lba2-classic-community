@@ -95,13 +95,14 @@ Each object has an animation that progresses through frames each tick.
 | State   | Meaning                                             | Terminal?            |
 | ------- | --------------------------------------------------- | -------------------- |
 | Playing | `LastFrame` < `NbFrames`, `NEW_FRAME` set each tick | No                   |
-| Ended   | `ANIM_END` (bit 2) set in `WorkFlags`               | Yes (until new anim) |
+| Ended   | `ANIM_END` (bit 2) set in `WorkFlags`               | No: cleared at the next update |
 
 
 **Happy path:** Anim set (via `LM_ANIM` / `LM_ANIM_OBJ`) -> Playing -> `ANIM_END`
 
-Scripts typically check `ANIM_END` before assigning the next animation.
-Looping animations restart automatically without setting `ANIM_END`.
+`ANIM_END` is set whenever the last frame is reached, by looping animations too, which then go on
+from their loop frame. No Life condition reads it: Track scripts wait for it with `TM_WAIT_ANIM` and
+`TM_WAIT_NB_ANIM`, and the main loop does for the hero's death.
 
 **Code:**
 

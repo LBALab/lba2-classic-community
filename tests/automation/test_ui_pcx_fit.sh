@@ -41,8 +41,9 @@ capture() { # capture <resolution> <PictureSize 0|1> <out.png>
     mkdir -p "$dir/user"
     cp "$SAVE" "$dir/s.LBA"
     # The HD views off: the speech bubble over the picture is placed where the speaker stands in
-    # the scene, which they move; without them it is where the golden has it.
-    printf 'PictureSize: %s\nFullScreen: %s\nInteriorView: 0\nExteriorFov: 0\n' "$fit" "$((1 - fit))" >"$dir/user/lba2.cfg"
+    # the scene, which they move; without them it is where the golden has it. The text at its original size, as in
+    # the golden (test_dialog_size.sh is about the other).
+    printf 'PictureSize: %s\nFullScreen: %s\nInteriorView: 0\nExteriorFov: 0\nUiScale: 0\n' "$fit" "$((1 - fit))" >"$dir/user/lba2.cfg"
     # At tick 30, once the save's scene and its text bank are up; the capture is
     # taken from Dial's typewriter loop, which then ends without waiting for a key.
     LBA2_USER_DIR="$dir/user" ctl_headless_at "$res" --load "$dir/s.LBA" \

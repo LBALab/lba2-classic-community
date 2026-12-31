@@ -14,7 +14,9 @@ extern "C" {
 #endif
 
 /*--------------------------------------------------------------------------*/
-extern S32 JoystickDeadzone; // GamepadDeadzone config, SDL axis units (0..32767)
+// GamepadDeadzone config, SDL axis units (0..32767). Play reads the sticks with it as it is;
+// any other poll with no less than about 10% (MENU_DEADZONE in JOYSTICK.CPP).
+extern S32 JoystickDeadzone;
 
 /*--------------------------------------------------------------------------*/
 void InitJoystick(void);
@@ -23,6 +25,10 @@ void DetectJoys(void);
 void UpdateJoystick(void);
 void GetJoys(U32 *bitfield);
 void HandleEventsJoystick(const PlatformEvent *event);
+
+// Whether the next polls are the main loop's (1), where the player's deadzone holds as it is,
+// or a menu's, a film's or a message's (0). Set before every poll, as the bindings' is.
+void Joystick_SetGameplay(S32 gameplay);
 
 // True iff a gamepad is connected. Use this to gate gamepad-dependent
 // code paths; there is no separate enable flag — if a pad is connected, it's on.

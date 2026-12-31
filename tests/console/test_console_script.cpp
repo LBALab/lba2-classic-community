@@ -321,6 +321,14 @@ int main(void) {
         CHECK(g_rec[i].compare(0, 4, "exec") != 0 && g_rec[i].compare(0, 4, "wait") != 0);
     CHECK(g_rec.size() == 4); /* p a, p i1, p i2, p b */
 
+    /* In any case of the word: a recorded `Exec` runs its file twice in the replay. */
+    reset();
+    Console_ScriptRunText("p a; Exec inner; WAIT; p b", "t", 0);
+    Console_ScriptTick(0);
+    Console_ScriptTick(0);
+    expect_ran("a|i1|i2|b");
+    CHECK(g_rec.size() == 4);
+
     /* The line hook frames each command with the run's flags, and a nested exec's
        lines carry the run's flags too. */
     reset();

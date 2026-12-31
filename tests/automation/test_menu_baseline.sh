@@ -8,7 +8,8 @@
 #      compared with its golden. The cursor row's plasma is left out of the compare, as in the
 #      other ui goldens; its colours are counted instead. So is Advanced and reset's Console row,
 #      which shows the build's version and commit and so differs on every build but one. More
-#      options is captured twice, the second time further down.
+#      options is captured twice, the second time further down. At 1280x720 and 1920x1080, with no
+#      golden, the frame shown must be the frame drawn there too.
 #   2. On each page, Right once on every row, Down to the next, and lba2.cfg is compared with a
 #      run that only walked the page; then the same with Left, which reaches the volumes that
 #      start at the top. The rows, the menu's set lines and the keys that changed
@@ -55,12 +56,12 @@ SCRIPT="$(mktemp_ext .cfg)"
 play() {
     local walk=()
     [ -n "${2:-}" ] && walk=(--exec "$2")
-    { printf 'wait 60\n'; printf '%s' "renderer; devices pad none; devices mouse present; menutrace 1; menu_system 1; $1" | awk 'BEGIN { RS = "; *" } NF'; } >"$SCRIPT"
+    { printf 'wait 60\n'; printf '%s' "renderer; devices pad none; devices mouse present; menutrace 1; menu_system 1; menu_background 0; menu_font 0; $1" | awk 'BEGIN { RS = "; *" } NF'; } >"$SCRIPT"
     rm -f "$LOG"
     printf '%s\n' 'Language: English' 'LanguageCD: English' 'WaveVolume: 127' 'MusicVolume: 127' \
         'MasterVolume: 127' 'CDVolume: 66' 'ReverseStereo: 0' 'AllCameras: 1' >"$CFG"
     timeout "$LBA2_TEST_TIMEOUT" "$LBA2_BIN" --headless --no-autosave --language English \
-        --resolution 640x480 --vsync on ${NO_PACE[@]+"${NO_PACE[@]}"} --load "$(engine_path "$SAVE")" \
+        --resolution "${SIZE:-640x480}" --vsync on ${NO_PACE[@]+"${NO_PACE[@]}"} --load "$(engine_path "$SAVE")" \
         --exec-file "$(engine_path "$SCRIPT")" ${walk[@]+"${walk[@]}"} --fixed-dt 16 --tick 200 --exit \
         >"$OUT" 2>&1 || fail "run '$1' returned non-zero: $(grep -m1 'never finished\|stopped short' "$OUT")"
     ! grep -m1 'could not schedule' "$OUT" || fail "a key was refused, so the run did not do what it says"
@@ -132,7 +133,16 @@ done
 # More options again, further down (scancode 78 is Page Down): groups with no experimental row,
 # the mouse and the gamepad, and the head that carries the tag for all of its own, Graphics.
 capture "More options, further down" 50,274,541,13 "$(page_keys "${PAGES[5]}"); key 78 2; \
-waitfor cursor cam_mouse; key 78 2; waitfor cursor quality; $(to down gpuscene)$(to down gfx_fov)wait 4 polls" "$UI/menu_new_more_options_tags.png"
+waitfor cursor cam_ease_ms; key 78 2; waitfor cursor cam_stick_y; $(to down cam_stick_invert_x)\
+$(to down cam_stick_invert)$(to down cam_stick_max_x)$(to down cam_stick_max_y)$(to down gfx_renderer)$(to down gpu_texfilter)$(to down quality)$(to down gpuscene)$(to down gfx_fov)wait 4 polls" "$UI/menu_new_more_options_tags.png"
+
+for size in 1280x720 1920x1080; do
+    out="$(mktemp_ext .png)"
+    SIZE=$size play "ui menu-options $(engine_path "$out")" "waitfor menu Options; $(page_keys "${PAGES[1]}")"
+    grep -q 'presented_matches_rendered=1' "$OUT" || { rm -f "$out"; fail "at $size the frame shown is not the frame drawn"; }
+    [ -s "$out" ] || fail "no capture at $size"
+    rm -f "$out"
+done
 
 # 2. What each page's rows write.
 : >"$GOT"

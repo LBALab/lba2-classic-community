@@ -2367,7 +2367,6 @@ S32 LoadContexte(S32 *savetimerrefhr) {
         /* The file has just decided where the camera is. What a scripted shot
          * was owed back belongs to the game that was running before the load. */
         FollowCamForgetLoan();
-        FollowCamNoteOwnPitch(AlphaCam);
 
         LbaReadLong(VueOffsetX);
         LbaReadLong(VueOffsetY);
@@ -2411,6 +2410,7 @@ S32 LoadContexte(S32 *savetimerrefhr) {
         LbaReadByte(CurrentArdoise);
         LbaReadByte(NbArdoise);
         LbaReadLong(VueCamera);
+        FollowCamNoteLoadedPitch(); /* the scene, its zones and the view are the file's by now */
     }
 
 #ifndef EDITLBA2

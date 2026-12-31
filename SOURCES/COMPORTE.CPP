@@ -11,7 +11,9 @@
 
 #include "INPUT.H"
 #include "MENU_INPUT.H"
-#include "UI_LAYOUT.H" /* UI_VCENTER_OFS */
+#include "UI_CANVAS.H"
+#include "UI_FRAME.H"
+#include "UI_LAYOUT.H" /* UiCanvasOriginY */
 
 #include <SVGA/SCREEN.H>
 #include <SVGA/VIDEO.H>
@@ -96,18 +98,19 @@ S32 IndexComportement = 0;
 
 /* Behaviour-modal frame. Original literals were 100, 100, 550, 290 — a
    450×190 box positioned (mostly) centred on the 640×480 authored canvas.
-   Re-anchor X via ModeDesiredX/2 so the modal stays centred at any render
+   Re-anchor X on the frame's middle so the modal stays centred at any render
    width (768, 1024, 1280, 1920…) rather than sticking to the top-left of
    the wider framebuffer. Box width is preserved so the 4-tile layout +
    info-bar geometry inside (which all derive from CTRL_X0..CTRL_X1)
-   reflows automatically. CTRL_Y0/Y1 float via UI_VCENTER_OFS so the box also
+   reflows automatically. CTRL_Y0/Y1 float via UiCanvasOriginY so the box also
    centres vertically on a taller framebuffer; the 190px height and the tile /
-   info-bar geometry (all derived from CTRL_Y0..CTRL_Y1) follow. No-op at 480. */
+   info-bar geometry (all derived from CTRL_Y0..CTRL_Y1) follow. No-op at 480.
+   With UiScale the frame is the canvas (UI_CANVAS.H), and so are its pixels. */
 #define CTRL_BOX_W 450
-#define CTRL_X0 (((S32)ModeDesiredX - CTRL_BOX_W) / 2)
+#define CTRL_X0 ((UiRoom_W() - CTRL_BOX_W) / 2)
 #define CTRL_X1 (CTRL_X0 + CTRL_BOX_W)
-#define CTRL_Y0 (100 + UI_VCENTER_OFS)
-#define CTRL_Y1 (290 + UI_VCENTER_OFS)
+#define CTRL_Y0 (100 + UiCanvasOriginY(UiRoom_H()))
+#define CTRL_Y1 (290 + UiCanvasOriginY(UiRoom_H()))
 
 /*══════════════════════════════════════════════════════════════════════════*/
 
@@ -204,6 +207,136 @@ void DrawObjComportement(S32 x0, S32 y0, S32 x1, S32 y1,
 }
 
 /*──────────────────────────────────────────────────────────────────────────*/
+/* With UiScale the menu is drawn whole each time, as the new menu is: the scene
+   behind it (Screen) shaded, the behaviours, the name and the hero's state. */
+static void Comp_DrawOne(S32 num, S32 comportement) {
+    const S32 x0 = CTRL_X0 + DebComportement + num * 110 - 1, y0 = CTRL_Y0 + 10 - 1;
+    const S32 x1 = x0 + 99 + 1, y1 = y0 + 119 + 1;
+    T_OBJ_3D *ptrobj3d = &InvObjTwinsen[comportement];
+
+    UiFrame_KeepCorners(x0, y0, x1, y1);
+    Canvas_Box(x0, y0, x1, y1, comportement == Comportement ? COUL_SELECT_MENU : 0);
+    {
+        const CanvasClip inside;
+        const S32 isoScale = IsoScale;
+        float scale, left, top;
+
+        ClipXMin = x0 + 1, ClipYMin = y0 + 1, ClipXMax = x1 - 1, ClipYMax = y1 - 1;
+        const ScreenClip onScreen;
+        SetIsoProjection((ClipXMin + ClipXMax) / 2, (ClipYMin + ClipYMax) / 2);
+        ptrobj3d->X = 0;
+        ptrobj3d->Y = -600;
+        ptrobj3d->Z = 0;
+        /* the 1997 scale, as DrawObjComportement's, times the canvas's */
+        Canvas_Fit(&scale, &left, &top);
+        SetIsoScale((S32)((float)ISO_SCALE_ONE * scale + 0.5f));
+        ObjectDisplay(ptrobj3d);
+        SetIsoScale(isoScale);
+    }
+    UiFrame_PutCorners(x0, y0, x1, y1);
+    UiFrame_Draw(x0, y0, x1, y1, false);
+}
+
+static void Comp_DrawName() {
+    const S32 x0 = CTRL_X0 + 10, y0 = CTRL_Y0 + 139, x1 = CTRL_X1 - 10, y1 = y0 + 40;
+    U32 type = ALL_ANGLES;
+
+    if (GetNextMenuComp() != ComportementMenu)
+        type |= ARROW_ID;
+    if (GetPreviousMenuComp() != ComportementMenu)
+        type |= ARROW_SG;
+
+    UiFrame_KeepCorners(x0, y0, x1, y1);
+    Canvas_Box(x0, y0, x1, y1, 0);
+    UiFrame_PutCorners(x0, y0, x1, y1);
+
+    GetMultiText(Comportement + START_TEXT_COMPORTEMENT, String);
+    for (Ink ink(x0, y0, x1, y1); ink.Pass();) {
+        DrawCadre(x0, y0, x1, y1, type);
+        ColorFont(LBAWHITE);
+        Font((CTRL_X1 + CTRL_X0 - SizeFont(String)) / 2, CTRL_Y0 + 140, String);
+    }
+}
+
+static void Comp_DrawInfo(S32 x0, S32 y0) {
+    S32 l, n, x, magic = x0 + 25;
+    S32 lifepoint = ListObjet[NUM_PERSO].LifePoint;
+
+    // blindage
+    if (lifepoint > MAX_LIFE_POINTS)
+        lifepoint = MAX_LIFE_POINTS;
+
+    UiFrame_KeepCorners(x0, y0, x0 + 450, y0 + 80);
+    Canvas_Box(x0, y0, x0 + 450, y0 + 80, 0);
+    UiFrame_PutCorners(x0, y0, x0 + 450, y0 + 80);
+
+    // the bars' corners are on the box's black: put back as every corner is
+    UiFrame_KeepCorners(x0 + 25, y0 + 10, x0 + 325, y0 + 10 + 15);
+    x = RegleTrois(x0 + 25, x0 + 325, MAX_LIFE_POINTS, lifepoint);
+    Canvas_Box(x0 + 25, y0 + 10, x, y0 + 10 + 15, COUL_LIFE_POINTS);
+    UiFrame_PutCorners(x0 + 25, y0 + 10, x0 + 325, y0 + 10 + 15);
+    if (MagicLevel) {
+        magic = RegleTrois(x0 + 25, x0 + 325, 40, MagicLevel * 10);
+        UiFrame_KeepCorners(x0 + 25, y0 + 35, magic, y0 + 35 + 15);
+        x = RegleTrois(x0 + 25, x0 + 325, 80, MagicPoint);
+        Canvas_Box(x0 + 25, y0 + 35, x, y0 + 35 + 15, COUL_MAGIC_POINTS);
+        UiFrame_PutCorners(x0 + 25, y0 + 35, magic, y0 + 35 + 15);
+    }
+
+    n = ListVarGame[FLAG_CLOVER];
+    for (Ink ink(x0, y0, x0 + 450, y0 + 80); ink.Pass();) {
+        ScaleFactorSprite = DEF_SCALE_FACTOR;
+
+        PtrAffGraph(x0 + 9, y0 + 13, SPRITE_COEUR);
+        DrawCadre(x0 + 25, y0 + 10, x0 + 325, y0 + 10 + 15, ALL_ANGLES);
+
+        PtrAffGraph(x0 + 9, y0 + 36, SPRITE_MAGIE);
+        if (MagicLevel)
+            DrawCadre(x0 + 25, y0 + 35, magic, y0 + 35 + 15, ALL_ANGLES);
+
+        PtrAffGraph(x0 + 340, y0 + 15, SPRITE_PIECE);
+        ColorFont(155);
+        Font(x0 + 370, y0 + 5, Itoa(Planet >= 2 ? NbZlitosPieces : NbGoldPieces));
+
+        PtrAffGraph(x0 + 340, y0 + 55, SPRITE_CLE);
+        ColorFont(155);
+        Font(x0 + 370, y0 + 40, Itoa(NbLittleKeys));
+
+        // full boxes, then empty ones
+        for (l = 0; l < n OR l < NbCloverBox; l++)
+            PtrAffGraph(RegleTrois(x0 + 25, x0 + 325, MAX_CLOVER_BOX, l), y0 + 58,
+                        l < n ? SPRITE_FULL_CLOVER_BOX : SPRITE_CLOVER_BOX);
+
+        DrawCadre(x0, y0, x0 + 450, y0 + 80, ALL_ANGLES);
+    }
+}
+
+static void Comp_DrawAll() {
+    const T_MENU_COMP *ptrmcomp = &ListMenuComp[ComportementMenu];
+    S32 x0 = CTRL_X0, y0 = CTRL_Y0, x1 = CTRL_X1, y1 = CTRL_Y1 + 90;
+    S32 n;
+
+    UiRoom_ToScreen(&x0, &y0, &x1, &y1);
+    Canvas_BeginFrame();
+    CopyBlock(x0, y0, x1, y1, Screen, x0, y0, Log);
+    {
+        const CanvasClip clip;
+
+        UiFrame_KeepCorners(CTRL_X0, CTRL_Y0, CTRL_X1, CTRL_Y1);
+        UiFrame_Shade(CTRL_X0 + 1, CTRL_Y0 + 1, CTRL_X1 - 1, CTRL_Y1 - 1, 8);
+        UiFrame_PutCorners(CTRL_X0, CTRL_Y0, CTRL_X1, CTRL_Y1);
+        UiFrame_Draw(CTRL_X0, CTRL_Y0, CTRL_X1, CTRL_Y1, false);
+
+        for (n = 0; n < ptrmcomp->NbComps; n++)
+            Comp_DrawOne(n, ptrmcomp->Comps[n]);
+        Comp_DrawName();
+        Comp_DrawInfo(CTRL_X0, CTRL_Y1 + 10);
+    }
+    BoxStaticAdd(x0, y0, x1, y1);
+    BoxUpdate();
+}
+
+/*──────────────────────────────────────────────────────────────────────────*/
 void DrawComportement(S32 num, S32 comportement, S32 beta, S32 copyblock) {
     S32 x0, y0, x1, y1;
 
@@ -213,6 +346,16 @@ void DrawComportement(S32 num, S32 comportement, S32 beta, S32 copyblock) {
     y1 = y0 + 119 + 1;
 
     ObjectSetInterAnim(&InvObjTwinsen[comportement]);
+
+    if (Canvas_ScalesUi()) {
+        T_OBJ_3D *ptrobj3d = &InvObjTwinsen[comportement];
+        if (beta == -1)
+            beta = (ptrobj3d->Beta + GetDeltaMove(&RealRot)) & 4095;
+        ptrobj3d->Beta = beta;
+        if (copyblock)
+            Comp_DrawAll();
+        return;
+    }
 
     if (!copyblock) /* init */
     {
@@ -381,6 +524,16 @@ void DrawMenuComportement(S32 beta) {
     SetAngleCamera(0, 0, 0);
     SetLightVector(AlphaLight, BetaLight, 0);
 
+    if (Canvas_ScalesUi()) {
+        for (n = 0; n < ptrmcomp->NbComps; n++) {
+            if (ptrmcomp->Comps[n] == Comportement)
+                IndexComportement = n;
+            DrawComportement(n, ptrmcomp->Comps[n], beta, FALSE);
+        }
+        Comp_DrawAll();
+        return;
+    }
+
     BackupAngles(CTRL_X0, CTRL_Y0, CTRL_X1, CTRL_Y1);
     DrawCadre(CTRL_X0, CTRL_Y0, CTRL_X1, CTRL_Y1, ALL_ANGLES);
     ShadeBoxBlk(CTRL_X0 + 1, CTRL_Y0 + 1, CTRL_X1 - 1, CTRL_Y1 - 1, 8);
@@ -412,6 +565,7 @@ void CalculeDebComportement(T_MENU_COMP *ptrmcomp) {
 // si on lache rapidement la touche <CTRL>
 
 void MenuComportement(S32 affone) {
+    const UiScaleHold held;
     T_OBJET *ptrobj;
     U8 *memoptrfile3d;
     S32 oldindex;
@@ -537,8 +691,10 @@ void MenuComportement(S32 affone) {
        can be made. */
     const S32 flattened = GpuRenderer_IsActive() &&
                           GpuRenderer_FlattenScene(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
+    S32 px0 = CTRL_X0, py0 = CTRL_Y0, px1 = CTRL_X1, py1 = CTRL_Y1 + 90;
+    UiRoom_ToScreen(&px0, &py0, &px1, &py1);
     if (!flattened)
-        GpuRenderer_SetOverlayOpaqueRect(CTRL_X0, CTRL_Y0, CTRL_X1, CTRL_Y1 + 90);
+        GpuRenderer_SetOverlayOpaqueRect(px0, py0, px1, py1);
     if (!flattened && GpuRenderer_IsActive()) {
         /* (the plate draws with the terrain's or the room's textures and leaves
            them current: Twinsen's four poses are drawn with the bodies' page) */
@@ -548,10 +704,10 @@ void MenuComportement(S32 affone) {
            the software path, which shades only the menu's rect, has them) */
         if (CubeMode == CUBE_EXTERIEUR) {
             AffGrilleExt_BuildScreenPlate();
-            CopyBlock(CTRL_X0, CTRL_Y0, CTRL_X1, CTRL_Y1 + 90, Screen, CTRL_X0, CTRL_Y0, Log);
+            CopyBlock(px0, py0, px1, py1, Screen, px0, py0, Log);
         } else if (GpuRenderer_IsSceneInterior()) {
             AffGrille_BuildScreenPlate();
-            CopyBlock(CTRL_X0, CTRL_Y0, CTRL_X1, CTRL_Y1 + 90, Screen, CTRL_X0, CTRL_Y0, Log);
+            CopyBlock(px0, py0, px1, py1, Screen, px0, py0, Log);
         }
         PtrMap = ObjPtrMap = BufferTexture;
         RepMask = 0xFFFF;
@@ -621,8 +777,9 @@ void MenuComportement(S32 affone) {
             oldindex = IndexComportement;
             Comportement = (U8)ptrmcomp->Comps[IndexComportement];
 
-            CopyBlock(CTRL_X0, CTRL_Y0, CTRL_X1, CTRL_Y1, Screen,
-                      CTRL_X0, CTRL_Y0, Log);
+            if (!Canvas_ScalesUi())
+                CopyBlock(CTRL_X0, CTRL_Y0, CTRL_X1, CTRL_Y1, Screen,
+                          CTRL_X0, CTRL_Y0, Log);
 
             DrawMenuComportement(-1);
 
@@ -683,6 +840,9 @@ void MenuComportement(S32 affone) {
     RestoreCamera();
     if (CubeMode == CUBE_INTERIEUR)
         CameraCenter(0);
+
+    if (Canvas_ScalesUi())
+        Canvas_BeginFrame(); // what is painted over the frame goes with it
 
     /* Back to the gameplay frame: index 0 is a transparent window onto the
        3D target again once the modal owns nothing. Clear before RestoreScreen

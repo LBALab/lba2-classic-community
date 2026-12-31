@@ -1,9 +1,8 @@
 # Scene index
 
-All 223 game scenes (cubes 0-222), with location names from
-[LBALab/metadata](https://github.com/LBALab/metadata) (`SCENE.HQR.json`).
+All 222 game scenes (cubes 0-221). `SCENE.HQR` has 223 entries: entry 0 is a header, and `LoadScene` reads cube `n` from entry `n + 1`. The location names come from [LBALab/metadata](https://github.com/LBALab/metadata) (`SCENE.HQR.json`), except cube 110 and nine of the demo scenes, whose names here follow the scene data.
 
-149 interior scenes (isometric grid collision), 74 exterior scenes (3D heightmap).
+148 interior scenes (isometric grid collision), 74 exterior scenes (3D heightmap).
 
 Object and zone counts can be observed in-game via the debug console
 (`status`); use the `cube` command to jump to any scene. See [CONSOLE.md](CONSOLE.md).
@@ -13,7 +12,7 @@ For engine terms, see [GLOSSARY.md](GLOSSARY.md).
 ## Zone connectivity
 
 Scenes connect via type-0 zones (cube-change triggers). The full game has
-612 such directed edges.
+610 such directed edges.
 
 ## Citadel Island
 
@@ -214,7 +213,6 @@ Scenes connect via type-0 zones (cube-change triggers). The full game has
 | 107  | The platform scene                    | exterior | 5   | 18    |
 | 108  | Outside the factory                   | exterior | 7   | 13    |
 | 109  | The village                           | exterior | 13  | 23    |
-| 110  | Arrival scene                         | exterior | 15  | 20    |
 | 140  | Gazogem factory, 1st room             | interior | 19  | 17    |
 | 141  | Gazogem factory, 2nd room             | interior | 16  | 20    |
 | 142  | Gazogem factory, 3rd room             | interior | 14  | 22    |
@@ -234,6 +232,7 @@ Scenes connect via type-0 zones (cube-change triggers). The full game has
 
 | Cube | Location                    | Mode     | Obj | Zones |
 | ---- | --------------------------- | -------- | --- | ----- |
+| 110  | Arrival scene               | exterior | 15  | 20    |
 | 177  | Stairs in the control tower | interior | 5   | 9     |
 | 178  | Control tower               | interior | 9   | 9     |
 | 179  | Outside scene               | interior | 16  | 7     |
@@ -289,7 +288,6 @@ Scenes connect via type-0 zones (cube-change triggers). The full game has
 | ---- | ------------------------- | -------- | --- | ----- |
 | 94   | Empty water outside scene | exterior | 2   | 0     |
 | 190  | Empty lava outside scene  | interior | 2   | 1     |
-| 222  | (empty)                   | interior | 0   | 0     |
 
 
 ## Demo scenes (193-221)
@@ -297,12 +295,12 @@ Scenes connect via type-0 zones (cube-change triggers). The full game has
 Copies of game scenes used for the non-interactive demo/attract mode. They are not 29
 isolated vignettes — most are entry points into a single scripted attract reel that tours
 the game's locations and ends with `LM_THE_END` (the opcode whose own inline comment is
-`// credits`) at cube 218 ("The Dark Monk statue (last)").
+`// credits`) at cube 218 (the Dark Monk statue).
 
 ### The canonical reel
 
-Rooted at **cube 193 (Twinsen's House)** — the retail menu's attract entry, hard-coded at
-`GAMEMENU.CPP:2435`. The chain visits 30 scenes in this order before exiting:
+Rooted at **cube 193 (Twinsen's House)** — the retail menu's attract entry, hard-coded in
+`PlayTitleReel` ([GAMEMENU.CPP](../SOURCES/GAMEMENU.CPP)). The chain visits 30 scenes in this order before exiting:
 
 ```
 193 → 194 → 193 → 195 → 196 → 197 → 198 → 199 → 200 → 201 → 202 → 203 → 204 →
@@ -358,36 +356,38 @@ preceding scene; entered cold (no preceding scene), no transition fires.
 Survey data + methodology: see `docs/CONTROL.md` and `docs/plan/FIXED_DT_RESEARCH.md`.
 
 
-| Cube | Scene                                               | Mode     | Obj | Zones |
-| ---- | --------------------------------------------------- | -------- | --- | ----- |
-| 193  | Citadel Island, Twinsen's House                     | interior | 5   | 16    |
-| 194  | Citadel Island, Twinsen's house, secret room        | interior | 9   | 9     |
-| 195  | Citadel Island, near Dino-Fly                       | exterior | 15  | 34    |
-| 196  | Citadel Island, Twinsen & Zoe walking to Lighthouse | exterior | 11  | 15    |
-| 197  | Citadel Island, Harbor                              | exterior | 20  | 22    |
-| 198  | White Leaf Desert, near Lighthouse                  | exterior | 5   | 6     |
-| 199  | White Leaf Desert, Harbor                           | exterior | 14  | 22    |
-| 200  | White Leaf Desert, city center 1                    | exterior | 34  | 37    |
-| 201  | White Leaf Desert, city center 2                    | exterior | 25  | 27    |
-| 202  | White Leaf Desert, School of Magic                  | interior | 6   | 3     |
-| 203  | Citadel Island, Dome of the Slate                   | exterior | 15  | 21    |
-| 204  | White Leaf Desert, arrived with Dino-Fly            | exterior | 12  | 26    |
-| 205  | Francos Island, harbor                              | exterior | 11  | 15    |
-| 206  | Desert Island, near temple park                     | exterior | 16  | 48    |
-| 207  | Emerald Moon                                        | interior | 48  | 47    |
-| 208  | White Leaf Desert, Temple of Bu                     | exterior | 5   | 13    |
-| 209  | Otringal, harbor                                    | exterior | 12  | 30    |
-| 210  | Otringal, Casino                                    | interior | 30  | 14    |
-| 211  | Otringal, religion preaching                        | exterior | 18  | 41    |
-| 212  | Francos Island, arrival                             | exterior | 12  | 23    |
-| 213  | Wannies Island, elevators                           | exterior | 9   | 12    |
-| 214  | Wannies Island, the mine                            | interior | 42  | 24    |
-| 215  | Mosquibees Island, the Mosquibee Queen's throne     | interior | 24  | 21    |
-| 216  | Mosquibees Island, the bridge                       | exterior | 18  | 27    |
-| 217  | Otringal, Emperor's palace room                     | interior | 13  | 4     |
-| 218  | The Dark Monk statue (last)                         | interior | 34  | 16    |
-| 219  | Island Under Celebration                            | exterior | 15  | 7     |
-| 220  | White Leaf Desert, Esmer Base                       | interior | 33  | 39    |
-| 221  | Otringal                                            | interior | 9   | 10    |
+Each demo scene is a changed copy of a scene of the story, given here by its cube. Outdoors the scene's header names the island and the square, and only one scene of the story is on the same one. Indoors it is the scene that shares the most zone boxes: at least 8 of 9 in every case but 202, which has 2 of cube 26's 2, its objects and Twinsen's start.
+
+| Cube | Scene                                               | Copy of | Mode     | Obj | Zones |
+| ---- | --------------------------------------------------- | ------- | -------- | --- | ----- |
+| 193  | Citadel Island, Twinsen's House                     | 0       | interior | 5   | 16    |
+| 194  | Citadel Island, Twinsen's house, secret room        | 1       | interior | 9   | 9     |
+| 195  | Citadel Island, near Dino-Fly                       | 49      | exterior | 15  | 34    |
+| 196  | Citadel Island, Twinsen & Zoe walking to Lighthouse | 46      | exterior | 11  | 15    |
+| 197  | Citadel Island, Harbor                              | 43      | exterior | 20  | 22    |
+| 198  | White Leaf Desert, near Lighthouse                  | 59      | exterior | 5   | 6     |
+| 199  | White Leaf Desert, Harbor                           | 65      | exterior | 14  | 22    |
+| 200  | White Leaf Desert, city center 1                    | 60      | exterior | 34  | 37    |
+| 201  | White Leaf Desert, city center 2                    | 61      | exterior | 25  | 27    |
+| 202  | Citadel Island, Dome of the Slate                   | 26      | interior | 6   | 3     |
+| 203  | White Leaf Desert, near Dino-Fly                    | 55      | exterior | 15  | 21    |
+| 204  | White Leaf Desert, near Bald Mountain               | 72      | exterior | 12  | 26    |
+| 205  | Otringal, the space port                            | 92      | exterior | 11  | 15    |
+| 206  | Desert Island, near temple park                     | 67      | exterior | 16  | 48    |
+| 207  | White Leaf Desert, Temple of Bu                     | 10      | interior | 48  | 47    |
+| 208  | Emerald Moon, near circle entrance                  | 75      | exterior | 5   | 13    |
+| 209  | Otringal, harbor                                    | 87      | exterior | 12  | 30    |
+| 210  | Otringal, the bar                                   | 136     | interior | 30  | 14    |
+| 211  | Otringal, religion preaching                        | 89      | exterior | 18  | 41    |
+| 212  | Francos Island, arrival                             | 109     | exterior | 12  | 23    |
+| 213  | Wannies Island, elevators                           | 98      | exterior | 9   | 12    |
+| 214  | Wannies Island, the mine                            | 100     | interior | 42  | 24    |
+| 215  | Mosquibees Island, the Mosquibee Queen's throne     | 104     | interior | 24  | 21    |
+| 216  | Mosquibees Island, the bridge                       | 105     | exterior | 18  | 27    |
+| 217  | Otringal, Emperor's palace room                     | 163     | interior | 13  | 4     |
+| 218  | The Dark Monk statue, 3rd scene                     | 187     | interior | 34  | 16    |
+| 219  | Island Under Celebration                            | 131     | exterior | 15  | 7     |
+| 220  | White Leaf Desert, Esmer Base                       | 12      | interior | 33  | 39    |
+| 221  | Island CX, control tower                            | 178     | interior | 9   | 10    |
 
 
