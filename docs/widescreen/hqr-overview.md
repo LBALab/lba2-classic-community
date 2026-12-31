@@ -1,6 +1,6 @@
 # Widescreen HQR overview
 
-Retail data is sixteen `.HQR` archives. This doc triages each one by
+Retail data is fifteen `.HQR` archives; the sixteenth here, `SCRSHOT.HQR`, is only in the demo. This doc triages each one by
 widescreen relevance, so the asset-side work is bounded before we start on
 treatment. Read [art-catalog.md](art-catalog.md) for `SCREEN.HQR` (done) and
 [ress-catalog.md](ress-catalog.md) / [sprite-hud-sites.md](sprite-hud-sites.md)
@@ -20,13 +20,13 @@ the rendered output land at fixed pixel coordinates on a 4:3-assumed framebuffer
 | `sprites.hqr` | 426             | Variable-size sprites, on-demand-loaded       | **Partial**   | Most are game-world (auto-scaled by projection). HUD-fixed call sites enumerated in [sprite-hud-sites.md](sprite-hud-sites.md). |
 | `spriraw.hqr` | 168             | Raw (uncompressed) sprite variants            | **Partial**   | Same shape as sprites.hqr; same triage. |
 | `scrshot.hqr` | (varies)        | 640×480 + palette pairs — attract-mode slideshow | **Yes**     | Same shape and treatment as `screen.hqr`. Loaded by [GAMEMENU.CPP:4163 `SlideShow()`](../../SOURCES/GAMEMENU.CPP). |
-| `holomap.hqr` | 47 (41 present) | Holomap globe textures + 3D arrow/vehicle models + per-planet height/grid maps | **Render-path** | Globe is 3D; only overlaid UI text/arrows are 2D. See HOLO.H for indices. Out of asset scope, in render-pipeline scope. |
+| `holomap.hqr` | 47 (41 present) | Holomap globe textures + 3D arrow/vehicle models + per-planet height/grid maps | **Render-path** | Globe is 3D; the overlaid UI text and arrows are 2D, and so are thirteen 640×480 pictures. See HOLO.H for indices. Out of asset scope, in render-pipeline scope. |
 | `lba_bkg.hqr` | 18102           | Isometric tile backgrounds for indoor scenes  | **Render-path** | Drawn into viewport, not fixed coords. Phase 5 of widescreen plan covers this — see [docs/WIDESCREEN.md](../WIDESCREEN.md). |
 | `lba2.hqr`    | (varies)        | Credits text/data                             | No (text-only) | `CREDITS_HQR_NAME` despite the generic name. |
 | `video.hqr`   | (varies)        | Smacker video bitstreams (cutscenes)          | **Render-path** | Videos render into a viewport; scaling concern not asset concern. |
 | `samples.hqr` | (varies)        | PCM audio samples                             | No | |
 | `anim.hqr`    | (varies)        | Animation keyframe data                       | No (game-space) | |
-| `anim3ds.hqr` | (varies)        | 3DS-style animation tracks                    | No (game-space) | |
+| `anim3ds.hqr` | (varies)        | 127 sprite frames of animated objects, and a table of their sequences | No (game-space) | |
 | `body.hqr`    | (varies)        | 3D character/object meshes                    | No (game-space) | |
 | `objfix.hqr`  | (varies)        | Static prop meshes                            | No (game-space) | |
 | `scene.hqr`   | (varies)        | Scene layouts, entity placements, life/track scripts | No | |
