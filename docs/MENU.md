@@ -44,7 +44,8 @@ Main Menu
 │   │   ├── Camera [custom localized label, community addition]
 │   │   │   ├── Back (26)
 │   │   │   ├── Outdoors: Auto / Original [custom localized label]
-│   │   │   └── Indoors: Auto / Original [custom localized label]
+│   │   │   ├── Indoors: Auto / Original [custom localized label]
+│   │   │   └── Indoors view: Middle / a corner [custom localized label, with Indoors on Auto]
 │   │   ├── Movies at original size / Movies fit to screen [custom localized label]
 │   │   └── Don't display text / Display text (16/17)
 │   └── Controls [custom localized label]
@@ -69,7 +70,15 @@ Fixed UI controls navigate ordinary menus and save lists, inventory and memo pag
 
 These controls are not configurable and do not consume the 36 gameplay slots or their 32-bit action word. Rebinding gameplay movement does not change UI navigation: custom movement keys such as WASD move the hero but do not navigate menus; use the fixed arrows/keypad or left stick/D-pad instead. RT/LT retain forward/backward in gameplay but do not navigate UI. Confirm, back, item use, page shortcuts and mouse controls are unchanged. Inventory and holomap drain held UI directions before returning, so a D-pad navigation gesture cannot cast its gameplay spell on exit.
 
-Options → Controls contains only the gameplay keyboard and gamepad binding editors. Fixed navigation remains available inside those editors as a recovery path. Controller confirmation/back gestures in those editors still use their existing gameplay bindings and Start/Back rescue buttons.
+Options → Controls contains only the gameplay keyboard and gamepad binding editors. Fixed navigation remains available inside those editors as a recovery path. On a pad the editors take the menu's own buttons, below, with Start and Back beside them.
+
+### The pad's buttons
+
+In both menus A confirms and B goes back, whatever the player bound them to. On a Nintendo pad they are the buttons marked A and B there, the other way round; on the Vita Circle confirms and Cross goes back. A menu's loop asks for this by polling with `MyGetMenuInput`; other screens, such as the inventory and the holomap, poll with `MyGetInput` and keep the bindings. A button held while a menu opens or closes does nothing until it is let go.
+
+Start opens the game menu. The gamepad editor binds it to nothing else, and there it cancels the wait for a button. An `lba2.cfg` that already gave Start to another action keeps it, as long as another button of the pad opens the menu.
+
+The new menu's Keys and buttons page ([OPTIONS_KEYS.CPP](../SOURCES/OPTIONS/OPTIONS_KEYS.CPP)) shows Start on Game menu as fixed, with room for a second button beside it. It changes the same tables as the 1997 screens, a key at a time, through [BINDINGS_EDIT.H](../SOURCES/BINDINGS_EDIT.H), and `lba2.cfg` keeps them under the same names.
 
 [MENU_INPUT.CPP](../SOURCES/MENU_INPUT.CPP) reads the fixed physical keys and owns held-until-release suppression. `MyGetInput` in [INPUT.CPP](../SOURCES/INPUT.CPP) samples UI directions from the same keyboard/gamepad snapshot as gameplay without a second poll, isolates them while the console is open, and drains held UI keys in input waits. There are no UI binding tables or config entries.
 
@@ -104,7 +113,7 @@ The main menu uses a template → build → drive flow:
 
 Flow: `RealGameMainMenu` (template) → `BuildGameMainMenu(firstloop)` → `GameMainMenu` (filtered) → `DoGameMenu(GameMainMenu)` → returns 70–75 or 1000.
 
-With `menu_system` on lba2cc, `ChooseInGameMenu` hands `GameMainMenu` to the new menu instead (`Options_RunGameMenu`, [SOURCES/OPTIONS/](../SOURCES/OPTIONS/)). It returns the same numbers, and `MainGameMenu` carries the choice out either way. Its title, the LBA 2 logo, is painted in true colour over the presented frame ([OPTIONS_LOGO.CPP](../SOURCES/OPTIONS/OPTIONS_LOGO.CPP), called from the pre-present hook in [PERSO.CPP](../SOURCES/PERSO.CPP)), so it is in no 8-bit buffer.
+With `menu_system` on lba2cc, the default, `ChooseInGameMenu` hands `GameMainMenu` to the new menu instead (`Options_RunGameMenu`, [SOURCES/OPTIONS/](../SOURCES/OPTIONS/)). It returns the same numbers, and `MainGameMenu` carries the choice out either way. Its title, the LBA 2 logo, is painted in true colour over the presented frame ([OPTIONS_LOGO.CPP](../SOURCES/OPTIONS/OPTIONS_LOGO.CPP), called from the pre-present hook in [PERSO.CPP](../SOURCES/PERSO.CPP)), so it is in no 8-bit buffer.
 
 Its Load game page lists the save folder through [SOURCES/SAVELIST.CPP](../SOURCES/SAVELIST.CPP), where each row keeps its own file. The save the player picks is checked and put in `GamePathname` and `PlayerName` (`GameMenu_TakeSave`), and the menu returns `GAME_CHOICE_LOAD_TAKEN`. Play's Load key asks `GameMenu_ChooseSaveToLoad`, which opens that page alone, or today's list.
 
@@ -117,7 +126,7 @@ Its Save game page lists the same folder. The menu makes the save itself and sta
 - **Volume** (`GereVolumeMenu`): `VolumeMenuVoice` / `VolumeMenuNoVoice` depending on `FlagSpeak`. Sliders for Sample, Voice, Music, and General volume. Persisted via [CONFIG.md](CONFIG.md).
 - **Language** (`GereLanguageMenu`): cycles text language and voice language independently. Text changes reload `TEXT.HQR` immediately; voice changes update the active `LanguageCD` setting.
 - **Advanced options** (`GereAdvancedOptionsMenu`): toggles stereo handling, movie cameras, video playback size and subtitle display; includes the existing Detail Level slider; the Camera row opens the Camera page. The last row, More options, opens the new menu's More options page ([SOURCES/OPTIONS/](../SOURCES/OPTIONS/), [MENU_PLAN.md](plan/MENU_PLAN.md)): every tuning and experimental setting with no row elsewhere, Fix retail bugs and its fixes among them, read from the settings tables and written through `Settings_Apply`. Fullscreen moved to Display. The page has eight rows, which fill the screen at 640x480, so a new setting goes on a sub-page.
-- **Camera** (`GereCameraMenu`, `CameraMenu`): the outdoor camera (`FollowCamera`) and the indoor one (`FollowCamInterior`), two separate switches, each Auto or Original.
+- **Camera** (`GereCameraMenu`, `CameraMenu`): the outdoor camera (`FollowCamera`) and the indoor one (`FollowCamInterior`), two separate switches, each Auto or Original. Where the indoor one looks (`FollowCamInteriorLook`) is a row only while the indoor one is on Auto (`CameraMenuRows`); the page is centred, so switching it redraws the backdrop under all of them.
 - **Save/Load** (`SavedGameManagement`, `ChoosePlayerName`): Player name selection, save slots, `GameChoiceMenu[]`, `SavedConfirmMenu[]` for delete
 - **Controls** (`GereControllerMenu`, `ControllerMenu`): `MenuConfig` and `MenuGamepadConfig` edit gameplay bindings (both in [SOURCES/CONFIG.CPP](../SOURCES/CONFIG.CPP)). The standalone legacy config tool remains in [SOURCES/CONFIG/](../SOURCES/CONFIG/).
 

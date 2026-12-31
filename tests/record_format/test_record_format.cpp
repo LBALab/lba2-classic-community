@@ -450,6 +450,27 @@ void CheckListRoundTrip() {
     CHECK(RecFmt_WriteList(line, sizeof line, src, 0, "state.camera=") == 0, "and so is an empty one");
 }
 
+/* The camera's line, full of the longest numbers there are: it is read back whole by a reader of
+   RECFMT_LINE_MAX characters, and that is all it has room for. */
+void CheckCameraLineFits() {
+    S32 src[RECFMT_CAMERA_MAX + 1], dst[RECFMT_CAMERA_MAX];
+    char line[RECFMT_LINE_MAX];
+    int i;
+
+    for (i = 0; i <= RECFMT_CAMERA_MAX; i++)
+        src[i] = -2147483647 - 1;
+
+    CHECK(RecFmt_WriteList(line, sizeof line, src, RECFMT_CAMERA_MAX, "state.camera=") == 1,
+          "%d of the longest numbers must fit a header line", RECFMT_CAMERA_MAX);
+    CHECK(std::strlen(line) < sizeof line && line[std::strlen(line) - 1] == '\n', "with its newline");
+    std::memset(dst, 0, sizeof dst);
+    CHECK(RecFmt_ReadList(line, "state.camera=", dst, RECFMT_CAMERA_MAX) == RECFMT_CAMERA_MAX, "and read back");
+    CHECK(std::memcmp(src, dst, sizeof dst) == 0, "unchanged");
+
+    CHECK(RecFmt_WriteList(line, sizeof line, src, RECFMT_CAMERA_MAX + 1, "state.camera=") == 0,
+          "one more has no room, and is refused rather than cut");
+}
+
 /* The lines behind it are numbers too, so a list that is cut or damaged must not be made
    whole out of them. */
 void CheckBrokenListIsRefused() {
@@ -487,6 +508,7 @@ int main() {
     CheckTailIsFoundFromTheEnd();
     CheckShortBuffersAreRefused();
     CheckListRoundTrip();
+    CheckCameraLineFits();
     CheckBrokenListIsRefused();
 
     if (fails == 0) {

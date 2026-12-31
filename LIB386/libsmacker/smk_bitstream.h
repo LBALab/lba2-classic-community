@@ -35,7 +35,7 @@ struct smk_bit_t* smk_bs_init(const unsigned char* b, unsigned long size);
 	jumps to error label if problems occur. */
 #define smk_bs_read_1(t,uc) \
 { \
-	if ((char)(uc = _smk_bs_read_1(t)) < 0) \
+	if ((signed char)(uc = _smk_bs_read_1(t)) < 0) \
 	{ \
 		fprintf(stderr, "libsmacker::smk_bs_read_1(" #t ", " #uc ") - ERROR (file: %s, line: %lu)\n", __FILE__, (unsigned long)__LINE__); \
 		goto error; \
@@ -43,7 +43,7 @@ struct smk_bit_t* smk_bs_init(const unsigned char* b, unsigned long size);
 }
 /** Read a single bit from the bitstream, and advance.
 	Returns -1 on error. */
-char _smk_bs_read_1(struct smk_bit_t* bs);
+signed char _smk_bs_read_1(struct smk_bit_t* bs);
 
 /** This macro checks return code from _smk_bs_read_8 and
 	jumps to error label if problems occur. */

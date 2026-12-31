@@ -6,8 +6,11 @@
  *   - at a whole scale each captured pixel is a square of Log, and nothing is painted over;
  *   - between, Log is left alone, the ink painted over covers scale x scale screen pixels for each
  *     of its own, and stays inside the clip;
+ *   - drawn again, an item is in the place of the first, and a page goes without what was before it;
+ *   - sunk, what is under a box is in Log as squares and the rest is painted over as it was;
+ *   - play's is painted over at every scale, and goes when the scene is drawn again;
  *   - drawn over, an item is gone; the menu closed, all go with the palette's return or at once. */
-#include "OPTIONS_CANVAS.H"
+#include "UI_CANVAS.H"
 
 #include <SVGA/CLIP.H>
 #include <SVGA/SCREEN.H>
@@ -186,6 +189,184 @@ static void Framed() {
     }
 }
 
+/* A letter drawn again as it changes shade: once on the screen, whatever its turns. */
+static void Again() {
+    enum { DIM = 100 };
+    Screen_(1280, 720);
+    for (Ink ink(10, 10, 20, 20); ink.Pass();) /* the frame, before the page */
+        Box(12, 12, 13, 13, INK);
+    const double kept = Weight(Present());
+    Canvas_Mark();
+    Draw(100, 50);
+    const double one = Weight(Present()) - kept;
+    Canvas_ForgetSinceMark();
+    CHECK(std::fabs(Weight(Present()) - kept) < 0.01);
+
+    for (int turn = 0; turn < 5000; turn++) /* more than there is room for, were each kept */
+        for (int letter = 0; letter < 2; letter++)
+            for (Ink ink(98 + letter * 40, 48, 104 + letter * 40, 54, true); ink.Pass();) {
+                const S32 x = 100 + letter * 40, colour = turn == 4999 ? INK : DIM;
+                Box(x, 50, x, 51, colour);
+                Box(x + 1, 51, x + 1, 51, colour);
+            }
+    CHECK(std::fabs(Weight(Present()) - kept - 2 * one) < 0.1);
+    Canvas_ForgetSinceMark();
+    CHECK(std::fabs(Weight(Present()) - kept) < 0.01);
+
+    /* The frame gone, what is after it is still the page's. */
+    Draw(100, 50);
+    frame[(size_t)Canvas_Y(12) * 1280 + Canvas_X(12)] = 9;
+    CHECK(std::fabs(Weight(Present()) - one) < 0.1);
+    Canvas_ForgetSinceMark();
+    CHECK(!Canvas_PaintsOver());
+
+    /* What is undrawn is not captured, and the rest is. */
+    Screen_(1280, 720);
+    Draw(100, 50);
+    for (Ink ink(98, 48, 104, 54); ink.Pass();) {
+        Box(98, 48, 104, 54, INK);
+        for (S32 y = 40; y < 60; y++)
+            ink.Undraw(0, 959, y);
+    }
+    CHECK(std::fabs(Weight(Present()) - one) < 0.1);
+
+    /* A screen in another palette than the game's goes with it, however light it starts. */
+    Screen_(1280, 720);
+    Draw(100, 50);
+    Canvas_LeaveToFade();
+    CHECK(Weight(Present(400)) > 0);
+    CHECK(Weight(Present(90)) > 0);
+    CHECK(Weight(Present(120)) == 0);
+}
+
+/* A box is to be filled over the middle of a frame's lines: they are in Log there, painted round it. */
+static void Sinks() {
+    Screen_(1280, 720);
+    Draw(300, 50); /* clear of the box */
+    const double other = Weight(Present());
+    for (Ink ink(90, 90, 210, 210); ink.Pass();)
+        Box(100, 100, 199, 199, INK);
+    const double before = Weight(Present()) - other;
+    Canvas_Mark();
+    const S32 X0 = Canvas_X(130), Y0 = Canvas_Y(140), X1 = Canvas_X(150), Y1 = Canvas_Y(160);
+    Canvas_Sink(130, 140, 149, 159);
+    bool in = true, out = true;
+    for (S32 y = 0; y < 720; y++)
+        for (S32 x = 0; x < 1280; x++) {
+            const bool inside = x >= X0 && x < X1 && y >= Y0 && y < Y1;
+            const U8 is = frame[(size_t)y * 1280 + x];
+            in = in && (!inside || is == INK);
+            out = out && (inside || is == 0);
+        }
+    CHECK(in);
+    CHECK(out);
+    const double hole = (double)(X1 - X0) * (Y1 - Y0);
+    CHECK(std::fabs(Weight(Present()) - other - (before - hole)) < 1);
+    /* filled over, the rest stays; and it is before the mark, as it was */
+    for (S32 y = Y0; y < Y1; y++)
+        memset(&frame[(size_t)y * 1280 + X0], 9, (size_t)(X1 - X0));
+    CHECK(std::fabs(Weight(Present()) - other - (before - hole)) < 1);
+    Canvas_ForgetSinceMark();
+    CHECK(std::fabs(Weight(Present()) - other - (before - hole)) < 1);
+    /* what was drawn over is not put in */
+    Screen_(1280, 720);
+    Draw(100, 50);
+    frame[(size_t)Canvas_Y(50) * 1280 + Canvas_X(100)] = 9;
+    Canvas_Sink(90, 40, 110, 60);
+    CHECK(!Canvas_PaintsOver());
+    CHECK(frame[(size_t)Canvas_Y(51) * 1280 + Canvas_X(101)] == 0);
+}
+
+/* What play shows: over the frame at any scale, under the UI's, until the scene is drawn again. */
+static void Play() {
+    static const U32 kScreens[][2] = {{1280, 720}, {1920, 1080}};
+    for (const auto &k : kScreens) {
+        const double s = k[0] / 960.0;
+        Screen_(k[0], k[1]);
+        const size_t corner = (size_t)Canvas_Y(50) * k[0] + Canvas_X(100);
+        const std::vector<U8> before = frame;
+        {
+            const PlayInk play;
+            Draw(100, 50);
+        }
+        CHECK(frame == before);
+        CHECK(Canvas_PaintsOver());
+        frame[corner] = 9; /* the scene's frame is still being made */
+        CHECK(std::fabs(Weight(Present()) - 3 * s * s) < 0.15);
+        Canvas_BeginWindow(); /* a dialogue opens: play's stays, and pages turned leave it */
+        Canvas_Mark();
+        Canvas_ForgetSinceMark();
+        Canvas_MenuClosed(false);
+        CHECK(std::fabs(Weight(Present()) - 3 * s * s) < 0.15);
+        frame[corner] = 0; /* shown, and drawn over */
+        CHECK(Weight(Present()) == 0);
+        CHECK(!Canvas_PaintsOver());
+
+        {
+            const PlayInk play;
+            Draw(100, 50);
+        }
+        Canvas_BeginPlay();
+        CHECK(!Canvas_PaintsOver());
+
+        { /* to black: what was shown goes, what the next scene has does not */
+            const PlayInk play;
+            Draw(100, 50);
+            Present();
+            Draw(300, 50);
+        }
+        CHECK(Weight(Present(0)) == 0);
+        CHECK(std::fabs(Weight(Present()) - 3 * s * s) < 0.15);
+        std::vector<U8> copy = frame; /* F9's: whole squares, Log as it was */
+        Canvas_PutInto(&copy[0]);
+        CHECK(frame == before);
+        CHECK(copy[(size_t)Canvas_Y(50) * k[0] + Canvas_X(300)] == INK);
+        CHECK(copy[corner] == 0);
+        Canvas_BeginPlay();
+
+        { /* a box over it: it is in Log there, at a whole scale too */
+            const PlayInk play;
+            Draw(100, 50);
+        }
+        Canvas_Sink(90, 40, 110, 60);
+        CHECK(!Canvas_PaintsOver());
+        CHECK(frame[corner] == INK);
+    }
+}
+
+/* A row drawn again each frame, over the last one: what is still up keeps its pixels. */
+static void Rows() {
+    Screen_(1280, 720);
+    Draw(300, 50);
+    const double other = Weight(Present());
+    for (int turn = 0; turn < 3000; turn++) {
+        const S32 y = turn % 2 ? 100 : 200;
+        Canvas_Sink(90, y, 400, y + 99);
+        memset(&frame[(size_t)Canvas_Y(y) * 1280], turn % 7, (size_t)(Canvas_Y(y + 100) - Canvas_Y(y)) * 1280);
+        for (Ink ink(90, y, 400, y + 99); ink.Pass();)
+            Box(100, y + 10, 109, y + 19, INK);
+    }
+    const double s = 720 / 540.0;
+    const Frame shown = Present();
+    CHECK(std::fabs(Weight(shown) - other - 200 * s * s) < 200 * s * s * 0.03);
+}
+
+/* Over a pixel with no alpha, where a GPU renderer shows its scene, ink is not mixed with black. */
+static void SeeThrough() {
+    Screen_(1280, 720);
+    Draw(101, 53);
+    Frame out(1280 * 720, 0);
+    Canvas_Paint(&out[0], 1280 * 4, 1280, 720, &frame[0], palette, 256);
+    double share = 0;
+    bool pure = true;
+    for (size_t i = 0; i < out.size(); i++) {
+        pure = pure && (!(out[i] >> 24) || (out[i] & 0xFFFFFF) == 0xFFFFFF);
+        share += (out[i] >> 24) / 255.0;
+    }
+    CHECK(pure);
+    CHECK(std::fabs(share - 3 * 16 / 9.0) < 0.15);
+}
+
 static void Goes() {
     Screen_(1280, 720);
     Draw(100, 50);
@@ -223,6 +404,11 @@ int main() {
     Whole();
     Between();
     Framed();
+    Again();
+    Sinks();
+    Play();
+    Rows();
+    SeeThrough();
     Goes();
     if (failures)
         return 1;

@@ -210,22 +210,24 @@ S32 GpuRenderer_DrawSprite(S32 spriteIdx, S32 x, S32 y, U16 zo,
 S32 GpuRenderer_DrawScaleSprite(S32 x, S32 y, S32 factorx, S32 factory,
                                 U16 zo, const void *bank);
 
-// Flow particles (GpuScene phase 3): one DOT_DISPLAY dot's 2x2 BoxFlow block
-// as sprite-page quads. The dot's palette index packs as R with G = colour
+// Flow particles (GpuScene phase 3): one DOT_DISPLAY dot, size pixels square
+// from x, y (BoxFlow's 2, or larger with the view, up to GPU_FLOW_DOT_MAX), as
+// sprite-page quads. The dot's palette index packs as R with G = colour
 // != 0, so a colour-0 dot discards in the mode-7 fragment and the FBO keeps
-// what was behind it — BoxFlow's colour-0 write is a hole too. Each of the
-// two rows is its own uniform-ZO quad: ZBufBoxOverWrite2 tests depth
+// what was behind it — BoxFlow's colour-0 write is a hole too. Each
+// row is its own uniform-ZO quad: ZBufBoxOverWrite2 tests depth
 // row-constant across the flow's bounding box, while the fragment shader
 // interpolates depth across a quad, so a single quad cannot reproduce the
-// software test. zoTop/zoBot are that interpolated z at the dot's two rows
+// software test. zo is that interpolated z at each of the dot's rows
 // (GetRecoverDepth's z0/z1 through the ZBufBoxOverWrite2 IncZ math); the
-// caller passes 0/0 where no depth-test runs (interior). BoxFlow publishes
+// caller passes NULL where no depth-test runs (interior). BoxFlow publishes
 // no Screen* (AffParticleFlow does that itself), so neither does this.
 // Returns TRUE when consumed — including the fully-outside clip BoxFlow
 // skips too — FALSE leaves the caller on BoxFlow (flag off, no backend, page
-// exhausted). On success the clipped 2x2 Log footprint is punched to palette
-// index 0 unconditionally: BoxFlow wrote all four texels even at colour 0.
-S32 GpuRenderer_DrawFlowDot(S32 x, S32 y, U8 coul, U16 zoTop, U16 zoBot);
+// exhausted). On success the clipped Log footprint is punched to palette
+// index 0 unconditionally: BoxFlow wrote all its texels even at colour 0.
+#define GPU_FLOW_DOT_MAX 16
+S32 GpuRenderer_DrawFlowDot(S32 x, S32 y, S32 size, U8 coul, const U16 *zo);
 
 // Blend sprites (GpuScene phase 3): ScaleSpriteTransp's transpTable compose
 // on the GPU. GpuBlend_Walk (GPUBLEND_WALK.H) reproduces the software

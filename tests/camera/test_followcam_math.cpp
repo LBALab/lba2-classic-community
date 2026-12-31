@@ -6,9 +6,12 @@
  * relationships every camera fix so far has turned on, checked over their whole domain rather
  * than at the a few points a scripted run happens to visit.
  */
+#include <math.h>
 #include "FOLLOWCAM_CFG.H" /* the constants the engine actually runs with */
 #include "FOLLOWCAM_MATH.H"
 #include "test_harness.h"
+#include <math.h>
+#include <stdlib.h>
 
 #define TURN 4096
 /* Taken from the config header rather than repeated here: the interesting failures are what
@@ -313,6 +316,72 @@ static void test_iso_glide_length_follows_the_distance(void) {
     ASSERT_EQ_INT(0, FollowCamIsoGlideMs(300, 0, -5, 6, 1500));
 }
 
+/* Where he stands as the interior follow looks toward a corner (cam_interior_look): on the other side, and in every picture
+ * the whole of Twinsen inside it and clear of the dialogue box. He is 87 pixels tall above the point the
+ * view is on and 6 below, and 25 to each side of it, at 480 lines; the box takes the last 138 lines
+ * whatever the picture's height. */
+static void test_iso_looks_keep_him_whole_and_off_the_dialogue(void) {
+    static const S32 sizes[][2] = {{640, 480}, {854, 480}, {960, 720}, {1280, 720}, {1920, 1080}, {3440, 1440}, {3840, 2160}};
+    S32 i, a, bad = 0;
+
+    ASSERT_EQ_INT(0, FollowCamLookShareX(FOLLOW_CAM_LOOK_MIDDLE));
+    ASSERT_EQ_INT(0, FollowCamLookShareY(FOLLOW_CAM_LOOK_MIDDLE));
+
+    for (i = 0; i < (S32)(sizeof(sizes) / sizeof(sizes[0])); i++) {
+        S32 w = sizes[i][0], h = sizes[i][1];
+
+        for (a = FOLLOW_CAM_LOOK_TOP_LEFT; a <= FOLLOW_CAM_LOOK_BOTTOM_RIGHT; a++) {
+            S32 left = (a == FOLLOW_CAM_LOOK_TOP_RIGHT || a == FOLLOW_CAM_LOOK_BOTTOM_RIGHT);
+            S32 top = (a == FOLLOW_CAM_LOOK_BOTTOM_LEFT || a == FOLLOW_CAM_LOOK_BOTTOM_RIGHT);
+            S32 x = w / 2 + FollowCamLookPx(FollowCamLookShareX(a), w);
+            S32 y = h / 2 + FollowCamLookPx(FollowCamLookShareY(a), h);
+
+            /* His side of the picture, by a good way: a sixth of it off the middle at least. */
+            if (left ? x > w / 2 - w / 6 : x < w / 2 + w / 6)
+                bad++;
+            if (top ? y > h / 2 - h / 6 : y < h / 2 + h / 6)
+                bad++;
+            if (x - 25 * h / 480 < 0 || x + 25 * h / 480 >= w)
+                bad++;
+            if (y - 87 * h / 480 < 0 || y + 6 * h / 480 >= h - 138)
+                bad++;
+        }
+    }
+    ASSERT_EQ_INT(0, bad);
+
+    /* The two sides are as far from the middle as each other, to the pixel, in an odd width too. */
+    ASSERT_EQ_INT(-FollowCamLookPx(FollowCamLookShareX(FOLLOW_CAM_LOOK_TOP_LEFT), 853),
+                  FollowCamLookPx(FollowCamLookShareX(FOLLOW_CAM_LOOK_TOP_RIGHT), 853));
+}
+
+/* Which corner a push of the right stick is for. */
+static void test_iso_look_stick_corners(void) {
+    ASSERT_EQ_INT(FOLLOW_CAM_LOOK_TOP_LEFT, FollowCamLookStickCorner(-20000, -20000));
+    ASSERT_EQ_INT(FOLLOW_CAM_LOOK_TOP_RIGHT, FollowCamLookStickCorner(20000, -20000));
+    ASSERT_EQ_INT(FOLLOW_CAM_LOOK_BOTTOM_LEFT, FollowCamLookStickCorner(-20000, 20000));
+    ASSERT_EQ_INT(FOLLOW_CAM_LOOK_BOTTOM_RIGHT, FollowCamLookStickCorner(20000, 20000));
+    /* The ends of the axes, which are not the same length. */
+    ASSERT_EQ_INT(FOLLOW_CAM_LOOK_TOP_LEFT, FollowCamLookStickCorner(-32768, -32768));
+    ASSERT_EQ_INT(FOLLOW_CAM_LOOK_BOTTOM_RIGHT, FollowCamLookStickCorner(32767, 32767));
+
+    /* Straight up, down or sideways is no corner, nor a thumb's width off it; well off it is one. */
+    ASSERT_EQ_INT(0, FollowCamLookStickCorner(32767, 0));
+    ASSERT_EQ_INT(0, FollowCamLookStickCorner(0, -32768));
+    ASSERT_EQ_INT(0, FollowCamLookStickCorner(-32768, 8000));
+    ASSERT_EQ_INT(0, FollowCamLookStickCorner(-8000, 32767));
+    ASSERT_EQ_INT(FOLLOW_CAM_LOOK_BOTTOM_LEFT, FollowCamLookStickCorner(-32000, 9000));
+    ASSERT_EQ_INT(FOLLOW_CAM_LOOK_TOP_RIGHT, FollowCamLookStickCorner(9000, -32000));
+
+    /* Two thirds of the way out along the diagonal picks, less does not, and at under a third the
+     * stick has been let go. Between the two a held push stays the one it was. */
+    ASSERT_EQ_INT(FOLLOW_CAM_LOOK_TOP_LEFT, FollowCamLookStickCorner(-15500, -15500));
+    ASSERT_EQ_INT(0, FollowCamLookStickCorner(-15400, -15400));
+    ASSERT_EQ_INT(0, FollowCamLookStickLetGo(-15400, -15400));
+    ASSERT_EQ_INT(0, FollowCamLookStickLetGo(7800, -7800));
+    ASSERT_EQ_INT(1, FollowCamLookStickLetGo(7700, -7700));
+    ASSERT_EQ_INT(1, FollowCamLookStickLetGo(0, 0));
+}
+
 /* A divisor of zero would be a division fault rather than a slow camera, and the console can set
  * the cvars these come from to anything. */
 /* Standing on the target is not a reason to move. Promoting a zero step to the minimum would
@@ -352,6 +421,171 @@ static void test_stepping_settles_without_a_snap_threshold(void) {
 static void test_a_zero_divisor_is_survivable(void) {
     ASSERT_EQ_INT(100, FollowCamRotStep(100, 0, MIN_STEP));
     ASSERT_EQ_INT(-100, FollowCamRotStep(-100, -5, MIN_STEP));
+}
+
+#ifndef M_PI
+#define M_PI 3.14159265358979323846
+#endif
+
+/* The leash (cam_world_leash). The view is kept as FollowCamWorldReturnStep keeps it, a whole
+ * angle and a carry, and he is moved by whole units, as the engine moves him. */
+typedef struct {
+    S32 view, carry;
+} T_LEASH;
+
+static S32 leash_move(T_LEASH *l, S32 dx, S32 dz, S32 length) {
+    double r = l->view * (2.0 * M_PI / TURN);
+    S32 step = FollowCamLeashStep(dx, dz, (S32)lround(sin(r) * FOLLOW_CAM_LEASH_VIEW),
+                                  (S32)lround(cos(r) * FOLLOW_CAM_LEASH_VIEW), length, &l->carry);
+
+    l->view = (l->view + step) & (TURN - 1);
+    return step;
+}
+
+/* The shortest leash there is, and the one of the default arm at 100. */
+#define LEASH_SHORTEST (FOLLOW_CAM_DIST_MIN * 100 / FOLLOW_CAM_WORLD_LEASH_MAX)
+#define LEASH_PLAIN 13750
+
+/* He goes one unit of angle after another, all the way round, and the camera looks one way after
+ * another: every step turns the view the short way toward where he goes, on either side and
+ * coming at the camera as well as leaving it. */
+static void test_leash_turns_toward_his_path_in_every_quadrant(void) {
+    S32 view, off;
+    S32 bad = 0;
+
+    for (view = 0; view < TURN; view += 64) {
+        for (off = -2016; off <= 2016; off += 32) {
+            double r = (view + off) * (2.0 * M_PI / TURN);
+            T_LEASH l = {view, 0};
+            S32 step = leash_move(&l, (S32)lround(sin(r) * 400), (S32)lround(cos(r) * 400), LEASH_SHORTEST);
+
+            if (off == 0 ? step != 0 : (off > 0 ? step <= 0 : step >= 0))
+                bad++;
+        }
+    }
+    ASSERT_EQ_INT(0, bad);
+
+    /* By hand, a run across a view along +z to either side: 42 over 1400 is 19.6 units. */
+    {
+        S32 carry = 0;
+
+        ASSERT_EQ_INT(19, FollowCamLeashStep(42, 0, 0, FOLLOW_CAM_LEASH_VIEW, 1400, &carry));
+        ASSERT_EQ_INT(556, carry);
+        ASSERT_EQ_INT(20, FollowCamLeashStep(42, 0, 0, FOLLOW_CAM_LEASH_VIEW, 1400, &carry));
+        carry = 0;
+        ASSERT_EQ_INT(-19, FollowCamLeashStep(-42, 0, 0, FOLLOW_CAM_LEASH_VIEW, 1400, &carry));
+        ASSERT_EQ_INT(-556, carry);
+    }
+}
+
+/* Straight away from the camera, straight at it, or nowhere: the view stays, and nothing is
+ * earned toward a later turn. */
+static void test_leash_leaves_the_view_alone_along_it(void) {
+    static const S32 ways[][2] = {{0, 1}, {1, 0}, {0, -1}, {-1, 0}};
+    S32 i, d;
+
+    for (i = 0; i < 4; i++) {
+        T_LEASH l = {i * 1024, 0};
+
+        for (d = -42; d <= 42; d += 7)
+            ASSERT_EQ_INT(0, leash_move(&l, ways[i][0] * d, ways[i][1] * d, LEASH_SHORTEST));
+        ASSERT_EQ_INT(0, l.carry);
+    }
+}
+
+/* Where the view ends for a path walked at 2640 units a second, a run, in updates of `dt`: `path`
+ * gives the place on it after so many units. */
+static S32 leash_walk(void (*path)(double s, double *x, double *z), S32 view, S32 length, S32 dt, S32 ms) {
+    T_LEASH l = {view, 0};
+    S32 px = 0, pz = 0;
+    S32 t;
+
+    for (t = dt; t <= ms; t += dt) {
+        double x, z;
+
+        path(2640.0 * t / 1000, &x, &z);
+        leash_move(&l, (S32)floor(x) - px, (S32)floor(z) - pz, length);
+        px = (S32)floor(x);
+        pz = (S32)floor(z);
+    }
+    return l.view;
+}
+
+static void path_straight(double s, double *x, double *z) {
+    *x = 0;
+    *z = s;
+}
+
+/* A quarter turn, then straight on. */
+static void path_bend(double s, double *x, double *z) {
+    const double radius = 1500, bend = radius * M_PI / 2;
+
+    if (s < bend) {
+        *x = radius * (1 - cos(s / radius));
+        *z = radius * sin(s / radius);
+    } else {
+        *x = radius + (s - bend);
+        *z = radius;
+    }
+}
+
+/* The same path ends on the same angle at any frame rate, and it is the angle the geometry says:
+ * along a straight path, tan(angle off it / 2) falls by a factor e for every length of the leash.
+ * Within a degree of that, and not closer, because the view he is measured against is a whole
+ * angle: half a unit off is nine a few seconds later, for a path almost straight at the camera. */
+static void test_leash_follows_the_path_and_not_the_frame_rate(void) {
+    static const S32 dts[] = {4, 8, 16, 20, 33, 40};
+    static const S32 lengths[] = {LEASH_PLAIN, LEASH_PLAIN / 3, LEASH_PLAIN / 5, LEASH_SHORTEST};
+    static const S32 ms = 5280; /* a whole number of updates of every length */
+    S32 i, n, off;
+    S32 bad = 0;
+
+    for (n = 0; n < 4; n++) {
+        for (off = -2000; off <= 2000; off += 100) {
+            double want = 2 * atan(tan(off * M_PI / TURN) * exp(-2.64 * ms / lengths[n])) * TURN / (2 * M_PI);
+            S32 straight = leash_walk(path_straight, off & (TURN - 1), lengths[n], 16, ms);
+            S32 bend = leash_walk(path_bend, off & (TURN - 1), lengths[n], 16, ms);
+
+            if (fabs(FollowCamAngleDiff(straight, 0) - want) > 11)
+                bad++;
+            for (i = 0; i < (S32)(sizeof(dts) / sizeof(dts[0])); i++) {
+                S32 ds = FollowCamAngleDiff(leash_walk(path_straight, off & (TURN - 1), lengths[n], dts[i], ms), straight);
+                S32 db = FollowCamAngleDiff(leash_walk(path_bend, off & (TURN - 1), lengths[n], dts[i], ms), bend);
+
+                if (ds < -4 || ds > 4 || db < -4 || db > 4)
+                    bad++;
+            }
+        }
+    }
+    ASSERT_EQ_INT(0, bad);
+}
+
+/* It ends on his path and stays there, from any side: never past it, however short the leash and
+ * however far one update carries him, up to what counts as a jump. */
+static void test_leash_never_turns_past_his_path(void) {
+    static const S32 moves[] = {1, 7, 42, 150, 400, FOLLOW_CAM_TARGET_JUMP, FOLLOW_CAM_TARGET_JUMP * 1414 / 1000};
+    S32 off, m, i;
+    S32 bad = 0;
+
+    for (m = 0; m < (S32)(sizeof(moves) / sizeof(moves[0])); m++) {
+        for (off = -2024; off <= 2024; off += 23) {
+            T_LEASH l = {off & (TURN - 1), 0};
+            S32 was = off;
+            /* 20 leashes' lengths. */
+            for (i = LEASH_SHORTEST * 20 / moves[m]; i >= 0; i--) {
+                S32 now;
+
+                leash_move(&l, 0, moves[m], LEASH_SHORTEST);
+                now = FollowCamAngleDiff(l.view, 0);
+                if (off > 0 ? (now < 0 || now > was) : (now > 0 || now < was))
+                    bad++;
+                was = now;
+            }
+            if (was < -1 || was > 1)
+                bad++;
+        }
+    }
+    ASSERT_EQ_INT(0, bad);
 }
 
 /* Giving a scripted shot's yaw back: from any offset to any other, at any laziness, the ease must
@@ -407,6 +641,46 @@ static void test_easing_a_pan_back_takes_the_short_way(void) {
     ASSERT_EQ_INT(106, travelled);
 }
 
+/* The ground walked until cam_world_return, at `setting`, has a pan within `left` units. */
+static S32 world_return_ground(S32 pan, S32 left, S32 setting) {
+    S32 carry = 0;
+    S32 ground = 0;
+
+    while (pan > left && ground < 1000000) {
+        pan -= FollowCamEaseStepMs(pan, 4, setting, FOLLOW_CAM_WORLD_RETURN_BRAKE_RATE(setting), &carry);
+        ground += 4;
+    }
+    return ground;
+}
+
+/* cam_world_return over its range: every value brings the camera back by the default's curve,
+ * over as many times the ground as the value is the default's. With one slowest rate for them
+ * all, a quarter turn takes the same ground at every value above about 5700. */
+static void test_world_return_stretches_one_curve(void) {
+    static const S32 settings[] = {100, 300, 1400, 2800, 5700, 10000, FOLLOW_CAM_WORLD_RETURN_MAX};
+    static const S32 shares[] = {50, 10, 5, 0}; /* hundredths of the pan still to go */
+    S32 pan, i, s;
+    S32 bad = 0;
+
+    for (pan = 1024; pan <= 2048; pan += 1024) {
+        for (s = 0; s < (S32)(sizeof(shares) / sizeof(shares[0])); s++) {
+            S32 left = pan * shares[s] / 100;
+            S32 usual = world_return_ground(pan, left, FOLLOW_CAM_WORLD_RETURN_DEFAULT);
+
+            for (i = 0; i < (S32)(sizeof(settings) / sizeof(settings[0])); i++) {
+                S32 want = (S32)((S64)usual * settings[i] / FOLLOW_CAM_WORLD_RETURN_DEFAULT);
+                S32 got = world_return_ground(pan, left, settings[i]);
+                /* Two updates, or a twentieth: the rate is a whole number, 6 for 6.3 at the top. */
+                S32 slack = (want / 20 > 8) ? want / 20 : 8;
+
+                if (got < want - slack || got > want + slack)
+                    bad++;
+            }
+        }
+    }
+    ASSERT_EQ_INT(0, bad);
+}
+
 /* The pitch is the same ease on a value that does not wrap. Over the whole range a shot can
  * author, it must reach the pitch it was lent at and never pass it. */
 static void test_easing_a_pitch_back_lands_exactly_and_never_overshoots(void) {
@@ -437,45 +711,95 @@ static void test_easing_a_pitch_back_lands_exactly_and_never_overshoots(void) {
     ASSERT_EQ_INT(0, bad);
 }
 
-/* How long the timed ease takes to bring a turn within 5%, in milliseconds, at one frame time. */
-static S32 ease_ms_to_5_percent(S32 turn, S32 dt, S32 tau) {
-    S32 left = turn;
+/* How long the timed ease takes to come from `from` units off to `to`, in milliseconds, at one
+ * frame time. */
+static S32 ease_ms(S32 from, S32 to, S32 dt, S32 tau) {
+    S32 left = from;
     S32 carry = 0;
     S32 ms = 0;
 
-    while (left > turn * 5 / 100 && ms < 100000) {
-        left -= FollowCamEaseStepMs(left, dt, tau, FOLLOW_CAM_ROT_MIN_RATE, &carry);
+    while (left > to && ms < 100000) {
+        left -= FollowCamEaseStepMs(left, dt, tau, FOLLOW_CAM_ROT_BRAKE_RATE, &carry);
         ms += dt;
     }
     return ms;
 }
 
-/* What the timed ease is for: the same turn takes the same time whatever the frame rate. The
- * per-frame lerp takes the same number of frames instead, so twice as long at 30 frames a second
- * as at 60. Checked from 250 frames a second down to 10, the longest frame the engine paces by. */
+/* The same with time not cut into frames: an exponential as far as where its speed is down to the
+ * braking speed, and from there an even braking that has stopped two time constants later. */
+static double ease_curve_ms(double from, double to, double tau, double brake) {
+    double at = brake * tau / 1000;
+    double ms = 0;
+
+    if (from > at) {
+        if (to >= at)
+            return tau * log(from / to);
+        ms = tau * log(from / at);
+        from = at;
+    }
+    return ms + 2 * tau * (sqrt(from / at) - sqrt(to / at));
+}
+
+/* What the timed ease is for: the same turn takes the same time whatever the frame rate, all the
+ * way to its end. The per-frame lerp takes the same number of frames instead, so twice as long at
+ * 30 frames a second as at 60. Checked from 250 frames a second down to 10, the longest frame the
+ * engine paces by, for a small correction and for a turn, against the curve. */
 static void test_timed_ease_takes_the_same_time_at_any_frame_rate(void) {
     static const S32 dts[] = {4, 7, 8, 16, 17, 33, 50, 100};
-    static const S32 taus[] = {FOLLOW_CAM_EASE_MS_DEFAULT, 600};
-    S32 turn, i, t;
+    static const S32 taus[] = {FOLLOW_CAM_EASE_MS_DEFAULT, 600, 1200};
+    static const S32 turns[] = {24, 256, 1024, 2048};
+    static const S32 percents[] = {10, 5, 1, 0};
+    S32 i, p, t, u;
     S32 bad = 0;
 
-    for (t = 0; t < 2; t++) {
-        for (turn = 1024; turn <= 2048; turn += 1024) {
-            S32 ref = ease_ms_to_5_percent(turn, 16, taus[t]);
+    for (t = 0; t < 3; t++) {
+        for (u = 0; u < 4; u++) {
+            for (p = 0; p < 4; p++) {
+                S32 to = turns[u] * percents[p] / 100;
+                double ref = ease_curve_ms(turns[u], to, taus[t], FOLLOW_CAM_ROT_BRAKE_RATE);
 
-            /* Three time constants bring an exponential within 5%. */
-            if (ref < taus[t] * 3 - taus[t] / 4 || ref > taus[t] * 3 + taus[t] / 4)
-                bad++;
-            for (i = 0; i < (S32)(sizeof(dts) / sizeof(dts[0])); i++) {
-                S32 ms = ease_ms_to_5_percent(turn, dts[i], taus[t]);
-                /* Within a frame of the reference, or a twentieth of it. */
-                S32 slack = (dts[i] > ref / 20) ? dts[i] : ref / 20;
-                if (ms < ref - slack || ms > ref + slack)
-                    bad++;
+                for (i = 0; i < (S32)(sizeof(dts) / sizeof(dts[0])); i++) {
+                    /* Within a frame of the curve, and a hundredth of it. */
+                    if (fabs(ease_ms(turns[u], to, dts[i], taus[t]) - ref) > dts[i] + ref / 100)
+                        bad++;
+                }
             }
         }
     }
     ASSERT_EQ_INT(0, bad);
+}
+
+/* The end of the ease slows all the way down. No update is longer than the one before it, however
+ * short the frame, and the last one with a next to come moves by next to nothing: a camera held to
+ * a slowest speed crawls at that speed and stops dead. On thousandths, where a step is not rounded
+ * to a unit. */
+static void test_timed_ease_slows_to_a_stop(void) {
+    static const S32 dts[] = {2, 7, 16, 33};
+    static const S32 taus[] = {FOLLOW_CAM_EASE_MS_DEFAULT, 600, 1200};
+    S32 d, t;
+
+    for (d = 0; d < 4; d++) {
+        for (t = 0; t < 3; t++) {
+            S32 left = 1500 * 1000, none = 0;
+            S32 was = left, last = 0;
+            S32 faster = 0;
+
+            while (left) {
+                S32 before = left, step;
+
+                FollowCamEaseVectorMs(&left, &none, &none, dts[d], taus[t], FOLLOW_CAM_TARGET_BRAKE_RATE);
+                step = before - left;
+                if (step > was + 2) /* two thousandths of a unit: the rounding of one step */
+                    faster++;
+                was = step;
+                if (left)
+                    last = step;
+            }
+            ASSERT_EQ_INT(0, faster);
+            /* An even braking covers three quarters of this in the update before its last. */
+            ASSERT_TRUE(last <= (S64)FOLLOW_CAM_TARGET_BRAKE_RATE * dts[d] * dts[d] / taus[t] + dts[d]);
+        }
+    }
 }
 
 /* From any distance, at any frame time and time constant, no step is away from the target or
@@ -495,22 +819,22 @@ static void test_timed_ease_lands_exactly_and_never_overshoots(void) {
                 S32 ms = 0;
 
                 while (left != 0) {
-                    S32 step = FollowCamEaseStepMs(left, dt, taus[t], FOLLOW_CAM_ROT_MIN_RATE, &carry);
+                    S32 step = FollowCamEaseStepMs(left, dt, taus[t], FOLLOW_CAM_ROT_BRAKE_RATE, &carry);
                     if ((left > 0 && (step < 0 || step > left)) || (left < 0 && (step > 0 || step < left))) {
                         bad = 1;
                         break;
                     }
                     left -= step;
                     ms += dt;
-                    /* The slowest it may go is the floor, so a half turn is in by then. */
-                    if (ms > 2048 * 1000 / FOLLOW_CAM_ROT_MIN_RATE + 2000) {
+                    /* It ends when the curve does, but for a frame and the rounding of short ones. */
+                    if (ms > ease_curve_ms(abs(diff), 0, taus[t], FOLLOW_CAM_ROT_BRAKE_RATE) * 1.1 + dt + 2) {
                         bad = 1;
                         break;
                     }
                 }
                 if (bad)
                     break;
-                if (FollowCamEaseStepMs(0, dt, taus[t], FOLLOW_CAM_ROT_MIN_RATE, &carry) != 0 || carry != 0)
+                if (FollowCamEaseStepMs(0, dt, taus[t], FOLLOW_CAM_ROT_BRAKE_RATE, &carry) != 0 || carry != 0)
                     bad = 1;
             }
         }
@@ -524,22 +848,22 @@ static void test_timed_ease_lands_exactly_and_never_overshoots(void) {
 static void test_timed_ease_waits_without_time_and_survives_bad_settings(void) {
     S32 carry = 0;
 
-    ASSERT_EQ_INT(0, FollowCamEaseStepMs(1024, 0, 300, FOLLOW_CAM_ROT_MIN_RATE, &carry));
-    ASSERT_EQ_INT(0, FollowCamEaseStepMs(-1024, -16, 300, FOLLOW_CAM_ROT_MIN_RATE, &carry));
+    ASSERT_EQ_INT(0, FollowCamEaseStepMs(1024, 0, 300, FOLLOW_CAM_ROT_BRAKE_RATE, &carry));
+    ASSERT_EQ_INT(0, FollowCamEaseStepMs(-1024, -16, 300, FOLLOW_CAM_ROT_BRAKE_RATE, &carry));
     ASSERT_EQ_INT(0, carry);
-    ASSERT_EQ_INT(1024, FollowCamEaseStepMs(1024, 16, 0, FOLLOW_CAM_ROT_MIN_RATE, &carry));
-    ASSERT_EQ_INT(-1024, FollowCamEaseStepMs(-1024, 16, -300, FOLLOW_CAM_ROT_MIN_RATE, &carry));
+    ASSERT_EQ_INT(1024, FollowCamEaseStepMs(1024, 16, 0, FOLLOW_CAM_ROT_BRAKE_RATE, &carry));
+    ASSERT_EQ_INT(-1024, FollowCamEaseStepMs(-1024, 16, -300, FOLLOW_CAM_ROT_BRAKE_RATE, &carry));
     /* A distance the look-at point can trail by, at the longest frame and time constant. */
-    ASSERT_EQ_INT(1980, FollowCamEaseStepMs(100000, 100, 5000, FOLLOW_CAM_TARGET_MIN_RATE, &carry));
+    ASSERT_EQ_INT(1980, FollowCamEaseStepMs(100000, 100, 5000, FOLLOW_CAM_TARGET_BRAKE_RATE, &carry));
     ASSERT_EQ_INT(198, carry);
     /* What is carried is for the direction it was earned in, and is dropped on a turn back. */
-    ASSERT_EQ_INT(-1980, FollowCamEaseStepMs(-100000, 100, 5000, FOLLOW_CAM_TARGET_MIN_RATE, &carry));
+    ASSERT_EQ_INT(-1980, FollowCamEaseStepMs(-100000, 100, 5000, FOLLOW_CAM_TARGET_BRAKE_RATE, &carry));
     ASSERT_EQ_INT(-198, carry);
 }
 
-/* A floor of nothing still arrives: one unit to go, a long time constant and a short frame earn
- * no thousandths at all, and without a floor the camera would sit a unit off for ever. */
-static void test_timed_ease_arrives_with_no_floor_asked_for(void) {
+/* A braking speed of nothing still arrives: one unit to go, a long time constant and a short frame
+ * earn no thousandths at all, and the camera would sit a unit off for ever. */
+static void test_timed_ease_arrives_with_no_braking_speed_asked_for(void) {
     S32 left = 1;
     S32 carry = 0;
     S32 ms = 0;
@@ -549,6 +873,99 @@ static void test_timed_ease_arrives_with_no_floor_asked_for(void) {
         ms++;
     }
     ASSERT_EQ_INT(0, left);
+}
+
+/* What the look-at point trails by has a direction, and closes along it: from any lag, at any frame
+ * time and time constant, every axis arrives on the same update, no step is away from the target or
+ * past it, and the way there is a straight line to within a unit. */
+static void test_vector_ease_goes_straight_and_lands_every_axis_together(void) {
+    static const S32 lags[][3] = {{1500, 0, -125}, {-125, 0, 1500}, {-700, 300, 700}, {3, -2000, 40}, {0, 0, -250}, {1, 1, 1}};
+    static const S32 dts[] = {2, 7, 16, 33, 100};
+    static const S32 taus[] = {50, 300, 600, 1200, 5000};
+    S32 l, d, t;
+    S32 bad = 0;
+
+    for (l = 0; l < (S32)(sizeof(lags) / sizeof(lags[0])); l++) {
+        double fx = lags[l][0], fy = lags[l][1], fz = lags[l][2];
+        double from = sqrt(fx * fx + fy * fy + fz * fz);
+
+        for (d = 0; d < (S32)(sizeof(dts) / sizeof(dts[0])); d++) {
+            for (t = 0; t < (S32)(sizeof(taus) / sizeof(taus[0])); t++) {
+                S32 lag[3] = {lags[l][0] * 1000, lags[l][1] * 1000, lags[l][2] * 1000};
+                double was = from;
+                S32 updates = 0;
+
+                while (lag[0] || lag[1] || lag[2]) {
+                    double x, y, z, along, off;
+                    S32 a;
+
+                    FollowCamEaseVectorMs(&lag[0], &lag[1], &lag[2], dts[d], taus[t], FOLLOW_CAM_TARGET_BRAKE_RATE);
+                    x = lag[0] / 1000.0, y = lag[1] / 1000.0, z = lag[2] / 1000.0;
+                    /* Along the line it started on, and beside it. */
+                    along = (x * fx + y * fy + z * fz) / from;
+                    off = sqrt(fabs(x * x + y * y + z * z - along * along));
+                    if (along < 0 || along >= was || off > 1 || ++updates > 100000)
+                        bad++;
+                    was = along;
+                    /* No axis is home while another is more than a unit away. */
+                    for (a = 0; a < 3; a++) {
+                        if (lags[l][a] && !lag[a] && along > from / abs(lags[l][a]))
+                            bad++;
+                    }
+                    if (bad)
+                        break;
+                }
+            }
+        }
+    }
+    ASSERT_EQ_INT(0, bad);
+}
+
+/* The control for the test above, on a lag from a play test (1500 by -125 at 600 ms): with an ease
+ * per axis the short one is home more than half a second before the long one. Together they take as
+ * long as their length does on its own. */
+static void test_vector_ease_takes_the_time_of_its_length(void) {
+    static const S32 dts[] = {7, 16, 33};
+    S32 i;
+
+    for (i = 0; i < 3; i++) {
+        S32 dt = dts[i];
+        S32 x = 1500, z = -125, length = 1505; /* the two eased apart, and their length */
+        S32 carryX = 0, carryZ = 0, carry = 0;
+        S32 lagX = 1500 * 1000, lagY = 0, lagZ = -125 * 1000;
+        S32 xMs = 0, zMs = 0, lengthMs = 0, vectorMs = 0;
+
+        while (x || z) {
+            xMs += x ? dt : 0;
+            zMs += z ? dt : 0;
+            x += FollowCamEaseStepMs(-x, dt, 600, FOLLOW_CAM_TARGET_BRAKE_RATE, &carryX);
+            z += FollowCamEaseStepMs(-z, dt, 600, FOLLOW_CAM_TARGET_BRAKE_RATE, &carryZ);
+        }
+        while (length) {
+            length -= FollowCamEaseStepMs(length, dt, 600, FOLLOW_CAM_TARGET_BRAKE_RATE, &carry);
+            lengthMs += dt;
+        }
+        while (lagX || lagZ) {
+            FollowCamEaseVectorMs(&lagX, &lagY, &lagZ, dt, 600, FOLLOW_CAM_TARGET_BRAKE_RATE);
+            vectorMs += dt;
+        }
+        ASSERT_TRUE(xMs - zMs > 500);
+        ASSERT_TRUE(abs(vectorMs - lengthMs) <= dt);
+    }
+}
+
+/* No time gone by moves nothing, and a lag of nothing stays nothing. */
+static void test_vector_ease_waits_without_time_and_stays_home(void) {
+    S32 x = 1500000, y = 0, z = -125000;
+
+    FollowCamEaseVectorMs(&x, &y, &z, 0, 600, FOLLOW_CAM_TARGET_BRAKE_RATE);
+    ASSERT_EQ_INT(1500000, x);
+    ASSERT_EQ_INT(-125000, z);
+    x = z = 0;
+    FollowCamEaseVectorMs(&x, &y, &z, 16, 600, FOLLOW_CAM_TARGET_BRAKE_RATE);
+    ASSERT_EQ_INT(0, x);
+    ASSERT_EQ_INT(0, y);
+    ASSERT_EQ_INT(0, z);
 }
 
 /* A blend into or out of a scripted shot starts on the view it leaves and ends on the one it
@@ -578,6 +995,56 @@ static void test_blend_weight_starts_ends_and_rises(void) {
     ASSERT_EQ_INT(0, bad);
 }
 
+/* The arm's length as the engine asks for it. */
+static S32 pitch_zoom_dist(S32 dist, S32 alpha) {
+    return FollowCamPitchZoomDist(dist, alpha, FOLLOW_CAM_ALPHA_MIN, FOLLOW_CAM_PITCH_ZOOM_FULL,
+                                  FOLLOW_CAM_PITCH_ZOOM_NEAREST, FOLLOW_CAM_PITCH_ZOOM_LOW_PERCENT);
+}
+
+/* The arm follows the pitch: the player's zoom from the resting pitch up, so nothing changes for
+ * a camera nobody tilted down, and never longer. Below, every unit of pitch lower is as near or
+ * nearer. And his zoom still counts at every pitch: a longer one is never the shorter arm. */
+static void test_pitch_zoom_shortens_the_arm_only_below_the_resting_pitch(void) {
+    S32 dist, alpha;
+    S32 bad = 0;
+
+    for (dist = FOLLOW_CAM_DIST_MIN; dist <= FOLLOW_CAM_DIST_MAX; dist += 50) {
+        S32 prev = 0;
+        /* From flatter than any shot to straight down, not only what the player can tilt to. */
+        for (alpha = -200; alpha <= 1024; alpha++) {
+            S32 arm = pitch_zoom_dist(dist, alpha);
+            if (arm > dist || arm < prev || (alpha >= FOLLOW_CAM_PITCH_ZOOM_FULL && arm != dist))
+                bad++;
+            if (dist <= FOLLOW_CAM_PITCH_ZOOM_NEAREST ? arm != dist : arm < FOLLOW_CAM_PITCH_ZOOM_NEAREST)
+                bad++;
+            if (arm < pitch_zoom_dist(dist - 50, alpha))
+                bad++;
+            prev = arm;
+        }
+        if (dist > FOLLOW_CAM_PITCH_ZOOM_NEAREST + 50 && pitch_zoom_dist(dist, FOLLOW_CAM_ALPHA_MIN) >= dist)
+            bad++; /* and at the lowest pitch it is nearer */
+    }
+    ASSERT_EQ_INT(0, bad);
+}
+
+/* No jolt on the way: a unit of pitch is never more than a hundredth of the arm, and the arm
+ * starts and stops moving gently at the two ends of the range. */
+static void test_pitch_zoom_has_no_jump(void) {
+    S32 alpha, most = 0;
+    S32 low = FOLLOW_CAM_ALPHA_MIN, full = FOLLOW_CAM_PITCH_ZOOM_FULL, mid = (low + full) / 2;
+
+    for (alpha = low; alpha <= full; alpha++) {
+        S32 step = pitch_zoom_dist(FOLLOW_CAM_DIST_MAX, alpha) - pitch_zoom_dist(FOLLOW_CAM_DIST_MAX, alpha - 1);
+        if (step > most)
+            most = step;
+    }
+    ASSERT_TRUE(most > 0 && most <= FOLLOW_CAM_DIST_MAX / 100);
+    ASSERT_TRUE(pitch_zoom_dist(FOLLOW_CAM_DIST_MAX, low + 5) - pitch_zoom_dist(FOLLOW_CAM_DIST_MAX, low) < most);
+    ASSERT_TRUE(pitch_zoom_dist(FOLLOW_CAM_DIST_MAX, full) - pitch_zoom_dist(FOLLOW_CAM_DIST_MAX, full - 5) < most);
+    /* Half way down it is half way in. */
+    ASSERT_EQ_INT((pitch_zoom_dist(FOLLOW_CAM_DIST_MAX, low) + FOLLOW_CAM_DIST_MAX) / 2, pitch_zoom_dist(FOLLOW_CAM_DIST_MAX, mid));
+}
+
 /* The blended values: the ends are the two views, an angle goes the short way round and stays
  * inside the turn, and a world position as far as a scene is wide does not overflow. */
 static void test_blend_values_take_the_short_way_and_do_not_overflow(void) {
@@ -595,6 +1062,110 @@ static void test_blend_values_take_the_short_way_and_do_not_overflow(void) {
     ASSERT_EQ_INT(3072, FollowCamBlendAngle(-1024, -1024, 500));
 }
 
+/* A shot from below writes its pitch as just under a whole turn. A blend to it, and the return from
+ * it, dip through level, and never go up over the hero's head and down the other side. */
+static void test_a_pitch_from_below_is_met_through_level(void) {
+    S32 pitch = 4095;
+    S32 w, i;
+    S32 bad = 0;
+
+    for (w = 0; w <= 1000; w++) {
+        S32 a = FollowCamAngleDiff(FollowCamBlendAngle(315, 3919, w), 0);
+        if (a > 315 || a < 3919 - 4096)
+            bad++;
+    }
+    ASSERT_EQ_INT(0, bad);
+
+    for (i = 0; i < 500 && pitch != 315; i++) {
+        pitch = FollowCamEasePan(pitch, 315, 16, 1);
+        if (FollowCamAngleDiff(pitch, 0) > 315 || FollowCamAngleDiff(pitch, 0) < -1)
+            bad++;
+    }
+    ASSERT_EQ_INT(315, pitch);
+    ASSERT_EQ_INT(0, bad);
+}
+
+/* What a blend adds to the pitch on its way: nothing at either end, so both views are met as they
+ * are, all of it in the middle and never more, up once and down once. */
+static void test_blend_rise_is_nothing_at_the_ends(void) {
+    S32 w, rise, prev;
+    S32 bad = 0;
+
+    for (rise = 0; rise <= FOLLOW_CAM_BLEND_RISE_MAX; rise += 25) {
+        ASSERT_EQ_INT(0, FollowCamBlendRiseAt(rise, 0));
+        ASSERT_EQ_INT(rise, FollowCamBlendRiseAt(rise, 500));
+        ASSERT_EQ_INT(0, FollowCamBlendRiseAt(rise, 1000));
+        prev = 0;
+        for (w = 1; w <= 1000; w++) {
+            S32 at = FollowCamBlendRiseAt(rise, w);
+            if (at < 0 || at > rise || (w <= 500 ? at < prev : at > prev))
+                bad++;
+            prev = at;
+        }
+    }
+    ASSERT_EQ_INT(0, bad);
+}
+
+/* The way round to an end that moves: the short way at first, then the side the blend has taken,
+ * past half a turn and past a whole one. */
+static void test_blend_turn_keeps_to_the_side_it_took(void) {
+    S32 from, i, turned;
+    S32 bad = 0;
+
+    ASSERT_EQ_INT(196, FollowCamBlendTurn(4000, 100, 0));
+    ASSERT_EQ_INT(-196, FollowCamBlendTurn(100, 4000, 0));
+    ASSERT_EQ_INT(0, FollowCamBlendTurn(-1024, 3072, 0));
+    /* Exactly opposite, the side is the one every other turn of the camera takes. */
+    ASSERT_EQ_INT(FollowCamAngleDiff(952, 3000), FollowCamBlendTurn(3000, 952, 0));
+    ASSERT_EQ_INT(FollowCamAngleDiff(3000, 952), FollowCamBlendTurn(952, 3000, 0));
+
+    /* The camera in front of the hero, who turns a little and back: the short way is the other
+     * one from here on, and a view half way there would jump by half a turn. */
+    ASSERT_EQ_INT(2040, FollowCamBlendTurn(0, 2040, 0));
+    ASSERT_EQ_INT(2060, FollowCamBlendTurn(0, 2060, 2040));
+    ASSERT_EQ_INT(2040, FollowCamBlendTurn(0, 2040, 2060));
+    ASSERT_EQ_INT(-2036, FollowCamBlendTurn(0, 2060, 0));
+    ASSERT_EQ_INT(-2056, FollowCamBlendTurn(0, 2040, -2036));
+
+    /* Two whole turns either way, from every angle: it goes on by each step and by no more. */
+    for (from = 0; from < 4096; from += 61) {
+        for (turned = 0, i = 0; i < 128; i++) {
+            S32 t = FollowCamBlendTurn(from, from + (i + 1) * 64, turned);
+            if (t != turned + 64)
+                bad = 1;
+            turned = t;
+        }
+        for (turned = 0, i = 0; i < 128; i++) {
+            S32 t = FollowCamBlendTurn(from, (from - (i + 1) * 64) & 4095, turned);
+            if (t != turned - 64)
+                bad = 1;
+            turned = t;
+        }
+    }
+    ASSERT_EQ_INT(0, bad);
+}
+
+/* The rise asked for a place on the way adds what that place needs there, and not much more. */
+static void test_blend_rise_for_a_place_is_enough_there(void) {
+    S32 w, need;
+    S32 bad = 0;
+
+    for (w = 1; w < 1000; w++) {
+        for (need = 1; need <= 800; need += 7) {
+            S32 rise = FollowCamBlendRiseFor(need, w);
+            if (FollowCamBlendRiseAt(rise, w) < need || FollowCamBlendRiseAt(rise - 1, w) > need)
+                bad++;
+        }
+    }
+    ASSERT_EQ_INT(0, bad);
+
+    ASSERT_EQ_INT(0, FollowCamBlendRiseFor(0, 500));
+    ASSERT_EQ_INT(0, FollowCamBlendRiseFor(-10, 500));
+    /* No rise adds anything at the ends. */
+    ASSERT_EQ_INT(0, FollowCamBlendRiseFor(300, 0));
+    ASSERT_EQ_INT(0, FollowCamBlendRiseFor(300, 1000));
+}
+
 int main(void) {
     RUN_TEST(test_pan_round_trips_for_every_angle);
     RUN_TEST(test_angles_stay_within_the_turn);
@@ -604,22 +1175,39 @@ int main(void) {
     RUN_TEST(test_stepping_always_reaches_the_target);
     RUN_TEST(test_no_step_when_already_on_target);
     RUN_TEST(test_stepping_settles_without_a_snap_threshold);
+    RUN_TEST(test_leash_turns_toward_his_path_in_every_quadrant);
+    RUN_TEST(test_leash_leaves_the_view_alone_along_it);
+    RUN_TEST(test_leash_follows_the_path_and_not_the_frame_rate);
+    RUN_TEST(test_leash_never_turns_past_his_path);
     RUN_TEST(test_a_zero_divisor_is_survivable);
     RUN_TEST(test_easing_a_pan_back_lands_exactly_from_everywhere);
     RUN_TEST(test_easing_a_pan_back_takes_the_short_way);
+    RUN_TEST(test_world_return_stretches_one_curve);
     RUN_TEST(test_easing_a_pitch_back_lands_exactly_and_never_overshoots);
     RUN_TEST(test_timed_ease_takes_the_same_time_at_any_frame_rate);
+    RUN_TEST(test_timed_ease_slows_to_a_stop);
     RUN_TEST(test_timed_ease_lands_exactly_and_never_overshoots);
     RUN_TEST(test_timed_ease_waits_without_time_and_survives_bad_settings);
-    RUN_TEST(test_timed_ease_arrives_with_no_floor_asked_for);
+    RUN_TEST(test_timed_ease_arrives_with_no_braking_speed_asked_for);
+    RUN_TEST(test_vector_ease_goes_straight_and_lands_every_axis_together);
+    RUN_TEST(test_vector_ease_takes_the_time_of_its_length);
+    RUN_TEST(test_vector_ease_waits_without_time_and_stays_home);
     RUN_TEST(test_blend_weight_starts_ends_and_rises);
+    RUN_TEST(test_pitch_zoom_shortens_the_arm_only_below_the_resting_pitch);
+    RUN_TEST(test_pitch_zoom_has_no_jump);
     RUN_TEST(test_blend_values_take_the_short_way_and_do_not_overflow);
+    RUN_TEST(test_a_pitch_from_below_is_met_through_level);
+    RUN_TEST(test_blend_rise_is_nothing_at_the_ends);
+    RUN_TEST(test_blend_rise_for_a_place_is_enough_there);
+    RUN_TEST(test_blend_turn_keeps_to_the_side_it_took);
     RUN_TEST(test_iso_step_never_passes_the_target);
     RUN_TEST(test_iso_step_arrives_in_a_few_frames);
     RUN_TEST(test_the_classic_recentre_formula_overshoots);
     RUN_TEST(test_iso_pan_matches_the_projection_over_a_brick);
     RUN_TEST(test_iso_pan_is_measured_in_bricks);
     RUN_TEST(test_iso_glide_length_follows_the_distance);
+    RUN_TEST(test_iso_looks_keep_him_whole_and_off_the_dialogue);
+    RUN_TEST(test_iso_look_stick_corners);
     TEST_SUMMARY();
     return test_failures != 0;
 }

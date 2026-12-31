@@ -22,6 +22,9 @@ extern void ReadConfigFile(void);
  * override is currently forcing are written back at their stored preference, and
  * values the game data's own config gave are left out (Settings_WriteConfig). */
 extern void WriteConfigFile(void);
+/* Writes it now, then nothing more for the rest of the run: what changes the settings to try them
+ * (console `menu_selftest`) leaves the player's file as the player had it. */
+extern void ConfigFile_KeepAsItIs(void);
 
 /* WriteConfigFile from outside the game's own flow, the app being suspended:
  * it works in a buffer of its own rather than ScreenAux, which may hold the
@@ -70,13 +73,15 @@ extern const T_SETTING *ConfigFile_SettingTable(S32 i, S32 *count);
 
 /* Tell the settings table that this run set one of these, for the writers that
    assign the global themselves rather than going through the cvar path: the
-   console's `vsync` and `fixedtimestep` commands, which take words rather than
-   numbers, and the Display menu's Vsync row.
+   console's `vsync`, `fixedtimestep` and `renderer` commands, which take words
+   rather than numbers, and the Display menu's Vsync row.
    
    Only matters when the run also carried the matching flag and the value landed
-   back on what the flag forced. Without the mark that reads as untouched, and
-   the player's stored value is written back over their own change. */
+   back on what the flag forced; for the renderer, on the one the boot settled on.
+   Without the mark that reads as untouched, and the player's stored value is
+   written back over their own change. */
 extern void ConfigFile_MarkVSyncSetThisRun(void);
 extern void ConfigFile_MarkFixedTimestepSetThisRun(void);
+extern void ConfigFile_MarkRendererSetThisRun(void);
 
 #endif /* CONFIG_FILE_H */

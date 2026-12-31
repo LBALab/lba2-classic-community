@@ -48,14 +48,16 @@ Conditionals are not single opcodes — they are composed from three separate ta
 
 | Table | Kind | Count | Evaluated by |
 |---|---|---|---|
-| `LM_*` | Life **statements** | 155 defined (0–154), ~142 handler cases | the `switch` in `DoLife` |
+| `LM_*` | Life **statements** | 149 defined (0–4 and 10–154), 141 with a handler case | the `switch` in `DoLife` |
 | `LF_*` | Life **queries/expressions** | 46 | `DoFuncLife` → result in global `Value` + `TypeAnswer` |
 | `LT_*` | **comparison operators** | 6 | `DoTest` |
-| `TM_*` | Track **statements** | 53 defined, ~50 handler cases | the `switch` in `DoTrack` |
+| `TM_*` | Track **statements** | 53 defined, 49 with a handler case | the `switch` in `DoTrack` |
 
 A conditional = one `LF_*` query + one `LT_*` operator + an immediate operand. (Markers
-like `LM_ENDIF`/`LM_DEFAULT`/`LM_NOP`/`LM_REM` have no runtime case — the compiler resolves
-block structure into absolute offset jumps, leaving these as compile-time-only.)
+like `LM_ENDIF`/`LM_NOP`/`LM_REM` have no runtime case — the compiler resolves
+block structure into absolute offset jumps, leaving these as compile-time-only. `LM_DEFAULT` and
+`LM_END_SWITCH` have no case either, but the shipped scripts contain them; they take no operands and
+do nothing.)
 
 `LM_*` categories: control flow / conditionals; object lifecycle (`LM_KILL_OBJ`,
 `LM_SUICIDE`, life-points, hit, position, collision flags, doors); behaviour
@@ -151,9 +153,9 @@ LBA2 is a **strict superset**:
 
 | | LBA1 | LBA2 |
 |---|---|---|
-| Life cases | ~99 | ~142 |
-| `LF_*` queries | ~30 | 46 |
-| Track cases | ~38 | ~50 |
+| Life cases | 99 | 141 |
+| `LF_*` queries | 30 | 46 |
+| Track cases | 34 | 49 |
 
 - **Shared core:** control flow, conditionals, `LM_BODY`/`LM_ANIM`/`LM_KILL_OBJ`/
   `LM_SUICIDE`/`LM_COMPORTEMENT_HERO`/`LM_SET_TRACK`/`LM_MESSAGE`/`LM_SET_DIR`, the whole
@@ -162,18 +164,19 @@ LBA2 is a **strict superset**:
   `LM_SAY_MESSAGE`; and the key rename `LM_SET_FLAG_CUBE/GAME` → `LM_SET_VAR_CUBE/GAME`
   (LBA1's single-byte flag model became LBA2's `S16` game vars with add/sub).
 - **LBA2-only:** the 3DS-sprite Track suite, `LM_IMPACT_*`/`LM_FLOW_*`, `LM_CINEMA_MODE`,
-  `LM_SWITCH`/`LM_CASE`, holomap/ardoise/buggy/Zlitos opcodes, `LM_ANIM_TEXTURE`, the
-  door/rail/escalator zone toggles — each added LBA2 system bolted on opcodes.
+  `LM_SWITCH`/`LM_CASE`, ardoise/buggy/Zlitos opcodes, `LM_ANIM_TEXTURE`, the
+  rail/escalator zone toggles — each added LBA2 system bolted on opcodes.
 
 **The conclusion that matters for the LBA1 goal:** the **VM is fully title-agnostic** — a
 generic per-object bytecode interpreter with no LBA2-specific assumptions in its core loop,
 so it is a good reuse target. And a cross-repo opcode diff (see
 [LBA1_PORTING_SURFACE.md](LBA1_PORTING_SURFACE.md) §8) shows the gap is smaller than a
-"not numerically stable" first read suggested: the `LM_*` command tables are **numerically
-identical for opcodes 0–56**. Divergence starts ~57 — a few same-slot renames
-(`LM_SET_FLAG_CUBE`→`LM_SET_VAR_CUBE`, with LBA1's byte flags widened to LBA2's `S16` vars,
-so operand widths must be watched) and a handful of true collisions
-(`LM_ZOOM`(57)→`LM_SHADOW_OBJ`, `LM_PLAY_FLA`(64)→`LM_PLAY_ACF`,
+"not numerically stable" first read suggested: the `LM_*` command tables have the
+same numbers for opcodes 0–56, except 10, 21 and 22 (`LM_LABEL`→`LM_PALETTE`,
+`LM_SET_LIFE`→`LM_SET_CAMERA`, `LM_SET_LIFE_OBJ`→`LM_CAMERA_CENTER`). Two of the rest are renames
+(`LM_SET_FLAG_CUBE`→`LM_SET_VAR_CUBE` and `LM_SET_FLAG_GAME`→`LM_SET_VAR_GAME`, with LBA1's byte
+flags widened to LBA2's `S16` vars, so operand widths must be watched). From 57 on most numbers
+differ (`LM_ZOOM`(57)→`LM_SHADOW_OBJ`, `LM_PLAY_FLA`(64)→`LM_PLAY_ACF`,
 `LM_PLAY_MIDI`(65)→`LM_ECLAIR`, `LM_INIT_PINGOUIN`(71)→`LM_MEMO_ARDOISE`), several of them
 the FLA/MIDI media opcodes. So LBA1 scripts run on the LBA2 VM after an **opcode-remap
 table** (rewrite the collided/renamed opcodes, redirect FLA/MIDI), plus matching the
@@ -186,13 +189,9 @@ bytecode needs a remap table, not a rewrite.*
   (IMPACT/FLOW point-in-space effects); Life reaches it via `LM_IMPACT_*`/`LM_FLOW_*`.
   [LBA_EDITOR.md](LBA_EDITOR.md) covers `LBA_EDITOR` authoring tooling (confirms
   EXTFUNC/IMPACT/FLOW are tooling, not script dispatch). Neither covers the Life/Track VM —
-  that is the gap this doc fills. A `docs/SCRIPTS.md` operand spec is the planned next step
-  (Life/Track tooling, issue #181).
-- **Not yet verified:** exact per-opcode operand encodings (cursor pattern and categories
-  confirmed, not an exhaustive operand table); the on-disk scene container beyond the
-  object/zone/track-point walk. The LBA1↔LBA2 opcode-number alignment (0–56 identical,
-  collisions at 57+) *was* diffed — see LBA1_PORTING_SURFACE.md §8 — but the operand
-  widths/order of each shared opcode still want a spot-check.
+  that is the gap this doc fills. The operands of every opcode are in [SCRIPTS.md](SCRIPTS.md).
+- **Not yet verified:** the operand widths and order of each opcode LBA1 shares. The numbers were
+  diffed, see LBA1_PORTING_SURFACE.md §8.
 
 ## Key files
 

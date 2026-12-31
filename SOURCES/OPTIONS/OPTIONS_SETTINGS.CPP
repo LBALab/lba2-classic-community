@@ -94,7 +94,7 @@ static const char *const kNotListed[] = {
     "gfx_detail", "gfx_shadow", "gfx_movie_size", "movie_camera",             // 1997's own
     "menu_mouse",                                                             // lba2.cfg only
     "snd_wave", "snd_voice", "snd_music", "snd_master", "snd_reverse_stereo", // Volume, Advanced
-    "cam_follow", "cam_interior",                                             // Camera
+    "cam_follow", "cam_interior", "cam_interior_look",                        // Camera
     "menu_ask_overwrite",                                                     // Advanced and reset
     "menu_background", "menu_font",                                           // Language and interface
     "menu_system",                                                            // Language and interface, and today's Options
@@ -136,9 +136,12 @@ static const RowDef kRowDefs[] = {
     {"cam_ground_clear", TUNING_NUMBER, 50, {NULL}, false, NULL},
     {"cam_manual_hold", TUNING_NUMBER, 5, {NULL}, false, NULL},
     {"cam_world_return", TUNING_NUMBER, 50, {NULL}, false, NULL},
+    {"cam_world_leash", TUNING_NUMBER, 50, {NULL}, false, NULL},
     {"cam_ease_ms", TUNING_NUMBER, 50, {NULL}, false, NULL},
     {"cam_target_ms", TUNING_NUMBER, 50, {NULL}, false, NULL},
     {"cam_shot_blend_ms", TUNING_NUMBER, 50, {NULL}, false, NULL},
+    {"cam_sign_blend_ms", TUNING_NUMBER, 50, {NULL}, false, NULL},
+    {"cam_center_blend_ms", TUNING_NUMBER, 50, {NULL}, false, NULL},
     {"mouse_confine", TUNING_CHOICE, 1, {"Never", "Fullscreen", "Always"}, false, NULL},
     {"cam_mouse_drag", TUNING_CHOICE, 1, {"Free orbit", "Right-drag"}, false, NULL},
     {"cam_glide", TUNING_NUMBER, 5, {NULL}, false, NULL},
@@ -146,6 +149,7 @@ static const RowDef kRowDefs[] = {
     {"gfx_renderer", TUNING_CHOICE, 1, {"Software", "OpenGL/ES", "SDL3 GPU"}, false, NULL},
     {"quality", TUNING_NUMBER, 1, {NULL}, false, QualityNext},
     {"gfx_picture_size", TUNING_CHOICE, 1, {"Original size", "Fit to screen"}, false, NULL},
+    {"gfx_ui_scale", TUNING_CHOICE, 1, {"Original size", "Auto"}, false, NULL},
     {"snd_cd", TUNING_NUMBER, 8, {NULL}, false, NULL},
     {"fix_retail", TUNING_CHOICE, 1, {"No", "Yes", "Custom"}, true, RetailNext},
     {"fix_exploits", TUNING_CHOICE, 1, {"No", "Yes"}, true, NULL},
@@ -222,6 +226,11 @@ static const Field kFields[] = {
     {"RetailFixSharedClover",         RING_NONE,         ROLE_SWITCH,  "RetailFixes",  true,  CAT_ADVANCED, "0.14.0"},
     {"RetailFixJetpackTurn",          RING_NONE,         ROLE_SWITCH,  "RetailFixes",  true,  CAT_ADVANCED, "0.14.0"},
     {"RetailFixBazaarHolomap",        RING_NONE,         ROLE_SWITCH,  "RetailFixes",  true,  CAT_ADVANCED, "0.14.0"},
+    {"RetailFixNearScenery",          RING_NONE,         ROLE_SWITCH,  "RetailFixes",  false, CAT_ADVANCED, "0.14.0"},
+    {"RetailFixFlightHeight",         RING_NONE,         ROLE_SWITCH,  "RetailFixes",  true,  CAT_ADVANCED, "0.14.0"},
+    {"RetailFixRunningJump",          RING_NONE,         ROLE_SWITCH,  "RetailFixes",  true,  CAT_ADVANCED, "0.14.0"},
+    {"RetailFixStairWall",            RING_NONE,         ROLE_SWITCH,  "RetailFixes",  true,  CAT_ADVANCED, "0.14.0"},
+    {"RetailFixOutdoorCorner",        RING_NONE,         ROLE_SWITCH,  "RetailFixes",  true,  CAT_ADVANCED, "0.14.0"},
     // The fix to the bugs speedruns use: a switch of its own, no part of Fix retail bugs.
     {"ExploitFixes",                  RING_NONE,         ROLE_SWITCH,  NULL,           true,  CAT_ADVANCED, "0.14.0"},
     // The renderers: software is the 1997 drawing, the GPU renderers are new.
@@ -239,13 +248,15 @@ static const Field kFields[] = {
     {"ExteriorFov",                   RING_EXPERIMENTAL, ROLE_SETTING, NULL,           false, CAT_DISPLAY,  "0.14.0"},
     {"InteriorView",                  RING_EXPERIMENTAL, ROLE_SETTING, NULL,           false, CAT_DISPLAY,  "0.14.0"},
     {"PictureSize",                   RING_EXPERIMENTAL, ROLE_SETTING, NULL,           false, CAT_DISPLAY,  "0.14.0"},
-    {"MenuSystem",                    RING_EXPERIMENTAL, ROLE_SETTING, NULL,           false, CAT_LANG,     "0.14.0"},
-    {"MenuBackground",                RING_EXPERIMENTAL, ROLE_SETTING, "MenuSystem",   false, CAT_LANG,     "0.14.0"},
-    {"MenuFont",                      RING_EXPERIMENTAL, ROLE_SETTING, "MenuSystem",   false, CAT_LANG,     "0.14.0"},
+    {"UiScale",                       RING_EXPERIMENTAL, ROLE_SETTING, NULL,           false, CAT_DISPLAY,  "0.14.0"},
+    {"MenuSystem",                    RING_SHELL,        ROLE_SWITCH,  NULL,           false, CAT_LANG,     "0.14.0"},
+    {"MenuBackground",                RING_SHELL,        ROLE_SETTING, "MenuSystem",   false, CAT_LANG,     "0.14.0"},
+    {"MenuFont",                      RING_SHELL,        ROLE_SETTING, "MenuSystem",   false, CAT_LANG,     "0.14.0"},
     {"AskBeforeOverwriting",          RING_EXPERIMENTAL, ROLE_SWITCH,  "MenuSystem",   false, CAT_ADVANCED, "0.14.0"},
     // The cameras: the Auto camera outdoors, in Shell (#839), and the interior follow.
     {"FollowCamera",                  RING_SHELL,        ROLE_SWITCH,  NULL,           false, CAT_CONTROLS, "0.9.0"},
     {"FollowCameraInterior",          RING_EXPERIMENTAL, ROLE_SWITCH,  NULL,           false, CAT_CONTROLS, "0.14.0"},
+    {"FollowCamInteriorLook",       RING_EXPERIMENTAL, ROLE_SETTING, "FollowCameraInterior", false, CAT_CONTROLS, "0.14.0"},
     // The Auto camera's behaviours and tuning values, which the presets put back. They stay
     // Experimental until each has stopped changing.
     {"FollowCamReengageFrames",       RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
@@ -253,19 +264,26 @@ static const Field kFields[] = {
     {"FollowCamSceneCarry",           RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.13.0"},
     {"FollowCamZoneSkip",             RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.13.0"},
     {"FollowCamObstruct",             RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.13.0"},
+    {"FollowCamSeePast",              RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.14.0"},
     {"FollowCamObstructHurryDivisor", RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.13.0"},
     {"FollowCamGround",               RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
     {"FollowCamGroundClearance",      RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
     {"FollowCamManualHoldFrames",     RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
+    {"FollowCamPitchZoom",            RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.14.0"},
     {"FollowCamHoldAngle",            RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
     {"FollowCamZoneReturn",           RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.13.0"},
     {"FollowCamZoneAnchor",           RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.13.0"},
     {"FollowCamZoneHeight",           RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.14.0"},
+    {"FollowCamZoneRelease",          RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.14.0"},
     {"FollowCamWorldAnchor",          RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.13.0"},
     {"FollowCamWorldReturn",          RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.13.0"},
+    {"FollowCamWorldLeash",           RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.14.0"},
     {"FollowCamEaseMs",               RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.13.0"},
     {"FollowCamTargetMs",             RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.13.0"},
     {"FollowCamShotBlendMs",          RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.13.0"},
+    {"FollowCamTextGlide",            RING_EXPERIMENTAL, ROLE_SWITCH,  "FollowCamera", false, CAT_CONTROLS, "0.14.0"},
+    {"FollowCamSignBlendMs",          RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.14.0"},
+    {"FollowCamCenterBlendMs",        RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.14.0"},
     // How the mouse and the right stick move the Auto camera: the player's feel, which no
     // preset sets.
     {"MouseCamera",                   RING_SHELL,        ROLE_SETTING, "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
@@ -571,6 +589,7 @@ static PageSetting kPageSettings[] = {
     // is the camera's ("camera|Original"), as today's page has it: feminine where camera is.
     {S_CAM_OUT, "cam_follow", {"cam_out", LABEL(MENU_LABEL_OUTDOORS_CAMERA), K_CHOICE, 1, {LABEL(MENU_LABEL_CAMERA_ORIGINAL), LABEL(MENU_LABEL_AUTO)}, 0, 0, false, HELP(MENU_HELP_CAM_OUT), NO_TEXT}},
     {S_CAM_IN, "cam_interior", {"cam_in", LABEL(MENU_LABEL_INDOORS_CAMERA), K_CHOICE, 1, {LABEL(MENU_LABEL_CAMERA_ORIGINAL), LABEL(MENU_LABEL_AUTO)}, 0, 0, false, HELP(MENU_HELP_CAM_IN), NO_TEXT}},
+    {S_CAM_LOOK, "cam_interior_look", {"cam_look", LABEL(MENU_LABEL_INDOORS_VIEW), K_CHOICE, 4, {LABEL(MENU_LABEL_PLACE_MIDDLE), LABEL(MENU_LABEL_PLACE_TOP_LEFT), LABEL(MENU_LABEL_PLACE_TOP_RIGHT), LABEL(MENU_LABEL_PLACE_BOTTOM_LEFT), LABEL(MENU_LABEL_PLACE_BOTTOM_RIGHT)}, 0, 0, false, HELP(MENU_HELP_CAM_LOOK), NO_TEXT}},
     // The Original preset sets it off (M4): the 1997 menu asked neither question.
     {S_ASK_OVERWRITE, "menu_ask_overwrite", {"ask_overwrite", LABEL(MENU_LABEL_ASK_OVERWRITE), K_TOGGLE, 1, {LABEL(MENU_LABEL_OFF), LABEL(MENU_LABEL_ON)}, 1, 0, true, HELP(MENU_HELP_ASK_OVERWRITE), NO_TEXT}},
     {S_BACKGROUND, "menu_background", {"background", LABEL(MENU_LABEL_BACKGROUND), K_CHOICE, 3, {LABEL(MENU_LABEL_PICTURE), LABEL(MENU_LABEL_BLUE), LABEL(MENU_LABEL_TWINSUN), LABEL(MENU_LABEL_OFF)}, 0, 0, false, HELP(MENU_HELP_BACKGROUND), NO_TEXT}},
@@ -634,9 +653,7 @@ static const char *ScreenText(char *buf, size_t n, int lang) {
     Options_GameScreen(&sc);
     int used = snprintf(buf, n, "%ux%u", sc.w, sc.h);
     if (sc.classic && used >= 0 && (size_t)used < n)
-        used += snprintf(buf + used, n - used, " (%s)", MenuText_In(LABEL(MENU_LABEL_ORIGINAL), lang));
-    if (sc.unfinished && used >= 0 && (size_t)used < n)
-        snprintf(buf + used, n - used, " %s", MenuText_In(LABEL(MENU_LABEL_MARK_UNFINISHED), lang));
+        snprintf(buf + used, n - used, " (%s)", MenuText_In(LABEL(MENU_LABEL_ORIGINAL), lang));
     return buf;
 }
 static int FullscreenValue() { return Host_Fullscreen() ? 1 : 0; }

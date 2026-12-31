@@ -11,7 +11,9 @@
 # Any drift on any save fails the test and points at the regressed hash by
 # save name.
 #
-# Two runs. The first is on the defaults. The second switches the terrain-seams
+# Two runs. The first is on the defaults, but for the scenery close to the camera
+# (fix_near_scenery 0, in both): cut nearer the eye, the sea projects other corners,
+# and the goldens hold the original's. The second also switches the terrain-seams
 # retail fix off (fix_terrain_seams 0), which draws the outdoor ground on the
 # float path again, and is held to its own golden: the one main had before the
 # fix, kept byte for byte, so it shows the switch gives back the original.
@@ -84,10 +86,10 @@ if [ -f "$GOLDEN_OFF" ] || [ "${LBA2_PROJECTION_REGEN:-}" = "1" ]; then
 fi
 
 OUT="$(mktemp -t "${TESTNAME}.XXXXXX.hash")"
-corpus_run "$OUT"
+corpus_run "$OUT" "fix_near_scenery 0"
 if [ "$OFF_ARM" = 1 ]; then
     OUT_OFF="$(mktemp -t "${TESTNAME}.off.XXXXXX.hash")"
-    corpus_run "$OUT_OFF" "fix_terrain_seams 0"
+    corpus_run "$OUT_OFF" "fix_near_scenery 0; fix_terrain_seams 0"
 else
     OUT_OFF=""
 fi

@@ -34,7 +34,7 @@ upstream source lineage stay distinct concerns.
 | 5 | Sprites / palettes | **Likely compatible, verify** | Same HQR container; sprite record header needs a byte-diff |
 | 6 | Render capability | **Free win (LBA2 superset)** | Running less-capable content on a more-capable renderer |
 | 7 | Audio + video | **Solved upstream (GPLv2)** | FLA + MIDI have GPLv2-compatible decoders in sibling LBALab projects |
-| 8 | Script VM (Life/Track) | **Opcode-remap shim** | Same VM; opcodes 0–56 identical, collisions at 57+ |
+| 8 | Script VM (Life/Track) | **Opcode-remap shim** | Same VM; opcodes 0–56 the same but for 10, 21 and 22, collisions at 57+ |
 
 ### 1. HQR container — compatible as-is
 
@@ -138,7 +138,7 @@ to the **format transcoders** (body, scene), now fully specified above.
 
 Same VM (see [ENGINE_GAME_INTERFACE.md](ENGINE_GAME_INTERFACE.md)): `*PtrPrg++` dispatch in
 both `GERELIFE` and `GERETRAK`, same condition opcodes (`LF_*`), comparison ops (`LT_*`),
-return widths. The command (`LM_*`) tables are **numerically identical for 0–56**.
+return widths. The command (`LM_*`) tables have the same numbers for 0–56, except 10, 21 and 22.
 Divergence begins ~57:
 
 - **Renames at the same slot (semantically compatible):** `LM_SET_FLAG_CUBE`(31)→`LM_SET_VAR_CUBE`,
@@ -184,7 +184,7 @@ to integrating existing GPLv2 decoders. Everything else is wrapper-level.
 2. **LZS vs LZSS decompressor equivalence** — *substantially verified* (2026-06-04): LBA2's
    `ExpandLZ` decompresses LBA1 method-1 blobs to their exact declared sizes (BODY/SCENE
    samples). A direct byte-diff against LBA1's own `Expand` output would close it fully.
-3. **Shared-opcode operand encodings** — opcode numbers 0–56 align; confirm each reads the
+3. **Shared-opcode operand encodings** — opcode numbers 0–56 align, except 10, 21 and 22; confirm each reads the
    same operand widths/order in both `GERELIFE`/`GERETRAK`.
 4. **Sprite record header** layout (LBA1 `INCRUST.C` vs LBA2 `INCRUST.CPP`).
 5. **Behavioural fidelity under LBA2's sort tree + SVGA** for content authored against

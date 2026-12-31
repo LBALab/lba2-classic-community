@@ -1,7 +1,9 @@
 #include "DEFINES.H"
 #include "../PERSO.H"
+#include "../NEARSCENERY.H"
 #include "../RETAILFIX.H"
 
+#include <POLYGON/NEARCUT.H>
 #include <SVGA/SCREEN.H>
 #include <GPU/GPURENDERER.H> // GpuRenderer_IsActive: exterior Log clear under the GPU hybrid
 
@@ -124,6 +126,108 @@ void ClsTerrainZBuf() {
 }
 
 /*──────────────────────────────────────────────────────────────────────────*/
+/* A tile with a corner nearer than the near clip (fix_near_scenery): its corners
+ * from the eye while it is drawn, or NULL. DrawFeuillePolyZBuf draws it as it does
+ * any other; the calls below take the corners in place of the projected points. */
+static const T_CUT_CORNER *TileCut = NULL;
+static S32 TileTri[3];         /* the triangle's corners in it */
+static T_HALF_POLY *TileWater; /* the triangle, while it is animated water */
+static U16 TileFog;
+
+static inline S32 TileFaces(S32 a, S32 b, S32 c) {
+    if (!TileCut)
+        return TestVuePoly(Tab_Points);
+    TileTri[0] = a;
+    TileTri[1] = b;
+    TileTri[2] = c;
+    return NearCut_Faces(&TileCut[a], &TileCut[b], &TileCut[c]);
+}
+
+/* One piece of a tile that is cut. Animated water is kept to be drawn again, as
+ * triangles, as a whole tile's is. */
+static S32 TilePiece(S32 type, S32 color, S32 n, Struc_Point *points) {
+    const S32 drawn = Fill_Poly(type, color, n, points);
+    S32 k;
+
+    if (!drawn OR !TileWater)
+        return drawn;
+
+    for (k = 1; k < n - 1 && NbAniPoly < MaxPolySea - 1; k++) {
+        const Struc_Point *a = &points[0], *b = &points[k], *c = &points[k + 1];
+
+        PtrAniPoly->X0 = (S16)Min3(a->Pt_XE, b->Pt_XE, c->Pt_XE);
+        PtrAniPoly->Y0 = (S16)Min3(a->Pt_YE, b->Pt_YE, c->Pt_YE);
+        PtrAniPoly->X1 = (S16)Max3(a->Pt_XE, b->Pt_XE, c->Pt_XE);
+        PtrAniPoly->Y1 = (S16)Max3(a->Pt_YE, b->Pt_YE, c->Pt_YE);
+        if (((PtrAniPoly->Y1 - PtrAniPoly->Y0) <= ANI_POLY_STEP_Y)
+                OR((PtrAniPoly->X1 - PtrAniPoly->X0) <= ANI_POLY_STEP_X))
+            continue;
+        PtrAniPoly->Type = (U8)type;
+        PtrAniPoly->Color = (U8)color;
+        PtrAniPoly->Fog = TileFog;
+        PtrAniPoly->Tab_Points[0] = *a;
+        PtrAniPoly->Tab_Points[1] = *b;
+        PtrAniPoly->Tab_Points[2] = *c;
+        NbAniPoly++;
+        PtrAniPoly++;
+    }
+    return drawn;
+}
+
+/* Fill_Poly for a triangle of a tile. For one that is cut it answers 0: its pieces
+ * are kept for the water here, not by the caller. */
+static inline S32 TileFill(S32 type, S32 color, T_HALF_POLY *water, U16 fog) {
+    T_CUT_CORNER c[3];
+    S32 k;
+
+    if (!TileCut)
+        return Fill_Poly(type, color, 3, Tab_Points);
+
+    for (k = 0; k < 3; k++) {
+        c[k] = TileCut[TileTri[k]];
+        c[k].U = Tab_Points[k].Pt_MapU;
+        c[k].V = Tab_Points[k].Pt_MapV;
+        c[k].Light = Tab_Points[k].Pt_Light;
+    }
+    TileWater = (water AND MaxPolySea AND(water->CodeJeu & 12) == 12) ? water : NULL;
+    TileFog = fog;
+    Fill_GroundWhole = Tab_Points;
+    NearCut_Fill(type, color, 3, c, 0, TilePiece);
+    Fill_GroundWhole = NULL;
+    return 0;
+}
+
+/* Draws a tile that has a corner nearer than the near clip. */
+static inline void DrawFeuillePolyZBuf(S32 xi, S32 zi, T_SOMMET_ROT *ptrs);
+static void DrawTileCut(S32 xi, S32 zi, T_SOMMET_ROT *ptrs, const U8 *ptra) {
+    /* 0 1 2 3 as DrawFeuillePolyZBuf numbers them, by their place in the map */
+    static const S32 dx[4] = {0, 0, 1, 1}, dz[4] = {0, 1, 1, 0};
+    T_CUT_CORNER c[4];
+    S32 k, inFront = FALSE;
+
+    memset(c, 0, sizeof(c));
+    for (k = 0; k < 4; k++) {
+        const S32 at = dz[k] * 65 + dx[k];
+        const S32 x = xi + dx[k], z = zi + dz[k];
+
+        if (ptra[at] == 0) // past the far clip
+            return;
+        TerrPath->WorldRotate(x * 512, MapSommetY[z * 65 + x], z * 512);
+        c[k].X = X0 - *TerrPath->Xr;
+        c[k].Y = Y0 - *TerrPath->Yr;
+        c[k].Z = *TerrPath->Zr - Z0;
+        c[k].Placed = ptra[at] & 16;
+        c[k].XE = ptrs[at].X2D;
+        c[k].YE = ptrs[at].Y2D;
+        inFront |= c[k].Z > NearCut;
+    }
+    if (!inFront)
+        return;
+    TileCut = c;
+    DrawFeuillePolyZBuf(xi, zi, ptrs);
+    TileCut = NULL;
+}
+
 static inline void DrawFeuillePolyZBuf(S32 xi, S32 zi, T_SOMMET_ROT *ptrs) {
     S32 color;
     T_HALF_POLY *ptrh;
@@ -204,7 +308,7 @@ if (ptrh->Sens == 0) {
         Tab_Points[2].Pt_XE = (S16)x2;
         Tab_Points[2].Pt_YE = (S16)z2;
 
-        if (TestVuePoly(Tab_Points)) {
+        if (TileFaces(0, 1, 2)) {
             color = (ptrh->Bank << 4) + 11;
 
             Tab_Points[0].Pt_Light = (S16)i0;
@@ -220,9 +324,7 @@ if (ptrh->Sens == 0) {
                     color += ((i0 + i1 + i2) * 21845) >> 24; // *21845 >> 16 EQU / 3
                 }
 
-                Fill_Poly(ListTypePolygone[ptrh->PolyFlag],
-                          color, 3,
-                          Tab_Points);
+                TileFill(ListTypePolygone[ptrh->PolyFlag], color, NULL, fog);
             }
 
             if (ptrh->TexFlag) {
@@ -243,7 +345,7 @@ if (ptrh->Sens == 0) {
 
                 type = (U8)ListTypePTexture[ptrh->TexFlag + (ptrh->PolyFlag << 2)];
 
-                if (Fill_Poly(type, color, 3, Tab_Points)) {
+                if (TileFill(type, color, ptrh, fog)) {
                     if (MaxPolySea AND(ptrh->CodeJeu & 12) == 12) { // hihi je suis un polygone animé...
 
                         if (NbAniPoly < MaxPolySea - 1) {
@@ -289,7 +391,7 @@ if (ptrh->Sens == 0) {
         Tab_Points[2].Pt_XE = (S16)x0;
         Tab_Points[2].Pt_YE = (S16)z0;
 
-        if (TestVuePoly(Tab_Points)) {
+        if (TileFaces(2, 3, 0)) {
             color = (ptrh->Bank << 4) + 11;
 
             Tab_Points[0].Pt_Light = (S16)i2;
@@ -304,9 +406,7 @@ if (ptrh->Sens == 0) {
                 if (ptrh->PolyFlag == 1) {
                     color += ((i0 + i2 + i3) * 21845) >> 24; // *21845 >> 16 EQU / 3
                 }
-                Fill_Poly(ListTypePolygone[ptrh->PolyFlag],
-                          color, 3,
-                          Tab_Points);
+                TileFill(ListTypePolygone[ptrh->PolyFlag], color, NULL, fog);
             }
 
             if (ptrh->TexFlag) {
@@ -327,7 +427,7 @@ if (ptrh->Sens == 0) {
 
                 type = (U8)ListTypePTexture[ptrh->TexFlag + (ptrh->PolyFlag << 2)];
 
-                if (Fill_Poly(type, color, 3, Tab_Points)) {
+                if (TileFill(type, color, ptrh, fog)) {
                     if (MaxPolySea AND(ptrh->CodeJeu & 12) == 12) { // hihi je suis un polygone animé...
                         if (NbAniPoly < MaxPolySea - 1) {
                             PtrAniPoly->X0 = (S16)Min3(x0, x2, x3);
@@ -372,7 +472,7 @@ if (ptrh->Sens == 0) {
         Tab_Points[2].Pt_XE = (S16)x1;
         Tab_Points[2].Pt_YE = (S16)z1;
 
-        if (TestVuePoly(Tab_Points)) {
+        if (TileFaces(3, 0, 1)) {
             color = (ptrh->Bank << 4) + 11;
 
             Tab_Points[0].Pt_Light = (S16)i3;
@@ -387,9 +487,7 @@ if (ptrh->Sens == 0) {
                 if (ptrh->PolyFlag == 1) {
                     color += ((i0 + i1 + i3) * 21845) >> 24; // *21845 >> 16 EQU / 3
                 }
-                Fill_Poly(ListTypePolygone[ptrh->PolyFlag],
-                          color, 3,
-                          Tab_Points);
+                TileFill(ListTypePolygone[ptrh->PolyFlag], color, NULL, fog);
             }
 
             if (ptrh->TexFlag) {
@@ -410,7 +508,7 @@ if (ptrh->Sens == 0) {
 
                 type = (U8)ListTypePTexture[ptrh->TexFlag + (ptrh->PolyFlag << 2)];
 
-                if (Fill_Poly(type, color, 3, Tab_Points)) {
+                if (TileFill(type, color, ptrh, fog)) {
                     if (MaxPolySea AND(ptrh->CodeJeu & 12) == 12) { // hihi je suis un polygone animé...
                         if (NbAniPoly < MaxPolySea - 1) {
                             PtrAniPoly->X0 = (S16)Min3(x0, x1, x3);
@@ -455,7 +553,7 @@ if (ptrh->Sens == 0) {
         Tab_Points[2].Pt_XE = (S16)x3;
         Tab_Points[2].Pt_YE = (S16)z3;
 
-        if (TestVuePoly(Tab_Points)) {
+        if (TileFaces(1, 2, 3)) {
             color = (ptrh->Bank << 4) + 11;
 
             Tab_Points[0].Pt_Light = (S16)i1;
@@ -471,9 +569,7 @@ if (ptrh->Sens == 0) {
                     color += ((i1 + i2 + i3) * 21845) >> 24; // *21845 >> 16 EQU / 3
                 }
 
-                Fill_Poly(ListTypePolygone[ptrh->PolyFlag],
-                          color, 3,
-                          Tab_Points);
+                TileFill(ListTypePolygone[ptrh->PolyFlag], color, NULL, fog);
             }
 
             if (ptrh->TexFlag) {
@@ -494,7 +590,7 @@ if (ptrh->Sens == 0) {
 
                 type = (U8)ListTypePTexture[ptrh->TexFlag + (ptrh->PolyFlag << 2)];
 
-                if (Fill_Poly(type, color, 3, Tab_Points)) {
+                if (TileFill(type, color, ptrh, fog)) {
                     if (MaxPolySea AND(ptrh->CodeJeu & 12) == 12) { // hihi je suis un polygone animé...
                         if (NbAniPoly < MaxPolySea - 1) {
                             PtrAniPoly->X0 = (S16)Min3(x1, x2, x3);
@@ -719,6 +815,10 @@ S32 OffPosCamera[3] = {
 
 extern S32 PtrProjectPoint(S32 xw, S32 yw, S32 zw);
 
+/* The neighbouring cube being drawn, or -1 */
+static S32 HorizonCubeX = -1;
+static S32 HorizonCubeY = -1;
+
 void DrawHorizon2ZBuf() {
     S32 flag = FALSE;
     S32 cx = CameraX;
@@ -787,7 +887,10 @@ void DrawHorizon2ZBuf() {
                     SetPosCamera(cx - OffPosCamera[TerrainTri->x + 1] + TerrainTri->x * Reglage, cy, cz - OffPosCamera[TerrainTri->y + 1] + TerrainTri->y * Reglage);
 #endif
                     if (LoadCube(x, y)) {
+                        HorizonCubeX = x;
+                        HorizonCubeY = y;
                         AffichageTerrainZBuf();
+                        HorizonCubeX = HorizonCubeY = -1;
                         flag = TRUE;
                     } else
                         DrawOneSea(Y_SEA);
@@ -843,7 +946,10 @@ void AffichageTerrainZBuf(void) {
     T_SOMMET_ROT *ptrs;
 
     // affichage des objets du decors
-    AffichageObjetDecorsZBuf();
+    if (HorizonCubeX >= 0)
+        AffichageObjetDecorsZBuf(HorizonCubeX, HorizonCubeY);
+    else
+        AffichageObjetDecorsZBuf(CurrentCubeX, CurrentCubeY);
 
     // calcul les coordonnées 2D de chaque points
     PickTerrainPath();
@@ -863,6 +969,7 @@ void AffichageTerrainZBuf(void) {
 
             if (zr <= NearClip) {
                 *ptra = 32;
+                ptrs->Zrot = zr; // the fog of a tile that is cut
             } else if ((zr < ClipZFar)
                            AND TerrPath->Project(X0, Y0, Z0)) {
                 U8 flag;
@@ -907,6 +1014,16 @@ void AffichageTerrainZBuf(void) {
             S32 mask;
 
             mask = MaskVisible(ptra);
+
+            // A corner nearer than the near clip: drawn as far as it is in front of
+            // the eye, where the 1997 game leaves the tile out and paints black
+            // from it to the foot of the picture
+            if (NearCut AND(mask & 0x2000)) {
+                DrawTileCut(x, z, ptrs, ptra);
+                ptra++;
+                ptrs++;
+                continue;
+            }
 
             switch (mask & 0xFF) {
             case 32:
