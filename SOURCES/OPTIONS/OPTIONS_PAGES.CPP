@@ -9,7 +9,7 @@
 #include "OPTIONS.H"
 #include "OPTIONS_ANSWER.H"
 #include "OPTIONS_INTERNAL.H"
-#include "OPTIONS_CANVAS.H"
+#include "../UI_CANVAS.H"
 #include "OPTIONS_LOGO.H"
 #include "OPTIONS_LOOK.H"
 #include "OPTIONS_PIECES.H"
@@ -109,6 +109,8 @@ static const Row kSoundRows[] = {
 // A device whose camera is switched off on More options (Mouse camera, the analog stick) has none.
 static bool AutoCamera() { return MenuSettings_Value(S_CAM_OUT) == 1; }
 static bool AutoCameraAndPad() { return AutoCamera() && Options_GameHasPad(); }
+// Twinsen's place on the screen is the indoors camera's Auto's to give, and has no row without it.
+static bool IndoorsAuto() { return MenuSettings_Value(S_CAM_IN) == 1; }
 
 // The prototype's rows but three. Keys and buttons opens today's Controller page, the 1997
 // keyboard and gamepad screens, until the page of its own comes (M6; open question 14, decided
@@ -120,6 +122,7 @@ static const Row kControlsRows[] = {
     {R_ACTION, LABEL(MENU_LABEL_KEYS_BUTTONS), A_KEYS, HELP(MENU_HELP_KEYS_BUTTONS), NULL, NULL, NO_TEXT},
     SETTING_ROW(S_CAM_OUT),
     SETTING_ROW(S_CAM_IN),
+    SETTING_ROW_WHEN(S_CAM_LOOK, IndoorsAuto),
     SETTING_ROW(S_MOVIE_CAM),
     {R_SETTING, NO_TEXT, S_MOUSE_INVERT, NO_TEXT, Options_GameMouseTurns, AutoCamera, HELP(MENU_HELP_NEEDS_AUTO_CAMERA)},
     {R_SETTING, NO_TEXT, S_MOUSE_SPEED, NO_TEXT, Options_GameMouseTurns, AutoCamera, HELP(MENU_HELP_NEEDS_AUTO_CAMERA)},
@@ -307,6 +310,7 @@ void Options_RegisterCommands(void) {
                               "Logs a \"menu:\" line for each page opened or closed, cursor move, "
                               "setting changed and line said, so a headless run can read back what "
                               "the new menu did.");
+    Options_RegisterSelftest();
 }
 
 // The look door (OPTIONS_LOOK.H). lba2cc's menu has the game font and today's backdrop, the

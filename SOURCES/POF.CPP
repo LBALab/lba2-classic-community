@@ -1,4 +1,5 @@
 #include "C_EXTERN.H"
+#include "EXTFOV.H" /* ExtFov_StrokeNow */
 
 #include <SYSTEM/LE.H>
 
@@ -72,6 +73,10 @@ S32 PofDisplay3DExt(S32 x, S32 y, S32 z, S32 num_pof, S32 scale, S32 rotation) {
         ptr_pof = ptrw;
     }
 
+    const S32 width = ExtFov_StrokeNow(1);
+    ScreenXMin -= width / 2, ScreenYMin -= width / 2;
+    ScreenXMax += width / 2, ScreenYMax += width / 2;
+
     n = *ptr_pof++; // nb line
     while (n > 0) {
         p = *ptr_pof++;
@@ -88,7 +93,12 @@ S32 PofDisplay3DExt(S32 x, S32 y, S32 z, S32 num_pof, S32 scale, S32 rotation) {
         Xp = *ptr_point++;
         Yp = *ptr_point;
 
-        Line(x0, y0, Xp, Yp, coul);
+        // As wide as a 1997 pixel is now, across the way the line runs.
+        for (S32 w = 0; w < width; w++) {
+            const S32 by = w - (width - 1) / 2;
+            const S32 dx = abs(Yp - y0) >= abs(Xp - x0) ? by : 0, dy = dx || !by ? 0 : by;
+            Line(x0 + dx, y0 + dy, Xp + dx, Yp + dy, coul);
+        }
 
         n--;
     }

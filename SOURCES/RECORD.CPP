@@ -110,7 +110,7 @@
 #include <GPU/GPURENDERER.H> /* GpuRenderer_Shutdown, before exit() */
 #include <SYSTEM/PLATFORM.H> /* Sys_PlatformName, so this file carries no #ifdef chain */
 #include <SYSTEM/RANDOM.H>   /* Rnd_StreamName for the numeric contract in the header */
-#include <SYSTEM/STRING.H>   /* ade_strcasestr, for the .rec suffix test */
+#include <SYSTEM/STRING.H>   /* ade_strcasestr for the .rec suffix test, ade_strncasecmp for `rec` */
 #include <SYSTEM/TIMER.H>
 
 /* Named here rather than taken from C_EXTERN.H, which this file does not include and
@@ -2902,7 +2902,7 @@ static void replay_begin(void) {
 }
 
 int Record_Play(const char *path) {
-    char line[640]; /* a binding table is one line and does not fit in 256 */
+    char line[RECFMT_LINE_MAX]; /* a binding table is one line and does not fit in 256 */
     char buf[ADELINE_MAX_PATH];
     char newest[ADELINE_MAX_PATH];
 
@@ -3207,7 +3207,7 @@ int Record_Play(const char *path) {
  * name, so this does not. */
 static const char *armed_replay_header(char *header, size_t n) {
     static char resolved[ADELINE_MAX_PATH];
-    char line[640]; /* as Record_Play's: a longer line would be taken for two */
+    char line[RECFMT_LINE_MAX]; /* as Record_Play's: a longer line would be taken for two */
     const char *path;
 
     header[0] = 0;
@@ -3924,7 +3924,7 @@ void Record_ExecHook(void) {
 void Record_CommandHook(const char *line) {
     if (!s_recording || !line || !line[0])
         return;
-    if (!strncmp(line, "rec", 3) && (line[3] == 0 || line[3] == ' '))
+    if (!ade_strncasecmp(line, "rec", 3) && (line[3] == 0 || line[3] == ' '))
         return;
     {
         /* Written where it happens, so the stream order is the execution order:
@@ -4075,7 +4075,7 @@ void Record_Report(const char *path) {
     {
         char pbuf[ADELINE_MAX_PATH];
         FILE *f;
-        char line[640];
+        char line[RECFMT_LINE_MAX];
         /* Sized against the buffer the header is built in rather than a round number:
            the header grows whenever a setting joins it, and a `hdr` that silently
            dropped the tail would leave those lines out of the comparison and report a

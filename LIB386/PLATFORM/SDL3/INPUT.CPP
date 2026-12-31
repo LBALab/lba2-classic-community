@@ -35,6 +35,16 @@ const char *SDL3_ScancodeName(int32_t scancode) {
 
 uint16_t SDL3_Modifiers(void) { return (uint16_t)SDL_GetModState(); }
 
+/* An on-screen keyboard is asked for no capitals and no corrections: the text is console
+   commands, and either would change one. */
+void SDL3_StartTextInput(SDL_Window *window) {
+    const SDL_PropertiesID properties = SDL_CreateProperties();
+    SDL_SetNumberProperty(properties, SDL_PROP_TEXTINPUT_CAPITALIZATION_NUMBER, SDL_CAPITALIZE_NONE);
+    SDL_SetBooleanProperty(properties, SDL_PROP_TEXTINPUT_AUTOCORRECT_BOOLEAN, false);
+    SDL_StartTextInputWithProperties(window, properties);
+    SDL_DestroyProperties(properties);
+}
+
 void SDL3_TextInput(bool enabled) {
     SDL_Window *window;
 #ifdef LBA2_SDL3_TESTS
@@ -46,7 +56,7 @@ void SDL3_TextInput(bool enabled) {
     if (window == NULL)
         return;
     if (enabled)
-        SDL_StartTextInput(window);
+        SDL3_StartTextInput(window);
     else
         SDL_StopTextInput(window);
 }

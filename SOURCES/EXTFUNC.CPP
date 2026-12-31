@@ -22,8 +22,11 @@
 #include "FOLLOWCAM_MATH.H"
 #include "EXTFOV.H" /* the focal and near clip for this framebuffer */
 #include "JOYSTICK.H"
+#include "NEARSCENERY.H" /* scenery close to the camera */
+#include <POLYGON/NEARCUT.H>
 #include "BOOT_EXIT.H"
 #include "MOUSE_CAPTURE.H"
+#include "RETAILFIX.H" /* RetailFix_On (SlidesPastCorners) */
 
 extern S32 Nxw, Nyw, Nzw;
 extern S32 SaveNxw, SaveNzw;
@@ -125,6 +128,14 @@ void ExtFov_ApplyPending(void) {
         PtrInit3DView();
         FirstTime = AFF_ALL_FLIP;
     }
+}
+
+S32 ExtFov_StrokeNow(S32 px) {
+    if (CubeMode == CUBE_EXTERIEUR)
+        return ExtFov_Stroke(ExteriorFov, px, (S32)ModeDesiredY);
+    if (IsoScale <= ISO_SCALE_ONE)
+        return px; // never thinner than the original's
+    return (S32)(((S64)px * IsoScale + ISO_SCALE_ONE / 2) >> ISO_SCALE_SHIFT);
 }
 
 /*──────────────────────────────────────────────────────────────────────────*/
@@ -319,6 +330,27 @@ void InitGrilleExt(U32 numcube) {
 #endif
 
 /*──────────────────────────────────────────────────────────────────────────*/
+/* Who the camera follows, as NEARSCENERY.H asks for him. */
+static T_NEAR_FOLLOWED NearSceneryHero(void) {
+    const T_OBJET *o = &ListObjet[NumObjFollow];
+    T_NEAR_FOLLOWED hero;
+
+    hero.X = o->Obj.X;
+    hero.Y = o->Obj.Y;
+    hero.Z = o->Obj.Z;
+    hero.Height = o->YMax;
+    hero.Width = o->XMax - o->XMin;
+    hero.Shown = o->Obj.Body.Num != -1;
+    hero.SeePast = FollowCamSeesPast() AND !CameraZone;
+    return hero;
+}
+
+S32 NearSceneryMoved(void) {
+    const T_NEAR_FOLLOWED hero = NearSceneryHero();
+
+    return NearScenery_Changed(&hero);
+}
+
 // Affiche la grille complète à la position actuelle de la caméra
 void AffGrilleExt() {
     /* The camera for the frame is set here, from the globals, whatever was
@@ -327,6 +359,12 @@ void AffGrilleExt() {
      * out of a scripted shot is only ever in the frame. gfx_interp may place it
      * between two steps. */
     FollowCamSetSceneView();
+
+    NearCut = NearScenery_Distance();
+    if (NearCut) {
+        const T_NEAR_FOLLOWED hero = NearSceneryHero();
+        NearScenery_Begin(&hero);
+    }
 
     SetLightVector(AlphaLight, BetaLight, 0);
 
@@ -356,6 +394,8 @@ void AffGrilleExt() {
     DrawSkySeaZBuf();
 
     ManageSystem(); // for streaming
+
+    NearCut = 0;
 
     FiltreAnimatedPolys();
 
@@ -868,6 +908,52 @@ void ReajustPosExt(U8 col) {
     }
 
 /*──────────────────────────────────────────────────────────────────────────*/
+/* Whether the current object goes by the fix to outdoor corners: Twinsen, but
+   not in the buggy. */
+static S32 SlidesPastCorners(void) {
+    if (AnimNumObj != NUM_PERSO OR APtObj->Move == MOVE_BUGGY_MANUAL OR APtObj->Move == MOVE_BUGGY)
+        return FALSE;
+
+    return RetailFix_On(RETAIL_FIX_OUTDOOR_CORNER);
+}
+
+/*──────────────────────────────────────────────────────────────────────────*/
+/* Whether the current object could be at x, z: in no box, but for touching the
+   one it stands on, nor, on the ground, on ground it may not walk. */
+static S32 IsClearExt(S32 x, S32 z) {
+    S16 num = NumDecorsCol;
+    U8 col;
+
+    NumDecorsCol = -1;
+    col = WorldColBrickDecors(x + APtObj->XMin, Nyw + APtObj->YMin + 1, z + APtObj->ZMin,
+                              x + APtObj->XMax, Nyw + APtObj->YMax, z + APtObj->ZMax);
+    NumDecorsCol = num;
+
+    return !col AND(APtObj->CarryBy != -1 OR !GiveTerrainCol(x, z));
+}
+
+/*──────────────────────────────────────────────────────────────────────────*/
+/* A step to x, z that the walls refuse: the current object stays where it is,
+   or with the fix takes its X or its Z alone, the longer that is clear. */
+static void RefuseStepExt(S32 x, S32 z) {
+    S32 clearx, clearz;
+
+    Nxw = OldX;
+    Nzw = OldZ;
+
+    if (!SlidesPastCorners())
+        return;
+
+    clearx = IsClearExt(x, OldZ);
+    clearz = IsClearExt(OldX, z);
+
+    if (clearx AND(!clearz OR abs(x - OldX) >= abs(z - OldZ)))
+        Nxw = x;
+    else if (clearz)
+        Nzw = z;
+}
+
+/*──────────────────────────────────────────────────────────────────────────*/
 // Reajuste l'objet scénarique courant contre les objets du décors
 // probablement optimisable !
 
@@ -936,6 +1022,14 @@ S32 DoCornerReajustDecors() {
                                    OldX + APtObj->XMin, ypmin, zpmin,
                                    OldX + APtObj->XMax, ypmax, zpmax)) {
                     RecaleZExt(PtrDecorsCol);
+                } else if (SlidesPastCorners()) {
+                    /* Met at its corner, which neither the step's X nor its Z alone
+                       touches: goes past on the side the longer one runs along. */
+                    if (abs(Nxw - OldX) >= abs(Nzw - OldZ)) {
+                        RecaleZExt(PtrDecorsCol);
+                    } else {
+                        RecaleXExt(PtrDecorsCol);
+                    }
                 }
             }
         }
@@ -1336,8 +1430,8 @@ void DoAnimExt(U8 numobj) {
                 // sa position
                 if (WorldColBrickDecors(Nxw + APtObj->XMin, Nyw + APtObj->YMin + 1, Nzw + APtObj->ZMin,
                                         Nxw + APtObj->XMax, Nyw + APtObj->YMax, Nzw + APtObj->ZMax)) {
-                    Nxw = OldX;
-                    Nzw = OldZ;
+                    /* The boxes he stands on use up both passes too. */
+                    RefuseStepExt(memox, memoz);
                 }
             }
 
@@ -1345,8 +1439,7 @@ void DoAnimExt(U8 numobj) {
                                    AND !(APtObj->WorkFlags & ANIM_MASTER_GRAVITY)
                                        AND GiveTerrainCol(Nxw, Nzw)) // tiens, on m'a mis dans une
             {                                                        // collision interdite !
-                Nxw = OldX;
-                Nzw = OldZ;
+                RefuseStepExt(memox, memoz);
             }
         }
 
@@ -1363,8 +1456,7 @@ void DoAnimExt(U8 numobj) {
                                         Nxw + APtObj->XMax, Nyw + APtObj->YMax, Nzw + APtObj->ZMax)
                         OR GiveTerrainCol(Nxw, Nzw)) {
                     // on m'a poussé dans un objet du décors
-                    Nxw = OldX;
-                    Nzw = OldZ;
+                    RefuseStepExt(SaveNxw, SaveNzw);
                 }
             }
         }
@@ -1968,6 +2060,10 @@ static S32 ManualCameraOrbitPrev = FALSE;
  * follow-through is the gesture continuing rather than a second mechanism. */
 static S32 ManualCameraGlideBeta = 0;
 
+/* The pointer has turned the camera and the orbit's lerp still has to bring it
+ * the last of the way. The mouse has this where the stick has the follow-through. */
+static S32 ManualCameraMouseLanding = FALSE;
+
 /* Abandon whatever orbit gesture was in flight: the tail still to be spent, the
  * flags that say a gesture is under way, and any pending console nudge.
  *
@@ -1982,6 +2078,7 @@ static S32 ManualCameraGlideBeta = 0;
  * angle. Callers are the places that own such a discontinuity. */
 void FollowCamForgetManualGesture(void) {
     ManualCameraGlideBeta = 0;
+    ManualCameraMouseLanding = FALSE;
     ManualCameraOrbitActive = FALSE;
     ManualCameraOrbitPrev = FALSE;
     DbgCamNudgeFrames = 0;
@@ -2074,9 +2171,9 @@ static S32 ApplyManualCameraNudge(S32 dBeta, S32 dAlpha, S32 dZoom) {
         changed = 1;
     }
 
-    /* Any manual camera input yields the pitch/distance auto-assist (the
-     * ground lift) for a grace window; it eases back in afterward, so the
-     * assist never fights the player's tilt/zoom/orbit while they are driving. */
+    /* Any manual camera input takes the margin cam_ground keeps over a hill
+     * away for a grace window; it eases back in afterward, so the tilt it adds
+     * fights the player's own as little as it can while they are driving. */
     if (dBeta != 0 OR dAlpha != 0 OR dZoom != 0)
         FollowCamManualHold = FollowCamManualHoldFrames;
 
@@ -2469,6 +2566,10 @@ S32 GereExtKeys(U32 key)
                     dy = -dy;
 
                 flag |= ApplyManualCameraNudge(dx, dy, 0);
+                if (dx != 0) {
+                    ManualCameraGlideBeta = 0; /* a pointer has no speed to spend: see the follow-through below */
+                    ManualCameraMouseLanding = TRUE;
+                }
             }
 
             S32 wy = ConsumeMouseWheelY();
@@ -2477,7 +2578,7 @@ S32 GereExtKeys(U32 key)
                     0, 0, wy * FOLLOW_CAM_ZOOM_STEP * MOUSE_CAM_ZOOM_MULT);
 
             if (Click & 4) {
-                CameraCenter(1);
+                FollowCamCenterView(FALSE);
                 FirstTime = AFF_ALL_FLIP;
                 flag = 1;
             }
@@ -2522,13 +2623,10 @@ S32 GereExtKeys(U32 key)
          * runs only where the exterior Auto camera already has the camera, so a
          * check for those states here would never be true.
          *
-         * Tuned for the stick, which springs back to centre, so "no input this
-         * frame" reliably means the player let go. A mouse held still reports the
-         * same thing while very much still being driven, so a paused drag coasts
-         * and a flick overshoots where the pointer stopped. Wrong for the mouse,
-         * and worth splitting the two sources apart; left shared for now because
-         * the pad is the one that has to be right, being the only control some
-         * setups have. */
+         * The stick's only: it springs back to centre, so "no input this frame"
+         * reliably means the player let go. A mouse held still reports the same
+         * thing while very much still being driven, and the camera belongs where
+         * the pointer put it. */
         if (!ManualCameraOrbitActive AND ManualCameraGlideBeta != 0) {
             /* FollowCamOrbitGlide's settings row bounds every writer to
              * 0..FOLLOW_CAM_ORBIT_GLIDE_MAX: at 100 the tail would be a fixed
@@ -2538,6 +2636,18 @@ S32 GereExtKeys(U32 key)
                 ManualCameraGlideBeta = 0;
             else
                 flag |= ApplyManualCameraNudge(ManualCameraGlideBeta, 0, 0);
+        }
+
+        /* The mouse's side of it. The lerp trails the pointer by about a frame of
+         * its motion, and after an orbit the camera is held where it is, so a
+         * pointer that stopped would leave it that much short. The orbit goes on
+         * until the camera is there. Once the hold is over the follow has the
+         * camera and pays what is left itself. */
+        if (!ManualCameraOrbitActive AND ManualCameraMouseLanding) {
+            if (FollowCamReengageDelay > 0 AND FollowCamOrbitLag() != 0)
+                ManualCameraOrbitActive = TRUE;
+            else
+                ManualCameraMouseLanding = FALSE;
         }
     }
 #endif

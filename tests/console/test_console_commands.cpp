@@ -83,6 +83,63 @@ static bool screenshot_keeps_a_long_path() {
     return true;
 }
 
+static std::string g_probe_args;
+
+static void cmd_probe_for_test(int argc, const char *argv[]) {
+    g_probe_args.clear();
+    for (int i = 1; i < argc; i++)
+        g_probe_args += std::string(i > 1 ? " " : "") + argv[i];
+}
+
+/* A line whose output must be `want`, or hold it when `whole` is false. */
+static bool prints(const char *line, const char *want, bool whole) {
+    clear_lines();
+    Console_Execute(line);
+    if (whole ? (g_lines.size() == 1 && g_lines[0] == want) : has_line_containing(want))
+        return true;
+    printf("FAIL case: '%s' printed '%s', want '%s'\n", line, g_lines.empty() ? "" : g_lines[0].c_str(), want);
+    return false;
+}
+
+/* The name of a command, a cvar or a help topic is found in any case, and is printed as
+ * it is registered; what follows a command goes on as typed. Returns rather than asserts,
+ * as above. */
+static bool names_match_in_any_case() {
+    static int speed = 3;
+    static int light = 0;
+    bool ok = true;
+    Console_RegisterCommand("probe", cmd_probe_for_test, "Test probe");
+    Console_RegisterCvar("speed_x", &speed, CONSOLE_CVAR_INT, "Test speed");
+    Console_RegisterCvarCoerced("light", &light, CONSOLE_CVAR_BOOL, set_truthy_for_test, &light, "Test light");
+
+    const char *const spellings[] = {"probe", "Probe", "PROBE", "pRoBe"};
+    for (size_t i = 0; i < sizeof spellings / sizeof spellings[0]; i++) {
+        g_probe_args = "not run";
+        Console_Execute((std::string(spellings[i]) + " My Save.LBA").c_str());
+        if (g_probe_args != "My Save.LBA") {
+            printf("FAIL case: '%s' was given '%s'\n", spellings[i], g_probe_args.c_str());
+            ok = false;
+        }
+    }
+    ok = prints("Help", "  probe - Test probe", false) && ok;
+    ok = prints("HELP Probe", "probe - Test probe", false) && ok;
+    ok = prints("help Speed_X", "cvar speed_x - Test speed", false) && ok;
+    ok = prints("help Get", "Usage: get <cvar>", false) && ok;
+    ok = prints("Cmdlist", "  probe", false) && ok;
+    ok = prints("Varlist", "  speed_x - Test speed", false) && ok;
+    ok = prints("Get Speed_x", "speed_x = 3", true) && ok;
+    ok = prints("Speed_X 7", "speed_x = 7", true) && ok;
+    ok = prints("SPEED_X", "speed_x = 7", true) && ok;
+    ok = prints("Light on", "light = 1", true) && ok;
+    ok = prints("Light", "light = 0", true) && ok;
+    /* Case is all that is let go. */
+    ok = prints("Prob", "Unknown command: Prob (try: cmdlist)", true) && ok;
+    ok = prints("Probes", "Unknown command: Probes (try: cmdlist)", true) && ok;
+    ok = prints("speed-x", "Unknown command: speed-x (try: cmdlist)", true) && ok;
+    ok = prints("get Speed", "get: no cvar named Speed (try: varlist)", true) && ok;
+    return ok;
+}
+
 static void cmd_status_for_test(int argc, const char *argv[]) {
     (void)argc;
     (void)argv;
@@ -102,6 +159,9 @@ int main(void) {
     }
 
     Console_SetLineSinkForTests(test_line_sink);
+    if (!names_match_in_any_case()) {
+        return 1;
+    }
     Console_RegisterCommand("status", cmd_status_for_test, "Print test status line");
     Console_RegisterCvar("fps", &fps, CONSOLE_CVAR_INT, "Frame rate display");
 

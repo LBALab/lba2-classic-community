@@ -5,10 +5,12 @@
 #include <GPU/RENDER_GL.H>   // GpuScene
 
 #include "DEMO_SEED.H"
-#include "FOLLOWCAM.H"  /* FollowCamera: camera zones re-aim the Auto camera; the interior follow's cuts */
-#include "OBJ_INTERP.H" /* the picture between two simulation steps */
-#include "RECORD.H"     /* Record_SeedHook: the boot scene load's seed on a replay */
-#include "RETAILFIX.H"  /* RetailFix_On (DoDir: the Super Jetpack's turn coming down) */
+#include "FOLLOWCAM.H" /* FollowCamera: camera zones re-aim the Auto camera; the interior follow's cuts */
+#include "FOLLOWCAM_CFG.H"
+#include "NEARSCENERY.H" /* what hides the hero close to the camera */
+#include "OBJ_INTERP.H"  /* the picture between two simulation steps */
+#include "RECORD.H"      /* Record_SeedHook: the boot scene load's seed on a replay */
+#include "RETAILFIX.H"   /* RetailFix_On (the running jump over a scene change and a load; the Super Jetpack's turn; a wall beside stairs) */
 #include "SAVEGAME.H"
 #include "SCENEKEEP.H" /* SceneKeep, SCENE_KEEP_MAX: scenes kept as they were left (#538) */
 #include "ZONE_GEOM.H" // ZonePointInBox -- single source of truth for the zone box test
@@ -160,6 +162,7 @@ static S32 TryGpuBlendSprite(S32 xp, S32 yp, S32 num, S32 factor,
 U16 MemoAnim; /* anim en cours */
 U8 MemoFlagAnim;
 S32 MemoFrame;
+static U32 MemoFoot; /* LEFT_JUMP or RIGHT_JUMP, for fix_running_jump */
 S32 FlagReinit = FALSE;
 S32 MemoMove; // pour le buggy
 
@@ -1042,6 +1045,12 @@ void SetComportement(U8 comportement) {
         InitAnim(MemoAnim, MemoFlagAnim, NUM_PERSO);
         ClearExtra();
         ObjectSetFrame(&(ptrobj->Obj), MemoFrame);
+
+        /* #746: InitAnim clears the foot the run is on, and the run sets one
+           only at three of its frames. Until the next, up to 0.4 s later, a
+           jump would be the one from a stand. */
+        if (RetailFix_On(RETAIL_FIX_RUNNING_JUMP))
+            ptrobj->WorkFlags |= MemoFoot;
     }
 }
 
@@ -1179,12 +1188,23 @@ void InitLoadedGame() {
         InitBody(NO_BODY, NUM_PERSO);
     } else {
         S32 frame = ptrobj->Obj.LastFrame;
+        U32 foot = ptrobj->WorkFlags & (LEFT_JUMP | RIGHT_JUMP);
 
         SetComportement(Comportement);
 
         if (frame == -1)
             frame = 1;
         ObjectSetFrame(&(ptrobj->Obj), frame);
+
+        /* #746: a save made in a run has the foot it is on, which InitAnim
+           clears, but not Jumping, which DoDir arms only at a run's first
+           frame. Loaded past that frame, every jump would be the one from a
+           stand until the run stops, unless he was running at the load. */
+        if (ptrobj->GenAnim == GEN_ANIM_MARCHE AND RetailFix_On(RETAIL_FIX_RUNNING_JUMP)) {
+            ptrobj->WorkFlags &= ~(LEFT_JUMP | RIGHT_JUMP);
+            ptrobj->WorkFlags |= foot;
+            Jumping = 1024;
+        }
     }
 
     PtrComportement = &ListComportement[Comportement];
@@ -1206,6 +1226,21 @@ void InitLoadedGame() {
         PtrDoAnim(NUM_PERSO);
         break;
     }
+}
+
+/* The object goes on from the point of its animation frame it was left at. The
+   clock can be seconds later than that: at Twinsen's death for a clover leaf's
+   snapshot, at the way back in for a kept scene. Without this the frame ends there,
+   and the rest of its step is lost with the position InitLoadedObjs puts back. A
+   walker has the ground to stand on; a flier's height is only the sum of its steps
+   (#498). Where the clock is then set back (RestartValidePos), ObjectSetInterDep
+   follows it. */
+static void KeepObjectFrame(T_OBJ_3D *ptr3d) {
+    U32 late = TimerRefHR - ptr3d->Time;
+
+    ptr3d->Time += late;
+    ptr3d->LastTimer += late;
+    ptr3d->NextTimer += late;
 }
 
 /* Every object but the hero, as LoadContexte left them: their 3D files, bodies
@@ -1249,6 +1284,9 @@ void InitLoadedObjs(void) {
                     ptr3d->LastOfsFrame = ptr3d->NextOfsFrame;
                     ptr3d->LastOfsIsPtr = FALSE;
                 }
+
+                if (RetailFix_On(RETAIL_FIX_FLIGHT_HEIGHT))
+                    KeepObjectFrame(ptr3d);
 
                 x = ptr3d->X;
                 y = ptr3d->Y;
@@ -1665,6 +1703,8 @@ void ChangeCube() {
     MemoMove = ptrobj->Move;
     LastCubeMode = CubeMode;
 
+    NearScenery_Reset();
+
     ObjInterp_Reset(); /* nothing of the scene left is drawn into the new one */
 
     oldcube = NumCube;
@@ -1715,6 +1755,7 @@ void ChangeCube() {
         MemoAnim = ptrobj->GenAnim;
         MemoFlagAnim = ptrobj->FlagAnim;
         MemoFrame = ptrobj->Obj.LastFrame;
+        MemoFoot = ptrobj->WorkFlags & (LEFT_JUMP | RIGHT_JUMP);
 
         if (MemoFrame < ptrobj->Obj.NbFrames - 2)
             MemoFrame++;
@@ -1880,7 +1921,7 @@ void ChangeCube() {
          * an interior is an arrival, which cam_scene_carry has the Auto camera
          * take. */
         if (LastCubeMode == CUBE_EXTERIEUR OR !FollowCamCarryIntoScene())
-            CameraCenter(0);
+            FollowCamWalkIntoScene();
     }
 
     SetLightVector(AlphaLight, BetaLight, 0);
@@ -4031,6 +4072,30 @@ static void DoAnimSprite3D() {
 //▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
 /*──────────────────────────────────────────────────────────────────────────*/
 
+/* A step into a wall on a slope or a stairway goes along the wall: its X alone,
+   else its Z alone. DoAnim's own slide wants the cell beside the wall empty, which
+   a slope's never is. Off a slope, a step that slide takes is left to it. */
+static void SlideAlongWallOnSlope(void) {
+    U8 colx, colz;
+
+    if (WorldColBrick(Nxw, Nyw, Nzw) != 1)
+        return;
+
+    colx = WorldColBrick(Nxw, Nyw, OldZ);
+    colz = WorldColBrick(OldX, Nyw, Nzw);
+
+    if ((colx == 0 OR colz == 0)
+            AND WorldColBrick(OldX, OldY, OldZ) <= 1 AND WorldColBrick(OldX, OldY - 1, OldZ) <= 1)
+        return;
+
+    if (colx != 1)
+        Nzw = OldZ;
+    else if (colz != 1)
+        Nxw = OldX;
+}
+
+/*──────────────────────────────────────────────────────────────────────────*/
+
 void DoAnim(U8 numobj) {
     T_OBJET *ptrobj;
     U8 col;
@@ -4140,6 +4205,12 @@ void DoAnim(U8 numobj) {
             if (APtObj->CarryBy != -1) {
                 ReceptionObj();
             }
+        }
+
+        /* Not in a jump: its landing dips into the floor, which the test below refuses. */
+        if (numobj == NUM_PERSO AND !(APtObj->WorkFlags & ANIM_MASTER_GRAVITY)
+                          AND RetailFix_On(RETAIL_FIX_STAIR_WALL)) {
+            SlideAlongWallOnSlope();
         }
 
         // ■■■■■■■■■ 4 coins test la col de la nouvelle pos + size zv
@@ -5567,8 +5638,8 @@ S32 AffOneObject(T_SORT *pt) {
                          * still raising the view over what hides him, it is told
                          * to hurry and the recentre is left out.
                          *
-                         * Neither while a blend into or out of a scripted shot
-                         * runs (cam_shot_blend_ms): the view drawn is on its way
+                         * Neither while a blend runs (cam_shot_blend_ms,
+                         * cam_center_blend_ms): the view drawn is on its way
                          * between two others for a fraction of a second, and
                          * where it passes is no reason to put the camera
                          * anywhere. Tested before the clearance, which would
@@ -5596,8 +5667,10 @@ S32 AffOneObject(T_SORT *pt) {
                             }
                             return TRUE;
                         }
-                    } else if (numobj == NumObjFollow)
+                    } else if (numobj == NumObjFollow) {
                         TestNumObjFollow = TRUE;
+                        FollowCamObstructSeen();
+                    }
                 }
 
                 if ((ptrobj->Flags & OBJ_BACKGROUND)
@@ -6180,7 +6253,7 @@ void AffScene(S32 flagflip) {
        enqueues (GpuRenderer_ClearFBO is called by RefreshGrille). */
     GpuRenderer_BeginFrame();
 
-    S32 n, c, cmpt;
+    S32 n;
     S32 dx, dy;
     T_OBJET *ptrobj;
     T_EXTRA *ptrextra;
@@ -6228,6 +6301,13 @@ startaffscene:
         polyrec_pending_name[0] = 0;
     }
 #endif
+
+    /* A view that stands still keeps the scenery it was drawn with. When something
+       close to the camera starts or stops hiding the hero, it is drawn anew
+       (NEARSCENERY.H). */
+    if (CubeMode == CUBE_EXTERIEUR AND !FlagAnimWhoSpeak AND(flagflip == AFF_OBJETS_FLIP OR flagflip == AFF_OBJETS_NO_FLIP)
+                        AND NearSceneryMoved())
+        flagflip = (flagflip == AFF_OBJETS_FLIP) ? AFF_ALL_FLIP : AFF_ALL_NO_FLIP;
 
     FlagFlip = flagflip; //	Beurk, cf AffOneObject()
 
@@ -6745,6 +6825,7 @@ startaffscene:
     /*------------------------------------------------------------------------*/
     // special incrust disp
 
+    Canvas_BeginPlay(); // they are drawn anew
     ptrdisp = ListIncrustDisp;
     for (n = 0; n < MAX_INCRUST_DISP; n++, ptrdisp++) {
         if (ptrdisp->Num == -1)
@@ -6814,6 +6895,9 @@ startaffscene:
         }
 
         UnsetClip();
+
+        if (DrawIncrustScaled(ptrdisp, num))
+            continue;
 
         switch (ptrdisp->Type & 0xFF) {
         case INCRUST_NUM:
@@ -6944,15 +7028,7 @@ startaffscene:
             break;
 
         case INCRUST_CMPT:
-            // pas de gestion pendant un message
-            if (!FlagAnimWhoSpeak) {
-                cmpt = ptrdisp->TimerEnd - TimerRefHR;
-                c = BoundRegleTrois(ptrdisp->Info, ptrdisp->Num, 1000 * 2, cmpt - 1000);
-                ptrdisp->Y = (S16)c;
-            } else
-                c = ptrdisp->Y;
-
-            strcpy(string, Itoa(c));
+            strcpy(string, Itoa(IncrustCount(ptrdisp)));
             dx = SizeFont(string);
             dy = 48;
 
@@ -7093,8 +7169,15 @@ startaffscene:
         MemoClipWindow();
         UnsetClipWindow();
 
-        AffGraph(0, x, 11, HQR_Get(HQRPtrSprite, num));
-        BoxStaticAdd(ScreenXMin, ScreenYMin, ScreenXMax, ScreenYMax);
+#ifndef DEMO
+        if (Canvas_ScalesUi())
+            DrawHudGraph(x - (S32)ModeDesiredX + UiRoom_W(), 11, num);
+        else
+#endif
+        {
+            AffGraph(0, x, 11, HQR_Get(HQRPtrSprite, num));
+            BoxStaticAdd(ScreenXMin, ScreenYMin, ScreenXMax, ScreenYMax);
+        }
 
 #ifdef DEMO
         num = 16;
@@ -7343,9 +7426,11 @@ void GereZoneMessage(T_OBJET *ptrobj, T_ZONE *ptrz) {
                     /* The frame drawn here is the one the message is shown
                      * over, and nothing moves until it is closed: a blend into
                      * the shot would hold its first instant, the view before
-                     * the shot, for as long as the sign is read. */
+                     * the shot, for as long as the sign is read. Unless the
+                     * message draws the scene itself while the blend runs
+                     * (cam_text_glide). */
                     if (FollowCamera)
-                        FollowCamShotAtOnce();
+                        Dial_GlideUnder = FollowCamSignGlides();
                     FlagCameraForcee = TRUE;
                     AffScene(AFF_ALL_FLIP);
                 }
@@ -7469,6 +7554,7 @@ void CheckZoneSce(T_OBJET *ptrobj, U8 numobj) {
     T_ZONE *ptrz;
     S32 x, y, z;
     S32 foundcamera = FALSE;
+    S32 nearshot = FALSE;
 
     x = ptrobj->Obj.X;
     y = ptrobj->Obj.Y;
@@ -7536,12 +7622,19 @@ void CheckZoneSce(T_OBJET *ptrobj, U8 numobj) {
                          * It still counts as found, and shadows the camera zones
                          * after it in the list as it does when it fires. */
                         S32 steering = FollowCamZoneSkip AND FollowCamera AND !CinemaMode AND ptrobj->Move == MOVE_MANUAL;
+                        /* cam_zone_release: so is one Center camera took the
+                         * view back from, of either kind, and it counts as
+                         * found for the same reason. */
+                        S32 released = FollowCamShotReleased(ptrz->Info7);
 
-                        if (((ptrz->Info7 & ZONE_OBLIGATOIRE)
-                                 OR(CubeMode == CUBE_INTERIEUR)
-                                     OR(!(ptrz->Info7 & ZONE_ACTIVE) AND AllCameras AND !steering))) {
+                        if (!released AND((ptrz->Info7 & ZONE_OBLIGATOIRE)
+                                              OR(CubeMode == CUBE_INTERIEUR)
+                                                  OR(!(ptrz->Info7 & ZONE_ACTIVE) AND AllCameras AND !steering))) {
                             SetZoneCamera(ptrz);
+                            ptrz->Info7 &= ~(ZONE_RELEASED);
                             ptrz->Info7 |= ZONE_ACTIVE;
+                            if (ptrz->Info7 & ZONE_OBLIGATOIRE)
+                                FollowCamNoteHeldShot();
                         }
 
                         /* He is standing in the box of a shot that has fired.
@@ -7549,8 +7642,9 @@ void CheckZoneSce(T_OBJET *ptrobj, U8 numobj) {
                          * applied, which for a zone that fires once is the
                          * first one; this says it for as long as he stays. A
                          * zone left unfired because scenario cameras are off
-                         * never becomes active, so it does not count. */
-                        if (ptrz->Info7 & ZONE_ACTIVE)
+                         * never becomes active, so it does not count. Nor does
+                         * a released one: the view there is the Auto camera's. */
+                        if ((ptrz->Info7 & ZONE_ACTIVE) AND !released)
                             FollowCamInShotBox = TRUE;
 
                         foundcamera = TRUE;
@@ -7730,12 +7824,24 @@ void CheckZoneSce(T_OBJET *ptrobj, U8 numobj) {
             switch (ptrz->Type) {
             case 1: // zone camera
                 if (numobj == NumObjFollow) {
-                    ptrz->Info7 &= ~(ZONE_ACTIVE);
+                    S32 near_box = ZonePointUnderOrOverBox(x, y, z, ptrz->X0, ptrz->Y0, ptrz->Z0, ptrz->X1, ptrz->Y1, ptrz->Z1, FOLLOW_CAM_SHOT_REACH);
+
+                    /* A shot Center camera took the view back from stays
+                     * released while he is only just under or over its box:
+                     * ground that dips there is not the way out of it. */
+                    if (!(near_box AND FollowCamShotReleased(ptrz->Info7))) {
+                        ptrz->Info7 &= ~(ZONE_ACTIVE);
+                        if (near_box AND(ptrz->Info7 & ZONE_ON) AND(ptrz->Info7 & ZONE_OBLIGATOIRE))
+                            nearshot = TRUE;
+                    }
                 }
                 break;
             }
         }
     }
+
+    if (numobj == NumObjFollow)
+        FollowCamNearShotBox = nearshot AND !foundcamera;
 }
 
 //▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀

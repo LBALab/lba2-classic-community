@@ -1,6 +1,6 @@
 #include "OPTIONS_PADICONS.H"
 
-#include "OPTIONS_CANVAS.H"
+#include "../UI_CANVAS.H"
 #include "OPTIONS_UI.H"
 
 #include <SVGA/CLIP.H>
