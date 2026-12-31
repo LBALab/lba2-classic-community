@@ -402,8 +402,8 @@ stands](#where-it-stands) up to date, and an open question is closed by the PR t
   `OPTIONS_MORE.CPP` with the headers they include, byte for byte as the prototype has them
   (`src/OPTIONS`) at commit 0ae957c, which formats them by lba2cc's `.clang-format`. Its key walks run in the game
   ([tests/automation/test_menu_more_options.sh](../../tests/automation/test_menu_more_options.sh));
-  the layout rules still run only in the prototype's self test, over the same files, until
-  they move into the engine's automation (point 5 of [Testing](#testing-against-the-original)).
+  the layout rules ran only in the prototype's self test until they moved into the engine
+  (point 5 of [Testing](#testing-against-the-original)).
 - **M2, the hub and the category pages (#782)**, new labels in six languages, the windowed
   lists with a scroll bar (#738). PR #835's filter rows land here by agreement with its
   author. A check fails a label that uses a reserved word (GLOSSARY) against its rule
@@ -1204,13 +1204,16 @@ The menu does not touch the game's rules, so the world hash cannot see it. Six c
    pad-only walk offers Start to every pad binding and clears them all, then still reaches
    Options with pad buttons alone.
 
-Each problem found by 5 or 6 comes with the command line that opens the screen it was found on.
-Both need game data for the font, as the captures do. The rules are written once, in the
-engine's automation, and take the row and group counts from the tables rather than restate them.
-The prototype's self test holds them today, with a second copy in Python (`tools/sweep.py`) that
-reads the same record from outside as a cross-check, and both still restate some counts (the
-actions per group, the More options rows per group); carried over, they read them from the
-tables.
+Points 5 and 6 are in the engine as the console's `menu_selftest`
+([OPTIONS_SELFTEST.CPP](../../SOURCES/OPTIONS/OPTIONS_SELFTEST.CPP)), which
+[test_menu_selftest.sh](../../tests/automation/test_menu_selftest.sh) runs at two sizes with the
+one column and two wide. It reads the draw record and the page tables, so no count is restated. A
+problem names its page, language and font. Both need game data for the font, as the captures do.
+Help may take two windows, since long help pages; three is a problem.
+
+Not carried over, and so still held only by the prototype's self test: the walks with the pointer
+(a press or a drag on the scroll bar, a click on each target), the pad-only walk and the swap of a
+key another action has, the column heads of Keys and buttons, and stepping More options' values.
 
 The page tables and the config layout are plain data, so most of this needs no game data. The
 page tables and the menu's own table can be host tests if they name settings by `lba2.cfg` key

@@ -90,4 +90,10 @@ U32 Options_HostIdleMs(void);
 void Options_HostNotIdle(void); // the console is up, and takes the keys
 bool Options_HostReelKey(void);
 
+// The self test (OPTIONS_SELFTEST.CPP): console `menu_selftest` arms it, and the next Options from
+// play runs it in the loop's place. TakeArmed says so once.
+void Options_RegisterSelftest(void);
+bool Options_SelftestTakeArmed(void);
+void Options_SelftestRun(void);
+
 #endif

@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# The new menu's self test, run in the engine (console `menu_selftest`, SOURCES/OPTIONS/
+# OPTIONS_SELFTEST.CPP, docs/plan/MENU_PLAN.md Testing points 5 and 6). It opens every page itself,
+# so a new row or page is covered without a change here.
+#
+#   1. layout, at a size of each kind: every page, row and value in the six Text languages and both
+#      fonts keeps the layout's rules. Text fits its row, one cursor, rows share their edges and
+#      pitch, the help and the legend fit their window, a key name fits its chip, all is translated.
+#   2. keys, in the one column and wide: Enter and Esc from the hub down, every setting stepped away
+#      and back, a dimmed row takes no key.
+#
+# Each run must report its size and a count, so a run that did not happen is not a pass.
+# Tier: medium
+TESTNAME=menu_selftest
+. "$(dirname "$0")/lib.sh"
+precheck
+export LC_ALL=C # the log holds the game font's CP850 too; every match here is by bytes
+
+SAVE="$REPO/tests/savegame/corpus/saves/steam_classic_2023/Anon1.LBA"
+[ -f "$SAVE" ] || skip "fixture save missing: $SAVE"
+DIR="$(mktemp -d "${TMPDIR:-/tmp}/menu_selftest.XXXXXX")"
+trap 'rm -rf "$DIR"; _lib_cleanup' EXIT # and lib.sh's, which this one replaces
+
+# run <layout|keys> <resolution>: with a user folder of its own, so the runs go side by side.
+run() {
+    local dir="$DIR/$1-$2"
+    mkdir -p "$dir"
+    LBA2_USER_DIR="$(engine_path "$dir")" timeout "$LBA2_TEST_TIMEOUT" "$LBA2_BIN" --headless --no-autosave \
+        --language English --resolution "$2" --vsync on ${NO_PACE[@]+"${NO_PACE[@]}"} \
+        --load "$(engine_path "$SAVE")" --exec-at 60 "menu_selftest $1; key 61 3" \
+        --fixed-dt 16 --tick 200 --exit >"$dir/out.txt" 2>&1
+}
+RUNS="layout:640x480 layout:1024x768 layout:1280x720 layout:1920x1080 keys:640x480 keys:1920x1080"
+pids=()
+for r in $RUNS; do
+    run "${r%%:*}" "${r#*:}" &
+    pids+=($!)
+done
+bad=0
+for pid in "${pids[@]}"; do wait "$pid" || bad=$((bad + 1)); done
+[ "$bad" -eq 0 ] || fail "$bad of the runs returned non-zero"
+
+checks=0
+for r in $RUNS; do
+    test=${r%%:*} size=${r#*:}
+    log="$DIR/$test-$size/adeline.log"
+    line=$(sed -n "s/^\[INFO\] menu_selftest: $test at $size: //p" "$log")
+    [ -n "$line" ] || fail "$test at $size did not report: $(grep '^\[INFO\] menu_selftest' "$log" | tail -1)"
+    if [ "${line#*, }" != "0 problems" ]; then
+        grep '^\[INFO\] menu_selftest: problem' "$log" | head -20
+        fail "$test at $size: $line"
+    fi
+    [ "${line%% *}" -gt 100 ] || fail "$test at $size made only ${line%% *} checks"
+    checks=$((checks + ${line%% *}))
+done
+pass "the menu keeps its layout's rules at four sizes in six languages and two fonts, and its keys go where they say ($checks checks)"

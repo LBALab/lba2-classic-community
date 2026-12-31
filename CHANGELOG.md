@@ -250,6 +250,10 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   undoes them. `--exec-file <file>` runs a script from the command line, and
   `--exec` and `--exec-at` take `wait` too; `--no-autoexec` skips the file.
 
+- The console's `menu_selftest` checks the new menu: every page and row in six
+  languages and both fonts for text that does not fit and rows out of place, or
+  every page and setting by its keys. It came from the menu's prototype.
+
 - The console's `devices` lists the gamepads connected and the kind of each, and
   can pretend there is another kind, none, or no mouse, to try a menu as a
   machine with other hardware shows it.
