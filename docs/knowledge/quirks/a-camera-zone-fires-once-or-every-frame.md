@@ -26,8 +26,8 @@ sources:
     resource: ../../ZONES.md
     title: Zones (docs/ZONES.md), the Info7 flag word
   - id: census
-    resource: https://github.com/LBALab/lba2-classic-community/blob/372f920f/docs/CAMERA.md
-    title: docs/CAMERA.md before the split, "Two shapes, decided by Info7", the zone census on both data sets
+    resource: https://github.com/noctonca/super-holomap/blob/main/docs/mcp.md
+    title: Super Holomap's `count` of camera zones in SCENE.HQR, on both data sets
 ---
 
 # Scope
@@ -42,7 +42,7 @@ Every scene with camera zones. A zone fires only for the followed object (`NumOb
 
 The camera case of the dispatch applies the shot (`SetZoneCamera`) and sets `ZONE_ACTIVE` when any of these holds: the zone carries `ZONE_OBLIGATOIRE`; the scene is an interior; or `ZONE_ACTIVE` is clear and `AllCameras` is on. `ZONE_ACTIVE` is cleared when the hero is outside the box, so walking back in re-arms the zone.[^object][^original] The port adds one exception, off as shipped: with `cam_zone_release` on, a zone the player took the view back from with Center camera carries `ZONE_RELEASED` beside `ZONE_ACTIVE` and is not applied, whichever shape it has, until `ZONE_ACTIVE` is cleared.[^object] `CameraZone`, which `SetZoneCamera` raises, is cleared every frame in the main loop before zones are checked, so it means "a zone claimed the view this frame".[^perso]
 
-Of 242 enabled exterior camera zones in the GOG data, 128 latch and 114 are forced, with a forced zone in 36 cubes; the US disc gives 240, 128 and 112, and the two sets differ in the flags of three zones, two of them in cube 42.[^census] The flag word is in [docs/ZONES.md](../../ZONES.md).[^zones]
+Of the 247 exterior camera zones that the GOG `SCENE.HQR` has enabled, 133 latch and 114 are forced, with a forced zone in 36 cubes; the US disc gives 244, 133 and 111, with cube 42's zones 17 and 18 switched off and cube 107's zone 17 missing.[^census] These are the flags as stored: a script can switch a zone, so `zonelist` in a running scene can count otherwise. The flag word is in [docs/ZONES.md](../../ZONES.md).[^zones]
 
 # Why it is load bearing
 
@@ -53,7 +53,7 @@ Of 242 enabled exterior camera zones in the GOG data, 128 latch and 114 are forc
 # What it does not tell you
 
 - **Whether the hero is inside a shot's box.** `CameraZone` is true on the frame a shot is applied, which for a latching zone is one frame per entry. The port tracks the box separately (`FollowCamInShotBox`, `inshot` in `camtrace`).[^object]
-- **That a zone named by cube and index is the same zone on another release.** The flags differ in three zones between the two data sets.
+- **That a zone named by cube and index is the same zone on another release.** Two zones of cube 42 differ in their flags between the two data sets, and cube 107 has one zone fewer on the US disc.
 - **That either shape is the exception.** The two are close to even outdoors, so a rule checked against one shape only has met half the zones.[^model]
 
 [^object]: [SOURCES/OBJECT.CPP](../../../SOURCES/OBJECT.CPP), `CheckZoneSce`, its camera case, and `SetZoneCamera`.
@@ -61,4 +61,4 @@ Of 242 enabled exterior camera zones in the GOG data, 128 latch and 114 are forc
 [^original]: Commit 333929ab, the initial import, [SOURCES/OBJECT.CPP](../../../SOURCES/OBJECT.CPP), the camera case (`case 1`) of the zone dispatch.
 [^model]: [tests/automation/test_camzone_model.sh](../../../tests/automation/test_camzone_model.sh), the header comment.
 [^zones]: [docs/ZONES.md](../../ZONES.md), "Info7 is the flag word".
-[^census]: docs/CAMERA.md at 372f920f, "Two shapes, decided by Info7": every exterior cube's zones listed with `zonelist` as each scene loads them, from the corpus save `Wannies fragment.LBA`, on the GOG and the US disc data.
+[^census]: The zones stored in `SCENE.HQR`, read from the GOG and the US disc data with [Super Holomap](https://github.com/noctonca/super-holomap)'s `count`, kind `camera`, and `compare` for cubes 42 and 107. A separate parse in the order `LoadScene` reads gave the same numbers.

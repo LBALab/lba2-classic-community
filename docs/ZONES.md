@@ -37,8 +37,8 @@ anything at all, and for a camera zone how often.
 Twelve of the shipped camera zones hold leftovers in the bits above the original's
 four, `0x609D59` the highest word, which is why the port's flag is as high as it is.
 
-Roughly half the camera zones in the shipped data are not enabled: of 440 across the
-74 exterior scenes, 241 carry `ZONE_ON`.
+Roughly half the camera zones in the shipped data are not enabled: of the 445 in the
+74 exterior scenes of the GOG `SCENE.HQR`, 247 carry `ZONE_INIT_ON`.
 
 ## The types
 
@@ -95,19 +95,19 @@ point included, instead of cutting. With `cam_zone_release` on, Center camera in
 box takes the view back before he leaves it. [docs/CAMERA_INTERNALS.md](CAMERA_INTERNALS.md)
 has the details.
 
-What the shipped data asks for, across the 241 enabled exterior camera zones:
+What the shipped data asks for, across the 247 enabled exterior camera zones:
 
 | `Info6` (authored `VueDistance`) | |
 | --- | --- |
 | min | 2400 |
 | median | 11100 |
 | max | 46700 |
-| within the Auto camera's zoom range (7000 to 20000) | 218 (90%) |
+| within the Auto camera's zoom range (7000 to 20000) | 225 (91%) |
 | below it | 2 |
-| above it | 21 |
+| above it | 20 |
 
 For comparison the Auto camera's own default boom is 13750, and the classic presets
-(`DefVueDistance`) are 10500 and 17000. Authored pitches (`Info3`) span 5 to 4095,
+(`DefVueDistance`) are 10500 and 17000. Authored pitches (`Info3`) span 27 to 4095,
 well outside the Auto camera's own 150 to 600 band, and are applied unclamped.
 
 ## Inspecting zones
