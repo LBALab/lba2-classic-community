@@ -366,6 +366,16 @@ Thanks to P-h-r-e-a-k for finding and fixing the clock catching up on the time
 the game spent in the background, with its host test and the measurements on a
 moving lift ([#953](https://github.com/LBALab/lba2-classic-community/pull/953)).
 
+Thanks to P-h-r-e-a-k for finding why a clover leaf moves a bat up or down, and
+why a running jump falls short after a scene change or a load, and for fixing
+both, with their fixtures
+([#1001](https://github.com/LBALab/lba2-classic-community/pull/1001),
+[#1017](https://github.com/LBALab/lba2-classic-community/pull/1017)).
+
+Thanks to EPmager for reporting the bat that flies too high on the way out of
+the protection spell's dungeon, with a video
+([#498](https://github.com/LBALab/lba2-classic-community/issues/498)).
+
 ## [0.13.2] - 2026-10-22
 
 On a 64-bit Android phone, a Galaxy S22+, the attract reel with the Auto
