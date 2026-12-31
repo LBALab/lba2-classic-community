@@ -14,5 +14,11 @@ const char *MenuBindings_LegendKey(const char *key);
 // slot, and a key as the swap question's answers name it.
 void MenuBindings_Cell(int *device, int *slot, int *chip);
 const char *MenuBindings_SlotName(int slot);
+// The heads a group's page drew last: each chip's, then in the one column the device's.
+struct KeyHead {
+    S32 x0, y0, x1, y1;
+    const char *text; // English
+};
+int MenuBindings_Heads(const KeyHead **out);
 void MenuBindings_KeyName(int device, U32 code, char *out, size_t n);
 int MenuBindings_LegendPadFamily(); // whose buttons the legend names (OPTIONS_PADICONS.H); 0: keys

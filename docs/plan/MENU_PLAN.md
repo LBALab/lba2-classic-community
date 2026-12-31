@@ -1221,8 +1221,13 @@ other actions' keys each: No and Esc change nothing, Yes does what its answer sa
 the same the other way round undoes it. The answers fit in the six languages, but for those with a
 key's name in them, which slide in their row when they are too long, as in 1997.
 
-Not carried over, and so still held only by the prototype's self test: the pad-only walk, the column
-heads of Keys and buttons, and stepping More options' values past its first row.
+The pad-only walk goes from the hub to Keys and buttons and out again by the pad's own buttons, read
+as the game reads them. Every value of More options is stepped away and back, put to its default,
+and, a number, held to its ends; the renderer is left alone. `layout` holds the heads of Keys and
+buttons to their chips and rows.
+
+The legend's Clear takes a finger's tap and not the mouse's click: it does not ask, and the mouse puts
+the cursor on each row it crosses on the way down to it.
 
 The page tables and the config layout are plain data, so most of this needs no game data. The
 page tables and the menu's own table can be host tests if they name settings by `lba2.cfg` key
