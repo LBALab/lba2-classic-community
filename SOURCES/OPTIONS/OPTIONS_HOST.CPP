@@ -4,12 +4,12 @@
 // not know which one they run on.
 //
 // The menu is laid out on a canvas of its own size, drawn as large as the screen holds
-// (OPTIONS_CANVAS.H): the logical screen is that canvas, the physical one ModeDesiredX x
+// (UI_CANVAS.H): the logical screen is that canvas, the physical one ModeDesiredX x
 // ModeDesiredY.
 #include "OPTIONS_HOST.H"
 
 #include "OPTIONS_ANSWER.H"
-#include "OPTIONS_CANVAS.H"
+#include "../UI_CANVAS.H"
 #include "OPTIONS_STICK.H"
 
 #include "../CONSOLE/CONSOLE.H" /* Console_Open */
@@ -373,7 +373,7 @@ bool Host_RuleChoseWide() { return Canvas_Wide(); }
 // Host_Fullscreen and Host_DrawBackground read the game's settings: OPTIONS_UI.CPP answers them.
 
 // The prototype's picture modes, and its ways to scale, are the bench's: lba2cc has the one its
-// maintainer settled on there (OPTIONS_CANVAS.H).
+// maintainer settled on there (UI_CANVAS.H).
 void Host_SetPropScale(int mode) { (void)mode; }
 void Host_SetBackgroundRes(int mode) { (void)mode; }
 int Host_BackgroundRes() { return 1; }

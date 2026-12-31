@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The new menu grows with the screen (SOURCES/OPTIONS/OPTIONS_CANVAS.CPP): a 960x540 composition on
+# The new menu grows with the screen (SOURCES/UI_CANVAS.CPP): a 960x540 composition on
 # a screen 3:2 or wider, the 640x480 column on any other, as large as it fits.
 #
 #   1. The canvas the menu lays itself out on, at each size, and no page traces a problem.

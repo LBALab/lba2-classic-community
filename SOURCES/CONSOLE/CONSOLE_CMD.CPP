@@ -842,6 +842,14 @@ static void cmd_ui_dispatch(int argc, const char *argv[]) {
         Console_Print("ui holoplan %d -> %s", (int)island, argv[3]);
         return;
     }
+    if (argc == 3 && !strcmp(argv[1], "dialog")) {
+        /* No file: the dialogue as a script plays it, its pages turned by key. */
+        const S32 text_id = (S32)atoi(argv[2]);
+        Console_Close();
+        Dial(text_id, TRUE);
+        Console_Print("ui dialog %d", (int)text_id);
+        return;
+    }
     if (argc >= 4 && !strcmp(argv[1], "dialog")) {
         /* Dial(text, drawscene) opens a dialogue bubble + portrait for the
            given text-id in the currently-loaded dialogue bank.  Dial_Request-
@@ -1557,10 +1565,9 @@ static void cmd_distrib(int argc, const char *argv[]) {
 }
 
 static void cmd_listvideos(int argc, const char *argv[]) {
-    /* GetAcfName has no size limit; use a safe buffer for long names. */
     char buf[128];
     ResetAcfList();
-    while (GetAcfName(buf))
+    while (GetAcfName(buf, sizeof(buf)))
         Console_Print("  %s", buf);
 }
 
@@ -2023,6 +2030,7 @@ static void cmd_renderer(int argc, const char *argv[]) {
         return;
     }
     const S32 ok = Renderer_ApplyChoice(id);
+    ConfigFile_MarkRendererSetThisRun();
     Console_Print("Renderer: %s%s", GpuRenderer_BackendName(GpuRenderer_ActiveBackend()),
                   ok ? "" : " (the one asked for could not start)");
     if (!WriteConfigValue("Renderer", DisplayRenderer)) {
@@ -3018,7 +3026,7 @@ void Console_RegisterAll(void) {
                               "Without a path, writes state_<time>.json under shoot/. Diffing two "
                               "dumps from one session says what changed between two moments.");
     Console_RegisterCommandEx("ui", cmd_ui, "Open a UI modal and capture a screenshot",
-                              "ui {inventory|holomap|menu-options|menu-advanced|menu-camera|menu-main|menu-main-options|config|slideshow} <path> | ui config-pad | ui holoplan <island> <path> | ui video <name> <path> | ui {dialog|found-object} <id> <path> | ui pcx-message <pcx-idx> <text-id> [<path>] [big|full|normal] | ui askchoice [--press <key>] <question-id> <choice-id>...",
+                              "ui {inventory|holomap|menu-options|menu-advanced|menu-camera|menu-main|menu-main-options|config|slideshow} <path> | ui config-pad | ui holoplan <island> <path> | ui video <name> <path> | ui dialog <id> [<path>] | ui found-object <id> <path> | ui pcx-message <pcx-idx> <text-id> [<path>] [big|full|normal] | ui askchoice [--press <key>] <question-id> <choice-id>...",
                               "Composite verb for UI regression fixtures: opens a UI modal "
                               "with a deterministic auto-exit, writes the settled frame to <path> "
                               "via Control_ScreenshotTo (Log; under a GPU backend, Log composed "

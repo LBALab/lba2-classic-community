@@ -54,6 +54,7 @@ Host tests, no retail data, run in CI with the rest of the host tests:
 - `tests/atomic_write` requires a save that runs out of room part way to leave the save it was written over, and no other file.
 - `tests/save_thumbnail` pins the 160 by 120 capture at every supported width, after a wide mode overflowed the old scratch buffer.[^thumbnail]
 - `tests/SYSTEM/test_lz.cpp` pins the decoder with golden vectors that `scripts/save_probe_lz_selftest.py` mirrors for the offline tool.[^lz]
+- `tests/savegame/corpus/expected_predictions.json` pins the layout and the outcome the offline reader predicts for each committed save. It is a step of `linux.yml`'s build job rather than a host test, and says nothing about the engine's loader.[^corpus]
 
 Retail-gated, run locally or in the gated job, never in public CI:
 

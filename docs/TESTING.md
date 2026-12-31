@@ -73,7 +73,7 @@ directory contains targeted ASM-vs-CPP tests for those low-level cases.
 
 ### 4. Host tests — game data discovery (`tests/discovery`)
 
-`tests/discovery/test_res_discovery.cpp` exercises `ResolveGameDataDir` (`LBA2_GAME_DIR`, `--game-dir` stripping), parent-directory sibling discovery (retail folder or `CommonClassic` next to a fake `repo_clone` via `chdir`), game data in a folder of 247 characters, the deepest Windows makes, and embedded default `lba2.cfg` writing. These run on the host (no Docker, no 32-bit ASM). Configure with `-DLBA2_BUILD_TESTS=ON` and `-DLBA2_BUILD_ASM_EQUIV_TESTS=OFF` if you only need host tests (no `objcopy`; used by `make test` and PR host jobs).
+`tests/discovery/test_res_discovery.cpp` exercises `ResolveGameDataDir` (`LBA2_GAME_DIR`, `--game-dir` stripping), parent-directory sibling discovery (retail folder, or one with its data in `Common/`, next to a fake `repo_clone` via `chdir`), a release folder unpacked inside an install, game data in a folder of 247 characters, the deepest Windows makes, and embedded default `lba2.cfg` writing. These run on the host (no Docker, no 32-bit ASM). Configure with `-DLBA2_BUILD_TESTS=ON` and `-DLBA2_BUILD_ASM_EQUIV_TESTS=OFF` if you only need host tests (no `objcopy`; used by `make test` and PR host jobs).
 
 ### 5. Host tests — console (`tests/console`)
 
@@ -195,6 +195,8 @@ To run only the console suite: `ctest -R test_console_ --output-on-failure`.
 
 `tests/savegame/corpus/` holds the Layer-3 driver scripts (`run_harness.py`, `build_manifest.py`) that exercise the real `lba2cc --save-load-test` flag against a directory of `.lba` saves; requires retail game data so it runs locally only. See `tests/savegame/corpus/README.md`.
 
+`tests/savegame/corpus/expected_predictions.json` (issue #76) pins what the offline reader, `scripts/save_probe.py`, predicts for every bundled save, with no retail data. `linux.yml`'s `build` job compares them; it is not a CTest, so after a change to the probe or to the saves run the command in [the corpus README](../tests/savegame/corpus/README.md#pinned-predictions-runs-in-ci), which also says how to write the file again.
+
 ### 7. Host tests — user directories (`tests/user_dirs`)
 
 `tests/user_dirs/test_user_dirs.cpp` links [SOURCES/DIRECTORIES.CPP](../SOURCES/DIRECTORIES.CPP) and exercises `AddDirIfNot`, which every user-writable folder is made through: a nested path with a trailing separator, a second call on a folder already there, and a name taken by a file.
@@ -215,17 +217,25 @@ The camera is guarded in two places. CI runs `tests/camera/test_followcam_math.c
 | `followcam_hold` | the angle survives the hero turning underneath it |
 | `followcam_release` | letting go eases down instead of halting |
 | `followcam_tracking` | the camera orbits at the speed asked for |
+| `followcam_orbit_turning` | a held stick turns the camera at its own speed and its own way while the hero turns either way under it, with `cam_world_anchor` 0 and 1 |
+| `followcam_mouse` | a mouse orbit turns the camera by the pointer's travel and no more: a paused drag, a flick, a slow drag, a drag over a turning hero |
 | `followcam_recenter` | the classic camera drifts back while walking, not while standing |
 | `followcam_interrupt` | an interrupted gesture ends instead of resuming |
 | `followcam_obstruct` | with `cam_obstruct`, the tilt over a building is an extra that comes and goes with the building, the player's pitch is never rewritten, and the hero is never hidden or recentred |
+| `followcam_see_past` | with `cam_see_past`, a house between the camera and the hero leaves the view level and never hides him; a slope, or the house without `fix_near_scenery`, still tilts it |
+| `followcam_hidden` | where the tilt cannot show the hero, under a roof or a deck, the view never climbs to a top-down one: it comes back down, and turns behind him in steps if he stays hidden |
 | `followcam_ease` | with `cam_ease_ms`, the turn behind the hero takes the time the setting says at either update length and lands on its target; with `cam_target_ms`, the look-at point trails the hero, closes after he stops, and keeps its trail across the seam between two scenes |
 | `followcam_scene_carry` | with `cam_scene_carry`, the camera arrives behind the hero with the pitch left alone: the pan kept across an ordered change between two outdoor scenes, and sent home after a visit to a building |
-| `followcam_world_anchor` | with `cam_world_anchor`, the target holds still while the hero turns on the spot and while walking, an orbit still moves it, with `cam_hold_angle 0` it comes back behind him by the ground he walks (not during the grace, a turn on the spot, standing or backing up), and a holding shot gives back the world direction the camera had before it |
+| `followcam_hill` | with `cam_ground`, the view tilts up before a hill beside the camera fills the picture with black or hides the hero, on the frame alone, with or without `cam_obstruct`, and not at all in the open |
+| `followcam_world_anchor` | with `cam_world_anchor`, the target holds still while the hero turns on the spot and while walking, an orbit still moves it, with `cam_hold_angle 0` it comes back behind him by the ground he walks (not during the grace, a turn on the spot, standing or backing up), over more ground the higher `cam_world_return`, and a holding shot gives back the world direction the camera had before it |
 | `camzone_model` | the two shapes a camera zone comes in |
 | `camzone_skip` | with `cam_zone_skip`, a latching zone leaves a steering player's view alone under the Auto camera; forced zones and the classic camera are unaffected |
 | `camzone_hold` | both cameras leave an authored shot in the same place |
+| `camzone_under` | where the ground dips under the floor of a holding zone's box between two shots, the view stays on the shot, frame for frame the classic camera's; the player's own camera input takes it at once, and a place well under a box is handed back |
 | `camzone_return` | with `cam_zone_return` or `cam_zone_anchor` on, a shot's yaw and pitch come back on leaving its box, the player's own stay, and a latching shot holds its world angle |
 | `camzone_blend` | with `cam_shot_blend_ms`, the frame blends into a shot and out of it over the time the setting says, starting on the view on screen and ending on the camera's own, with the camera's own state as it is with the setting at 0; Center camera in the middle of one is still a cut |
+| `camzone_seam` | on a walk over the seam between two outdoor scenes, a shot that fires on the first step, a shot given back there and a blend already running all blend from the view on screen, at 7, 16 and 33 ms frames; a seam that fades and a door are still cuts |
+| `camzone_blend_hidden` | with `cam_obstruct`, a blend whose way is behind a cliff rises over it and meets both shots as they are, a swing as large with nothing in the way is drawn as it is without the setting, and a shot from below is met through level |
 | `camzone_height` | with `cam_zone_height`, a lent shot's eye stays off the ground: the demo's flat beach shot aims higher, a turn under the Emerald Moon shot tilts up over the hill, the harbour shot aimed far off is left alone, and only the frame changes |
 
 Most start from `CAM_PLAIN`, which is `settings_before cam_`: every Auto camera setting that switches on a later behaviour is set to the value that switches it off, and the fixture switches on what it measures. A new setting of that kind declares that value on its row in `FOLLOWCAM.CPP` (`SETTING_BEFORE`), and `make settings-before-check` refuses any settings row that says neither `SETTING_BEFORE(v)` nor `SETTING_BEFORE_NONE`. `CAM_PLAIN` leaves the Auto camera itself on: its value from before is on the `FollowCamera` key's row, which has no cvar, so only `settings_before` with no prefix reaches it.

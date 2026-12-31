@@ -4,7 +4,7 @@ Variables and locations that can be changed or exposed as options to improve gra
 
 ## Shipped options
 
-All but the exterior and interior views and the picture size are off by default, so they render exactly as before until switched on; those three are on, and `gfx_fov 0`, `gfx_iso_view 0` and `gfx_picture_size 0` give the earlier picture. Three of them have a row in the Options → Display submenu (see [MENU.md](MENU.md)); the exterior and interior views and the picture size are listed in More options (Graphics); interior render scaling is read once at startup and stays environment-only. All of them can also be set from the console or the config file.
+All but the exterior and interior views, the picture size and the UI scale are off by default, so they render exactly as before until switched on; those four are on, and `gfx_fov 0`, `gfx_iso_view 0`, `gfx_picture_size 0` and `gfx_ui_scale 0` give the earlier picture. Three of them have a row in the Options → Display submenu (see [MENU.md](MENU.md)); the exterior and interior views, the picture size and the UI scale are listed in More options (Graphics); interior render scaling is read once at startup and stays environment-only. All of them can also be set from the console or the config file.
 
 | Option | Menu row | Console | lba2.cfg | Environment | Values |
 |--------|----------|---------|----------|-------------|--------|
@@ -14,6 +14,7 @@ All but the exterior and interior views and the picture size are off by default,
 | Exterior view | (More options) | `gfx_fov` | `ExteriorFov` | (none) | 0 the fixed focal, 1 keep the 1997 vertical view |
 | Interior view | (More options) | `gfx_iso_view` | `InteriorView` | (none) | 0 the 1997 pixel scale, 1 keep the 1997 view, 2 the same in whole steps |
 | Picture size | (More options) | `gfx_picture_size` | `PictureSize` | (none) | 0 original size, 1 fit to screen |
+| UI scale | (More options) | `gfx_ui_scale` | `UiScale` | (none) | 0 original size, 1 grows with the screen |
 
 The GPU renderers ([RENDERER.md](RENDERER.md)) have two options of their own, at the GL backend's original defaults (bilinear on; native 1×, the no-op tier). The GPU has no horizontal-only filter, so its texture filtering is a key of its own.
 
@@ -24,9 +25,11 @@ The GPU renderers ([RENDERER.md](RENDERER.md)) have two options of their own, at
 
 **Texture filtering** smooths magnified texels on terrain, sea, and sky. The rasterizer works in palette indices, where averaging two entries is meaningless, so the blend is a precomputed table of the nearest palette index to each 25/50/75% RGB mix. Costs roughly 7% of frame time on terrain and 4% on a sea-heavy view at 1728x1080 with the 4-tap setting.
 
-**Dithered shading** applies an ordered dither to Gouraud shade rows, which softens the 16-step banding of the original palette ramps.
+**Dithered shading** softens the 16-step banding of the original palette ramps on textured Gouraud surfaces outdoors: the ground, buildings and rocks. Where the light lies between two shade rows, a 4x4 ordered dither gives each row its share of the pixels, so the mean is the light's. Where it lies on a row, as on all evenly lit ground (its corners' light is a whole number of rows), the picture is the same as with the setting off. The pattern is there on slopes of light only. Blending two rows with the texture filter's table is no substitute: the palette has a colour between two neighbouring rows for about a third of them, so most of the bands stay. The setting is the software renderer's (`GTEX_ShadeRow` in [LIB386/pol_work/POLYGTEX.CPP](../LIB386/pol_work/POLYGTEX.CPP)). The 1997 game's own dithered polygon types, which the GPU renderers draw too, do not depend on it. Covered by `tests/texfilter`.
 
-**Picture size** scales the 640x480 pictures shown with dialogue (the museum's cross-section of Twinsun, for one) and the slideshow's to the largest size that fits the frame, without distortion or cropping. At original size they stay a centred 640x480 box. It is apart from Movie size, which is the 1997 game's own setting and only covers movies.
+**Picture size** scales the 640x480 pictures shown with dialogue (the museum's cross-section of Twinsun, for one) and the slideshow's, and the logos at startup, to the largest size that fits the frame, without distortion or cropping. At original size they stay a centred 640x480 box. It is apart from Movie size, which is the 1997 game's own setting and only covers movies.
+
+**UI scale** draws the dialogue, the inventory, the behaviour menu and the holomap as large as the new menu is: twice its size at 1920x1080, 1.33 times at 1280x720. The letters keep the game's font, each of its pixels an exact square. A line holds fewer letters than it does unscaled, so a long text can take more pages. The objects in the inventory and Twinsen in the behaviour menu are 3D and drawn at the larger size, not enlarged from the small one. So are the holomap's globe, its arrows and Twinsen on it; its island maps are 640x480 pictures, enlarged. The text over a speaker's head is not scaled yet.
 
 **Present filter** chooses the filter that stretches the finished frame to the window. Nearest is the original output, and it is uneven whenever the window is not a whole multiple of the resolution: 1728x1080 on a 3840x2400 display is 20/9, so a source pixel is two output pixels wide in one place and three in the next. Linear removes that by blurring everything, the HUD and text included. Pixelart keeps the inside of each pixel sharp and blends only the seam between two of them.
 

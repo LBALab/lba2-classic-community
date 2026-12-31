@@ -154,6 +154,13 @@ extern S32 BodyDisplay_AlphaBeta(S32 x, S32 y, S32 z, S32 alpha, S32 beta,
 // Converts a freshly loaded body from little-endian to the CPU's order, in place
 extern void ObjectBodyFromLE(void *body, S32 size);
 
+// The bytes a polygon of a body takes, by the type its block is headed with
+extern S32 ObjectPolySize(U16 type);
+
+// While set, BodyDisplay cuts a polygon that reaches nearer than the near clip
+// instead of leaving it out (POLYGON/NEARCUT.H). For scenery only.
+extern S32 Obj_NearCut;
+
 // =============================================================================
 #ifdef __cplusplus
 }

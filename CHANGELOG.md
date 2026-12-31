@@ -12,6 +12,29 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Display & render
 
+- Outdoors, walls, roofs and ground close to the camera no longer go missing or
+  turn black: they are cut close to the eye and the rest is drawn. Something that
+  would then hide Twinsen, such as the banner over the race's start, is drawn
+  see-through. A retail fix, on by default (`fix_near_scenery`); with it off the
+  original's rule is back.
+- The Auto camera stays level when a house or a tree comes between it and
+  Twinsen: the scenery turns see-through instead of the view tilting over it.
+  Hills still tilt it (`cam_see_past`).
+- The Auto camera is steadier outdoors. It rises before a hill gets between it
+  and Twinsen, glides into a scripted shot when he walks into the next scene
+  instead of cutting, holds a shot where the ground dips below its zone, and
+  stops where the mouse stops. It also settles in a straight line after a walk,
+  and a loaded game starts from its normal tilt.
+
+- The dialogue, the inventory, the behaviour menu and the holomap grow with the
+  screen: twice their size at 1920x1080, 1.33 times at 1280x720. A long text can
+  take more pages. At 640x480 nothing changes. **More options**, `gfx_ui_scale 0`
+  in the console or `UiScale: 0` in `lba2.cfg` keeps the original size.
+
+- The logos at startup fill the screen's height as the dialogue pictures do.
+  `gfx_picture_size 0` keeps them at 640x480. A distributor's logo has its
+  background to the screen's edges, as Adeline's has.
+
 - The smallest resolution is 640x480, the original's. 320x200, 320x240, 400x300
   and 512x384, which only the console, `--resolution` and `lba2.cfg` offered,
   are gone: menus did not fit them and the game could crash. A smaller size in
@@ -305,6 +328,9 @@ camera trace, a recording and a video
 
 Thanks to EPmager for play-testing the Auto camera and finding the 900 ms glide
 into and out of scripted shots.
+
+Thanks to P-h-r-e-a-k for the work on the Auto camera's movement: hills, scripted
+shots, the mouse, and how it comes to rest.
 
 Thanks to P-h-r-e-a-k for finding and fixing the clock catching up on the time
 the game spent in the background, with its host test and the measurements on a
