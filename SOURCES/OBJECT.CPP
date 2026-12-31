@@ -6179,7 +6179,7 @@ void AffScene(S32 flagflip) {
        enqueues (GpuRenderer_ClearFBO is called by RefreshGrille). */
     GpuRenderer_BeginFrame();
 
-    S32 n, c, cmpt;
+    S32 n;
     S32 dx, dy;
     T_OBJET *ptrobj;
     T_EXTRA *ptrextra;
@@ -6738,6 +6738,7 @@ startaffscene:
     /*------------------------------------------------------------------------*/
     // special incrust disp
 
+    Canvas_BeginPlay(); // they are drawn anew
     ptrdisp = ListIncrustDisp;
     for (n = 0; n < MAX_INCRUST_DISP; n++, ptrdisp++) {
         if (ptrdisp->Num == -1)
@@ -6807,6 +6808,9 @@ startaffscene:
         }
 
         UnsetClip();
+
+        if (DrawIncrustScaled(ptrdisp, num))
+            continue;
 
         switch (ptrdisp->Type & 0xFF) {
         case INCRUST_NUM:
@@ -6937,15 +6941,7 @@ startaffscene:
             break;
 
         case INCRUST_CMPT:
-            // pas de gestion pendant un message
-            if (!FlagAnimWhoSpeak) {
-                cmpt = ptrdisp->TimerEnd - TimerRefHR;
-                c = BoundRegleTrois(ptrdisp->Info, ptrdisp->Num, 1000 * 2, cmpt - 1000);
-                ptrdisp->Y = (S16)c;
-            } else
-                c = ptrdisp->Y;
-
-            strcpy(string, Itoa(c));
+            strcpy(string, Itoa(IncrustCount(ptrdisp)));
             dx = SizeFont(string);
             dy = 48;
 
@@ -7086,8 +7082,15 @@ startaffscene:
         MemoClipWindow();
         UnsetClipWindow();
 
-        AffGraph(0, x, 11, HQR_Get(HQRPtrSprite, num));
-        BoxStaticAdd(ScreenXMin, ScreenYMin, ScreenXMax, ScreenYMax);
+#ifndef DEMO
+        if (Canvas_ScalesUi())
+            DrawHudGraph(x - (S32)ModeDesiredX + UiRoom_W(), 11, num);
+        else
+#endif
+        {
+            AffGraph(0, x, 11, HQR_Get(HQRPtrSprite, num));
+            BoxStaticAdd(ScreenXMin, ScreenYMin, ScreenXMax, ScreenYMax);
+        }
 
 #ifdef DEMO
         num = 16;

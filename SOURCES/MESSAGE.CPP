@@ -1819,6 +1819,13 @@ void TestAndDrawRadio(void) {
             return;
         }
 
+        if (!FlagDisplayText AND Canvas_ScalesUi()) {
+            S32 x = 0, y = ClipWindowYMin;
+            Canvas_FromScreen(&x, &y);
+            DrawHudGraph(mindx + UiRoom_W() - 1, mindy + y, sprite);
+            return;
+        }
+
         if (FlagDisplayText) {
             // affiché en haut à droite de la fenetre de dialogue
             mindx += Dial_X1;
@@ -1843,7 +1850,7 @@ void TestAndDrawRadio(void) {
 //      Prepare le Screen avec boite message shade et cadre et bulle
 void NewInitDialWindow() {
     if (!(Dial_OverInventory AND Dial_Scaled))
-        Canvas_BeginFrame(); // nothing of a dialogue before it is left
+        Canvas_BeginWindow(); // nothing of a dialogue before it is left
 
     //----- Cadre et Shade
     if (FlagMessageShade AND Dial_Scaled) {
@@ -1858,7 +1865,7 @@ void NewInitDialWindow() {
 
     //----- Pour Big Message surtout et bulle a cheval sur texte
     if (Bulle)
-        DrawBulle(NumObjDial);
+        DrawBulle(NumObjDial, Dial_Y0);
 
     //----- incrust vignette Radio
     TestAndDrawRadio();

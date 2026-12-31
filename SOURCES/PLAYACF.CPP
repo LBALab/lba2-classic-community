@@ -41,6 +41,7 @@ int VideoLogIsEnabled(void) {
 #include <SVGA/DIRTYBOX.H>
 #include <GPU/GPURENDERER.H> /* GpuRenderer_ClearFBO: the video's black over a black target */
 #include "RENDER_SWITCH.H"   /* Renderer_OweRedraw: the scene drawn whole after it */
+#include "UI_CANVAS.H"       /* Canvas_BeginPlay */
 #include <SVGA/SCREEN.H>
 #include <SVGA/VIDEO.H>
 #include <SYSTEM/KEYBOARD_KEYS.H>
@@ -499,6 +500,7 @@ S32 PlayAcf(const char *name) {
         SetBlackPal();
         BoxReset();
         Cls();
+        Canvas_BeginPlay(); // what was shown over the scene goes with it
         BoxUpdate();
         InitWaitNoKey();
         InitWaitNoInput(I_JOY | I_FIRE | I_MENUS);

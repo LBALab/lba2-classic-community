@@ -42,6 +42,7 @@
 #include "UI_CANVAS.H"           /* Canvas_BeginFrame */
 #include "UI_LAYOUT.H"           /* UI_CENTER_X, UI_VCENTER_OFS */
 #include "VIDEO_FIT.H"           /* Video_ComputePictureRect: where EffectPcx's picture goes */
+#include "OPTIONS/OPTIONS_UI.H"  /* Ui_RowBackground */
 #include "OPTIONS/OPTIONS_RUN.H" /* the new menu: Options_Run, Options_RunMore */
 #include "SAVELIST.H"
 
@@ -2449,6 +2450,66 @@ S32 GameMenu_PreviewVolume(S32 type) {
 
 /*──────────────────────────────────────────────────────────────────────────*/
 
+/* The text of a row wider than it swings while it is under the cursor: how far
+   it is, a step on. */
+static S32 SwingChoice(S32 dx) {
+    if (WayChoice == -1)
+        DeltaChoice -= GetDeltaMove(&MoveChoice);
+    else
+        DeltaChoice += GetDeltaMove(&MoveChoice);
+
+    if (DeltaChoice < LargeurMenu - dx - 8) {
+        DeltaChoice = LargeurMenu - dx - 8;
+        WayChoice = 1; // Right
+    }
+    if (DeltaChoice > 8) {
+        DeltaChoice = 8;
+        WayChoice = -1; // Left
+    }
+    return DeltaChoice;
+}
+
+/* A question's choices grow with the screen (UiScale), as the question does; the
+   1997 menu's own pages do not. */
+S32 GameMenu_Scaled(const U16 *ptrmenu) {
+    return ptrmenu == GameChoiceMenu AND Canvas_ScalesUi();
+}
+
+/* DrawOneChoice's row, plain, x and y in the canvas. */
+static void DrawScaledChoice(S32 x, S32 y, S32 num, S32 select) {
+    const S32 x0 = x - LargeurMenu / 2, y0 = y - HAUTEUR_STANDARD / 2;
+    const S32 x1 = x + LargeurMenu / 2, y1 = y + HAUTEUR_STANDARD / 2;
+    S32 sx0 = x0, sy0 = y0, sx1 = x1, sy1 = y1;
+    const CanvasClip clip;
+    char string[256];
+    S32 dx, left;
+
+    UiRoom_ToScreen(&sx0, &sy0, &sx1, &sy1);
+    Canvas_Sink(x0, y0, x1, y1); // what it was, and what of the speech bubble it covers
+    {
+        const ScreenClip onScreen;
+        CopyBlock(sx0, sy0, sx1, sy1, Screen, sx0, sy0, Log);
+    }
+
+    if (select)
+        DoTextureAnimation();
+    Ui_RowBackground(x0, y0, x1, y1, select ? FILL_CURSOR : FILL_SHADE);
+
+    ColorFont(CoulTextMenu);
+    BuildCustomMenuText(num, string);
+    dx = SizeFont(string);
+    if (dx <= LargeurMenu)
+        left = x - dx / 2;
+    else
+        left = x0 + (select ? SwingChoice(dx) : 8);
+    for (Ink ink(x0 + 1, y0, x1 - 1, y1); ink.Pass();) {
+        const CanvasClip inside;
+        ClipXMin = x0 + 1, ClipYMin = y0, ClipXMax = x1 - 1, ClipYMax = y1;
+        Font(left, y - 18, string);
+    }
+    BoxStaticAdd(sx0, sy0, sx1, sy1);
+}
+
 void DrawOneChoice(S32 x, S32 y, S32 type, S32 num, S32 select) {
     S32 x2, x0, y0, x1, y1;
     S32 dx;
@@ -2546,20 +2607,7 @@ void DrawOneChoice(S32 x, S32 y, S32 type, S32 num, S32 select) {
         if (!select)
             Font(x0 + 8, y - 18, string); // To the Left
         else {                            //     Shake Baby, shake...
-            if (WayChoice == -1)
-                DeltaChoice -= GetDeltaMove(&MoveChoice);
-            else
-                DeltaChoice += GetDeltaMove(&MoveChoice);
-
-            if (DeltaChoice < LargeurMenu - dx - 8) {
-                DeltaChoice = LargeurMenu - dx - 8;
-                WayChoice = 1; // Right
-            }
-            if (DeltaChoice > 8) {
-                DeltaChoice = 8;
-                WayChoice = -1; // Left
-            }
-            Font(x0 + DeltaChoice, y - 18, string);
+            Font(x0 + SwingChoice(dx), y - 18, string);
         }
     } else
         Font(x - SizeFont(string) / 2, y - 18, string);
@@ -2575,6 +2623,7 @@ void DrawOneChoice(S32 x, S32 y, S32 type, S32 num, S32 select) {
 /*──────────────────────────────────────────────────────────────────────────*/
 
 void DrawGameMenu(U16 *ptrmenu, S32 justone) {
+    const S32 scaled = GameMenu_Scaled(ptrmenu);
     S32 n, y;
     S32 nb;
     S32 selected, type, num;
@@ -2599,7 +2648,7 @@ void DrawGameMenu(U16 *ptrmenu, S32 justone) {
         // y==0 user). Float with the canvas so the choices track the rest of
         // the UI on a taller framebuffer instead of staying stranded at the top
         // edge while the question bubble (MyDial) bottom-anchors. No-op at 480.
-        y = HAUTEUR_STANDARD / 2 + 10 + UI_VCENTER_OFS;
+        y = HAUTEUR_STANDARD / 2 + 10 + (scaled ? UiCanvasOriginY(UiRoom_H()) : UI_VCENTER_OFS);
     } else // centre sur y
     {
         // The table y-centre is authored on the 480-tall canvas; float it to
@@ -2627,7 +2676,10 @@ void DrawGameMenu(U16 *ptrmenu, S32 justone) {
         if (n == s_menuMarkRow)
             sel |= 2;
 
-        if (justone) {
+        if (scaled) {
+            if (sel OR !justone)
+                DrawScaledChoice(UiRoom_W() / 2, y, num, sel);
+        } else if (justone) {
             // Per-frame redraw animates the plasma. Refresh the cursor row and,
             // when set, the green marker row, so the marker persists and animates
             // between full redraws instead of being drawn once and cleared.
@@ -5247,6 +5299,7 @@ void AskChoice_RequestDrive(U32 pickScancode, U32 pressScancode) {
 }
 
 void GameAskChoice(S32 nummess) {
+    const UiScaleHold sameScale;
     S32 n;
 
     GameChoiceMenu[0] = 0;
@@ -6177,6 +6230,7 @@ void EffectPcx(U8 numpcx, U8 *screen, U8 effect, U8 flagbcl) {
     GpuRenderer_ClearFBO();
 
     BoxReset(); // pour virer les boites de la scene
+    Canvas_BeginPlay();
 
     // charge palette qui se trouve derriere dans le .HQR
     GetResPath(tmpFilePath, ADELINE_MAX_PATH, SCREEN_HQR_NAME);

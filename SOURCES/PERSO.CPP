@@ -219,6 +219,7 @@ void CheckSavePcx() {
 
         BackupScreen(FALSE);
         CopyScreen(Log, Screen);
+        Canvas_PutInto(Screen); // painted over the frame, so not in Log
 
         GetNumPcxSave();
 
@@ -426,10 +427,16 @@ void GamePaused(U32 flags) {
     }
 
     if (flags & PAUSE_MESSAGE) {
-        ColorFont(LBAWHITE);
-        Font(5, ClipWindowYMax - 33, "Pause");
+        if (Canvas_ScalesUi()) {
+            S32 x = 0, y = ClipWindowYMax + 1;
+            Canvas_FromScreen(&x, &y);
+            DrawHudText(5, y - 1 - 33, "Pause", LBAWHITE, -1);
+        } else {
+            ColorFont(LBAWHITE);
+            Font(5, ClipWindowYMax - 33, "Pause");
 
-        BoxMovingAdd(5, ClipWindowYMax - 33, 100, ClipWindowYMax);
+            BoxMovingAdd(5, ClipWindowYMax - 33, 100, ClipWindowYMax);
+        }
         BoxBlit();
     }
 

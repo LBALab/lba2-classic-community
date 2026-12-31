@@ -182,7 +182,7 @@ Set with `varname value`, read with `get varname`. A bare `varname` prints a num
 | **gfx_fov** | bool | Exterior view: 0 the fixed focal (a taller frame shows more world), 1 keep the 1997 vertical view (detail grows with the height). Sets the projection again in an exterior. Listed in More options (Graphics). See [GFX_OPTIONS.md](GFX_OPTIONS.md). |
 | **gfx_iso_view** | int | Interior view: 0 the 1997 pixel scale (a taller frame shows more room), 1 keep the 1997 view (the room grows with the height), 2 the same in whole steps (default 1). Not under `GpuScene`. Redraws the room in an interior. Listed in More options (Graphics). See [GFX_OPTIONS.md](GFX_OPTIONS.md). |
 | **gfx_picture_size** | int | Size of the pictures shown with dialogue and the logos at startup: 0 original size (640x480, centred), 1 fit to screen (default). Takes effect at the next picture. Listed in More options (Graphics). See [GFX_OPTIONS.md](GFX_OPTIONS.md). |
-| **gfx_ui_scale** | int | Size of the dialogue, the inventory, the behaviour menu and the holomap: 0 original size, 1 grows with the screen (default). Takes effect when one next opens. Listed in More options (Graphics). See [GFX_OPTIONS.md](GFX_OPTIONS.md). |
+| **gfx_ui_scale** | int | Size of the dialogue and its choices, the inventory, the behaviour menu, the holomap and what play shows over the scene: 0 original size, 1 grows with the screen (default). Takes effect when one next opens; over the scene, at once. Listed in More options (Graphics). See [GFX_OPTIONS.md](GFX_OPTIONS.md). |
 
 ## Layout
 
