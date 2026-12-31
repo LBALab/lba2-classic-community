@@ -8,6 +8,7 @@ scenes and runs an edited one in the engine.
 import contextlib
 import io
 from pathlib import Path
+import re
 import struct
 import sys
 import tempfile
@@ -47,23 +48,25 @@ OTHER_LIFE = bytes([
 PATCHES = [(4, 0, TRACK, 7), (1, 0, LIFE, 0), (2, 1, TRACK, 5)]
 
 
-def record(scripts, patches, checksum=1234):
-    """A scene (LoadScene, DISKFUNC.CPP) with one zone and two points. scripts is a
-    (Track, Life) for each object, patches (size, object, Track or Life, offset in it)."""
+def record(scripts, patches, checksum=1234, flags=(0, ANIM_3DS), zones=(b"Z" * 60,)):
+    """A scene (LoadScene, DISKFUNC.CPP) with two points. scripts is a (Track, Life) for each
+    object, patches (size, object, Track or Life, offset in it), flags those of the even
+    objects and of the odd ones. The hero has the sheets 0 to 13 in RESS.HQR, object 1 has 14."""
     out, starts = bytearray(range(62)), {}
     for obj, pair in enumerate(scripts):
         if obj == 1:
             out += struct.pack("<H", len(scripts))
         if obj:
-            # Odd objects are 3DS animations, whose fields are 6 bytes longer.
-            out += struct.pack("<I", ANIM_3DS if obj % 2 else 0) + bytes([obj]) * (40 if obj % 2 else 34)
+            # The fields of a 3DS animation are 6 bytes longer.
+            out += struct.pack("<Ih", flags[obj % 2], 13 + obj)
+            out += bytes([obj]) * (38 if flags[obj % 2] & ANIM_3DS else 32)
         for kind, script in enumerate(pair):
             out += struct.pack("<H", len(script))
             starts[obj, kind] = len(out)
             out += script
     if len(scripts) == 1:
         out += struct.pack("<H", 1)
-    out += struct.pack("<I", checksum) + struct.pack("<H", 1) + b"Z" * 60 + struct.pack("<H", 2) + b"P" * 24
+    out += struct.pack("<IH", checksum, len(zones)) + b"".join(zones) + struct.pack("<H", 2) + b"P" * 24
     out += struct.pack("<I", len(patches))
     for size, obj, kind, at in patches:
         out += struct.pack("<hh", size, starts[obj, kind] + at)
@@ -88,8 +91,8 @@ def archive(*scenes, packed=()):
     return struct.pack(f"<{len(table) + 2}I", *table, 0, first + len(body)) + body
 
 
-def text_of(scene):
-    lines, errors = disasm.cube_listing(0, scene)
+def text_of(scene, numbers=False):
+    lines, errors = disasm.cube_listing(0, scene, numbers)
     assert not errors, errors
     return "\n".join(lines)
 
@@ -109,7 +112,7 @@ class SceneAsm(unittest.TestCase):
 
     def test_an_edit_moves_all_that_hangs_on_it(self):
         lines = text_of(SCENE).splitlines()
-        for old, new in (("ANIM anim=1", "SPEED speed=-3"), ("MESSAGE text=7", "MESSAGE_OBJ obj=0 text=9")):
+        for old, new in (("ANIM anim=GEN_ANIM_MARCHE", "SPEED speed=-3"), ("MESSAGE text=7", "MESSAGE_OBJ obj=0 text=9")):
             at, = [i for i, line in enumerate(lines) if line.endswith(old)]
             lines.insert(at, new)  # with no offset in front, as a person writes it
         # Three bytes more in the hero's Track, four in the other's Life.
@@ -132,6 +135,67 @@ class SceneAsm(unittest.TestCase):
         with self.assertRaisesRegex(scene_asm.AsmError,
                                     r"^cube 0's own listing:\d+: there is no label L_0011 in object 0's track$"):
             scene_asm.assemble(text.replace("L_0011", "L_0012"), "t", 0, SCENE)
+
+    def test_names(self):
+        """The engine's names come from its headers, and the listing has them where it can."""
+        named = """== object 0
+-- track
+ANIM anim=GEN_ANIM_MARCHE
+END
+-- life
+IF VAR_GAME(FLAG_CHAPTER) == 2 else L
+SET_VAR_GAME var=FLAG_CLOVER value=2
+IF USE_INVENTORY(FLAG_MECA_PINGOUIN) == 1 else L
+IF ANIM == GEN_ANIM_MARCHE else L
+IF ANIM_OBJ(1) == GEN_ANIM_SAUTE else L
+IF COMPORTEMENT_HERO == C_DISCRET else L
+COMPORTEMENT_HERO comportement=C_NORMAL
+BODY body=GEN_BODY_TUNIQUE
+L:
+SET_DIR_OBJ obj=1 move=NO_MOVE
+END
+"""
+        numbers = named
+        headers = "".join((ROOT / "SOURCES" / f).read_text("latin-1") for f in ("DEFINES.H", "COMMON.H"))
+        for name in ("FLAG_CHAPTER", "FLAG_CLOVER", "FLAG_MECA_PINGOUIN", "GEN_ANIM_MARCHE", "GEN_ANIM_SAUTE",
+                     "C_DISCRET", "C_NORMAL", "GEN_BODY_TUNIQUE", "NO_MOVE"):
+            value, = re.findall(rf"^#define\s+{name}\s+(\d+)", headers, re.M)
+            numbers = re.sub(rf"\b{name}\b", value, numbers)
+        empty = record([(b"\0", b"\0")] * 2, [])
+        scene = scene_asm.assemble(numbers, "t", 0, empty)
+        self.assertEqual(scene_asm.assemble(named, "t", 0, empty), scene)
+
+        def plain(text):
+            """A listing without its offsets and with L for its one label."""
+            return re.sub(r"L_\d+", "L", re.sub(r"(?m)^ *\d+  |  track .*bytes$|^; .*\n\n", "", text))
+
+        self.assertEqual(plain(text_of(scene)).split("\n== object 1")[0], named)
+        self.assertEqual(plain(text_of(scene, numbers=True)).split("\n== object 1")[0], numbers)
+
+    def test_names_of_the_text(self):
+        named = """
+GUARD = 1        ; the one at the gate
+Hello = 7
+FAST = -300
+opened = 3
+== object 0
+-- track
+SPEED speed=FAST
+GOTO_POINT point=GUARD
+END
+-- life
+IF COL_OBJ(GUARD) == GUARD else L
+L:
+IF VAR_CUBE(opened) == 0 else L
+MESSAGE_OBJ obj=GUARD text=Hello
+SET_DIR move=FOLLOW info3=GUARD
+END
+"""
+        numbers = re.sub(r"^\w+ = .*\n", "", named, flags=re.M)
+        for name, value in (("GUARD", 1), ("Hello", 7), ("FAST", -300), ("opened", 3)):
+            numbers = re.sub(rf"\b{name}\b", str(value), numbers)
+        empty = record([(b"\0", b"\0")] * 2, [])
+        self.assertEqual(scene_asm.assemble(named, "t", 0, empty), scene_asm.assemble(numbers, "t", 0, empty))
 
     def test_every_opcode_comes_back(self):
         """Also those no retail script has. Operands are all different and, where the
@@ -183,10 +247,11 @@ class SceneAsm(unittest.TestCase):
             script.append(0)
             pair = (bytes(script), b"\0") if kind == TRACK else (b"\0", bytes(script))
             scene = record([pair], [])
-            text = text_of(scene)
-            self.assertNotIn("?", text)
-            _, _, *got = disasm.scripts_of(scene_asm.assemble(text, "t", 0, scene))[0]
-            self.assertEqual(tuple(got), pair)
+            for numbers in (True, False):
+                text = text_of(scene, numbers)
+                self.assertNotIn("?", text)
+                _, _, *got = disasm.scripts_of(scene_asm.assemble(text, "t", 0, scene))[0]
+                self.assertEqual(tuple(got), pair)
 
     def test_a_case_has_the_width_of_the_last_switch(self):
         """One slot, not a stack: after a nested SWITCH the outer CASEs take its width."""
@@ -216,20 +281,27 @@ class SceneAsm(unittest.TestCase):
                 ("ANIM body=1", "ANIM takes anim= here, not 'body=1'"),
                 ("ANIM anim=1 2", "ANIM: '2' is left over"),
                 ("BODY body=256", "BODY: body is 0 to 255, not 256"),
+                ("BODY body=TUNIC", "BODY: there is no body TUNIC"),
+                ("ANIM anim=FLAG_CHAPTER", "ANIM: there is no anim FLAG_CHAPTER"),
+                ("FLAG_CHAPTER = 1", "FLAG_CHAPTER is a name for something already"),
+                ("GUARD = 1\nGUARD = 1", "GUARD is a name for something already"),
                 ("ANGLE beta=-32769", "ANGLE: beta is -32768 to 32767, not -32769"),
                 ("GOTO to 12", "GOTO takes `to` and a label here, not 'to 12'"),
                 ("GOTO to -1", "GOTO has to jump to a label"),
                 ("GOTO to There", "there is no label There in object 0's track"),
                 ('PLAY_ACF name="A', "PLAY_ACF takes name=\"...\" here, not 'name=\"'"),
                 ("== here", "'== here' is neither a label nor an instruction")):
-            self.assertEqual(errors(track=track), [f"t.txt:3: {want}"])
+            self.assertEqual(errors(track=track), [f"t.txt:{3 + track.count(chr(10))}: {want}"])
         for life, want in (
                 ("IF COL else L", "IF takes a comparison such as == 1 here, not 'else L'"),
                 ("IF COLL == 1 else L", "COLL is not a condition"),
                 ("IF COL(1) == 1 else L", "COL takes nothing in brackets"),
                 ("IF COL_OBJ == 1 else L", "COL_OBJ takes its obj: COL_OBJ(0)"),
+                ("IF COL_OBJ(GUARD) == 1 else L", "IF: there is no obj GUARD"),
+                ("IF COL == GUARD else L", "IF: there is no COL GUARD"),
                 ("IF COL == 128 else L", "IF: COL is -128 to 127, not 128"),
                 ("CASE next L == 1", "CASE before any SWITCH"),
+                ("SET_VAR_GAME var=FLAG_INV_FEWER value=1", "SET_VAR_GAME: there is no var FLAG_INV_FEWER"),
                 ("SET_DIR move=RUN", "SET_DIR: there is no move RUN"),
                 ("SET_DIR move=FOLLOW", "SET_DIR takes info3= here, not the end of the line"),
                 ("SET_TRACK_OBJ obj=3 track L", "cube 0 has no object 3")):

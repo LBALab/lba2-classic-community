@@ -3,6 +3,7 @@
 #
 #   1. scene_asm.py --check: every scene of this data's SCENE.HQR, through the disassembler's
 #      text and back, is the same bytes, also read back out of an archive written anew.
+#      scene_lint.py gets through all of them as well.
 #   2. The opening scene, edited: Twinsen's Track walks on to a second point, and Zoe's Life
 #      says one more line and sets a cube variable. Both scripts get longer, so the rest of
 #      them, the jumps, what other scripts hand to them, and the scenes behind this one in the
@@ -27,6 +28,7 @@ trap 'rm -rf "$tmp"; _lib_cleanup' EXIT
 # --- 1. text and back --------------------------------------------------------------------------
 python3 "$REPO/scripts/dev/scene_asm.py" "$scenes" --check >"$tmp/check.out" 2>&1 ||
     fail "the round trip: $(grep -m3 FAIL "$tmp/check.out" || tail -2 "$tmp/check.out")"
+python3 "$REPO/scripts/dev/scene_lint.py" "$scenes" >"$tmp/lint.out" 2>&1 || fail "the lint: $(tail -2 "$tmp/lint.out")"
 
 # --- 2. the edit -------------------------------------------------------------------------------
 # A second install, of links (copies on Windows, as in test_profile_bind.sh), with its own scenes.
@@ -39,9 +41,9 @@ done
 cp "$scenes" "$install/SCENE.HQR"
 
 # In the retail scene Twinsen walks from point 2 to point 0 (4224, 3296); point 1 is (6016, 3424).
-python3 "$REPO/scripts/dev/scene_disasm.py" "$scenes" --cube 0 | tr -d '\r' | awk '{ print }
+python3 "$REPO/scripts/dev/scene_disasm.py" "$scenes" --cube 0 | tr -d '\r' | awk 'NR == 1 { print "GARDEN = 1" } { print }
     $1 == "==" { obj = $3 }
-    obj == 0 && /GOTO_POINT point=0$/ { print "GOTO_POINT point=1" }
+    obj == 0 && /GOTO_POINT point=0$/ { print "GOTO_POINT point=GARDEN" }
     obj == 4 && /MESSAGE text=0$/ { print "MESSAGE text=100"; print "SET_VAR_CUBE var=70 value=77" }' >"$tmp/cube0.txt"
 [ "$(grep -cE '^(GOTO|MESSAGE|SET)' "$tmp/cube0.txt")" = 3 ] || skip "this data's opening scene is another one"
 
@@ -65,6 +67,7 @@ play kept 5 --load "$before"
 
 python3 "$REPO/scripts/dev/scene_asm.py" "$scenes" --cube 0 "$tmp/cube0.txt" -o "$install/SCENE.HQR" >"$tmp/asm.out" 2>&1 ||
     fail "the edit does not assemble: $(head -3 "$tmp/asm.out")"
+grep -q warning "$tmp/asm.out" && fail "a warning for a sound edit: $(grep -m1 warning "$tmp/asm.out")"
 play edited 700
 got="$(opening edited)"
 [ "$got" = "x=5 var70=77 met=1" ] || fail "the edited opening: got '$got', want 'x=5 var70=77 met=1'"
@@ -75,4 +78,4 @@ play afresh 5 --load "$before"
 got="$(jget "$tmp/kept.json" "d['hero']['x']") $(jget "$tmp/afresh.json" "d['hero']['x']")"
 [ "${got% *}" -lt 7000 ] && [ "${got#* }" = 7856 ] || fail "the old save: Twinsen at x '$got', in the scene as it was and in the edited one"
 
-pass "$(tail -1 "$tmp/check.out" | tr -d '\r'); $(tr -d '\r' <"$tmp/asm.out")"
+pass "$(tail -1 "$tmp/check.out" | tr -d '\r'); $(tail -1 "$tmp/lint.out" | tr -d '\r'); $(tr -d '\r' <"$tmp/asm.out")"

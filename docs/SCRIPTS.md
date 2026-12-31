@@ -11,7 +11,8 @@ ship. This page describes the compiled form, read off the interpreter.
 [`scripts/dev/scene_disasm.py`](../scripts/dev/scene_disasm.py) turns it into
 text and [`scripts/dev/scene_asm.py`](../scripts/dev/scene_asm.py) turns the text
 back into a `SCENE.HQR` the game runs; see [Editing a script](#editing-a-script).
-They are Phases 0 to 3 of
+[`scripts/dev/scene_lint.py`](../scripts/dev/scene_lint.py) looks for mistakes in the
+scripts; see [Warnings](#warnings). They are Phases 0 to 3 and part of Phase 4 of
 [#181](https://github.com/LBALab/lba2-classic-community/issues/181).
 
 ```sh
@@ -22,6 +23,7 @@ scripts/dev/scene_disasm.py <data>/SCENE.HQR --sweep              # what --check
 scripts/dev/scene_disasm.py --table                               # the tables below
 scripts/dev/scene_asm.py <data>/SCENE.HQR --cube 0 cube0.txt -o NEW.HQR
 scripts/dev/scene_asm.py <data>/SCENE.HQR --check                 # every scene to text and back
+scripts/dev/scene_lint.py <data>/SCENE.HQR                        # what looks wrong in all of them
 ```
 
 `--game lba1` reads LBA1's scenes instead; see [LBA1](#lba1).
@@ -132,13 +134,15 @@ Then run the game with the new file as `SCENE.HQR` in a copy of the game data. T
 text is the disassembler's listing:
 
 ```
+GARDEN = 1
+
 == object 0  track 44 bytes  life 366 bytes
 -- track
 L_0027:
      27  LABEL label=1
-     29  ANIM anim=1
+     29  ANIM anim=GEN_ANIM_MARCHE
      32  GOTO_POINT point=0
-         GOTO_POINT point=1
+         GOTO_POINT point=GARDEN
 ```
 
 - One instruction to a line, its operands in the order and form the listing has
@@ -150,12 +154,13 @@ L_0027:
   `SET_COMPORTEMENT_OBJ` name one in the Track or Life they hand over to.
   `LABEL label=1` is something else: the number `LF_L_TRACK` reads back, which a
   Track may use twice.
+- An operand is a number or a [name](#names) for one.
 - A script left out of the text stays as the scene has it and still follows the
   labels of the ones that are there, so `== object 0`, `-- track` and the
   instructions make a whole file. It is an error to leave out a label that another
   script names.
 - What is wrong is reported with its line, all of it at once, and no file is
-  written.
+  written. What only looks wrong is a [warning](#warnings), and the file is.
 
 The assembler moves what hangs on the scripts: jumps, the offsets handed between
 scripts, the lengths, the patches, and entry 0 when the scene is now the largest.
@@ -173,6 +178,60 @@ keep their bytes.
   317 and 20,447 (the whole scene).
 - Objects, zones and points cannot be added or changed, and LBA1's scenes can only
   be read.
+
+### Names
+
+The listing has the engine's name where a number has one, and the assembler takes
+either. The tools read the names from `SOURCES/COMMON.H` and `SOURCES/DEFINES.H` each
+time they run, so a new `#define` there is a name here.
+
+| Names | Stand for |
+|---|---|
+| `FLAG_*` | game variables, of which 0 to 39 are the inventory's slots and the weapons in it: `VAR_GAME(FLAG_CHAPTER)`, `FOUND_OBJECT item=FLAG_GAZOGEM` |
+| `C_*` | the hero's behaviours: `COMPORTEMENT_HERO comportement=C_NORMAL` |
+| `GEN_ANIM_*` | the animations most objects have |
+| `GEN_BODY_*`, `NO_BODY` | the hero's bodies. The listing leaves another object's as numbers, which mean something else in each sheet |
+| `MOVE_*`, without the prefix, and `NO_MOVE` | what `SET_DIR` sets: `move=FOLLOW` |
+
+Where the headers have two names for a number, the listing has the first one. Magic
+levels, samples, points, zones, texts and most game variables have no name there.
+`--numbers` gives the listing without names, which assembles to the same bytes.
+
+A text has names of its own as well. A line `GARDEN = 1` makes one, for any operand
+below it: `point=GARDEN`, `COL_OBJ(GUARD) == GUARD`, `text=HELLO`. It has to be a
+new word: neither a name in the text already nor one of the engine's above.
+
+### Warnings
+
+`scene_asm.py` warns of what an edit adds to a scene that looks like a mistake, and
+writes the file all the same:
+
+```
+cube0.txt:21: warning: GOTO_POINT: there is no track point 12, the scene has 0 to 7
+```
+
+`scene_lint.py` gives the same warnings for the scenes as they are, one or all of
+them. It warns of
+
+- a number of something that is not there: an object, track point, cube variable,
+  inventory slot or Track label, a zone of the type the instruction works on, a
+  sample, a film, a text of the scene's island, or an animation or body the object's
+  sheet does not have, for which the engine takes number 0. In a comparison only `==`
+  and `!=` count, since `<` and `>` work with any number
+- a body over 127 in a comparison. Scripts compare it as a signed byte and the
+  engine keeps an unsigned one, so the two are never equal
+- a cube variable the scene tests and never sets
+- instructions nothing gets to, behind an end or a jump, and behaviours and Track
+  labels no script goes to. An object whose Life begins with `SUICIDE` or `END_LIFE`
+  counts as switched off, and nothing is said of the rest of it
+- a loop that hangs the game. Track goes on in the same frame until an instruction
+  waits, and `GOTO_POINT` and `ANGLE` do not wait for a point or an angle the object
+  has already: a loop needs two different ones, or something else to wait for. Life
+  never waits, so a jump back needs a way out
+
+What the script cannot get to is not looked at any further. The samples, films, texts
+and sheets come from `SAMPLES.HQR`, `RESS.HQR` and `TEXT.HQR` beside `SCENE.HQR`; what
+needs a file that is not there is left out.
 
 ## Opcode tables
 
@@ -471,19 +530,42 @@ Never used by any shipped script, so checked against the source only:
 - Track: `AFF_TIMER`, `DO`, `LOOP`, `NOP`, `PLAY_ACF`, `SAMPLE_RND`, `SET_FRAME_3DS`.
 - Conditions: `CDROM`, `COL_DECORS_OBJ`, `ECHELLE`, `FUEL`, `MAGIC_LEVEL`, `MAGIC_POINT`.
 
-`scene_asm.py --check` puts every scene through text and back. All 222 come back
+`scene_asm.py --check` puts every scene through text and back, with the engine's names
+and with bare numbers. All 222 come back
 byte for byte, patches included, in the GOG data and on the US CD, and again from an
 archive with every scene written anew.
 [`tests/automation/test_scene_asm.sh`](../tests/automation/test_scene_asm.sh) does
 that and runs an edited opening scene in the engine;
 [`tests/scene_asm`](../tests/scene_asm/test_scene_asm.py) covers the opcodes the data
-never uses, and needs no game data.
+never uses and the warnings, and needs no game data.
 
 ## What the data says
 
 - No shipped script asks for the venetian-blind picture reveal: all 32 `LM_PCX`
   and `LM_PCX_MESS_OBJ` uses pass effect 0, the fade, so `EffectPcx`'s
   `PCX_V_SHADE` branch is reachable only from a modified scene.
+- `scene_lint.py` gives 79 warnings, the same ones in the GOG data and on the US CD,
+  20 of them in the [demo scenes](SCENES.md#demo-scenes-193-221). None of them is a loop
+  that hangs, and no script uses a variable, inventory slot or sample that does not
+  exist. Most look like leftovers of what a scene once had:
+
+  | Warning | Times | Scene (object), demo scenes behind the semicolon |
+  |---|---|---|
+  | an animation the object does not have, so it plays 0 and stands still | 8 | 0 (4), 20 (14), 61 (2), 125 (25), 148 (4) twice; 193 (4), 201 (2) |
+  | instructions behind an end | 12 | 33 (10), 60 (16, 24), 65 (3), 78 (3), 97 (4), 178 (4), 188 (13); 199 (3), 200 (16, 24), 221 (4) |
+  | a zone that is not there, in a comparison | 11 | 4 (0), 9 (2), 28 (0), 41 (0) twice, 56 (0), 84 (2) twice, 186 (14, 15, 16) |
+  | a zone that is not there, to switch | 9 | 50 (0), 80 (0, 13); 195 (3) three times, 200 (16), 208 (0) twice |
+  | a Track label that is not there, in a comparison | 14 | 4 (2), 6 (9) twice, 21 (7), 24 (0, 3), 42 (0), 48 (25), 60 (8, 9, 11); 200 (8, 9, 11) |
+  | an object that is not there, in a comparison | 7 | 57, 58, 59, 68 (3), 69, 70 (4), 118 (5) |
+  | a cube variable nothing sets | 10 | 3 (0), 21 (0), 60 (4) twice, 88 (0), 113 (0); 196 (2), 200 (4) twice, 214 (0) |
+  | a body over 127, or an animation the object does not have, in a comparison | 3 | 113 (0), 124 (0, 13) |
+  | track point 255 | 2 | 188 (12, 14) |
+  | a text that is not there | 2 | 113 (0); 196 (6) |
+  | a film that is not in the list, `CRASHZEL` | 1 | 53 (0) |
+
+  In scene 188 the instruction behind an end is the `USE_ONE_LITTLE_KEY` of a door,
+  which opens and leaves Twinsen the key. 368 behaviours and Track labels are ones
+  nothing goes to; `--unused` lists them.
 
 ## LBA1
 
