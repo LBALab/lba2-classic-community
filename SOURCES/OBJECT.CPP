@@ -1227,6 +1227,21 @@ void InitLoadedGame() {
     }
 }
 
+/* The object goes on from the point of its animation frame it was left at. The
+   clock can be seconds later than that: at Twinsen's death for a clover leaf's
+   snapshot, at the way back in for a kept scene. Without this the frame ends there,
+   and the rest of its step is lost with the position InitLoadedObjs puts back. A
+   walker has the ground to stand on; a flier's height is only the sum of its steps
+   (#498). Where the clock is then set back (RestartValidePos), ObjectSetInterDep
+   follows it. */
+static void KeepObjectFrame(T_OBJ_3D *ptr3d) {
+    U32 late = TimerRefHR - ptr3d->Time;
+
+    ptr3d->Time += late;
+    ptr3d->LastTimer += late;
+    ptr3d->NextTimer += late;
+}
+
 /* Every object but the hero, as LoadContexte left them: their 3D files, bodies
    and animations found again, and what carries them. After a load
    (InitLoadedGame), and after a scene kept as it was left (SceneKeep_Resume). */
@@ -1268,6 +1283,9 @@ void InitLoadedObjs(void) {
                     ptr3d->LastOfsFrame = ptr3d->NextOfsFrame;
                     ptr3d->LastOfsIsPtr = FALSE;
                 }
+
+                if (RetailFix_On(RETAIL_FIX_FLIGHT_HEIGHT))
+                    KeepObjectFrame(ptr3d);
 
                 x = ptr3d->X;
                 y = ptr3d->Y;

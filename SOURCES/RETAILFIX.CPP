@@ -78,12 +78,12 @@ static const T_SETTING RetailFixSettings[] = {
      1, 0, 1, NULL, NULL, RetailFix_FixChanged, NULL,
      "Retail fix: outdoor walls and ground close to the camera go missing or turn black",
      SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
-    /* #498. Putting a scene back from a clover leaf's snapshot drops the rest of
-       the animation frame each object is in (KeepObjectFrames, VALIDPOS.CPP).
-       Added after the header carried every row. */
+    /* #498. Putting a scene's objects back, from a clover leaf's snapshot, a save or a
+       kept scene, drops the rest of the animation frame each object is in
+       (KeepObjectFrame, OBJECT.CPP). Added after the header carried every row. */
     {"RetailFixFlightHeight", NULL, "fix_flight_height", &RetailFixOn[RETAIL_FIX_FLIGHT_HEIGHT], SETTING_TRUTHY,
      1, 0, 1, NULL, NULL, RetailFix_FixChanged, NULL,
-     "Retail fix: a clover leaf used up moves the height bats and other flying creatures fly at",
+     "Retail fix: a clover leaf used up, or a load, moves the height bats and other flying creatures fly at",
      SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
     /* #746. A scene change and a load start Twinsen's run again at the frame it
        was on, and InitAnim (OBJECT.CPP) clears the foot a running jump takes off

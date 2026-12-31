@@ -223,7 +223,8 @@ alone does not decide it.
 | #538 | NPCs respawn on every outdoor crossing | enhancement (decided 2026-10-19) | two code paths, below: `scene_keep` |
 | #745 | catching on wall corners | port difference | the 1997 CD release does not catch; lba2cc follows the 2022 release's regression, so the fix restores the original, no setting |
 | #735, #144 | texture swim, terrain seams | display option | not `fix_` |
-| #498, #59 | the bat's path, lava rock collision | unknown | no confirmed cause or retail check yet |
+| #498 | a bat's height jumps | fix | one check, where a scene's objects are put back (`InitLoadedObjs`, OBJECT.CPP): it covers a clover leaf, a load and a kept scene |
+| #59 | lava rock collision | unknown | no confirmed cause or retail check yet |
 
 EPmager's checks of #746-#751 compared the DOS CD release and the 2022 release, so the CD side is the
 one that counts. The rows marked "once the cause is known" still need the cause found in the

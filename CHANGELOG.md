@@ -164,6 +164,13 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Gameplay
 
+- Bats and other flying creatures keep the height they fly at when a clover leaf
+  brings Twinsen back, when a save is loaded, and in a scene `scene_keep` kept.
+  Each used to move them up or down until he left the scene. A retail fix, on by
+  default (`fix_flight_height`).
+- A running jump counts right after walking into another scene, and after loading
+  a save made in a run. It used to come out as the short jump from a stand. A
+  retail fix, on by default (`fix_running_jump`).
 - Options → Advanced options → More options has a new row, **Fix retail
   exploits**, for bugs of the 1997 game that speedruns use. They are fixed by
   default; set it to No and they work as in the original, with the retail
