@@ -8,7 +8,8 @@
 // Console `menu_selftest` arms it (Options_RegisterSelftest). Every problem is a line in the log.
 //
 //   layout  every page, row and value in the six Text languages and both fonts, at the screen's size
-//   keys    Enter and Esc from the hub down, and every setting stepped away and back
+//   keys    Enter and Esc from the hub down, every setting stepped away and back, and keys another
+//           action has asked for in every place of Keys and buttons
 //   pointer the same by the mouse alone, then by a finger: every row, arrow, slider, chip, answer,
 //           scroll bar and way back
 //
@@ -18,18 +19,22 @@
 // voices' files are left alone.
 #include "OPTIONS.H"
 #include "OPTIONS_ANSWER.H"
+#include "OPTIONS_BINDINGS.H"
 #include "OPTIONS_INTERNAL.H"
 #include "OPTIONS_LANG.H"
 #include "OPTIONS_PADICONS.H"
 #include "OPTIONS_PIECES.H"
 #include "OPTIONS_TRACE.H"
+#include "../BINDINGS_EDIT.H"
 #include "../CONFIG_FILE.H" /* ConfigFile_KeepAsItIs */
+#include "../INPUT_BINDINGS.H"
 #include "../UI_CANVAS.H"
 
 #include "../CONSOLE/CONSOLE.H"
 
 #include <SVGA/CLIP.H>
 #include <SVGA/SCREEN.H>
+#include <SYSTEM/KEYBOARD_KEYS.H>
 #include <SYSTEM/LOG.H>
 
 #include <stdarg.h>
@@ -174,6 +179,11 @@ static int TextRoom(const DrawnRow &r) {
     return room;
 }
 
+// The swap question's answer with a key's name in it: "Yes, Jetpack gets Num minus".
+static bool NamesKey(const DrawnRow &r) {
+    return Menu_Asking() && (strstr(r.label, " gets ") || strstr(r.label, " keeps "));
+}
+
 static void CheckRow(const DrawnRow &r, S32 W, S32 H, bool wide) {
     const HelpBox &h = g_menuHelpBox;
     if (r.y1 >= H || r.x1 >= W || r.x0 < 0 || r.y0 < 0)
@@ -181,9 +191,10 @@ static void CheckRow(const DrawnRow &r, S32 W, S32 H, bool wide) {
     if (h.shown && r.y1 >= h.y0 && r.y0 <= h.y1 && r.x1 >= h.x0 && r.x0 <= h.x1)
         Problem("row overlaps the %s by %d px: '%s'", h.kind, r.y1 - h.y0 + 1, r.label);
     // The text slides when it is too wide, as 1997's did. That is for what a player typed, and for a
-    // developer's build's version on the Console row: a text of the menu's own fits.
+    // developer's build's version on the Console row, and for a key's name in the swap question's
+    // answer: a text of the menu's own fits.
     if (r.textRight > TextRoom(r) && Menu_TopPage() != P_LOAD && Menu_TopPage() != P_SAVE &&
-        !strstr(r.value, kMenuVersion))
+        !strstr(r.value, kMenuVersion) && !NamesKey(r))
         Problem("text spills %d px: '%s' '%s'", r.textRight - TextRoom(r), r.label, r.value);
     if (r.setting && !r.value[0])
         Problem("value: setting '%s' shows no value", r.label);
@@ -581,6 +592,228 @@ static void WalkKeys() {
     Press(KEY_ESC);
     if (!Menu_Closed())
         Problem("esc: Esc on the hub did not close Options");
+}
+
+// ───────────────────────────── A key another action has ─────────────────────────────
+
+// Both devices' keys as they were.
+struct KeyTables {
+    T_DEF_KEY keys[MAX_INPUT_SLOTS], pad[MAX_INPUT_SLOTS];
+};
+static void KeepKeys(KeyTables *t) {
+    memcpy(t->keys, DefKeys, sizeof t->keys);
+    memcpy(t->pad, GamepadKeys, sizeof t->pad);
+}
+static void GiveKeysBack(const KeyTables &t) {
+    memcpy(DefKeys, t.keys, sizeof t.keys);
+    memcpy(GamepadKeys, t.pad, sizeof t.pad);
+    InitInput();
+}
+static bool SameKeys(const KeyTables &t) {
+    return !memcmp(DefKeys, t.keys, sizeof t.keys) && !memcmp(GamepadKeys, t.pad, sizeof t.pad);
+}
+
+// A cell of the binding tables: one of an action's two keys, or buttons.
+struct Cell {
+    int device, slot, chip;
+};
+static U32 KeyIn(const Cell &c) { return BindEdit_Get(c.device, c.slot, c.chip); }
+static const char *CellName(const Cell &c) {
+    static char names[2][64];
+    static int at;
+    at ^= 1;
+    snprintf(names[at], sizeof names[at], "%s %s %d", MenuBindings_SlotName(c.slot), c.device == BINDEDIT_PAD ? "button" : "key",
+             c.chip + 1);
+    return names[at];
+}
+
+// The cursor on a cell of the group's page that is up.
+static Cell GoToCell(int device, int row, int chip) {
+    Cell c;
+    MenuBindings_Cell(&c.device, &c.slot, &c.chip);
+    if (c.device != device)
+        Press(KEY_TAB);
+    Menu_TopRowTo(row);
+    Press(chip ? KEY_RIGHT : KEY_LEFT);
+    MenuBindings_Cell(&c.device, &c.slot, &c.chip);
+    if (c.device != device || c.chip != chip)
+        Problem("swap: the cursor is on %s, not on row %d's %d", CellName(c), row, chip + 1);
+    return c;
+}
+
+// Enter on the cursor's cell, then that key. True if it asks.
+static bool GiveKey(U32 code) {
+    Press(KEY_ENTER);
+    Options_HostNextPress(code);
+    Menu_Update();
+    Options_HostNextPress(0);
+    s_checks++;
+    return Menu_Asking();
+}
+
+static const char *DrawnAnswer(int i) {
+    int n = 0;
+    for (int k = 0; k < g_menuDrawnCount; k++)
+        if ((IsPane(g_menuDrawn[k], "confirm") || IsPane(g_menuDrawn[k], "wide")) && n++ == i)
+            return g_menuDrawn[k].label;
+    return "-";
+}
+
+// The holder's key asked for in `to`, where the cursor is. No and Esc change nothing; Yes does what
+// the question and its answer said and no more; the same the other way round undoes it.
+static void SwapOne(const Cell &to, const Cell &holder) {
+    KeyTables was;
+    KeepKeys(&was);
+    const U32 key = KeyIn(holder), mine = KeyIn(to);
+    for (int no = 0; no < 2; no++) {
+        if (!GiveKey(key)) {
+            Problem("swap: %s's key on %s did not ask", CellName(holder), CellName(to));
+            GiveKeysBack(was);
+            return;
+        }
+        Press(no ? KEY_ESC : KEY_ENTER);
+        if (Menu_Asking() || !SameKeys(was))
+            Problem("swap: %s to %s changed something for %s", CellName(holder), CellName(to), no ? "Esc" : "No");
+    }
+    GiveKey(key);
+    Press(KEY_DOWN);
+    Look();
+    char yes[sizeof g_menuDrawn[0].label], want[sizeof yes], name[32];
+    snprintf(yes, sizeof yes, "%s", DrawnAnswer(1));
+    if (Ui_Lang() == 0 && !strstr(g_menuVoice.text, MenuBindings_SlotName(holder.slot)))
+        Problem("swap: the question does not name '%s': '%s'", MenuBindings_SlotName(holder.slot), g_menuVoice.text);
+    Press(KEY_ENTER);
+
+    const Cell other = {holder.device, holder.slot, 1 - holder.chip};
+    const U32 gets = KeyIn(holder), keeps = KeyIn(other);
+    MenuBindings_KeyName(holder.device, gets ? gets : keeps, name, sizeof name);
+    const char *who = MenuBindings_SlotName(holder.slot);
+    if (gets || keeps)
+        snprintf(want, sizeof want, "Yes, %s %s %s", who, gets ? "gets" : "keeps", name);
+    else
+        snprintf(want, sizeof want, holder.device == BINDEDIT_PAD ? "Yes, %s: no button" : "Yes, %s has no key", who);
+    if (strcmp(yes, want))
+        Problem("swap: %s to %s: the answer says '%s', and it is '%s'", CellName(holder), CellName(to), yes, want);
+    if (KeyIn(to) != key)
+        Problem("swap: Yes did not give %s the key of %s", CellName(to), CellName(holder));
+    if (gets && gets != mine)
+        Problem("swap: %s got a key %s never had", CellName(holder), CellName(to));
+    if (BindEdit_Holder(to.device, to.slot, key, NULL) >= 0 || BindEdit_Holder(holder.device, holder.slot, gets, NULL) >= 0)
+        Problem("swap: %s to %s left a key on two actions", CellName(holder), CellName(to));
+    for (int d = 0; d < 2; d++) // no other action's
+        for (int s = 0; s < MAX_INPUT_SLOTS; s++) {
+            const T_DEF_KEY &now = d ? GamepadKeys[s] : DefKeys[s], &then = d ? was.pad[s] : was.keys[s];
+            if ((d != to.device || (s != to.slot && s != holder.slot)) && (now.Key1 != then.Key1 || now.Key2 != then.Key2))
+                Problem("swap: %s to %s changed %s", CellName(holder), CellName(to), MenuBindings_SlotName(s));
+        }
+    if (mine && gets == mine) {
+        if (GiveKey(mine)) {
+            Press(KEY_DOWN);
+            Press(KEY_ENTER);
+        }
+        if (KeyIn(to) != mine || KeyIn(holder) != key)
+            Problem("swap: %s to %s, swapped back, is not as it was", CellName(holder), CellName(to));
+    }
+    GiveKeysBack(was);
+}
+
+// Every cell of both devices is asked for other actions' keys, SWAP_TRIES of them, so that every
+// action's key is asked for too. Its own other key moves over without a question. From the defaults,
+// so that the test is the same whatever the player bound.
+enum { SWAP_TRIES = 4,
+       CELLS = 2 * MAX_INPUT_SLOTS };
+static void WalkSwaps() {
+    KeyTables players;
+    KeepKeys(&players);
+    BindEdit_Reset(BINDEDIT_KEYBOARD);
+    BindEdit_Reset(BINDEDIT_PAD);
+    int swaps = 0;
+    for (int device = 0; device < 2; device++) {
+        if (device == BINDEDIT_KEYBOARD && !Host_KeyboardSeen()) // a console's page shows the pad alone
+            continue;
+        int at = 0;
+        for (int g = 0; g < KEY_GROUPS; g++) {
+            Menu_OpenAlone(P_KEYS);
+            Menu_Push(P_KEY_GROUP + g);
+            const int rows = Selectables();
+            for (int cell = 0; cell < 2 * rows; cell++, at++) {
+                const Cell to = GoToCell(device, cell / 2, cell % 2);
+                if (BindEdit_Fixed(to.device, to.slot, to.chip)) {
+                    Press(KEY_ENTER);
+                    if (Menu_TopHooks()->busy())
+                        Problem("swap: %s is fixed, and waits for another", CellName(to));
+                    continue;
+                }
+                int tries = 0;
+                for (int k = 1; k < CELLS && tries < SWAP_TRIES; k++) {
+                    const int h = (at + k * 17) % CELLS; // 17 and CELLS share no factor: all come round
+                    const Cell holder = {device, h / 2, h % 2};
+                    if (holder.slot == to.slot || !BindEdit_Allowed(device, KeyIn(holder)))
+                        continue;
+                    SwapOne(to, holder);
+                    tries++, swaps++;
+                }
+                const Cell own = {device, to.slot, 1 - to.chip};
+                const U32 key = KeyIn(own);
+                if (BindEdit_Allowed(device, key)) {
+                    KeyTables was;
+                    KeepKeys(&was);
+                    if (GiveKey(key)) {
+                        Problem("swap: %s asks for its action's own key", CellName(to));
+                        Press(KEY_ESC);
+                    } else if (KeyIn(to) != key || KeyIn(own) == key) {
+                        Problem("swap: %s's key did not move over to %s", CellName(own), CellName(to));
+                    }
+                    GiveKeysBack(was);
+                }
+            }
+        }
+    }
+    if (swaps < CELLS)
+        Problem("swap: only %d were tried", swaps);
+    GiveKeysBack(players);
+}
+
+// The question for every key there is by default, its answers and its voice looked at. The action
+// asking has the key with the widest name among them, which is then what the holder would get. A key
+// with a longer name (ThousandsSeparator) slides in its row, as a name a player typed does.
+static void LookAtSwaps() {
+    KeyTables players;
+    KeepKeys(&players);
+    for (int device = 0; device < 2; device++) {
+        if (device == BINDEDIT_KEYBOARD && !Host_KeyboardSeen()) // a console's page shows the pad alone
+            continue;
+        BindEdit_Reset(device);
+        U32 widest = 0;
+        S32 width = 0;
+        for (U32 code = 1; code < K_GAMEPAD_BASE + K_GAMEPAD_COUNT; code++) {
+            char name[32];
+            if (!BindEdit_Allowed(device, code) || BindEdit_Holder(device, -1, code, NULL) < 0)
+                continue;
+            MenuBindings_KeyName(device, code, name, sizeof name);
+            if (Ui_TextWidthAsIs(name) > width)
+                width = Ui_TextWidthAsIs(name), widest = code;
+        }
+        for (int g = 0; g < 2; g++) { // asked in one group and in another: the question names the holder's when it is elsewhere
+            Menu_OpenAlone(P_KEYS);
+            Menu_Push(P_KEY_GROUP + g);
+            for (int h = 0; h < CELLS; h++) {
+                const Cell holder = {device, h / 2, h % 2};
+                const Cell to = GoToCell(device, 0, g);
+                if (holder.slot == to.slot || !BindEdit_Allowed(device, KeyIn(holder)))
+                    continue;
+                if (widest && g == 0)
+                    BindEdit_Set(device, to.slot, to.chip, widest); // it gets that
+                else
+                    BindEdit_Set(device, to.slot, to.chip, 0); // it keeps its other, or has none
+                if (!GiveKey(KeyIn(holder)))
+                    Problem("swap: %s's key on %s did not ask", CellName(holder), CellName(to));
+                Look();
+                Press(KEY_ESC);
+            }
+        }
+    }
+    GiveKeysBack(players);
 }
 
 // ───────────────────────────── The pointer ─────────────────────────────
@@ -1033,6 +1266,7 @@ void Options_SelftestRun(void) {
     g_menuSwWhole = 1; // help shown whole: a check does not depend on how far the typing got
     if (test == TEST_KEYS) {
         WalkKeys();
+        WalkSwaps();
     } else if (test == TEST_POINTER) {
         WalkPointer();
     } else {
@@ -1042,6 +1276,7 @@ void Options_SelftestRun(void) {
                 if (!MenuSettings_Put(S_FONT, f) || !MenuSettings_Put(S_TEXT_LANG, l))
                     Problem("font %d and language %d could not be chosen", f, l);
                 WalkLayout();
+                LookAtSwaps();
             }
         PutBack(S_FONT, font);
         PutBack(S_TEXT_LANG, lang);

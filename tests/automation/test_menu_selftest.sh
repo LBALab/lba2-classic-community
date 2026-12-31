@@ -7,7 +7,8 @@
 #      fonts keeps the layout's rules. Text fits its row, one cursor, rows share their edges and
 #      pitch, the help and the legend fit their window, a key name fits its chip, all is translated.
 #   2. keys, in the one column and wide: Enter and Esc from the hub down, every setting stepped away
-#      and back, a dimmed row takes no key.
+#      and back, a dimmed row takes no key. A key or button another action has is swapped as the
+#      question's answer says, in every place of Keys and buttons.
 #   3. pointer, in the one column and wide: the same by the mouse alone, then by a finger. Rows,
 #      arrows, sliders, chips, answers, the scroll bar, and the corner's and the legend's Back.
 #

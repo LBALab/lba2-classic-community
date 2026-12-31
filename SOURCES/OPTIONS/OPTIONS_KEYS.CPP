@@ -466,6 +466,18 @@ static void Say() {
     }
 }
 
+void MenuBindings_Cell(int *device, int *slot, int *chip) {
+    *device = s_device;
+    *slot = kActions[CursorAction()].slot;
+    *chip = s_chip;
+}
+const char *MenuBindings_SlotName(int slot) { return NameIn(ActionOfSlot(slot), 0); }
+void MenuBindings_KeyName(int device, U32 code, char *out, size_t n) {
+    char name[NAME_MAX];
+    RowName(device, code, name);
+    snprintf(out, n, "%s", name);
+}
+
 const char *MenuBindings_LegendKey(const char *key) {
     // While it waits, the legend names the one key that cancels, on the device it waits for.
     if (s_waiting)
