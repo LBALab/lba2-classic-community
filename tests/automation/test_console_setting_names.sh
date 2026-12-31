@@ -75,7 +75,7 @@ if [ -f "$SAVE" ]; then
     volumes() { # volumes <commands on the page>: every volume after them
         local dir out
         dir="$(mktemp -d "$tmp/mouse.XXXXXX")"
-        printf 'MasterVolume: 64\nWaveVolume: 64\nVoiceVolume: 64\nMusicVolume: 64\n' >"$dir/lba2.cfg"
+        printf 'MenuSystem: 0\nMasterVolume: 64\nWaveVolume: 64\nVoiceVolume: 64\nMusicVolume: 64\n' >"$dir/lba2.cfg"
         out=$(timeout "$LBA2_TEST_TIMEOUT" "$LBA2_BIN" --headless --no-autosave --user-dir "$(engine_path "$dir")" \
             --language English --resolution 640x480 --load "$(engine_path "$SAVE")" --fixed-dt 16 --tick 400 --exit \
             --exec-at 60 "key 61 3; waitfor cursor Return to the game; key down 2; waitfor cursor Display; key down 2; wait 10 polls; key enter 2; waitfor cursor Return to previous menu; key down 2; wait 10 polls; onscreen; $1 get snd_master; get snd_wave; get snd_voice; get snd_music; exit" 2>&1)

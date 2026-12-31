@@ -13,8 +13,8 @@ The engine maintains two parallel `U32` millisecond clocks (`LIB386/SYSTEM/TIMER
 
 | Variable | Meaning | Who reads it |
 |---|---|---|
-| `TimerSystemHR` | Wall clock. Snapshot of `SDL_GetTicks()` taken inside `ManageTime()`. | FPS calc, present pacing, anywhere "how long has the host been running" matters. |
-| `TimerRefHR` | Game clock. Advances by wall-clock delta only when *unlocked*. | Animation interpolation (`Obj.Time`), `DoTrack` script delays, music fades, zone timers, RNG seeding at `ChangeCube`. |
+| `TimerSystemHR` | Wall clock. Snapshot of `SDL_GetTicks()` taken inside `ManageTime()`. | FPS calc, present pacing, palette and music fades and the other waits that read no event, anywhere "how long has the host been running" matters. |
+| `TimerRefHR` | Game clock. Advances by wall-clock delta only when *unlocked*. | Animation interpolation (`Obj.Time`), `DoTrack` script delays, zone timers, RNG seeding at `ChangeCube`. |
 
 The distinction matters: any pause/render/modal subloop that should freeze game time pauses
 `TimerRefHR` but lets `TimerSystemHR` keep ticking. The fixed-dt deterministic mode
@@ -255,7 +255,10 @@ When adding code that touches the timer, in rough order of how often you'll need
    recording and sleep 16 ms an iteration in a loop that runs thousands a second.
 4. **Adding a new modal/wait loop?** Mirror `PauseMusic`
    ([SOURCES/MUSIC.CPP](../SOURCES/MUSIC.CPP)), the fade-out: `SaveTimer()`, loop with
-   `ManageTime()` + `Timer_FixedDtPump()`, `RestoreTimer()`.
+   `ManageTime()` + `Timer_FixedDtPump()`, `RestoreTimer()`. A loop that does not reach
+   `ManageEvents()` times itself by `TimerSystemHR`, as that fade does: the window losing the focus
+   stops the game clock (`HandleEventsTimer`), only the event pump reads the focus coming back, and
+   a wait on `TimerRefHR` that begins in between never ends.
 5. **Touching `ManageTime` itself?** Re-run the projection-corpus regression after any
    change to `TimerRefHR`/`LastTime` semantics — the 5-tick golden catches one-frame
    timing drift across 50 diverse saves and is the strongest fixed-dt invariant the

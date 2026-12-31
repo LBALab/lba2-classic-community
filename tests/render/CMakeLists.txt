@@ -10,6 +10,8 @@ function(add_render_primitive_test test_name)
         ${test_name}.cpp
         primitive_harness.cpp
         ${CMAKE_SOURCE_DIR}/LIB386/OBJECT/AFF_OBJ.CPP
+        # AFF_OBJ.CPP cuts scenery close to the camera with it (fix_near_scenery).
+        ${CMAKE_SOURCE_DIR}/LIB386/pol_work/NEARCUT.CPP
     )
     target_include_directories(${test_name} PRIVATE
         ${CMAKE_SOURCE_DIR}/LIB386/H

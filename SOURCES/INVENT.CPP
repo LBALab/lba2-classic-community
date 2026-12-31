@@ -9,6 +9,8 @@
 #include "RECORD.H"    /* Record_IsReplaying */
 #include "RETAILFIX.H" /* RetailFix_On (DoFoundObj) */
 #include "IMAGE_LOAD.H"
+#include "UI_CANVAS.H"
+#include "UI_FRAME.H"
 #include "UI_LAYOUT.H" /* UI_VCENTER_OFS */
 
 #include <GPU/GPURENDERER.H> /* GpuRenderer_SetOverlayOpaqueRect: modal UI region */
@@ -721,6 +723,155 @@ static void DrawDPadMark(S32 x0, S32 y0, S32 x1, S32 shortcut) {
 }
 /*──────────────────────────────────────────────────────────────────────────*/
 
+/* With UiScale the inventory is drawn whole each time, as the new menu is: the
+   scene shaded under it (BufSpeak), the frames, the boxes, the name, and the
+   selected box last, wherever its zoom has it. The geometry and the zoom are
+   DrawOneInventory's, in the canvas's pixels. */
+static S32 s_invName = -1; //	Box whose object is named, -1 none
+
+static void Inv_BoxAt(S32 numbox, S32 *x0, S32 *y0, S32 *x1, S32 *y1) {
+    *x0 = INV_START_X + INV_INTER_X + (INV_SIZEO_X + INV_INTER_X) * (numbox / INV_NBOBJ_Y);
+    *y0 = INV_START_Y + INV_INTER_Y + (INV_SIZEO_Y + INV_INTER_Y) * (numbox % INV_NBOBJ_Y);
+    *x1 = *x0 + INV_SIZEO_X;
+    *y1 = *y0 + INV_SIZEO_Y;
+}
+
+static void Inv_DirtyAll(void) {
+    S32 x0 = INV_START_X, y0 = INV_START_Y, x1 = INV_END_X, y1 = INV_NAME_Y1;
+    UiRoom_ToScreen(&x0, &y0, &x1, &y1);
+    BoxStaticAdd(x0, y0, x1, y1);
+}
+
+/* turned: by how much since its BetaObj; zoomed: FlagZoomed, for the box it is about */
+static void Inv_DrawBox(S32 numbox, S32 x0, S32 y0, S32 x1, S32 y1, S32 coul, S32 turned, S32 lfactor, S32 zoomed) {
+    const S32 numinv = TabIndir[numbox];
+    const S32 number = ListVarGame[numinv];
+    const S32 weapon = numinv == Weapon;
+    const S32 plain = number AND zoomed < 4; //	Avec ses marques
+    const S32 out = weapon AND zoomed < 2 ? 3 : 0;
+    const S32 shortcut = DPadItems AND plain AND number > 0 ? DPadItems_ShortcutOf(numinv) : DPAD_ITEM_NONE;
+    const CanvasClip clip;
+
+    UiFrame_KeepCorners(x0, y0, x1, y1);
+    Canvas_Box(x0, y0, x1, y1, coul);
+
+    if (number) {
+        const CanvasClip inside;
+        float scale, left, top;
+
+        ClipXMin = x0, ClipYMin = y0, ClipXMax = x1, ClipYMax = y1;
+        Canvas_Fit(&scale, &left, &top);
+        const ScreenClip onScreen;
+        DrawObjInventory((ClipXMin + ClipXMax) >> 1, (ClipYMin + ClipYMax) >> 1,
+                         (S16 *)GivePtrObjFix(TabInv[numinv].TabObj3D[TabInv[numinv].IdObj3D]),
+                         TabInv[numinv].BetaObj + turned, (S32)((float)lfactor * scale + 0.5f), 15000);
+    }
+    UiFrame_PutCorners(x0, y0, x1, y1); //	before what is painted over the frame
+
+    if (plain AND TabInv[numinv].FlagInv & FLAG_INV_VALUE) {
+        const S32 startx = (x1 - x0) >> 4, starty = (y1 - y0) >> 4;
+        const S32 x = RegleTrois(x0 + startx, x1 - startx, INV_MAX_VALUE, TabInv[numinv].PtMagie);
+        if (x > x0 + startx)
+            Canvas_Box(x0 + startx + 1, y1 - starty - starty + 1, x, y1 - starty - 1, 73); // rouge
+    }
+
+    for (Ink ink(x0 - out, y0 - out, x1 + out, y1 + out, zoomed == 5); ink.Pass();) {
+        ClipXMin = x0, ClipYMin = y0, ClipXMax = x1, ClipYMax = y1;
+        if (plain AND TabInv[numinv].FlagInv & FLAG_INV_FEWER) { // Fuel, etc.
+            char string[12];
+            strcpy(string, Itoa(number));
+            ColorFont(LBAWHITE);
+            Font(x1 - SizeFont(string), y1 - 31, string);
+            ColorFont(COUL_PERSO * 16 + 12); //	64+12
+        }
+        if (plain AND TabInv[numinv].FlagInv & FLAG_INV_VALUE) {
+            const S32 startx = (x1 - x0) >> 4, starty = (y1 - y0) >> 4;
+            Rect(x0 + startx, y1 - starty - starty, x1 - startx, y1 - starty, LBAWHITE);
+        }
+        // Affiche 1 sprite barrant l'objet inventaire
+        if (plain AND numinv != FLAG_DONT_USE AND TabInv[numinv].FlagInv & FLAG_INV_UNUSABLE)
+            AffGraph(0, x0 + (x1 - x0) / 2, y0 + (y1 - y0) / 2, HQR_Get(HQRPtrSprite, SYS_SPRITE_INV));
+        if (shortcut != DPAD_ITEM_NONE)
+            DrawDPadMark(x0, y0, x1, shortcut);
+
+        ClipXMin = ClipYMin = 0, ClipXMax = UiRoom_W() - 1, ClipYMax = UiRoom_H() - 1;
+        if (out) {
+            DrawCadre(x0 - 0, y0 - 1, x1 + 0, y1 + 1, ALL_ANGLES | CADRE_RED);
+            DrawCadre(x0 - 1, y0 - 1, x1 + 1, y1 + 1, ALL_ANGLES | CADRE_RED);
+            DrawCadre(x0 - 2, y0 - 1, x1 + 2, y1 + 1, ALL_ANGLES | CADRE_RED);
+            DrawCadre(x0 - 2, y0 - 2, x1 + 2, y1 + 2, ALL_ANGLES | CADRE_RED);
+            DrawCadre(x0 - 3, y0 - 2, x1 + 3, y1 + 2, ALL_ANGLES | CADRE_RED);
+            DrawCadre(x0 - 3, y0 - 3, x1 + 3, y1 + 3, ALL_ANGLES | CADRE_RED);
+        }
+        DrawCadre(x0, y0, x1, y1, ALL_ANGLES | (weapon ? CADRE_RED : 0));
+    }
+}
+
+static void Inv_DrawSelected(S32 x0, S32 y0, S32 x1, S32 y1) {
+    Inv_DrawBox(InvSelect, x0, y0, x1, y1, InvCoul, TimerRefHR - TimerRot, LFactor, FlagZoomed);
+    Inv_DirtyAll();
+    BoxUpdate();
+}
+
+/* The explanation is over and its text stays while the object goes back over it:
+   into the frame with it, which Screen then keeps without the object. */
+static void Inv_KeepExplanation(void) {
+    S32 x0 = OldX0, y0 = OldY0, x1 = OldX1, y1 = OldY1;
+    UiRoom_ToScreen(&x0, &y0, &x1, &y1);
+    CopyBlock(x0, y0, x1, y1, BufSpeak, x0, y0, Log);
+    Canvas_Sink(INV_START_X + 1, INV_START_Y + 1, INV_END_X - 1, INV_END_Y - 1);
+    Canvas_Mark();
+}
+
+/* All of it, the selected box where its zoom has it now. */
+static void Inv_DrawAll(S32 x0, S32 y0, S32 x1, S32 y1) {
+    S32 n, bx0, by0, bx1, by1;
+
+    //	turns over its explanation, once drawn where it stays
+    if (FlagZoomed == 5 AND x0 == OldX0 AND y0 == OldY0 AND x1 == OldX1 AND y1 == OldY1) {
+        Inv_DrawSelected(x0, y0, x1, y1);
+        return;
+    }
+    if (FlagZoomed >= 6) {
+        Canvas_ForgetSinceMark();
+        CopyScreen(Screen, Log);
+        Inv_DrawSelected(x0, y0, x1, y1);
+        return;
+    }
+
+    Canvas_BeginFrame();
+    CopyScreen(BufSpeak, Log);
+    {
+        const CanvasClip clip;
+        UiFrame_Draw(INV_START_X, INV_START_Y, INV_END_X, INV_END_Y, false);
+        UiFrame_Draw(INV_NAME_X0, INV_NAME_Y0, INV_NAME_X1, INV_NAME_Y1, false);
+    }
+
+    for (n = 0; n < MAX_BOX_INVENTORY AND FlagZoomed < 4; n++) { //	alone when explained
+        if (n == InvSelect)
+            continue;
+        Inv_BoxAt(n, &bx0, &by0, &bx1, &by1);
+        Inv_DrawBox(n, bx0, by0, bx1, by1, 0, 0, 200, 0);
+    }
+
+    if (s_invName != -1) {
+        const CanvasClip clip;
+        const S32 i = TabIndir[s_invName]; // Indirection
+        GetMultiText(100 + TabInv[i].TabObj3D[TabInv[i].IdObj3D], String);
+        const S32 x = ((INV_NAME_X0 + 8 + INV_NAME_X1 - 8) / 2) - SizeFont(String) / 2;
+        for (Ink ink(INV_NAME_X0 + 1, INV_NAME_Y0 + 1, INV_NAME_X1 - 1, INV_NAME_Y1 - 1); ink.Pass();) {
+            ColorFont(BLACK);
+            Font(x + 2, INV_NAME_Y0 + 2 + 4, String);
+            ColorFont(COUL_PERSO * 16 + 12);
+            Font(x, INV_NAME_Y0 + 2, String);
+        }
+    }
+
+    if (FlagZoomed >= 2)
+        Canvas_Sink(x0, y0, x1, y1);
+    Inv_DrawSelected(x0, y0, x1, y1);
+}
+
 U32 DrawOneInventory(S32 numbox) {
     S32 x, y, x0, y0, x1, y1;
     S16 *ptrobj;
@@ -825,6 +976,16 @@ U32 DrawOneInventory(S32 numbox) {
 
     x = (x0 + x1) >> 1;
     y = (y0 + y1) >> 1;
+
+    if (Canvas_ScalesUi()) {
+        if (numbox == InvSelect) //	the others are drawn with it
+            Inv_DrawAll(x0, y0, x1, y1);
+        OldX0 = x0;
+        OldY0 = y0;
+        OldX1 = x1;
+        OldY1 = y1;
+        return (ListVarGame[numinv]);
+    }
 
     if (numbox == InvSelect)
         coul = InvCoul;
@@ -965,6 +1126,12 @@ U32 DrawOneInventory(S32 numbox) {
 void DrawInventoryScreen() {
     S32 n;
 
+    if (Canvas_ScalesUi()) {
+        TimerRot = TimerRefHR;
+        DrawOneInventory(InvSelect);
+        return;
+    }
+
     //----- Avoid Flash ( compilator put direct value )
     OldX0 = INV_START_X + INV_INTER_X + (INV_SIZEO_X + INV_INTER_X) * (0 / INV_NBOBJ_Y);
     OldY0 = INV_START_Y + INV_INTER_Y + (INV_SIZEO_Y + INV_INTER_Y) * (0 % INV_NBOBJ_Y);
@@ -1000,6 +1167,16 @@ void OpenInventory() {
         x1 = BoundRegleTrois(INV_START_X + 16, INV_END_X, 15 * 20, step);
         y1 = BoundRegleTrois(INV_START_Y + 16, INV_END_Y, 15 * 20, step);
 
+        if (Canvas_ScalesUi()) {
+            const CanvasClip clip;
+            Canvas_BeginFrame();
+            CopyScreen(Screen, Log);
+            UiFrame_Draw(x0, y0, x1, y1, false);
+            Inv_DirtyAll();
+            BoxUpdate();
+            continue;
+        }
+
         DrawCadre(x0, y0, x1, y1, ALL_ANGLES | BACKUP_ANGLES);
 
         //------------- Display new position on Phys
@@ -1012,6 +1189,20 @@ void OpenInventory() {
     }
 
     CopyScreen(Screen, Log);
+
+    if (Canvas_ScalesUi()) {
+        const CanvasClip clip;
+        UiFrame_KeepCorners(INV_START_X, INV_START_Y, INV_END_X, INV_END_Y);
+        UiFrame_Shade(INV_START_X, INV_START_Y, INV_END_X, INV_END_Y, SHADE_INVENT_LVL);
+        UiFrame_PutCorners(INV_START_X, INV_START_Y, INV_END_X, INV_END_Y);
+        UiFrame_KeepCorners(INV_NAME_X0, INV_NAME_Y0, INV_NAME_X1, INV_NAME_Y1);
+        UiFrame_Shade(INV_NAME_X0, INV_NAME_Y0, INV_NAME_X1, INV_NAME_Y1, SHADE_INVENT_LVL);
+        UiFrame_PutCorners(INV_NAME_X0, INV_NAME_Y0, INV_NAME_X1, INV_NAME_Y1);
+        CopyScreen(Log, BufSpeak);
+        s_invName = -1;
+        DrawInventoryScreen();
+        return;
+    }
 
     //	Shade All Inventory
     BackupAngles(INV_START_X, INV_START_Y, INV_END_X, INV_END_Y);
@@ -1039,6 +1230,9 @@ void OpenInventory() {
 void EmptyBlockInventory() {
     S32 x0, y0, x1, y1;
 
+    if (Canvas_ScalesUi())
+        return; //	a zoomed box is not drawn at its place
+
     x0 = INV_START_X + INV_INTER_X + (INV_SIZEO_X + INV_INTER_X) * (InvSelect / INV_NBOBJ_Y);
     y0 = INV_START_Y + INV_INTER_Y + (INV_SIZEO_Y + INV_INTER_Y) * (InvSelect % INV_NBOBJ_Y);
 
@@ -1063,6 +1257,11 @@ void EmptyBlockInventory() {
 }
 /*──────────────────────────────────────────────────────────────────────────*/
 void RestoreInventoryScreen() {
+    if (Canvas_ScalesUi()) {
+        DrawOneInventory(InvSelect);
+        return;
+    }
+
     CopyScreen(BufSpeak, Log);
     CopyScreen(BufSpeak, Screen);
 
@@ -1073,6 +1272,11 @@ void RestoreInventoryScreen() {
 /*──────────────────────────────────────────────────────────────────────────*/
 void AffObjName(S32 num) {
     S32 x, dx, t, i;
+
+    if (Canvas_ScalesUi()) {
+        s_invName = num; //	drawn with the rest
+        return;
+    }
 
     CopyBlock(INV_NAME_X0, INV_NAME_Y0, INV_NAME_X1, INV_NAME_Y1,
               BufSpeak, INV_NAME_X0, INV_NAME_Y0, Screen);
@@ -1137,13 +1341,17 @@ void Inv_RequestCapture(const char *path) {
    Log's pixels there, since OpenInventory copies the whole of Screen into Log. */
 static void Inv_PlateInsideOnly(void) {
     const S32 w = (S32)ModeDesiredX, h = (S32)ModeDesiredY;
+    S32 wx0 = INV_START_X, wy0 = INV_START_Y, wx1 = INV_END_X, wy1 = INV_END_Y;
+    S32 nx0 = INV_NAME_X0, ny0 = INV_NAME_Y0, nx1 = INV_NAME_X1, ny1 = INV_NAME_Y1;
+    UiRoom_ToScreen(&wx0, &wy0, &wx1, &wy1);
+    UiRoom_ToScreen(&nx0, &ny0, &nx1, &ny1);
     U8 *scr = (U8 *)Screen;
     const U8 *log = (const U8 *)Log;
     for (S32 y = 0; y < h; y++) {
         const S32 row = y * w;
         for (S32 x = 0; x < w; x++) {
-            const S32 inWheel = x >= INV_START_X && x <= INV_END_X && y >= INV_START_Y && y <= INV_END_Y;
-            const S32 inName = x >= INV_NAME_X0 && x <= INV_NAME_X1 && y >= INV_NAME_Y0 && y <= INV_NAME_Y1;
+            const S32 inWheel = x >= wx0 && x <= wx1 && y >= wy0 && y <= wy1;
+            const S32 inName = x >= nx0 && x <= nx1 && y >= ny0 && y <= ny1;
             if (!inWheel && !inName) {
                 scr[row + x] = log[row + x];
             }
@@ -1175,13 +1383,14 @@ static void GiveShortcut(S32 shortcut) {
     FlagZoomed = 0;
 
     // Its own box first, which is empty while the item is zoomed, and all of them shown at once
-    BoxStaticAdd(INV_START_X, INV_START_Y, INV_END_X, INV_END_Y);
+    Inv_DirtyAll();
     DrawOneInventory(InvSelect);
     if (had != DPAD_ITEM_NONE AND had != item)
         DrawOneInventory(TabInv[had].Box);
 }
 
 void MenuInventory(U32 tempo) {
+    const UiScaleHold held;
     if (Control_IsVerbose())
         fprintf(stderr, "[control] modal: MenuInventory (tempo=%u, DemoSlide=%d) -- "
                         "blocks the loop until dismissed/auto-advanced\n",
@@ -1291,8 +1500,11 @@ void MenuInventory(U32 tempo) {
        the plate below instead; outside the wheel the frozen 3D scene shows. */
     const S32 flattened = GpuRenderer_IsActive() && !(s_inv_capture_path[0] && Console_GetCaptureBlackBg()) &&
                           GpuRenderer_FlattenScene(Log, Screen, (U32)ModeDesiredX, (U32)ModeDesiredY);
-    if (!flattened)
-        GpuRenderer_SetOverlayOpaqueRect(INV_START_X + 1, INV_START_Y + 1, INV_END_X - 1, INV_END_Y - 1);
+    if (!flattened) {
+        S32 ox0 = INV_START_X + 1, oy0 = INV_START_Y + 1, ox1 = INV_END_X - 1, oy1 = INV_END_Y - 1;
+        UiRoom_ToScreen(&ox0, &oy0, &ox1, &oy1);
+        GpuRenderer_SetOverlayOpaqueRect(ox0, oy0, ox1, oy1);
+    }
 
     /* Screen plate under a GPU backend: AFF_ALL ends with CopyScreen(Log,
        Screen) while Log is cleared for the FBO composite, so Screen holds
@@ -1465,6 +1677,8 @@ void MenuInventory(U32 tempo) {
             Bulle = 0;
             Dial(200 + t, 0);
             Bulle = memobulle;
+            if (Canvas_ScalesUi())
+                Inv_KeepExplanation();
             CopyScreen(Log, Screen);
             MemoTimerZoom = TimerRefHR;
             timerzoom = TimerRefHR;
@@ -1579,6 +1793,9 @@ void MenuInventory(U32 tempo) {
 
     CloseDial();
 
+    if (Canvas_ScalesUi())
+        Canvas_BeginFrame(); //	what is painted over the frame goes with it
+
     FlagZoomed = 0; // Keep this place clean like you find it.... ;)
 
     AlphaLight = memoalphalight;
@@ -1629,7 +1846,7 @@ void MenuInventory(U32 tempo) {
    inventory icon at the top-left". At wider widths the box stuck in the
    left half (centre at 320, not ModeDesiredX/2), so the object cinema
    appeared off-centre.
-   Re-anchor X via ModeDesiredX/2 and Y via UI_VCENTER_OFS so the appear box
+   Re-anchor X and Y on the middle of the UI's room (UiRoom_W, UiRoom_H) so the appear box
    tracks the centre of a taller framebuffer too; box size 128×130 is preserved.
    The fly-to destination at lines 1677-1680 (top-left "16") stays literal;
    that is the actual position of the inventory HUD icon (corner-anchored, does
@@ -1638,10 +1855,10 @@ void MenuInventory(U32 tempo) {
    (256, 320, 384 / 48, 178) so the existing ui_found_object golden still
    matches. */
 #define FOUND_BOX_W 128
-#define FOUND_X0 (((S32)ModeDesiredX - FOUND_BOX_W) / 2)
-#define FOUND_Y0 (48 + UI_VCENTER_OFS)
+#define FOUND_X0 ((UiRoom_W() - FOUND_BOX_W) / 2)
+#define FOUND_Y0 (48 + UiCanvasOriginY(UiRoom_H()))
 #define FOUND_X1 (FOUND_X0 + FOUND_BOX_W)
-#define FOUND_Y1 (178 + UI_VCENTER_OFS)
+#define FOUND_Y1 (178 + UiCanvasOriginY(UiRoom_H()))
 #define FOUND_XO (FOUND_X0 + FOUND_BOX_W / 2)
 #define FOUND_YO ((FOUND_Y0 + FOUND_Y1) / 2)
 
@@ -1705,6 +1922,7 @@ void DoFoundObj(S32 numvar) {
     S32 numobj;
     S32 saveyclip;
     U8 memobulle = Bulle;
+    const UiScaleHold sameScale;
     //	U8	esc = FALSE ;
 
 #ifndef LBA_EDITOR
@@ -1928,23 +2146,26 @@ void DoFoundObj(S32 numvar) {
         xo = (x0 + x1) / 2;
         yo = (y0 + y1) / 2;
 
-        BackupAngles(x0, y0, x1, y1);
-        ShadeBoxBlk(x0, y0, x1, y1, SHADE_INVENT_LVL);
-        SetClip(x0, y0, x1, y1);
-
         // Valeurs choisies arbitrairement
         SaveCamera();
         SetLightVector(OBJ_ALPHA_LIGHT, OBJ_BETA_LIGHT, 0);
 
-        DrawObjInventory(xo, yo, ptr3do,
-                         TimerRefHR * 40 / 20, zoom, 10000);
+        if (Canvas_ScalesUi()) {
+            DrawHudObject(x0, y0, x1, y1, SHADE_INVENT_LVL, ptr3do,
+                          TimerRefHR * 40 / 20, zoom, 10000);
+        } else {
+            BackupAngles(x0, y0, x1, y1);
+            ShadeBoxBlk(x0, y0, x1, y1, SHADE_INVENT_LVL);
+            SetClip(x0, y0, x1, y1);
+            DrawObjInventory(xo, yo, ptr3do,
+                             TimerRefHR * 40 / 20, zoom, 10000);
+            DrawCadre(x0, y0, x1, y1, ALL_ANGLES);
+            RestoreAngles(x0, y0, x1, y1);
+            BoxMovingAdd(x0, y0, x1, y1);
+        }
 
         RestoreCamera();
         SetLightVector(AlphaLight, BetaLight, 0);
-
-        DrawCadre(x0, y0, x1, y1, ALL_ANGLES);
-        RestoreAngles(x0, y0, x1, y1);
-        BoxMovingAdd(x0, y0, x1, y1);
 
         PtrInit3DView();
         CameraCenter(200); // 200: parametre inutilisé
@@ -2068,6 +2289,7 @@ void DoFoundObj(S32 numvar) {
     //	PtrInit3DView() ;
     //	CameraCenter( 0 ) ;
 
+    Canvas_BeginFrame(); // the text goes with the frame it is painted over
     RestoreScreen();
 
     InitDial(START_FILE_ISLAND + Island);
@@ -2114,34 +2336,38 @@ void DoFoundObj(S32 numvar) {
 
 #ifndef COMPILATOR
 
-// Coordonnees de la boite de la fleche gauche.
-// X carries INV_LEFT_OFFSET so the arrows stay inside the centred slate at
-// wider framebuffers — same anchor convention as PLAN_X0 below; the 78 / 495
-// inner offsets are the historical literals against the slate's 640x480
-// authored canvas.
-#define L_X0 (78 + INV_LEFT_OFFSET)
-#define L_Y0 (436 + INV_TOP_OFFSET)
-#define L_X1 (L_X0 + 50)
-#define L_Y1 (L_Y0 + 29)
+// The slate is a 640x480 picture, and grows with the screen as the holomap's island
+// maps do: Holo_X, Holo_Y and Holo_Size put a point of it on the screen.
+
+// Coordonnees de la boite de la fleche gauche, in the picture
+#define L_X 78
+#define L_Y 436
 
 // Coordonnees de la boite de la fleche droite
-#define R_X0 (495 + INV_LEFT_OFFSET)
-#define R_Y0 (436 + INV_TOP_OFFSET)
-#define R_X1 (R_X0 + 50)
-#define R_Y1 (R_Y0 + 29)
+#define R_X 495
+#define R_Y 436
+
+#define ARROW_W 50
+#define ARROW_H 29
+
+#define L_X0 Holo_X(L_X)
+#define L_Y0 Holo_Y(L_Y)
+#define L_X1 (Holo_X(L_X + ARROW_W + 1) - 1)
+#define L_Y1 (Holo_Y(L_Y + ARROW_H + 1) - 1)
+
+#define R_X0 Holo_X(R_X)
+#define R_Y0 Holo_Y(R_Y)
+#define R_X1 (Holo_X(R_X + ARROW_W + 1) - 1)
+#define R_Y1 (Holo_Y(R_Y + ARROW_H + 1) - 1)
 
 // Coordonnees de la boite des plans se trouvant dans l'ardoise.
-// PLAN_X0 carries the INV_LEFT_OFFSET so the slate-plan box stays inside the
-// centred inventory region at wider framebuffers; the 78 inner offset is the
-// historical literal (matches the slate art's left margin within its 640x480
-// authored canvas). PLAN_Y0 carries INV_TOP_OFFSET so the plan box tracks the
-// slate art, which DrawArdoise loads via Image_LoadCentered (centred by the
-// same (ModeDesiredY-480)/2). Without it, on a taller framebuffer the slate
-// bg would float while the plan/arrow overlays stayed at the top. No-op at 480.
-#define PLAN_X0 (78 + INV_LEFT_OFFSET)
-#define PLAN_Y0 (61 + INV_TOP_OFFSET)
-#define PLAN_X1 (PLAN_X0 + 479)
-#define PLAN_Y1 (PLAN_Y0 + 360)
+#define PLAN_X0 Holo_X(78)
+#define PLAN_Y0 Holo_Y(61)
+#define PLAN_X1 (Holo_X(78 + 479 + 1) - 1)
+#define PLAN_Y1 (Holo_Y(61 + 360 + 1) - 1)
+
+#define ROULEAU_WIDTH 48
+#define ROLL_MAX (ROULEAU_WIDTH * 8)
 
 #define ARROW_UP 0
 #define ARROW_DN 2
@@ -2149,60 +2375,87 @@ void DoFoundObj(S32 numvar) {
 //#define	DrawLeftArdoiseArrow(on)	AffGraph( 0, L_X0, L_Y0, HQR_Get(HQRPtrSprite,SPRITE_ARDOISE_LEFT_UP+on) )
 //#define	DrawRightArdoiseArrow(on)	AffGraph( 0, R_X0, R_Y0, HQR_Get(HQRPtrSprite,SPRITE_ARDOISE_RIGHT_UP+on) )
 
-#define DrawLeftArdoiseArrow(on) PtrAffGraph(L_X0, L_Y0, SPRITE_ARDOISE_LEFT_UP + on)
-#define DrawRightArdoiseArrow(on) PtrAffGraph(R_X0, R_Y0, SPRITE_ARDOISE_RIGHT_UP + on)
+static U32 LoadSlatePicture(const char *file, void *dest, S32 index) {
+    return Image_LoadInBox(file, dest, index, Holo_X(0), Holo_Y(0), Holo_X(IMAGE_AUTHORED_WIDTH) - 1,
+                           Holo_Y(IMAGE_AUTHORED_HEIGHT) - 1);
+}
+
+static void DrawSlateArrow(S32 x, S32 y, S32 sprite) {
+    if (!Canvas_ScalesUi()) {
+        PtrAffGraph(Holo_X(x), Holo_Y(y), sprite);
+        return;
+    }
+    S32 x0, y0, x1, y1;
+    const CanvasClip clip;
+    x += UiCanvasOriginX(UiRoom_W());
+    y += UiCanvasOriginY(UiRoom_H());
+    GetBoxGraph(0, &x0, &y0, &x1, &y1, HQR_Get(HQRPtrSprite, sprite));
+    for (Ink ink(x + x0, y + y0, x + x1, y + y1); ink.Pass();)
+        PtrAffGraph(x, y, sprite);
+}
+
+/* Both arrows, each up, pressed (ARROW_DN) or not there: its place is the bare
+   slate's again (BufSpeak). What was painted over the frame goes first. */
+#define ARROW_NONE -1
+static void DrawSlateArrows(S32 left, S32 right) {
+    Canvas_BeginFrame();
+    CopyBlock(L_X0, L_Y0, L_X1, L_Y1, BufSpeak, L_X0, L_Y0, Log);
+    CopyBlock(R_X0, R_Y0, R_X1, R_Y1, BufSpeak, R_X0, R_Y0, Log);
+    if (left != ARROW_NONE)
+        DrawSlateArrow(L_X, L_Y, SPRITE_ARDOISE_LEFT_UP + left);
+    if (right != ARROW_NONE)
+        DrawSlateArrow(R_X, R_Y, SPRITE_ARDOISE_RIGHT_UP + right);
+    BoxStaticAdd(L_X0, L_Y0, L_X1, L_Y1);
+    BoxStaticAdd(R_X0, R_Y0, R_X1, R_Y1);
+}
+
+#define LEFT_ARROW (CurrentArdoise > 0 ? ARROW_UP : ARROW_NONE)
+#define RIGHT_ARROW (CurrentArdoise < NbArdoise - 1 ? ARROW_UP : ARROW_NONE)
 
 void DrawArdoiseArrows() {
-    if (CurrentArdoise > 0) {
-        DrawLeftArdoiseArrow(ARROW_UP);
-    }
-    //	else	RestoreBlock( Log, BufSpeak, L_X0, L_Y0, L_X1, L_Y1 ) ;
-    else
-        CopyBlock(L_X0, L_Y0, L_X1, L_Y1, BufSpeak, L_X0, L_Y0, Log);
-
-    BoxStaticAdd(L_X0, L_Y0, L_X1, L_Y1);
-
-    if (CurrentArdoise < NbArdoise - 1) {
-        DrawRightArdoiseArrow(ARROW_UP);
-    }
-    //	else	RestoreBlock( Log, BufSpeak+5000, R_X0, R_Y0, R_X1, R_Y1 ) ;
-    else
-        CopyBlock(R_X0, R_Y0, R_X1, R_Y1, BufSpeak, R_X0, R_Y0, Log);
-
-    BoxStaticAdd(R_X0, R_Y0, R_X1, R_Y1);
+    DrawSlateArrows(LEFT_ARROW, RIGHT_ARROW);
     BoxBlit();
     BoxReset();
 }
 
+/* CopyBlockShade takes 480 rows at the most. */
+static void RollColumn(S32 from, S32 to, S32 level) {
+    for (S32 y = PLAN_Y0; y <= PLAN_Y1; y += 256) {
+        const S32 last = y + 255 < PLAN_Y1 ? y + 255 : PLAN_Y1;
+        CopyBlockShade(from, y, from, last, (U8 *)Screen, to, y, (U8 *)Log, level);
+    }
+}
+
+/* The roll a page comes in by: how dark each of its columns is. Its width. */
+static S32 RollShades(S32 *shade) {
+    const S32 width = Holo_Size(ROULEAU_WIDTH), middle = width / 4, side = (width - middle) / 2;
+    for (S32 x = 0; x < width; x++)
+        shade[x] = 0;
+    for (S32 x = 0; x < side; x++) {
+        shade[x] = 12 - (x * 12 / (side - 1));
+        shade[width - side + x] = x * 12 / (side - 1);
+    }
+    return width;
+}
+
 //***************************************************************************
-#define ROULEAU_WIDTH 48
-
-#define MI_SHADE (ROULEAU_WIDTH / 4)
-#define TI_SHADE ((ROULEAU_WIDTH - MI_SHADE) / 2)
-
 void RouleauRight() {
+    S32 shade[ROLL_MAX];
+    const S32 width = RollShades(shade);
     S32 x, xold, l;
     S32 min;
     S32 dep_timer;
     S32 col;
     S32 time = 2 * 1000;
-    S32 larg = PLAN_X1 - PLAN_X0 + ROULEAU_WIDTH - 1;
-    S32 start = PLAN_X1 + ROULEAU_WIDTH - 1;
+    S32 larg = PLAN_X1 - PLAN_X0 + width - 1;
+    S32 start = PLAN_X1 + width - 1;
     S32 key = FALSE;
     S32 cshade;
-    S32 shade[ROULEAU_WIDTH];
 
     MemoClip();
     SetClip(PLAN_X0, PLAN_Y0, PLAN_X1, PLAN_Y1);
 
     //	CopyScreen( Log, Screen ) ;
-
-    for (x = 0; x < TI_SHADE; x++)
-        shade[x] = 12 - (x * 12 / (TI_SHADE - 1));
-    for (x = 0; x < MI_SHADE; x++)
-        shade[TI_SHADE + x] = 0;
-    for (x = 0; x < TI_SHADE; x++)
-        shade[ROULEAU_WIDTH - TI_SHADE + x] = x * 12 / (TI_SHADE - 1);
 
     x = start;
     xold = PLAN_X1;
@@ -2216,7 +2469,7 @@ void RouleauRight() {
 
         if ((x > PLAN_X0)
                 AND(x != xold)) {
-            min = x - ROULEAU_WIDTH + 1;
+            min = x - width + 1;
             if (min < PLAN_X0)
                 min = PLAN_X0;
 
@@ -2224,7 +2477,7 @@ void RouleauRight() {
                 x = PLAN_X1;
             }
 
-            cshade = ROULEAU_WIDTH - (x - min) - 1;
+            cshade = width - (x - min) - 1;
 
             for (l = min; l <= x; l++) {
                 MyGetInput();
@@ -2246,10 +2499,7 @@ void RouleauRight() {
                 }
 
                 if (col >= PLAN_X0) {
-                    CopyBlockShade(col, PLAN_Y0,
-                                   col, PLAN_Y1, (U8 *)Screen,
-                                   l, PLAN_Y0, (U8 *)Log,
-                                   shade[cshade]);
+                    RollColumn(col, l, shade[cshade]);
 
                 } else
                     Line(l, PLAN_Y0, l, PLAN_Y1, 48);
@@ -2283,14 +2533,15 @@ void RouleauRight() {
 }
 
 void RouleauLeft() {
+    S32 shade[ROLL_MAX];
+    const S32 width = RollShades(shade);
     S32 x, xold, l;
     S32 max;
     S32 dep_timer;
     S32 col;
     S32 cshade;
     S32 time = 2 * 1000;
-    S32 shade[ROULEAU_WIDTH];
-    S32 start = PLAN_X0 - ROULEAU_WIDTH + 1;
+    S32 start = PLAN_X0 - width + 1;
     S32 larg = PLAN_X1 - PLAN_X0;
     S32 key = 0;
 
@@ -2298,13 +2549,6 @@ void RouleauLeft() {
     SetClip(PLAN_X0, PLAN_Y0, PLAN_X1, PLAN_Y1);
 
     //	CopyScreen( Log, Screen ) ;
-
-    for (x = 0; x < TI_SHADE; x++)
-        shade[x] = 12 - (x * 12 / (TI_SHADE - 1));
-    for (x = 0; x < MI_SHADE; x++)
-        shade[TI_SHADE + x] = 0;
-    for (x = 0; x < TI_SHADE; x++)
-        shade[ROULEAU_WIDTH - TI_SHADE + x] = x * 12 / (TI_SHADE - 1);
 
     x = start;
     xold = PLAN_X0;
@@ -2318,7 +2562,7 @@ void RouleauLeft() {
 
         if ((x < PLAN_X1)
                 AND(x != xold)) {
-            max = x + ROULEAU_WIDTH - 1;
+            max = x + width - 1;
             if (max > PLAN_X1)
                 max = PLAN_X1;
 
@@ -2326,7 +2570,7 @@ void RouleauLeft() {
                 x = PLAN_X0;
             }
 
-            cshade = ROULEAU_WIDTH - (max - x) - 1;
+            cshade = width - (max - x) - 1;
 
             for (l = x; l <= max; l++) {
                 MyGetInput();
@@ -2348,10 +2592,7 @@ void RouleauLeft() {
                 }
 
                 if (col <= PLAN_X1) {
-                    CopyBlockShade(col, PLAN_Y0,
-                                   col, PLAN_Y1, (U8 *)Screen,
-                                   l, PLAN_Y0, (U8 *)Log,
-                                   shade[cshade]);
+                    RollColumn(col, l, shade[cshade]);
                 } else
                     Line(l, PLAN_Y0, l, PLAN_Y1, 48);
 
@@ -2390,11 +2631,7 @@ void ChangeArdoise(S32 left) // 0:right, 1:left
 
     // Chargement pcx
     GetResPath(tmpFilePath, ADELINE_MAX_PATH, SCREEN_HQR_NAME);
-    // Image_LoadCentered shifts each row of the 640x480 bitmap by
-    // INV_LEFT_OFFSET so its "original column 78" content lands at framebuffer
-    // column 78 + INV_LEFT_OFFSET — which is exactly where PLAN_X0 (now
-    // offset-aware) reads from in the CopyBlockIncrust below.
-    if (!Image_LoadCentered(tmpFilePath, Screen, ListArdoise[CurrentArdoise] * 2)) // *2 pour compter les palettes
+    if (!LoadSlatePicture(tmpFilePath, Screen, ListArdoise[CurrentArdoise] * 2)) // *2 pour compter les palettes
         TheEndCheckFile(tmpFilePath);
 
     CopyBlock(PLAN_X0, PLAN_Y0, PLAN_X1, PLAN_Y1, BufSpeak,
@@ -2421,7 +2658,9 @@ void DrawArdoise() {
     char tmpFilePath[ADELINE_MAX_PATH];
 
     GetResPath(tmpFilePath, ADELINE_MAX_PATH, SCREEN_HQR_NAME);
-    if (!Image_LoadCentered(tmpFilePath, Log, PCR_ARDOISE))
+    if (Canvas_ScalesUi()) // else the scene shows round it, as it always has
+        memset(Log, 0, (size_t)ModeDesiredX * (size_t)ModeDesiredY);
+    if (!LoadSlatePicture(tmpFilePath, Log, PCR_ARDOISE))
         TheEndCheckFile(tmpFilePath);
 
     CopyScreen(Log, BufSpeak); //	Ardoise Vierge
@@ -2431,10 +2670,8 @@ void DrawArdoise() {
 	SaveBlock( Log, BufSpeak+10000, PLAN_X0, PLAN_Y0, PLAN_X1, PLAN_Y1 ) ;
 */
     if (CurrentArdoise >= 0 AND CurrentArdoise < NbArdoise) {
-        // Chargement pcx — see ChangeArdoise above: Image_LoadCentered shifts
-        // the 640x480 bitmap content into Screen so the offset-aware PLAN_X0
-        // reads from the correct centred position.
-        if (!Image_LoadCentered(tmpFilePath, Screen, ListArdoise[CurrentArdoise] * 2)) // *2 pour compter les palettes
+        // Chargement pcx
+        if (!LoadSlatePicture(tmpFilePath, Screen, ListArdoise[CurrentArdoise] * 2)) // *2 pour compter les palettes
             TheEndCheckFile(tmpFilePath);
 
         CopyBlockIncrust(PLAN_X0, PLAN_Y0, PLAN_X1, PLAN_Y1, Screen,
@@ -2442,11 +2679,11 @@ void DrawArdoise() {
     }
 
     FadeToBlackAndSamples(PtrPal);
+    // Black round it under a GPU renderer too, where colour 0 shows the scene (GereArdoise ends it).
+    if (Canvas_ScalesUi())
+        GpuRenderer_SetOverlayOpaqueRect(0, 0, (S32)ModeDesiredX, (S32)ModeDesiredY);
 
-    if (CurrentArdoise > 0)
-        DrawLeftArdoiseArrow(ARROW_UP);
-    if (CurrentArdoise < NbArdoise - 1)
-        DrawRightArdoiseArrow(ARROW_UP);
+    DrawSlateArrows(LEFT_ARROW, RIGHT_ARROW);
 
     BoxStaticFullflip();
     FadeToPal(PtrPalNormal);
@@ -2467,6 +2704,8 @@ void GereArdoise() {
 #ifndef COMPILATOR
     S32 savetimer;
 
+    const UiScaleHold hold;
+
     InitWaitNoInput(ALL_INPUTS); // fait dans la boucle
     MenuInput_Suppress(MENU_INPUT_ALL);
     InitWaitNoKey();
@@ -2480,15 +2719,16 @@ void GereArdoise() {
         MyGetInput();
 
         if (MenuInput_Get() & MENU_INPUT_LEFT AND CurrentArdoise > 0) {
-            savetimer = TimerRefHR;
+            /* The wall clock: the wait below reads no event, so nothing in it would start a
+               game clock stopped by the window losing the focus. */
+            savetimer = TimerSystemHR;
 
-            DrawLeftArdoiseArrow(ARROW_DN);
-            BoxStaticAdd(L_X0, L_Y0, L_X1, L_Y1);
+            DrawSlateArrows(ARROW_DN, RIGHT_ARROW);
             BoxBlit();
             BoxReset();
 
-            while (TimerRefHR < savetimer + 10 * 20) {
-                /* Non-presenting wait on the game clock: mint its own time (docs/TIMING.md). */
+            while (TimerSystemHR < savetimer + 10 * 20) {
+                /* Non-presenting wait: mint its own time (docs/TIMING.md). */
                 Timer_FixedDtPump();
                 ManageTime();
             }
@@ -2502,15 +2742,14 @@ void GereArdoise() {
         }
 
         if (MenuInput_Get() & MENU_INPUT_RIGHT AND CurrentArdoise < NbArdoise - 1) {
-            savetimer = TimerRefHR;
+            savetimer = TimerSystemHR;
 
-            DrawRightArdoiseArrow(ARROW_DN);
-            BoxStaticAdd(R_X0, R_Y0, R_X1, R_Y1);
+            DrawSlateArrows(LEFT_ARROW, ARROW_DN);
             BoxBlit();
             BoxReset();
 
-            while (TimerRefHR < savetimer + 10 * 20) {
-                /* Non-presenting wait on the game clock: mint its own time (docs/TIMING.md). */
+            while (TimerSystemHR < savetimer + 10 * 20) {
+                /* Non-presenting wait: mint its own time (docs/TIMING.md). */
                 Timer_FixedDtPump();
                 ManageTime();
             }
@@ -2530,6 +2769,7 @@ void GereArdoise() {
         WaitNoInput();
     BoxReset();
     FadeToBlack(PtrPalNormal);
+    GpuRenderer_SetOverlayOpaqueRect(0, 0, 0, 0);
     FlagFade = TRUE;
 #endif // COMPILATOR
 }
@@ -2722,11 +2962,6 @@ void RestoreAngles(S32 x0, S32 y0, S32 x1, S32 y1) {
 
 //──────────────────────────────────────────────────────────────────────────
 // Trace les angles arrondis des cadres de menus et de messages
-
-#define COUL_DOWN_BLUE ((10 * 16) + 9) // 10 --> Banque bleue
-#define COUL_UP_BLUE ((10 * 16) + 15)  // 10 --> Banque bleue
-#define COUL_DOWN_RED ((4 * 16) + 9)   //  4 --> Banque rouge
-#define COUL_UP_RED ((4 * 16) + 15)    //  4 --> Banque rouge
 
 U8 CadreCoulDown = COUL_DOWN_BLUE;
 U8 CadreCoulUp = COUL_UP_BLUE;

@@ -60,6 +60,7 @@ extern "C" void GetJinglePath(char *outPath, U16 pathMaxSize, const char *jingle
 #include <cassert>
 #include <cstdarg>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -157,12 +158,30 @@ int MusicLogIsEnabled(void) { return 1; } // keep tracing on so we can capture i
 // loops (FadeIn/FadeOutVolumeMusic) converge instead of spinning forever.
 
 volatile U32 TimerRefHR = 0;
+volatile U32 TimerSystemHR = 0;
+
+// The window without the focus: the wall clock goes on and the game clock stands (TIMER.CPP
+// HandleEventsTimer). A wait on the game clock never ends there, so the clock gives up instead
+// of leaving the test to hang.
+static bool s_gameClockStopped = false;
+static U32 s_stoppedSteps = 0;
+
+static void advanceClocks(U32 ms) {
+    TimerSystemHR += ms;
+    if (!s_gameClockStopped) {
+        TimerRefHR += ms;
+    } else if (++s_stoppedSteps > 100000) {
+        std::fprintf(stderr, "a wait on the game clock hangs while the window has no focus\n");
+        std::exit(1);
+    }
+}
+
 void LockTimer() {}
 void UnlockTimer() {}
 void SaveTimer() {}
 void RestoreTimer() {}
-void ManageTime() { TimerRefHR += 16; }
-void Timer_FixedDtPump() { TimerRefHR += 16; }
+void ManageTime() { advanceClocks(16); }
+void Timer_FixedDtPump() { advanceClocks(16); }
 
 // ── Misc globals / helpers MUSIC.CPP reaches for ─────────────────────────────
 
@@ -387,6 +406,15 @@ int main(void) {
     assert(GetVolumeStream() == 0 && "FadeOutVolumeMusic drives the stream volume to 0");
     FadeInVolumeMusic();
     assert(GetVolumeStream() == 127 && "FadeInVolumeMusic restores the stream volume to JingleVolume");
+
+    // ── Scenario 11: the fades end while the window has no focus ──
+    // They read no event, so nothing inside them would start the game clock again.
+    s_gameClockStopped = true;
+    FadeOutVolumeMusic();
+    assert(GetVolumeStream() == 0 && "FadeOutVolumeMusic ends with the game clock stopped");
+    FadeInVolumeMusic();
+    assert(GetVolumeStream() == 127 && "FadeInVolumeMusic ends with the game clock stopped");
+    s_gameClockStopped = false;
 
     // ── Observability: the [MUSIC] trace actually fired ──────────────────────
     bool sawResumeTrace = false;

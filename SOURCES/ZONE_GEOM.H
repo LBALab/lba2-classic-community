@@ -23,4 +23,14 @@ static inline int ZonePointInBox(S32 x, S32 y, S32 z, S32 x0, S32 y0, S32 z0, S3
     return x >= x0 && x < x1 && y >= y0 && y <= y1 && z >= z0 && z < z1;
 }
 
+/* Whether the point is outside the box only by its height: inside it seen from
+ * above, by the same X and Z bounds, and no more than `reach` under its floor or
+ * over its top. A point in the box is not, and a `reach` of 0 finds none.
+ */
+static inline int ZonePointUnderOrOverBox(S32 x, S32 y, S32 z, S32 x0, S32 y0, S32 z0, S32 x1, S32 y1,
+                                          S32 z1, S32 reach) {
+    return !ZonePointInBox(x, y, z, x0, y0, z0, x1, y1, z1) &&
+           ZonePointInBox(x, y, z, x0, y0 - reach, z0, x1, y1 + reach, z1);
+}
+
 #endif /* ZONE_GEOM_H */

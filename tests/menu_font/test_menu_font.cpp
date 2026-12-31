@@ -6,7 +6,7 @@
  *     or at once, and a capital is as tall as the game font's at the screen's scale;
  *   - the clip holds, Log is left alone, and what is drawn over later takes the text away;
  *   - a small space stays wide enough to part two words. */
-#include "OPTIONS_CANVAS.H"
+#include "UI_CANVAS.H"
 #include "OPTIONS_FONT.H"
 
 #include "FONT_ZILLA.H"
