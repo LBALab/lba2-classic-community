@@ -92,7 +92,7 @@ cursor_rows() { sed -n 's/^\[INFO\] menu: cursor \([a-z_][a-z_0-9]*\)$/\1/p' "$L
 
 # 1. The walk. The cursor starts on the first row, so the trace names it when Down wraps to it,
 # and the walk is every row up to the first one named a second time.
-run 640x480 English "key down 400; waitfor menu More options; "
+run 640x480 English "key down 440; waitfor menu More options; "
 rows=$(cursor_rows)
 walk=$(printf '%s\n' "$rows" | awk 'seen[$0]++ {exit} {print}')
 n=$(printf '%s\n' "$walk" | wc -l | tr -d ' ')
@@ -126,7 +126,7 @@ voice_check() { # voice_check <language> <MENU_HELP.TSV column>
     done <<<"$groups"
 }
 voice_check English 2
-run 640x480 FR "key down 400; waitfor menu More options; "
+run 640x480 FR "key down 440; waitfor menu More options; "
 voice_check French 3
 
 # 2. Left and Right step the first row and write lba2.cfg.
