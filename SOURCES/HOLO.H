@@ -74,6 +74,12 @@
 
 #define START_ZOOM 9500
 
+// Where a point of the 640x480 the holomap is authored on is on the screen, and how
+// many of its pixels a size there takes.
+extern S32 Holo_X(S32 x);
+extern S32 Holo_Y(S32 y);
+extern S32 Holo_Size(S32 size);
+
 #define CENTERX 320
 #define CENTERY 220
 #define SX 6

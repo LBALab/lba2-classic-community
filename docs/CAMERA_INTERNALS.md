@@ -126,6 +126,8 @@ With those off, what survives a shot is `cam_hold_angle`'s decision: on, the sho
 - Straight out of a cutscene, a shot that fires as control returns owes back "behind the hero" for the yaw (`FollowCamNoteCinema()`); the ferry's arrival on the Desert Island is one.
 - A visit to an interior does not end it: a door's `CameraCenter(0)` leaves pan and pitch alone. What was owed going in is owed coming out, except that the yaw becomes "behind the hero", since the hero comes out facing the other way and the old pan would put the camera beside or in front of him. Most interior-to-exterior doors land inside a camera zone, so this is the common case.
 - What is owed for the pitch is the Auto camera's own pitch, `FollowCamOwnAlpha`, not `AlphaCam` as it stands: a zone and `CameraCenter`'s obstruction search both leave a pitch in `AlphaCam` that is neither the player's nor the camera's rest. `FollowCamOwnAlpha` is written in three places only: the player tilting, a recentre setting its preset before the search runs, and a load.
+- A save holds `AlphaCam` and not whose it was, so a load asks (`FollowCamNoteLoadedPitch()`). It is a shot's if an active camera zone has the same pitch, and the search's if the search, run again on the loaded view from the preset, answers the same to within 20 units; the Steam Classic's saves are up to 16 off. Either way, or past what the player can tilt to, the Auto camera's own pitch is the preset. Anything else is the player's tilt and is kept.
+- `AlphaCam` is set to that pitch at the first update after a load, and at the first one after the classic camera had the view (`FollowCamTakesOver`), with the clearance for the place settled as after a door.
 
 `cam_zone_anchor` (cfg `FollowCamZoneAnchor`, prototype, off) holds a latching zone's world yaw while the hero is inside its box, by re-solving the pan against his facing every frame, as forced zones already behave. It ends at the box edge and gives nothing back.
 
@@ -136,14 +138,27 @@ Knowing the hero is inside a latching zone's box needs more than `CameraZone`, w
 A lent shot gives the Auto camera its yaw and pitch, not its look-at point or its distance: the Auto camera swings its own boom (13,750 about the hero's feet, the look-at leading him by `DISTANCE_VISEE`) at the shot's pitch. Two things then put the eye at or under the ground, where the terrain near the camera is not drawn:
 
 - **A flat shot authored about a raised point.** The demo's Desert Island beach (cube 203) is 2.4 degrees about a point 1,100 over the sand; lent, the eye sits about 740 over the ground and the bottom of the frame shows the missing terrain. Of 132 latching shots in the game data, the median aims 768 over its box's floor.
-- **A hill behind the hero.** The lent yaw turns with him, so a turn on the spot swings the boom round, and nothing else raises it: `cam_ground`'s lift does not reach the frame (the Quirk [affgrilleext-sets-the-camera-from-the-globals](knowledge/quirks/affgrilleext-sets-the-camera-from-the-globals.md)). Turning left under cube 75's shot (Emerald Moon) takes the eye 1,100 under the hill.
+- **A hill behind the hero.** The lent yaw turns with him, so a turn on the spot swings the boom round, and `cam_ground` leaves a shot's box alone. Turning left under cube 75's shot (Emerald Moon) takes the eye 1,100 under the hill.
 
 `cam_zone_height` (cfg `FollowCamZoneHeight`, on by default) answers each in the frame only, in `FollowCamHeightStep()` from `FollowCamSetView()`:
 
 - **The lift.** While the hero is in the box of the shot that fired and the pitch is still the shot's, the look-at point rises until the eye is `FOLLOW_CAM_ZONE_HEIGHT_FLOOR` (1,500) over the ground under the hero, never higher than the shot itself aimed over the ground under its look-at point (`FollowCamNoteShotAim()`, from `SetZoneCamera`; capped at 4,096, 0 when the look-at point is outside the scene). The lift is what the eye needs, not what the shot aimed: the demo's scene 209 aims at the harbour 5,800 beyond its box, and lifting by the shot's aim turned the view to the sky over a flying car. The ground is read under the hero, not under the look-at point, which leads him onto a rock face in scene 216.
 - **The floor pitch.** While anything of a shot is lent (the return included), the pitch rises as far as it takes to keep the eye 1,500 over the ground under it and the line from the eye to the look-at point `cam_ground_clear` over the ground at four points along it.
 
-Both ease in and out with a 130 ms time constant (`FOLLOW_CAM_ZONE_HEIGHT_EASE_MS`) and snap across a cut. The globals are untouched, so the camera's own state, `camtrace`'s `vx vy vz alpha beta dist`, is the same with the setting on or off; `sy` and `salpha` carry the change. Off, the frame is that of the build before the setting, on every row of the demo reel and the Moon route. In the demo it changes scenes 203, 208, 211 and 212; `test_camzone_height.sh` checks the beach, the Moon turn, the harbour left alone and the off path.
+Both ease in and out with a 130 ms time constant (`FOLLOW_CAM_ZONE_HEIGHT_EASE_MS`) and snap across a cut. The view can be set more than once at one reading of the clock, and only the last one is drawn: a script's `CAM_FOLLOW` sets one about the followed object's tile in the middle of a step, and the Auto camera's update replaces it. Each works from where the reading before left the two, so a view that is never drawn adds nothing to the frame. The globals are untouched, so the camera's own state, `camtrace`'s `vx vy vz alpha beta dist`, is the same with the setting on or off; `sy` and `salpha` carry the change. Off, the frame is that of the build before the setting, on every row of the demo reel and the Moon route. In the demo it changes scenes 203, 208, 211 and 212; `test_camzone_height.sh` checks the beach, the Moon turn, the harbour left alone, as Twinsen gets off the car there too, and the off path.
+
+### Where the ground leaves a shot's box
+
+A zone's box is as high as its author drew it, and outdoors the ground under it slopes. In places the ground dips under a holding zone's floor or rises over its top, and a hero who walks on is out of the box for a moment and then in the next one. On the trail from the graveyard to the School of Magic (cube 61) that happens twice, between the boxes of zones 14 and 15 and of 15 and 18: seen from above the boxes touch, but the trail runs 10 to 255 under zone 15's floor there, for up to a second of walking. The classic camera shows nothing of it, since nothing re-aims the view in between.
+
+So the Auto camera leaves the view on the shot there. `CheckZoneSce` tells it two things about the followed object: that a holding zone has the view with it in the box (`FollowCamNoteHeldShot()`), and, on a frame it is in no camera zone's box, that it is under or over the box of an enabled holding zone by no more than `FOLLOW_CAM_SHOT_REACH` (384; `FollowCamNearShotBox`, from `ZonePointUnderOrOverBox()`). While the second holds and it is no further than `FOLLOW_CAM_SHOT_GAP` (1,536) along the ground from where it was last in a box, `UpdateFollowCameraExt` returns before it reads or counts anything, so the frame is one more frame of the shot. `camtrace` shows it as `zone 0` with `auto 0`.
+
+- **Only up and down.** Out of the side of a box the view is handed back on that frame. Of 65 pairs of holding zones a hero can walk between in the retail outdoor scenes, 49 touch, and past cube 61's the narrowest gap seen from above is over 1,500 wide: no width on the ground separates a gap from an exit.
+- **It keeps, it does not fire.** The next zone's shot starts in its own box. In cube 132 the ground within reach under zone 5's floor is some 6,000 units across, and a hero who comes there from elsewhere has the Auto camera's view, as anywhere else.
+- **Anything that asks for the view ends it, until a zone holds it again:** the player's orbit, tilt, pan keys and quarter turn (`FollowCamPlayerTook()`), a zoom (`FollowCamBaseDist` is not what it was in the box), every cut (`FollowCamBlendCut()`), a sign's shot, a hero drawn hidden. The update then runs on that frame and blends out of the shot, as it does on leaving a box.
+- **No setting.** The view there is what the classic camera shows, and the hand-back itself is unchanged.
+
+`test_camzone_under.sh` compares the two cameras on that trail, frame by frame.
 
 ### Passing a latching shot over
 
@@ -153,16 +168,18 @@ Everything `CameraZone` gates stays on, so a shot authored for a spot where the 
 
 ### Blending into and out of a shot
 
-`cam_shot_blend_ms` (cfg `FollowCamShotBlendMs`, default 900, 0 for the cut) blends the frame from the view on screen to the new one over that many milliseconds, eased in and out. Both ends are named moments, not guessed from the size of a jump: the zone about to write its shot (`FollowCamShotTookView()`, from `SetZoneCamera`), and the first Auto camera update after one. Each parameter (look-at point, distance, yaw, pitch, roll) blends on its own, the angles the short way round, toward the view as it is on each frame, since the Auto camera's own view keeps moving.
+`cam_shot_blend_ms` (cfg `FollowCamShotBlendMs`, default 900, 0 for the cut) blends the frame from the view on screen to the new one over that many milliseconds, eased in and out. Both ends are named moments, not guessed from the size of a jump: the zone about to write its shot (`FollowCamShotTookView()`, from `SetZoneCamera`), and the first Auto camera update after one. Each parameter (look-at point, distance, yaw, pitch, roll) blends on its own, the angles the short way round (the pitch too: a shot from below writes it as just under a whole turn), toward the view as it is on each frame, since the Auto camera's own view keeps moving.
 
 The blend is in the frame only. `FollowCamSetView()` sets the exterior camera for `CameraCenter` and the scene render from the globals, or from the blend while one runs; the globals are what they would be without it. The scene is drawn whole on each frame of a blend.
 
 Code that borrows the 3D camera mid-frame (a 3D icon such as the holomap globe, the inventory, the behaviour menu) puts it back with `Init3DExtView`, which applies the view the last scene render showed (`FollowCamApplyShownView()`), not the globals. Above 60 fps a frame with no simulation step does not redraw the terrain, so the actors drawn on it must use the camera the terrain was drawn with; the globals hold the shot's end view during a blend and leave out `cam_obstruct`'s extra pitch.
 
-- **A hero hidden mid-blend is not answered.** The hidden-hero recovery and `cam_obstruct`'s reply wait for the blend to end.
-- **It never runs across a cut.** A blend starts only from a view the Auto camera showed of the same scene with nothing else having had the view since, and ends at once at Center camera, every `CameraCenter(1)` or `(2)`, the quarter-turn key, a scene change, a building, a cutscene, a load or the Auto camera switched off. A shot over a door that fires on arrival is therefore a cut; walking out of it blends.
+- **The pitch rises over what would hide the hero on the way.** With `cam_obstruct` on, `FollowCamBlendRiseStep()` works out, at the start of a blend and again on each step of it, how much steeper the views still ahead have to be to show him, and the frame adds that as a rise: nothing at either end, all of it in the middle (`FollowCamBlendRiseAt`). It only grows, so the view goes up once and comes down once. It asks the ground first, which it knows exactly, so a blend with a clear way is drawn as it is without the setting; the scenery's boxes are larger than what is drawn and are asked only once he has been drawn hidden. A place where one of the two shots themselves hides him is left to the shot.
+- **Nothing else answers a hero hidden mid-blend.** The hidden-hero recovery and the rest of `cam_obstruct` wait for the blend to end.
+- **It never runs across a cut.** A blend starts only from a view the Auto camera showed of the same scene with nothing else having had the view since, and ends at once at Center camera, every `CameraCenter(1)` or `(2)`, the quarter-turn key, a scene change other than the next bullet's, a building, a cutscene, a load or the Auto camera switched off. A shot over a door that fires on arrival is therefore a cut; walking out of it blends.
+- **A seam walked over is not a cut.** Between two outdoor scenes nothing fades and the next one shows the same ground, so `FollowCamWalkIntoScene()`, from `ChangeCube`, takes the view on screen into the next scene: moved by the 32768 units between the two scenes' corners on the island's map, not by how far the hero's position jumped, which has his step over the edge in it. A shot waiting on the first step there, or one given back on it, blends from that view, and a blend already running goes on. With the horizon off the seam fades, and is a cut.
 - **A sign's shot is shown at once.** A sign that names a camera zone (`GereZoneMessage`) applies the shot, draws one frame and holds it still under the message. A blend in would freeze its first instant, so that shot is applied whole (`FollowCamShotAtOnce()`); closing the message blends back out.
-- **From one shot straight into another**, the blend runs between the two shots' views. Between zones 31 and 32 in cube 90 (US disc) that is a 175-degree swing in 0.6 s with the hero hidden for 0.3 s in the middle, which the recentre leaves alone until the blend ends; played and kept.
+- **From one shot straight into another**, the blend runs between the two shots' views. Between zones 31 and 32 in cube 90 (US disc) that is a 175-degree swing past the houses, with the hero hidden for a few frames before the rise reaches them; the recentre leaves it alone until the blend ends.
 - **A shot that fires once** (under `cam_zone_skip 0`, or for a scripted hero) has one frame, so the blend runs from the view before it toward the Auto camera's, which has adopted the shot's yaw.
 - A console `teleport` within a scene is not a cut.
 
@@ -187,12 +204,14 @@ The zoom is per session: `FollowCamBaseDist` is neither persisted nor a cvar. On
 
 `cam_world_anchor` (cfg `FollowCamWorldAnchor`, on by default, with `cam_hold_angle 0`) changes what the horizontal angle is held against. Off, the camera aims behind the hero offset by `AddBetaCam`, so his turns turn the camera. On, each update takes the hero's turn since the previous update back out of `AddBetaCam`, leaving the target fixed in the world. Whatever else wrote the offset (an orbit, `[` / `]`, the quarter-turn key, a script) is kept.
 
+While `ManualCameraOrbitActive` is up the turn is taken out with the setting off as well. An orbit's lerp is tight on the target, so his turn, some 30 units a step against the 18 of a full stick at the default sensitivity, would otherwise carry the camera his way against the stick (#731). The offset the player lets go at is what the follow resumes from: held with `cam_hold_angle 1`, drifting home after `cam_recenter_delay` without it.
+
 | | `cam_hold_angle 0` | `cam_hold_angle 1` |
 |---|---|---|
 | anchor off | back behind him on the clock, following every turn | the offset kept, turning with him |
 | anchor on | back behind him by the ground he walks | a free camera that only the player turns |
 
-With the anchor on and `cam_hold_angle 0`, the pan drift is replaced by a pull paced by distance: each update the pan closes on behind him by the ground covered since the last one. `cam_world_return` (cfg `FollowCamWorldReturn`, 700, 0 for none) is that distance in world units, about 95% of the way round after three of them. Turning on the spot, standing and walking backwards do not pull; sliding along a wall does. The pull waits out the grace after the player moved the camera, and stands down while a shot's yaw is owed and across a teleport or a scene seam.
+With the anchor on and `cam_hold_angle 0`, the pan drift is replaced by a pull paced by distance: each update the pan closes on behind him by the ground covered since the last one. `cam_world_return` (cfg `FollowCamWorldReturn`, 700, 0 for none) is that distance in world units, about 95% of the way round after two and a half of them. Turning on the spot, standing and walking backwards do not pull; sliding along a wall does. The pull waits out the grace after the player moved the camera, and stands down while a shot's yaw is owed and across a teleport or a scene seam.
 
 `cam_world_leash` (cfg `FollowCamWorldLeash`, 0, up to 500) puts the camera on a leash in place of that pull. `FollowCamLeashStep()` in [FOLLOWCAM_MATH.H](../SOURCES/FOLLOWCAM_MATH.H) turns the pan toward the direction he moves in by the sideways part of his motion over the leash's length, which is `FollowCamEffectiveDist` at 100 and a third of it at 300. The two differ in where they aim and how fast they go: the pull closes a share of whatever is left toward his back, so it is fastest when he runs straight at the camera; the leash turns the view by what crosses it, so it is fastest when he runs across and does nothing when he runs along it. Only one of them runs, and the leash keeps the pull's rules: the grace after an orbit, a shot's loan, no turn from backing up, and none across a teleport or a seam. After an orbit it starts from the angle the player left.
 
@@ -211,9 +230,10 @@ Every analog source goes through `ApplyManualCameraNudge` ([EXTFUNC.CPP](../SOUR
 
 - **Start.** The first frame of a gesture calls `FollowCamAdoptAngle`, so the delta applies from the angle on screen. Only the first frame: every frame would halve the stick's travel.
 - **Drive.** Orbiting uses a tight lerp divisor (`cam_smooth`, default 2) and re-arms `FollowCamReengageDelay` each frame.
-- **Release.** The last speed decays by `cam_glide` percent per frame and is fed back through the same nudge, so the orbit does not stop dead and `AddBetaCam` moves with it.
+- **Release, the stick.** The last speed decays by `cam_glide` percent per frame and is fed back through the same nudge, so the orbit does not stop dead and `AddBetaCam` moves with it. It suits a stick, which springs back to centre: no input means the player let go.
+- **Release, the mouse.** No motion only says that the pointer is still, so there is no follow-through. The lerp trails the pointer by about one step of its motion, so the orbit stays active until `BetaCam` is on its target (`FollowCamOrbitLag`), a few steps, and the camera has then turned by exactly what the pointer asked for.
 
-`FollowCamForgetManualGesture()` ends a gesture outright, from the per-frame check for camera zone, cutscene, interior or camera-off, and from `CameraCenter`. The follow-through suits a stick, which springs back to centre; a mouse held still reports the same "no input" while still driven (#514).
+`FollowCamForgetManualGesture()` ends a gesture outright, from the per-frame check for camera zone, cutscene, interior or camera-off, and from `CameraCenter`.
 
 The orbit lerp, the glide decay and the pan drift are a share per call of `UpdateFollowCameraExt`, which runs inside the fixed simulation step ([MOVEMENT_FRAMERATE.md](MOVEMENT_FRAMERATE.md); `FixedTimestep`, 16 ms by default), not once per rendered frame. With the step on they take the same time at any frame rate; with `fixedtimestep off` they run once per frame.
 
@@ -221,10 +241,17 @@ The orbit lerp, the glide decay and the pan drift are a share per call of `Updat
 
 Two settings pace an ease by the game clock (`TimerRefHR`, which stands still in a menu and is what a replay reproduces), using the time since the previous update (`FollowCamEaseTick()`):
 
-- **`cam_ease_ms`** (cfg `FollowCamEaseMs`, default 300): the time constant of the turn behind the hero. 300 is the 2022 Classic release's pace (a quarter turn within 5% in about 0.9 s); 600 matches the per-update lerp at the default step; 0 goes back to that lerp. Unlike the lerp, which stops inside a 10 unit snap threshold, the timed ease lands on its target. A player-driven orbit keeps `cam_smooth`.
-- **`cam_target_ms`** (cfg `FollowCamTargetMs`, default 300): the camera looks at a spot `DISTANCE_VISEE` ahead of the hero; the look-at point trails that spot and closes on it with this time constant (`FollowCamEaseLookAt()`). 0 pins it.
+- **`cam_ease_ms`** (cfg `FollowCamEaseMs`, default 300): the time constant of the turn behind the hero. 300 is the 2022 Classic release's pace (a quarter turn within 5% in about 0.9 s); 600 is within a tenth of the per-update lerp's at the default step; 0 goes back to that lerp. Unlike the lerp, which stops inside a 10 unit snap threshold, the timed ease lands on its target. A player-driven orbit keeps `cam_smooth`.
+- **`cam_target_ms`** (cfg `FollowCamTargetMs`, default 300): the camera looks at a spot `DISTANCE_VISEE` ahead of the hero; the look-at point trails that spot and closes on it with this time constant (`FollowCamEaseLookAt()`). The three axes close as one distance (`FollowCamEaseVectorMs()`), so the view goes straight to the spot and lands on every axis at once. 0 pins it.
 
-The step is `FollowCamEaseStepMs()` in [FOLLOWCAM_MATH.H](../SOURCES/FOLLOWCAM_MATH.H): a share of `2dt / (2tau + dt)` of what is left, which follows `1 - exp(-dt / tau)` within one percent while an update is under a third of the time constant and cannot overshoot until an update is twice it. The move is worked in thousandths of a unit, with the remainder carried to the next update.
+The step is `FollowCamEaseStepMs()` in [FOLLOWCAM_MATH.H](../SOURCES/FOLLOWCAM_MATH.H), in two parts (`FollowCamEaseLength()`):
+
+- **Far off, a share** of `2dt / (2tau + dt)` of what is left, which follows `1 - exp(-dt / tau)` within one percent while an update is under a third of the time constant and cannot overshoot until an update is twice it.
+- **At the end, a brake.** Once the share has come down to the ease's braking speed (`FOLLOW_CAM_ROT_BRAKE_RATE` and its like in `FOLLOWCAM_CFG.H`), it slows at an even rate and stops on the target two time constants later. The speed there is `sqrt(brake * left / tau)`, equal to the share's where the two meet. The length of such a move is exact for any update, so this part takes the same time at any frame rate too. A unit a second is the least it moves, only so that rounding cannot leave it short.
+
+A higher braking speed brings the camera home sooner, and from farther out. At 300 ms the yaw brakes over its last 120 units (10 degrees), at 600 over 240. The move is worked in thousandths of a unit, with the remainder carried to the next update.
+
+The world anchor's return (`FollowCamWorldReturnStep()`) and `cam_zone_height` (`FollowCamHeightStep()`) use the same step, the first with the ground walked in place of the time.
 
 Three rules keep time that was not a frame from turning into a jump:
 
@@ -236,7 +263,7 @@ What `cam_target_ms` keeps is how far the look-at point trails, not where it is:
 
 ### Apply path
 
-The Auto camera applies its view with `CameraCenter(3)`: current globals only, without the classic `SearchCameraPos` snap. Terrain is cleared by the eased ground clearance and scenery by `cam_obstruct`, both below.
+The Auto camera applies its view with `CameraCenter(3)`: current globals only, without the classic `SearchCameraPos` snap. The view is kept clear of terrain by `cam_ground` and of scenery by `cam_obstruct`, both below.
 
 - **Tilt:** the Camera-level inputs (`I_CAMERA_LEVEL_PLUS` / `I_CAMERA_LEVEL_MOINS`, numpad `+` / `-` and Page Up / Page Down by default) move `AlphaCam` freely in 150–600 instead of switching between the two `VueCamera` presets, every frame while held. Being an input action, it follows rebinding.
 - **Zoom and pan** read raw scancodes through `CheckKey` in `GereExtKeys`, so they cannot be rebound.
@@ -247,26 +274,41 @@ The exterior projection has a fixed focal (`ChampX`/`ChampZ` = 600), so with `gf
 
 ### Ground clearance
 
-A smooth port of `SearchCameraPos`'s terrain check (`cam_ground`, default on; clearance `cam_ground_clear`). After `CameraCenter(3)` places the eye, points along the eye-to-hero line are sampled; where terrain rises above the line of sight, the eye is raised just enough and re-aimed at the hero with `SetPosCamera` / `SetTargetCamera`. The lift eases (`FollowCamEyeLift`, `FOLLOW_CAM_GROUND_*`) instead of snapping, and `FollowCamGroundSettling` keeps the dirty check live until it converges. It runs at every resolution, and is skipped in camera zones and when the eye leaves the cube, where `CalculAltitudeObjet` is invalid. It clears terrain only; scenery is `cam_obstruct`'s.
+The exterior does not draw a terrain polygon with a corner less than 3,000 units (`CLIP_NEAR`) in front of the eye, so a hill the camera swings into is a black part of the picture, up to three quarters of it, before and after the moment it hides the hero. `cam_ground` (cfg `FollowCamGround`, on by default) keeps the view out of it. The ground is known everywhere in the section, so nothing has to be waited for: `FollowCamGroundPitch()` works out the lowest pitch that keeps the eye `FOLLOW_CAM_ZONE_HEIGHT_FLOOR` (1,500) over the ground under it and the line from the eye to the look-at point `cam_ground_clear` over the ground at four points along it (`FollowCamHeightPitchFor()`, which a lent shot's floor pitch uses too), at most 64 degrees.
+
+- **It looks ahead.** The pitch takes about ten updates to ease in, and a turn brings the hill round in less. So the same question is asked of the views of the next 600 ms (`FOLLOW_CAM_GROUND_AHEAD_MS`), with the hero walking on as he does and the yaw closing on its target. What is needed later is asked for as much lower as the pitch can still rise by then, 700 units a second (`FOLLOW_CAM_GROUND_RATE`), so the tilt starts early instead of all at once.
+- **It is part of `cam_obstruct`'s extra**, below: the larger of the two answers is what the extra eases toward. Two eased side by side would add up. With `cam_obstruct 0` the extra is the ground's alone.
+- **In the box of a shot that has fired** it is not asked: that view has `cam_zone_height`.
+
+A cliff higher than the camera, close beside the hero, needs a steeper view than the 64 degrees, and part of it stays undrawn while the camera passes it.
 
 ### Obstruction clearance
 
 The classic camera asks `SearchCameraPos` once per recentre how steeply to look down to clear terrain, scenery boxes and scripted objects, writes the answer into `AlphaCam`, and gives it back at its next off-screen recentre. The Auto camera has that recentre switched off, so without help the pitch would stay as though the player had set it.
 
-`cam_obstruct` (cfg `FollowCamObstruct`, on by default) runs the same search on every update and keeps the answer out of `AlphaCam`. `FollowCamNeededPitch()` runs `SearchCameraPos` with the globals it writes saved and restored. What the place needs above the player's pitch is an extra, `FollowCamObstructExtra`, that eases toward it up and down (`FOLLOW_CAM_OBSTRUCT_*`), so there is never a pitch to give back. It reaches the frame through `FollowCamRenderExtraPitch()`, which `CameraCenter` and the scene render add to `AlphaCam` where they set the exterior camera.
+`cam_obstruct` (cfg `FollowCamObstruct`, on by default) runs the same search on every update and keeps the answer out of `AlphaCam`. `FollowCamNeededPitch()` runs `SearchCameraPos` with the globals it writes saved and restored. What the place needs above the player's pitch is an extra, `FollowCamObstructExtra`, that eases toward it up and down (`FOLLOW_CAM_OBSTRUCT_*`), so there is never a pitch to give back. The ground's need (above) goes into the same extra. It reaches the frame through `FollowCamRenderExtraPitch()`, which `CameraCenter` and the scene render add to `AlphaCam` where they set the exterior camera.
+
+With `cam_see_past` (cfg `FollowCamSeePast`, on by default) the search leaves scenery boxes out (`SearchPastDecors`), and any scenery that covers half of the hero is drawn see-through (`NearScenery_Hides`), however far from the eye it is. The ground and scripted objects still raise the extra. It needs `fix_near_scenery`: without it nothing is drawn see-through and scenery counts in the search again (`FollowCamSeesPast()`).
 
 What stands down while it is on and the Auto camera has the view outdoors:
 
 - **`CameraCenter`'s own search** no longer writes `AlphaCam` or raises `FlagCameraForcee`. After a re-aim (flags 1 and 2) or a `cam_scene_carry` arrival the extra starts settled; after a plain re-apply (flag 0, a scene seam) it eases.
-- **The hidden-hero recentre**, which would zero the player's pan. A hero drawn hidden while the extra is still rising makes it hurry (`FollowCamObstructHidden()`), by `cam_obstruct_hurry` (cfg `FollowCamObstructHurryDivisor`: the ease divisor on those frames, 1 a cut, 10 the ordinary ease and the default). If the extra has given all the search asked for and he is still hidden, the search cannot see what is in the way: the extra rises by `FOLLOW_CAM_OBSTRUCT_HIDDEN_STEP` per such frame and is held as a floor until he has walked `FOLLOW_CAM_OBSTRUCT_FLOOR_REACH` away. Only when no pitch is left does the classic recentre run.
+- **The hidden-hero recentre**, which would zero the player's pan. A hero drawn hidden while the extra is still rising makes it hurry (`FollowCamObstructHidden()`), by `cam_obstruct_hurry` (cfg `FollowCamObstructHurryDivisor`: the ease divisor on those frames, 1 a cut, 10 the ordinary ease and the default). If the extra has given all the search asked for and he is still hidden, the search cannot see what is in the way: the extra rises by `FOLLOW_CAM_OBSTRUCT_HIDDEN_STEP` per such frame and is held as a floor until he has walked `FOLLOW_CAM_OBSTRUCT_FLOOR_REACH` away.
+
+That climb is bounded. What the boxes miss is cleared within a few steps or not at all; past that the view only ends up straight above whatever hides him. So:
+
+- After `FOLLOW_CAM_OBSTRUCT_CLIMB_MAX` without a frame that showed him, or at a pitch of `FOLLOW_CAM_OBSTRUCT_CLIMB_PITCH`, the climb has failed at this spot. The extra eases back to 0, and an answer of the search no larger than the one that failed is not taken again until he has walked `FOLLOW_CAM_OBSTRUCT_FLOOR_REACH` on, or is hidden with the camera turned `FOLLOW_CAM_OBSTRUCT_FAILED_TURN` from there.
+- If he is then hidden for `FOLLOW_CAM_OBSTRUCT_LOST_MS` in a row, the camera turns round behind him (`FollowCamTurnBehind()`), where the classic recentre would cut to, by the follow's own ease and with the pitch and zoom kept. Once: hidden from there too, he is left until he has been seen. The player's hand on the camera starts the wait again.
+
+**Roofs** are left out of the search. A scenery box over the hero's head hides him from above and not from the side, and the search, which looks down over any box the boom crosses, would lift the view into it (the ferryman's pagoda in cube 97 is one). `FollowCamNeededPitch()` hides the boxes `FollowCamIsRoof()` names for the length of the call. Where he is hidden under one because the player's own tilt is steep, the extra goes below 0, as far as the preset pitch and no lower.
 
 Inside the box of a shot that has fired the search is not asked, as the classic camera never searches inside a zone, but a hidden hero is still answered through the floor. A shot starts as written: the extra and floor are dropped when it is applied (`FollowCamObstructShotFired()`). None of this applies in a cutscene.
 
-Only the pitch is taken from the search: the classic search also moves the target in toward the hero, and this does not shorten the boom. It sees what the search sees, boxes sampled every 512 units, so scenery the boxes miss still hides the hero until the floor rises.
+Only the pitch is taken from the search: the classic search also moves the target in toward the hero, and this does not shorten the boom. It sees what the search sees, boxes sampled every 512 units, so scenery the boxes miss still hides the hero until the floor rises, or until the camera has turned round behind him.
 
 ### Manual-override fade
 
-The ground clearance's re-aim would fight a manual tilt. Any manual nudge arms `FollowCamManualHold` (in `ApplyManualCameraNudge`), which drives an `autoFactor` to 0 so the pitch assist yields while the player drives, then eases back over `FollowCamManualHoldFrames` (`cam_manual_hold`, default 45 frames, bounded to 600 because the fade multiplies the counter by 100).
+`cam_ground` tilts the view up on top of the player's own tilt. Any manual nudge arms `FollowCamManualHold` (in `ApplyManualCameraNudge`), which drives an `autoFactor` to 0 and with it the margin the line to the hero keeps over a hill, so a player looking low past one gets as low as the hill lets him. The margin comes back over `FollowCamManualHoldFrames` (`cam_manual_hold`, default 45 frames, bounded to 600 because the fade multiplies the counter by 100). The eye's own height over the ground does not yield: orbiting is how a player turns the camera into a hill.
 
 ### Performance
 
@@ -279,7 +321,7 @@ How the hero reaches an outdoor scene decides what `ChangeCube` ([OBJECT.CPP](..
 
 | Arrival | `ChangeCube` calls | What the Auto camera is left with | With `cam_scene_carry` |
 | --- | --- | --- | --- |
-| Walking across the seam between two outdoor scenes | `CameraCenter(0)` | Pan, pitch and yaw as they were | The same |
+| Walking across the seam between two outdoor scenes | `CameraCenter(0)`, through `FollowCamWalkIntoScene()` | Pan, pitch and yaw as they were | The same |
 | A change ordered by a script or the console (`FlagChgCube` 2 or 0) | `CameraCenter(1)` | The pan zeroed; the pitch at the preset, or at the obstruction search's answer | Between two outdoor scenes, pan and pitch kept and the camera behind the hero at that pan. From an interior, as for a door |
 | A door out of an interior | `CameraCenter(0)` | The pan kept and the yaw where the last outdoor scene left it, so the camera starts half a turn from its target and swings round; the pitch rewritten when the search finds the building | The pan sent home and the pitch left alone, the camera behind the hero from the first frame |
 
@@ -297,27 +339,25 @@ Changing a default that a release has shipped means a move: the cfg writer persi
 | --- | --- | --- | --- |
 | `cam_recenter_delay` | `FollowCamReengageFrames` | 60 | frames before the camera recentres after a manual pan |
 | `cam_recenter_drift` | `FollowCamDriftDivisor` | 24 | pan drift divisor (higher is gentler); also paces `cam_zone_return` |
-| `cam_world_return` | `FollowCamWorldReturn` | 700 | `cam_world_anchor` with `cam_hold_angle 0`: units walked that pace the return |
+| `cam_world_return` | `FollowCamWorldReturn` | 700 | `cam_world_anchor` with `cam_hold_angle 0`: units walked that pace the return; every value gives the same curve, over more or less ground |
 | `cam_obstruct_hurry` | `FollowCamObstructHurryDivisor` | 10 | `cam_obstruct`: ease divisor while the hero is hidden (1 = cut) |
-| `cam_ground_clear` | `FollowCamGroundClearance` | 600 | keep the sight line this far above terrain |
-| `cam_manual_hold` | `FollowCamManualHoldFrames` | 45 | frames the pitch assist yields after a manual nudge |
+| `cam_ground_clear` | `FollowCamGroundClearance` | 600 | `cam_ground`: keep the sight line this far above terrain |
+| `cam_manual_hold` | `FollowCamManualHoldFrames` | 45 | `cam_ground`: frames that margin takes to come back after a manual nudge |
 
 The mouse and stick settings (`cam_mouse*`, `cam_stick*`, `cam_smooth`, `cam_glide`) are in [CONTROLLER.md](CONTROLLER.md).
 
 ## Rules for changing the camera
 
 - **Adopt after writing `BetaCam`.** Any path the Auto camera may run under calls `FollowCamAdoptAngle()` after writing `BetaCam` (see [AddBetaCam](#addbetacam-and-why-the-camera-has-two-owners)).
-- **Drop what latches, leave what eases.** At a discontinuity (a scene change, a camera zone, a recentre), state that converges by itself (`FollowCamEyeLift`, the spring arm) is left alone: carrying a stale value costs a short glide, zeroing it costs a jump. State that does not converge (`FollowCamTargetBeta`, the re-engage and manual-hold counters, the orbit follow-through) must be reset, or it discharges against a situation it was never measured in.
+- **Drop what latches, leave what eases.** At a discontinuity (a scene change, a camera zone, a recentre), state that converges by itself (the look-at point's trail, the spring arm) is left alone: carrying a stale value costs a short glide, zeroing it costs a jump. State that does not converge (`FollowCamTargetBeta`, the re-engage and manual-hold counters, the orbit follow-through) must be reset, or it discharges against a situation it was never measured in.
 - **Render-time pitch goes through `FollowCamRenderExtraPitch()`.** `AffGrilleExt` ([EXTFUNC.CPP](../SOURCES/EXTFUNC.CPP)) sets the camera again from the globals before it draws, so a change applied around the update's `CameraCenter(3)` and put back never reaches the frame.
 - **A new `cam_` setting says what it was before it.** Its row ends `SETTING_BEFORE(v)` when it switches a behaviour on (`v` switches it off), or `SETTING_BEFORE_NONE` when it only tunes another; `make settings-before-check` refuses a row that says neither. With every new behaviour off, the camera's state matches the build without it frame for frame, and the fixtures check that.
 - **Check at 480 and at a tall height, with `gfx_fov` off and on.** Off, a tall frame shows more world around the camera than at 480, so a change measured at only one height is half measured.
 
 ## Open work
 
-- **A render-time adjustment that does not reach the frame:** the ground lift is applied around the update's `CameraCenter(3)` and overwritten when `AffGrilleExt` sets the camera from the globals. Making it live changes what every player sees, so it is a decision of its own.
 - **Widening the manual `AlphaCam` / `FollowCamBaseDist` clamps with `k` for fine control at tall heights.
 - **Scenery occlusion and clipping:** #363.
-- **Mouse follow-through:** #514.
 - **Rebinding zoom and pan**, which read raw scancodes.
 - **A faster terrain path**, to cut the CPU cost of the per-frame `RefreshGrille`.
 
@@ -336,15 +376,16 @@ The mouse and stick settings (`cam_mouse*`, `cam_stick*`, `cam_smooth`, `cam_gli
 | Auto camera update      | SOURCES/FOLLOWCAM.CPP      | `UpdateFollowCameraExt`, `FollowCamResetToView`, `FollowCamSyncTarget`; interface in `FOLLOWCAM.H` |
 | FollowCamera state      | SOURCES/FOLLOWCAM.CPP      | `FollowCamera`, `FollowCamBaseDist`; `FollowCamEffectiveDist` (spring arm, private to the file) |
 | Follow cam tuning       | SOURCES/FOLLOWCAM_CFG.H    | All `FOLLOW_CAM_*` build-time constants                                             |
-| Ground clearance        | SOURCES/FOLLOWCAM.CPP, FOLLOWCAM_CFG.H | `FollowCamEyeLift`, `FollowCamGroundSettling`, `FollowCamGround`, `FollowCamGroundClearance`, `cam_ground*` cvars |
-| Orbit gesture state     | SOURCES/EXTFUNC.CPP        | `FollowCamAdoptAngle`, `FollowCamForgetManualGesture`, `ApplyManualCameraNudge`, `cam_glide` |
+| Ground clearance        | SOURCES/FOLLOWCAM.CPP, FOLLOWCAM_CFG.H | `FollowCamGroundPitch`, `FollowCamHeightPitchFor`, `FollowCamGround`, `FollowCamGroundClearance`, `cam_ground*` cvars |
+| Orbit gesture state     | SOURCES/EXTFUNC.CPP        | `FollowCamAdoptAngle`, `FollowCamForgetManualGesture`, `ApplyManualCameraNudge`, `FollowCamOrbitLag`, `cam_glide` |
 | Camera zone dispatch    | SOURCES/OBJECT.CPP         | `SetZoneCamera`, `ZONE_ON` / `ZONE_ACTIVE` / `ZONE_OBLIGATOIRE` (COMMON.H), `AllCameras` |
-| Obstruction clearance | SOURCES/FOLLOWCAM.CPP, SOURCES/INTEXT.CPP, SOURCES/EXTFUNC.CPP, SOURCES/OBJECT.CPP | `FollowCamNeededPitch`, `FollowCamRenderExtraPitch`, `FollowCamObstructOwnsSearch`, `FollowCamObstructSettle`, `FollowCamObstructHidden`, `cam_obstruct` cvar |
+| Obstruction clearance | SOURCES/FOLLOWCAM.CPP, SOURCES/INTEXT.CPP, SOURCES/EXTFUNC.CPP, SOURCES/OBJECT.CPP | `FollowCamNeededPitch`, `FollowCamRenderExtraPitch`, `FollowCamObstructOwnsSearch`, `FollowCamObstructSettle`, `FollowCamObstructHidden`, `FollowCamObstructSeen`, `FollowCamIsRoof`, `FollowCamTurnBehind`, `cam_obstruct` cvar |
 | Camera trace            | SOURCES/FOLLOWCAM.CPP      | `FollowCamTrace`, `camtrace` / `camnudge` console commands |
+| A shot kept just out of its box | SOURCES/FOLLOWCAM.CPP, SOURCES/OBJECT.CPP, SOURCES/ZONE_GEOM.H | `FollowCamNoteHeldShot`, `FollowCamNearShotBox`, `FollowCamShotStays`, `ZonePointUnderOrOverBox` |
 | A shot's loan | SOURCES/FOLLOWCAM.CPP, SOURCES/OBJECT.CPP | `FollowCamLendToShot`, `FollowCamPlayerTook`, `FollowCamForgetLoan`, `FollowCamInShotBox`, `FollowCamNoteShotAim`, `FollowCamHeightStep`, `cam_zone_return` / `cam_zone_anchor` / `cam_zone_height` cvars |
-| Blending into and out of a shot | SOURCES/FOLLOWCAM.CPP, SOURCES/OBJECT.CPP, SOURCES/INTEXT.CPP, SOURCES/EXTFUNC.CPP, SOURCES/PERSO.CPP | `FollowCamSetView`, `FollowCamShotTookView`, `FollowCamShotAtOnce`, `FollowCamBlending`, `FollowCamBlendFromShown`, `FollowCamBlendCut`, `cam_shot_blend_ms` cvar |
+| Blending into and out of a shot | SOURCES/FOLLOWCAM.CPP, SOURCES/OBJECT.CPP, SOURCES/INTEXT.CPP, SOURCES/EXTFUNC.CPP, SOURCES/PERSO.CPP | `FollowCamSetView`, `FollowCamShotTookView`, `FollowCamShotAtOnce`, `FollowCamBlending`, `FollowCamBlendFromShown`, `FollowCamBlendCut`, `FollowCamWalkIntoScene`, `FollowCamBlendRiseStep`, `FollowCamBlendNeed`, `FollowCamLineBlocked`, `cam_shot_blend_ms` cvar |
 | World anchor | SOURCES/FOLLOWCAM.CPP, SOURCES/EXTFUNC.CPP | `FollowCamWorldAnchorStep`, `FollowCamWorldReturnStep`, `FollowCamWorldAnchorRebase`, `cam_world_anchor` / `cam_world_return` cvars |
-| Angle arithmetic        | SOURCES/FOLLOWCAM_MATH.H   | `FollowCamAngleDiff`, `FollowCamTargetBetaFor`, `FollowCamPanForAngle`, `FollowCamRotStep`, `FollowCamEasePan`, `FollowCamEaseValue`, `FollowCamEaseStepMs`, `FollowCamBlendWeight`, `FollowCamBlendValue`, `FollowCamBlendAngle`; host test in tests/camera |
+| Angle arithmetic        | SOURCES/FOLLOWCAM_MATH.H   | `FollowCamAngleDiff`, `FollowCamTargetBetaFor`, `FollowCamPanForAngle`, `FollowCamRotStep`, `FollowCamEasePan`, `FollowCamEaseValue`, `FollowCamEaseLength`, `FollowCamEaseStepMs`, `FollowCamEaseVectorMs`, `FollowCamBlendWeight`, `FollowCamBlendValue`, `FollowCamBlendAngle`, `FollowCamBlendRiseAt`, `FollowCamBlendRiseFor`; host test in tests/camera |
 | Eases paced by the clock | SOURCES/FOLLOWCAM.CPP, SOURCES/PERSO.CPP | `FollowCamEaseTick`, `FollowCamEaseRestart`, `FollowCamEaseLookAt`, `FollowCamNoteFrame`, `cam_ease_ms` / `cam_target_ms` cvars |
 | Manual-override fade    | SOURCES/FOLLOWCAM.CPP, SOURCES/EXTFUNC.CPP | `FollowCamManualHold`, `FollowCamManualHoldFrames`, `autoFactor`, `cam_manual_hold` cvar |
 | Settings table          | SOURCES/FOLLOWCAM.CPP, SOURCES/SETTINGS.H | `FollowCamSettings`, `SETTING_BEFORE`, `SETTING_BEFORE_NONE` |

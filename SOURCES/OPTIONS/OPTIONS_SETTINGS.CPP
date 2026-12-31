@@ -147,6 +147,7 @@ static const RowDef kRowDefs[] = {
     {"gfx_renderer", TUNING_CHOICE, 1, {"Software", "OpenGL/ES", "SDL3 GPU"}, false, NULL},
     {"quality", TUNING_NUMBER, 1, {NULL}, false, QualityNext},
     {"gfx_picture_size", TUNING_CHOICE, 1, {"Original size", "Fit to screen"}, false, NULL},
+    {"gfx_ui_scale", TUNING_CHOICE, 1, {"Original size", "Auto"}, false, NULL},
     {"snd_cd", TUNING_NUMBER, 8, {NULL}, false, NULL},
     {"fix_retail", TUNING_CHOICE, 1, {"No", "Yes", "Custom"}, true, RetailNext},
     {"fix_exploits", TUNING_CHOICE, 1, {"No", "Yes"}, true, NULL},
@@ -221,6 +222,7 @@ static const Field kFields[] = {
     {"RetailFixSharedClover",         RING_NONE,         ROLE_SWITCH,  "RetailFixes",  true,  CAT_ADVANCED, "0.14.0"},
     {"RetailFixJetpackTurn",          RING_NONE,         ROLE_SWITCH,  "RetailFixes",  true,  CAT_ADVANCED, "0.14.0"},
     {"RetailFixBazaarHolomap",        RING_NONE,         ROLE_SWITCH,  "RetailFixes",  true,  CAT_ADVANCED, "0.14.0"},
+    {"RetailFixNearScenery",          RING_NONE,         ROLE_SWITCH,  "RetailFixes",  false, CAT_ADVANCED, "0.14.0"},
     // The fix to the bugs speedruns use: a switch of its own, no part of Fix retail bugs.
     {"ExploitFixes",                  RING_NONE,         ROLE_SWITCH,  NULL,           true,  CAT_ADVANCED, "0.14.0"},
     // The renderers: software is the 1997 drawing, the GPU renderers are new.
@@ -238,6 +240,7 @@ static const Field kFields[] = {
     {"ExteriorFov",                   RING_EXPERIMENTAL, ROLE_SETTING, NULL,           false, CAT_DISPLAY,  "0.14.0"},
     {"InteriorView",                  RING_EXPERIMENTAL, ROLE_SETTING, NULL,           false, CAT_DISPLAY,  "0.14.0"},
     {"PictureSize",                   RING_EXPERIMENTAL, ROLE_SETTING, NULL,           false, CAT_DISPLAY,  "0.14.0"},
+    {"UiScale",                       RING_EXPERIMENTAL, ROLE_SETTING, NULL,           false, CAT_DISPLAY,  "0.14.0"},
     {"MenuSystem",                    RING_EXPERIMENTAL, ROLE_SETTING, NULL,           false, CAT_LANG,     "0.14.0"},
     {"MenuBackground",                RING_EXPERIMENTAL, ROLE_SETTING, "MenuSystem",   false, CAT_LANG,     "0.14.0"},
     {"MenuFont",                      RING_EXPERIMENTAL, ROLE_SETTING, "MenuSystem",   false, CAT_LANG,     "0.14.0"},
@@ -252,6 +255,7 @@ static const Field kFields[] = {
     {"FollowCamSceneCarry",           RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.13.0"},
     {"FollowCamZoneSkip",             RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.13.0"},
     {"FollowCamObstruct",             RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.13.0"},
+    {"FollowCamSeePast",              RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.14.0"},
     {"FollowCamObstructHurryDivisor", RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.13.0"},
     {"FollowCamGround",               RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.12.0"},
     {"FollowCamGroundClearance",      RING_EXPERIMENTAL, ROLE_TUNING,  "FollowCamera", false, CAT_CONTROLS, "0.12.0"},

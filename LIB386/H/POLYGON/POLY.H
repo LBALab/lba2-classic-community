@@ -176,6 +176,12 @@ extern U8 Fill_Logical_Palette[256];
    renderer's texture smoothing keeps inside it. The software fillers never
    smooth and never read it. */
 extern U8 Fill_GroundTiles;
+/* While a ground triangle is drawn in pieces (NEARCUT.H), its own three corners:
+ * the texture box the GPU smooths within is the triangle's, not a piece's. */
+extern const Struc_Point *Fill_GroundWhole;
+/* Set while scenery is drawn see-through (NEARSCENERY.H): a GPU backend leaves out
+ * every other pixel, colour and depth. The software fillers do not read it. */
+extern U8 Fill_SeeThrough;
 
 // -----------------------------------------------------------------------------
 void Switch_Fillers(U32 Bank);

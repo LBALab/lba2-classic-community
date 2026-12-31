@@ -4,9 +4,9 @@ How the manual camera works and which input sources drive it.
 
 ## Menu navigation
 
-UI navigation uses fixed controls, independent of gameplay movement: the left stick and D-pad navigate menus, save lists, inventory, memo pages, the behaviour selector and holomap. RT/LT remain gameplay forward/backward and do not navigate these screens. Confirm, back and item-use buttons retain their existing bindings.
+UI navigation uses fixed controls, independent of gameplay movement: the left stick and D-pad navigate menus, save lists, inventory, memo pages, the behaviour selector and holomap. RT/LT remain gameplay forward/backward and do not navigate these screens. In the menus A confirms, B goes back and Start opens the game menu, whatever they are bound to ([MENU.md](MENU.md#the-pads-buttons)); in the inventory and the other screens the bindings hold.
 
-Keyboard navigation uses arrows and keypad 8/2/4/6. These UI controls are not configurable and have no binding editor or config entries; Options → Controls edits gameplay bindings only. See [MENU.md](MENU.md#navigation).
+Keyboard navigation uses arrows and keypad 8/2/4/6. These UI controls are not configurable and have no binding editor or config entries; Options → Controls, and Keys and buttons in the new menu, edit gameplay bindings only. See [MENU.md](MENU.md#navigation).
 
 ## Which gamepad
 
@@ -134,13 +134,14 @@ completes names.
 | `cam_stick_invert_x` / `cam_stick_invert` | invert right-stick orbit / elevation |
 | `cam_stick_analog` | analog right-stick camera in Auto cam (off = digital bindings) |
 | `cam_stick_max_x` / `cam_stick_max_y` | right-stick orbit / elevation speed ceiling (at sens 10) |
-| `pad_deadzone` | gamepad stick deadzone (SDL units) |
+| `pad_deadzone` | gamepad stick deadzone (SDL units), as low as 0 in play; a menu never uses less than about 10% |
 | `cam_mouse` / `cam_mouse_drag` | mouse camera enable / right-drag vs free orbit |
 | `mouse_confine` | keep the cursor in the window: 0 never, 1 fullscreen, 2 always |
 | `cam_mouse_x` / `cam_mouse_y` | mouse orbit / elevation sensitivity (1-10) |
 | `cam_mouse_invert_x` / `cam_mouse_invert` | invert mouse orbit / elevation |
 | `cam_mouse_div` | pixel-to-angle divisor |
 | `cam_smooth` | manual orbit lerp (1 = snap, higher = laggier) |
+| `cam_glide` | right stick only: % of the orbit speed kept per frame after letting go (0 = stop dead); a mouse orbit ends where the pointer put it |
 | `cam_recenter_delay` | frames before Auto cam re-centers after a manual pan |
 | `cam_recenter_drift` | re-center drift divisor (higher = gentler) |
 

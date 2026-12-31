@@ -22,6 +22,8 @@
 #include "FOLLOWCAM_MATH.H"
 #include "EXTFOV.H" /* the focal and near clip for this framebuffer */
 #include "JOYSTICK.H"
+#include "NEARSCENERY.H" /* scenery close to the camera */
+#include <POLYGON/NEARCUT.H>
 #include "BOOT_EXIT.H"
 #include "MOUSE_CAPTURE.H"
 
@@ -319,6 +321,27 @@ void InitGrilleExt(U32 numcube) {
 #endif
 
 /*──────────────────────────────────────────────────────────────────────────*/
+/* Who the camera follows, as NEARSCENERY.H asks for him. */
+static T_NEAR_FOLLOWED NearSceneryHero(void) {
+    const T_OBJET *o = &ListObjet[NumObjFollow];
+    T_NEAR_FOLLOWED hero;
+
+    hero.X = o->Obj.X;
+    hero.Y = o->Obj.Y;
+    hero.Z = o->Obj.Z;
+    hero.Height = o->YMax;
+    hero.Width = o->XMax - o->XMin;
+    hero.Shown = o->Obj.Body.Num != -1;
+    hero.SeePast = FollowCamSeesPast() AND !CameraZone;
+    return hero;
+}
+
+S32 NearSceneryMoved(void) {
+    const T_NEAR_FOLLOWED hero = NearSceneryHero();
+
+    return NearScenery_Changed(&hero);
+}
+
 // Affiche la grille complète à la position actuelle de la caméra
 void AffGrilleExt() {
     /* The camera for the frame is set here, from the globals, whatever was
@@ -326,6 +349,12 @@ void AffGrilleExt() {
      * and has to be added at this point to be drawn at all, and a blend into or
      * out of a scripted shot is only ever in the frame. */
     FollowCamSetView();
+
+    NearCut = NearScenery_Distance();
+    if (NearCut) {
+        const T_NEAR_FOLLOWED hero = NearSceneryHero();
+        NearScenery_Begin(&hero);
+    }
 
     SetLightVector(AlphaLight, BetaLight, 0);
 
@@ -355,6 +384,8 @@ void AffGrilleExt() {
     DrawSkySeaZBuf();
 
     ManageSystem(); // for streaming
+
+    NearCut = 0;
 
     FiltreAnimatedPolys();
 
@@ -1964,6 +1995,10 @@ static S32 ManualCameraOrbitPrev = FALSE;
  * follow-through is the gesture continuing rather than a second mechanism. */
 static S32 ManualCameraGlideBeta = 0;
 
+/* The pointer has turned the camera and the orbit's lerp still has to bring it
+ * the last of the way. The mouse has this where the stick has the follow-through. */
+static S32 ManualCameraMouseLanding = FALSE;
+
 /* Abandon whatever orbit gesture was in flight: the tail still to be spent, the
  * flags that say a gesture is under way, and any pending console nudge.
  *
@@ -1978,6 +2013,7 @@ static S32 ManualCameraGlideBeta = 0;
  * angle. Callers are the places that own such a discontinuity. */
 void FollowCamForgetManualGesture(void) {
     ManualCameraGlideBeta = 0;
+    ManualCameraMouseLanding = FALSE;
     ManualCameraOrbitActive = FALSE;
     ManualCameraOrbitPrev = FALSE;
     DbgCamNudgeFrames = 0;
@@ -2070,9 +2106,9 @@ static S32 ApplyManualCameraNudge(S32 dBeta, S32 dAlpha, S32 dZoom) {
         changed = 1;
     }
 
-    /* Any manual camera input yields the pitch/distance auto-assist (the
-     * ground lift) for a grace window; it eases back in afterward, so the
-     * assist never fights the player's tilt/zoom/orbit while they are driving. */
+    /* Any manual camera input takes the margin cam_ground keeps over a hill
+     * away for a grace window; it eases back in afterward, so the tilt it adds
+     * fights the player's own as little as it can while they are driving. */
     if (dBeta != 0 OR dAlpha != 0 OR dZoom != 0)
         FollowCamManualHold = FollowCamManualHoldFrames;
 
@@ -2465,6 +2501,10 @@ S32 GereExtKeys(U32 key)
                     dy = -dy;
 
                 flag |= ApplyManualCameraNudge(dx, dy, 0);
+                if (dx != 0) {
+                    ManualCameraGlideBeta = 0; /* a pointer has no speed to spend: see the follow-through below */
+                    ManualCameraMouseLanding = TRUE;
+                }
             }
 
             S32 wy = ConsumeMouseWheelY();
@@ -2518,13 +2558,10 @@ S32 GereExtKeys(U32 key)
          * runs only where the exterior Auto camera already has the camera, so a
          * check for those states here would never be true.
          *
-         * Tuned for the stick, which springs back to centre, so "no input this
-         * frame" reliably means the player let go. A mouse held still reports the
-         * same thing while very much still being driven, so a paused drag coasts
-         * and a flick overshoots where the pointer stopped. Wrong for the mouse,
-         * and worth splitting the two sources apart; left shared for now because
-         * the pad is the one that has to be right, being the only control some
-         * setups have. */
+         * The stick's only: it springs back to centre, so "no input this frame"
+         * reliably means the player let go. A mouse held still reports the same
+         * thing while very much still being driven, and the camera belongs where
+         * the pointer put it. */
         if (!ManualCameraOrbitActive AND ManualCameraGlideBeta != 0) {
             /* FollowCamOrbitGlide's settings row bounds every writer to
              * 0..FOLLOW_CAM_ORBIT_GLIDE_MAX: at 100 the tail would be a fixed
@@ -2534,6 +2571,18 @@ S32 GereExtKeys(U32 key)
                 ManualCameraGlideBeta = 0;
             else
                 flag |= ApplyManualCameraNudge(ManualCameraGlideBeta, 0, 0);
+        }
+
+        /* The mouse's side of it. The lerp trails the pointer by about a frame of
+         * its motion, and after an orbit the camera is held where it is, so a
+         * pointer that stopped would leave it that much short. The orbit goes on
+         * until the camera is there. Once the hold is over the follow has the
+         * camera and pays what is left itself. */
+        if (!ManualCameraOrbitActive AND ManualCameraMouseLanding) {
+            if (FollowCamReengageDelay > 0 AND FollowCamOrbitLag() != 0)
+                ManualCameraOrbitActive = TRUE;
+            else
+                ManualCameraMouseLanding = FALSE;
         }
     }
 #endif

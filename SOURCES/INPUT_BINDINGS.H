@@ -64,12 +64,30 @@ extern void InitInput(void);
 /* Modal interfaces keep Circle's Return action; context changes require release.
    Call before every gameplay or modal poll to rearm a released Circle. */
 extern void Bindings_SetGameplay(S32 gameplay);
+/* The pad's own menu buttons, which no binding moves. While a menu of the 1997 look polls
+   (MyGetMenuInput), the bottom button confirms (I_RETURN) and the right one goes back
+   (I_MENUS), whatever they are bound to; on a Nintendo pad, and with the Vita's layout, the
+   other way round, as A is on the right there. The new menu asks which is which
+   (OPTIONS_HOST.CPP). Held into or out of a menu, either does nothing until it is let go.
+   Call Bindings_SetMenu before every poll. */
+extern void Bindings_SetMenu(S32 menu);
+extern void Bindings_SetEastConfirms(S32 east);
+extern S32 Bindings_EastConfirms(void);
+extern S32 Bindings_HasMenuButtons(void);    // no, while a recording from before them replays
+extern U32 Bindings_PadConfirm(void);        // K_GAMEPAD_A or K_GAMEPAD_B
+extern U32 Bindings_PadBack(void);           // the other
+extern S32 Bindings_StartOpensMenu(void);    // not where a file gave Start away and the pad has another way in
+extern S32 Bindings_MenuButtonDown(U32 key); // held, and not from before the menu
 /* The remapping mode, selected context and physical release latch travel with
    replay bindings, independently of the receiving build's default layout. */
 #define BINDINGS_CONTEXT_MODAL_CIRCLE 1u
 #define BINDINGS_CONTEXT_GAMEPLAY 2u
 #define BINDINGS_CONTEXT_CIRCLE_SUPPRESSED 4u
-#define BINDINGS_CONTEXT_MASK 7u
+#define BINDINGS_CONTEXT_MENU_BUTTONS 8u // the fixed menu buttons and Start; older recordings have none
+#define BINDINGS_CONTEXT_MENU 16u
+#define BINDINGS_CONTEXT_SOUTH_HELD 32u
+#define BINDINGS_CONTEXT_EAST_HELD 64u
+#define BINDINGS_CONTEXT_MASK 127u
 extern U32 Bindings_GetContext(void);
 extern void Bindings_SetContext(U32 context);
 //-------------------------------------------------------------------------

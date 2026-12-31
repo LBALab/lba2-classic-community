@@ -21,6 +21,9 @@ sources:
   - id: blend
     resource: ../../../tests/automation/test_camzone_blend.sh
     title: The blend into and out of a shot, against a run at 0
+  - id: seam
+    resource: ../../../tests/automation/test_camzone_seam.sh
+    title: The blend over the seam between two outdoor scenes
   - id: check
     resource: ../../../scripts/ci/check-settings-before.py
     title: The source check on camera setting rows
@@ -33,10 +36,11 @@ In CI, no retail data:
 - `tests/camera/test_followcam_math.cpp` covers the arithmetic in `FOLLOWCAM_MATH.H`: the angle rule and its inverse, the shortest-way-round difference, the per-update lerp, the clock-paced ease step and the blend weights.[^math-test]
 - `scripts/ci/check-settings-before.py` refuses a `cam_` setting row that does not say its value from before; it checks the source, not behaviour.[^check]
 
-Local, a real engine headless, retail data required, in no CI workflow: the `test_*cam*.sh` fixtures in `tests/automation`, listed with what each pins in [docs/TESTING.md](../../TESTING.md) section 8. `camlib.sh` turns a run's `camtrace` into a per-frame table so a fixture asserts on the shape of a motion, and most start from `CAM_PLAIN` and switch on the behaviour they measure.[^testing][^camlib] Two of them are cited as evidence by concepts here:
+Local, a real engine headless, retail data required, in no CI workflow: the `test_*cam*.sh` fixtures in `tests/automation`, listed with what each pins in [docs/TESTING.md](../../TESTING.md) section 8. `camlib.sh` turns a run's `camtrace` into a per-frame table so a fixture asserts on the shape of a motion, and most start from `CAM_PLAIN` and switch on the behaviour they measure.[^testing][^camlib] Three of them are cited as evidence by concepts here:
 
 - `test_camzone_model.sh` puts the hero in and out of a zone of each shape and asserts that a forced zone re-aims on every frame inside and a latching one once per entry.[^model]
 - `test_camzone_blend.sh` asserts the blend's length and ends, and compares the camera's own trace fields against a run with the setting at 0, leaving out the shown view and `hid`, up to the first hidden-hero recentre.[^blend]
+- `test_camzone_seam.sh` walks the hero over a seam between two outdoor scenes, into a shot, from one shot into another and with a blend running, at three frame lengths, and asserts that no step of the frame jumps and that a seam that fades and a door are still cuts.[^seam]
 
 Run them on both data sets, the default and the US disc: three camera zones differ in their flags between the two.
 
@@ -48,3 +52,4 @@ What none of them pins: feel. The camera's later behaviours were each judged by 
 [^camlib]: [tests/automation/camlib.sh](../../../tests/automation/camlib.sh), `CAM_PLAIN`.
 [^model]: [tests/automation/test_camzone_model.sh](../../../tests/automation/test_camzone_model.sh), the header comment.
 [^blend]: [tests/automation/test_camzone_blend.sh](../../../tests/automation/test_camzone_blend.sh), the header comment and the comparison against the run at 0.
+[^seam]: [tests/automation/test_camzone_seam.sh](../../../tests/automation/test_camzone_seam.sh), the header comment.

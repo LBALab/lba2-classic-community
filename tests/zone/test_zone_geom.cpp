@@ -9,6 +9,10 @@
  * zones from matching both (the original "dans 2 zones en meme temps" bug the
  * engine comments call out). A regression that "tidied" it to symmetric bounds
  * would reintroduce the double-match; this test fails loudly if it does.
+ *
+ * And for ZonePointUnderOrOverBox beside it, which finds a point that the box
+ * misses only by its height: the same X/Z bounds, a reach up and down, and never
+ * a point ZonePointInBox already has.
  */
 #include "ZONE_GEOM.H"
 #include "test_harness.h"
@@ -67,6 +71,44 @@ static void test_abutting_zones_no_double_match_in_z(void) {
     ASSERT_EQ_INT(1, inA + inB); /* exactly one owner on the shared Z edge */
 }
 
+/* The same box, 100 high, with a reach of 40 under its floor and over its top. */
+static int near_box(S32 x, S32 y, S32 z) {
+    return ZonePointUnderOrOverBox(x, y, z, 0, 0, 0, 100, 100, 100, 40);
+}
+
+static void test_under_and_over_within_reach(void) {
+    ASSERT_EQ_INT(1, near_box(50, -1, 50));
+    ASSERT_EQ_INT(1, near_box(50, -40, 50));
+    ASSERT_EQ_INT(0, near_box(50, -41, 50));
+    ASSERT_EQ_INT(1, near_box(50, 101, 50));
+    ASSERT_EQ_INT(1, near_box(50, 140, 50));
+    ASSERT_EQ_INT(0, near_box(50, 141, 50));
+}
+
+static void test_a_point_in_the_box_is_not_near_it(void) {
+    ASSERT_EQ_INT(0, near_box(50, 0, 50));
+    ASSERT_EQ_INT(0, near_box(50, 50, 50));
+    ASSERT_EQ_INT(0, near_box(50, 100, 50));
+}
+
+/* Walking out of the side of a box is leaving it, at any height. */
+static void test_beside_the_box_is_not_near_it(void) {
+    ASSERT_EQ_INT(0, near_box(-1, 50, 50));
+    ASSERT_EQ_INT(0, near_box(100, 50, 50));
+    ASSERT_EQ_INT(0, near_box(50, 50, -1));
+    ASSERT_EQ_INT(0, near_box(50, 50, 100));
+    ASSERT_EQ_INT(0, near_box(-1, -20, 50));
+    ASSERT_EQ_INT(0, near_box(100, -20, 50));
+    ASSERT_EQ_INT(0, near_box(50, 120, 100));
+    ASSERT_EQ_INT(1, near_box(0, -20, 0));
+    ASSERT_EQ_INT(1, near_box(99, 120, 99));
+}
+
+static void test_no_reach_finds_nothing(void) {
+    ASSERT_EQ_INT(0, ZonePointUnderOrOverBox(50, -1, 50, 0, 0, 0, 100, 100, 100, 0));
+    ASSERT_EQ_INT(0, ZonePointUnderOrOverBox(50, 101, 50, 0, 0, 0, 100, 100, 100, 0));
+}
+
 int main(void) {
     RUN_TEST(test_interior_point_is_inside);
     RUN_TEST(test_lower_corner_is_inside);
@@ -76,6 +118,10 @@ int main(void) {
     RUN_TEST(test_below_lower_bounds_is_outside);
     RUN_TEST(test_abutting_zones_no_double_match_in_x);
     RUN_TEST(test_abutting_zones_no_double_match_in_z);
+    RUN_TEST(test_under_and_over_within_reach);
+    RUN_TEST(test_a_point_in_the_box_is_not_near_it);
+    RUN_TEST(test_beside_the_box_is_not_near_it);
+    RUN_TEST(test_no_reach_finds_nothing);
     TEST_SUMMARY();
     return test_failures != 0;
 }

@@ -16,6 +16,39 @@ license, and the anonymization process are documented in
 baseline when changing `SOURCES/SAVEGAME.CPP` — expected outcome is
 50/50 `ok_init` under both `auto` and forced `LBA2_SAVE_LOAD_ABI=32`.
 
+## Pinned predictions (runs in CI)
+
+`expected_predictions.json` holds what `scripts/save_probe.py` says of every
+bundled save, in both tracked folders under `saves/`: the layout it predicts (`32`,
+`64`, or `ambiguous` when both walks pass) and the outcome (`ok`, or the field
+the walk stops at). `linux.yml`'s `build` job reads the saves again and fails
+when an answer differs from the pinned one, or when a save is in one place and
+not the other. It needs no retail data:
+
+```bash
+cmake --build build --target save_decompress
+python3 scripts/save_probe.py \
+    --predictions tests/savegame/corpus/expected_predictions.json \
+    tests/savegame/corpus/saves/steam_classic_2023 \
+    tests/savegame/corpus/saves/native_port64
+```
+
+If you meant to change what the probe predicts, or added, replaced or removed a
+bundled save, run the same command with `--update`, which writes the file again,
+and commit it with your change. The diff has one line for each save whose answer
+changed. The two folders are named so that saves of your own under `saves/`, which
+git ignores, stay out of the file.
+
+What it does not notice:
+
+- a change to the engine's loader or to its `MAX_` constants: the probe has its
+  own copies. `run_harness.py` below compares the two, with retail data.
+- a change to the probe that flips no bundled save. The two `native_port64`
+  saves hold no extras and no flows, so `EXTRA_SIZE_64` and `FLOW_SIZE_64` are
+  not covered.
+- a damaged save that still reads the same way, such as one changed byte in its
+  thumbnail.
+
 ## Quick start (one command)
 
 ```bash
@@ -120,5 +153,7 @@ follow-up to investigate, tracked separately from this regression net.
 - `run_harness.py` — drives `lba2cc --save-load-test`, parses `SAVE_LOAD_TEST` lines,
   writes outcomes back to `manifest.json`.
 - `baseline_harness.py` — Layer-4 render/state goldens (above); writes `baselines/*.json`.
+- `expected_predictions.json` — the probe's answer for every bundled save (above); CI
+  compares against it.
 - `probe.ndjson`, `manifest.json` — regenerated locally; gitignored because
   they reference user paths.

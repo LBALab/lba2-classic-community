@@ -38,6 +38,7 @@
 #include "GAMEMENU_MOUSE.H"
 #include "CONFIG_FILE.H"         /* ConfigFile_MarkVSyncSetThisRun, ConfigFile_Setting (Display's rendering rows) */
 #include "RENDER_SWITCH.H"       /* Renderer_OweRedraw: the scene drawn whole after a full-screen picture */
+#include "UI_CANVAS.H"           /* Canvas_BeginFrame */
 #include "UI_LAYOUT.H"           /* UI_CENTER_X, UI_VCENTER_OFS */
 #include "VIDEO_FIT.H"           /* Video_ComputePictureRect: where EffectPcx's picture goes */
 #include "OPTIONS/OPTIONS_RUN.H" /* the new menu: Options_Run, Options_RunMore */
@@ -1838,9 +1839,9 @@ S32 ChoosePlayerName(S32 mess, S32 flagflip, S32 flagnew) {
         }
 
         if (FlagMenuMouse && MenuMouse_GetRefCount() > 0) {
-            MyGetInput();
+            MyGetMenuInput();
         } else if (TimerRefHR > timeranotherkey) {
-            MyGetInput();
+            MyGetMenuInput();
         }
 
         /* This loop compares MyKey against the navigation cluster directly, so
@@ -2175,7 +2176,7 @@ S32 ChoosePlayerName(S32 mess, S32 flagflip, S32 flagnew) {
                 }
 
                 while (Input & I_FIRE OR MenuKey_NumpadToNav(MyKey) == K_ENTER)
-                    MyGetInput();
+                    MyGetMenuInput();
 
                 // Non-keyboard routing: unless the last input was a physical
                 // keyboard, the player has no practical way to type a name
@@ -2234,7 +2235,7 @@ S32 ChoosePlayerName(S32 mess, S32 flagflip, S32 flagnew) {
                     break;
                 } else {
                     while (Input & I_FIRE OR MenuKey_NumpadToNav(MyKey) == K_ENTER)
-                        MyGetInput();
+                        MyGetMenuInput();
                     if (select == nb - 1)
                         strcpy(PlayerName, NewGameTxt);
                     timerdraw = 1;
@@ -2248,7 +2249,7 @@ S32 ChoosePlayerName(S32 mess, S32 flagflip, S32 flagnew) {
                 }
                 PlayErrorSample();
                 while (Input & I_FIRE OR MenuKey_NumpadToNav(MyKey) == K_ENTER)
-                    MyGetInput();
+                    MyGetMenuInput();
             }
         }
     }
@@ -3076,7 +3077,7 @@ S32 DoGameMenu(U16 *ptrmenu) {
 
     while (TRUE) {
         ManageTime();
-        MyGetInput();
+        MyGetMenuInput();
         /* The suppress above lifts a direction only on a poll where it is not held, so a
            press that lands on this first poll is ignored until released. From here a
            press counts, which is what `waitfor title` promises a script. */
@@ -3340,7 +3341,7 @@ S32 DoGameMenu(U16 *ptrmenu) {
 
             do {
                 DrawGameMenu(ptrmenu, TRUE);
-                MyGetInput();
+                MyGetMenuInput();
             } while (MyKey OR Input OR MenuInput_Held());
 
             flag = 0;
@@ -5289,6 +5290,7 @@ void GameAskChoice(S32 nummess) {
        this the key stays down after the verb returns. */
     if (s_askchoice_pick_key || s_askchoice_press_key)
         Control_KeyClear();
+    Canvas_BeginFrame(); // the question, which stayed up over its choices (MyDial)
     AskChoice_RequestDrive(0, 0);
 }
 
@@ -5821,7 +5823,7 @@ S32 AdelineLogo(void) {
     // black-cropped to the centred 640. Sampling the PCX's top-left
     // pixel picks up its white-index regardless of which palette
     // entry holds white. No-op at 640x480.
-    if (!Image_LoadCenteredFillFromEdge(tmpFilePath, Log, PCR_LOGO))
+    if (!Image_LoadFittedFillFromEdge(tmpFilePath, Log, PCR_LOGO, PictureSize))
         TheEndCheckFile(tmpFilePath);
 
     if (!Load_HQR(tmpFilePath, PalettePcx, PCR_LOGO + 1))
@@ -5840,9 +5842,9 @@ S32 AdelineLogo(void) {
 
         // pause permettant d'attendre (a peu près) la synchro ecran !
         ManageTime();
-        timer = TimerRefHR + 1000;
+        timer = TimerSystemHR + 1000; /* the wall clock: no event is read here to start a stopped game clock */
 
-        while (TimerRefHR <= timer) {
+        while (TimerSystemHR <= timer) {
             ManageTime();
         }
 
@@ -5904,22 +5906,15 @@ S32 ShowLogo(S32 numscr, S32 nsec) {
     char tmpFilePath[ADELINE_MAX_PATH];
 
     GetResPath(tmpFilePath, ADELINE_MAX_PATH, SCREEN_HQR_NAME);
-    // Widescreen sidebars treatment: the Adeline studio bumper PCX has
-    // a white background that should extend across the framebuffer, so
-    // the fade-in reads as one contiguous frame instead of a centred
-    // white logo with black wings. Sampling the PCX's top-left pixel
-    // via Image_LoadCenteredFillFromEdge handles this without hard-
-    // coding the palette's white-index. All other PCRs (distributor
-    // logos: Activision / EA / Virgin / publisher bumpers) pre-clear
-    // Log to 0 so the sidebars are explicit black instead of whatever
-    // leftover bytes the previous frame left behind. Both branches are
-    // no-ops at 640x480 (image fully overwrites the buffer).
+    // Wider than the picture, the sides take its edge's colour, as the Adeline logo's do: each
+    // distributor's logo is on one colour. A demo's own picture (3 * 2, DistribLogo) is not, and
+    // keeps black sides. At 640x480 the picture covers all of either.
     U32 loaded;
-    if (numscr == PCR_BUMPER) {
-        loaded = Image_LoadCenteredFillFromEdge(tmpFilePath, Log, numscr);
+    if (numscr == PCR_BUMPER OR numscr == PCR_ACTIVISION OR numscr == PCR_EA OR numscr == PCR_VIRGIN) {
+        loaded = Image_LoadFittedFillFromEdge(tmpFilePath, Log, numscr, PictureSize);
     } else {
         memset(Log, 0, (size_t)ModeDesiredX * (size_t)ModeDesiredY);
-        loaded = Image_LoadCentered(tmpFilePath, Log, numscr);
+        loaded = Image_LoadFitted(tmpFilePath, Log, numscr, PictureSize);
     }
     if (loaded
             AND Load_HQR(tmpFilePath, PalettePcx, numscr + 1)) {

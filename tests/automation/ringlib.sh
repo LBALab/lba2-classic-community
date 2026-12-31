@@ -47,6 +47,7 @@ RING_FLIPS=(
     cam_recenter_delay=0
     cam_recenter_drift=2
     cam_scene_carry=0
+    cam_see_past=0
     cam_shot_blend_ms=0
     cam_smooth=1
     cam_stick_analog=0
@@ -258,7 +259,7 @@ ring_read() {
     RF="$(cat "$work/$scene.$tag.fhash" 2>/dev/null)"
     [ -n "$RF" ] || fail "$scene/$tag: could not hash the screenshot"
     RS="$(sed -n 's/.*\[cam\] .* sbeta \(.*\)$/\1/p' "$work/$scene.$tag.ud/adeline.log" | cksum | cut -d' ' -f1)"
-    RN="$(grep -c '\[cam\] ' "$work/$scene.$tag.ud/adeline.log")"
+    RN="$(grep -c '\[cam\] heroBeta ' "$work/$scene.$tag.ud/adeline.log")"
 }
 
 # ring_flip_took <work> <scene> <tag> <name> <value>: the console echoed the flip, so the
