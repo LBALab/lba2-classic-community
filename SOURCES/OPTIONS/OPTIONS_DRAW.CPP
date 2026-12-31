@@ -392,8 +392,6 @@ static void KeyText(const char *key, char *out, size_t n) {
 // loads or saves. Delete asks, and shows which save. Clear, which does not ask, takes a finger's
 // tap and not the mouse's click: a finger comes down on it without crossing the rows.
 static int LegendKeyOf(const char *key, const char *word) {
-    if (!strcmp(word, "Clear") && Menu_LastPointer() == POINTER_MOUSE)
-        return -1;
     static const struct {
         const char *word;
         UiKey key;
@@ -428,7 +426,10 @@ static bool LegendPoint(S32 x0, S32 y0, S32 x1, S32 y1, const char *key, const c
     const int k = LegendKeyOf(key, word);
     if (k < 0)
         return false;
-    Menu_Point(POINT_KEY, x0, y0, x1, y1, k);
+    const bool tap = !strcmp(word, "Clear");
+    Menu_Point(POINT_KEY, x0, y0, x1, y1, k, tap ? POINT_KEY_TAP : 0);
+    if (tap && Menu_LastPointer() == POINTER_MOUSE)
+        return false;
     HostPointer in;
     Host_Pointer(&in);
     return Menu_LastPointer() != POINTER_NONE && (Menu_LastPointer() == POINTER_MOUSE || in.held) && in.x >= x0 && in.x <= x1 &&

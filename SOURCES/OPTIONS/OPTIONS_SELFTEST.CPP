@@ -283,8 +283,7 @@ static void CheckPoints(S32 W, S32 H) {
     const int n = Menu_Points(&pts);
     const ChipBox *boxes;
     const int chips = Ui_ChipBoxes(&boxes);
-    int spared = strstr(g_menuLegend, "] Load") || strstr(g_menuLegend, "] Save") || (Menu_TopPage() == P_MORE && strstr(g_menuLegend, "] Default")) ||
-                 (Menu_LastPointer() == POINTER_MOUSE && strstr(g_menuLegend, "] Clear"));
+    int spared = strstr(g_menuLegend, "] Load") || strstr(g_menuLegend, "] Save") || (Menu_TopPage() == P_MORE && strstr(g_menuLegend, "] Default"));
     for (int c = 0; c < chips; c++) {
         bool taken = !boxes[c].legend || boxes[c].key[0] == '\x11' || boxes[c].key[0] == '\x18';
         for (int i = 0; !taken && i < n; i++)
@@ -1296,14 +1295,22 @@ static void PointClear(const MenuPoint &chip) {
     MenuBindings_Cell(&c.device, &c.slot, &c.chip);
     if (BindEdit_Fixed(c.device, c.slot, c.chip))
         return;
-    const bool there = FindPoint(POINT_KEY, KEY_DEL, 0, &p);
-    if (there != s_finger)
-        Problem("pointer: Clear %s", s_finger ? "takes no tap" : "takes the mouse's click");
-    if (!there)
+    if (!FindPoint(POINT_KEY, KEY_DEL, POINT_KEY_TAP, &p)) {
+        Problem("pointer: no Clear to tap for %s", CellName(c));
         return;
+    }
     KeepKeys(&was);
     BindEdit_Set(c.device, c.slot, c.chip, c.device == BINDEDIT_PAD ? K_GAMEPAD_Y : K_Z);
+    const bool finger = s_finger;
+    if (!finger) {
+        const U32 key = KeyIn(c);
+        Click(p);
+        if (KeyIn(c) != key)
+            Problem("pointer: the mouse's click on Clear cleared %s", CellName(c));
+        s_finger = true; // a finger's first tap after the mouse
+    }
     Click(p);
+    s_finger = finger;
     if (KeyIn(c))
         Problem("pointer: a tap on Clear left %s its key", CellName(c));
     GiveKeysBack(was);
