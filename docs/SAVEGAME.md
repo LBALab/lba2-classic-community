@@ -302,6 +302,8 @@ else if (!flagload) InitLoadedGame(); else LoadFile3dObjects();
 
 So **`flagload == 0`** (falsy → **`InitLoadedGame()`**) is the **usual** full load path; **`LOADGAME_ERR_CONTEXT`** means the file could not be read whole (issues #62 and #947), and the scene then starts as if walked into; **non-zero positive `flagload`** skips **`InitLoadedGame`** and uses **`LoadFile3dObjects()`** only (extended state was already reconciled inside `LoadContexte`). **`LoadGameOldVersion`** returns **`TRUE`** (non-zero), so it always takes the **`LoadFile3dObjects()`** branch after the minimal restore.
 
+**`InitLoadedObjs`**, which **`InitLoadedGame()`** ends with, finds each object's files, body and animation again. It brings the animation up to the clock, then puts the object back where it was, so what the animation moved it by in between is lost. A clover leaf's way back (**`RestartValidePos`**, [SOURCES/VALIDPOS.CPP](../SOURCES/VALIDPOS.CPP)) goes through it too, on a clock later by all the time since the snapshot, and that moves the height a bat flies at for good; with `fix_flight_height` the animations go on from where they were.
+
 ### Version mismatch and `LoadGameOldVersion`
 
 - **Release build:** When loading a save, **`LoadGame()` → `LoadContexte`** is always used. If the save’s layout revision **≠** `NUM_VERSION`, the byte stream **misaligns** — expect corruption or crashes; there is **no** automatic fallback.

@@ -4,7 +4,7 @@
 /* See RETAILFIX.H. */
 
 S32 RetailFixes = RETAIL_FIXES_YES;
-static S32 RetailFixOn[RETAIL_FIX_COUNT] = {1, 1, 1, 1, 1, 1, 1, 1};
+static S32 RetailFixOn[RETAIL_FIX_COUNT] = {1, 1, 1, 1, 1, 1, 1, 1, 1};
 
 static void RetailFix_FixChanged(S32 value);
 
@@ -77,6 +77,13 @@ static const T_SETTING RetailFixSettings[] = {
     {"RetailFixNearScenery", NULL, "fix_near_scenery", &RetailFixOn[RETAIL_FIX_NEAR_SCENERY], SETTING_TRUTHY,
      1, 0, 1, NULL, NULL, RetailFix_FixChanged, NULL,
      "Retail fix: outdoor walls and ground close to the camera go missing or turn black",
+     SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
+    /* #498. Putting a scene back from a clover leaf's snapshot drops the rest of
+       the animation frame each object is in (KeepObjectFrames, VALIDPOS.CPP).
+       Added after the header carried every row. */
+    {"RetailFixFlightHeight", NULL, "fix_flight_height", &RetailFixOn[RETAIL_FIX_FLIGHT_HEIGHT], SETTING_TRUTHY,
+     1, 0, 1, NULL, NULL, RetailFix_FixChanged, NULL,
+     "Retail fix: a clover leaf used up moves the height bats and other flying creatures fly at",
      SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
     {"RetailFixes", NULL, "fix_retail", &RetailFixes, SETTING_OR_DEFAULT, RETAIL_FIXES_YES, RETAIL_FIXES_NO,
      RETAIL_FIXES_CUSTOM, NULL, NULL, NULL, NULL,
