@@ -26,6 +26,7 @@
 #include <POLYGON/NEARCUT.H>
 #include "BOOT_EXIT.H"
 #include "MOUSE_CAPTURE.H"
+#include "RETAILFIX.H" /* RetailFix_On (SlidesPastCorners) */
 
 extern S32 Nxw, Nyw, Nzw;
 extern S32 SaveNxw, SaveNzw;
@@ -903,6 +904,52 @@ void ReajustPosExt(U8 col) {
     }
 
 /*──────────────────────────────────────────────────────────────────────────*/
+/* Whether the current object goes by the fix to outdoor corners: Twinsen, but
+   not in the buggy. */
+static S32 SlidesPastCorners(void) {
+    if (AnimNumObj != NUM_PERSO OR APtObj->Move == MOVE_BUGGY_MANUAL OR APtObj->Move == MOVE_BUGGY)
+        return FALSE;
+
+    return RetailFix_On(RETAIL_FIX_OUTDOOR_CORNER);
+}
+
+/*──────────────────────────────────────────────────────────────────────────*/
+/* Whether the current object could be at x, z: in no box, but for touching the
+   one it stands on, nor, on the ground, on ground it may not walk. */
+static S32 IsClearExt(S32 x, S32 z) {
+    S16 num = NumDecorsCol;
+    U8 col;
+
+    NumDecorsCol = -1;
+    col = WorldColBrickDecors(x + APtObj->XMin, Nyw + APtObj->YMin + 1, z + APtObj->ZMin,
+                              x + APtObj->XMax, Nyw + APtObj->YMax, z + APtObj->ZMax);
+    NumDecorsCol = num;
+
+    return !col AND(APtObj->CarryBy != -1 OR !GiveTerrainCol(x, z));
+}
+
+/*──────────────────────────────────────────────────────────────────────────*/
+/* A step to x, z that the walls refuse: the current object stays where it is,
+   or with the fix takes its X or its Z alone, the longer that is clear. */
+static void RefuseStepExt(S32 x, S32 z) {
+    S32 clearx, clearz;
+
+    Nxw = OldX;
+    Nzw = OldZ;
+
+    if (!SlidesPastCorners())
+        return;
+
+    clearx = IsClearExt(x, OldZ);
+    clearz = IsClearExt(OldX, z);
+
+    if (clearx AND(!clearz OR abs(x - OldX) >= abs(z - OldZ)))
+        Nxw = x;
+    else if (clearz)
+        Nzw = z;
+}
+
+/*──────────────────────────────────────────────────────────────────────────*/
 // Reajuste l'objet scénarique courant contre les objets du décors
 // probablement optimisable !
 
@@ -971,6 +1018,14 @@ S32 DoCornerReajustDecors() {
                                    OldX + APtObj->XMin, ypmin, zpmin,
                                    OldX + APtObj->XMax, ypmax, zpmax)) {
                     RecaleZExt(PtrDecorsCol);
+                } else if (SlidesPastCorners()) {
+                    /* Met at its corner, which neither the step's X nor its Z alone
+                       touches: goes past on the side the longer one runs along. */
+                    if (abs(Nxw - OldX) >= abs(Nzw - OldZ)) {
+                        RecaleZExt(PtrDecorsCol);
+                    } else {
+                        RecaleXExt(PtrDecorsCol);
+                    }
                 }
             }
         }
@@ -1371,8 +1426,8 @@ void DoAnimExt(U8 numobj) {
                 // sa position
                 if (WorldColBrickDecors(Nxw + APtObj->XMin, Nyw + APtObj->YMin + 1, Nzw + APtObj->ZMin,
                                         Nxw + APtObj->XMax, Nyw + APtObj->YMax, Nzw + APtObj->ZMax)) {
-                    Nxw = OldX;
-                    Nzw = OldZ;
+                    /* The boxes he stands on use up both passes too. */
+                    RefuseStepExt(memox, memoz);
                 }
             }
 
@@ -1380,8 +1435,7 @@ void DoAnimExt(U8 numobj) {
                                    AND !(APtObj->WorkFlags & ANIM_MASTER_GRAVITY)
                                        AND GiveTerrainCol(Nxw, Nzw)) // tiens, on m'a mis dans une
             {                                                        // collision interdite !
-                Nxw = OldX;
-                Nzw = OldZ;
+                RefuseStepExt(memox, memoz);
             }
         }
 
@@ -1398,8 +1452,7 @@ void DoAnimExt(U8 numobj) {
                                         Nxw + APtObj->XMax, Nyw + APtObj->YMax, Nzw + APtObj->ZMax)
                         OR GiveTerrainCol(Nxw, Nzw)) {
                     // on m'a poussé dans un objet du décors
-                    Nxw = OldX;
-                    Nzw = OldZ;
+                    RefuseStepExt(SaveNxw, SaveNzw);
                 }
             }
         }
