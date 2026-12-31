@@ -729,6 +729,8 @@ static void WalkSwaps() {
     BindEdit_Reset(BINDEDIT_PAD);
     int swaps = 0;
     for (int device = 0; device < 2; device++) {
+        if (device == BINDEDIT_KEYBOARD && !Host_KeyboardSeen()) // a console's page shows the pad alone
+            continue;
         int at = 0;
         for (int g = 0; g < KEY_GROUPS; g++) {
             Menu_OpenAlone(P_KEYS);
@@ -779,6 +781,8 @@ static void LookAtSwaps() {
     KeyTables players;
     KeepKeys(&players);
     for (int device = 0; device < 2; device++) {
+        if (device == BINDEDIT_KEYBOARD && !Host_KeyboardSeen()) // a console's page shows the pad alone
+            continue;
         BindEdit_Reset(device);
         U32 widest = 0;
         S32 width = 0;
