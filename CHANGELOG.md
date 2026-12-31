@@ -175,6 +175,12 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A running jump counts right after walking into another scene, and after loading
   a save made in a run. It used to come out as the short jump from a stand. A
   retail fix, on by default (`fix_running_jump`).
+- Twinsen no longer gets stuck between an indoor stairway and the wall beside it:
+  he slides along the wall at any angle. The strip can still be got into, as in
+  the original. A retail fix, on by default (`fix_stair_wall`).
+- Outdoors, Twinsen slides past the corners of trees, posts and other decor,
+  over the joints of a fence and along cliffs, where he used to stop or walk
+  halfway into them. A retail fix, on by default (`fix_outdoor_corner`).
 - Options → Advanced options → More options has a new row, **Fix retail
   exploits**, for bugs of the 1997 game that speedruns use. They are fixed by
   default; set it to No and they work as in the original, with the retail
@@ -372,6 +378,16 @@ why a running jump falls short after a scene change or a load, and for fixing
 both, with their fixtures
 ([#1001](https://github.com/LBALab/lba2-classic-community/pull/1001),
 [#1017](https://github.com/LBALab/lba2-classic-community/pull/1017)).
+
+Thanks to P-h-r-e-a-k for finding why Twinsen gets stuck beside stairways, at
+the corners of decor and along cliffs, and for fixing all three, with their
+fixtures ([#1045](https://github.com/LBALab/lba2-classic-community/pull/1045)).
+
+Thanks to EPmager for reporting the strip beside the stairs, with a video, a
+comparison with the retail CD and the solution taken
+([#818](https://github.com/LBALab/lba2-classic-community/issues/818)), and for
+reporting the corners Twinsen catches on
+([#745](https://github.com/LBALab/lba2-classic-community/issues/745)).
 
 Thanks to EPmager for reporting the bat that flies too high on the way out of
 the protection spell's dungeon, with a video
