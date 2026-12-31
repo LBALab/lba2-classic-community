@@ -363,6 +363,24 @@ void Options_HostNoPointer() {
     s_ptr.moved = s_ptr.held = s_ptr.pressed = s_ptr.released = s_ptr.rightPressed = false;
     s_ptr.wheel = 0;
 }
+void Options_HostPoint(S32 x, S32 y, bool held, bool finger) {
+    const bool wasHeld = s_ptr.held;
+    x = Canvas_X(x), y = Canvas_Y(y); // the screen's, as a device's is
+    s_ptr.moved = x != s_ptr.x || y != s_ptr.y;
+    s_ptr.x = x, s_ptr.y = y;
+    s_ptr.held = held;
+    s_ptr.pressed = held && !wasHeld;
+    s_ptr.released = !held && wasHeld;
+    s_ptr.rightPressed = false;
+    s_ptr.wheel = 0;
+    if (s_ptr.moved || s_ptr.pressed)
+        s_lastPointer = finger ? POINTER_TOUCH : POINTER_MOUSE;
+}
+void Options_HostRightClick() {
+    s_ptr.moved = s_ptr.held = s_ptr.pressed = s_ptr.released = false;
+    s_ptr.rightPressed = true;
+    s_lastPointer = POINTER_MOUSE;
+}
 void Host_Pointer(HostPointer *out) {
     *out = s_ptr;
     Canvas_FromScreen(&out->x, &out->y);

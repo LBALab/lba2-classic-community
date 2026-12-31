@@ -9,6 +9,8 @@
 //
 //   layout  every page, row and value in the six Text languages and both fonts, at the screen's size
 //   keys    Enter and Esc from the hub down, and every setting stepped away and back
+//   pointer the same by the mouse alone, then by a finger: every row, arrow, slider, chip, answer,
+//           scroll bar and way back
 //
 // A value is changed through the menu, so for real, and put back. The player's lba2.cfg is written
 // before the test and not again that run (ConfigFile_KeepAsItIs): a value that only a flag gave, say,
@@ -39,7 +41,9 @@
 
 enum { TEST_NONE,
        TEST_LAYOUT,
-       TEST_KEYS };
+       TEST_KEYS,
+       TEST_POINTER };
+static const char *const kTests[] = {"", "layout", "keys", "pointer"};
 static int s_armed = TEST_NONE;
 static int s_checks, s_problems;
 
@@ -144,7 +148,7 @@ static void CheckChips(S32 W, S32 H) {
     }
 }
 
-// Exactly one row, chip or table line is lit.
+// Exactly one row, chip or table line is lit, or none while the mouse is on the corner Back.
 static void CheckOneCursor(const MoreOptionsTable *table) {
     int cursors = 0, things = g_menuDrawnCount + (table ? table->count : 0);
     for (int i = 0; i < g_menuDrawnCount; i++)
@@ -155,7 +159,7 @@ static void CheckOneCursor(const MoreOptionsTable *table) {
         cursors += !boxes[i].legend && !boxes[i].plain;
     for (int i = 0; table && i < table->count; i++)
         cursors += table->lines[i].cursor;
-    if (things && cursors != 1)
+    if (things && cursors != (Menu_CursorLit() ? 1 : 0))
         Problem("%d cursors on the screen", cursors);
 }
 
@@ -255,6 +259,32 @@ static void CheckTable(const MoreOptionsTable &t, S32 W, S32 H, bool wide) {
     }
 }
 
+// What the pointer takes is on the canvas, each key the legend names but the arrows is there to click,
+// and the corner Back is clear of the rest.
+static void CheckPoints(S32 W, S32 H) {
+    const MenuPoint *pts;
+    const int n = Menu_Points(&pts);
+    const ChipBox *boxes;
+    const int chips = Ui_ChipBoxes(&boxes);
+    for (int c = 0; c < chips; c++) {
+        bool taken = !boxes[c].legend || boxes[c].key[0] == '\x11' || boxes[c].key[0] == '\x18';
+        for (int i = 0; !taken && i < n; i++)
+            taken = pts[i].kind == POINT_KEY && pts[i].x0 <= boxes[c].x0 && pts[i].x1 >= boxes[c].x1 &&
+                    pts[i].y0 <= boxes[c].y1 && pts[i].y1 >= boxes[c].y0;
+        if (!taken)
+            Problem("pointer: '%s' takes no click in the legend: '%s'", boxes[c].key, g_menuLegend);
+    }
+    const BackBox &b = g_menuBackBox;
+    for (int i = 0; i < n; i++) {
+        const MenuPoint &p = pts[i];
+        if (p.x0 < 0 || p.y0 < 0 || p.x1 >= W || p.y1 >= H || p.x0 > p.x1 || p.y0 > p.y1)
+            Problem("pointer: a target off the canvas: [%d, %d, %d, %d]", (int)p.x0, (int)p.y0, (int)p.x1, (int)p.y1);
+        if (b.shown && !(p.kind == POINT_KEY && p.b == POINT_KEY_BACK) && p.x0 <= b.x1 && p.x1 >= b.x0 && p.y0 <= b.y1 &&
+            p.y1 >= b.y0)
+            Problem("back: the corner Back is over a target at [%d, %d, %d, %d]", (int)p.x0, (int)p.y0, (int)p.x1, (int)p.y1);
+    }
+}
+
 // The save picture is clear of the title and the rows.
 static void CheckPicture() {
     for (int i = 0; i < g_menuDrawnCount; i++) {
@@ -286,6 +316,7 @@ static void Look() {
         CheckRow(g_menuDrawn[i], W, H, wide);
     CheckPanes(wide);
     CheckPicture();
+    CheckPoints(W, H);
     if (hasTable)
         CheckTable(table, W, H, wide);
 }
@@ -351,6 +382,10 @@ static void LookAtValues() {
 static void WalkRows(bool values) {
     const int page = Menu_TopPage(), first = Menu_TopRow(), rows = Selectables();
     int seen = 0;
+    Options_HostPoint(0, 0, false, false); // with the corner Back there
+    Options_HostPoint(1, 0, false, false);
+    Look();
+    Options_HostNoPointer();
     do {
         Look();
         S32 at, pages;
@@ -546,6 +581,422 @@ static void WalkKeys() {
         Problem("esc: Esc on the hub did not close Options");
 }
 
+// ───────────────────────────── The pointer ─────────────────────────────
+
+static bool s_finger; // the walk is a finger's: it is nowhere until it presses
+
+static void PointFrame() {
+    Menu_Update();
+    for (int k = 0; k < KEY_COUNT; k++)
+        Host_Unpress((UiKey)k); // what a click stood for, that frame alone
+    if (!Menu_Closed())
+        Look();
+}
+static void PointAt(S32 x, S32 y, bool held) {
+    Options_HostPoint(x, y, held, s_finger);
+    PointFrame();
+}
+
+// In use, and over nothing: the corner Back shows.
+static void PointAside() {
+    if (s_finger)
+        PointAt(0, 0, true);
+    PointAt(1, 0, false);
+    PointAt(0, 0, false);
+}
+
+static bool FindPoint(PointKind kind, int a, int b, MenuPoint *out) {
+    const MenuPoint *pts;
+    const int n = Menu_Points(&pts);
+    for (int i = 0; i < n; i++)
+        if (pts[i].kind == kind && pts[i].a == a && pts[i].b == b) {
+            *out = pts[i];
+            return true;
+        }
+    return false;
+}
+
+// Where to point at it: a row at its label, clear of its value's arrows and its chips.
+static S32 PointX(const MenuPoint &p) {
+    return p.kind == POINT_ROW || p.kind == POINT_SLIDER ? p.x0 + 24 : (p.x0 + p.x1) / 2;
+}
+static S32 PointY(const MenuPoint &p) { return (p.y0 + p.y1) / 2; }
+
+// The mouse over it. A finger presses it and lets go off it, which does nothing more.
+static void Hover(const MenuPoint &p) {
+    PointAt(PointX(p), 0, false);
+    PointAt(PointX(p), PointY(p), s_finger);
+    if (s_finger) {
+        PointAt(PointX(p), 0, true);
+        PointAt(PointX(p), 0, false);
+    }
+}
+static void PointTap(S32 x, S32 y) {
+    if (!s_finger)
+        PointAt(x, y, false);
+    PointAt(x, y, true);
+    PointAt(x, y, false);
+}
+static void Click(const MenuPoint &p) { PointTap(PointX(p), PointY(p)); }
+
+// The cursor is on what the pointer was put on, and that is what is drawn there.
+static void CheckPointed(const MenuPoint &p) {
+    const int row = p.kind == POINT_CHIP ? p.a : p.b;
+    if (Menu_TopRow() != row) {
+        Problem("pointer: over row %d, the cursor is on '%s'", row, CursorName());
+        return;
+    }
+    const S32 x = PointX(p), y = PointY(p);
+    bool lit = false;
+    for (int i = 0; i < g_menuDrawnCount; i++) {
+        const DrawnRow &r = g_menuDrawn[i];
+        lit = lit || (!strcmp(r.fill, "cursor") && x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1);
+    }
+    const ChipBox *boxes;
+    const int n = Ui_ChipBoxes(&boxes);
+    for (int i = 0; i < n; i++) { // a binding's row lights a chip: the one pointed at, or for its name either
+        const ChipBox &c = boxes[i];
+        lit = lit || (!c.legend && !c.plain && y >= c.y0 && y <= c.y1 && (p.kind == POINT_ROW || (x >= c.x0 && x <= c.x1)));
+    }
+    MoreOptionsTable t;
+    if (MoreOptions_Table(&t))
+        for (int i = 0; i < t.count; i++)
+            lit = lit || (t.lines[i].cursor && y >= t.lines[i].y0 && y <= t.lines[i].y1);
+    if (!lit)
+        Problem("pointer: over '%s', what is lit is not under it", CursorName());
+}
+
+// Back one page: the corner's Back, the legend's, or the right button.
+enum { BACK_CORNER,
+       BACK_LEGEND,
+       BACK_RIGHT,
+       BACK_WAYS };
+static void PointBack(int way) {
+    static const char *const kWays[BACK_WAYS] = {"the corner Back", "the legend's Back", "the right button"};
+    const int depth = g_menuDepth;
+    if (way == BACK_RIGHT) {
+        Options_HostRightClick();
+        PointFrame();
+    } else {
+        MenuPoint p;
+        PointAside();
+        if (!FindPoint(POINT_KEY, KEY_ESC, way == BACK_CORNER ? POINT_KEY_BACK : 0, &p)) {
+            Problem("pointer: %s is not there", kWays[way]);
+            Press(KEY_ESC);
+            PointAside();
+            return;
+        }
+        if (!s_finger) { // the mouse on it lights it; a key brings the cursor back to its row, unmoved
+            Hover(p);
+            bool lit = way == BACK_CORNER && !Menu_CursorLit();
+            const ChipBox *boxes;
+            const int n = Ui_ChipBoxes(&boxes);
+            for (int i = 0; way == BACK_LEGEND && i < n; i++)
+                lit = lit || (boxes[i].legend && !boxes[i].plain && boxes[i].x0 >= p.x0 && boxes[i].x1 <= p.x1 &&
+                              boxes[i].y1 >= p.y0 && boxes[i].y0 <= p.y1);
+            if (!lit)
+                Problem("pointer: %s does not light under the mouse", kWays[way]);
+            if (way == BACK_CORNER) {
+                const int row = Menu_TopRow();
+                Options_HostNoPointer();
+                Press(KEY_DOWN);
+                if (Menu_TopRow() != row || !Menu_CursorLit())
+                    Problem("pointer: a key on the corner Back did not just bring the cursor back");
+                PointAside();
+            }
+        }
+        Click(p);
+    }
+    if (Menu_Closed() ? depth != 1 : g_menuDepth != depth - 1)
+        Problem("pointer: %s left depth %d at %d", kWays[way], depth, Menu_Closed() ? 0 : g_menuDepth);
+}
+
+// Rows may come or go with the value, so the frame is drawn again before anything is pointed at.
+static void PointPutBack(int s, int value) {
+    PutBack(s, value);
+    PointAside();
+}
+
+// A setting by its row: the arrows step it, a click is Enter, a slider takes a drag and not a click.
+static void PointSetting(const Row &r, int row) {
+    const int s = r.arg, was = MenuSettings_Value(s);
+    const char *id = MenuSettings_Def(s).id;
+    MenuPoint p;
+    if (LeftAlone(s) || s == S_FIXBUGS || (s == S_SUBTITLES && !Options_GameSpeaks()) ||
+        !FindPoint(POINT_ROW, Menu_TopPage(), row, &p))
+        return;
+    const bool active = Menu_RowActive(r);
+    bool isValue;
+    const bool steps = active && Menu_CursorEnterSteps(&isValue);
+    Click(p);
+    if ((MenuSettings_Value(s) != was) != steps)
+        Problem("pointer: a click on %s %s it", id, steps ? "did not step" : "changed");
+    PointPutBack(s, was);
+    if (!active)
+        return;
+    if (MenuSettings_Def(s).kind == K_SLIDER) {
+        PointAside();
+        if (!FindPoint(POINT_SLIDER, s, row, &p)) {
+            Problem("pointer: %s takes no drag", id);
+            return;
+        }
+        const S32 left = p.x0 + 24, right = p.x1 - 24, y = PointY(p);
+        const bool down = was > MenuSettings_Def(s).max / 2;
+        PointAt(down ? right : left, y, true);
+        PointAt((left + right) / 2, y, true);
+        PointAt(down ? left : right, y, true);
+        PointAt(down ? left : right, y, false);
+        if (down ? MenuSettings_Value(s) >= was : MenuSettings_Value(s) <= was)
+            Problem("pointer: a drag along %s took it from %d to %d", id, was, MenuSettings_Value(s));
+        PointPutBack(s, was);
+        return;
+    }
+    Press(KEY_RIGHT); // what the right arrow is to do
+    const int next = MenuSettings_Value(s);
+    PointPutBack(s, was);
+    for (int way = 1; Menu_Wide() && way >= -1; way -= 2) { // the one column draws no arrows
+        PointAside();
+        if (!FindPoint(POINT_STEP, way, row, &p)) {
+            Problem("pointer: %s has no arrow to click", id);
+            break;
+        }
+        Click(p);
+        if (MenuSettings_Value(s) != (way > 0 ? next : was))
+            Problem("pointer: the %s arrow took %s to %d, from %d", way > 0 ? "right" : "left", id, MenuSettings_Value(s), was);
+    }
+    PointPutBack(s, was);
+}
+
+// More options' arrows, on its first row.
+static void PointTuning(int i, int row) {
+    const int was = Tuning_Value(i);
+    MenuPoint p;
+    Press(KEY_RIGHT);
+    const int next = Tuning_Value(i);
+    Press(KEY_LEFT);
+    PointAside();
+    for (int way = 1; way >= -1; way -= 2) {
+        if (!FindPoint(POINT_STEP, way, row, &p)) {
+            Problem("pointer: '%s' has no arrow to click", MoreOptions_CursorName());
+            return;
+        }
+        Click(p);
+        if (Tuning_Value(i) != (way > 0 ? next : was))
+            Problem("pointer: the %s arrow took '%s' to %d, from %d", way > 0 ? "right" : "left", MoreOptions_CursorName(),
+                    Tuning_Value(i), was);
+    }
+}
+
+// A chip waits for its new key; the legend's Cancel lets it be. *waits: how many did (a fixed key does not).
+static void PointChip(const MenuPoint &chip, int *waits) {
+    const PageHooks *h = Menu_TopHooks();
+    MenuPoint p;
+    Click(chip);
+    if (!h || !h->busy || !h->busy())
+        return;
+    ++*waits;
+    if (!FindPoint(POINT_KEY, KEY_ESC, 0, &p))
+        Problem("pointer: no Cancel to click while '%s' waits for a key", CursorName());
+    else
+        Click(p);
+    if (h->busy()) {
+        Problem("pointer: Cancel left '%s' waiting for a key", CursorName());
+        Press(KEY_ESC);
+    }
+}
+
+// The legend's Del asks; each answer takes the pointer, and a click on No is no.
+static void PointQuestion() {
+    MenuPoint p;
+    if (!FindPoint(POINT_KEY, KEY_DEL, 0, &p)) {
+        Problem("pointer: no Del to click on '%s'", CursorName());
+        return;
+    }
+    Click(p);
+    if (!Menu_Asking()) {
+        Problem("pointer: a click on Del asked nothing");
+        return;
+    }
+    for (int answer = 1; answer >= 0; answer--) {
+        if (!FindPoint(POINT_ANSWER, answer, 0, &p)) {
+            Problem("pointer: answer %d is not there to click", answer);
+            Press(KEY_ESC);
+            return;
+        }
+        Hover(p);
+        bool lit = false;
+        for (int i = 0; i < g_menuDrawnCount; i++)
+            lit = lit || (!strcmp(g_menuDrawn[i].fill, "cursor") && PointY(p) >= g_menuDrawn[i].y0 && PointY(p) <= g_menuDrawn[i].y1);
+        if (!lit)
+            Problem("pointer: over answer %d, the other is lit", answer);
+        if (g_menuAnswer != answer)
+            Problem("pointer: over answer %d, the cursor is on %d", answer, g_menuAnswer);
+    }
+    Click(p);
+    if (Menu_Asking()) {
+        Problem("pointer: a click on No left the question up");
+        Press(KEY_ESC);
+    }
+}
+
+// The view is at its end after the taps below the thumb: a tap above it, then a drag each way.
+static void PointBar() {
+    ScrollBarInfo bar = Menu_ScrollBar();
+    if (!bar.shown)
+        return;
+    const S32 x = (bar.x0 + bar.x1) / 2;
+    const int end = bar.total - bar.visible, from = bar.first;
+    PointTap(x, bar.y0 + 1);
+    bar = Menu_ScrollBar();
+    if (bar.first >= from)
+        Problem("pointer: a tap above the thumb left the view at %d", bar.first);
+    PointAt(x, (bar.ty0 + bar.ty1) / 2, true);
+    PointAt(x, bar.y1, true);
+    if (Menu_ScrollBar().first != end)
+        Problem("pointer: the thumb dragged down put the view at %d of %d", Menu_ScrollBar().first, end);
+    PointAt(x, bar.y0, true);
+    PointAt(x, bar.y0, false);
+    if (Menu_ScrollBar().first != 0)
+        Problem("pointer: the thumb dragged up put the view at %d", Menu_ScrollBar().first);
+}
+
+static void PointPage(U32 *reached);
+
+// Enter's page by a click, walked the first time, and each way back to the row.
+static void PointOpen(const Row &r, int row, U32 *reached) {
+    const int page = Menu_TopPage(), depth = g_menuDepth;
+    for (int way = 0; way < BACK_WAYS; way++) {
+        MenuPoint p;
+        if (way == BACK_RIGHT && s_finger)
+            break;
+        // In the one column a group of keys has no room for Back in its legend (OPTIONS_KEYS.CPP).
+        if (way == BACK_LEGEND && !Menu_Wide() && r.type == R_CATEGORY && r.arg >= P_KEY_GROUP)
+            continue;
+        PointAside();
+        if (!FindPoint(POINT_ROW, page, row, &p)) {
+            Problem("pointer: row %d is out of view after its page closed", row);
+            return;
+        }
+        Click(p);
+        if (g_menuDepth != depth + 1) {
+            Problem("pointer: a click on '%s' opened nothing", CursorName());
+            return;
+        }
+        if (r.type == R_CATEGORY && Menu_TopPage() != r.arg)
+            Problem("pointer: a click opened page %d, not its row's %d", Menu_TopPage(), r.arg);
+        if (!way)
+            PointPage(reached);
+        PointBack(way);
+        if (g_menuDepth != depth || Menu_TopPage() != page || Menu_TopRow() != row) {
+            Problem("pointer: not back on the row that was clicked");
+            return;
+        }
+    }
+}
+
+// Every row of the top page by the pointer alone, its scroll bar's groove tapped for the rows below
+// the view, and what a click does on each. A game menu page's rows are only pointed at.
+enum { ROWS_MAX = 512 };
+static void PointPage(U32 *reached) {
+    const int page = Menu_TopPage(), rows = Selectables();
+    const bool acts = page != P_MAIN && page != P_LOAD && page != P_SAVE;
+    bool seen[ROWS_MAX], chip[2][ROWS_MAX];
+    int count = 0, chips = 0, waits = 0;
+    memset(seen, 0, sizeof seen);
+    memset(chip, 0, sizeof chip);
+    *reached |= 1u << page;
+    PointAside();
+    // A save list opens on the save being played: to its top first.
+    for (int i = 0; i < ROWS_MAX && Menu_ScrollBar().shown && Menu_ScrollBar().first > 0; i++)
+        PointTap((Menu_ScrollBar().x0 + Menu_ScrollBar().x1) / 2, Menu_ScrollBar().y0 + 1);
+    for (int view = 0; view < ROWS_MAX; view++) {
+        const MenuPoint *pts;
+        for (int i = 0; i < Menu_Points(&pts); i++) {
+            const MenuPoint p = pts[i];
+            if (p.kind == POINT_CHIP && !chip[p.b][p.a]) {
+                chip[p.b][p.a] = true;
+                Hover(p);
+                CheckPointed(p);
+                PointChip(p, &waits);
+                chips++;
+                i = -1; // the frame is a new one
+                continue;
+            }
+            if (p.kind != POINT_ROW || p.b < 0 || p.b >= ROWS_MAX || seen[p.b])
+                continue;
+            i = -1;
+            seen[p.b] = true;
+            Hover(p);
+            CheckPointed(p);
+            if (Menu_TopRow() != p.b)
+                continue;
+            count++;
+            const Row r = *Menu_CursorRow();
+            if (!acts)
+                continue;
+            if (r.type == R_SETTING)
+                PointSetting(r, p.b);
+            else if (r.type == R_TUNING && count == 1)
+                PointTuning(r.arg, p.b);
+            else if (r.type == R_CATEGORY || (r.type == R_ACTION && (r.arg == A_KEYS || r.arg == A_EXP)))
+                PointOpen(r, p.b, reached);
+        }
+        const ScrollBarInfo bar = Menu_ScrollBar();
+        if (!bar.shown || bar.first + bar.visible >= bar.total)
+            break;
+        const S32 x = (bar.x0 + bar.x1) / 2;
+        PointTap(x, bar.y1 - 1);
+        if (Menu_ScrollBar().first <= bar.first) {
+            Problem("pointer: a tap below the thumb left the view at %d", Menu_ScrollBar().first);
+            break;
+        }
+    }
+    if (count != rows)
+        Problem("pointer: it came to %d rows of %d", count, rows);
+    if (page >= P_KEY_GROUP && page < P_KEY_GROUP + KEY_GROUPS && chips != 2 * rows)
+        Problem("pointer: %d chips take a click, in %d rows", chips, rows);
+    if (chips && !waits)
+        Problem("pointer: no chip waits for a key when clicked");
+    PointBar();
+    if (page == P_KEYS)
+        PointQuestion();
+}
+
+static void WalkPointer() {
+    const int out = MenuSettings_Value(S_CAM_OUT), in = MenuSettings_Value(S_CAM_IN);
+    MenuSettings_Put(S_CAM_OUT, 1), MenuSettings_Put(S_CAM_IN, 1); // so that their rows are there
+    Options_GameReadSaves();
+    for (int finger = 0; finger < 2; finger++) {
+        U32 reached = 0;
+        s_finger = finger != 0;
+        Menu_OpenAlone(P_HUB);
+        PointPage(&reached);
+        PointBack(BACK_CORNER);
+        for (int p = 0; p < P_MAIN; p++)
+            if (g_menuPages[p].count && !(reached & 1u << p))
+                Problem("pointer: no clicks from the hub lead to '%s'", MenuText_En(g_menuPages[p].name));
+        Menu_OpenAlone(P_MAIN);
+        PointPage(&reached);
+        if (Game_HaveSaves()) {
+            Menu_OpenAlone(P_LOAD);
+            PointPage(&reached);
+            MenuPoint p;
+            if (Game_SaveCount() && FindPoint(POINT_ROW, P_LOAD, 0, &p)) { // the newest: a save, not the autosave
+                Hover(p);
+                PointQuestion();
+            }
+            PointBack(BACK_LEGEND);
+        }
+        Menu_OpenAlone(P_SAVE);
+        PointPage(&reached);
+        PointBack(BACK_CORNER);
+    }
+    s_finger = false;
+    Options_HostNoPointer();
+    PutBack(S_CAM_OUT, out);
+    PutBack(S_CAM_IN, in);
+}
+
 // ───────────────────────────── The command ─────────────────────────────
 
 bool Options_SelftestTakeArmed(void) { return s_armed != TEST_NONE; }
@@ -565,6 +1016,8 @@ void Options_SelftestRun(void) {
     g_menuSwWhole = 1; // help shown whole: a check does not depend on how far the typing got
     if (test == TEST_KEYS) {
         WalkKeys();
+    } else if (test == TEST_POINTER) {
+        WalkPointer();
     } else {
         MenuSettings_Put(S_BACKGROUND, 3); // off, so that a chip's letters are all that has their colour
         for (int f = 0; f <= MenuSettings_Def(S_FONT).max; f++)
@@ -582,7 +1035,7 @@ void Options_SelftestRun(void) {
     for (int i = 0; i < Menu_VoiceMissedCount(); i++)
         Problem("not translated: '%s'", Menu_VoiceMissedAt(i));
     g_menuSwWhole = whole;
-    Log_Info("menu_selftest: %s at %ux%u: %d checks, %d problems", test == TEST_KEYS ? "keys" : "layout",
+    Log_Info("menu_selftest: %s at %ux%u: %d checks, %d problems", kTests[test],
              (unsigned)ModeDesiredX, (unsigned)ModeDesiredY, s_checks, s_problems);
     Console_Print("menu_selftest: %d checks, %d problems (in the log)", s_checks, s_problems);
 }
@@ -590,20 +1043,23 @@ void Options_SelftestRun(void) {
 static void cmd_menu_selftest(int argc, const char *argv[]) {
     if (argc >= 2 && !strcmp(argv[1], "keys"))
         s_armed = TEST_KEYS;
+    else if (argc >= 2 && !strcmp(argv[1], "pointer"))
+        s_armed = TEST_POINTER;
     else if (argc < 2 || !strcmp(argv[1], "layout"))
         s_armed = TEST_LAYOUT;
     else {
-        Console_Print("usage: menu_selftest [layout|keys]");
+        Console_Print("usage: menu_selftest [layout|keys|pointer]");
         return;
     }
     Console_Print("menu_selftest: runs when Options opens from play");
 }
 
 void Options_RegisterSelftest(void) {
-    Console_RegisterCommandEx("menu_selftest", cmd_menu_selftest, "Check the new menu's layout or its keys",
-                              "menu_selftest [layout|keys]",
+    Console_RegisterCommandEx("menu_selftest", cmd_menu_selftest, "Check the new menu's layout, its keys or its pointer",
+                              "menu_selftest [layout|keys|pointer]",
                               "Runs the next time Options opens from play, in its place, and logs each problem and a "
                               "count. layout: every page and row in six languages and both fonts, at the screen's size. "
-                              "keys: every page opened and left, every setting stepped away and back. It changes the "
+                              "keys: every page opened and left, every setting stepped away and back. pointer: the same by "
+                              "the mouse alone, then by a finger. It changes the "
                               "settings as it goes and puts them back, and lba2.cfg is not written again that run.");
 }
