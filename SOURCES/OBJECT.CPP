@@ -9,7 +9,7 @@
 #include "FOLLOWCAM_CFG.H"
 #include "NEARSCENERY.H" /* what hides the hero close to the camera */
 #include "RECORD.H"      /* Record_SeedHook: the boot scene load's seed on a replay */
-#include "RETAILFIX.H"   /* RetailFix_On (DoDir: the Super Jetpack's turn coming down) */
+#include "RETAILFIX.H"   /* RetailFix_On (the running jump over a scene change and a load; the Super Jetpack's turn) */
 #include "SAVEGAME.H"
 #include "SCENEKEEP.H" /* SceneKeep, SCENE_KEEP_MAX: scenes kept as they were left (#538) */
 #include "ZONE_GEOM.H" // ZonePointInBox -- single source of truth for the zone box test
@@ -161,6 +161,7 @@ static S32 TryGpuBlendSprite(S32 xp, S32 yp, S32 num, S32 factor,
 U16 MemoAnim; /* anim en cours */
 U8 MemoFlagAnim;
 S32 MemoFrame;
+static U32 MemoFoot; /* LEFT_JUMP or RIGHT_JUMP, for fix_running_jump */
 S32 FlagReinit = FALSE;
 S32 MemoMove; // pour le buggy
 
@@ -1043,6 +1044,12 @@ void SetComportement(U8 comportement) {
         InitAnim(MemoAnim, MemoFlagAnim, NUM_PERSO);
         ClearExtra();
         ObjectSetFrame(&(ptrobj->Obj), MemoFrame);
+
+        /* #746: InitAnim clears the foot the run is on, and the run sets one
+           only at three of its frames. Until the next, up to 0.4 s later, a
+           jump would be the one from a stand. */
+        if (RetailFix_On(RETAIL_FIX_RUNNING_JUMP))
+            ptrobj->WorkFlags |= MemoFoot;
     }
 }
 
@@ -1180,12 +1187,23 @@ void InitLoadedGame() {
         InitBody(NO_BODY, NUM_PERSO);
     } else {
         S32 frame = ptrobj->Obj.LastFrame;
+        U32 foot = ptrobj->WorkFlags & (LEFT_JUMP | RIGHT_JUMP);
 
         SetComportement(Comportement);
 
         if (frame == -1)
             frame = 1;
         ObjectSetFrame(&(ptrobj->Obj), frame);
+
+        /* #746: a save made in a run has the foot it is on, which InitAnim
+           clears, but not Jumping, which DoDir arms only at a run's first
+           frame. Loaded past that frame, every jump would be the one from a
+           stand until the run stops, unless he was running at the load. */
+        if (ptrobj->GenAnim == GEN_ANIM_MARCHE AND RetailFix_On(RETAIL_FIX_RUNNING_JUMP)) {
+            ptrobj->WorkFlags &= ~(LEFT_JUMP | RIGHT_JUMP);
+            ptrobj->WorkFlags |= foot;
+            Jumping = 1024;
+        }
     }
 
     PtrComportement = &ListComportement[Comportement];
@@ -1207,6 +1225,21 @@ void InitLoadedGame() {
         PtrDoAnim(NUM_PERSO);
         break;
     }
+}
+
+/* The object goes on from the point of its animation frame it was left at. The
+   clock can be seconds later than that: at Twinsen's death for a clover leaf's
+   snapshot, at the way back in for a kept scene. Without this the frame ends there,
+   and the rest of its step is lost with the position InitLoadedObjs puts back. A
+   walker has the ground to stand on; a flier's height is only the sum of its steps
+   (#498). Where the clock is then set back (RestartValidePos), ObjectSetInterDep
+   follows it. */
+static void KeepObjectFrame(T_OBJ_3D *ptr3d) {
+    U32 late = TimerRefHR - ptr3d->Time;
+
+    ptr3d->Time += late;
+    ptr3d->LastTimer += late;
+    ptr3d->NextTimer += late;
 }
 
 /* Every object but the hero, as LoadContexte left them: their 3D files, bodies
@@ -1250,6 +1283,9 @@ void InitLoadedObjs(void) {
                     ptr3d->LastOfsFrame = ptr3d->NextOfsFrame;
                     ptr3d->LastOfsIsPtr = FALSE;
                 }
+
+                if (RetailFix_On(RETAIL_FIX_FLIGHT_HEIGHT))
+                    KeepObjectFrame(ptr3d);
 
                 x = ptr3d->X;
                 y = ptr3d->Y;
@@ -1716,6 +1752,7 @@ void ChangeCube() {
         MemoAnim = ptrobj->GenAnim;
         MemoFlagAnim = ptrobj->FlagAnim;
         MemoFrame = ptrobj->Obj.LastFrame;
+        MemoFoot = ptrobj->WorkFlags & (LEFT_JUMP | RIGHT_JUMP);
 
         if (MemoFrame < ptrobj->Obj.NbFrames - 2)
             MemoFrame++;

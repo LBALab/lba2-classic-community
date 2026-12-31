@@ -225,6 +225,8 @@ static const Field kFields[] = {
     {"RetailFixJetpackTurn",          RING_NONE,         ROLE_SWITCH,  "RetailFixes",  true,  CAT_ADVANCED, "0.14.0"},
     {"RetailFixBazaarHolomap",        RING_NONE,         ROLE_SWITCH,  "RetailFixes",  true,  CAT_ADVANCED, "0.14.0"},
     {"RetailFixNearScenery",          RING_NONE,         ROLE_SWITCH,  "RetailFixes",  false, CAT_ADVANCED, "0.14.0"},
+    {"RetailFixFlightHeight",         RING_NONE,         ROLE_SWITCH,  "RetailFixes",  true,  CAT_ADVANCED, "0.14.0"},
+    {"RetailFixRunningJump",          RING_NONE,         ROLE_SWITCH,  "RetailFixes",  true,  CAT_ADVANCED, "0.14.0"},
     // The fix to the bugs speedruns use: a switch of its own, no part of Fix retail bugs.
     {"ExploitFixes",                  RING_NONE,         ROLE_SWITCH,  NULL,           true,  CAT_ADVANCED, "0.14.0"},
     // The renderers: software is the 1997 drawing, the GPU renderers are new.

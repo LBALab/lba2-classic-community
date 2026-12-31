@@ -34,6 +34,8 @@ typedef enum {
     RETAIL_FIX_JETPACK_TURN,    /* the Super Jetpack can't turn coming down to its float height */
     RETAIL_FIX_BAZAAR_HOLOMAP,  /* the holomap bought at the Desert bazaar never works (RETAILSCRIPT.H) */
     RETAIL_FIX_NEAR_SCENERY,    /* scenery and ground close to the camera go missing (NEARSCENERY.H) */
+    RETAIL_FIX_FLIGHT_HEIGHT,   /* a clover leaf or a load moves the height bats fly at */
+    RETAIL_FIX_RUNNING_JUMP,    /* a run carried over a scene change or a load jumps as from a stand */
     RETAIL_FIX_COUNT
 } T_RETAIL_FIX;
 

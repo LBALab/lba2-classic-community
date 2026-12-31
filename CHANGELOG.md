@@ -168,6 +168,13 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Gameplay
 
+- Bats and other flying creatures keep the height they fly at when a clover leaf
+  brings Twinsen back, when a save is loaded, and in a scene `scene_keep` kept.
+  Each used to move them up or down until he left the scene. A retail fix, on by
+  default (`fix_flight_height`).
+- A running jump counts right after walking into another scene, and after loading
+  a save made in a run. It used to come out as the short jump from a stand. A
+  retail fix, on by default (`fix_running_jump`).
 - Options → Advanced options → More options has a new row, **Fix retail
   exploits**, for bugs of the 1997 game that speedruns use. They are fixed by
   default; set it to No and they work as in the original, with the retail
@@ -358,6 +365,16 @@ shots, the mouse, and how it comes to rest.
 Thanks to P-h-r-e-a-k for finding and fixing the clock catching up on the time
 the game spent in the background, with its host test and the measurements on a
 moving lift ([#953](https://github.com/LBALab/lba2-classic-community/pull/953)).
+
+Thanks to P-h-r-e-a-k for finding why a clover leaf moves a bat up or down, and
+why a running jump falls short after a scene change or a load, and for fixing
+both, with their fixtures
+([#1001](https://github.com/LBALab/lba2-classic-community/pull/1001),
+[#1017](https://github.com/LBALab/lba2-classic-community/pull/1017)).
+
+Thanks to EPmager for reporting the bat that flies too high on the way out of
+the protection spell's dungeon, with a video
+([#498](https://github.com/LBALab/lba2-classic-community/issues/498)).
 
 ## [0.13.2] - 2026-10-22
 
