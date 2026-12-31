@@ -19,6 +19,6 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 export LBA2_USER_DIR="$tmp/user"
 seed_menu_save_dir "$LBA2_USER_DIR" returning
-printf 'MenuSystem: 1\n' >"$LBA2_USER_DIR/lba2.cfg"
+menu_look "$LBA2_USER_DIR" 1
 
 ui_compare --exclude 46,131,549,49 "menu-main" "$GOLDEN"

@@ -2198,34 +2198,38 @@ void DoFoundObj(S32 numvar) {
 
 #ifndef COMPILATOR
 
-// Coordonnees de la boite de la fleche gauche.
-// X carries UI_HCANVAS_OFS so the arrows stay inside the centred slate at
-// wider framebuffers — same anchor convention as PLAN_X0 below; the 78 / 495
-// inner offsets are the historical literals against the slate's 640x480
-// authored canvas.
-#define L_X0 (78 + UI_HCANVAS_OFS)
-#define L_Y0 (436 + UI_VCENTER_OFS)
-#define L_X1 (L_X0 + 50)
-#define L_Y1 (L_Y0 + 29)
+// The slate is a 640x480 picture, and grows with the screen as the holomap's island
+// maps do: Holo_X, Holo_Y and Holo_Size put a point of it on the screen.
+
+// Coordonnees de la boite de la fleche gauche, in the picture
+#define L_X 78
+#define L_Y 436
 
 // Coordonnees de la boite de la fleche droite
-#define R_X0 (495 + UI_HCANVAS_OFS)
-#define R_Y0 (436 + UI_VCENTER_OFS)
-#define R_X1 (R_X0 + 50)
-#define R_Y1 (R_Y0 + 29)
+#define R_X 495
+#define R_Y 436
+
+#define ARROW_W 50
+#define ARROW_H 29
+
+#define L_X0 Holo_X(L_X)
+#define L_Y0 Holo_Y(L_Y)
+#define L_X1 (Holo_X(L_X + ARROW_W + 1) - 1)
+#define L_Y1 (Holo_Y(L_Y + ARROW_H + 1) - 1)
+
+#define R_X0 Holo_X(R_X)
+#define R_Y0 Holo_Y(R_Y)
+#define R_X1 (Holo_X(R_X + ARROW_W + 1) - 1)
+#define R_Y1 (Holo_Y(R_Y + ARROW_H + 1) - 1)
 
 // Coordonnees de la boite des plans se trouvant dans l'ardoise.
-// PLAN_X0 carries the UI_HCANVAS_OFS so the slate-plan box stays inside the
-// centred inventory region at wider framebuffers; the 78 inner offset is the
-// historical literal (matches the slate art's left margin within its 640x480
-// authored canvas). PLAN_Y0 carries UI_VCENTER_OFS so the plan box tracks the
-// slate art, which DrawArdoise loads via Image_LoadCentered (centred by the
-// same (ModeDesiredY-480)/2). Without it, on a taller framebuffer the slate
-// bg would float while the plan/arrow overlays stayed at the top. No-op at 480.
-#define PLAN_X0 (78 + UI_HCANVAS_OFS)
-#define PLAN_Y0 (61 + UI_VCENTER_OFS)
-#define PLAN_X1 (PLAN_X0 + 479)
-#define PLAN_Y1 (PLAN_Y0 + 360)
+#define PLAN_X0 Holo_X(78)
+#define PLAN_Y0 Holo_Y(61)
+#define PLAN_X1 (Holo_X(78 + 479 + 1) - 1)
+#define PLAN_Y1 (Holo_Y(61 + 360 + 1) - 1)
+
+#define ROULEAU_WIDTH 48
+#define ROLL_MAX (ROULEAU_WIDTH * 8)
 
 #define ARROW_UP 0
 #define ARROW_DN 2
@@ -2233,60 +2237,87 @@ void DoFoundObj(S32 numvar) {
 //#define	DrawLeftArdoiseArrow(on)	AffGraph( 0, L_X0, L_Y0, HQR_Get(HQRPtrSprite,SPRITE_ARDOISE_LEFT_UP+on) )
 //#define	DrawRightArdoiseArrow(on)	AffGraph( 0, R_X0, R_Y0, HQR_Get(HQRPtrSprite,SPRITE_ARDOISE_RIGHT_UP+on) )
 
-#define DrawLeftArdoiseArrow(on) PtrAffGraph(L_X0, L_Y0, SPRITE_ARDOISE_LEFT_UP + on)
-#define DrawRightArdoiseArrow(on) PtrAffGraph(R_X0, R_Y0, SPRITE_ARDOISE_RIGHT_UP + on)
+static U32 LoadSlatePicture(const char *file, void *dest, S32 index) {
+    return Image_LoadInBox(file, dest, index, Holo_X(0), Holo_Y(0), Holo_X(IMAGE_AUTHORED_WIDTH) - 1,
+                           Holo_Y(IMAGE_AUTHORED_HEIGHT) - 1);
+}
+
+static void DrawSlateArrow(S32 x, S32 y, S32 sprite) {
+    if (!Canvas_ScalesUi()) {
+        PtrAffGraph(Holo_X(x), Holo_Y(y), sprite);
+        return;
+    }
+    S32 x0, y0, x1, y1;
+    const CanvasClip clip;
+    x += UiCanvasOriginX(UiRoom_W());
+    y += UiCanvasOriginY(UiRoom_H());
+    GetBoxGraph(0, &x0, &y0, &x1, &y1, HQR_Get(HQRPtrSprite, sprite));
+    for (Ink ink(x + x0, y + y0, x + x1, y + y1); ink.Pass();)
+        PtrAffGraph(x, y, sprite);
+}
+
+/* Both arrows, each up, pressed (ARROW_DN) or not there: its place is the bare
+   slate's again (BufSpeak). What was painted over the frame goes first. */
+#define ARROW_NONE -1
+static void DrawSlateArrows(S32 left, S32 right) {
+    Canvas_BeginFrame();
+    CopyBlock(L_X0, L_Y0, L_X1, L_Y1, BufSpeak, L_X0, L_Y0, Log);
+    CopyBlock(R_X0, R_Y0, R_X1, R_Y1, BufSpeak, R_X0, R_Y0, Log);
+    if (left != ARROW_NONE)
+        DrawSlateArrow(L_X, L_Y, SPRITE_ARDOISE_LEFT_UP + left);
+    if (right != ARROW_NONE)
+        DrawSlateArrow(R_X, R_Y, SPRITE_ARDOISE_RIGHT_UP + right);
+    BoxStaticAdd(L_X0, L_Y0, L_X1, L_Y1);
+    BoxStaticAdd(R_X0, R_Y0, R_X1, R_Y1);
+}
+
+#define LEFT_ARROW (CurrentArdoise > 0 ? ARROW_UP : ARROW_NONE)
+#define RIGHT_ARROW (CurrentArdoise < NbArdoise - 1 ? ARROW_UP : ARROW_NONE)
 
 void DrawArdoiseArrows() {
-    if (CurrentArdoise > 0) {
-        DrawLeftArdoiseArrow(ARROW_UP);
-    }
-    //	else	RestoreBlock( Log, BufSpeak, L_X0, L_Y0, L_X1, L_Y1 ) ;
-    else
-        CopyBlock(L_X0, L_Y0, L_X1, L_Y1, BufSpeak, L_X0, L_Y0, Log);
-
-    BoxStaticAdd(L_X0, L_Y0, L_X1, L_Y1);
-
-    if (CurrentArdoise < NbArdoise - 1) {
-        DrawRightArdoiseArrow(ARROW_UP);
-    }
-    //	else	RestoreBlock( Log, BufSpeak+5000, R_X0, R_Y0, R_X1, R_Y1 ) ;
-    else
-        CopyBlock(R_X0, R_Y0, R_X1, R_Y1, BufSpeak, R_X0, R_Y0, Log);
-
-    BoxStaticAdd(R_X0, R_Y0, R_X1, R_Y1);
+    DrawSlateArrows(LEFT_ARROW, RIGHT_ARROW);
     BoxBlit();
     BoxReset();
 }
 
+/* CopyBlockShade takes 480 rows at the most. */
+static void RollColumn(S32 from, S32 to, S32 level) {
+    for (S32 y = PLAN_Y0; y <= PLAN_Y1; y += 256) {
+        const S32 last = y + 255 < PLAN_Y1 ? y + 255 : PLAN_Y1;
+        CopyBlockShade(from, y, from, last, (U8 *)Screen, to, y, (U8 *)Log, level);
+    }
+}
+
+/* The roll a page comes in by: how dark each of its columns is. Its width. */
+static S32 RollShades(S32 *shade) {
+    const S32 width = Holo_Size(ROULEAU_WIDTH), middle = width / 4, side = (width - middle) / 2;
+    for (S32 x = 0; x < width; x++)
+        shade[x] = 0;
+    for (S32 x = 0; x < side; x++) {
+        shade[x] = 12 - (x * 12 / (side - 1));
+        shade[width - side + x] = x * 12 / (side - 1);
+    }
+    return width;
+}
+
 //***************************************************************************
-#define ROULEAU_WIDTH 48
-
-#define MI_SHADE (ROULEAU_WIDTH / 4)
-#define TI_SHADE ((ROULEAU_WIDTH - MI_SHADE) / 2)
-
 void RouleauRight() {
+    S32 shade[ROLL_MAX];
+    const S32 width = RollShades(shade);
     S32 x, xold, l;
     S32 min;
     S32 dep_timer;
     S32 col;
     S32 time = 2 * 1000;
-    S32 larg = PLAN_X1 - PLAN_X0 + ROULEAU_WIDTH - 1;
-    S32 start = PLAN_X1 + ROULEAU_WIDTH - 1;
+    S32 larg = PLAN_X1 - PLAN_X0 + width - 1;
+    S32 start = PLAN_X1 + width - 1;
     S32 key = FALSE;
     S32 cshade;
-    S32 shade[ROULEAU_WIDTH];
 
     MemoClip();
     SetClip(PLAN_X0, PLAN_Y0, PLAN_X1, PLAN_Y1);
 
     //	CopyScreen( Log, Screen ) ;
-
-    for (x = 0; x < TI_SHADE; x++)
-        shade[x] = 12 - (x * 12 / (TI_SHADE - 1));
-    for (x = 0; x < MI_SHADE; x++)
-        shade[TI_SHADE + x] = 0;
-    for (x = 0; x < TI_SHADE; x++)
-        shade[ROULEAU_WIDTH - TI_SHADE + x] = x * 12 / (TI_SHADE - 1);
 
     x = start;
     xold = PLAN_X1;
@@ -2300,7 +2331,7 @@ void RouleauRight() {
 
         if ((x > PLAN_X0)
                 AND(x != xold)) {
-            min = x - ROULEAU_WIDTH + 1;
+            min = x - width + 1;
             if (min < PLAN_X0)
                 min = PLAN_X0;
 
@@ -2308,7 +2339,7 @@ void RouleauRight() {
                 x = PLAN_X1;
             }
 
-            cshade = ROULEAU_WIDTH - (x - min) - 1;
+            cshade = width - (x - min) - 1;
 
             for (l = min; l <= x; l++) {
                 MyGetInput();
@@ -2330,10 +2361,7 @@ void RouleauRight() {
                 }
 
                 if (col >= PLAN_X0) {
-                    CopyBlockShade(col, PLAN_Y0,
-                                   col, PLAN_Y1, (U8 *)Screen,
-                                   l, PLAN_Y0, (U8 *)Log,
-                                   shade[cshade]);
+                    RollColumn(col, l, shade[cshade]);
 
                 } else
                     Line(l, PLAN_Y0, l, PLAN_Y1, 48);
@@ -2367,14 +2395,15 @@ void RouleauRight() {
 }
 
 void RouleauLeft() {
+    S32 shade[ROLL_MAX];
+    const S32 width = RollShades(shade);
     S32 x, xold, l;
     S32 max;
     S32 dep_timer;
     S32 col;
     S32 cshade;
     S32 time = 2 * 1000;
-    S32 shade[ROULEAU_WIDTH];
-    S32 start = PLAN_X0 - ROULEAU_WIDTH + 1;
+    S32 start = PLAN_X0 - width + 1;
     S32 larg = PLAN_X1 - PLAN_X0;
     S32 key = 0;
 
@@ -2382,13 +2411,6 @@ void RouleauLeft() {
     SetClip(PLAN_X0, PLAN_Y0, PLAN_X1, PLAN_Y1);
 
     //	CopyScreen( Log, Screen ) ;
-
-    for (x = 0; x < TI_SHADE; x++)
-        shade[x] = 12 - (x * 12 / (TI_SHADE - 1));
-    for (x = 0; x < MI_SHADE; x++)
-        shade[TI_SHADE + x] = 0;
-    for (x = 0; x < TI_SHADE; x++)
-        shade[ROULEAU_WIDTH - TI_SHADE + x] = x * 12 / (TI_SHADE - 1);
 
     x = start;
     xold = PLAN_X0;
@@ -2402,7 +2424,7 @@ void RouleauLeft() {
 
         if ((x < PLAN_X1)
                 AND(x != xold)) {
-            max = x + ROULEAU_WIDTH - 1;
+            max = x + width - 1;
             if (max > PLAN_X1)
                 max = PLAN_X1;
 
@@ -2410,7 +2432,7 @@ void RouleauLeft() {
                 x = PLAN_X0;
             }
 
-            cshade = ROULEAU_WIDTH - (max - x) - 1;
+            cshade = width - (max - x) - 1;
 
             for (l = x; l <= max; l++) {
                 MyGetInput();
@@ -2432,10 +2454,7 @@ void RouleauLeft() {
                 }
 
                 if (col <= PLAN_X1) {
-                    CopyBlockShade(col, PLAN_Y0,
-                                   col, PLAN_Y1, (U8 *)Screen,
-                                   l, PLAN_Y0, (U8 *)Log,
-                                   shade[cshade]);
+                    RollColumn(col, l, shade[cshade]);
                 } else
                     Line(l, PLAN_Y0, l, PLAN_Y1, 48);
 
@@ -2474,11 +2493,7 @@ void ChangeArdoise(S32 left) // 0:right, 1:left
 
     // Chargement pcx
     GetResPath(tmpFilePath, ADELINE_MAX_PATH, SCREEN_HQR_NAME);
-    // Image_LoadCentered shifts each row of the 640x480 bitmap by
-    // UI_HCANVAS_OFS so its "original column 78" content lands at framebuffer
-    // column 78 + UI_HCANVAS_OFS — which is exactly where PLAN_X0 (now
-    // offset-aware) reads from in the CopyBlockIncrust below.
-    if (!Image_LoadCentered(tmpFilePath, Screen, ListArdoise[CurrentArdoise] * 2)) // *2 pour compter les palettes
+    if (!LoadSlatePicture(tmpFilePath, Screen, ListArdoise[CurrentArdoise] * 2)) // *2 pour compter les palettes
         TheEndCheckFile(tmpFilePath);
 
     CopyBlock(PLAN_X0, PLAN_Y0, PLAN_X1, PLAN_Y1, BufSpeak,
@@ -2505,7 +2520,9 @@ void DrawArdoise() {
     char tmpFilePath[ADELINE_MAX_PATH];
 
     GetResPath(tmpFilePath, ADELINE_MAX_PATH, SCREEN_HQR_NAME);
-    if (!Image_LoadCentered(tmpFilePath, Log, PCR_ARDOISE))
+    if (Canvas_ScalesUi()) // else the scene shows round it, as it always has
+        memset(Log, 0, (size_t)ModeDesiredX * (size_t)ModeDesiredY);
+    if (!LoadSlatePicture(tmpFilePath, Log, PCR_ARDOISE))
         TheEndCheckFile(tmpFilePath);
 
     CopyScreen(Log, BufSpeak); //	Ardoise Vierge
@@ -2515,10 +2532,8 @@ void DrawArdoise() {
 	SaveBlock( Log, BufSpeak+10000, PLAN_X0, PLAN_Y0, PLAN_X1, PLAN_Y1 ) ;
 */
     if (CurrentArdoise >= 0 AND CurrentArdoise < NbArdoise) {
-        // Chargement pcx — see ChangeArdoise above: Image_LoadCentered shifts
-        // the 640x480 bitmap content into Screen so the offset-aware PLAN_X0
-        // reads from the correct centred position.
-        if (!Image_LoadCentered(tmpFilePath, Screen, ListArdoise[CurrentArdoise] * 2)) // *2 pour compter les palettes
+        // Chargement pcx
+        if (!LoadSlatePicture(tmpFilePath, Screen, ListArdoise[CurrentArdoise] * 2)) // *2 pour compter les palettes
             TheEndCheckFile(tmpFilePath);
 
         CopyBlockIncrust(PLAN_X0, PLAN_Y0, PLAN_X1, PLAN_Y1, Screen,
@@ -2526,11 +2541,11 @@ void DrawArdoise() {
     }
 
     FadeToBlackAndSamples(PtrPal);
+    // Black round it under a GPU renderer too, where colour 0 shows the scene (GereArdoise ends it).
+    if (Canvas_ScalesUi())
+        GpuRenderer_SetOverlayOpaqueRect(0, 0, (S32)ModeDesiredX, (S32)ModeDesiredY);
 
-    if (CurrentArdoise > 0)
-        DrawLeftArdoiseArrow(ARROW_UP);
-    if (CurrentArdoise < NbArdoise - 1)
-        DrawRightArdoiseArrow(ARROW_UP);
+    DrawSlateArrows(LEFT_ARROW, RIGHT_ARROW);
 
     BoxStaticFullflip();
     FadeToPal(PtrPalNormal);
@@ -2551,6 +2566,8 @@ void GereArdoise() {
 #ifndef COMPILATOR
     S32 savetimer;
 
+    const UiScaleHold hold;
+
     InitWaitNoInput(ALL_INPUTS); // fait dans la boucle
     MenuInput_Suppress(MENU_INPUT_ALL);
     InitWaitNoKey();
@@ -2568,8 +2585,7 @@ void GereArdoise() {
                game clock stopped by the window losing the focus. */
             savetimer = TimerSystemHR;
 
-            DrawLeftArdoiseArrow(ARROW_DN);
-            BoxStaticAdd(L_X0, L_Y0, L_X1, L_Y1);
+            DrawSlateArrows(ARROW_DN, RIGHT_ARROW);
             BoxBlit();
             BoxReset();
 
@@ -2590,8 +2606,7 @@ void GereArdoise() {
         if (MenuInput_Get() & MENU_INPUT_RIGHT AND CurrentArdoise < NbArdoise - 1) {
             savetimer = TimerSystemHR;
 
-            DrawRightArdoiseArrow(ARROW_DN);
-            BoxStaticAdd(R_X0, R_Y0, R_X1, R_Y1);
+            DrawSlateArrows(LEFT_ARROW, ARROW_DN);
             BoxBlit();
             BoxReset();
 
@@ -2616,6 +2631,7 @@ void GereArdoise() {
         WaitNoInput();
     BoxReset();
     FadeToBlack(PtrPalNormal);
+    GpuRenderer_SetOverlayOpaqueRect(0, 0, 0, 0);
     FlagFade = TRUE;
 #endif // COMPILATOR
 }

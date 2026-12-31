@@ -10,7 +10,7 @@
 #      software.
 #   2. Resolution steps in place: Right switches to the next size in the list with the page open,
 #      Left back, each a real switch ("menu: screen"), and lba2.cfg keeps the size it ended on.
-#      A size above 480 rows is marked unfinished. From a size off the list, below all of it,
+#      From a size off the list, below all of it,
 #      Right goes to the smallest size larger and Left round to the largest.
 #   3. Vsync, Texture filter, Dithered shading and Scaling step as today's rows do, Frame rate as
 #      the console's `fps` does (the game's count in play, not kept in lba2.cfg), Texture filter
@@ -106,10 +106,6 @@ next=${first#resolution=}
 [ "$steps" = "resolution=$next,resolution=640x480 (Original),resolution=$next" ] \
     || fail "Right, Left, Right on Resolution set '$steps'"
 size=${next%% *}
-case "$next" in
-*" (unfinished)") [ "${size#*x}" -gt 480 ] || fail "$size is marked unfinished at 480 rows or fewer" ;;
-*) [ "${size#*x}" -le 480 ] || fail "$size, above 480 rows, is not marked unfinished" ;;
-esac
 if ! cfg_has "ResolutionX: ${size%x*}" || ! cfg_has "ResolutionY: ${size#*x}"; then
     fail "lba2.cfg does not hold the size the row ended on, $size"
 fi

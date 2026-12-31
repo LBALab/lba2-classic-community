@@ -21,7 +21,7 @@ trap 'rm -rf "$tmp"; _lib_cleanup' EXIT
 run() {
     local d="$tmp/$1"
     mkdir -p "$d/frames"
-    printf '%b' "menutrace 1\nmenu_system 1\nmenu_background 3\nwaitfor title\nkey down 2\nwaitfor cursor Options Menu\nkey enter 2\nwaitfor menu Options\nkey down 2\nwaitfor cursor Display and graphics\nkey enter 2\nwaitfor menu Display and graphics\n$3wait 200 polls\nframedump $(engine_path "$d/frames")\nwait 3 polls\nframedump off\nkey esc 2\nwaitfor menu Options\nexit\n" >"$tmp/$1.cfg"
+    printf '%b' "menutrace 1\nmenu_system 1\nmenu_background 3\nmenu_font 0\nwaitfor title\nkey down 2\nwaitfor cursor Options Menu\nkey enter 2\nwaitfor menu Options\nkey down 2\nwaitfor cursor Display and graphics\nkey enter 2\nwaitfor menu Display and graphics\n$3wait 200 polls\nframedump $(engine_path "$d/frames")\nwait 3 polls\nframedump off\nkey esc 2\nwaitfor menu Options\nexit\n" >"$tmp/$1.cfg"
     ctl --user-dir "$(engine_path "$d")" --language English --resolution "$2" --vsync on --no-autosave \
         --fixed-dt 16 --boot title --exec-file "$(engine_path "$tmp/$1.cfg")" --tick 600 --exit \
         >"$tmp/$1.out" 2>"$tmp/$1.err" </dev/null

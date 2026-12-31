@@ -21,7 +21,7 @@ cfg MenuFont: 0 -> 1
 # Display and graphics
 rows Resolution,Renderer,Vsync,Frame rate,Texture filter,Dithered shading,Scaling
 ## right
-set resolution=960x720 (unfinished)
+set resolution=960x720
 set vsync=Off
 set fps=On
 set texture_filter=Horizontal
@@ -34,7 +34,7 @@ cfg ResolutionY: (none) -> 720
 cfg TextureFilter: 0 -> 1
 cfg VSync: 1 -> 0
 ## left
-set resolution=960x720 (unfinished)
+set resolution=960x720
 set vsync=Off
 set fps=On
 set texture_filter=Bilinear

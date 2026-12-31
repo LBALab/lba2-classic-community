@@ -14,7 +14,7 @@
 #      to Custom (RetailFix_FixChanged), as the console does.
 #   4. The page opens and is captured whole in the six Text languages at 1920x1080, and in
 #      English at 640x480.
-#   5. With today's menu (menu_system 0, the default), Options > Advanced options > More
+#   5. With today's menu (menu_system 0), Options > Advanced options > More
 #      options opens the page; Esc goes back to Advanced options, and Enter opens it again.
 #   6. The game's Menus input (F10 on the keyboard, Start on a pad) goes back a page, as it
 #      does on today's menu, and leaves the menu from its hub.
@@ -57,7 +57,7 @@ trap 'rm -f "$OUT" "$SCRIPT"; _lib_cleanup' EXIT # and lib.sh's, which this one 
 play() {
     local walkargs=()
     [ -n "${4:-}" ] && walkargs=(--exec "$4")
-    { printf 'wait 60\n'; printf '%s' "menutrace 1; ${MENU_SYSTEM-menu_system 1; }$3" | awk 'BEGIN { RS = "; *" } NF'; } >"$SCRIPT"
+    { printf 'wait 60\n'; printf '%s' "menutrace 1; menu_system ${MENU_SYSTEM:-1}; $3" | awk 'BEGIN { RS = "; *" } NF'; } >"$SCRIPT"
     rm -f "$LOG" "$CFG"
     [ -z "${RENDERER:-}" ] || printf 'Renderer: %s\n' "$RENDERER" >"$CFG"
     timeout "$LBA2_TEST_TIMEOUT" "$LBA2_BIN" "${MODE:---headless}" --no-autosave --language "$2" \
@@ -166,7 +166,7 @@ done
 # 5. Today's menu: Options' Advanced options is two rows up from its first, More options one
 # row up from Advanced options' first. Each opening is a menu loop of its own (init), closed
 # by Esc back to Advanced options; then Esc twice leaves Advanced options and Options.
-MENU_SYSTEM='' TICKS=600 play 640x480 English "key 61 3; waitfor cursor Return to the game; $(to up "Menu system: Original")\
+MENU_SYSTEM=0 TICKS=600 play 640x480 English "key 61 3; waitfor cursor Return to the game; $(to up "Menu system: Original")\
 $(to up Controls)$(to up "Advanced options")$(to enter "Return to previous menu")$(to up "More options")$(into "More options")\
 $(to esc "More options")$(into "More options")$(to esc "More options")$(to esc "Advanced options")$OUT_TO_PLAY"
 opens=$(grep -c '^\[INFO\] menu: open page=More options' "$LOG")
