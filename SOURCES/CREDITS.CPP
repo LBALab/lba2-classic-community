@@ -20,6 +20,7 @@
 #include <stddef.h>
 #include "AMBIANCE.H"
 #include "INPUT.H" /* MyKey */
+#include "UI_CANVAS.H"
 
 /* The on-disk record layout (S_CRED_OBJ_2_DISK), the size assertions, and
  * the parser itself all live in CREDITS_PARSE.{H,CPP} so tests/credits/ can
@@ -232,9 +233,16 @@ S32 GamePlayCredits(const char *file_name, S32 mode) {
     x1 = ModeDesiredX - 1;
     y1 = ModeDesiredY - 1;
 
-    xc = ((x0 + x1) + 1) / 2;
+    /* With UiScale the text is in the canvas's pixels, painted over the frame, and the
+       people fill as much of its height as they do of the original's 480 rows. */
+    const UiScaleHold hold;
+    const S32 scaled = Canvas_ScalesUi();
+    const S32 focal = scaled ? 600 * (S32)ModeDesiredY / 480 : 600;
+    Canvas_BeginFrame();
 
-    SetProjection((x0 + x1) / 2, (y0 + y1) / 2, 1000, 600 / (ModeDesiredX / (x1 + 1)), 600 / (ModeDesiredY / (y1 + 1)));
+    xc = UiRoom_W() / 2;
+
+    SetProjection((x0 + x1) / 2, (y0 + y1) / 2, 1000, focal, focal);
     //	SetPosCamera( 26790, 2122, 16583 ) ;
     //	SetTargetCamera( 23552, 1536, 20480, 0 ) ;
     SetFollowCamera(23552, 1536, 20480, 75, 2500, 0, 5000);
@@ -344,7 +352,7 @@ S32 GamePlayCredits(const char *file_name, S32 mode) {
 
     ptr = ptrl = ptrlist = PtrCredits + ReadLE_S32(PtrCredits + offsetof(S_CRED_INFOS_2, OffTxt));
 
-    nbl = ((y1 - y0) + 1) / FontHeight;
+    nbl = UiRoom_H() / FontHeight;
 
     /*        // test si vsync valide
 	timer = 0 ;
@@ -643,13 +651,14 @@ S32 GamePlayCredits(const char *file_name, S32 mode) {
 		}
 */
         // scroll y regulated by timer
-        y = ModeDesiredY - (TimerRefHR - scrolltimer) / 20;
+        y = UiRoom_H() - (TimerRefHR - scrolltimer) / 20;
         if (y <= -FontHeight) {
             y = y + FontHeight;
             ptrl = NextLine(ptrl);
-            scrolltimer = TimerRefHR - (ModeDesiredY - y) * 20;
+            scrolltimer = TimerRefHR - (UiRoom_H() - y) * 20;
         }
 
+        Canvas_BeginPlay();
         ptr = ptrl;
         for (n = 0; n <= nbl; n++) {
             yf = y + FontHeight * n;
@@ -678,7 +687,14 @@ S32 GamePlayCredits(const char *file_name, S32 mode) {
             if (*((char *)ptr + 2)) {
                 dx = SizeFont((char *)ptr + 2);
                 xf = xc - dx / 2;
-                Font(xf, yf, (char *)ptr + 2);
+                if (scaled) {
+                    const PlayInk over;
+                    const CanvasClip clip;
+                    for (Ink ink(xf, yf, xf + dx, yf + FontBoxY1); ink.Pass();)
+                        Font(xf, yf, (char *)ptr + 2);
+                } else {
+                    Font(xf, yf, (char *)ptr + 2);
+                }
 
                 // Magouille pour optimiser mais pour voir les lettres
                 // entièrement
@@ -687,7 +703,9 @@ S32 GamePlayCredits(const char *file_name, S32 mode) {
                 else
                     FontBoxY0 = 6;
 
-                BoxMovingAdd(xf, yf + FontBoxY0, xf + dx, yf + FontBoxY1);
+                S32 bx0 = xf, by0 = yf + FontBoxY0, bx1 = xf + dx, by1 = yf + FontBoxY1;
+                UiRoom_ToScreen(&bx0, &by0, &bx1, &by1);
+                BoxMovingAdd(bx0, by0, bx1, by1);
             }
 
             ptr = NextLine(ptr);
