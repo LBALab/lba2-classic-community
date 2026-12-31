@@ -44,7 +44,8 @@ Main Menu
 │   │   ├── Camera [custom localized label, community addition]
 │   │   │   ├── Back (26)
 │   │   │   ├── Outdoors: Auto / Original [custom localized label]
-│   │   │   └── Indoors: Auto / Original [custom localized label]
+│   │   │   ├── Indoors: Auto / Original [custom localized label]
+│   │   │   └── Indoors view: Middle / a corner [custom localized label, with Indoors on Auto]
 │   │   ├── Movies at original size / Movies fit to screen [custom localized label]
 │   │   └── Don't display text / Display text (16/17)
 │   └── Controls [custom localized label]
@@ -116,7 +117,7 @@ The main menu uses a template → build → drive flow:
 
 Flow: `RealGameMainMenu` (template) → `BuildGameMainMenu(firstloop)` → `GameMainMenu` (filtered) → `DoGameMenu(GameMainMenu)` → returns 70–75 or 1000.
 
-With `menu_system` on lba2cc, `ChooseInGameMenu` hands `GameMainMenu` to the new menu instead (`Options_RunGameMenu`, [SOURCES/OPTIONS/](../SOURCES/OPTIONS/)). It returns the same numbers, and `MainGameMenu` carries the choice out either way. Its title, the LBA 2 logo, is painted in true colour over the presented frame ([OPTIONS_LOGO.CPP](../SOURCES/OPTIONS/OPTIONS_LOGO.CPP), called from the pre-present hook in [PERSO.CPP](../SOURCES/PERSO.CPP)), so it is in no 8-bit buffer.
+With `menu_system` on lba2cc, the default, `ChooseInGameMenu` hands `GameMainMenu` to the new menu instead (`Options_RunGameMenu`, [SOURCES/OPTIONS/](../SOURCES/OPTIONS/)). It returns the same numbers, and `MainGameMenu` carries the choice out either way. Its title, the LBA 2 logo, is painted in true colour over the presented frame ([OPTIONS_LOGO.CPP](../SOURCES/OPTIONS/OPTIONS_LOGO.CPP), called from the pre-present hook in [PERSO.CPP](../SOURCES/PERSO.CPP)), so it is in no 8-bit buffer.
 
 Its Load game page lists the save folder through [SOURCES/SAVELIST.CPP](../SOURCES/SAVELIST.CPP), where each row keeps its own file. The save the player picks is checked and put in `GamePathname` and `PlayerName` (`GameMenu_TakeSave`), and the menu returns `GAME_CHOICE_LOAD_TAKEN`. Play's Load key asks `GameMenu_ChooseSaveToLoad`, which opens that page alone, or today's list.
 
@@ -129,7 +130,7 @@ Its Save game page lists the same folder. The menu makes the save itself and sta
 - **Volume** (`GereVolumeMenu`): `VolumeMenuVoice` / `VolumeMenuNoVoice` depending on `FlagSpeak`. Sliders for Sample, Voice, Music, and General volume. Persisted via [CONFIG.md](CONFIG.md).
 - **Language** (`GereLanguageMenu`): cycles text language and voice language independently. Text changes reload `TEXT.HQR` immediately; voice changes update the active `LanguageCD` setting.
 - **Advanced options** (`GereAdvancedOptionsMenu`): toggles stereo handling, movie cameras, video playback size and subtitle display; includes the existing Detail Level slider; the Camera row opens the Camera page. The last row, More options, opens the new menu's More options page ([SOURCES/OPTIONS/](../SOURCES/OPTIONS/), [MENU_PLAN.md](plan/MENU_PLAN.md)): every tuning and experimental setting with no row elsewhere, Fix retail bugs and its fixes among them, read from the settings tables and written through `Settings_Apply`. Fullscreen moved to Display. The page has eight rows, which fill the screen at 640x480, so a new setting goes on a sub-page.
-- **Camera** (`GereCameraMenu`, `CameraMenu`): the outdoor camera (`FollowCamera`) and the indoor one (`FollowCamInterior`), two separate switches, each Auto or Original.
+- **Camera** (`GereCameraMenu`, `CameraMenu`): the outdoor camera (`FollowCamera`) and the indoor one (`FollowCamInterior`), two separate switches, each Auto or Original. Where the indoor one looks (`FollowCamInteriorLook`) is a row only while the indoor one is on Auto (`CameraMenuRows`); the page is centred, so switching it redraws the backdrop under all of them.
 - **Save/Load** (`SavedGameManagement`, `ChoosePlayerName`): Player name selection, save slots, `GameChoiceMenu[]`, `SavedConfirmMenu[]` for delete
 - **Controls** (`GereControllerMenu`, `ControllerMenu`): `MenuConfig` and `MenuGamepadConfig` edit gameplay bindings (both in [SOURCES/CONFIG.CPP](../SOURCES/CONFIG.CPP)). The standalone legacy config tool remains in [SOURCES/CONFIG/](../SOURCES/CONFIG/).
 

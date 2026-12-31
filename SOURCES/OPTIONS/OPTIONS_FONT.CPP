@@ -2,7 +2,7 @@
 #include "OPTIONS_FONT.H"
 
 #include "FONT_ZILLA.H" /* generated from assets/fonts */
-#include "OPTIONS_CANVAS.H"
+#include "../UI_CANVAS.H"
 #include "../../LIB386/SVGA/stb_truetype.h"
 
 #include <math.h>

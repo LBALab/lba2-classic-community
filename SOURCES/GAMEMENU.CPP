@@ -4,7 +4,8 @@
 #include "CONTROL.H" /* Control_KeyHold (AskChoice_RequestDrive) */
 #include "DIRECTORIES.H"
 #include "DISTRIB.H"
-#include "FOLLOWCAM.H" /* FollowCamera, FollowCamInterior (Camera page) */
+#include "FOLLOWCAM.H"     /* FollowCamera, FollowCamInterior (Camera page) */
+#include "FOLLOWCAM_CFG.H" /* FOLLOW_CAM_LOOK_* (the same page) */
 #include "INPUT.H"
 #include "ISOVIEW.H"   /* the interior view's scale, set by Init3DView */
 #include <3D/CAMERA.H> /* SetIsoScale, ISO_PX */
@@ -39,8 +40,10 @@
 #include "GAMEMENU_MOUSE.H"
 #include "CONFIG_FILE.H"         /* ConfigFile_MarkVSyncSetThisRun, ConfigFile_Setting (Display's rendering rows) */
 #include "RENDER_SWITCH.H"       /* Renderer_OweRedraw: the scene drawn whole after a full-screen picture */
+#include "UI_CANVAS.H"           /* Canvas_BeginFrame */
 #include "UI_LAYOUT.H"           /* UI_CENTER_X, UI_VCENTER_OFS */
 #include "VIDEO_FIT.H"           /* Video_ComputePictureRect: where EffectPcx's picture goes */
+#include "OPTIONS/OPTIONS_UI.H"  /* Ui_RowBackground */
 #include "OPTIONS/OPTIONS_RUN.H" /* the new menu: Options_Run, Options_RunMore */
 #include "SAVELIST.H"
 
@@ -81,10 +84,10 @@
 
 U8 CoulTextMenu = COUL_TEXT_MENU;
 S32 LargeurMenu = 550;
-S32 MenuSystemChoice = MENU_SYSTEM_ORIGINAL;
+S32 MenuSystemChoice = MENU_SYSTEM_LBA2CC;
 S32 MenuAskOverwrite = 1;
-S32 MenuBackground = MENU_BACKGROUND_PICTURE;
-S32 MenuFont = MENU_FONT_GAME;
+S32 MenuBackground = MENU_BACKGROUND_TWINSUN;
+S32 MenuFont = MENU_FONT_ZILLA;
 
 /* What is behind the menus: the title's picture, or a scene. Not FlagShadeMenu, which a game sets for
    good: the reel, and the end of the game, put the picture back after one. */
@@ -137,6 +140,7 @@ S32 FlagShowEndDemo = FALSE;
 #define MENU_ID_DITHER_SHADING 2121
 #define MENU_ID_PRESENT_FILTER 2122
 #define MENU_ID_MENU_SYSTEM 2123
+#define MENU_ID_CAMERA_PLACE 2124
 
 // Resolution sub-page rows occupy a reserved id range: row i carries id
 // MENU_ID_RESOLUTION_BASE + i, which BuildCustomMenuText and GereResolutionMenu
@@ -307,6 +311,7 @@ U16 AdvancedOptionMenu[] = {
 
 // Camera submenu: the outdoor camera and the indoor one, each
 // Auto or Original. Two separate switches, one page. See GereCameraMenu.
+// Twinsen's place is the indoor camera's Auto's, and CameraMenuRows leaves it out without it.
 U16 CameraMenu[] = {
     0,   // selected
     3,   // nb entries
@@ -319,7 +324,15 @@ U16 CameraMenu[] = {
     MENU_ID_FOLLOW_CAMERA,
     0,
     MENU_ID_CAMERA_INTERIOR,
+    0,
+    MENU_ID_CAMERA_PLACE,
 };
+
+static void CameraMenuRows(void) {
+    CameraMenu[1] = FollowCamInterior ? 4 : 3;
+    if (CameraMenu[0] >= CameraMenu[1])
+        CameraMenu[0] = 0;
+}
 
 U16 SavedConfirmMenu[] = {
     0,   // selected
@@ -628,6 +641,14 @@ static void BuildCustomMenuText(S32 num, char *string) {
     case MENU_ID_CAMERA_INTERIOR:
         CopyUtf8ToCp850(string, 256, GetLocalizedMenuLabel(FollowCamInterior ? MENU_LABEL_INDOORS_AUTO : MENU_LABEL_INDOORS_ORIGINAL));
         break;
+
+    case MENU_ID_CAMERA_PLACE: {
+        static const enum MenuLocalizedLabel places[] = {MENU_LABEL_PLACE_MIDDLE, MENU_LABEL_PLACE_TOP_LEFT, MENU_LABEL_PLACE_TOP_RIGHT,
+                                                         MENU_LABEL_PLACE_BOTTOM_LEFT, MENU_LABEL_PLACE_BOTTOM_RIGHT};
+        FormatUtf8ToCp850(string, 256, GetLocalizedMenuLabel(MENU_LABEL_INDOORS_VIEW_AT),
+                          GetLocalizedMenuLabel(places[FollowCamInteriorLook]));
+        break;
+    }
 
     case MENU_ID_CAMERA:
         CopyUtf8ToCp850(string, 256, GetLocalizedMenuLabel(MENU_LABEL_CAMERA));
@@ -2430,6 +2451,66 @@ S32 GameMenu_PreviewVolume(S32 type) {
 
 /*──────────────────────────────────────────────────────────────────────────*/
 
+/* The text of a row wider than it swings while it is under the cursor: how far
+   it is, a step on. */
+static S32 SwingChoice(S32 dx) {
+    if (WayChoice == -1)
+        DeltaChoice -= GetDeltaMove(&MoveChoice);
+    else
+        DeltaChoice += GetDeltaMove(&MoveChoice);
+
+    if (DeltaChoice < LargeurMenu - dx - 8) {
+        DeltaChoice = LargeurMenu - dx - 8;
+        WayChoice = 1; // Right
+    }
+    if (DeltaChoice > 8) {
+        DeltaChoice = 8;
+        WayChoice = -1; // Left
+    }
+    return DeltaChoice;
+}
+
+/* A question's choices grow with the screen (UiScale), as the question does; the
+   1997 menu's own pages do not. */
+S32 GameMenu_Scaled(const U16 *ptrmenu) {
+    return ptrmenu == GameChoiceMenu AND Canvas_ScalesUi();
+}
+
+/* DrawOneChoice's row, plain, x and y in the canvas. */
+static void DrawScaledChoice(S32 x, S32 y, S32 num, S32 select) {
+    const S32 x0 = x - LargeurMenu / 2, y0 = y - HAUTEUR_STANDARD / 2;
+    const S32 x1 = x + LargeurMenu / 2, y1 = y + HAUTEUR_STANDARD / 2;
+    S32 sx0 = x0, sy0 = y0, sx1 = x1, sy1 = y1;
+    const CanvasClip clip;
+    char string[256];
+    S32 dx, left;
+
+    UiRoom_ToScreen(&sx0, &sy0, &sx1, &sy1);
+    Canvas_Sink(x0, y0, x1, y1); // what it was, and what of the speech bubble it covers
+    {
+        const ScreenClip onScreen;
+        CopyBlock(sx0, sy0, sx1, sy1, Screen, sx0, sy0, Log);
+    }
+
+    if (select)
+        DoTextureAnimation();
+    Ui_RowBackground(x0, y0, x1, y1, select ? FILL_CURSOR : FILL_SHADE);
+
+    ColorFont(CoulTextMenu);
+    BuildCustomMenuText(num, string);
+    dx = SizeFont(string);
+    if (dx <= LargeurMenu)
+        left = x - dx / 2;
+    else
+        left = x0 + (select ? SwingChoice(dx) : 8);
+    for (Ink ink(x0 + 1, y0, x1 - 1, y1); ink.Pass();) {
+        const CanvasClip inside;
+        ClipXMin = x0 + 1, ClipYMin = y0, ClipXMax = x1 - 1, ClipYMax = y1;
+        Font(left, y - 18, string);
+    }
+    BoxStaticAdd(sx0, sy0, sx1, sy1);
+}
+
 void DrawOneChoice(S32 x, S32 y, S32 type, S32 num, S32 select) {
     S32 x2, x0, y0, x1, y1;
     S32 dx;
@@ -2527,20 +2608,7 @@ void DrawOneChoice(S32 x, S32 y, S32 type, S32 num, S32 select) {
         if (!select)
             Font(x0 + 8, y - 18, string); // To the Left
         else {                            //     Shake Baby, shake...
-            if (WayChoice == -1)
-                DeltaChoice -= GetDeltaMove(&MoveChoice);
-            else
-                DeltaChoice += GetDeltaMove(&MoveChoice);
-
-            if (DeltaChoice < LargeurMenu - dx - 8) {
-                DeltaChoice = LargeurMenu - dx - 8;
-                WayChoice = 1; // Right
-            }
-            if (DeltaChoice > 8) {
-                DeltaChoice = 8;
-                WayChoice = -1; // Left
-            }
-            Font(x0 + DeltaChoice, y - 18, string);
+            Font(x0 + SwingChoice(dx), y - 18, string);
         }
     } else
         Font(x - SizeFont(string) / 2, y - 18, string);
@@ -2556,6 +2624,7 @@ void DrawOneChoice(S32 x, S32 y, S32 type, S32 num, S32 select) {
 /*──────────────────────────────────────────────────────────────────────────*/
 
 void DrawGameMenu(U16 *ptrmenu, S32 justone) {
+    const S32 scaled = GameMenu_Scaled(ptrmenu);
     S32 n, y;
     S32 nb;
     S32 selected, type, num;
@@ -2580,7 +2649,7 @@ void DrawGameMenu(U16 *ptrmenu, S32 justone) {
         // y==0 user). Float with the canvas so the choices track the rest of
         // the UI on a taller framebuffer instead of staying stranded at the top
         // edge while the question bubble (MyDial) bottom-anchors. No-op at 480.
-        y = HAUTEUR_STANDARD / 2 + 10 + UI_VCENTER_OFS;
+        y = HAUTEUR_STANDARD / 2 + 10 + (scaled ? UiCanvasOriginY(UiRoom_H()) : UI_VCENTER_OFS);
     } else // centre sur y
     {
         // The table y-centre is authored on the 480-tall canvas; float it to
@@ -2608,7 +2677,10 @@ void DrawGameMenu(U16 *ptrmenu, S32 justone) {
         if (n == s_menuMarkRow)
             sel |= 2;
 
-        if (justone) {
+        if (scaled) {
+            if (sel OR !justone)
+                DrawScaledChoice(UiRoom_W() / 2, y, num, sel);
+        } else if (justone) {
             // Per-frame redraw animates the plasma. Refresh the cursor row and,
             // when set, the green marker row, so the marker persists and animates
             // between full redraws instead of being drawn once and cleared.
@@ -3598,6 +3670,7 @@ void Camera_MainCapture(const char *path) {
     PaletteSync(PtrPalNormal);
     InitDial(0);
 
+    CameraMenuRows();
     GameMenu_RequestCapture(path);
     DoGameMenu(CameraMenu);
     GameMenu_RequestCapture(NULL);
@@ -3779,18 +3852,23 @@ S32 GereDisplayMenu(void) {
 /*══════════════════════════════════════════════════════════════════════════*/
 /*──────────────────────────────────────────────────────────────────────────*/
 
-S32 GereCameraMenu(void) {
-    S32 select;
-    S32 flag = 0;
-
+static void CameraMenuBackdrop(void) {
     CopyScreen(Screen, Log);
     BoxStaticAdd(0, 0, ModeDesiredX - 1, ModeDesiredY - 1);
 
     if (FlagShadeMenu) {
         ShadeBoxBlk(0, 0, (S32)ModeDesiredX - 1, (S32)ModeDesiredY - 1, SCREEN_SHADE_LVL);
     }
+}
+
+S32 GereCameraMenu(void) {
+    S32 select;
+    S32 flag = 0;
+
+    CameraMenuBackdrop();
 
     while (!flag) {
+        CameraMenuRows();
         select = DoGameMenu(CameraMenu);
 
         switch (select) {
@@ -3805,6 +3883,11 @@ S32 GereCameraMenu(void) {
 
         case MENU_ID_CAMERA_INTERIOR:
             FollowCamInterior ^= 1;
+            CameraMenuBackdrop(); /* a row more or less, and the page is centred: every row moves */
+            break;
+
+        case MENU_ID_CAMERA_PLACE:
+            FollowCamInteriorLook = (FollowCamInteriorLook + 1) % (FOLLOW_CAM_LOOK_BOTTOM_RIGHT + 1);
             break;
         }
     }
@@ -4004,7 +4087,11 @@ S32 OptionsMenu(S32 flagflip) {
         // The door to the new menu (docs/plan/MENU_PLAN.md): set up and left as this menu is.
         // The Menu system row, which both menus have, goes from one to the other at once.
         if (newMenu) {
-            if (!Options_Run(switched))
+            const S32 typing = AsciiMode;
+            AsciiMode = TRUE; // for the cheat codes
+            const S32 instead = Options_Run(switched);
+            AsciiMode = typing;
+            if (!instead)
                 break;
             newMenu = FALSE;
             GameOptionMenu[0] = OPTIONS_ROW_MENU_SYSTEM;
@@ -5217,6 +5304,7 @@ void AskChoice_RequestDrive(U32 pickScancode, U32 pressScancode) {
 }
 
 void GameAskChoice(S32 nummess) {
+    const UiScaleHold sameScale;
     S32 n;
 
     GameChoiceMenu[0] = 0;
@@ -5290,6 +5378,7 @@ void GameAskChoice(S32 nummess) {
        this the key stays down after the verb returns. */
     if (s_askchoice_pick_key || s_askchoice_press_key)
         Control_KeyClear();
+    Canvas_BeginFrame(); // the question, which stayed up over its choices (MyDial)
     AskChoice_RequestDrive(0, 0);
 }
 
@@ -5822,7 +5911,7 @@ S32 AdelineLogo(void) {
     // black-cropped to the centred 640. Sampling the PCX's top-left
     // pixel picks up its white-index regardless of which palette
     // entry holds white. No-op at 640x480.
-    if (!Image_LoadCenteredFillFromEdge(tmpFilePath, Log, PCR_LOGO))
+    if (!Image_LoadFittedFillFromEdge(tmpFilePath, Log, PCR_LOGO, PictureSize))
         TheEndCheckFile(tmpFilePath);
 
     if (!Load_HQR(tmpFilePath, PalettePcx, PCR_LOGO + 1))
@@ -5841,9 +5930,9 @@ S32 AdelineLogo(void) {
 
         // pause permettant d'attendre (a peu près) la synchro ecran !
         ManageTime();
-        timer = TimerRefHR + 1000;
+        timer = TimerSystemHR + 1000; /* the wall clock: no event is read here to start a stopped game clock */
 
-        while (TimerRefHR <= timer) {
+        while (TimerSystemHR <= timer) {
             ManageTime();
         }
 
@@ -5905,24 +5994,17 @@ S32 ShowLogo(S32 numscr, S32 nsec) {
     char tmpFilePath[ADELINE_MAX_PATH];
 
     GetResPath(tmpFilePath, ADELINE_MAX_PATH, SCREEN_HQR_NAME);
-    // Widescreen sidebars treatment: the Adeline studio bumper PCX has
-    // a white background that should extend across the framebuffer, so
-    // the fade-in reads as one contiguous frame instead of a centred
-    // white logo with black wings. Sampling the PCX's top-left pixel
-    // via Image_LoadCenteredFillFromEdge handles this without hard-
-    // coding the palette's white-index. All other PCRs (distributor
-    // logos: Activision / EA / Virgin / publisher bumpers) pre-clear
-    // Log to 0 so the sidebars are explicit black instead of whatever
-    // leftover bytes the previous frame left behind. Both branches are
-    // no-ops at 640x480 (image fully overwrites the buffer).
+    // Wider than the picture, the sides take its edge's colour, as the Adeline logo's do: each
+    // distributor's logo is on one colour. A demo's own picture (3 * 2, DistribLogo) is not, and
+    // keeps black sides. At 640x480 the picture covers all of either.
     U32 loaded;
     if (numscr == PCR_COMMUNITY) {
         loaded = CommunitySplash_Draw(PalettePcx);
-    } else if (numscr == PCR_BUMPER) {
-        loaded = Image_LoadCenteredFillFromEdge(tmpFilePath, Log, numscr);
+    } else if (numscr == PCR_BUMPER OR numscr == PCR_ACTIVISION OR numscr == PCR_EA OR numscr == PCR_VIRGIN) {
+        loaded = Image_LoadFittedFillFromEdge(tmpFilePath, Log, numscr, PictureSize);
     } else {
         memset(Log, 0, (size_t)ModeDesiredX * (size_t)ModeDesiredY);
-        loaded = Image_LoadCentered(tmpFilePath, Log, numscr);
+        loaded = Image_LoadFitted(tmpFilePath, Log, numscr, PictureSize);
     }
     if (loaded
             AND(numscr == PCR_COMMUNITY OR Load_HQR(tmpFilePath, PalettePcx, numscr + 1))) {
@@ -6155,6 +6237,7 @@ void EffectPcx(U8 numpcx, U8 *screen, U8 effect, U8 flagbcl) {
     GpuRenderer_ClearFBO();
 
     BoxReset(); // pour virer les boites de la scene
+    Canvas_BeginPlay();
 
     // charge palette qui se trouve derriere dans le .HQR
     GetResPath(tmpFilePath, ADELINE_MAX_PATH, SCREEN_HQR_NAME);

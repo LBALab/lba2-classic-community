@@ -126,6 +126,7 @@ enum {
     S_MOUSE_SPEED,
     S_STICK_INVERT,
     S_STICK_SPEED,
+    S_CAM_LOOK, // where the indoors camera's Auto looks
     S_COUNT
 };
 

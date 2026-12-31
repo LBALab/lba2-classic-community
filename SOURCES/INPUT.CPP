@@ -427,6 +427,7 @@ static void PollInput(S32 framePresents) {
 static void GetModalInput(S32 menu) {
     Bindings_SetGameplay(0);
     Bindings_SetMenu(menu);
+    Joystick_SetGameplay(0);
     TouchInput_SetGameplay(0);
     PollInput(FALSE);
 }
@@ -437,6 +438,7 @@ void MyGetMenuInput(void) { GetModalInput(TRUE); }
 void MyGetGameplayInput(void) {
     Bindings_SetGameplay(1);
     Bindings_SetMenu(FALSE);
+    Joystick_SetGameplay(1);
     TouchInput_SetGameplay(!Console_IsOpen());
     PollInput(TRUE);
     TouchInput_EndGameplayPoll();

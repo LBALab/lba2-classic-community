@@ -6,6 +6,11 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#endif
+
 int main(int argc, char **argv) {
     if (argc < 2 || argc > 3) {
         fprintf(stderr,
@@ -23,6 +28,12 @@ int main(int argc, char **argv) {
         return 2;
     }
     U32 decompSize = (U32)ds;
+
+#ifdef _WIN32
+    /* Windows opens both in text mode, which rewrites line ends and stops at 0x1A. */
+    _setmode(_fileno(stdin), _O_BINARY);
+    _setmode(_fileno(stdout), _O_BINARY);
+#endif
 
     unsigned char *src = NULL;
     size_t srcLen = 0;

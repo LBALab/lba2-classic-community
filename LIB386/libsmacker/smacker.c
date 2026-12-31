@@ -26,6 +26,12 @@
 #define SMK_TREE_FULL	2
 #define SMK_TREE_TYPE	3
 
+/* Most a film can ask for: a picture's width or height, and the bytes one frame's
+	sound unpacks to (90 seconds of CD sound). Memory is set aside for both on the
+	header's word alone. */
+#define SMK_PICTURE_MAX	8192
+#define SMK_SOUND_MAX	0x1000000
+
 /* SMACKER DATA STRUCTURES */
 struct smk_t
 {
@@ -242,6 +248,19 @@ static smk smk_open_generic(const unsigned char m, union smk_read_t fp, unsigned
 
 	smk_read_ul(s->f);
 
+	if (s->video.w == 0 || s->video.w > SMK_PICTURE_MAX || s->video.h == 0 || s->video.h > SMK_PICTURE_MAX)
+	{
+		fprintf(stderr,"libsmacker::smk_open_generic - ERROR: invalid picture size %lux%lu\n",s->video.w,s->video.h);
+		goto error;
+	}
+
+	/* each frame has 5 bytes of its own in the tables below */
+	if (s->f == 0 || s->f >= size / 5)
+	{
+		fprintf(stderr,"libsmacker::smk_open_generic - ERROR: invalid frame count %lu in a source of %lu bytes\n",s->f,size);
+		goto error;
+	}
+
 	/* frames per second calculation */
 	smk_read_ul(temp_u);
 	temp_l = (int)temp_u;
@@ -291,6 +310,11 @@ static smk smk_open_generic(const unsigned char m, union smk_read_t fp, unsigned
 
 	/* Read size of "hufftree chunk" - save for later. */
 	smk_read_ul(tree_size);
+	if (tree_size > size)
+	{
+		fprintf(stderr,"libsmacker::smk_open_generic - ERROR: trees of %lu bytes in a source of %lu bytes\n",tree_size,size);
+		goto error;
+	}
 
 	/* "unpacked" sizes of each huff tree - we don't use
 		but calling application might. */
@@ -309,8 +333,14 @@ static smk smk_open_generic(const unsigned char m, union smk_read_t fp, unsigned
 			/* Audio track specifies "exists" flag, malloc structure and copy components. */
 			s->audio[temp_l].exists = 1;
 
-			/* and for all audio tracks */
-			smk_malloc(s->audio[temp_l].buffer, s->audio[temp_l].max_buffer);
+			/* and for all audio tracks. The samples are unpacked in groups of up
+				to 4 bytes, and the last group can end past the size they give. */
+			if (s->audio[temp_l].max_buffer < 0 || s->audio[temp_l].max_buffer > SMK_SOUND_MAX)
+			{
+				fprintf(stderr,"libsmacker::smk_open_generic - ERROR: invalid buffer size %ld for audio track %ld\n",s->audio[temp_l].max_buffer,temp_l);
+				goto error;
+			}
+			smk_malloc(s->audio[temp_l].buffer, s->audio[temp_l].max_buffer + 4);
 
 			if (temp_u & 0x80000000)
 			{
@@ -346,6 +376,11 @@ static smk smk_open_generic(const unsigned char m, union smk_read_t fp, unsigned
 		}
 		/* Bits 1 is used, but the purpose is unknown. */
 		s->chunk_size[temp_u] &= 0xFFFFFFFC;
+		if (s->chunk_size[temp_u] > size)
+		{
+			fprintf(stderr,"libsmacker::smk_open_generic - ERROR: frame %lu of %lu bytes in a source of %lu bytes\n",temp_u,s->chunk_size[temp_u],size);
+			goto error;
+		}
 	}
 
 	/* That was easy... Now read FrameTypes! */
@@ -373,8 +408,9 @@ static smk smk_open_generic(const unsigned char m, union smk_read_t fp, unsigned
 	smk_free(bs);
 	smk_free(hufftree_chunk);
 
-	/* Go ahead and malloc storage for the video frame */
-	smk_malloc(s->video.frame,s->video.w * s->video.h);
+	/* Go ahead and malloc storage for the video frame. It is drawn in blocks of
+		4x4, which reach past a width or height that is no multiple of 4. */
+	smk_malloc(s->video.frame,(s->video.w + 3) * (s->video.h + 3));
 
 	/* final processing: depending on ProcessMode, handle what to do with rest of file data */
 	s->mode = process_mode;
@@ -448,6 +484,7 @@ static smk smk_open_io(const smk_io* io, const unsigned char mode)
 {
 	smk s = NULL;
 	union smk_read_t fp;
+	long start, end;
 
 	if (!io || !io->read || !io->seek || !io->tell || !io->close)
 	{
@@ -455,10 +492,19 @@ static smk smk_open_io(const smk_io* io, const unsigned char mode)
 		return NULL;
 	}
 
+	/* How long is it? The sizes a film gives are held against this. */
+	if ((start = io->tell(io->userdata)) < 0 || io->seek(io->userdata,0,SEEK_END) ||
+		(end = io->tell(io->userdata)) < start || io->seek(io->userdata,start,SEEK_SET))
+	{
+		fputs("libsmacker::smk_open_io - ERROR: source size unavailable.\n",stderr);
+		io->close(io->userdata);
+		goto error;
+	}
+
 	/* Use caller's callbacks during parsing. */
 	fp.io = io;
 
-	if (!(s = smk_open_generic(1,fp,0,mode)))
+	if (!(s = smk_open_generic(1,fp,(unsigned long)(end - start),mode)))
 	{
 		fprintf(stderr,"libsmacker::smk_open_io - ERROR: Fatal error in smk_open_generic, returning NULL.\n");
 		io->close(io->userdata);
@@ -1089,9 +1135,19 @@ static char smk_render_audio(struct smk_audio_t* s, unsigned char* p, unsigned l
 	/* sanity check */
 	smk_assert(s);
 	smk_assert(p);
+	smk_assert(t);
+
+	/* nothing to play unless this frame's sound fits its buffer */
+	s->buffer_size = 0;
 
 	if (!s->compress)
 	{
+		if (size > (unsigned long)s->max_buffer)
+		{
+			fprintf(stderr,"libsmacker::smk_render_audio() - ERROR: %lu bytes for a buffer of %ld\n",size,s->max_buffer);
+			goto error;
+		}
+
 		/* Raw PCM data, update buffer size and malloc */
 		s->buffer_size = size;
 
@@ -1111,6 +1167,12 @@ static char smk_render_audio(struct smk_audio_t* s, unsigned char* p, unsigned l
 						((unsigned int) p[2] << 16) |
 						((unsigned int) p[1] << 8) |
 						((unsigned int) p[0]);
+		if (s->buffer_size > (unsigned long)s->max_buffer)
+		{
+			fprintf(stderr,"libsmacker::smk_render_audio() - ERROR: %lu bytes for a buffer of %ld\n",s->buffer_size,s->max_buffer);
+			s->buffer_size = 0;
+			goto error;
+		}
 
 		p += 4;
 		size -= 4;
@@ -1315,6 +1377,11 @@ static signed char smk_render(smk s)
 		/* Byte 1 in block, times 4, tells how many
 			subsequent bytes are present */
 		size = 4 * (*p);
+		if (!size || size > i)
+		{
+			fprintf(stderr,"libsmacker::smk_render(s) - ERROR: frame %lu: palette rec of %lu bytes in %lu.\n",s->cur_frame,size,i);
+			goto error;
+		}
 
 		/* If video rendering enabled, kick this off for decode. */
 		if (s->video.enable)
@@ -1343,6 +1410,11 @@ static signed char smk_render(smk s)
 					((unsigned int) p[2] << 16) |
 					((unsigned int) p[1] << 8) |
 					((unsigned int) p[0]));
+			if (size < 4 || size > i)
+			{
+				fprintf(stderr,"libsmacker::smk_render(s) - ERROR: frame %lu: audio[%u] rec of %lu bytes in %lu.\n",s->cur_frame,track,size,i);
+				goto error;
+			}
 
 			/* If audio rendering enabled, kick this off for decode. */
 			if (s->audio[track].enable)

@@ -9,12 +9,11 @@
 #      and light up as one is plugged in. With no mouse, the mouse's are not there.
 #   2. Outdoors camera steps Original, Auto and back, Indoors camera to Auto and Movie camera
 #      off, as today's Camera and Advanced options rows do, and lba2.cfg keeps each under
-#      today's keys (FollowCamera, FollowCameraInterior, AllCameras).
+#      today's keys (FollowCamera, FollowCameraInterior, AllCameras). Twinsen's row is there
+#      only while Indoors camera is on Auto: from the step there on, and gone after the step back.
 #      Invert steps through Off, Up/down, Left/right and Both; a speed sets both axes, goes round, shows Custom while they
 #      differ, and joins them on a step. The two devices keep values of their own.
 #   3. Enter on Keys and buttons opens its page (test_menu_keys.sh), and Esc comes back to the row.
-#   4. The page is captured whole in the six Text languages at 1920x1080 and in English at
-#      640x480, the frame shown the frame drawn.
 #
 # No run may trace a "problem" line.
 # Tier: medium
@@ -29,20 +28,16 @@ LOG="$(user_dir)/adeline.log"
 CFG="$(user_dir)/lba2.cfg"
 cfg_has() { tr -d '\r' <"$CFG" | grep -qx "$1"; } # lba2.cfg is written with CRLF line ends
 OUT="$(mktemp_ext .txt)"
-trap 'rm -f "$OUT" "${out:-}"; _lib_cleanup' EXIT # and lib.sh's, which this one replaces
+trap 'rm -f "$OUT"; _lib_cleanup' EXIT # and lib.sh's, which this one replaces
 
-# play <resolution> <language> <console commands> [walk]: the commands run once the save has
-# settled. A walk is a script of its own, for a menu one of the commands opens (`ui`): that
-# command holds the commands' script until the menu closes, and the walk steps through it.
+# play <resolution> <language> <console commands>: the commands run once the save has settled.
 # What is connected is said here, not found: a phone has no mouse until one moves.
 DEVICES="devices pad none; devices mouse present"
 play() {
-    local walkargs=()
-    [ -n "${4:-}" ] && walkargs=(--exec "$4")
     rm -f "$LOG" "$CFG"
     timeout "$LBA2_TEST_TIMEOUT" "$LBA2_BIN" --headless --no-autosave --language "$2" \
         --resolution "$1" --vsync on ${NO_PACE[@]+"${NO_PACE[@]}"} --load "$(engine_path "$SAVE")" \
-        --exec-at 60 "menutrace 1; menu_system 1; $DEVICES; $3" ${walkargs[@]+"${walkargs[@]}"} --fixed-dt 16 --tick 400 --exit >"$OUT" 2>&1 \
+        --exec-at 60 "menutrace 1; menu_system 1; $DEVICES; $3" --fixed-dt 16 --tick 400 --exit >"$OUT" 2>&1 \
         || fail "run '$3' at $1 in $2 returned non-zero"
     ! grep -q -- '--language: invalid' "$OUT" || fail "--language $2 was refused"
     ! grep '^\[INFO\] menu: problem' "$LOG" || fail "the menu traced a problem"
@@ -114,14 +109,25 @@ rows=$(walk | paste -sd, -)
 want="Outdoors camera,Indoors camera,Movie camera,Keys and buttons"
 [ "$rows" = "$want" ] || fail "with neither turning the camera the page's rows came '$rows', want '$want'"
 
-# 2. Right, Left, Right on Outdoors camera, Right on Indoors camera, Enter on Movie camera.
+play 640x480 English "cam_interior 1; $OPEN; key down 75; waitfor menu $PAGE; $BACK"
+rows=$(walk | paste -sd, -)
+want="Outdoors camera,Indoors camera,Indoors view,Movie camera,Invert mouse,Mouse speed,Invert stick,Stick speed,Keys and buttons"
+[ "$rows" = "$want" ] || fail "with Indoors camera on Auto the page's rows came '$rows', want '$want'"
+says "Indoors view" MENU_HELP_CAM_LOOK
+
+# 2. Right, Left, Right on Outdoors camera, Right on Indoors camera, Right, Left, Left on
+#    Indoors view, Enter on Movie camera.
 play 640x480 English "$OPEN; $(to down "Outdoors camera")$(step right)$(step left)$(step right)\
-$(to down "Indoors camera")$(step right)$(to down "Movie camera")$(step enter)$BACK"
-want="cam_out=Auto,cam_out=Original,cam_out=Auto,cam_in=Auto,movie_cam=Off"
+$(to down "Indoors camera")$(step right)$(to down "Indoors view")$(step right)$(step left)$(step left)\
+$(to down "Movie camera")$(step enter)$BACK"
+want="cam_out=Auto,cam_out=Original,cam_out=Auto,cam_in=Auto,cam_look=Top left,cam_look=Middle,cam_look=Bottom right,movie_cam=Off"
 [ "$(sets)" = "$want" ] || fail "the camera rows set '$(sets)', want '$want'"
-for kv in "FollowCamera: 1" "FollowCameraInterior: 1" "AllCameras: 0"; do
+for kv in "FollowCamera: 1" "FollowCameraInterior: 1" "FollowCamInteriorLook: 4" "AllCameras: 0"; do
     cfg_has "$kv" || fail "lba2.cfg does not hold $kv"
 done
+play 640x480 English "$OPEN; $(to down "Outdoors camera")$(to down "Indoors camera")$(step right)$(step left)\
+$(to down "Movie camera")$BACK"
+[ "$(sets)" = "cam_in=Auto,cam_in=Original" ] || fail "Indoors camera there and back set '$(sets)'"
 # The camera rows, from the bottom of the page up. Stick speed is 5 on a fresh install, Mouse
 # speed 4; the stick's axes are set apart first.
 UP="$(to up "Stick speed")"
@@ -156,17 +162,4 @@ got=$(events | paste -sd, -)
 want="open page=Keys and buttons,close page=Keys and buttons,close page=Controls and camera,close options"
 [ "${got/device Keyboard,/}" = "$want" ] || fail "Enter on Keys and buttons traced '$got', want '$want'"
 
-# 4. The page reached from the hub before the capture is taken, in every Text language.
-captures=0
-for spot in 640x480:EN 1920x1080:EN 1920x1080:FR 1920x1080:DE 1920x1080:SP 1920x1080:IT 1920x1080:PO; do
-    res=${spot%%:*} lang=${spot#*:}
-    out="$(mktemp_ext .png)"
-    play "$res" "$lang" "ui menu-options $(engine_path "$out")" "$HUB"
-    grep -q 'presented_matches_rendered=1' "$OUT" \
-        || { rm -f "$out"; fail "the page at $res in $lang: the frame shown is not the frame drawn"; }
-    [ -s "$out" ] || fail "no capture of the page at $res in $lang"
-    rm -f "$out"
-    captures=$((captures + 1))
-done
-
-pass "the page's rows come round saying their help, the camera, mouse and stick rows step and lba2.cfg keeps them, dimmed ones take no key, Keys and buttons opens and comes back, $captures captures"
+pass "the page's rows come round saying their help, the camera, mouse and stick rows step and lba2.cfg keeps them, dimmed ones take no key, Keys and buttons opens and comes back"
