@@ -83,12 +83,14 @@ extern void FollowCamShotTookView(void);
 
 /* cam_shot_blend_ms. The shot just applied is to be shown whole on the next
  * frame, with no blend into it: a sign's shot, drawn once and then held still
- * under its message. The blend out of it, when the Auto camera takes the view
- * back, is unaffected. */
+ * under its message. The blend out of it, when the Auto camera or the zone the
+ * hero stands in takes the view back, runs as from any shot, over
+ * cam_sign_blend_ms when that is set. */
 extern void FollowCamShotAtOnce(void);
 
-/* cam_shot_blend_ms. TRUE while a blend runs. The scene is redrawn whole on
- * every frame of one, since the view moves whether or not the hero does. */
+/* TRUE while a blend runs (cam_shot_blend_ms, cam_center_blend_ms). The scene is
+ * redrawn whole on every frame of one, since the view moves whether or not the
+ * hero does. */
 extern S32 FollowCamBlending(void);
 
 /* cam_see_past. TRUE while the Auto camera looks past scenery that hides the
@@ -132,6 +134,27 @@ extern void FollowCamTrace(void);
  * re-synced: a cube transition using it would reset every player's zoom on every
  * scene change. */
 extern void FollowCamResetToView(void);
+
+/* Center camera, asked for by the player with the Auto camera on: CameraCenter(1),
+ * and with `zoom` the re-sync above, which puts his zoom back as well (the key and
+ * the pad's button; the mouse's leaves it). With cam_center_blend_ms on, the frame
+ * then blends to the new view from the one on screen, from the next update on. At
+ * 0, and indoors, it is a cut.
+ *
+ * In the box of a scripted shot it also releases the shot, where
+ * FollowCamCanRelease says so. One that holds the view and is not released keeps
+ * it, and the call does nothing. */
+extern void FollowCamCenterView(S32 zoom);
+
+/* cam_zone_release. TRUE while the followed object is in the box of a scripted
+ * shot that has fired and Center camera would take the view back from it. */
+extern S32 FollowCamCanRelease(void);
+
+/* cam_zone_release. Whether the camera zone with these Info7 flags is one Center
+ * camera took the view back from: it is passed over until he leaves its box, or a
+ * script arms it again. FALSE with the setting off, and wherever the Auto camera
+ * does not have the view outdoors. */
+extern S32 FollowCamShotReleased(S32 flags);
 
 /* Adopt the current BetaCam as the rotation target, for a caller that has just
  * set BetaCam itself (the quarter-turn camera key). Skipping this leaves the
@@ -270,6 +293,20 @@ extern void FollowCamIsoPan(S32 *x, S32 *y);
  * make. */
 extern void FollowCamIsoGlideReset(void);
 
+/* cam_interior_look. The right stick picks the corner the interior follow looks toward. Called
+ * once per simulation step from the main loop, where the player may move the camera: not under a camera
+ * zone's shot nor in a cutscene. */
+extern void FollowCamIsoStick(void);
+
+/* The centre key with the view toward a corner: he goes back to the middle, over the follow's glide.
+ * Returns FALSE, having done nothing, where the key has only its own recentre to do. */
+extern S32 FollowCamIsoToMiddle(void);
+
+/* Whether the right stick is the interior follow's in this scene, so JOYSTICK.CPP does not send its
+ * bindings as well. By the scene and not by who has the view: a binding that came and went with every
+ * camera zone would be worse than none. */
+extern S32 FollowCamIsoTakesStick(void);
+
 /* A camera zone is about to put a new shot on the interior view (OBJECT.CPP's SetZoneCamera): with
  * the interior follow on, the view glides into it from what is on screen over cam_shot_blend_ms,
  * whether the view was the follow's or another zone's. Does nothing with the follow off. */
@@ -303,6 +340,7 @@ extern S32 GamepadCameraInvertX;
 extern S32 FollowCamera;                  /* the Auto camera is on (config key FollowCamera) */
 extern S32 FollowCamInterior;             /* the interior view follows the hero (config key
                                            * FollowCameraInterior) -- see FOLLOWCAM_CFG.H */
+extern S32 FollowCamInteriorLook;         /* where it looks: FOLLOW_CAM_LOOK_* (cvar cam_interior_look) */
 extern S32 FollowCamReengageFrames;       /* frames before auto-cam re-centers after a manual pan */
 extern S32 FollowCamDriftDivisor;         /* auto-cam re-center drift divisor (higher = gentler) */
 extern S32 FollowCamSceneCarry;           /* start behind the hero in a new outdoor scene, pitch kept (cvar cam_scene_carry) */
@@ -314,14 +352,19 @@ extern S32 FollowCamGround;               /* tilt up to keep the view out of the
 extern S32 FollowCamGroundClearance;      /* cam_ground: how far over the ground the line to the hero stays (cvar cam_ground_clear) */
 extern S32 FollowCamManualHoldFrames;     /* manual-override hold length (cvar cam_manual_hold) */
 extern S32 FollowCamHoldAngle;            /* hold manual rotation, no auto-recenter drift (cvar cam_hold_angle) */
+extern S32 FollowCamPitchZoom;            /* the arm shortens as the camera is tilted toward the ground (cvar cam_pitch_zoom) */
 extern S32 FollowCamZoneReturn;           /* give a shot's yaw and pitch back on leaving its box (cvar cam_zone_return) */
 extern S32 FollowCamZoneAnchor;           /* hold a latching shot's world yaw while inside its box (cvar cam_zone_anchor) */
 extern S32 FollowCamZoneHeight;           /* keep a lent shot's eye height: aim above the hero, floor under the eye (cvar cam_zone_height) */
+extern S32 FollowCamZoneRelease;          /* Center camera takes the view back from a shot until he leaves its box (cvar cam_zone_release) */
 extern S32 FollowCamWorldAnchor;          /* hold the camera's world yaw while the hero turns (cvar cam_world_anchor) */
 extern S32 FollowCamWorldReturn;          /* cam_world_anchor with cam_hold_angle 0: units walked that pace the return behind the hero (cvar cam_world_return) */
+extern S32 FollowCamWorldLeash;           /* in its place: turn toward where he is heading, % of a leash as long as the arm; 0 = off (cvar cam_world_leash) */
 extern S32 FollowCamEaseMs;               /* time constant of the yaw's ease behind the hero, ms; 0 = per-frame lerp (cvar cam_ease_ms) */
 extern S32 FollowCamTargetMs;             /* time constant of the look-at point's ease, ms; 0 = pinned to the hero (cvar cam_target_ms) */
 extern S32 FollowCamShotBlendMs;          /* blend into and out of a scripted shot, ms; 0 = cut (cvar cam_shot_blend_ms) */
+extern S32 FollowCamSignBlendMs;          /* blend back from a sign's shot, ms; 0 = as cam_shot_blend_ms (cvar cam_sign_blend_ms) */
+extern S32 FollowCamCenterBlendMs;        /* blend behind the hero on Center camera, ms; 0 = cut (cvar cam_center_blend_ms) */
 
 /* Live state other TUs read or write. The rest of the smoothing state is
  * private to FOLLOWCAM.CPP. */

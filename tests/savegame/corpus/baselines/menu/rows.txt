@@ -65,10 +65,12 @@ rows Keys and buttons,Outdoors camera,Indoors camera,Movie camera,Invert mouse,M
 ## right
 set cam_out=Auto
 set cam_in=Auto
+set cam_look=Top left
 set movie_cam=Off
 set mouse_invert=Up/down
 set mouse_speed=5
 cfg AllCameras: 1 -> 0
+cfg FollowCamInteriorLook: 0 -> 1
 cfg FollowCamera: 0 -> 1
 cfg FollowCameraInterior: 0 -> 1
 cfg MouseInvertY: 0 -> 1
@@ -77,10 +79,12 @@ cfg MouseSensitivityY: 4 -> 5
 ## left
 set cam_out=Auto
 set cam_in=Auto
+set cam_look=Bottom right
 set movie_cam=Off
 set mouse_invert=Both
 set mouse_speed=3
 cfg AllCameras: 1 -> 0
+cfg FollowCamInteriorLook: 0 -> 4
 cfg FollowCamera: 0 -> 1
 cfg FollowCameraInterior: 0 -> 1
 cfg MouseInvertX: 0 -> 1
@@ -100,7 +104,7 @@ set ask_overwrite=Off
 cfg AskBeforeOverwriting: 1 -> 0
 cfg RetailFixes: 1 -> 0
 # More options
-rows cam_recenter_delay,cam_recenter_drift,cam_scene_carry,cam_zone_skip,cam_obstruct,cam_see_past,cam_obstruct_hurry,cam_ground,cam_ground_clear,cam_manual_hold,cam_hold_angle,cam_zone_return,cam_zone_anchor,cam_zone_height,cam_world_anchor,cam_world_return,cam_ease_ms,cam_target_ms,cam_shot_blend_ms,mouse_confine,cam_mouse,cam_mouse_drag,cam_mouse_x,cam_mouse_y,cam_mouse_invert_x,cam_mouse_invert,cam_mouse_div,cam_smooth,cam_glide,pad_deadzone,cam_stick_analog,cam_stick_x,cam_stick_y,cam_stick_invert_x,cam_stick_invert,cam_stick_max_x,cam_stick_max_y,gfx_renderer,gpu_texfilter,quality,gpuscene,gfx_fov,gfx_iso_view,gfx_picture_size,gfx_ui_scale,snd_cd,scene_keep,scene_keep_indoors,fix_retail,fix_found_obj_walk,fix_terrain_seams,fix_penguin_pickups,fix_wannies_clover,fix_shared_clover,fix_jetpack_turn,fix_bazaar_holomap,fix_near_scenery,fix_exploits
+rows cam_recenter_delay,cam_recenter_drift,cam_scene_carry,cam_zone_skip,cam_obstruct,cam_see_past,cam_obstruct_hurry,cam_ground,cam_ground_clear,cam_manual_hold,cam_pitch_zoom,cam_hold_angle,cam_zone_return,cam_zone_anchor,cam_zone_height,cam_zone_release,cam_world_anchor,cam_world_return,cam_world_leash,cam_ease_ms,cam_target_ms,cam_shot_blend_ms,cam_sign_blend_ms,cam_center_blend_ms,mouse_confine,cam_mouse,cam_mouse_drag,cam_mouse_x,cam_mouse_y,cam_mouse_invert_x,cam_mouse_invert,cam_mouse_div,cam_smooth,cam_glide,pad_deadzone,cam_stick_analog,cam_stick_x,cam_stick_y,cam_stick_invert_x,cam_stick_invert,cam_stick_max_x,cam_stick_max_y,gfx_renderer,gpu_texfilter,quality,gpuscene,gfx_fov,gfx_iso_view,gfx_picture_size,gfx_ui_scale,snd_cd,scene_keep,scene_keep_indoors,fix_retail,fix_found_obj_walk,fix_terrain_seams,fix_penguin_pickups,fix_wannies_clover,fix_shared_clover,fix_jetpack_turn,fix_bazaar_holomap,fix_near_scenery,fix_exploits
 ## right
 set cam_recenter_delay=65
 set cam_recenter_drift=25
@@ -111,15 +115,20 @@ set cam_see_past=Off
 set cam_ground=Off
 set cam_ground_clear=650
 set cam_manual_hold=50
+set cam_pitch_zoom=On
 set cam_hold_angle=On
 set cam_zone_return=Off
 set cam_zone_anchor=On
 set cam_zone_height=Off
+set cam_zone_release=On
 set cam_world_anchor=Off
 set cam_world_return=750
+set cam_world_leash=50
 set cam_ease_ms=350
 set cam_target_ms=350
 set cam_shot_blend_ms=950
+set cam_sign_blend_ms=50
+set cam_center_blend_ms=50
 set mouse_confine=Always
 set cam_mouse=Off
 set cam_mouse_drag=Free orbit
@@ -165,6 +174,7 @@ set fix_exploits=No
 cfg CDVolume: 66 -> 74
 cfg ExploitFixes: 1 -> 0
 cfg ExteriorFov: 1 -> 0
+cfg FollowCamCenterBlendMs: 0 -> 50
 cfg FollowCamDriftDivisor: 24 -> 25
 cfg FollowCamEaseMs: 300 -> 350
 cfg FollowCamGround: 1 -> 0
@@ -173,15 +183,19 @@ cfg FollowCamHoldAngle: 0 -> 1
 cfg FollowCamManualHoldFrames: 45 -> 50
 cfg FollowCamObstruct: 1 -> 0
 cfg FollowCamOrbitGlide: 75 -> 80
+cfg FollowCamPitchZoom: 0 -> 1
 cfg FollowCamReengageFrames: 60 -> 65
 cfg FollowCamSceneCarry: 1 -> 0
 cfg FollowCamSeePast: 1 -> 0
 cfg FollowCamShotBlendMs: 900 -> 950
+cfg FollowCamSignBlendMs: 0 -> 50
 cfg FollowCamTargetMs: 300 -> 350
 cfg FollowCamWorldAnchor: 1 -> 0
+cfg FollowCamWorldLeash: 0 -> 50
 cfg FollowCamWorldReturn: 700 -> 750
 cfg FollowCamZoneAnchor: 0 -> 1
 cfg FollowCamZoneHeight: 1 -> 0
+cfg FollowCamZoneRelease: 0 -> 1
 cfg FollowCamZoneReturn: 1 -> 0
 cfg FollowCamZoneSkip: 1 -> 0
 cfg GamepadCamMaxAlpha: 10 -> 11
@@ -229,10 +243,12 @@ set cam_obstruct_hurry=9
 set cam_ground=Off
 set cam_ground_clear=550
 set cam_manual_hold=40
+set cam_pitch_zoom=On
 set cam_hold_angle=On
 set cam_zone_return=Off
 set cam_zone_anchor=On
 set cam_zone_height=Off
+set cam_zone_release=On
 set cam_world_anchor=Off
 set cam_world_return=650
 set cam_ease_ms=250
@@ -290,6 +306,7 @@ cfg FollowCamManualHoldFrames: 45 -> 40
 cfg FollowCamObstruct: 1 -> 0
 cfg FollowCamObstructHurryDivisor: 10 -> 9
 cfg FollowCamOrbitGlide: 75 -> 70
+cfg FollowCamPitchZoom: 0 -> 1
 cfg FollowCamReengageFrames: 60 -> 55
 cfg FollowCamSceneCarry: 1 -> 0
 cfg FollowCamSeePast: 1 -> 0
@@ -299,6 +316,7 @@ cfg FollowCamWorldAnchor: 1 -> 0
 cfg FollowCamWorldReturn: 700 -> 650
 cfg FollowCamZoneAnchor: 0 -> 1
 cfg FollowCamZoneHeight: 1 -> 0
+cfg FollowCamZoneRelease: 0 -> 1
 cfg FollowCamZoneReturn: 1 -> 0
 cfg FollowCamZoneSkip: 1 -> 0
 cfg GamepadCamMaxAlpha: 10 -> 9

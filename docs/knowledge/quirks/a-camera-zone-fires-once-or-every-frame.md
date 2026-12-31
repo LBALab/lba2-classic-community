@@ -40,7 +40,7 @@ Every scene with camera zones. A zone fires only for the followed object (`NumOb
 
 # Behaviour
 
-The camera case of the dispatch applies the shot (`SetZoneCamera`) and sets `ZONE_ACTIVE` when any of these holds: the zone carries `ZONE_OBLIGATOIRE`; the scene is an interior; or `ZONE_ACTIVE` is clear and `AllCameras` is on. `ZONE_ACTIVE` is cleared when the hero is outside the box, so walking back in re-arms the zone.[^object][^original] `CameraZone`, which `SetZoneCamera` raises, is cleared every frame in the main loop before zones are checked, so it means "a zone claimed the view this frame".[^perso]
+The camera case of the dispatch applies the shot (`SetZoneCamera`) and sets `ZONE_ACTIVE` when any of these holds: the zone carries `ZONE_OBLIGATOIRE`; the scene is an interior; or `ZONE_ACTIVE` is clear and `AllCameras` is on. `ZONE_ACTIVE` is cleared when the hero is outside the box, so walking back in re-arms the zone.[^object][^original] The port adds one exception, off as shipped: with `cam_zone_release` on, a zone the player took the view back from with Center camera carries `ZONE_RELEASED` beside `ZONE_ACTIVE` and is not applied, whichever shape it has, until `ZONE_ACTIVE` is cleared.[^object] `CameraZone`, which `SetZoneCamera` raises, is cleared every frame in the main loop before zones are checked, so it means "a zone claimed the view this frame".[^perso]
 
 Of 242 enabled exterior camera zones in the GOG data, 128 latch and 114 are forced, with a forced zone in 36 cubes; the US disc gives 240, 128 and 112, and the two sets differ in the flags of three zones, two of them in cube 42.[^census] The flag word is in [docs/ZONES.md](../../ZONES.md).[^zones]
 

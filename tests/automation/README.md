@@ -40,6 +40,7 @@ suite still passes, since CI cannot say so.
 | [test_camera_axes.sh](test_camera_axes.sh) | medium | Elevation and zoom: the two Auto-camera axes that are not orbit. | - |
 | [test_camera_interior.sh](test_camera_interior.sh) | small | The Auto camera must stay out of interiors, whatever the player has it set to. | - |
 | [test_camera_interior_follow.sh](test_camera_interior_follow.sh) | medium | The interior follow keeps the hero in the middle of the isometric view, the switch is what does it, and a camera zone still owns the view. | - |
+| [test_camera_interior_look.sh](test_camera_interior_look.sh) | medium | The right stick has the interior follow look toward a corner of the picture, and Enter gives the middle back. | - |
 | [test_camera_invert.sh](test_camera_invert.sh) | small | Invert turns the Auto camera the other way: up and down, left and right, or both, for the mouse and for the stick apart. | - |
 | [test_camlib_tsv.sh](test_camlib_tsv.sh) | small | camlib's trace reader returns every frame the log recorded, including the ones glued behind a console echo. | - |
 | [test_camzone_blend.sh](test_camzone_blend.sh) | medium | A scripted shot taking the view from the Auto camera, and giving it back, is a blend with cam_shot_blend_ms on, not a cut. | - |
@@ -47,8 +48,10 @@ suite still passes, since CI cannot say so.
 | [test_camzone_height.sh](test_camzone_height.sh) | big | A scripted shot lent to the Auto camera keeps its eye off the ground with cam_zone_height on. | - |
 | [test_camzone_hold.sh](test_camzone_hold.sh) | medium | A camera zone's authored angle must survive the Auto camera being switched on. | - |
 | [test_camzone_model.sh](test_camzone_model.sh) | small | Camera zones come in two shapes, and the difference is a flag in the authored data. | - |
+| [test_camzone_release.sh](test_camzone_release.sh) | medium | Center camera inside a scripted shot gives the view back until he leaves its box, with cam_zone_release on. | - |
 | [test_camzone_return.sh](test_camzone_return.sh) | big | A scripted shot borrows the Auto camera: with cam_zone_return on, the yaw and pitch it took are given back when the hero leaves its box. | - |
 | [test_camzone_seam.sh](test_camzone_seam.sh) | medium | A scripted shot met on a walk over the seam between two outdoor scenes blends like one inside a scene; a fade and a door are still cuts. | - |
+| [test_camzone_sign.sh](test_camzone_sign.sh) | medium | Closing a sign blends back from the shot it showed over cam_sign_blend_ms, whatever a zone's shot takes. | - |
 | [test_camzone_skip.sh](test_camzone_skip.sh) | medium | With cam_zone_skip on, a camera zone that only latches is left unfired while the player steers under the Auto camera; forced zones and the classic camera are unaffected. | - |
 | [test_camzone_under.sh](test_camzone_under.sh) | medium | A shot that holds the view stays on screen where the ground dips out of its box. | - |
 | [test_cinema_load.sh](test_cinema_load.sh) | small | A save made with the cutscene bars in, or part way in, loads with both of them, at any resolution. | - |
@@ -81,6 +84,7 @@ suite still passes, since CI cannot say so.
 | [test_exec_script.sh](test_exec_script.sh) | medium | Console scripts in the engine: autoexec.cfg, --exec-file, exec and wait. | save fixture |
 | [test_exploit_magic_overflow.sh](test_exploit_magic_overflow.sh) | medium | The Protective spell ends at the hero's last magic point, and with Fix retail exploits off it runs past it, the magic overflow speedruns use (docs/SPEEDRUN_MECHANICS.md, section 7). | - |
 | [test_first_frame_screens.sh](test_first_frame_screens.sh) | medium | A screen opened on the first frame back from the pause menu shows the scene, not the menu. | save fixture |
+| [test_followcam_center.sh](test_followcam_center.sh) | medium | Center camera with the Auto camera on is a glide behind the hero with cam_center_blend_ms on, not a cut. | - |
 | [test_followcam_ease.sh](test_followcam_ease.sh) | big | The two eases the Auto camera paces by the game clock. | - |
 | [test_followcam_hidden.sh](test_followcam_hidden.sh) | medium | With cam_obstruct on, a hero hidden under a roof or a deck does not send the Auto camera up to a top-down view, nor cut it round: it comes back down, and eases round behind him if he stays hidden. | - |
 | [test_followcam_hill.sh](test_followcam_hill.sh) | medium | With cam_ground on, the Auto camera tilts up before a hill beside it fills the picture with black or hides the hero. | - |
@@ -90,12 +94,14 @@ suite still passes, since CI cannot say so.
 | [test_followcam_mouse.sh](test_followcam_mouse.sh) | medium | The mouse camera ends where the pointer put it: a drag turns the view by the pointer's travel, no further and no less. | - |
 | [test_followcam_obstruct.sh](test_followcam_obstruct.sh) | medium | With cam_obstruct on, the Auto camera tilts over what stands behind the hero as an extra that eases away again, and the player's own pitch is never rewritten. | - |
 | [test_followcam_orbit_turning.sh](test_followcam_orbit_turning.sh) | medium | Holding the stick turns the camera at the stick's speed and the stick's way, whatever Twinsen is doing under it. | - |
+| [test_followcam_pitch_zoom.sh](test_followcam_pitch_zoom.sh) | big | With cam_pitch_zoom on, the Auto camera moves in as it is tilted down to the ground and back out to the player's zoom as it is raised. | - |
 | [test_followcam_recenter.sh](test_followcam_recenter.sh) | small | The classic camera (cam_hold_angle 0) drifts back behind the hero after a manual pan, but only once he is walking and only after a grace window. | - |
 | [test_followcam_release.sh](test_followcam_release.sh) | small | Letting go of the stick should ease the camera to a stop, not halt it from full speed. | - |
 | [test_followcam_scene_carry.sh](test_followcam_scene_carry.sh) | medium | Arriving in an outdoor scene: with cam_scene_carry on, the Auto camera starts behind the hero with the pitch the player had, and with his pan unless he came out of a building. | - |
 | [test_followcam_see_past.sh](test_followcam_see_past.sh) | medium | With cam_see_past on, the Auto camera stays level behind scenery, which turns see-through, and still tilts over a hill. | - |
 | [test_followcam_tracking.sh](test_followcam_tracking.sh) | medium | What the player asks the camera for is what the camera should do: hold the stick at a given orbit speed and, once the lerp has caught up, the camera turns at that speed. | - |
 | [test_followcam_world_anchor.sh](test_followcam_world_anchor.sh) | big | cam_world_anchor: the Auto camera holds a direction in the world instead of an offset from the hero's facing. | - |
+| [test_followcam_world_leash.sh](test_followcam_world_leash.sh) | medium | cam_world_leash: the Auto camera turns toward where Twinsen is heading, as though he pulled it along on a leash, instead of coming back behind him. | - |
 | [test_found_obj_held_walk.sh](test_found_obj_held_walk.sh) | medium | A direction held through the found-object popup must still move the hero afterwards (#747). | - |
 | [test_getascii_text_input.sh](test_getascii_text_input.sh) | medium | Typed characters come from the engine's polled sample, so an injected key reaches the screens that read them. | save fixture |
 | [test_gpu_backends_match.sh](test_gpu_backends_match.sh) | medium | OpenGL and SDL3 GPU draw the same outdoor scene: their shaders are written twice, and must agree. | - |

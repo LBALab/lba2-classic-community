@@ -121,6 +121,25 @@
  * every value gives one curve over more or less ground. */
 #define FOLLOW_CAM_WORLD_RETURN_BRAKE_RATE(units) (400 * FOLLOW_CAM_WORLD_RETURN_DEFAULT / (units))
 
+/* World leash ------------------------------------------------------------------*/
+/* With cam_world_leash above 0 the camera is on a leash in place of the return
+ * above: it turns toward the way the hero goes by the sideways part of his motion
+ * over the leash's length. Running across the view turns it steadily toward his
+ * path, running toward the camera or away from it does not, and it ends up behind
+ * him only if he keeps going the same way.
+ *
+ * The value is how many times as fast as the plain geometry that is, in percent.
+ * At 100 the leash is as long as the camera is far, as though he pulled it along
+ * behind him. At a run and the resting arm that is at most about 12 degrees a
+ * second, so after a quarter turn of his the camera takes 12 seconds to come within
+ * ten degrees of his path. At 300 it takes four. A camera zoomed in turns sooner.
+ *
+ * At the maximum and the closest zoom the leash is 1400 units, about the longest
+ * move an update takes for walking (FOLLOW_CAM_TARGET_JUMP on both axes). Much
+ * shorter, such a move could turn the view past his path. cvar cam_world_leash. */
+#define FOLLOW_CAM_WORLD_LEASH_DEFAULT 0
+#define FOLLOW_CAM_WORLD_LEASH_MAX 500
+
 /* Scripted shots (camera zones) --------------------------------------------*/
 /* A camera zone re-aims the view to an authored shot. The Auto camera keeps what
  * the shot left behind: the yaw as an offset from the hero's facing, and the
@@ -182,6 +201,13 @@
 #define FOLLOW_CAM_RETURN_YAW_MIN_STEP 3      /* minimum AddBetaCam step per frame of the return (units) */
 #define FOLLOW_CAM_RETURN_PITCH_MIN_STEP 1    /* minimum AlphaCam step per frame of the return (units) */
 
+/* cam_zone_release: Center camera inside a scripted shot's box. Off, a shot that
+ * holds the view does not answer it. On, the shot gives the view back, behind the
+ * hero, and leaves it there until he goes out of its box and comes in again.
+ * cvar cam_zone_release. */
+#define FOLLOW_CAM_ZONE_RELEASE_DEFAULT 0
+#define FOLLOW_CAM_RELEASE_HOLD_MS 600 /* how long the shot stays after Center camera, before the view glides out of it */
+
 /* cam_shot_blend_ms: a shot taking the view from the Auto camera, and the Auto
  * camera taking it back, is a cut of every camera parameter at once: the look-at
  * point, the distance, the yaw and the pitch. With this above 0 the frame shows
@@ -210,6 +236,19 @@
 #define FOLLOW_CAM_ISO_GLIDE_MS_PER_PX 6
 #define FOLLOW_CAM_ISO_GLIDE_MAX_MS 1500
 
+/* cam_sign_blend_ms: a sign's shot is shown at once, and closing the message
+ * blends back from it. With this above 0 that blend takes this many milliseconds
+ * whatever a zone's shot takes: a slow one suits the turn into a shot the hero
+ * walks through, but after a sign the player waits for it. 0 is
+ * cam_shot_blend_ms, for one length throughout. */
+#define FOLLOW_CAM_SIGN_BLEND_MS_DEFAULT 0
+
+/* cam_center_blend_ms: Center camera puts every camera parameter behind the hero
+ * at once, as a shot does. With this above 0 the frame blends there from the view on
+ * screen over this many milliseconds, by the same blend as a shot's. A length of
+ * its own, since a player who asks for the view waits for it. 0 is the cut. */
+#define FOLLOW_CAM_CENTER_BLEND_MS_DEFAULT 0
+
 /* Elevation (AlphaCam) — applies when Auto camera (FollowCamera) is on -----*/
 #define FOLLOW_CAM_ALPHA_MIN 150 /* minimum elevation angle */
 #define FOLLOW_CAM_ALPHA_MAX 600 /* maximum elevation angle */
@@ -225,6 +264,31 @@
  * rest of this header it expands to engine state, so it is usable only where
  * DefVueDistance is declared. */
 #define FOLLOW_CAM_INITIAL_DIST ((DefVueDistance[0] + DefVueDistance[1]) / 2)
+
+/* cam_pitch_zoom: the arm's length follows the pitch. At FOLLOW_CAM_PITCH_ZOOM_FULL
+ * and above it is the player's zoom, as with the setting off; below, it shortens
+ * down to FOLLOW_CAM_ALPHA_MIN. The first is the lower of the two presets
+ * (DefAlphaCam[0]), a literal so this header stays standalone for tests/camera:
+ * every view a recentre gives is the one it gives with the setting off, and only a
+ * camera tilted below it comes closer.
+ *
+ * FOLLOW_CAM_PITCH_ZOOM_NEAREST is the arm it does not go under by itself, and
+ * FOLLOW_CAM_PITCH_ZOOM_LOW_PERCENT how much of what the zoom has past that is left
+ * at the lowest pitch, so the zoom still counts there. From the resting 13,750 it
+ * comes down to 10,350, which draws the hero a third larger. The zoom's own nearest,
+ * 7,000, is no good for this: at the lowest pitch an arm much under 9,500 has the eye
+ * so low that the ground close to it is not drawn, and the bottom of the picture is
+ * black, on level ground too. A player who zooms in that far gets the view he asked
+ * for, at any pitch. Off by default. */
+#define FOLLOW_CAM_PITCH_ZOOM_DEFAULT 0
+#define FOLLOW_CAM_PITCH_ZOOM_FULL 300
+#define FOLLOW_CAM_PITCH_ZOOM_NEAREST 9500
+#define FOLLOW_CAM_PITCH_ZOOM_LOW_PERCENT 20
+/* The arm trails the pitch with this time constant, so that where the pitch it
+ * follows jumps (the setting switched on, the player tilting a camera that is at a
+ * shot's pitch) the camera glides there and does not cut. */
+#define FOLLOW_CAM_PITCH_ZOOM_EASE_MS 120
+#define FOLLOW_CAM_PITCH_ZOOM_BRAKE_RATE 1000 /* the speed from which the arm brakes to a stop (world units a second) */
 
 /* Interior follow (FollowCamInterior) ---------------------------------------*/
 /* Community addition, off by default like the exterior Auto camera it is named beside. On, the
@@ -243,6 +307,29 @@
  * `2 * SIZE_BRICK_XZ` so this header stays standalone for tests/camera: a brick is 512 units across
  * and 256 up, so this is two across and four up. */
 #define FOLLOW_CAM_ISO_LAG_CUT 1024
+
+/* Where the interior follow looks (FollowCamInteriorLook): at the hero, in the middle of the picture, or
+ * toward one of its corners, so that the way he is walking has the room. He stands on the other side. */
+#define FOLLOW_CAM_LOOK_MIDDLE 0
+#define FOLLOW_CAM_LOOK_TOP_LEFT 1
+#define FOLLOW_CAM_LOOK_TOP_RIGHT 2
+#define FOLLOW_CAM_LOOK_BOTTOM_LEFT 3
+#define FOLLOW_CAM_LOOK_BOTTOM_RIGHT 4
+#define FOLLOW_CAM_INTERIOR_LOOK_DEFAULT FOLLOW_CAM_LOOK_MIDDLE
+/* How far off the middle he then stands, in ten-thousandths of the picture's width and height, and it is
+ * his feet that do: at a quarter of the width from either side, and at 30% or 68% of the
+ * height. 480 lines are what those two are for. He is 87 pixels tall, so at 144 his head clears the 40
+ * pixels of a cutscene's bar, and at 326 his feet are clear of the dialogue box, whose top is at 342. */
+#define FOLLOW_CAM_LOOK_SIDE 2500
+#define FOLLOW_CAM_LOOK_UP 2000
+#define FOLLOW_CAM_LOOK_DOWN 1800
+/* How long the view takes from one to another, whoever picked it. A shot's glide is no measure for it:
+ * at 0.9 to 1.5 s a player pushed the stick again before the view was there. */
+#define FOLLOW_CAM_LOOK_MS 400
+/* The right stick's push that picks a corner, in its own units (32767 is all the way): past two thirds
+ * of its travel, where a push has a direction, and let go again under one third. */
+#define FOLLOW_CAM_LOOK_STICK_PUSH 21845
+#define FOLLOW_CAM_LOOK_STICK_LET_GO 10922
 
 /* Horizontal pan keys [ ] ---------------------------------------------------*/
 #define FOLLOW_CAM_PAN_STEP 30 /* AddBetaCam change per [ / ] key press per frame */

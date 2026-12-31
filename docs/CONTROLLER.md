@@ -52,7 +52,7 @@ the hero after `FOLLOW_CAM_REENGAGE_FRAMES` (tunables in
 [FOLLOWCAM_CFG.H](../SOURCES/FOLLOWCAM_CFG.H)).
 
 Manual camera is exterior plus Auto camera only. Interior scenes and the classic
-fixed cameras have no orbit to drive.
+fixed cameras have no orbit to drive; indoors the right stick has another job, below.
 
 ## Input sources
 
@@ -119,7 +119,19 @@ on their own behalf, so neither needs a device plugged in
 
 The deadzone is shared with the rest of the gamepad (`GamepadDeadzone`). There is
 no stick zoom: the triggers are movement and the remaining buttons are bound, so
-zoom stays on the keyboard and mouse.
+zoom stays on the keyboard and mouse. With `cam_pitch_zoom 1` (experimental,
+[CAMERA.md](CAMERA.md#settings)) the elevation brings the camera in as it goes
+down to the ground, which gives the stick a close view.
+
+In an interior with the interior follow on ([CAMERA.md](CAMERA.md#interiors)) the
+stick picks which corner of the screen the view looks toward (`FollowCamIsoStick`,
+`cam_interior_look`): a push past two thirds of its travel toward a corner is
+that corner, the centre key (`I_RETURN`: Enter, B) is the middle, and within 14 degrees of an axis it is nothing. A push is one
+pick until the stick is back under a third of its travel, or is rolled on to
+another corner. The digital scancodes stop there as they do for the orbit, by the
+scene and not by who has the view, so a camera shot does not bring the bindings
+back for its length. With `GamepadCameraAnalog` 0 the stick keeps its bindings
+and picks nothing. The mouse has no part in it.
 
 ## Live tuning (console cvars)
 

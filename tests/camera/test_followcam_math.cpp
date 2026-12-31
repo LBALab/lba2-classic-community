@@ -6,6 +6,7 @@
  * relationships every camera fix so far has turned on, checked over their whole domain rather
  * than at the a few points a scripted run happens to visit.
  */
+#include <math.h>
 #include "FOLLOWCAM_CFG.H" /* the constants the engine actually runs with */
 #include "FOLLOWCAM_MATH.H"
 #include "test_harness.h"
@@ -315,6 +316,72 @@ static void test_iso_glide_length_follows_the_distance(void) {
     ASSERT_EQ_INT(0, FollowCamIsoGlideMs(300, 0, -5, 6, 1500));
 }
 
+/* Where he stands as the interior follow looks toward a corner (cam_interior_look): on the other side, and in every picture
+ * the whole of Twinsen inside it and clear of the dialogue box. He is 87 pixels tall above the point the
+ * view is on and 6 below, and 25 to each side of it, at 480 lines; the box takes the last 138 lines
+ * whatever the picture's height. */
+static void test_iso_looks_keep_him_whole_and_off_the_dialogue(void) {
+    static const S32 sizes[][2] = {{640, 480}, {854, 480}, {960, 720}, {1280, 720}, {1920, 1080}, {3440, 1440}, {3840, 2160}};
+    S32 i, a, bad = 0;
+
+    ASSERT_EQ_INT(0, FollowCamLookShareX(FOLLOW_CAM_LOOK_MIDDLE));
+    ASSERT_EQ_INT(0, FollowCamLookShareY(FOLLOW_CAM_LOOK_MIDDLE));
+
+    for (i = 0; i < (S32)(sizeof(sizes) / sizeof(sizes[0])); i++) {
+        S32 w = sizes[i][0], h = sizes[i][1];
+
+        for (a = FOLLOW_CAM_LOOK_TOP_LEFT; a <= FOLLOW_CAM_LOOK_BOTTOM_RIGHT; a++) {
+            S32 left = (a == FOLLOW_CAM_LOOK_TOP_RIGHT || a == FOLLOW_CAM_LOOK_BOTTOM_RIGHT);
+            S32 top = (a == FOLLOW_CAM_LOOK_BOTTOM_LEFT || a == FOLLOW_CAM_LOOK_BOTTOM_RIGHT);
+            S32 x = w / 2 + FollowCamLookPx(FollowCamLookShareX(a), w);
+            S32 y = h / 2 + FollowCamLookPx(FollowCamLookShareY(a), h);
+
+            /* His side of the picture, by a good way: a sixth of it off the middle at least. */
+            if (left ? x > w / 2 - w / 6 : x < w / 2 + w / 6)
+                bad++;
+            if (top ? y > h / 2 - h / 6 : y < h / 2 + h / 6)
+                bad++;
+            if (x - 25 * h / 480 < 0 || x + 25 * h / 480 >= w)
+                bad++;
+            if (y - 87 * h / 480 < 0 || y + 6 * h / 480 >= h - 138)
+                bad++;
+        }
+    }
+    ASSERT_EQ_INT(0, bad);
+
+    /* The two sides are as far from the middle as each other, to the pixel, in an odd width too. */
+    ASSERT_EQ_INT(-FollowCamLookPx(FollowCamLookShareX(FOLLOW_CAM_LOOK_TOP_LEFT), 853),
+                  FollowCamLookPx(FollowCamLookShareX(FOLLOW_CAM_LOOK_TOP_RIGHT), 853));
+}
+
+/* Which corner a push of the right stick is for. */
+static void test_iso_look_stick_corners(void) {
+    ASSERT_EQ_INT(FOLLOW_CAM_LOOK_TOP_LEFT, FollowCamLookStickCorner(-20000, -20000));
+    ASSERT_EQ_INT(FOLLOW_CAM_LOOK_TOP_RIGHT, FollowCamLookStickCorner(20000, -20000));
+    ASSERT_EQ_INT(FOLLOW_CAM_LOOK_BOTTOM_LEFT, FollowCamLookStickCorner(-20000, 20000));
+    ASSERT_EQ_INT(FOLLOW_CAM_LOOK_BOTTOM_RIGHT, FollowCamLookStickCorner(20000, 20000));
+    /* The ends of the axes, which are not the same length. */
+    ASSERT_EQ_INT(FOLLOW_CAM_LOOK_TOP_LEFT, FollowCamLookStickCorner(-32768, -32768));
+    ASSERT_EQ_INT(FOLLOW_CAM_LOOK_BOTTOM_RIGHT, FollowCamLookStickCorner(32767, 32767));
+
+    /* Straight up, down or sideways is no corner, nor a thumb's width off it; well off it is one. */
+    ASSERT_EQ_INT(0, FollowCamLookStickCorner(32767, 0));
+    ASSERT_EQ_INT(0, FollowCamLookStickCorner(0, -32768));
+    ASSERT_EQ_INT(0, FollowCamLookStickCorner(-32768, 8000));
+    ASSERT_EQ_INT(0, FollowCamLookStickCorner(-8000, 32767));
+    ASSERT_EQ_INT(FOLLOW_CAM_LOOK_BOTTOM_LEFT, FollowCamLookStickCorner(-32000, 9000));
+    ASSERT_EQ_INT(FOLLOW_CAM_LOOK_TOP_RIGHT, FollowCamLookStickCorner(9000, -32000));
+
+    /* Two thirds of the way out along the diagonal picks, less does not, and at under a third the
+     * stick has been let go. Between the two a held push stays the one it was. */
+    ASSERT_EQ_INT(FOLLOW_CAM_LOOK_TOP_LEFT, FollowCamLookStickCorner(-15500, -15500));
+    ASSERT_EQ_INT(0, FollowCamLookStickCorner(-15400, -15400));
+    ASSERT_EQ_INT(0, FollowCamLookStickLetGo(-15400, -15400));
+    ASSERT_EQ_INT(0, FollowCamLookStickLetGo(7800, -7800));
+    ASSERT_EQ_INT(1, FollowCamLookStickLetGo(7700, -7700));
+    ASSERT_EQ_INT(1, FollowCamLookStickLetGo(0, 0));
+}
+
 /* A divisor of zero would be a division fault rather than a slow camera, and the console can set
  * the cvars these come from to anything. */
 /* Standing on the target is not a reason to move. Promoting a zero step to the minimum would
@@ -354,6 +421,171 @@ static void test_stepping_settles_without_a_snap_threshold(void) {
 static void test_a_zero_divisor_is_survivable(void) {
     ASSERT_EQ_INT(100, FollowCamRotStep(100, 0, MIN_STEP));
     ASSERT_EQ_INT(-100, FollowCamRotStep(-100, -5, MIN_STEP));
+}
+
+#ifndef M_PI
+#define M_PI 3.14159265358979323846
+#endif
+
+/* The leash (cam_world_leash). The view is kept as FollowCamWorldReturnStep keeps it, a whole
+ * angle and a carry, and he is moved by whole units, as the engine moves him. */
+typedef struct {
+    S32 view, carry;
+} T_LEASH;
+
+static S32 leash_move(T_LEASH *l, S32 dx, S32 dz, S32 length) {
+    double r = l->view * (2.0 * M_PI / TURN);
+    S32 step = FollowCamLeashStep(dx, dz, (S32)lround(sin(r) * FOLLOW_CAM_LEASH_VIEW),
+                                  (S32)lround(cos(r) * FOLLOW_CAM_LEASH_VIEW), length, &l->carry);
+
+    l->view = (l->view + step) & (TURN - 1);
+    return step;
+}
+
+/* The shortest leash there is, and the one of the default arm at 100. */
+#define LEASH_SHORTEST (FOLLOW_CAM_DIST_MIN * 100 / FOLLOW_CAM_WORLD_LEASH_MAX)
+#define LEASH_PLAIN 13750
+
+/* He goes one unit of angle after another, all the way round, and the camera looks one way after
+ * another: every step turns the view the short way toward where he goes, on either side and
+ * coming at the camera as well as leaving it. */
+static void test_leash_turns_toward_his_path_in_every_quadrant(void) {
+    S32 view, off;
+    S32 bad = 0;
+
+    for (view = 0; view < TURN; view += 64) {
+        for (off = -2016; off <= 2016; off += 32) {
+            double r = (view + off) * (2.0 * M_PI / TURN);
+            T_LEASH l = {view, 0};
+            S32 step = leash_move(&l, (S32)lround(sin(r) * 400), (S32)lround(cos(r) * 400), LEASH_SHORTEST);
+
+            if (off == 0 ? step != 0 : (off > 0 ? step <= 0 : step >= 0))
+                bad++;
+        }
+    }
+    ASSERT_EQ_INT(0, bad);
+
+    /* By hand, a run across a view along +z to either side: 42 over 1400 is 19.6 units. */
+    {
+        S32 carry = 0;
+
+        ASSERT_EQ_INT(19, FollowCamLeashStep(42, 0, 0, FOLLOW_CAM_LEASH_VIEW, 1400, &carry));
+        ASSERT_EQ_INT(556, carry);
+        ASSERT_EQ_INT(20, FollowCamLeashStep(42, 0, 0, FOLLOW_CAM_LEASH_VIEW, 1400, &carry));
+        carry = 0;
+        ASSERT_EQ_INT(-19, FollowCamLeashStep(-42, 0, 0, FOLLOW_CAM_LEASH_VIEW, 1400, &carry));
+        ASSERT_EQ_INT(-556, carry);
+    }
+}
+
+/* Straight away from the camera, straight at it, or nowhere: the view stays, and nothing is
+ * earned toward a later turn. */
+static void test_leash_leaves_the_view_alone_along_it(void) {
+    static const S32 ways[][2] = {{0, 1}, {1, 0}, {0, -1}, {-1, 0}};
+    S32 i, d;
+
+    for (i = 0; i < 4; i++) {
+        T_LEASH l = {i * 1024, 0};
+
+        for (d = -42; d <= 42; d += 7)
+            ASSERT_EQ_INT(0, leash_move(&l, ways[i][0] * d, ways[i][1] * d, LEASH_SHORTEST));
+        ASSERT_EQ_INT(0, l.carry);
+    }
+}
+
+/* Where the view ends for a path walked at 2640 units a second, a run, in updates of `dt`: `path`
+ * gives the place on it after so many units. */
+static S32 leash_walk(void (*path)(double s, double *x, double *z), S32 view, S32 length, S32 dt, S32 ms) {
+    T_LEASH l = {view, 0};
+    S32 px = 0, pz = 0;
+    S32 t;
+
+    for (t = dt; t <= ms; t += dt) {
+        double x, z;
+
+        path(2640.0 * t / 1000, &x, &z);
+        leash_move(&l, (S32)floor(x) - px, (S32)floor(z) - pz, length);
+        px = (S32)floor(x);
+        pz = (S32)floor(z);
+    }
+    return l.view;
+}
+
+static void path_straight(double s, double *x, double *z) {
+    *x = 0;
+    *z = s;
+}
+
+/* A quarter turn, then straight on. */
+static void path_bend(double s, double *x, double *z) {
+    const double radius = 1500, bend = radius * M_PI / 2;
+
+    if (s < bend) {
+        *x = radius * (1 - cos(s / radius));
+        *z = radius * sin(s / radius);
+    } else {
+        *x = radius + (s - bend);
+        *z = radius;
+    }
+}
+
+/* The same path ends on the same angle at any frame rate, and it is the angle the geometry says:
+ * along a straight path, tan(angle off it / 2) falls by a factor e for every length of the leash.
+ * Within a degree of that, and not closer, because the view he is measured against is a whole
+ * angle: half a unit off is nine a few seconds later, for a path almost straight at the camera. */
+static void test_leash_follows_the_path_and_not_the_frame_rate(void) {
+    static const S32 dts[] = {4, 8, 16, 20, 33, 40};
+    static const S32 lengths[] = {LEASH_PLAIN, LEASH_PLAIN / 3, LEASH_PLAIN / 5, LEASH_SHORTEST};
+    static const S32 ms = 5280; /* a whole number of updates of every length */
+    S32 i, n, off;
+    S32 bad = 0;
+
+    for (n = 0; n < 4; n++) {
+        for (off = -2000; off <= 2000; off += 100) {
+            double want = 2 * atan(tan(off * M_PI / TURN) * exp(-2.64 * ms / lengths[n])) * TURN / (2 * M_PI);
+            S32 straight = leash_walk(path_straight, off & (TURN - 1), lengths[n], 16, ms);
+            S32 bend = leash_walk(path_bend, off & (TURN - 1), lengths[n], 16, ms);
+
+            if (fabs(FollowCamAngleDiff(straight, 0) - want) > 11)
+                bad++;
+            for (i = 0; i < (S32)(sizeof(dts) / sizeof(dts[0])); i++) {
+                S32 ds = FollowCamAngleDiff(leash_walk(path_straight, off & (TURN - 1), lengths[n], dts[i], ms), straight);
+                S32 db = FollowCamAngleDiff(leash_walk(path_bend, off & (TURN - 1), lengths[n], dts[i], ms), bend);
+
+                if (ds < -4 || ds > 4 || db < -4 || db > 4)
+                    bad++;
+            }
+        }
+    }
+    ASSERT_EQ_INT(0, bad);
+}
+
+/* It ends on his path and stays there, from any side: never past it, however short the leash and
+ * however far one update carries him, up to what counts as a jump. */
+static void test_leash_never_turns_past_his_path(void) {
+    static const S32 moves[] = {1, 7, 42, 150, 400, FOLLOW_CAM_TARGET_JUMP, FOLLOW_CAM_TARGET_JUMP * 1414 / 1000};
+    S32 off, m, i;
+    S32 bad = 0;
+
+    for (m = 0; m < (S32)(sizeof(moves) / sizeof(moves[0])); m++) {
+        for (off = -2024; off <= 2024; off += 23) {
+            T_LEASH l = {off & (TURN - 1), 0};
+            S32 was = off;
+            /* 20 leashes' lengths. */
+            for (i = LEASH_SHORTEST * 20 / moves[m]; i >= 0; i--) {
+                S32 now;
+
+                leash_move(&l, 0, moves[m], LEASH_SHORTEST);
+                now = FollowCamAngleDiff(l.view, 0);
+                if (off > 0 ? (now < 0 || now > was) : (now > 0 || now < was))
+                    bad++;
+                was = now;
+            }
+            if (was < -1 || was > 1)
+                bad++;
+        }
+    }
+    ASSERT_EQ_INT(0, bad);
 }
 
 /* Giving a scripted shot's yaw back: from any offset to any other, at any laziness, the ease must
@@ -763,6 +995,56 @@ static void test_blend_weight_starts_ends_and_rises(void) {
     ASSERT_EQ_INT(0, bad);
 }
 
+/* The arm's length as the engine asks for it. */
+static S32 pitch_zoom_dist(S32 dist, S32 alpha) {
+    return FollowCamPitchZoomDist(dist, alpha, FOLLOW_CAM_ALPHA_MIN, FOLLOW_CAM_PITCH_ZOOM_FULL,
+                                  FOLLOW_CAM_PITCH_ZOOM_NEAREST, FOLLOW_CAM_PITCH_ZOOM_LOW_PERCENT);
+}
+
+/* The arm follows the pitch: the player's zoom from the resting pitch up, so nothing changes for
+ * a camera nobody tilted down, and never longer. Below, every unit of pitch lower is as near or
+ * nearer. And his zoom still counts at every pitch: a longer one is never the shorter arm. */
+static void test_pitch_zoom_shortens_the_arm_only_below_the_resting_pitch(void) {
+    S32 dist, alpha;
+    S32 bad = 0;
+
+    for (dist = FOLLOW_CAM_DIST_MIN; dist <= FOLLOW_CAM_DIST_MAX; dist += 50) {
+        S32 prev = 0;
+        /* From flatter than any shot to straight down, not only what the player can tilt to. */
+        for (alpha = -200; alpha <= 1024; alpha++) {
+            S32 arm = pitch_zoom_dist(dist, alpha);
+            if (arm > dist || arm < prev || (alpha >= FOLLOW_CAM_PITCH_ZOOM_FULL && arm != dist))
+                bad++;
+            if (dist <= FOLLOW_CAM_PITCH_ZOOM_NEAREST ? arm != dist : arm < FOLLOW_CAM_PITCH_ZOOM_NEAREST)
+                bad++;
+            if (arm < pitch_zoom_dist(dist - 50, alpha))
+                bad++;
+            prev = arm;
+        }
+        if (dist > FOLLOW_CAM_PITCH_ZOOM_NEAREST + 50 && pitch_zoom_dist(dist, FOLLOW_CAM_ALPHA_MIN) >= dist)
+            bad++; /* and at the lowest pitch it is nearer */
+    }
+    ASSERT_EQ_INT(0, bad);
+}
+
+/* No jolt on the way: a unit of pitch is never more than a hundredth of the arm, and the arm
+ * starts and stops moving gently at the two ends of the range. */
+static void test_pitch_zoom_has_no_jump(void) {
+    S32 alpha, most = 0;
+    S32 low = FOLLOW_CAM_ALPHA_MIN, full = FOLLOW_CAM_PITCH_ZOOM_FULL, mid = (low + full) / 2;
+
+    for (alpha = low; alpha <= full; alpha++) {
+        S32 step = pitch_zoom_dist(FOLLOW_CAM_DIST_MAX, alpha) - pitch_zoom_dist(FOLLOW_CAM_DIST_MAX, alpha - 1);
+        if (step > most)
+            most = step;
+    }
+    ASSERT_TRUE(most > 0 && most <= FOLLOW_CAM_DIST_MAX / 100);
+    ASSERT_TRUE(pitch_zoom_dist(FOLLOW_CAM_DIST_MAX, low + 5) - pitch_zoom_dist(FOLLOW_CAM_DIST_MAX, low) < most);
+    ASSERT_TRUE(pitch_zoom_dist(FOLLOW_CAM_DIST_MAX, full) - pitch_zoom_dist(FOLLOW_CAM_DIST_MAX, full - 5) < most);
+    /* Half way down it is half way in. */
+    ASSERT_EQ_INT((pitch_zoom_dist(FOLLOW_CAM_DIST_MAX, low) + FOLLOW_CAM_DIST_MAX) / 2, pitch_zoom_dist(FOLLOW_CAM_DIST_MAX, mid));
+}
+
 /* The blended values: the ends are the two views, an angle goes the short way round and stays
  * inside the turn, and a world position as far as a scene is wide does not overflow. */
 static void test_blend_values_take_the_short_way_and_do_not_overflow(void) {
@@ -824,6 +1106,45 @@ static void test_blend_rise_is_nothing_at_the_ends(void) {
     ASSERT_EQ_INT(0, bad);
 }
 
+/* The way round to an end that moves: the short way at first, then the side the blend has taken,
+ * past half a turn and past a whole one. */
+static void test_blend_turn_keeps_to_the_side_it_took(void) {
+    S32 from, i, turned;
+    S32 bad = 0;
+
+    ASSERT_EQ_INT(196, FollowCamBlendTurn(4000, 100, 0));
+    ASSERT_EQ_INT(-196, FollowCamBlendTurn(100, 4000, 0));
+    ASSERT_EQ_INT(0, FollowCamBlendTurn(-1024, 3072, 0));
+    /* Exactly opposite, the side is the one every other turn of the camera takes. */
+    ASSERT_EQ_INT(FollowCamAngleDiff(952, 3000), FollowCamBlendTurn(3000, 952, 0));
+    ASSERT_EQ_INT(FollowCamAngleDiff(3000, 952), FollowCamBlendTurn(952, 3000, 0));
+
+    /* The camera in front of the hero, who turns a little and back: the short way is the other
+     * one from here on, and a view half way there would jump by half a turn. */
+    ASSERT_EQ_INT(2040, FollowCamBlendTurn(0, 2040, 0));
+    ASSERT_EQ_INT(2060, FollowCamBlendTurn(0, 2060, 2040));
+    ASSERT_EQ_INT(2040, FollowCamBlendTurn(0, 2040, 2060));
+    ASSERT_EQ_INT(-2036, FollowCamBlendTurn(0, 2060, 0));
+    ASSERT_EQ_INT(-2056, FollowCamBlendTurn(0, 2040, -2036));
+
+    /* Two whole turns either way, from every angle: it goes on by each step and by no more. */
+    for (from = 0; from < 4096; from += 61) {
+        for (turned = 0, i = 0; i < 128; i++) {
+            S32 t = FollowCamBlendTurn(from, from + (i + 1) * 64, turned);
+            if (t != turned + 64)
+                bad = 1;
+            turned = t;
+        }
+        for (turned = 0, i = 0; i < 128; i++) {
+            S32 t = FollowCamBlendTurn(from, (from - (i + 1) * 64) & 4095, turned);
+            if (t != turned - 64)
+                bad = 1;
+            turned = t;
+        }
+    }
+    ASSERT_EQ_INT(0, bad);
+}
+
 /* The rise asked for a place on the way adds what that place needs there, and not much more. */
 static void test_blend_rise_for_a_place_is_enough_there(void) {
     S32 w, need;
@@ -854,6 +1175,10 @@ int main(void) {
     RUN_TEST(test_stepping_always_reaches_the_target);
     RUN_TEST(test_no_step_when_already_on_target);
     RUN_TEST(test_stepping_settles_without_a_snap_threshold);
+    RUN_TEST(test_leash_turns_toward_his_path_in_every_quadrant);
+    RUN_TEST(test_leash_leaves_the_view_alone_along_it);
+    RUN_TEST(test_leash_follows_the_path_and_not_the_frame_rate);
+    RUN_TEST(test_leash_never_turns_past_his_path);
     RUN_TEST(test_a_zero_divisor_is_survivable);
     RUN_TEST(test_easing_a_pan_back_lands_exactly_from_everywhere);
     RUN_TEST(test_easing_a_pan_back_takes_the_short_way);
@@ -868,16 +1193,21 @@ int main(void) {
     RUN_TEST(test_vector_ease_takes_the_time_of_its_length);
     RUN_TEST(test_vector_ease_waits_without_time_and_stays_home);
     RUN_TEST(test_blend_weight_starts_ends_and_rises);
+    RUN_TEST(test_pitch_zoom_shortens_the_arm_only_below_the_resting_pitch);
+    RUN_TEST(test_pitch_zoom_has_no_jump);
     RUN_TEST(test_blend_values_take_the_short_way_and_do_not_overflow);
     RUN_TEST(test_a_pitch_from_below_is_met_through_level);
     RUN_TEST(test_blend_rise_is_nothing_at_the_ends);
     RUN_TEST(test_blend_rise_for_a_place_is_enough_there);
+    RUN_TEST(test_blend_turn_keeps_to_the_side_it_took);
     RUN_TEST(test_iso_step_never_passes_the_target);
     RUN_TEST(test_iso_step_arrives_in_a_few_frames);
     RUN_TEST(test_the_classic_recentre_formula_overshoots);
     RUN_TEST(test_iso_pan_matches_the_projection_over_a_brick);
     RUN_TEST(test_iso_pan_is_measured_in_bricks);
     RUN_TEST(test_iso_glide_length_follows_the_distance);
+    RUN_TEST(test_iso_looks_keep_him_whole_and_off_the_dialogue);
+    RUN_TEST(test_iso_look_stick_corners);
     TEST_SUMMARY();
     return test_failures != 0;
 }

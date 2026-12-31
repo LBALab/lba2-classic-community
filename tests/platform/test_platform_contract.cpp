@@ -45,6 +45,7 @@ S32 CubeMode = 0;
 S32 GamepadCameraAnalog = 0;
 S32 FollowCamera = 0;
 }
+S32 FollowCamIsoTakesStick(void) { return 0; }
 
 namespace {
 U64 s_ticks = 1000;
