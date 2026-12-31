@@ -134,7 +134,7 @@ done
 # the mouse and the gamepad, and the head that carries the tag for all of its own, Graphics.
 capture "More options, further down" 50,274,541,13 "$(page_keys "${PAGES[5]}"); key 78 2; \
 waitfor cursor cam_ease_ms; key 78 2; waitfor cursor cam_stick_y; $(to down cam_stick_invert_x)\
-$(to down cam_stick_invert)$(to down cam_stick_max_x)$(to down cam_stick_max_y)$(to down gfx_renderer)$(to down gpu_texfilter)$(to down quality)$(to down gpuscene)$(to down gfx_fov)wait 4 polls" "$UI/menu_new_more_options_tags.png"
+$(to down cam_stick_invert)$(to down cam_stick_max_x)$(to down cam_stick_max_y)$(to down gfx_renderer)$(to down gpu_texfilter)$(to down quality)$(to down gpuscene)$(to down gfx_perspective)$(to down gfx_fov)wait 4 polls" "$UI/menu_new_more_options_tags.png"
 
 for size in 1280x720 1920x1080; do
     out="$(mktemp_ext .png)"

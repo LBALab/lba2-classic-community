@@ -144,6 +144,11 @@ extern T_OBJ_POINT Obj_ListRotatedPoints[];
 
 extern Func_TransNumPtr *TransFctBody; // Pointer to a conversion fct that converts a body number into its address
 
+// 1: under the 3D projection, a model's textured polygons (types 8 to 15) are
+// drawn with the perspective correction of their twins (16 to 23). 0: as the
+// model's file says.
+extern S32 ObjPerspectiveTextures;
+
 // -----------------------------------------------------------------------------
 extern S32 ObjectDisplay(T_OBJ_3D *obj);
 extern S32 BodyDisplay(S32 x, S32 y, S32 z, S32 alpha, S32 beta, S32 gamma,

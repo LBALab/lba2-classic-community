@@ -44,6 +44,8 @@ TYPE_PT Obj_ListProjectedPoints[MAX_NB_POINTS];
 U8 *ObjPtrMap = 0;    // Ptr of the texture page for the current object
 U32 *PtrTextures = 0; // Ptr of texture handles
 
+S32 ObjPerspectiveTextures = FALSE; // See AFF_OBJ.H
+
 // Ptr of the object
 T_BODY_HEADER *lBody = NULL;
 
@@ -713,9 +715,9 @@ S32 Triangle_TextureZ_Solid(U32 typePoly, void *poly) {
     S32 z3 = Obj_ListRotatedPoints[p3].Z;
 
     // Sign extend Z values from 16-bit to 32-bit
-    z1 = (z1 << 16) >> 16;
-    z2 = (z2 << 16) >> 16;
-    z3 = (z3 << 16) >> 16;
+    z1 = (S16)z1;
+    z2 = (S16)z2;
+    z3 = (S16)z3;
 
     // Add world Z position offset
     z1 += PosZWr;
@@ -1491,7 +1493,7 @@ void InsertTriangle(U8 type, T_POLY_HEADER *header, void **poly, U32 *polyOffset
             // | ZFar | Poly Number |
             Off_Sort[0] = (zFar << 16) | (Nb_Sort & 0xFFFF);
 
-            U32 polyType = header->TypePoly << 26;
+            U32 polyType = (U32)header->TypePoly << 26;
             if (type == 2) {
                 polyType |= 0b10 << 24; // Bit environment
             }
@@ -1526,11 +1528,11 @@ void InsertQuad(U8 type, T_POLY_HEADER *header, void **poly, U32 *polyOffset) {
         if (cut ? CutPolyFaces(&poly3->P1) : TestVisible(poly3)) {
             STRUC_POLY4_LIGHT *poly4 = (STRUC_POLY4_LIGHT *)*poly;
 
-            S16 zFar = TestZFar4(poly3);
+            U32 zFar = TestZFar4(poly3);
 
             TYPE_PT p4 = Obj_ListProjectedPoints[poly4->P4];
             if (cut || p4.X != -0x8000 || p4.Y != -0x8000) {
-                U32 polyType = (header->TypePoly << 26);
+                U32 polyType = ((U32)header->TypePoly << 26);
                 if (type == 2) {
                     polyType |= (0b11 << 24); // Bit quad+environment
                 } else {
@@ -1560,6 +1562,19 @@ void InsertQuad(U8 type, T_POLY_HEADER *header, void **poly, U32 *polyOffset) {
         *poly = ((U8 *)*poly) + size;
         *polyOffset += size;
     }
+}
+
+// The entry of Poly_Jump that draws a polygon of this one with its texture
+// corrected for perspective. A textured polygon has the same record in either
+// family, so only the type changes. Every other entry is its own answer: the
+// lines and spheres, the polygons without a texture, and the environment-mapped
+// ones, whose texture coordinates come from the normals.
+static U8 PerspectiveEntry(U8 type) {
+    const U8 polyType = type >> 2;
+    if (!(type & 0b10) && polyType >= POLY_TEXTURE_SOLID && polyType <= POLY_TEXTURE_DITHER_INC) {
+        type += (POLY_TEXTUREZ_SOLID - POLY_TEXTURE_SOLID) << 2;
+    }
+    return type;
 }
 
 S32 EntityCreation(T_BODY_HEADER *body) {
@@ -1703,6 +1718,8 @@ S32 EntityCreation(T_BODY_HEADER *body) {
     PtrTextures = (U32 *)((U8 *)lBody + lBody->OffTextures);
     S32 *list = ListSort;
     S32 *polyInfo = ListSort + MAX_NB_POLYS;
+    // An isometric view has no perspective to correct
+    const S32 perspective = ObjPerspectiveTextures && TypeProj == TYPE_3D;
     for (int i = 0; i < Nb_Sort; i++) {
         // @@ Do_Display:
         U16 number = *list & 0xFFFF;
@@ -1715,6 +1732,9 @@ S32 EntityCreation(T_BODY_HEADER *body) {
         void *poly = (void *)((U8 *)lBody + offset);
         if (type < MAX_POLYS_TYPE * 4 && PolyIsCut((const U16 *)poly, (type & 1) ? 4 : 3))
             CutPoly = (const U16 *)poly;
+        if (perspective) {
+            type = PerspectiveEntry(type);
+        }
         Poly_Jump[type](type, poly);
         CutPoly = NULL;
         // @@Return_Display:
