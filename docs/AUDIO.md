@@ -18,9 +18,9 @@ What the original 1997 disc (and modern re-releases) contain at the data level. 
 
 | Asset | Format | Location | Notes |
 |---|---|---|---|
-| Music | ADPCM-encoded WAV | `MUSIC/JADPCM01-18.WAV` (jingles, ~150 KB–1 MB each) and `MUSIC/TADPCM1-5.WAV` (themes, ~9–10 MB each), plus `MUSIC/LOGADPCM.WAV` (logo) | Steam transcoded these to OGG and ships them at `Common/Music/`. GOG ships the original WAVs inside `LBA2.GOG`'s ISO9660 filesystem. |
+| Music | ADPCM-encoded WAV | `MUSIC/JADPCM01-18.WAV` (jingles, 0.3–1.3 MB each; `JADPCM12.WAV` is plain 16-bit PCM) and `MUSIC/TADPCM1-5.WAV` (themes, 8.6–10.4 MB each), plus `MUSIC/LOGADPCM.WAV` (logo) | Steam transcoded these to OGG and ships them at `Common/Music/`. GOG ships the original WAVs inside `LBA2.GOG`'s ISO9660 filesystem. |
 | Voice | ADPCM `.VOX` | `VOX/{LANG}_NNN.VOX` per language (DE / EN / FR / etc.) | Steam ships extracted in `Common/VOX/`; GOG `VOX/` directory is empty and the files live inside `LBA2.GOG`. |
-| SFX | ADPCM samples | `SAMPLES.HQR` | Same archive on every distribution. |
+| SFX | WAV samples: 590 of the 607 are 8-bit PCM, 17 IMA ADPCM | `SAMPLES.HQR` | The counts are GOG's; the Activision discs differ slightly. |
 | CD-DA track | One audio track | GOG ships as `LBA2.OGG` (track 2 of `LBA2.DAT` CUE) | The original retail CD also had this as a CD-DA track. The engine's `MUSIC.CPP` `TrackCD` table treats it as a CD-DA-style "track." |
 
 **Loading GOG's in-image audio:** no extraction is required. The engine mounts `LBA2.GOG` and serves the in-image `MUSIC/` (jingles and themes) and `VOX/` through the normal asset path, and resolves the external `LBA2.OGG` track via the install's cue. See [DISC_IMAGE_SOURCE.md](DISC_IMAGE_SOURCE.md) for the loader and [GAME_DATA.md](GAME_DATA.md) for where to point the engine.
@@ -266,12 +266,12 @@ The original tested `TEMPETE_ACTIVE` (chapter < 2 OR `FlagRain`), which has no i
 
 | Scene type | Cubes | Notes |
 |------------|-------|------|
-| **Desert exterior** | 55–73, 198–220 (White Leaf Desert) | `SampleAmbiance[0..3]` from scene file — cicadas, wind, ambient. Often multiple infinite loops. |
+| **Desert exterior** | 55–73, 198–201, 203, 204, 206 (White Leaf Desert) | `SampleAmbiance[0..3]` from scene file. One endless loop (sample 477) in most of them, and a sample (419) now and then. |
 | **Rain / storm** | Citadel Island (0) exterior in chapters 0-1; Zeelich ferry landings for 5 s when called | `SAMPLE_RAIN` overlay on ambience. |
 | **Escalator buildings** | e.g. baggage claim (5, 6, 16) | Conveyor belt + ambience. |
 | **Protection zones** | Various | Continuous alarm + other SFX. |
 | **Buggy / Protopack** | Desert, exterior | `SampleAlways` engine/jetpack + ambience + possible music. |
-| **Crowded interiors** | Bazaar (36), Bar (39), etc. | Multiple objects with `SampleAlways`, ambience slots. |
+| **Crowded interiors** | Bazaar (36), Bar (39), etc. | Multiple objects with `SampleAlways`. Those two have no ambience samples. |
 
 **Testing focus:** Desert exterior (e.g. cube 56 "Near the Camel", 60 "Near J. Baldino's House") for cicada loops; storm scenes for rain overlay; escalator scenes for conveyor anti-spam; protection zones for 3D panning of continuous alarm.
 
