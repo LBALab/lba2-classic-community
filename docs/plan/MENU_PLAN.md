@@ -455,8 +455,8 @@ stands](#where-it-stands) up to date, and an open question is closed by the PR t
   that fit with a scroll bar, the window follows the cursor and the wrap, and the wheel and the
   bar move it. At 640x480 Display and graphics shows 4 of its 8 rows, and the hub 4 of its 5.
   The game checks it with `menutrace`'s view lines and a `wheel` console command
-  ([tests/automation/test_menu_scroll.sh](../../tests/automation/test_menu_scroll.sh)); a press
-  or a drag on the bar is still checked only in the prototype's self test. The save list gets
+  ([tests/automation/test_menu_scroll.sh](../../tests/automation/test_menu_scroll.sh)), and a press
+  or a drag on the bar with `menu_selftest pointer`. The save list gets
   its window with the game's own pages, and #738 stays open until the new menu replaces today's.
 - **S2, every setting's fields**, which store nothing: they live in a table of the menu's own,
   `kFields` in [SOURCES/OPTIONS/OPTIONS_SETTINGS.CPP](../../SOURCES/OPTIONS/OPTIONS_SETTINGS.CPP),
@@ -1211,9 +1211,14 @@ one column and two wide. It reads the draw record and the page tables, so no cou
 problem names its page, language and font. Both need game data for the font, as the captures do.
 Help may take two windows, since long help pages; three is a problem.
 
-Not carried over, and so still held only by the prototype's self test: the walks with the pointer
-(a press or a drag on the scroll bar, a click on each target), the pad-only walk and the swap of a
-key another action has, the column heads of Keys and buttons, and stepping More options' values.
+The pointer has a walk of its own there: from the hub down by the mouse alone, then by a finger,
+which is nowhere until it presses. Every row is pointed at, clicks open the pages and step the
+settings, a slider takes a drag and not a click, a chip waits and Cancel lets it be, the scroll
+bar takes taps and drags, and the corner's Back, the legend's and the right button all go back.
+
+Not carried over, and so still held only by the prototype's self test: the pad-only walk and the
+swap of a key another action has, the column heads of Keys and buttons, and stepping More options'
+values past its first row.
 
 The page tables and the config layout are plain data, so most of this needs no game data. The
 page tables and the menu's own table can be host tests if they name settings by `lba2.cfg` key
