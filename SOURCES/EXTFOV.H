@@ -85,7 +85,8 @@ extern S32 ExtFov_TakePending(void);
  * isometric and not concerned). */
 extern S32 ExtFov_Margin(S32 px, S32 exterior);
 
-/* ExtFov_Stroke in this scene; an interior's is at its view's scale (ISOVIEW.H). */
+/* ExtFov_Stroke in this scene; an interior's is at its view's scale (ISOVIEW.H).
+ * In EXTFUNC.CPP, as ExtFov_ApplyPending is. */
 extern S32 ExtFov_StrokeNow(S32 px);
 
 /* The ExteriorFov row's hook (the boot table in CONFIG_FILE.CPP, which also
