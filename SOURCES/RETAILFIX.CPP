@@ -4,7 +4,7 @@
 /* See RETAILFIX.H. */
 
 S32 RetailFixes = RETAIL_FIXES_YES;
-static S32 RetailFixOn[RETAIL_FIX_COUNT] = {1, 1, 1, 1, 1, 1, 1, 1, 1, 1};
+static S32 RetailFixOn[RETAIL_FIX_COUNT] = {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1};
 
 static void RetailFix_FixChanged(S32 value);
 
@@ -91,6 +91,21 @@ static const T_SETTING RetailFixSettings[] = {
     {"RetailFixRunningJump", NULL, "fix_running_jump", &RetailFixOn[RETAIL_FIX_RUNNING_JUMP], SETTING_TRUTHY,
      1, 0, 1, NULL, NULL, RetailFix_FixChanged, NULL,
      "Retail fix: a Sporty run into another scene, or in a loaded save, gives the jump from a stand",
+     SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
+    /* #818. DoAnim (OBJECT.CPP) slides along a wall only over empty cells, and a
+       stairway's cells are slopes, so where his feet reach the wall itself Twinsen
+       is held in place. Added after the header carried every row. */
+    {"RetailFixStairWall", NULL, "fix_stair_wall", &RetailFixOn[RETAIL_FIX_STAIR_WALL], SETTING_TRUTHY,
+     1, 0, 1, NULL, NULL, RetailFix_FixChanged, NULL,
+     "Retail fix: between an indoor stairway and the wall, Twinsen gets stuck unless he faces along the wall",
+     SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
+    /* #745. DoAnimExt (EXTFUNC.CPP) lets a step into a decor box at its corner,
+       and refuses one that meets a third box, or that leaves one square of ground
+       for the next along an edge of forbidden ground. Added after the header
+       carried every row. */
+    {"RetailFixOutdoorCorner", NULL, "fix_outdoor_corner", &RetailFixOn[RETAIL_FIX_OUTDOOR_CORNER], SETTING_TRUTHY,
+     1, 0, 1, NULL, NULL, RetailFix_FixChanged, NULL,
+     "Retail fix: outdoors, Twinsen catches on the corners of walls, cliffs and decor instead of sliding past",
      SETTING_RECORDED, SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
     {"RetailFixes", NULL, "fix_retail", &RetailFixes, SETTING_OR_DEFAULT, RETAIL_FIXES_YES, RETAIL_FIXES_NO,
      RETAIL_FIXES_CUSTOM, NULL, NULL, NULL, NULL,
