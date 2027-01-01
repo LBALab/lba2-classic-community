@@ -51,7 +51,7 @@ jobs:
       - name: Code Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Preparing Container
-        uses: pkgforge-dev/anylinux-setup-action@ba7321e11074f9e387a0634e653d09b115d576cd # v6
+        uses: pkgforge-dev/anylinux-setup-action@f5b60254d641dcb369ced55a0cd2761e29ec732f # v7
       # The script pulls from Arch mirrors and downloads appimagetool from a
       # GitHub release; both have failed a leg outright when upstream returned
       # 5xx. Retry the whole script rather than any one fetch: pacman and the

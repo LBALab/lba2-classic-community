@@ -43,7 +43,7 @@ jobs:
         # if absent, attaches/updates if present. Lets the AppImage,
         # tarball, Windows, and macOS workflows fire in any order on the
         # same tag and all land their artifacts on the same Release page.
-        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
+        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
         with:
           files: |
             *.AppImage
